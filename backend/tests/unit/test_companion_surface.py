@@ -492,9 +492,12 @@ def test_the_suggestion_operations_read_with_one_capability_and_decide_with_anot
             TOOL_SCOPES[tool_name].everything()
         )
     assert by_name["start.read"].capability == "companion:start:read"
-    # Deciding applies a card's effect, so it is never part of the app preset or of reading.
-    assert {"companion:start:read", "companion:suggestions:read"} <= PRESETS["app"]
-    assert "companion:suggestions:decide" not in PRESETS["app"]
+    # Deciding is part of the app preset (owner's decision 2026-11-28) but never of reading.
+    assert {
+        "companion:start:read",
+        "companion:suggestions:read",
+        "companion:suggestions:decide",
+    } <= PRESETS["app"]
     specs = {
         item.operation: (item.method, item.path)
         for item in create_companion_router().specs

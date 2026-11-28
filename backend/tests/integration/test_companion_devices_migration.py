@@ -40,6 +40,7 @@ def test_operator_command_pairs_lists_and_revokes_without_printing_a_device_toke
         "companion:shopping:read",
         "companion:shopping:write",
         "companion:start:read",
+        "companion:suggestions:decide",
         "companion:suggestions:read",
         "companion:tasks:complete",
         "companion:tasks:read",
@@ -47,8 +48,8 @@ def test_operator_command_pairs_lists_and_revokes_without_printing_a_device_toke
         "companion:work:write",
     ]
     assert sorted(PRESETS["app"]) == ticket["scopes"]
-    # Deciding on suggestions is granted on its own, never by the preset.
-    assert "companion:suggestions:decide" not in ticket["scopes"]
+    # The phone may decide on suggestions (owner's decision 2026-11-28).
+    assert "companion:suggestions:decide" in ticket["scopes"]
 
     paired = CompanionDeviceService(store, auth).exchange(ticket["pairing_secret"])
     assert paired is not None

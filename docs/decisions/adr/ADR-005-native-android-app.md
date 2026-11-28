@@ -258,10 +258,11 @@ of the same name calls (`get_start`, `list_suggestions`, `get_suggestion`, `deci
 transaction, idempotency record and audit event.
 
 - **Three capabilities.** `companion:start:read` (with `companion:tasks:read`, because Start reads across rooms) and
-  `companion:suggestions:read` are part of `--preset app`. `companion:suggestions:decide` is not: it applies a card's
-  effect (it creates a task or a contact), so it is its own capability, named explicitly at pairing or with
-  `grant --scope companion:suggestions:decide`, and always needs `companion:suggestions:read` besides. A device paired
-  earlier keeps what it had until the owner grants it.
+  `companion:suggestions:read` are part of `--preset app`. `companion:suggestions:decide` applies a card's effect (it
+  creates a task or a contact) and always needs `companion:suggestions:read` besides. It was first its own capability,
+  named explicitly; the owner decided on 2026-11-28 that the phone should also be able to approve, so it is now part
+  of `--preset app` for new pairings. A device paired earlier keeps what it had until the owner grants it, with
+  `grant --scope companion:suggestions:decide` (no data migration).
 - **The owner decides.** Deciding is the owner's act. In Claude a group is approved only by the app, proved by a decision
   ticket. The phone has no ticket; the device capability, its key binding and the use case's own check of the group
   digest the owner was shown take its place. A group that changed since it was shown is refused as a whole.

@@ -9,7 +9,8 @@
     python -m sidekick.companion.cli revoke --device-id UUID [--user-id UUID]
 
 `pair` requires an explicit choice of rights: `--scope` (repeatable, companion scopes only) or
-`--preset app` (tasks, Shopping, Journal, notifications and the license key). It shows the rights
+`--preset app` (tasks, Shopping, Journal, notifications, Start, the suggestion inbox including
+approving, dismissing and undoing, and the license key). It shows the rights
 and lifetimes in the app language (on stderr) before it prints the pairing secret once, with its
 expiry: paste it into the app within 10 minutes (there is no QR code). With `--server-url` the JSON
 also carries `pairing_link`, `sidekick://pair?server=<url>&code=<code>`, which opens the phone's app
@@ -66,6 +67,7 @@ PRESETS: dict[str, frozenset[str]] = {
             "companion:license",
             "companion:start:read",
             "companion:suggestions:read",
+            "companion:suggestions:decide",
         }
     ),
 }
@@ -237,7 +239,7 @@ def build_parser() -> argparse.ArgumentParser:
         "app = tasks, Inköp and Dagbok, notifications, license key (companion:tasks:read + "
         "companion:tasks:complete + companion:push + companion:shopping:read/write + "
         "companion:journal:read/write + companion:license + companion:start:read + "
-        "companion:suggestions:read; companion:suggestions:decide is named on its own)",
+        "companion:suggestions:read + companion:suggestions:decide)",
     )
     pair.add_argument(
         "--server-url",

@@ -130,6 +130,7 @@ def test_the_app_preset_grants_read_and_complete_only_when_written() -> None:
         "companion:shopping:read",
         "companion:shopping:write",
         "companion:start:read",
+        "companion:suggestions:decide",
         "companion:suggestions:read",
         "companion:tasks:complete",
         "companion:tasks:read",
@@ -139,10 +140,10 @@ def test_the_app_preset_grants_read_and_complete_only_when_written() -> None:
     assert set(cli.PRESETS["app"]) == set(ticket["scopes"])
     assert "bocka av" in shown
     assert "inköpslistor" in shown and "dagboksinlägg" in shown
-    # The phone may read Start and the inbox, but approving a suggestion is granted on its own.
+    # The phone may read Start and the inbox and decide on suggestions.
     assert "startvyn" in shown and "förslagsinkorgen" in shown
-    assert "companion:suggestions:decide" not in ticket["scopes"]
-    assert "companion:suggestions:decide" not in shown
+    assert "companion:suggestions:decide" in ticket["scopes"]
+    assert "companion:suggestions:decide: godkänna, avvisa och ångra förslag" in shown
 
 
 @pytest.mark.integration
@@ -183,6 +184,7 @@ def test_grant_adds_rights_to_a_paired_device_and_never_removes_any() -> None:
                 "companion:push",
                 "companion:shopping:write",
                 "companion:start:read",
+                "companion:suggestions:decide",
                 "companion:suggestions:read",
                 "companion:tasks:complete",
                 "companion:work:erase",
