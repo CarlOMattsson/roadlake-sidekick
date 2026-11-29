@@ -34,7 +34,7 @@ from sidekick.mcp.journal_text import (
 )
 from sidekick.mcp.results import output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
-from sidekick.mcp.text import rows_text
+from sidekick.mcp.text import rows_text, stored_dates
 from sidekick.shared.change_source import current_change_source
 from sidekick.shared.text_guard import NoImageData
 from sidekick.structured.journal import (
@@ -157,6 +157,9 @@ def _register_create_manual_journal_entry(mcp: FastMCP, ctx: JournalToolContext)
                 f"Created a manual entry from {ctx.spoken_day(created.journal_date)}.",
                 [
                     f"Entry {created.id} v{created.version}.",
+                    *stored_dates(
+                        ctx.container.settings.owner_zone, journal_day=created.journal_date
+                    ),
                     *links_row(created),
                     *tags_row(created),
                 ],
@@ -220,6 +223,9 @@ def _register_write_journal_entry(mcp: FastMCP, ctx: JournalToolContext) -> None
                 f"Saved the journal entry from {ctx.spoken_day(record.journal_date)}.",
                 [
                     f"Entry {record.id} v{record.version}.",
+                    *stored_dates(
+                        ctx.container.settings.owner_zone, journal_day=record.journal_date
+                    ),
                     *links_row(record),
                     *tags_row(record),
                 ],
@@ -344,7 +350,10 @@ def _register_set_daily_journal_summary(mcp: FastMCP, ctx: JournalToolContext) -
             structured,
             rows_text(
                 f"Saved the daily summary for {ctx.spoken_day(journal_date)}.",
-                [f"Summary {journal_date.isoformat()} v{structured['summary']['version']}."],
+                [
+                    f"Summary {journal_date.isoformat()} v{structured['summary']['version']}.",
+                    *stored_dates(ctx.container.settings.owner_zone, journal_day=journal_date),
+                ],
             ),
         )
 

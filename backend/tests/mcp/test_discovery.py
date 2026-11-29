@@ -145,6 +145,8 @@ EXPECTED_TOOLS = {
     "complete_task",
     "restore_task",
     "list_assistant_activity",
+    "list_connections",
+    "revoke_connection",
     "show_work_changes",
     "list_recent_changes",
     "reschedule_tasks",
@@ -232,6 +234,7 @@ async def test_discovery_has_exact_names_schemas_and_annotations() -> None:
                 "move_to_trash",
                 "undo_suggestion",
                 "set_memory_settings",
+                "revoke_connection",
             }
         )
         assert tool.annotations.idempotentHint is True

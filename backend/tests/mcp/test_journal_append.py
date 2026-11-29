@@ -98,7 +98,8 @@ async def test_append_key_points_adds_after_the_existing_ones_and_keeps_the_rest
         assert record["source_id"] == entry["source_id"]
         # Line 1 is speakable; the id and version are on line 2.
         assert appended.content[0].text == (
-            f"Added 2 points to the journal from 21 July.\nEntry {entry['id']} v2."
+            f"Added 2 points to the journal from 21 July.\nEntry {entry['id']} v2.\n"
+            "Stored: journal day Tuesday 2026-07-21."
         )
 
         replay = await client.call_tool("update_journal_entry", args)

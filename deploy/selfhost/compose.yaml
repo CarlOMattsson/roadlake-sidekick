@@ -71,6 +71,9 @@ x-sidekick-env-common: &sidekick-env-common
   SIDEKICK_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS:
   SIDEKICK_OWNER_TIMEZONE:
   SIDEKICK_MCP_APP_LOCALE:
+  # A restored test copy (`restore.sh --neutral`): every process forces push, server AI, webhooks, memory sending and
+  # backups off, so each one has to see it.
+  SIDEKICK_NEUTRAL_COPY:
 
 x-sidekick-env-memory: &sidekick-env-memory
   SIDEKICK_MEMORY_ENABLED:

@@ -4,14 +4,13 @@
 cases the rest of Sidekick reads, so neither surface adds a selection rule of its own and nothing
 is stored. A part needs the read scope of the data it shows and is left out without an error when
 the actor lacks it; a part that fails is named in `unavailable` and the others stand. The day is
-the owner's calendar day in `Settings.owner_zone`.
+the owner's calendar day in `Settings.owner_zone`, named with its weekday and the zone.
 """
 
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import date
 from typing import TYPE_CHECKING
 
 from sidekick.shared.observability import log_failure
@@ -31,7 +30,7 @@ from sidekick.start.application.start import (
     compose_start,
 )
 from sidekick.start.sources import ReadyNowSource, WaitingTasksSource, WorkAgendaSource
-from sidekick.structured.base import Output
+from sidekick.structured.owner_day import OwnerDayOutput, owner_day_fields
 
 if TYPE_CHECKING:
     from sidekick.composition import Container
@@ -39,10 +38,9 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
-class StartOutput(Output):
+class StartOutput(OwnerDayOutput):
     """A part is present only when its scope was held and it had something to say."""
 
-    day: date
     insight: StartInsight | None = None
     ready: StartReady | None = None
     suggestions: StartSuggestions | None = None
@@ -85,5 +83,5 @@ def start_structured(container: Container, actor: Actor, *, correlation_id: str)
 
     view = compose_start(actor, now, zone, container.settings.mcp_app_locale, sources, note_failure)
     failures = {"unavailable": view.unavailable} if view.unavailable else {}
-    output = StartOutput(day=now.astimezone(zone).date(), **view.parts, **failures)
+    output = StartOutput(**owner_day_fields(now, zone), **view.parts, **failures)
     return StartResult(output, view.parts)

@@ -2,6 +2,7 @@
 
 `list_assistant_activity` opens the Sidekick app (`ui://sidekick/app-v1.html`), as its fourth view.
 It returns the owner's own durable Activity Center entries, newest first, and needs `tasks:read`.
+`aggregate_type` with `aggregate_id` narrows it to what happened to one record.
 There is no REST route for it: the MCP tool calls the activity application service directly.
 """
 
@@ -101,8 +102,9 @@ def register_control_tools(mcp: FastMCP, ctx: ToolContext) -> None:
             "Use this for a bounded, newest-first page of the authenticated user's own "
             "Activity Center entries: what changed, by whom, and in which state. Summary, "
             "values before and after a change and evidence are included by default; "
-            "include_content=false omits them. Read-only; do not use it for another user or "
-            "to change any setting."
+            "include_content=false omits them. To see what happened to one record, give its "
+            "aggregate_type (for example task) and aggregate_id. Read-only; do not use it for "
+            "another user or to change any setting."
         ),
         output_schema=output_schema(ActivityPageResult),
         annotations=READ,
@@ -114,10 +116,18 @@ def register_control_tools(mcp: FastMCP, ctx: ToolContext) -> None:
         cursor: Annotated[str | None, Field(max_length=MAX_CURSOR_LENGTH)] = None,
         category: Annotated[str | None, Field(max_length=48)] = None,
         state: ActivityState | None = None,
+        aggregate_type: Annotated[str | None, Field(pattern=r"^[a-z_]{1,40}$")] = None,
+        aggregate_id: UUID | None = None,
         include_content: bool = True,
     ) -> ToolResult:
         page = ctx.container.activity.list_activity(
-            ctx.actor_provider(), limit=limit, cursor=cursor, category=category, state=state
+            ctx.actor_provider(),
+            limit=limit,
+            cursor=cursor,
+            category=category,
+            state=state,
+            aggregate_type=aggregate_type,
+            aggregate_id=aggregate_id,
         )
         structured = ActivityPageResult(
             items=[_record(item, include_content=include_content) for item in page.items],

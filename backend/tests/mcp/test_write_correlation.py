@@ -114,6 +114,8 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
         make_settings().model_copy(update={"ai_runner_enabled": True}), database_factory()
     )
     owner = container.auth.provision_user("corr_owner", "Corr Owner")
+    # Made before the audit rows are counted: creating a token is not a tool call of this scenario.
+    hook = container.webhook_tokens.create(owner, "Doorbell hook", ["webhook:tasks:create"])
     admin = _cleanup_factory_for(os.environ["SIDEKICK_TEST_ADMIN_DATABASE_URL"])
     with admin() as session:
         known = set(session.execute(text("SELECT id FROM sidekick.audit_events")).scalars())
@@ -1030,6 +1032,12 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
         await call("set_memory_settings", {"expected_version": 1, "paused": True})
         await call("exclude_from_memory", {"kind": "task", "id": live["id"], "excluded": True})
 
+        # The webhook token made before the scenario started is revoked once the owner confirms.
+        await call(
+            "revoke_connection",
+            {"kind": "webhook_token", "connection_id": str(hook.record.id), "confirm": True},
+        )
+
     async with Client(server) as client:
         for name in REPLAYED:
             current["id"] = calls[name]
@@ -1119,6 +1127,7 @@ def test_the_board_reorder_replayed_with_the_same_key_records_the_event_once(
         "Draft the letter",
         "Dear landlord",
         "not-a-real-licence-key",
+        "Doorbell hook",
     ],
 )
 def test_audit_events_are_content_free(content: str, scenario: Scenario) -> None:

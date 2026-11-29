@@ -9,6 +9,7 @@ from sidekick.shared.config.instance import InstanceSettings
 from sidekick.shared.config.license import LicenseSettings
 from sidekick.shared.config.media import MediaSettings
 from sidekick.shared.config.memory import MemorySettings
+from sidekick.shared.config.neutral import NeutralCopySettings
 from sidekick.shared.config.oauth import OAuthSettings
 from sidekick.shared.config.push import PushSettings
 from sidekick.shared.config.request_limits import RequestLimitSettings
@@ -16,6 +17,7 @@ from sidekick.shared.config.signing import SigningSettings
 
 
 class Settings(
+    NeutralCopySettings,
     AiRunnerSettings,
     AiStepSettings,
     AiCheckSettings,
@@ -36,5 +38,6 @@ class Settings(
     `SettingsGroup` configuration, so every field keeps its flat `SIDEKICK_<NAME>` variable and
     its `settings.<name>` access. Pydantic collects fields and validators from the base classes
     before this class, so the checks run in the order `EnvironmentSettings` (undeclared
-    variables), database, signing secrets, backup, OAuth, memory, push.
+    variables), database, signing secrets, backup, OAuth, memory, push. The neutral copy rewrites
+    the raw values before all of them (see `neutral.py`), so none sees a function it forces off.
     """

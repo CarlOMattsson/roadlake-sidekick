@@ -14,7 +14,17 @@ from sidekick.shared.errors import ValidationError
 # Stepping a monthly rule past a long-overdue due date stops after a century of months.
 _MAX_MONTHLY_STEPS = 1200
 
+# A fixed-calendar rule starts at a step that is already at or before today, so the first
+# occurrence after now is at most a step or two further on.
+_FIXED_LOOKAHEAD = 4
+
 FREQUENCIES = frozenset({"daily", "weekly", "monthly", "yearly"})
+
+# What the next due date counts from: the completion (the default, and what every rule stored
+# before the mode existed means) or the schedule itself, whenever the Task is completed.
+FROM_COMPLETION = "from_completion"
+FIXED_CALENDAR = "fixed_calendar"
+MODES = frozenset({FROM_COMPLETION, FIXED_CALENDAR})
 
 
 class RecurrenceData(TypedDict):
@@ -26,6 +36,7 @@ class RecurrenceData(TypedDict):
     day_of_month: int | None
     last_weekday: bool
     until: str | None
+    mode: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,10 +47,13 @@ class RecurrenceRule:
     day_of_month: int | None = None
     last_weekday: bool = False
     until: date | None = None
+    mode: str = FROM_COMPLETION
 
     def __post_init__(self) -> None:
         if self.frequency not in FREQUENCIES:
             raise ValidationError("unsupported recurrence frequency")
+        if self.mode not in MODES:
+            raise ValidationError("unsupported recurrence mode")
         if not 1 <= self.interval <= 12:
             raise ValidationError("recurrence interval must be between 1 and 12")
         if len(set(self.weekdays)) != len(self.weekdays) or any(
@@ -73,6 +87,8 @@ class RecurrenceRule:
             until=(
                 until if isinstance(until, date) else date.fromisoformat(until) if until else None
             ),
+            # A rule stored before the mode existed has no such key and keeps its old meaning.
+            mode=str(value.get("mode") or FROM_COMPLETION),
         )
 
     def to_data(self) -> RecurrenceData:
@@ -83,6 +99,7 @@ class RecurrenceRule:
             "day_of_month": self.day_of_month,
             "last_weekday": self.last_weekday,
             "until": self.until.isoformat() if self.until else None,
+            "mode": self.mode,
         }
 
     def next_due_at(
@@ -101,9 +118,18 @@ class RecurrenceRule:
         the day the Task was due. Without `due_at` the anchor supplies both month and day. The
         last weekday of the month is the last Monday to Friday, so a month that ends on a weekend
         lands on the Friday before.
+
+        A fixed-calendar rule ignores when the Task was completed, except that the result is
+        never in the past: see `_next_fixed`.
         """
 
         anchor = anchor.astimezone(zone)
+        if self.mode == FIXED_CALENDAR:
+            base = due_at.astimezone(zone) if due_at is not None else anchor
+            fixed = self._next_fixed(anchor, base, zone)
+            if fixed is None or (self.until is not None and fixed.date() > self.until):
+                return None
+            return fixed.astimezone(UTC)
         candidate = anchor
         if self.frequency == "daily":
             candidate = anchor + timedelta(days=self.interval)
@@ -152,6 +178,71 @@ class RecurrenceRule:
         if self.until is not None and candidate.date() > self.until:
             return None
         return candidate.astimezone(UTC)
+
+    def _next_fixed(self, now: datetime, base: datetime, zone: tzinfo) -> datetime | None:
+        """The first occurrence of the schedule after both `base` and `now`.
+
+        `base` is the due date the Task had (the completion when it had none) and sets the
+        schedule's grid: its wall-clock time, its day, its week for an interval above one. An
+        occurrence that has already passed is skipped rather than reopened overdue, so a Task
+        completed late lands on the next future occurrence; one completed early still moves a
+        whole step past `base`, so nothing is repeated or skipped. A Task due on 29 February
+        moves to the 28th in a year without one; the rule stores no origin date, so it stays
+        there. All arguments are in the owner's zone; instants are compared in UTC.
+        """
+
+        floor = now.astimezone(UTC)
+        if self.frequency == "weekly" and self.weekdays:
+            return self._next_fixed_weekday(floor, base, zone)
+        period = {
+            "daily": self.interval,
+            "weekly": 7 * self.interval,
+            "monthly": self.interval,
+            "yearly": self.interval,
+        }[self.frequency]
+        # Every step before this one falls on a day before today, so it cannot be the answer.
+        if self.frequency == "daily" or self.frequency == "weekly":
+            elapsed = (now.date() - base.date()).days
+        elif self.frequency == "monthly":
+            elapsed = (now.year - base.year) * 12 + now.month - base.month
+        else:
+            elapsed = now.year - base.year
+        first = max(1, elapsed // period)
+        for step in range(first, first + _FIXED_LOOKAHEAD):
+            candidate = self._fixed_candidate(base, step)
+            if candidate.astimezone(UTC) > floor:
+                return candidate
+        return None
+
+    def _fixed_candidate(self, base: datetime, step: int) -> datetime:
+        """The `step`-th occurrence after `base`, at `base`'s wall-clock time."""
+
+        if self.frequency == "daily":
+            return base + timedelta(days=self.interval * step)
+        if self.frequency == "weekly":
+            return base + timedelta(days=7 * self.interval * step)
+        if self.frequency == "monthly":
+            return self._monthly_candidate(base, base, self.interval * step)
+        year = base.year + self.interval * step
+        try:
+            return base.replace(year=year)
+        except ValueError:  # 29 February
+            return base.replace(year=year, day=28)
+
+    def _next_fixed_weekday(self, floor: datetime, base: datetime, zone: tzinfo) -> datetime | None:
+        """A weekly rule's next allowed weekday in a week the interval counts from `base`'s week."""
+
+        base_monday = base.date() - timedelta(days=base.weekday())
+        first = max(base.date() + timedelta(days=1), floor.astimezone(zone).date())
+        for ahead in range(7 * self.interval + 2):
+            day = first + timedelta(days=ahead)
+            weeks = (day - timedelta(days=day.weekday()) - base_monday).days // 7
+            if day.weekday() not in self.weekdays or weeks % self.interval:
+                continue
+            candidate = base.replace(year=day.year, month=day.month, day=day.day)
+            if candidate.astimezone(UTC) > floor:
+                return candidate
+        return None
 
     def _monthly_candidate(self, anchor: datetime, base: datetime, months: int) -> datetime:
         """The occurrence `months` after `base`'s month, at the anchor's wall-clock time."""

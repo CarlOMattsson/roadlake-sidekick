@@ -114,6 +114,7 @@ class ActivityStore(ActivityWriter, TransactionalStore, IdempotentStore, Protoco
         owner: UUID,
         *,
         aggregate_types: Sequence[str] | None,
+        aggregate_id: UUID | None,
         category: str | None,
         state: str | None,
         after: tuple[KeyValue, ...] | None,
@@ -321,13 +322,28 @@ class ActivityService:
         cursor: str | None = None,
         category: str | None = None,
         state: str | None = None,
+        aggregate_type: str | None = None,
+        aggregate_id: UUID | None = None,
     ) -> Page[ActivityEntry]:
+        """The owner's entries, newest first.
+
+        `aggregate_type` keeps one type of record and `aggregate_id` one record of it (the id needs
+        its type, because only the pair names a record). A type the actor may not read gives an
+        empty page, as it does for the unfiltered list.
+        """
+
         actor.require("tasks:read")
         validate_limit(limit, maximum=100, error=ValidationError)
+        if aggregate_id is not None and aggregate_type is None:
+            raise ValidationError("aggregate_id needs aggregate_type")
         visible_types = _visible_activity_aggregate_types(actor)
+        if aggregate_type is not None:
+            allowed = visible_types is None or aggregate_type in visible_types
+            visible_types = (aggregate_type,) if allowed else ()
         visible_key = "*" if visible_types is None else ",".join(visible_types) or "-"
         query_key = (
             f"activity:v1:category={category or '*'}:state={state or '*'}:types={visible_key}"
+            f":id={aggregate_id or '*'}"
         )
         after = self.cursor_codec.decode_keyset(actor.user_id, cursor, query_key, kinds=TIMED_KEY)
 
@@ -336,6 +352,7 @@ class ActivityService:
                 session,
                 actor.user_id,
                 aggregate_types=visible_types,
+                aggregate_id=aggregate_id,
                 category=category,
                 state=state,
                 after=after,

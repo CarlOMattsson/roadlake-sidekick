@@ -80,7 +80,8 @@ async def test_source_and_manual_entry_writes_are_retry_safe_and_ai_independent(
         # Line 1 is what voice mode reads, with no version; the id and version are on line 2.
         entry_id = first_entry.structured_content["entry"]["id"]
         assert first_entry.content[0].text == (
-            f"Created a manual entry from 21 July.\nEntry {entry_id} v1."
+            f"Created a manual entry from 21 July.\nEntry {entry_id} v1.\n"
+            "Stored: journal day Tuesday 2026-07-21."
         )
 
         with pytest.raises(ToolError):
@@ -321,7 +322,8 @@ async def test_update_journal_entry_is_versioned_and_returns_the_text_in_block_t
         assert updated.structured_content["entry"]["version"] == 2
         # Line 1 names the day only; the version belongs on line 2, with the id.
         assert updated.content[0].text == (
-            f"Updated the journal entry from 21 July.\nEntry {entry['id']} v2."
+            f"Updated the journal entry from 21 July.\nEntry {entry['id']} v2.\n"
+            "Stored: journal day Tuesday 2026-07-21."
         )
         # Block 2 is the full structured result (D-060), so the model reads the saved owner text.
         assert entry["id"] in updated.content[1].text

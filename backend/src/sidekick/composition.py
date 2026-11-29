@@ -28,6 +28,7 @@ from sidekick.companion.push_reminder_store import SqlReminderStore
 from sidekick.companion.push_reminders import ReminderService
 from sidekick.companion.push_subscription_store import SqlPushSubscriptionStore
 from sidekick.companion.service import CompanionDeviceService
+from sidekick.connections.service import ConnectionService
 from sidekick.contacts.application.relations import ContactRelationService
 from sidekick.contacts.application.service import ContactService
 from sidekick.contacts.persistence import ContactStore, SqlContactStore
@@ -159,6 +160,8 @@ class Container:
     reminders: ReminderService
     # Tokens of the webhook entrance (home and phone automation): checked by `/webhooks/v1/` only.
     webhook_tokens: WebhookTokenService
+    # One list over the personal tokens, paired devices and webhook tokens, and revoking one.
+    connections: ConnectionService
     # The instance's license key and its display state (D-081: offline signed license keys);
     # checked offline.
     license: LicenseService
@@ -496,6 +499,8 @@ def create_container(
     )
     shopping = _create_shopping_service(factory, settings, resolved_telemetry)
     automation_activity = AutomationActivityService(automation_store)
+    companion_devices = CompanionDeviceService(CompanionDeviceStore(factory), auth_service)
+    webhook_tokens = WebhookTokenService(WebhookTokenStore(factory), auth_service)
     container = Container(
         settings=settings,
         session_factory=factory,
@@ -556,12 +561,13 @@ def create_container(
             resolved_telemetry,
             (work_lists, contacts, shopping, journal_day, automation_activity),
         ),
-        companion_devices=CompanionDeviceService(CompanionDeviceStore(factory), auth_service),
+        companion_devices=companion_devices,
         push_subscriptions=PushSubscriptionService.from_settings(
             SqlPushSubscriptionStore(factory), settings
         ),
         reminders=ReminderService(SqlReminderStore(factory), locale=settings.mcp_app_locale),
-        webhook_tokens=WebhookTokenService(WebhookTokenStore(factory), auth_service),
+        webhook_tokens=webhook_tokens,
+        connections=ConnectionService(auth_service, companion_devices, webhook_tokens),
         license=LicenseService(LicenseStore(factory), settings.license_public_key),
         memory=_memory_provider(settings),
         memory_store=memory_store,

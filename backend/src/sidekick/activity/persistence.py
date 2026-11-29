@@ -76,6 +76,7 @@ class ActivityStore(StoreBase):
         owner: UUID,
         *,
         aggregate_types: Sequence[str] | None,
+        aggregate_id: UUID | None,
         category: str | None,
         state: str | None,
         after: tuple[KeyValue, ...] | None,
@@ -85,11 +86,14 @@ class ActivityStore(StoreBase):
         at most `limit` rows.
 
         `aggregate_types` None keeps every type; a sequence keeps only those types.
+        `aggregate_id` keeps the entries of one record (an index on owner, type and id covers it).
         """
 
         statement = select(ActivityEntryRow).where(ActivityEntryRow.owner_id == owner)
         if aggregate_types is not None:
             statement = statement.where(ActivityEntryRow.aggregate_type.in_(aggregate_types))
+        if aggregate_id is not None:
+            statement = statement.where(ActivityEntryRow.aggregate_id == aggregate_id)
         if category is not None:
             statement = statement.where(ActivityEntryRow.category == category)
         if state is not None:

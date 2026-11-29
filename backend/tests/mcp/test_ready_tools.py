@@ -333,7 +333,7 @@ async def test_the_start_view_shows_at_most_two_and_the_spoken_line_counts_them(
         "Review 1",
     ]
     assert isinstance(start.content[0], TextContent)
-    assert start.content[0].text == "2 samtal redo"
+    assert start.content[0].text.splitlines()[0] == "2 samtal redo"
     assert "Review" not in start.content[0].text
 
 

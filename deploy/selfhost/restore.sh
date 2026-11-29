@@ -14,6 +14,12 @@
 # into the instance's media volume under the target owner. A copy of the folder is staged for the one-off container and
 # removed again, because the container's user cannot read files that only you may read.
 #
+# Test restore: --neutral marks the instance as a neutral copy before it writes anything (SIDEKICK_NEUTRAL_COPY=true in
+# selfhost.env). A neutral copy cannot send push reminders, run server AI, accept webhooks, send to memory or write
+# backups, whatever the other settings say, so a restored copy of a live instance cannot reach the owner's phone, model
+# account or backups. Reading it through MCP and the companion app keeps working. Restart the stack for it to apply;
+# delete the line to turn the instance into a live one.
+#
 # Requires: postgres running (docker compose --env-file selfhost.env up -d postgres) and
 # SIDEKICK_BACKUP_ENCRYPTION_KEY in selfhost.env (or as a secret file, see secrets-to-files.sh). The key is never printed or put on a command line.
 set -euo pipefail
@@ -38,7 +44,7 @@ die() {
 
 usage() {
   cat >&2 <<'EOF'
-usage: restore.sh [-p NAME] [-f FILE]... --backup FILE --target-owner UUID [--source-owner UUID] [--media-dir DIR] [--apply]
+usage: restore.sh [-p NAME] [-f FILE]... --backup FILE --target-owner UUID [--source-owner UUID] [--media-dir DIR] [--neutral] [--apply]
 
   -p, --project-name NAME  compose project name (default: compose's own, or COMPOSE_PROJECT_NAME)
   -f, --compose-file FILE  compose file, repeatable, used instead of the default compose.yaml
@@ -49,6 +55,8 @@ usage: restore.sh [-p NAME] [-f FILE]... --backup FILE --target-owner UUID [--so
                          (default: media/ next to the backup file or inside the export folder, if it exists)
   --target-owner UUID    existing, empty owner (create it first with sidekick-admin create-user)
   --source-owner UUID    required if the backup holds more than one owner (a .skbackup holds every owner)
+  --neutral              with --apply: first mark this instance as a neutral copy (SIDEKICK_NEUTRAL_COPY=true in
+                         selfhost.env), for a test restore: no push, server AI, webhooks, memory sending or backups
   --apply                write the restore after showing the plan; without it nothing is written
 EOF
   exit 2
@@ -59,6 +67,7 @@ target_owner=""
 source_owner=""
 media_dir=""
 apply=0
+neutral=0
 while [ $# -gt 0 ]; do
   case "$1" in
     -p | --project-name)
@@ -90,6 +99,10 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || usage
       media_dir="$2"
       shift 2
+      ;;
+    --neutral)
+      neutral=1
+      shift
       ;;
     --apply)
       apply=1
@@ -134,9 +147,15 @@ backup_abs="$(cd -- "$(dirname -- "$input_file")" && pwd)/$(basename -- "$input_
 # The photo files are staged in a private temporary folder, readable by the container user, and mounted read-only.
 media_args=()
 media_stage=""
+rewritten="" # the temporary copy of selfhost.env that mark_neutral_copy writes, next to it
+# Runs on every exit, normal or not (a failed step, die, a signal), so no temporary file is left behind.
+cleanup() {
+  [ -z "$media_stage" ] || rm -rf -- "$media_stage"
+  [ -z "$rewritten" ] || rm -f -- "$rewritten"
+}
+trap cleanup EXIT
 if [ -n "$media_dir" ]; then
   media_stage="$(mktemp -d)"
-  trap 'rm -rf "$media_stage"' EXIT
   cp -R -- "$media_dir" "$media_stage/media"
   chmod -R a+rX "$media_stage/media"
   media_args=(-v "$media_stage/media:/restore-media:ro")
@@ -165,6 +184,21 @@ run_import() {
     api sidekick-backup import - ${import_args[@]+"${import_args[@]}"} "$@" <"$backup_abs"
 }
 
+# Sets SIDEKICK_NEUTRAL_COPY=true in selfhost.env, replacing any earlier line of that name. The file is rewritten in
+# place (not replaced), so its owner and mode stay, and nothing of it is printed. The working copy sits next to the
+# env file, created owner-only (it holds the same secrets), and the exit trap removes it on every path.
+mark_neutral_copy() {
+  rewritten="$(umask 077 && mktemp "$ENV_FILE.XXXXXX")" || die "could not create a temporary file next to selfhost.env"
+  { grep -v '^SIDEKICK_NEUTRAL_COPY=' "$ENV_FILE" || true; } >"$rewritten"
+  echo "SIDEKICK_NEUTRAL_COPY=true" >>"$rewritten"
+  cat "$rewritten" >"$ENV_FILE" || die "could not write selfhost.env"
+  rm -f -- "$rewritten"
+  rewritten=""
+  echo "restore.sh: marked this instance as a neutral copy (SIDEKICK_NEUTRAL_COPY=true in selfhost.env)." >&2
+  echo "restore.sh: once the stack is (re)started it sends no push, runs no server AI, takes no webhooks," >&2
+  echo "restore.sh: sends nothing to memory and writes no backups. Delete that line to make it live." >&2
+}
+
 owner_args=(--target-owner "$target_owner")
 if [ -n "$source_owner" ]; then
   owner_args+=(--source-owner "$source_owner")
@@ -179,8 +213,12 @@ plan_checksum="$(printf '%s\n' "$plan_output" | sed -n 's/.*"plan_checksum": "\(
 
 if [ "$apply" -ne 1 ]; then
   echo "restore.sh: dry run complete. Re-run with --apply to write this plan." >&2
+  [ "$neutral" -ne 1 ] || echo "restore.sh: --neutral takes effect together with --apply." >&2
   exit 0
 fi
+
+# Before anything is written, so that a restore that stops halfway still leaves a quiet instance.
+[ "$neutral" -ne 1 ] || mark_neutral_copy
 
 echo "restore.sh: applying the reviewed plan $plan_checksum" >&2
 run_import "${owner_args[@]}" --apply --plan-checksum "$plan_checksum"

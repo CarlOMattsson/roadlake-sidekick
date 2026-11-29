@@ -8,7 +8,7 @@ from datetime import date
 from sidekick.journal.domain.day_done import owner_today
 from sidekick.journal.domain.records import EntryRelations
 from sidekick.journal.domain.summary import SummaryContent
-from sidekick.mcp.text import count_phrase, flat, rows_text, spoken_date
+from sidekick.mcp.text import count_phrase, flat, rows_text, spoken_date, stored_dates
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.structured.journal import (
     DayDoneRecord,
@@ -159,7 +159,10 @@ def update_entry_text(
         first_line = f"Changed the links or tags of the journal entry from {day}."
     else:
         first_line = f"Updated the journal entry from {ctx.spoken_day(updated.journal_date)}."
-    rows = [f"Entry {updated.id} v{updated.version}."]
+    rows = [
+        f"Entry {updated.id} v{updated.version}.",
+        *stored_dates(ctx.container.settings.owner_zone, journal_day=updated.journal_date),
+    ]
     if before is not None:
         was = {*before.project_ids, *before.contact_ids}
         now = {link.id for link in updated.links}

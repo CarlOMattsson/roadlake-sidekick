@@ -54,6 +54,21 @@ export const taskPlaceLabelsSv = {
   /** The hint under the weekday buttons when none is chosen: the server repeats a whole number of weeks after completion. */
   noWeekdayHint: (weeks: number) =>
     `Utan vald dag: ${weeks === 1 ? "en vecka" : weeks === 2 ? "två veckor" : `${weeks} veckor`} efter att uppgiften bockats av.`,
+  /** The mode buttons' group: the question and the Task title. */
+  repeatModeFor: (task: string) => `Räknas från för ${task}`,
+  /** The question above the two mode buttons: what the next date counts from. */
+  modeQuestion: "Nästa datum räknas från",
+  /** The two modes: counted from the completion (the default) or from the fixed calendar. */
+  modeOptions: {
+    fromCompletion: "Avbockning",
+    fixedCalendar: "Fast kalender",
+  },
+  /** The hint under the mode buttons: what the chosen mode does. */
+  modeHint: {
+    fromCompletion: "Räknas från när uppgiften bockas av.",
+    fixedCalendar:
+      "Följer kalendern, också när uppgiften bockas av tidigt eller sent.",
+  },
   /** The line closing the panel: when the rule next falls, written as a short date ("tis 24 nov"). */
   repeatNext: (when: string) => `Nästa gång: ${when}`,
   /** The locale the short date in `repeatNext` is written in. */
@@ -105,6 +120,17 @@ export const taskPlaceLabelsEn: TaskPlaceLabels = {
   weekdaysQuestion: "Which days?",
   noWeekdayHint: (weeks) =>
     `No day chosen: ${weeks === 1 ? "a week" : weeks === 2 ? "two weeks" : `${weeks} weeks`} after the task is completed.`,
+  repeatModeFor: (task) => `Counted from, for ${task}`,
+  modeQuestion: "The next date counts from",
+  modeOptions: {
+    fromCompletion: "Completion",
+    fixedCalendar: "Fixed calendar",
+  },
+  modeHint: {
+    fromCompletion: "Counted from when the task is completed.",
+    fixedCalendar:
+      "Follows the calendar, even when the task is completed early or late.",
+  },
   repeatNext: (when) => `Next: ${when}`,
   dateLocale: "en-GB",
   repeatOptions: {

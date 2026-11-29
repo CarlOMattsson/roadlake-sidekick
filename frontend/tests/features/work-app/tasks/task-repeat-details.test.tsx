@@ -16,6 +16,7 @@ const weekly = {
   weekdays: [4],
   day_of_month: null,
   last_weekday: false,
+  mode: "from_completion" as const,
   until: null,
 };
 
@@ -86,6 +87,54 @@ describe("the repeat details of a Task", () => {
     );
     expect(screen.queryByText("Vilka dagar?")).toBeNull();
     expect(screen.getByText("Nästa gång: tis 15 dec")).toBeVisible();
+  });
+
+  it("offers what the next date counts from, and one tap changes only the mode", () => {
+    const onChoose = vi.fn();
+    render(
+      <TaskRepeat
+        rule={{ ...weekly, frequency: "yearly", weekdays: [] }}
+        title="Måla taket"
+        words={taskPlaceLabelsSv}
+        writable
+        busy={false}
+        dueAt="2026-03-01T08:00:00Z"
+        onChoose={onChoose}
+      />,
+    );
+    const group = within(
+      screen.getByRole("group", { name: "Räknas från för Måla taket" }),
+    );
+    expect(group.getByRole("button", { name: "Avbockning" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByText("Räknas från när uppgiften bockas av."),
+    ).toBeVisible();
+
+    group.getByRole("button", { name: "Fast kalender" }).click();
+
+    expect(onChoose).toHaveBeenCalledWith({
+      recurrence: { frequency: "yearly", interval: 1, mode: "fixed_calendar" },
+    });
+  });
+
+  it("shows a fixed-calendar rule's mode and the next date from the due date, in English", () => {
+    show(
+      { ...weekly, frequency: "yearly", weekdays: [], mode: "fixed_calendar" },
+      taskPlaceLabelsEn,
+      "2026-03-01T08:00:00Z",
+    );
+    expect(
+      screen.getByRole("button", { name: "Fixed calendar" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByText(
+        "Follows the calendar, even when the task is completed early or late.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByText("Next: Mon 1 Mar 2027")).toBeVisible();
   });
 
   it("shows nothing for a Task that does not repeat", () => {

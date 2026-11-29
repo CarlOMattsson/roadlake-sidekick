@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastmcp import FastMCP
 from fastmcp.apps import AppConfig
@@ -19,6 +20,7 @@ from sidekick.mcp.results import card_result, output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.text import (
     EMPTY_WORK_NOTE,
+    stored_dates,
 )
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.mcp.work_text import (
@@ -61,6 +63,7 @@ from sidekick.structured.work_records import (
     ProjectDetailOutput,
     ProjectOutput,
     ProjectPageOutput,
+    ProjectRecord,
     UpdatedDomainOutput,
     UpdatedProcessOutput,
     UpdatedProjectOutput,
@@ -202,6 +205,14 @@ def _register_get_project(mcp: FastMCP, ctx: ToolContext) -> None:
         )
 
 
+def _project_ref(record: ProjectRecord, zone: ZoneInfo) -> str:
+    """The Project's reference line, then a row with its stored start and target dates."""
+
+    ref = record_ref(record.id, record.version, record.title, parent=("domain", record.domain_id))
+    stored = stored_dates(zone, start=record.start_date, target=record.target_date)
+    return "\n".join([ref, *stored])
+
+
 def _register_create_project(mcp: FastMCP, ctx: ToolContext) -> None:
     @mcp.tool(
         name="create_project",
@@ -244,9 +255,7 @@ def _register_create_project(mcp: FastMCP, ctx: ToolContext) -> None:
             structured.model_dump(mode="json"),
             spoken_line(
                 f"Created project {cell(record.title)}.",
-                record_ref(
-                    record.id, record.version, record.title, parent=("domain", record.domain_id)
-                ),
+                _project_ref(record, ctx.container.settings.owner_zone),
             ),
         )
 
@@ -284,9 +293,7 @@ def _register_update_project(mcp: FastMCP, ctx: ToolContext) -> None:
             updated(UpdatedProjectOutput, structured, changes).model_dump(mode="json"),
             spoken_line(
                 f"Updated project {cell(record.title)}.{ignored_nulls_note(changes.ignored_nulls)}",
-                record_ref(
-                    record.id, record.version, record.title, parent=("domain", record.domain_id)
-                ),
+                _project_ref(record, ctx.container.settings.owner_zone),
             ),
         )
 

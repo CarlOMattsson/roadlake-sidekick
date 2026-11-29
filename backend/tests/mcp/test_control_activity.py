@@ -9,7 +9,7 @@ import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastmcp import Client, FastMCP
@@ -45,17 +45,28 @@ async def _create_tasks(client: Client, count: int, prefix: str) -> None:
         )
 
 
-def _record_activity(container: Container, owner: Any, aggregate_type: str, summary: str) -> None:
-    """Write a ledger row the way the owning domain service does, for one aggregate type."""
+def _record_activity(
+    container: Container,
+    owner: Any,
+    aggregate_type: str,
+    summary: str,
+    aggregate_id: UUID | None = None,
+    version: int = 1,
+) -> UUID:
+    """Write a ledger row the way the owning domain service does, for one aggregate type.
+
+    Returns the id of the record it is about, a new one unless `aggregate_id` names it.
+    """
     ledger = ActivityLedger(container.activity.store)
+    record = aggregate_id or uuid4()
 
     def operation(session: Any) -> None:
         ledger.append(
             session,
             owner_id=owner,
             aggregate_type=aggregate_type,
-            aggregate_id=uuid4(),
-            aggregate_version=1,
+            aggregate_id=record,
+            aggregate_version=version,
             event_type=f"{aggregate_type}.recorded",
             actor_type="user",
             actor_id=owner,
@@ -66,11 +77,12 @@ def _record_activity(container: Container, owner: Any, aggregate_type: str, summ
         )
 
     container.activity.store.transaction(operation)
+    return record
 
 
-def _record_process_run_activity(container: Container, owner: Any) -> None:
+def _record_process_run_activity(container: Container, owner: Any) -> UUID:
     """Write the ledger row `ProcessRunService` writes when a process run materializes."""
-    _record_activity(
+    return _record_activity(
         container, owner, "process_run", f"Process run created: {PROCESS_RUN_SENTINEL}"
     )
 
@@ -393,3 +405,133 @@ async def test_automation_run_entries_are_task_scoped() -> None:
     ]
     assert AUTOMATION_RUN_SENTINEL in str(tasks_only.structured_content)
     assert PROCESS_RUN_SENTINEL not in str(tasks_only.structured_content)
+
+
+async def _entries(client: Client, **arguments: Any) -> Any:
+    return await client.call_tool("list_assistant_activity", arguments, raise_on_error=False)
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_filters_to_what_happened_to_one_record() -> None:
+    container = create_container(make_settings(), database_factory())
+    owner = container.auth.provision_user("owner", "Owner")
+    async with Client(_server_for(container, Actor(owner, WRITE_SCOPES))) as client:
+        created = await client.call_tool(
+            "create_task", {"title": TITLE_SENTINEL, "idempotency_key": "filter-key-001"}
+        )
+        await _create_tasks(client, 2, "other")
+    task_id = created.structured_content["task"]["id"]
+    earlier = _record_activity(container, owner, "task", "Reviewed: first")
+    _record_activity(container, owner, "task", "Reviewed: second", aggregate_id=earlier, version=2)
+
+    async with Client(_server_for(container, Actor(owner, READ_SCOPES))) as client:
+        everything = await _entries(client)
+        one_task = await _entries(client, aggregate_type="task", aggregate_id=task_id)
+        two_entries = await _entries(client, aggregate_type="task", aggregate_id=str(earlier))
+        redacted = await _entries(
+            client, aggregate_type="task", aggregate_id=task_id, include_content=False
+        )
+        only_type = await _entries(client, aggregate_type="task")
+        unknown = await _entries(client, aggregate_type="task", aggregate_id=str(uuid4()))
+
+    assert len(everything.structured_content["items"]) == 5
+    [entry] = one_task.structured_content["items"]
+    assert entry["aggregate_id"] == task_id and entry["operation"] == "create_task"
+    assert TITLE_SENTINEL in str(one_task.structured_content)
+    assert TITLE_SENTINEL not in str(redacted.structured_content)
+    items = two_entries.structured_content["items"]
+    assert [item["summary"] for item in items] == ["Reviewed: second", "Reviewed: first"]
+    assert {item["aggregate_id"] for item in items} == {str(earlier)}
+    assert len(only_type.structured_content["items"]) == 5
+    assert unknown.structured_content["items"] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_an_id_without_its_type_is_a_validation_error() -> None:
+    container = create_container(make_settings(), database_factory())
+    owner = container.auth.provision_user("owner", "Owner")
+
+    async with Client(_server_for(container, Actor(owner, READ_SCOPES))) as client:
+        refused = await _entries(client, aggregate_id=str(uuid4()))
+        malformed = await _entries(client, aggregate_type="Task; drop", aggregate_id=str(uuid4()))
+        not_an_id = await _entries(client, aggregate_type="task", aggregate_id="nope")
+
+    assert refused.is_error and refused.structured_content["code"] == "validation_error"
+    assert malformed.is_error and not_an_id.is_error
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_another_owners_record_shows_nothing() -> None:
+    container = create_container(make_settings(), database_factory())
+    owner = container.auth.provision_user("owner", "Owner")
+    other = container.auth.provision_user("other-owner", "Other")
+    async with Client(_server_for(container, Actor(owner, WRITE_SCOPES))) as client:
+        created = await client.call_tool(
+            "create_task", {"title": TITLE_SENTINEL, "idempotency_key": "owner-key-001"}
+        )
+    task_id = created.structured_content["task"]["id"]
+
+    async with Client(_server_for(container, Actor(other, READ_SCOPES))) as client:
+        theirs = await _entries(client, aggregate_type="task", aggregate_id=task_id)
+    async with Client(_server_for(container, Actor(owner, READ_SCOPES))) as client:
+        mine = await _entries(client, aggregate_type="task", aggregate_id=task_id)
+
+    assert theirs.structured_content["items"] == []
+    assert TITLE_SENTINEL not in str(theirs.structured_content)
+    assert len(mine.structured_content["items"]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_type_that_needs_projects_read_stays_hidden_when_asked_for_by_id() -> None:
+    container = create_container(make_settings(), database_factory())
+    owner = container.auth.provision_user("owner", "Owner")
+    run_id = _record_process_run_activity(container, owner)
+
+    async with Client(_server_for(container, Actor(owner, READ_SCOPES))) as client:
+        without = await _entries(
+            client, aggregate_type="process_run", aggregate_id=str(run_id), include_content=True
+        )
+    async with Client(_server_for(container, Actor(owner, PROJECTS_READ_SCOPES))) as client:
+        with_projects = await _entries(
+            client, aggregate_type="process_run", aggregate_id=str(run_id), include_content=True
+        )
+
+    assert without.structured_content["items"] == []
+    assert PROCESS_RUN_SENTINEL not in str(without.structured_content)
+    [entry] = with_projects.structured_content["items"]
+    assert entry["aggregate_id"] == str(run_id)
+    assert PROCESS_RUN_SENTINEL in str(with_projects.structured_content)
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_pages_through_one_records_entries_and_the_cursor_keeps_its_filter() -> None:
+    container = create_container(make_settings(), database_factory())
+    owner = container.auth.provision_user("owner", "Owner")
+    record = _record_activity(container, owner, "task", "Step 1")
+    for index in range(2, 4):
+        _record_activity(
+            container, owner, "task", f"Step {index}", aggregate_id=record, version=index
+        )
+    _record_activity(container, owner, "task", "Another record")
+    filtered = {"aggregate_type": "task", "aggregate_id": str(record), "limit": 2}
+
+    async with Client(_server_for(container, Actor(owner, READ_SCOPES))) as client:
+        first = await _entries(client, **filtered)
+        cursor = first.structured_content["next_cursor"]
+        second = await _entries(client, cursor=cursor, **filtered)
+        widened = await _entries(client, cursor=cursor, aggregate_type="task", limit=2)
+        redirected = await _entries(
+            client, cursor=cursor, **{**filtered, "aggregate_id": str(uuid4())}
+        )
+
+    summaries = [
+        item["summary"] for page in (first, second) for item in page.structured_content["items"]
+    ]
+    assert summaries == ["Step 3", "Step 2", "Step 1"]
+    assert second.structured_content["next_cursor"] is None
+    assert widened.is_error and redirected.is_error

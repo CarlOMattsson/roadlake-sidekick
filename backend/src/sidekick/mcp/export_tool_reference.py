@@ -278,6 +278,14 @@ AREAS: tuple[Area, ...] = (
         "license",
         ("set_license_key",),
     ),
+    Area(
+        "Connections",
+        "connections",
+        ("list_connections", "revoke_connection"),
+        "A connection is a personal token, a paired device or a webhook token. The Claude "
+        "connector itself is managed in Claude's settings and is not listed. Revoking cannot be "
+        "undone.",
+    ),
 )
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")

@@ -91,7 +91,15 @@ CHARS_PER_TOKEN = 3.5
 # 2026-11-23: raised to 28 900 for the app link that `list_automations` and `get_automation` now
 # carry (the app opens on them) and `get_automation`'s description of the auto-apply confirmation
 # and caps; measured 28 856 for the 96 model-visible tools, rounded up.
-TOKEN_BUDGET = 28_900
+# 2026-11-28: raised to 29 200 for the two connection tools (`list_connections`,
+# `revoke_connection`: the owner's list of credentials and revoking one, 270 and 360 characters of
+# description, `kind`, `connection_id` and `confirm`); measured 29 193 for the 98 model-visible
+# tools, rounded up.
+# 2026-11-28: raised to 29 300 for the two optional arguments of `list_assistant_activity`
+# (`aggregate_type`, `aggregate_id`: what happened to one record); measured 29 283, rounded up.
+# 2026-11-28: raised to 29 500 when the connection tools, the recurrence mode and the put-back
+# description of `add_shopping_items` landed together; measured ~29 417, rounded up.
+TOKEN_BUDGET = 29_500
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -136,7 +144,14 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # provenance fields) and 257 842; measured 274 575 for the 96 model-visible tools, rounded up.
 # 2026-11-23: raised to 276 200 for the auto-apply flag in every automation record and the caps in
 # the full one (`auto_apply_limits`); measured 276 147 for the 96 model-visible tools, rounded up.
-OUTPUT_SCHEMA_CHAR_CAP = 276_200
+# 2026-11-28: raised to 276 500 for `weekday` and `timezone` in the output of `get_today_brief` and
+# `get_start` (about 50 characters each, four properties); measured 276 401, rounded up.
+# 2026-11-28: raised to 279 100 for the output of the two connection tools (one record per
+# connection with its kind, capabilities, status and dates); measured 279 004 for the 98
+# model-visible tools, rounded up.
+# All of the 2026-11-28 changes together, with the recurrence mode and the put-back fields of
+# `add_shopping_items`: measured 281 008 for the 98 model-visible tools, rounded up.
+OUTPUT_SCHEMA_CHAR_CAP = 281_100
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

@@ -427,7 +427,7 @@ async def test_open_count_follows_adds_merges_and_purchases() -> None:
         )
         assert _data(bought)["open_count"] == 3
 
-        # A merge into an open item adds no open row; a bought item is not a merge target.
+        # A merge into an open item adds no open row; a bought item is put back, which opens it.
         merged = await _add(
             client,
             list_id,
@@ -435,8 +435,10 @@ async def test_open_count_follows_adds_merges_and_purchases() -> None:
             [{"name": "Smör"}, {"name": "Mjölk"}],
             merge_duplicates=True,
         )
-        assert _data(merged)["merged_count"] == 1
+        assert _data(merged)["merged_count"] == 2
+        assert _data(merged)["put_back_count"] == 1
         assert _data(merged)["open_count"] == 4
+        assert _data(merged)["items"][1]["item"]["id"] == milk["id"]
     finally:
         await client.__aexit__(None, None, None)
 
@@ -465,5 +467,55 @@ async def test_open_count_on_batch_purchase_counts_the_one_list() -> None:
             },
         )
         assert _data(bought)["open_count"] == 1
+    finally:
+        await client.__aexit__(None, None, None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_add_shopping_items_puts_a_bought_item_back_and_says_so() -> None:
+    client, list_id = await _client_with_list("putback")
+    try:
+        added = await _add(
+            client,
+            list_id,
+            "putback-add-001",
+            [
+                {"name": "Bananer", "quantity": "6", "unit": "st", "store": "ICA"},
+                {"name": "Mjölk 3 %"},
+            ],
+        )
+        bananas, milk = (entry["item"] for entry in _data(added)["items"])
+        await client.call_tool(
+            "set_shopping_items_purchased",
+            {
+                "items": [
+                    {"item_id": item["id"], "version": item["version"]} for item in (bananas, milk)
+                ],
+                "purchased": True,
+                "idempotency_key": "putback-buy-001",
+            },
+        )
+
+        again = await _add(
+            client, list_id, "putback-add-002", [{"name": "Banan"}, {"name": "Mjölk"}]
+        )
+
+        data = _data(again)
+        assert [entry["put_back"] for entry in data["items"]] == [True, False]
+        assert data["put_back_count"] == 1 and data["merged_count"] == 1
+        assert data["items"][0]["item"]["id"] == bananas["id"]
+        assert data["items"][0]["item"]["purchased"] is False
+        assert data["items"][0]["item"]["store"] == "ICA"
+        [possible] = data["items"][1]["possible_matches"]
+        assert possible["item_id"] == milk["id"] and possible["reason"] == "similar_name"
+        text = _text(again)
+        assert text.splitlines()[0] == (
+            "Put back Bananer (6 st) on Veckohandel; already bought there, so no new row. "
+            "Added Mjölk to Veckohandel. Mjölk was added as a new row but may be the bought "
+            f"Mjölk 3 % 1 ({milk['id']} v2); ask the user before putting that back."
+        )
+        assert "(put back, now 6 st Bananer)" in text
+        assert "(possible match, not merged: Mjölk 3 % 1" in text
     finally:
         await client.__aexit__(None, None, None)

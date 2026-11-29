@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastmcp import FastMCP
 from fastmcp.apps import AppConfig
@@ -17,6 +18,7 @@ from sidekick.mcp.idempotency import IdempotencyKey
 from sidekick.mcp.patch import CLEAR_SENTENCE, ignored_nulls_note, updated
 from sidekick.mcp.results import card_result, output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
+from sidekick.mcp.text import stored_dates
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.mcp.work_text import (
     cell,
@@ -51,15 +53,23 @@ from sidekick.work.domain.planning import MAX_TAGS_PER_RECORD
 _Version = Annotated[int, Field(ge=1)]
 
 
-def _task_reply(structured: TaskOutput | UpdatedTaskOutput, verb: str) -> ToolResult:
-    """`<verb> task <title>.` and the task's reference line, as the tool result."""
+def _task_reply(
+    structured: TaskOutput | UpdatedTaskOutput, verb: str, zone: ZoneInfo
+) -> ToolResult:
+    """`<verb> task <title>.`, the task's reference line and its stored dates, as the result.
+
+    The dates row echoes due and earliest start on the owner's clock with weekday and zone, so a
+    wrong day is seen at once.
+    """
     record = structured.task
+    ref = record_ref(record.id, record.version, record.title, parent=task_parent(record))
+    stored = stored_dates(zone, due=record.due_at, not_before=record.not_before)
     ignored = structured.ignored_nulls if isinstance(structured, UpdatedTaskOutput) else ()
     return result(
         structured.model_dump(mode="json"),
         spoken_line(
             f"{verb} task {cell(record.title)}.{ignored_nulls_note(ignored)}",
-            record_ref(record.id, record.version, record.title, parent=task_parent(record)),
+            "\n".join([ref, *stored]),
         ),
     )
 
@@ -147,7 +157,7 @@ def _register_create_task(mcp: FastMCP, ctx: ToolContext) -> None:
             tags=tags or (),
             correlation_id=request_correlation_id_or_new(),
         )
-        return _task_reply(structured, "Created")
+        return _task_reply(structured, "Created", ctx.container.settings.owner_zone)
 
 
 def _register_update_task(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -178,7 +188,11 @@ def _register_update_task(mcp: FastMCP, ctx: ToolContext) -> None:
             changes=changes,
             correlation_id=request_correlation_id_or_new(),
         )
-        return _task_reply(updated(UpdatedTaskOutput, structured, changes), "Updated")
+        return _task_reply(
+            updated(UpdatedTaskOutput, structured, changes),
+            "Updated",
+            ctx.container.settings.owner_zone,
+        )
 
 
 def _register_complete_task(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -207,7 +221,7 @@ def _register_complete_task(mcp: FastMCP, ctx: ToolContext) -> None:
             idempotency_key=idempotency_key,
             correlation_id=request_correlation_id_or_new(),
         )
-        return _task_reply(structured, "Completed")
+        return _task_reply(structured, "Completed", ctx.container.settings.owner_zone)
 
 
 # The restored Task in brief (get_task reads the rest): one more full Task schema would cost about

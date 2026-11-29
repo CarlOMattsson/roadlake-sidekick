@@ -22,6 +22,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final
 
+from sidekick.connections.service import CONNECTIONS_SCOPE
 from sidekick.lifecycle.application.service import CHANGE_SCOPES, READ_SCOPES, WRITE_SCOPES
 from sidekick.mcp.reply_scopes import WRITE_REPLY_READ_SCOPES
 from sidekick.memory.application.recall import KIND_READ_SCOPE as MEMORY_READ_SCOPE
@@ -140,6 +141,8 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     # The instance's license key (D-081: offline signed license keys) is an administrative change
     # with a scope of its own.
     "set_license_key": ToolScopes(("license:write",)),
+    # The owner's connections: seeing and ending the other credentials is administrative too.
+    **_tools(ToolScopes((CONNECTIONS_SCOPE,)), "list_connections", "revoke_connection"),
     # Work: Projects, Domains, Processes, tags and saved views.
     **_tools(
         ToolScopes(("projects:read",)),

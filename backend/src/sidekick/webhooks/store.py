@@ -17,6 +17,7 @@ from uuid import UUID
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from sidekick.shared.change_source import current_change_source
 from sidekick.shared.persistence.models import AuditEventRow, UserRow, WebhookTokenRow
 from sidekick.shared.types import TxSession, new_uuid7
 
@@ -175,7 +176,13 @@ class WebhookTokenStore:
 
     @staticmethod
     def append_audit(
-        session: TxSession, actor_id: UUID, event: str, token_id: UUID, occurred_at: datetime
+        session: TxSession,
+        actor_id: UUID,
+        event: str,
+        token_id: UUID,
+        occurred_at: datetime,
+        *,
+        correlation_id: str | None = None,
     ) -> None:
         session.add(
             AuditEventRow(
@@ -184,9 +191,10 @@ class WebhookTokenStore:
                 event=event,
                 outcome="success",
                 reason=None,
-                correlation_id=None,
+                correlation_id=correlation_id,
                 target_type="webhook_token",
                 target_id=token_id,
+                source=current_change_source(),
                 occurred_at=occurred_at,
             )
         )

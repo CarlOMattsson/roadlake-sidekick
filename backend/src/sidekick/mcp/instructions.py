@@ -82,7 +82,8 @@ def server_instructions(enabled: Collection[str]) -> str:
                 "'Jag är på <butik>': list_shopping_lists, then get_shopping_list with store. "
                 "'Jag har tagit X och Y': set_shopping_items_purchased.",
             ),
-            "'Påminn mig': create_task with due_at; say Sidekick sends no notification.",
+            "'Påminn mig': create_task with timed due_at; only a paired phone is pushed, "
+            "if push is on.",
             *_when(
                 enabled,
                 ("shopping",),

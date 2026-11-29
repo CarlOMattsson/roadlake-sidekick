@@ -132,6 +132,9 @@ class Healthy:
             return str(self.schema)
         if "migration_id from _yoyo_migration" in call:
             return f"{self.schema:04d}_head"
+        if "get_settings" in call and "neutral_copy" in call:
+            # The drill's probe of the restored api: it answers what a neutral copy says.
+            return "neutral_copy=True memory_ingest_enabled=False\n"
         if "create-user" in call:
             return "created\n00000000-0000-4000-8000-000000000001\n"
         if "sidekick.users" in call:

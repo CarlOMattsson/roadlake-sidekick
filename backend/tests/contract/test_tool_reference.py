@@ -135,13 +135,21 @@ def test_the_scope_table_covers_exactly_the_contract_and_only_real_scopes() -> N
         assert describe(scopes) != "none", name
 
 
+# A read that is administrative: what can reach the instance is the owner's to see, so a token that
+# only reads records is refused. It names the one owner scope, `license:write`, and no other.
+ADMINISTRATIVE_READS = {"list_connections": ("license:write",)}
+
+
 def test_write_tools_name_a_write_scope_and_read_tools_none() -> None:
     for tool in _contract():
         scopes = TOOL_SCOPES[tool["name"]]
         named = (*scopes.requires, *scopes.any_of)
         named_write = any(s.endswith(":write") for s in named)
         if _read_only(tool):
-            assert not named_write, tool["name"]
+            if tool["name"] in ADMINISTRATIVE_READS:
+                assert named == ADMINISTRATIVE_READS[tool["name"]], tool["name"]
+            else:
+                assert not named_write, tool["name"]
         else:
             # `ai:run` and `automation:run` are the write scopes of the tools that run an approved
             # AI step and of the two a routine runs an approved automation with.

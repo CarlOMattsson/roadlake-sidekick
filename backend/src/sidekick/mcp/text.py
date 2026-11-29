@@ -1,8 +1,10 @@
 """Helpers for the model-facing summary line (block 1) of MCP tool results."""
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
+from sidekick.shared.owner_day import day_label, moment_label
 from sidekick.start.application.compose import UPCOMING_DAYS
 
 MAX_ROWS = 50
@@ -115,3 +117,20 @@ def spoken_date(day: date, today: date) -> str:
 
     text = f"{day.day} {MONTH_NAMES[day.month - 1]}"
     return text if day.year == today.year else f"{text} {day.year}"
+
+
+def stored_dates(zone: ZoneInfo, **dates: date | datetime | None) -> list[str]:
+    """One row echoing the dates a write stored, each with its weekday in the owner's zone.
+
+    The label is the keyword with underscores as spaces (`not_before` reads "not before"); a date
+    that is None is left out, and no row is returned when none is set. A datetime is shown on the
+    owner's wall clock with the zone name, a date as the calendar day.
+    """
+
+    shown = [
+        f"{name.replace('_', ' ')} "
+        f"{moment_label(value, zone) if isinstance(value, datetime) else day_label(value)}"
+        for name, value in dates.items()
+        if value is not None
+    ]
+    return [f"Stored: {'; '.join(shown)}."] if shown else []

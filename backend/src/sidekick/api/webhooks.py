@@ -247,12 +247,13 @@ def create_webhooks_router(clock: Callable[[], float] = monotonic) -> APIRouter:
     ) -> JSONResponse:
         actor = operation_actor(credential, SHOPPING_ITEM_ADD)
         body = await SHOPPING_ITEM_BODY.read(request)
+        # A quantity the caller left out stays unsent, so a bought item put back keeps its own.
         item = BatchItem(
             client_ref=ITEM_CLIENT_REF,
             name=body.name,
-            quantity=body.quantity,
             unit=body.unit,
             note=body.note,
+            **body.model_dump(include={"quantity"}, exclude_unset=True),
         )
         container = container_of(request)
         added = await run_in_threadpool(

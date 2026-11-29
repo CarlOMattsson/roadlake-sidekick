@@ -30,6 +30,7 @@ Nyckeln är frivillig. Ingen rättighet enligt licensen beror på den.
 - En giltig nyckel tar bara bort den påminnelsen. Inget annat ändras och ingen funktion är låst.
 - Med nyckel visar Inställningar (Android-appen) och Kontroll (MCP-apparna) "Licensierad till" och namnet på nyckeln, och dagen den går ut.
 - En nyckel gäller en viss tid. När den går ut kommer bara påminnelsen tillbaka. Din data och dina funktioner är som förut.
+- Uppdateringar och databasmigreringar körs alltid lokalt, med eller utan nyckel. En utgången nyckel låser aldrig ute dig från din egen data eller från nyare versioner.
 - En nyckel är signerad av licensgivaren och kontrolleras utan nätverk mot en publik nyckel, så Sidekick kontaktar aldrig någon server för att kontrollera den.
   Bara licensgivaren kan göra giltiga nycklar.
 

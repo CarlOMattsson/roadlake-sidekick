@@ -78,6 +78,26 @@ owner that already holds data is refused, and so is a wrong key or a changed pla
 ./restore.sh --backup FILE.skbackup --target-owner UUID [--source-owner UUID] --apply
 ```
 
+**Test restore: a neutral copy.** A copy restored from a backup has the original's push subscriptions, webhook tokens and
+keys. Brought up as it is, it could send reminders to the owner's phone, run server AI on the owner's model account,
+write to the owner's memory bank and overwrite backups. Add `--neutral` to `restore.sh --apply` (it writes
+`SIDEKICK_NEUTRAL_COPY=true` into `selfhost.env` before it writes anything) or set that line yourself before you start
+a copy:
+
+```bash
+./restore.sh --backup FILE.skbackup --target-owner UUID --apply --neutral
+```
+
+With `SIDEKICK_NEUTRAL_COPY=true` every Sidekick process forces these off, whatever their own variables say, and no other
+setting can turn one back on: push delivery (`SIDEKICK_PUSH_ENABLED`), server AI and its check
+(`SIDEKICK_AI_RUNNER_ENABLED`, `SIDEKICK_AI_CHECK_PROVIDER`), the webhook entrance (`SIDEKICK_WEBHOOKS_ENABLED`), derived
+memory including sending and the bank sweep (`SIDEKICK_MEMORY_ENABLED`, `SIDEKICK_MEMORY_INGEST_ENABLED`,
+`SIDEKICK_MEMORY_ORPHAN_SWEEP_ENABLED`) and scheduled backups (`SIDEKICK_BACKUP_ENABLED`). Reading the copy keeps
+working: the MCP server, the companion adapter and the API stay on, and so do the tasks that recur inside the copy.
+Every process logs `NEUTRAL COPY` once at start. Restart the stack for the line to apply; to turn the copy into a live
+instance, delete the line and restart. Never set it on the live instance, and do not point a phone at a copy that is
+meant to be quiet.
+
 Photos come back with the owner. `restore.sh` takes the `media/` folder that sits next to the backup file, or the one you
 name with `--media-dir DIR`, and writes the files into the `media` volume under the target owner. The plan shows how many
 files it lists and how many it can read; without the folder the plan says none can be read and `--apply` refuses before

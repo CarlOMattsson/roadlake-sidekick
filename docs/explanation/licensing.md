@@ -30,6 +30,7 @@ The key is optional. No right under the license depends on it.
 - A valid key removes only that reminder. Nothing else changes and no feature is locked.
 - With a key, Settings (Android app) and Control (MCP apps) show "Licensed to" and the name on the key, and the day it runs out.
 - A key is time-limited. When it expires only the reminder comes back. Your data and features stay as they were.
+- Updates and database migrations always run locally, with or without a key. An expired key never locks you out of your own data or of newer versions.
 - A key is signed by the licensor and checked offline against a public key, so Sidekick never contacts a server to check it.
   Only the licensor can make valid keys.
 

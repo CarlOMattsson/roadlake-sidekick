@@ -6,13 +6,13 @@ day's entries and summary status from the journal day (as `get_journal_day`), an
 shopping lists from Shopping. Each part needs its own read scope. A part whose scope is missing
 is left out of structuredContent without an error, as the Journal tools leave out content they may
 not see.
-The day is the owner's calendar day in `Settings.owner_zone`.
+The day is the owner's calendar day in `Settings.owner_zone`; the result also names that zone and
+the day's weekday, so a date is never worked out from the clock alone.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 
 from fastmcp import FastMCP
 from fastmcp.tools import ToolResult
@@ -31,16 +31,15 @@ from sidekick.start.application.compose import (
     compose_brief,
 )
 from sidekick.start.sources import JournalDayFactsSource, ShoppingListsSource, WorkAgendaSource
-from sidekick.structured.base import Output
+from sidekick.structured.owner_day import OwnerDayOutput, day_line, owner_day_fields
 
 # The part records live with the composition; this module still names them for its callers.
 __all__ = ["BriefDiary", "BriefShopping", "BriefShoppingList", "BriefTasks", "register_brief_tools"]
 
 
-class BriefOutput(Output):
+class BriefOutput(OwnerDayOutput):
     """A part is present only when its read scope was held; a missing scope omits its key."""
 
-    day: date
     tasks: BriefTasks | None = None
     diary: BriefDiary | None = None
     shopping: BriefShopping | None = None
@@ -177,14 +176,15 @@ def register_brief_tools(mcp: FastMCP, ctx: ToolContext) -> None:
     def get_today_brief() -> ToolResult:
         actor = ctx.actor_provider()
         now = ctx.container.work_lists.clock.now()
-        day = now.astimezone(ctx.container.settings.owner_zone).date()
+        owner_day = owner_day_fields(now, ctx.container.settings.owner_zone)
         parts = compose_brief(
             actor,
             now,
-            day,
+            owner_day["day"],
             agenda=WorkAgendaSource(ctx.container.work_lists),
             journal=JournalDayFactsSource(ctx.container.journal_day),
             shopping=ShoppingListsSource(ctx.container.shopping),
         )
-        structured = BriefOutput(day=day, **parts).model_dump(mode="json", exclude_unset=True)
-        return result(structured, _summary_text(parts, ctx.container.settings.mcp_app_locale))
+        structured = BriefOutput(**owner_day, **parts).model_dump(mode="json", exclude_unset=True)
+        summary = _summary_text(parts, ctx.container.settings.mcp_app_locale)
+        return result(structured, f"{summary}\n{day_line(owner_day)}")

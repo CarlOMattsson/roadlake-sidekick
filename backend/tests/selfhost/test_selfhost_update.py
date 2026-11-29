@@ -555,6 +555,39 @@ def test_an_unknown_worker_state_aborts_before_anything_is_stopped(harness: Harn
     assert all(harness.running_now().values())
 
 
+@pytest.mark.parametrize("value", ["true", "TRUE", '"true"', "1", "yes", "on"])
+def test_a_neutral_copy_is_not_updated_and_nothing_is_touched(harness: Harness, value: str) -> None:
+    """The backup worker writes no backup on a neutral copy, so the updater refuses up front."""
+
+    env_file = harness.directory / "selfhost.env"
+    env_file.write_text(
+        env_file.read_text(encoding="utf-8") + f"SIDEKICK_NEUTRAL_COPY={value}\n", encoding="utf-8"
+    )
+
+    result = harness.apply()
+
+    assert result.returncode == 1
+    assert "neutral copy" in result.stderr
+    assert "SIDEKICK_NEUTRAL_COPY" in result.stderr  # says which line to clear
+    assert "placeholder-for-the-test" not in result.stdout + result.stderr  # the file is not echoed
+    calls = harness.calls()
+    assert stops(calls) == []
+    assert not any(call["sub"] == "pg_dump" for call in calls)
+    assert not any(is_migrate(call) for call in calls)
+    assert all(harness.running_now().values())
+
+
+@pytest.mark.parametrize("line", ["SIDEKICK_NEUTRAL_COPY=false", "SIDEKICK_NEUTRAL_COPY=", ""])
+def test_an_instance_not_marked_neutral_is_updated_as_before(harness: Harness, line: str) -> None:
+    env_file = harness.directory / "selfhost.env"
+    env_file.write_text(env_file.read_text(encoding="utf-8") + line + "\n", encoding="utf-8")
+
+    result = harness.apply()
+
+    assert result.returncode == 0, result.stderr
+    assert "neutral copy" not in result.stderr
+
+
 def test_every_writer_is_stopped_before_the_owner_backup_and_the_snapshot(
     harness: Harness,
 ) -> None:

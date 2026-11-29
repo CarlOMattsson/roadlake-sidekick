@@ -12,6 +12,7 @@ from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.shared.auth.verification_signal import mark_verified
+from sidekick.shared.change_source import current_change_source
 from sidekick.shared.errors.core import RefusedError
 from sidekick.shared.persistence.models import (
     AuditEventRow,
@@ -238,14 +239,23 @@ class AuthService:
                 for row in rows
             ]
 
-    def revoke_personal_token(self, token_id: UUID) -> bool:
+    def revoke_personal_token(self, token_id: UUID, *, correlation_id: str | None = None) -> bool:
+        """Revoke one token row; `False` only for an unknown id. Revoking twice changes nothing."""
+
         with self._session_factory.begin() as session:
             row = session.get(PersonalAccessTokenRow, token_id)
             if row is None:
                 return False
             if row.revoked_at is None:
                 row.revoked_at = utc_now()
-                self._audit(session, row.user_id, "auth.token_revoked", "success")
+                self._audit(
+                    session,
+                    row.user_id,
+                    "auth.token_revoked",
+                    "success",
+                    target_id=row.id,
+                    correlation_id=correlation_id,
+                )
             return True
 
     def disable_user(self, user_id: UUID) -> bool:
@@ -365,6 +375,8 @@ class AuthService:
         outcome: str,
         *,
         reason: str | None = None,
+        target_id: UUID | None = None,
+        correlation_id: str | None = None,
     ) -> None:
         session.add(
             AuditEventRow(
@@ -373,9 +385,10 @@ class AuthService:
                 event=event,
                 outcome=outcome,
                 reason=reason,
-                correlation_id=None,
-                target_type=None,
-                target_id=None,
+                correlation_id=correlation_id,
+                target_type="personal_token" if target_id is not None else None,
+                target_id=target_id,
+                source=current_change_source(),
                 occurred_at=utc_now(),
             )
         )

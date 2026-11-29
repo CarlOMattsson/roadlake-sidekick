@@ -68,6 +68,9 @@ NAME_KIND: dict[str, str] = {
     "alias_id": "alias",
     "view_id": "view",
     "reference_id": "reference",
+    "connection_id": "connection",
+    # The activity filter names a record of the type given next to it; the sweep uses `task`.
+    "aggregate_id": "task",
 }
 # `kind` enum values (trash, memory exclusion, change refs) to the seeded kind they address.
 ENUM_KIND: dict[str, str] = {"journal_entry": "entry", "shopping_item": "item"}
@@ -463,6 +466,10 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
             "trash_journal_photo", {"photo_id": photo.id, "expected_version": photo.version}
         )
         seed.records["trashed_photo"] = Record(photo.id, moved["version"])
+    # A personal token, the connection a revoke by another owner must not reach.
+    container.auth.create_personal_token(user_id, f"{marker} connection", frozenset({"tasks:read"}))
+    [token] = container.auth.list_personal_tokens(user_id)
+    seed.records["connection"] = Record(str(token.id), None)
     return seed
 
 

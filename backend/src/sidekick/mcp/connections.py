@@ -1,0 +1,171 @@
+"""The owner's connections: what can reach Sidekick besides the Claude connector, and revoking one.
+
+`list_connections` lists the personal tokens, paired companion devices and webhook tokens in one
+result. `revoke_connection` revokes one of them. Both call `ConnectionService`
+(`sidekick.connections`), which asks the service that owns each kind, the same ones the command
+line uses. Both need `license:write`, the strictest owner scope, so a token that only reads or
+writes records can neither see nor end the other credentials; a companion device or a webhook
+token is never accepted by `/mcp/` at all.
+
+No secret is ever returned: the records hold a kind, an id, a label, capabilities and dates, and
+the services behind them hold no token, digest or push endpoint to give. Revoking is the only
+change this module can make. It cannot be undone, so it takes `confirm=true` after the owner has
+said yes; without it the tool changes nothing and says what would be revoked.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import TYPE_CHECKING, Annotated, Literal
+from uuid import UUID
+
+from fastmcp import FastMCP
+from fastmcp.tools import ToolResult
+from pydantic import Field
+
+from sidekick.connections.service import CONNECTIONS_SCOPE, ConnectionKind
+from sidekick.mcp.annotations import DESTRUCTIVE, READ
+from sidekick.mcp.correlation import request_correlation_id_or_new
+from sidekick.mcp.results import output_schema, result
+from sidekick.mcp.text import flat
+from sidekick.mcp.tool_context import ToolContext
+from sidekick.structured.base import Output
+
+if TYPE_CHECKING:
+    from sidekick.connections.service import Connection
+
+CONNECTION_TOOL_NAMES = ("list_connections", "revoke_connection")
+CONNECTION_TOOL_SCOPES = {name: {CONNECTIONS_SCOPE} for name in CONNECTION_TOOL_NAMES}
+
+KIND_NAMES: dict[ConnectionKind, str] = {
+    "personal_token": "personal token",
+    "companion_device": "paired device",
+    "webhook_token": "webhook token",
+}
+# The sentence that tells Claude where the one connection this list cannot show is managed.
+CONNECTOR_NOTE = "The Claude connector itself is managed in Claude's settings, not here."
+
+LIST_DESCRIPTION = (
+    "Use this when the user asks what can reach their Sidekick: personal tokens, paired devices "
+    "and webhook tokens, with scopes, last use, expiry and whether revoked. Never returns a "
+    "secret. The Claude connector is not listed; it is managed in Claude's settings. Read-only. "
+    "Needs the owner scope license:write."
+)
+REVOKE_DESCRIPTION = (
+    "Use this only after the user gives an explicit yes in this turn to revoke one connection "
+    "from list_connections (kind, connection_id). Without confirm=true nothing changes and the "
+    "answer names what would be revoked; repeat with confirm=true after the yes. It cannot be "
+    "undone: the credential stops at once and must be paired or created again. Needs the owner "
+    "scope license:write."
+)
+
+
+class ConnectionRecord(Output):
+    """One connection. No token, key, hash or push endpoint exists in it."""
+
+    kind: ConnectionKind
+    id: UUID
+    label: Annotated[str, Field(max_length=120)]
+    capabilities: Annotated[list[Annotated[str, Field(max_length=64)]], Field(max_length=32)]
+    status: Literal["active", "expired", "revoked"]
+    created_at: datetime
+    last_used_at: datetime | None
+    expires_at: datetime | None
+    revoked_at: datetime | None
+
+
+class ConnectionListResult(Output):
+    items: Annotated[list[ConnectionRecord], Field(max_length=100)]
+    truncated: bool
+
+
+class RevokeConnectionResult(Output):
+    status: Literal["needs_confirmation", "revoked", "already_revoked"]
+    connection: ConnectionRecord
+
+
+def _record(item: Connection) -> ConnectionRecord:
+    return ConnectionRecord(
+        kind=item.kind,
+        id=item.id,
+        label=item.label,
+        capabilities=list(item.capabilities),
+        status=item.status,
+        created_at=item.created_at,
+        last_used_at=item.last_used_at,
+        expires_at=item.expires_at,
+        revoked_at=item.revoked_at,
+    )
+
+
+def _subject(item: Connection) -> str:
+    return f'{KIND_NAMES[item.kind]} "{flat(item.label)}"'
+
+
+def _list_summary(output: ConnectionListResult) -> str:
+    active = sum(1 for item in output.items if item.status == "active")
+    more = (
+        " The list is cut short; the oldest finished ones are left out." if output.truncated else ""
+    )
+    return f"Found {len(output.items)} connections, {active} of them active.{more} {CONNECTOR_NOTE}"
+
+
+def register_connection_tools(mcp: FastMCP, ctx: ToolContext) -> None:
+    """Register the list and the revoke tool over the connection use cases."""
+
+    @mcp.tool(
+        name="list_connections",
+        description=LIST_DESCRIPTION,
+        output_schema=output_schema(ConnectionListResult),
+        annotations=READ,
+    )
+    @ctx.instrument("list_connections")
+    def list_connections() -> ToolResult:
+        listed = ctx.container.connections.list_connections(ctx.actor_provider())
+        output = ConnectionListResult(
+            items=[_record(item) for item in listed.items], truncated=listed.truncated
+        )
+        return result(output.model_dump(mode="json"), _list_summary(output))
+
+    @mcp.tool(
+        name="revoke_connection",
+        description=REVOKE_DESCRIPTION,
+        output_schema=output_schema(RevokeConnectionResult),
+        annotations=DESTRUCTIVE,
+    )
+    @ctx.instrument("revoke_connection")
+    def revoke_connection(
+        kind: ConnectionKind, connection_id: UUID, confirm: bool = False
+    ) -> ToolResult:
+        actor = ctx.actor_provider()
+        service = ctx.container.connections
+        current = service.get_connection(actor, kind, connection_id)
+        if current.status == "revoked":
+            # Nothing to do, and nothing written: not even a device's push endpoint is touched.
+            output = RevokeConnectionResult(status="already_revoked", connection=_record(current))
+            return result(
+                output.model_dump(mode="json"), f"The {_subject(current)} was already revoked."
+            )
+        if not confirm:
+            output = RevokeConnectionResult(
+                status="needs_confirmation", connection=_record(current)
+            )
+            return result(
+                output.model_dump(mode="json"),
+                f"Not revoked yet. Revoking the {_subject(current)} cannot be undone; ask the "
+                "user, then repeat with confirm=true.",
+            )
+        revocation = service.revoke(
+            actor, kind, connection_id, correlation_id=request_correlation_id_or_new()
+        )
+        output = RevokeConnectionResult(
+            status="already_revoked" if revocation.was_already_revoked else "revoked",
+            connection=_record(revocation.connection),
+        )
+        subject = _subject(revocation.connection)
+        if revocation.was_already_revoked:
+            return result(output.model_dump(mode="json"), f"The {subject} was already revoked.")
+        return result(
+            output.model_dump(mode="json"),
+            f"Revoked the {subject}. It stops working at once and this cannot be undone.",
+        )

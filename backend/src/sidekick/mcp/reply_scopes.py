@@ -168,6 +168,9 @@ RECEIPT_ONLY_WRITES: Final[frozenset[str]] = frozenset(
         "mark_automation_report_seen",
         # The installation licence key; reaches no record.
         "set_license_key",
+        # Answers with the one connection it revoked, a label and dates, never a secret. Its own
+        # scope, `license:write`, is the one `list_connections` needs to show the same record.
+        "revoke_connection",
         # The journal tools that write the user's own text answer with that text and stay
         # write-only on purpose (the journal is written by hand, not by the assistant; pinned
         # by tests/mcp/test_journal_writes.py).

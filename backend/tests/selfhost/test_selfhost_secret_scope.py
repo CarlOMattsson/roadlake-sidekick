@@ -452,6 +452,7 @@ WORKER_CODE = {
             "memory_ingest_enabled",
             "memory_orphan_sweep_enabled",
             "memory_quiet_seconds",
+            "neutral_copy",
             "owner_zone",
         },
     ),

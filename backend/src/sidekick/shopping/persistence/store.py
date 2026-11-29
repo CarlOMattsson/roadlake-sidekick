@@ -183,6 +183,29 @@ class ShoppingStore(StoreBase):
         return [item_from_row(row) for row in rows]
 
     @staticmethod
+    def purchased_items(
+        session: Session, owner: UUID, list_id: UUID, *, limit: int
+    ) -> list[ShoppingItem]:
+        """Purchased, untrashed items of the list, most recently bought first; at most `limit`."""
+
+        rows = session.scalars(
+            select(ShoppingItemRow)
+            .where(
+                ShoppingItemRow.owner_id == owner,
+                ShoppingItemRow.list_id == list_id,
+                ShoppingItemRow.purchased.is_(True),
+                ShoppingItemRow.trashed_at.is_(None),
+            )
+            .order_by(
+                ShoppingItemRow.purchased_at.desc().nulls_last(),
+                ShoppingItemRow.created_at.desc(),
+                ShoppingItemRow.id,
+            )
+            .limit(limit)
+        )
+        return [item_from_row(row) for row in rows]
+
+    @staticmethod
     def has_active_contact(session: Session, owner: UUID, contact_id: UUID) -> bool:
         """Whether the owner has this live (not archived, not trashed) contact; the row is
         share-locked against deletion."""

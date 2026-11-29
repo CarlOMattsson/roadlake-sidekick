@@ -175,6 +175,8 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
     "control": (
         "list_recent_changes",
         "list_assistant_activity",
+        "list_connections",
+        "revoke_connection",
         "get_memory_status",
         "get_ai_usage",
         "set_memory_settings",

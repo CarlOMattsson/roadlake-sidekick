@@ -5,7 +5,8 @@ rest of Sidekick reads, so it adds no selection rules of its own and stores noth
 the read scope of the data it shows and is left out without an error when the scope is missing, as
 in `get_today_brief`. A part that fails is named in `unavailable` and the others stand. The spoken
 line holds counts only: no title, no name and no sentence a model wrote.
-The day is the owner's calendar day in `Settings.owner_zone`.
+The day is the owner's calendar day in `Settings.owner_zone`; a row after the spoken line names
+its weekday and the zone.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.shared.locale import DEFAULT_LOCALE, AppLocale
 from sidekick.start.application.start import StartParts
+from sidekick.structured.owner_day import day_line
 from sidekick.structured.start import StartOutput, start_structured
 
 DESCRIPTION = (
@@ -101,4 +103,5 @@ def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
             ctx.container, ctx.actor_provider(), correlation_id=request_correlation_id_or_new()
         )
         structured = built.output.model_dump(mode="json", exclude_unset=True)
-        return result(structured, _spoken_line(built.parts, ctx.container.settings.mcp_app_locale))
+        spoken = _spoken_line(built.parts, ctx.container.settings.mcp_app_locale)
+        return result(structured, f"{spoken}\n{day_line(built.output)}")

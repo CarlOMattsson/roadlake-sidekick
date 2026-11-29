@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.companion.push_subscription_store import revoke_for_device
 from sidekick.shared.auth import TOKEN_PURPOSE_COMPANION
+from sidekick.shared.change_source import current_change_source
 from sidekick.shared.persistence.models import (
     AuditEventRow,
     CompanionPairingRow,
@@ -304,6 +305,7 @@ class CompanionDeviceStore:
                 correlation_id=correlation_id,
                 target_type=f"companion_{target[0]}" if target is not None else None,
                 target_id=target[1] if target is not None else None,
+                source=current_change_source(),
                 occurred_at=occurred_at,
             )
         )

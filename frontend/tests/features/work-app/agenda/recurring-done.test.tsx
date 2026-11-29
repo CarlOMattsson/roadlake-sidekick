@@ -34,6 +34,7 @@ const monthly = {
   weekdays: [],
   day_of_month: null,
   last_weekday: false,
+  mode: "from_completion" as const,
   until: null,
 };
 const NEXT = "2026-11-27T09:00:00.000Z";

@@ -102,6 +102,8 @@ TOOL_TITLES: dict[str, LocalizedText] = {
     "set_memory_settings": {"sv": "Ändra minnesinställningar", "en": "Update memory settings"},
     "exclude_from_memory": {"sv": "Undanta från minnet", "en": "Exclude from memory"},
     "set_license_key": {"sv": "Ange licensnyckel", "en": "Enter license key"},
+    "list_connections": {"sv": "Lista anslutningar", "en": "List connections"},
+    "revoke_connection": {"sv": "Återkalla anslutning", "en": "Revoke connection"},
     "show_work_changes": {"sv": "Visa ändringar i arbetet", "en": "View work changes"},
     "get_today_brief": {"sv": "Dagens läge", "en": "Today\u2019s brief"},
     "get_start": {"sv": "Startvy", "en": "Start"},

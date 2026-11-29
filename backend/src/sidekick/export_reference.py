@@ -54,7 +54,10 @@ MCP_SCOPE_DESCRIPTIONS: dict[str, str] = {
     "journal:write": "Write and change journal entries, summaries and drafts.",
     "shopping:read": "Read shopping lists and their items.",
     "shopping:write": "Create and change shopping lists and items, and mark items as bought.",
-    "license:write": "Enter the instance's license key (administrative, owner only).",
+    "license:write": (
+        "Enter the instance's license key, and list and revoke the connections that reach it "
+        "(administrative, owner only)."
+    ),
     "automation:read": (
         "Read the owner's automations: their specs, approval state and costs, and the report of "
         "what they did."

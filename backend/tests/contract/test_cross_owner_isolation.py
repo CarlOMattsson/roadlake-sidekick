@@ -75,7 +75,7 @@ NO_REFERENCE_TOOLS: dict[str, str] = {
     "get_today_brief": "assembled from the caller's own parts, no input",
     "get_review_queue": "pages the caller's own open Tasks (the cursor is owner-bound)",
     "get_work_agenda": "filters are text and enums; reads the caller's own work",
-    "list_assistant_activity": "pages the caller's own activity (the cursor is owner-bound)",
+    "list_connections": "lists the caller's own credentials, no input",
     "list_automations": "pages the caller's own automations (the cursor is owner-bound)",
     "list_contacts": "pages the caller's own Contacts by text search",
     "list_domains": "pages the caller's own Domains",
@@ -139,6 +139,10 @@ EXTRA_ARGUMENTS: dict[str, dict[str, Any]] = {
     "add_journal_photo": PHOTO_ARGUMENTS,
     # Nobody has marked the report yet, so the mark is at version 0, not the sample's 1.
     "mark_automation_report_seen": {"expected_version": 0},
+    # The id of the activity filter is a Task's here, so it needs the type that names it.
+    "list_assistant_activity": {"aggregate_type": "task"},
+    # Confirmed, so that a revoke that reached another owner's token would really run.
+    "revoke_connection": {"kind": "personal_token", "confirm": True},
 }
 
 

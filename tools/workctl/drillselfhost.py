@@ -2,8 +2,10 @@
 
 Install the previous image, write a marker (a row in the database and a file in the Hindsight volume), update through
 the real ``update.sh``, back up the way the guide does, destroy the volumes, check that a wrong key opens nothing,
-restore and find the marker again. The stack runs with its ``memory`` profile (the real Hindsight container, a model
-address that goes nowhere), so the Hindsight volume is covered the way the guide archives and restores it.
+restore and find the marker again. The restored stack comes up as a neutral copy, the way a test restore does
+(``SIDEKICK_NEUTRAL_COPY`` in ``selfhost.env``), and the drill reads the setting back from the running api. The stack
+runs with its ``memory`` profile (the real Hindsight container, a model address that goes nowhere), so the Hindsight
+volume is covered the way the guide archives and restores it.
 
 The scenario is shaped like the repository: ``update.sh`` finds ``tools/workctl`` two directories above itself.
 """
@@ -23,6 +25,13 @@ UUID = re.compile(r"[0-9a-fA-F-]{36}")
 NIL_OWNER = "00000000-0000-4000-8000-000000000000"
 WAIT = ["--wait", "--wait-timeout", START_TIMEOUT]
 MARKER_QUERY = "select token from public.drill_marker"
+# Printed by the running api: the neutral copy is on, and a function that is on by default (sending to memory)
+# is off, which only the neutral copy can have done here.
+NEUTRAL_PROBE = (
+    "from sidekick.shared.config import get_settings; s = get_settings(); "
+    "print(f'neutral_copy={s.neutral_copy} memory_ingest_enabled={s.memory_ingest_enabled}')"
+)
+NEUTRAL_EXPECTED = "neutral_copy=True memory_ingest_enabled=False"
 
 
 def db_env(postgres: str, app: str, migrator: str) -> str:
@@ -285,6 +294,9 @@ class Selfhost:
         run = ["docker", "run", "--rm", "-i", "--network", "none", "-v", f"{volume}:/dst", "--entrypoint", "sh", image]
         step.sh([*run, "-c", unpack], stdin=archive)
         step.sh(self.compose("run", "--rm", "-T", "--no-deps", "migrate"))
+        # What `restore.sh --neutral` writes: the restored copy starts quiet.
+        with (self.dir / "selfhost.env").open("a", encoding="utf-8") as env_file:
+            env_file.write("SIDEKICK_NEUTRAL_COPY=true\n")
         step.sh(self.compose("up", "-d", *WAIT))
 
     def verify_restored(self, step: Step) -> None:
@@ -292,3 +304,5 @@ class Selfhost:
         expect_eq("marker row after restore", self.psql(step, MARKER_QUERY), kv["sh_marker"])
         expect_eq("Hindsight volume file after restore", sk.hs_read(step, self.project, "hindsight"), kv["sh_hs"])
         expect_eq("schema version after restore", self.schema(step), kv["sh_schema_after"])
+        probe = self.compose("exec", "-T", "api", "python", "-c", NEUTRAL_PROBE)
+        expect_eq("the restored copy is neutral", sk.last_line(step.read(probe)), NEUTRAL_EXPECTED)

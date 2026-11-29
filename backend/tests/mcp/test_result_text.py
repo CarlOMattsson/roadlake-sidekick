@@ -626,10 +626,12 @@ async def test_journal_first_text_line_is_a_sentence_without_ids() -> None:
     assert created.content[0].text.splitlines() == [
         "Created a manual entry from 21 July.",
         f"Entry {entry_id} v1.",
+        "Stored: journal day Tuesday 2026-07-21.",
     ]
     assert updated.content[0].text.splitlines() == [
         "Updated the journal entry from 21 July.",
         f"Entry {entry_id} v{updated.structured_content['entry']['version']}.",
+        "Stored: journal day Tuesday 2026-07-21.",
     ]
     read_version = read.structured_content["entry"]["version"]
     assert read.content[0].text.splitlines()[1] == f"Entry {entry_id} v{read_version}."

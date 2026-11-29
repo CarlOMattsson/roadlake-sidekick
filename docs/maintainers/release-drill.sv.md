@@ -10,7 +10,7 @@ En säkerhetskopia som ingen har återställt är ett hopp, inte en säkerhetsko
 `.github/workflows/release-drill.yml` kör `tools/drill.sh` på en ren runner som grind inför varje release (och vid behov, inte enligt schema): det installerar den
 föregående releasen, skriver en markörrad (och en markörfil i Hindsight-volymen), uppdaterar till den senaste releasen
 med den riktiga `update.sh`, kontrollerar att markören finns kvar och att schemaversionen har flyttats, tar en
-krypterad säkerhetskopia, raderar alla volymer, återställer från säkerhetskopian och kontrollerar markören igen. En
+krypterad säkerhetskopia, raderar alla volymer, återställer från säkerhetskopian som en neutral kopia (`SIDEKICK_NEUTRAL_COPY`, se [Backup och återställning](../operate/backup-and-restore.sv.md)), kontrollerar markören igen och att den körande api-containern rapporterar den neutrala inställningen. En
 felaktig eller saknad nyckel ska göra att återställningen stoppas. Stacken körs med profilen `memory` (den riktiga
 Hindsight-containern med en modelladress som inte leder någonstans), och dess volym arkiveras och återställs som
 [Backup och återställning](../operate/backup-and-restore.sv.md) beskriver. Samma övning täcker jobbpaketet

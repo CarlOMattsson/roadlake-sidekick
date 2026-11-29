@@ -66,6 +66,8 @@ Returns: `ActivityPageResult` with `items` (array of ActivityRecord), `next_curs
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
+| `aggregate_id` | uuid | no | may be null |
+| `aggregate_type` | string | no | pattern `^[a-z_]{1,40}$`; may be null |
 | `category` | string | no | up to 48 characters; may be null |
 | `cursor` | string | no | up to 2048 characters; may be null |
 | `include_content` | boolean | no | default `true` |

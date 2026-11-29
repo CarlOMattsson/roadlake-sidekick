@@ -70,7 +70,7 @@ async def test_one_call_creates_a_source_and_an_entry_with_relations() -> None:
         # The names of the links are in the text (D-060); the entry's own text is not.
         assert response.content[0].text == (
             f"Saved the journal entry from 28 October.\nEntry {entry['id']} v1.\n"
-            "Linked to Projekt and Anna."
+            "Stored: journal day Wednesday 2026-10-28.\nLinked to Projekt and Anna."
         )
         assert "En bra dag" not in response.content[0].text
         assert entry["links"] == [

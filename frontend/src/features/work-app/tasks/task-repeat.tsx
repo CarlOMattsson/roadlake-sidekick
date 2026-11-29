@@ -38,20 +38,54 @@ export function repeatChanges(
   const weekdays =
     current?.frequency === "weekly" ? (current.weekdays ?? []) : [];
   const kept = weekdays.length > 0 ? { weekdays } : {};
+  // A fixed-calendar Task stays one when its rule changes; the default needs no word.
+  const mode = ruleMode(current);
   switch (value) {
     case "none":
       return { recurrence: null };
     case "weekly":
-      return { recurrence: { frequency: "weekly", ...kept } };
+      return { recurrence: { frequency: "weekly", ...kept, ...mode } };
     case "biweekly":
-      return { recurrence: { frequency: "weekly", interval: 2, ...kept } };
+      return {
+        recurrence: { frequency: "weekly", interval: 2, ...kept, ...mode },
+      };
     case "lastWeekday":
-      return { recurrence: { frequency: "monthly", last_weekday: true } };
+      return {
+        recurrence: { frequency: "monthly", last_weekday: true, ...mode },
+      };
     default:
       return {
-        recurrence: { frequency: value as "daily" | "monthly" | "yearly" },
+        recurrence: {
+          frequency: value as "daily" | "monthly" | "yearly",
+          ...mode,
+        },
       };
   }
+}
+
+/** The mode part of an update_task rule: only a fixed calendar is spelled out, from completion is the server's default. */
+function ruleMode(rule: Rule | null | undefined) {
+  return rule?.mode === "fixed_calendar"
+    ? { mode: "fixed_calendar" as const }
+    : {};
+}
+
+/** The same rule counted from the completion or from the fixed calendar; every other part stays as it is. */
+function withMode(
+  rule: Rule,
+  mode: "from_completion" | "fixed_calendar",
+): WorkTaskChanges {
+  return {
+    recurrence: {
+      frequency: rule.frequency,
+      interval: rule.interval,
+      ...((rule.weekdays ?? []).length > 0 ? { weekdays: rule.weekdays } : {}),
+      ...(rule.day_of_month != null ? { day_of_month: rule.day_of_month } : {}),
+      ...(rule.last_weekday ? { last_weekday: true } : {}),
+      ...(rule.until ? { until: rule.until } : {}),
+      mode,
+    },
+  };
 }
 
 /** The rule with one weekday more or fewer; the rest of the rule stays as it is. */
@@ -66,6 +100,7 @@ function toggledWeekday(rule: Rule, day: number): WorkTaskChanges {
       interval: rule.interval,
       weekdays,
       ...(rule.until ? { until: rule.until } : {}),
+      ...ruleMode(rule),
     },
   };
 }
@@ -155,6 +190,13 @@ export function TaskRepeat({
               onChoose={onChoose}
             />
           )}
+          <ModeChoices
+            rule={current}
+            title={title}
+            words={words}
+            busy={busy}
+            onChoose={onChoose}
+          />
           <NextLine rule={current} dueAt={dueAt} words={words} />
         </div>
       )}
@@ -209,6 +251,59 @@ function WeekdayChoices({
       {chosen.length === 0 && (
         <p className="work-repeat-hint">{words.noWeekdayHint(rule.interval)}</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * What the next date counts from, as two toggle chips under their question: the completion (the default) or the fixed
+ * calendar. A tap is one update_task with the rule otherwise unchanged; a hint says what the chosen one does.
+ */
+function ModeChoices({
+  rule,
+  title,
+  words,
+  busy,
+  onChoose,
+}: {
+  rule: Rule;
+  title: string;
+  words: TaskPlaceLabels;
+  busy: boolean;
+  onChoose: (changes: WorkTaskChanges) => void;
+}) {
+  const fixed = rule.mode === "fixed_calendar";
+  const options = [
+    { mode: "from_completion", label: words.modeOptions.fromCompletion },
+    { mode: "fixed_calendar", label: words.modeOptions.fixedCalendar },
+  ] as const;
+  return (
+    <div className="work-mode-block">
+      <p className="work-repeat-question">{words.modeQuestion}</p>
+      <div
+        role="group"
+        aria-label={words.repeatModeFor(title)}
+        className="work-chip-choices"
+      >
+        {options.map(({ mode, label }) => (
+          <button
+            key={mode}
+            type="button"
+            className="sk-chip"
+            aria-pressed={fixed === (mode === "fixed_calendar")}
+            disabled={busy}
+            onClick={() => {
+              if (fixed !== (mode === "fixed_calendar"))
+                onChoose(withMode(rule, mode));
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="work-repeat-hint">
+        {fixed ? words.modeHint.fixedCalendar : words.modeHint.fromCompletion}
+      </p>
     </div>
   );
 }

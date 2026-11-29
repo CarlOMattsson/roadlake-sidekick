@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Annotated
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastmcp import FastMCP
 from fastmcp.tools import ToolResult
@@ -21,6 +22,7 @@ from sidekick.mcp.correlation import request_correlation_id_or_new
 from sidekick.mcp.idempotency import IdempotencyKey
 from sidekick.mcp.results import output_schema, result
 from sidekick.mcp.tool_context import ToolContext
+from sidekick.shared.owner_day import moment_label
 from sidekick.shared.text_guard import NoImageData
 from sidekick.structured.base import Output
 from sidekick.structured.work_records import (
@@ -78,9 +80,10 @@ class CreateTasksOutput(Output):
     tasks: list[CreatedTaskRecord]
 
 
-def _line(record: CreatedTaskRecord) -> str:
+def _line(record: CreatedTaskRecord, zone: ZoneInfo) -> str:
     title = " ".join(record.title.split())
-    return f"{record.id} v{record.version}: {title}"
+    line = f"{record.id} v{record.version}: {title}"
+    return line if record.due_at is None else f"{line}, due {moment_label(record.due_at, zone)}"
 
 
 def register_batch_task_tools(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -148,4 +151,4 @@ def register_batch_task_tools(mcp: FastMCP, ctx: ToolContext) -> None:
             head = f"Created {len(records)} {noun} in {batch.container_label}."
         else:
             head = f"Created {len(records)} {noun}."
-        return result(structured, "\n".join([head, *(_line(record) for record in records)]))
+        return result(structured, "\n".join([head, *(_line(record, zone) for record in records)]))

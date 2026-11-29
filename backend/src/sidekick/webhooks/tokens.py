@@ -132,7 +132,7 @@ class WebhookTokenService:
     def list_tokens(self, user_id: UUID) -> list[WebhookTokenRecord]:
         return self._store.read(lambda session: self._store.list_for_owner(session, user_id))
 
-    def revoke(self, user_id: UUID, token_id: UUID) -> bool:
+    def revoke(self, user_id: UUID, token_id: UUID, *, correlation_id: str | None = None) -> bool:
         """Revoke one of this owner's tokens. Idempotent; `False` only for an unknown token."""
 
         now = self._clock()
@@ -140,7 +140,14 @@ class WebhookTokenService:
         def revoke(session: TxSession) -> bool:
             revoked = self._store.revoke(session, user_id, token_id, now)
             if revoked:
-                self._store.append_audit(session, user_id, "webhook.token_revoked", token_id, now)
+                self._store.append_audit(
+                    session,
+                    user_id,
+                    "webhook.token_revoked",
+                    token_id,
+                    now,
+                    correlation_id=correlation_id,
+                )
             return revoked is not None
 
         return self._store.transaction(revoke)

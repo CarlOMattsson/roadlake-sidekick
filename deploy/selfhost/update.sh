@@ -253,6 +253,13 @@ backup_key_present() { # presence only; the value is never read into the script
   [ -s "$key_file" ]
 }
 
+neutral_copy_marked() { # true when selfhost.env marks this instance as a neutral copy; only that one line is read
+  [ -f "$ENV_FILE" ] || return 1
+  local value
+  value="$(sed -n 's/^SIDEKICK_NEUTRAL_COPY=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"' \t\r" | tr '[:upper:]' '[:lower:]')"
+  case "$value" in 1 | true | yes | on) return 0 ;; *) return 1 ;; esac
+}
+
 compose() { # release.env (if any) is a second env file, so a pinned SIDEKICK_API_IMAGE is honoured
   local args=() compose_file
   if [ -n "$PROJECT_NAME" ]; then
@@ -427,6 +434,9 @@ for compose_file in "${COMPOSE_FILES[@]}"; do
   [ -f "$compose_file" ] || die "compose file not found: $compose_file"
 done
 backup_key_present || die "SIDEKICK_BACKUP_ENCRYPTION_KEY is not set in selfhost.env (neither as a value nor as SELFHOST_BACKUP_ENCRYPTION_KEY_FILE); an update without a backup is refused"
+if neutral_copy_marked; then
+  die "this instance is a neutral copy (SIDEKICK_NEUTRAL_COPY is set in selfhost.env): its backup worker writes no backup, so an update would run without one. A neutral copy is not updated; to update this instance, first remove the SIDEKICK_NEUTRAL_COPY line from selfhost.env (or set it to false) and recreate the stack"
+fi
 [ "$image" != "$current_pin" ] || die "the installation already runs this digest"
 
 umask 077

@@ -9,8 +9,8 @@ The release drill installs, updates, backs up and restores in throw-away contain
 A backup nobody has restored is a hope, not a backup. The workflow `.github/workflows/release-drill.yml` runs
 `tools/drill.sh` on a clean runner as a gate of every release (and on demand, not on a schedule): it installs the previous release, writes a marker row (and a marker file
 in the Hindsight volume), updates to the newest release with the real `update.sh`, checks that the marker survived and
-that the schema version moved, takes an encrypted backup, deletes every volume, restores from the backup and checks the
-marker again. A wrong or missing key must make the restore fail closed. The stack runs with the `memory` profile (the real
+that the schema version moved, takes an encrypted backup, deletes every volume, restores from the backup as a neutral copy (`SIDEKICK_NEUTRAL_COPY`, see [Backup and restore](../operate/backup-and-restore.md)) and checks the
+marker again and that the running api reports the neutral setting. A wrong or missing key must make the restore fail closed. The stack runs with the `memory` profile (the real
 Hindsight container with a model address that goes nowhere), and its volume is archived and restored the way
 [Backup and restore](../operate/backup-and-restore.md) describes. The same drill covers the work package (`tools/work.sh`: encrypted
 database and Hindsight backups with their own key). The workflow has one job per package; inside the drill every stage is

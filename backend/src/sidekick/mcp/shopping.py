@@ -19,6 +19,7 @@ from sidekick.mcp.results import card_result, output_schema, result, spoken_name
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.text import CARD_NOTE, MAX_ROWS, card_rows, flat, rows_text
 from sidekick.mcp.tool_context import ToolContext
+from sidekick.shared.owner_day import day_label
 from sidekick.shopping.application.schemas import (
     AddedItem,
     BatchItem,
@@ -30,6 +31,7 @@ from sidekick.shopping.application.schemas import (
     ListResult,
     ListsResult,
     ListSummary,
+    PossibleMatch,
     PurchasedBatchResult,
     PurchaseTarget,
 )
@@ -82,8 +84,14 @@ def _quantity(item: ItemRecord) -> str:
     return f"{amount} {flat(item.unit, 30)}" if item.unit else amount
 
 
+def _target(item: ItemRecord) -> str:
+    """The item's target date with its weekday, as a trailing clause; empty without one."""
+
+    return "" if item.target_date is None else f", target date {day_label(item.target_date)}"
+
+
 def _item_summary(sentence: str, item: ItemRecord) -> str:
-    return f"{sentence}\nItem {item.id} v{item.version}."
+    return f"{sentence}\nItem {item.id} v{item.version}{_target(item)}."
 
 
 def _list_card_text(data: ListDetail, *, offset: int) -> str:
@@ -113,27 +121,61 @@ def _list_card_text(data: ListDetail, *, offset: int) -> str:
     return "\n".join(lines)
 
 
+def _possible_match_text(match: PossibleMatch) -> str:
+    """One possible match with the id and version needed to put it back: `Bananer 6 st (id v2)`."""
+
+    unit = f" {flat(match.unit, 30)}" if match.unit else ""
+    amount = format(match.quantity.normalize(), "f")
+    return f"{flat(match.name, 60)} {amount}{unit} ({match.item_id} v{match.version})"
+
+
 def _added_item_row(added: AddedItem) -> str:
     """One `client_ref → id vN` row; client_ref is restricted to [A-Za-z0-9_-]."""
     item = added.item
-    merged = f" (merged, now {_quantity(item)} {flat(item.name, 60)})" if added.merged else ""
-    return f"- {added.client_ref} → {item.id} v{item.version}{merged}"
+    if added.put_back:
+        note = f" (put back, now {_quantity(item)} {flat(item.name, 60)})"
+    elif added.merged:
+        note = f" (merged, now {_quantity(item)} {flat(item.name, 60)})"
+    else:
+        note = ""
+    for match in added.possible_matches:
+        note += f" (possible match, not merged: {_possible_match_text(match)}, {match.reason})"
+    return f"- {added.client_ref} → {item.id} v{item.version}{_target(item)}{note}"
 
 
 def _added_items_sentence(data: BatchResult) -> str:
-    """The spoken answer of a batch add: what was added, and what merged into existing items."""
+    """The spoken answer of a batch add: what was added, what was put back from the bought
+    items, what merged into existing items, and which new rows may repeat a bought item."""
     list_name = flat(data.list_name)
     added_names = [added.item.name for added in data.items if not added.merged]
     # Two inputs can merge into the same item; it is named once, with its final quantity.
-    merged_items = {added.item.id: added.item for added in data.items if added.merged}
+    put_back_items = {added.item.id: added.item for added in data.items if added.put_back}
+    merged_items = {
+        added.item.id: added.item
+        for added in data.items
+        if added.merged and not added.put_back and added.item.id not in put_back_items
+    }
+    put_back_names = [f"{item.name} ({_quantity(item)})" for item in put_back_items.values()]
     merged_names = [f"{item.name} (now {_quantity(item)})" for item in merged_items.values()]
     sentences: list[str] = []
+    if put_back_names:
+        sentences.append(
+            f"Put back {spoken_names(put_back_names, len(put_back_names))} on {list_name}; "
+            "already bought there, so no new row."
+        )
     if added_names:
         sentences.append(f"Added {spoken_names(added_names, len(added_names))} to {list_name}.")
     if merged_names:
         verb = "was" if len(merged_names) == 1 else "were"
         where = "already on the list" if added_names else f"already on {list_name}"
         sentences.append(f"{spoken_names(merged_names, len(merged_names))} {verb} {where}.")
+    for added in data.items:
+        if added.possible_matches:
+            matches = " or ".join(_possible_match_text(match) for match in added.possible_matches)
+            sentences.append(
+                f"{flat(added.item.name, 60)} was added as a new row but may be the bought "
+                f"{matches}; ask the user before putting that back."
+            )
     return " ".join(sentences) or f"Nothing was added to {list_name}."
 
 
@@ -264,12 +306,13 @@ def _register_add_shopping_items(mcp: FastMCP, ctx: ToolContext) -> None:
     @mcp.tool(
         name="add_shopping_items",
         description=(
-            "Commit 1-50 user-reviewed items atomically to one owned active list; on failure none "
-            "are added. Unique client_ref maps each input to its result. A gift recipient needs "
+            "Commit 1-50 user-reviewed items to one owned active list, all or none. "
+            "Unique client_ref maps each input to its result. A gift recipient needs "
             "contacts:read. Never invent prices or validity dates. Retry with the same key and "
-            "arguments after uncertain delivery. merge_duplicates=true adds the quantity to an "
-            "unpurchased item with the same name and unit instead of a new row; the result says "
-            "what was merged."
+            "arguments after uncertain delivery. A name matching a bought item on the list (case "
+            "and plural aside) is put back, not added. Other bought matches (other unit, similar "
+            "name) come as possible_matches: hints to ask about, never merged. "
+            "merge_duplicates=true adds quantity to an unpurchased item of the same name and unit."
         ),
         annotations=WRITE,
         output_schema=output_schema(BatchResult, mode="serialization"),

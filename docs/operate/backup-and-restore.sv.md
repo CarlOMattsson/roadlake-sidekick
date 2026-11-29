@@ -80,6 +80,26 @@ exporter som 0.1.0 skrivit läses (exportformat 4 till 6); äldre läses inte. U
 ./restore.sh --backup FILE.skbackup --target-owner UUID [--source-owner UUID] --apply
 ```
 
+**Teståterställning: en neutral kopia.** En kopia som återställts från en backup har originalets pushprenumerationer,
+webhook-tokens och nycklar. Startas den som den är kan den skicka påminnelser till ägarens telefon, köra server-AI på
+ägarens modellkonto, skriva till ägarens minnesbank och skriva över backuper. Lägg till `--neutral` på
+`restore.sh --apply` (det skriver `SIDEKICK_NEUTRAL_COPY=true` i `selfhost.env` innan något annat skrivs) eller sätt
+raden själv innan du startar en kopia:
+
+```bash
+./restore.sh --backup FILE.skbackup --target-owner UUID --apply --neutral
+```
+
+Med `SIDEKICK_NEUTRAL_COPY=true` tvingar varje Sidekick-process av följande, vad deras egna variabler än säger, och
+ingen annan inställning kan slå på något av det igen: pushutskick (`SIDEKICK_PUSH_ENABLED`), server-AI och dess
+kontroll (`SIDEKICK_AI_RUNNER_ENABLED`, `SIDEKICK_AI_CHECK_PROVIDER`), webhook-ingången (`SIDEKICK_WEBHOOKS_ENABLED`),
+härlett minne inklusive utskick och bankstädning (`SIDEKICK_MEMORY_ENABLED`, `SIDEKICK_MEMORY_INGEST_ENABLED`,
+`SIDEKICK_MEMORY_ORPHAN_SWEEP_ENABLED`) och schemalagda backuper (`SIDEKICK_BACKUP_ENABLED`). Att läsa kopian fungerar
+som vanligt: MCP-servern, companion-adaptern och API:et är på, och det är också uppgifter som återkommer inne i kopian.
+Varje process loggar `NEUTRAL COPY` en gång vid start. Starta om stacken för att raden ska gälla; vill du göra kopian till
+en skarp instans tar du bort raden och startar om. Sätt den aldrig på den skarpa instansen, och peka inte en telefon mot
+en kopia som ska vara tyst.
+
 Fotona följer med ägaren. `restore.sh` tar `media/`-mappen som ligger bredvid backupfilen, eller den du anger med
 `--media-dir MAPP`, och skriver filerna till volymen `media` under målägaren. Planen visar hur många filer den listar
 och hur många den kan läsa; utan mappen säger planen att inga kan läsas och `--apply` avvisar innan något skrivs. En

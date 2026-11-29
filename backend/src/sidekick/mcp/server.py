@@ -22,6 +22,7 @@ from sidekick.mcp.board import register_board_tools
 from sidekick.mcp.brief import register_brief_tools
 from sidekick.mcp.change_source import OwnerDecisionsFromTheApp, ToolChangeSource
 from sidekick.mcp.changes import register_change_tools
+from sidekick.mcp.connections import register_connection_tools
 from sidekick.mcp.contacts import register_contacts_tools
 from sidekick.mcp.control import register_control_tools
 from sidekick.mcp.decision_ticket import DecisionTickets
@@ -115,6 +116,7 @@ def _register_tools(
     register_contacts_tools(mcp, ctx)
     register_journal_tools(mcp, ctx)
     register_control_tools(mcp, ctx)
+    register_connection_tools(mcp, ctx)
     register_shopping_tools(mcp, ctx)
     register_lifecycle_tools(mcp, ctx)
     register_reference_tools(mcp, ctx)

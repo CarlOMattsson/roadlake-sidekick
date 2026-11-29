@@ -22,6 +22,7 @@ from tests.support.settings import make_settings
 
 OWNER_ZONE = ZoneInfo("Europe/Stockholm")
 TODAY = "2026-10-29"
+DAY_LINE = "Day Thursday 2026-10-29, time zone Europe/Stockholm."
 NOON = datetime(2026, 10, 29, 12, 0, tzinfo=OWNER_ZONE)
 ALL_SCOPES = frozenset(
     {
@@ -142,6 +143,8 @@ async def test_empty_day_reports_zero_counts_and_an_empty_diary() -> None:
 
     structured = _data(brief)
     assert structured["day"] == TODAY
+    assert structured["weekday"] == "Thursday"
+    assert structured["timezone"] == "Europe/Stockholm"
     assert structured["tasks"] == {
         "overdue_count": 0,
         "today_count": 0,
@@ -154,7 +157,7 @@ async def test_empty_day_reports_zero_counts_and_an_empty_diary() -> None:
     assert structured["shopping"] == {"open_list_count": 0, "open_item_count": 0, "lists": []}
     assert _text(brief) == (
         "Du har inga försenade uppgifter och inga uppgifter idag, och inga uppgifter inom 7 dagar. "
-        "Dagboken är tom idag. Inga öppna inköpslistor."
+        f"Dagboken är tom idag. Inga öppna inköpslistor.\n{DAY_LINE}"
     )
 
 
@@ -230,15 +233,17 @@ async def test_a_missing_scope_leaves_its_part_out_without_an_error() -> None:
 
     async with Client(_server(container, Actor(owner, frozenset({"tasks:read"})))) as client:
         tasks_only = await client.call_tool("get_today_brief", {})
-    assert set(_data(tasks_only)) == {"day", "tasks"}
+    assert set(_data(tasks_only)) == {"day", "weekday", "timezone", "tasks"}
     assert _data(tasks_only)["tasks"]["today_count"] == 1
     assert not tasks_only.is_error
 
     async with Client(_server(container, Actor(owner, frozenset()))) as client:
         no_scope = await client.call_tool("get_today_brief", {})
-    assert set(_data(no_scope)) == {"day"}
+    assert set(_data(no_scope)) == {"day", "weekday", "timezone"}
     assert _data(no_scope)["day"] == TODAY
-    assert _text(no_scope) == ("Inga delar av dagens läge är tillgängliga med dina behörigheter.")
+    assert _text(no_scope) == (
+        f"Inga delar av dagens läge är tillgängliga med dina behörigheter.\n{DAY_LINE}"
+    )
 
 
 @pytest.mark.asyncio
@@ -257,6 +262,8 @@ async def test_the_day_and_today_follow_the_owner_zone_not_utc() -> None:
 
     structured = _data(brief)
     assert structured["day"] == TODAY
+    # The UTC day is a Wednesday; the owner's day is the Thursday.
+    assert structured["weekday"] == "Thursday"
     tasks = structured["tasks"]
     assert (tasks["overdue_count"], tasks["today_count"], tasks["upcoming_7d_count"]) == (0, 1, 1)
     assert [row["id"] for row in tasks["items"]] == [late_today["id"]]

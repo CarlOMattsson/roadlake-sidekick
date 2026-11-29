@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastmcp import FastMCP
 from fastmcp.apps import AppConfig
@@ -17,6 +18,7 @@ from sidekick.mcp.correlation import request_correlation_id_or_new
 from sidekick.mcp.idempotency import IdempotencyKey
 from sidekick.mcp.patch import CLEAR_SENTENCE, ignored_nulls_note, present, sent
 from sidekick.mcp.results import output_schema, result
+from sidekick.mcp.text import stored_dates
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.mcp.work_text import (
     TextRow,
@@ -63,9 +65,16 @@ _ReorderActions = Annotated[list[ReorderItem], Field(min_length=1, max_length=10
 
 
 def _record_reply(
-    verb: str, record: StepRecord | ActionRecord, ignored_nulls: Sequence[str] = ()
+    verb: str,
+    record: StepRecord | ActionRecord,
+    ignored_nulls: Sequence[str] = (),
+    *,
+    zone: ZoneInfo | None = None,
 ) -> ToolResult:
-    """A Step or Action result with one spoken line naming it and its parent."""
+    """A Step or Action result with one spoken line naming it and its parent.
+
+    With the owner's `zone`, a row echoes the stored due date with its weekday.
+    """
 
     if isinstance(record, StepRecord):
         kind, parent = "step", ("task", record.task_id)
@@ -79,7 +88,12 @@ def _record_reply(
         },
         spoken_line(
             f"{verb} {kind} {cell(record.title)}.{ignored_nulls_note(ignored_nulls)}",
-            record_ref(record.id, record.version, record.title, parent=parent),
+            "\n".join(
+                [
+                    record_ref(record.id, record.version, record.title, parent=parent),
+                    *(stored_dates(zone, due=record.due_at) if zone else []),
+                ]
+            ),
         ),
     )
 
@@ -201,7 +215,7 @@ def _register_create_task_step(mcp: FastMCP, ctx: ToolContext) -> None:
                 "archived_at": step.archived_at,
             }
         )
-        return _record_reply("Created", record)
+        return _record_reply("Created", record, zone=ctx.container.settings.owner_zone)
 
 
 def _register_create_step_action(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -239,7 +253,7 @@ def _register_create_step_action(mcp: FastMCP, ctx: ToolContext) -> None:
                 "archived_at": action.archived_at,
             }
         )
-        return _record_reply("Created", record)
+        return _record_reply("Created", record, zone=ctx.container.settings.owner_zone)
 
 
 def _register_update_task_step(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -271,7 +285,9 @@ def _register_update_task_step(mcp: FastMCP, ctx: ToolContext) -> None:
             correlation_id=request_correlation_id_or_new(),
         )
         record = step_record(step)
-        return _record_reply("Updated", record, changes.ignored_nulls)
+        return _record_reply(
+            "Updated", record, changes.ignored_nulls, zone=ctx.container.settings.owner_zone
+        )
 
 
 def _register_complete_task_step(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -419,7 +435,9 @@ def _register_update_step_action(mcp: FastMCP, ctx: ToolContext) -> None:
             correlation_id=request_correlation_id_or_new(),
         )
         record = action_record(action)
-        return _record_reply("Updated", record, changes.ignored_nulls)
+        return _record_reply(
+            "Updated", record, changes.ignored_nulls, zone=ctx.container.settings.owner_zone
+        )
 
 
 def _register_complete_step_action(mcp: FastMCP, ctx: ToolContext) -> None:

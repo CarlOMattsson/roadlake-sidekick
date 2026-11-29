@@ -40,9 +40,12 @@ from tests.support.settings import make_settings
 
 # Tools without one scope of their own: they assemble parts and drop each part whose read scope is
 # missing, so a caller with no scope gets an empty answer. Each entry states what "empty" means.
+# The day, its weekday and the zone name are no record data: a caller with no scope still gets them.
+_OWNER_DAY_KEYS = {"day", "weekday", "timezone"}
+
 PER_PART_TOOLS: dict[str, Callable[[dict[str, Any]], bool]] = {
-    "get_today_brief": lambda out: set(out) == {"day"},
-    "get_start": lambda out: set(out) == {"day"},
+    "get_today_brief": lambda out: set(out) == _OWNER_DAY_KEYS,
+    "get_start": lambda out: set(out) == _OWNER_DAY_KEYS,
     "list_recent_changes": lambda out: out == {"changes": []},
 }
 

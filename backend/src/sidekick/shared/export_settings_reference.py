@@ -85,8 +85,14 @@ GROUPS: tuple[Group, ...] = (
     ),
     Group(
         "Instance",
-        "Time zone, rooms, webhook entrance, update reminder and build information.",
-        names=("owner_timezone", "enabled_rooms", "webhooks_enabled", "update_reminder_days"),
+        "Time zone, rooms, webhooks, update reminder, neutral test copy and build information.",
+        names=(
+            "owner_timezone",
+            "enabled_rooms",
+            "webhooks_enabled",
+            "update_reminder_days",
+            "neutral_copy",
+        ),
         prefixes=("build_",),
     ),
     Group(

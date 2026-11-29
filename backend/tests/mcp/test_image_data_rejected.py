@@ -226,6 +226,6 @@ async def test_server_instructions_state_the_voice_and_photo_rules() -> None:
         "one or two sentences",
         "Always a card: add_shopping_items",
         "list_shopping_lists, then get_shopping_list",
-        "create_task with due_at; say Sidekick sends no notification",
+        "create_task with timed due_at; only a paired phone is pushed, if push is on",
     ):
         assert phrase in instructions

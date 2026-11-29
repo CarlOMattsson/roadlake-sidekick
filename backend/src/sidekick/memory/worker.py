@@ -265,9 +265,15 @@ def run_wipe(
 
     A wipe of every owner needs `and_pause`, or `SIDEKICK_MEMORY_INGEST_ENABLED=false`, because the
     records still exist and a running worker would send them again. Returns 0 only when
-    everything is gone.
+    everything is gone. A neutral copy refuses both forms: it shares the memory bank with the
+    live instance.
     """
 
+    if settings.neutral_copy:
+        # A neutral copy shares the memory bank with the live instance, so a delete from here would
+        # remove the live instance's documents. The provider is never built.
+        LOGGER.error("memory wipe refused: this instance is a neutral copy (SIDEKICK_NEUTRAL_COPY)")
+        return 1
     forget = owner_id is not None
     if not forget and not and_pause and settings.memory_ingest_enabled:
         LOGGER.error(

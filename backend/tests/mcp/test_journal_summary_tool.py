@@ -84,7 +84,8 @@ async def test_set_daily_summary_writes_once_and_get_journal_day_exposes_the_fin
         assert _structured(first) == _structured(replay)
         # Line 1 names the day without the version; the version sits on line 2.
         assert first.content[0].text == (
-            "Saved the daily summary for 21 July.\nSummary 2026-07-21 v1."
+            "Saved the daily summary for 21 July.\nSummary 2026-07-21 v1.\n"
+            "Stored: journal day Tuesday 2026-07-21."
         )
 
         summary = _structured(first)["summary"]

@@ -14,10 +14,20 @@ export type ToolResults = {
       client_ref: string;
       item: ItemRecord;
       merged: boolean;
+      possible_matches: Array<{
+        item_id: string;
+        name: string;
+        quantity: string;
+        reason: "unit_differs" | "similar_name";
+        unit: string | null;
+        version: number;
+      }>;
+      put_back: boolean;
     }>;
     list_name: string;
     merged_count: number;
     open_count: number | null;
+    put_back_count: number;
   };
   approve_ai_plan: AiPlanOutput;
   approve_automation: AutomationOutput;
@@ -455,6 +465,7 @@ export type ToolResults = {
       automation_count: number;
       pending_count: number;
     } | null;
+    timezone: string;
     today: {
       items: Array<{
         agenda_group: "overdue" | "today";
@@ -493,6 +504,7 @@ export type ToolResults = {
       }>;
       total: number;
     } | null;
+    weekday: string;
   };
   get_suggestion: {
     suggestion: {
@@ -648,6 +660,8 @@ export type ToolResults = {
       truncated: boolean;
       upcoming_7d_count: number;
     } | null;
+    timezone: string;
+    weekday: string;
   };
   get_work_agenda: {
     filters: {
@@ -763,6 +777,10 @@ export type ToolResults = {
       version: number;
     }>;
     next_cursor: string | null;
+  };
+  list_connections: {
+    items: Array<ConnectionRecord>;
+    truncated: boolean;
   };
   list_contacts: {
     contacts: Array<ContactSummaryRecord>;
@@ -1070,6 +1088,10 @@ export type ToolResults = {
       status: string;
       version: number;
     }>;
+  };
+  revoke_connection: {
+    connection: ConnectionRecord;
+    status: "needs_confirmation" | "revoked" | "already_revoked";
   };
   run_ai_plan: AiPlanOutput;
   save_automation: {
@@ -1777,6 +1799,8 @@ export type ToolInputs = {
     task_id?: string | null;
   };
   list_assistant_activity: {
+    aggregate_id?: string | null;
+    aggregate_type?: string | null;
     category?: string | null;
     cursor?: string | null;
     include_content?: boolean;
@@ -1788,6 +1812,7 @@ export type ToolInputs = {
     limit?: number;
     state?: "draft" | "active" | "paused" | "archived" | null;
   };
+  list_connections: Record<string, unknown>;
   list_contacts: {
     cursor?: string | null;
     include_archived?: boolean;
@@ -2101,6 +2126,11 @@ export type ToolInputs = {
       task_id: string;
       when?: "tomorrow" | "next_week" | "clear" | string | null;
     }>;
+  };
+  revoke_connection: {
+    confirm?: boolean;
+    connection_id: string;
+    kind: "personal_token" | "companion_device" | "webhook_token";
   };
   run_ai_plan: {
     decision_ticket?: string | null;
@@ -2592,6 +2622,7 @@ export type ToolInputs = {
         frequency: "daily" | "weekly" | "monthly" | "yearly";
         interval?: number;
         last_weekday?: boolean;
+        mode?: "from_completion" | "fixed_calendar";
         until?: string | null;
         weekdays?: Array<number>;
       } | null;
@@ -2860,6 +2891,18 @@ export type CheckSummary = {
   confidence: number | null;
   state: "off" | "queued" | "checked" | "failed";
   verdict: "ok" | "uncertain" | "suspicious" | null;
+};
+
+export type ConnectionRecord = {
+  capabilities: Array<string>;
+  created_at: string;
+  expires_at: string | null;
+  id: string;
+  kind: "personal_token" | "companion_device" | "webhook_token";
+  label: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  status: "active" | "expired" | "revoked";
 };
 
 export type ContactAliasRecord = {
@@ -3223,6 +3266,7 @@ export type RecurrenceRecord = {
   frequency: "daily" | "weekly" | "monthly" | "yearly";
   interval: number;
   last_weekday: boolean;
+  mode: "from_completion" | "fixed_calendar";
   until: string | null;
   weekdays: Array<number>;
 };

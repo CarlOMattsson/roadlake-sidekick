@@ -10935,10 +10935,34 @@
       "readOnlyHint": true,
       "title": "Lista assistentens aktivitet"
     },
-    "description": "Use this for a bounded, newest-first page of the authenticated user's own Activity Center entries: what changed, by whom, and in which state. Summary, values before and after a change and evidence are included by default; include_content=false omits them. Read-only; do not use it for another user or to change any setting.",
+    "description": "Use this for a bounded, newest-first page of the authenticated user's own Activity Center entries: what changed, by whom, and in which state. Summary, values before and after a change and evidence are included by default; include_content=false omits them. To see what happened to one record, give its aggregate_type (for example task) and aggregate_id. Read-only; do not use it for another user or to change any setting.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "aggregate_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "aggregate_type": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z_]{1,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "category": {
           "anyOf": [
             {
@@ -11151,6 +11175,295 @@
       "type": "object"
     },
     "title": "Lista assistentens aktivitet"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Lista anslutningar"
+    },
+    "description": "Use this when the user asks what can reach their Sidekick: personal tokens, paired devices and webhook tokens, with scopes, last use, expiry and whether revoked. Never returns a secret. The Claude connector is not listed; it is managed in Claude's settings. Read-only. Needs the owner scope license:write.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_connections",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "description": "One connection. No token, key, hash or push endpoint exists in it.",
+            "properties": {
+              "capabilities": {
+                "items": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "title": "Capabilities",
+                "type": "array"
+              },
+              "created_at": {
+                "format": "date-time",
+                "title": "Created At",
+                "type": "string"
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Expires At"
+              },
+              "id": {
+                "format": "uuid",
+                "title": "Id",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "personal_token",
+                  "companion_device",
+                  "webhook_token"
+                ],
+                "title": "Kind",
+                "type": "string"
+              },
+              "label": {
+                "maxLength": 120,
+                "title": "Label",
+                "type": "string"
+              },
+              "last_used_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Last Used At"
+              },
+              "revoked_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Revoked At"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "expired",
+                  "revoked"
+                ],
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "label",
+              "capabilities",
+              "status",
+              "created_at",
+              "last_used_at",
+              "expires_at",
+              "revoked_at"
+            ],
+            "title": "ConnectionRecord",
+            "type": "object"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "truncated"
+      ],
+      "title": "ConnectionListResult",
+      "type": "object"
+    },
+    "title": "Lista anslutningar"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "\u00c5terkalla anslutning"
+    },
+    "description": "Use this only after the user gives an explicit yes in this turn to revoke one connection from list_connections (kind, connection_id). Without confirm=true nothing changes and the answer names what would be revoked; repeat with confirm=true after the yes. It cannot be undone: the credential stops at once and must be paired or created again. Needs the owner scope license:write.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confirm": {
+          "default": false,
+          "type": "boolean"
+        },
+        "connection_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "personal_token",
+            "companion_device",
+            "webhook_token"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "connection_id"
+      ],
+      "type": "object"
+    },
+    "name": "revoke_connection",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "connection": {
+          "additionalProperties": false,
+          "description": "One connection. No token, key, hash or push endpoint exists in it.",
+          "properties": {
+            "capabilities": {
+              "items": {
+                "maxLength": 64,
+                "type": "string"
+              },
+              "maxItems": 32,
+              "title": "Capabilities",
+              "type": "array"
+            },
+            "created_at": {
+              "format": "date-time",
+              "title": "Created At",
+              "type": "string"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expires At"
+            },
+            "id": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "personal_token",
+                "companion_device",
+                "webhook_token"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "maxLength": 120,
+              "title": "Label",
+              "type": "string"
+            },
+            "last_used_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Used At"
+            },
+            "revoked_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revoked At"
+            },
+            "status": {
+              "enum": [
+                "active",
+                "expired",
+                "revoked"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "label",
+            "capabilities",
+            "status",
+            "created_at",
+            "last_used_at",
+            "expires_at",
+            "revoked_at"
+          ],
+          "title": "ConnectionRecord",
+          "type": "object"
+        },
+        "status": {
+          "enum": [
+            "needs_confirmation",
+            "revoked",
+            "already_revoked"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "connection"
+      ],
+      "title": "RevokeConnectionResult",
+      "type": "object"
+    },
+    "title": "\u00c5terkalla anslutning"
   },
   {
     "annotations": {
@@ -11870,7 +12183,7 @@
       "readOnlyHint": false,
       "title": "L\u00e4gg till varor i ink\u00f6pslistan"
     },
-    "description": "Commit 1-50 user-reviewed items atomically to one owned active list; on failure none are added. Unique client_ref maps each input to its result. A gift recipient needs contacts:read. Never invent prices or validity dates. Retry with the same key and arguments after uncertain delivery. merge_duplicates=true adds the quantity to an unpurchased item with the same name and unit instead of a new row; the result says what was merged.",
+    "description": "Commit 1-50 user-reviewed items to one owned active list, all or none. Unique client_ref maps each input to its result. A gift recipient needs contacts:read. Never invent prices or validity dates. Retry with the same key and arguments after uncertain delivery. A name matching a bought item on the list (case and plural aside) is put back, not added. Other bought matches (other unit, similar name) come as possible_matches: hints to ask about, never merged. merge_duplicates=true adds quantity to an unpurchased item of the same name and unit.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -12382,6 +12695,68 @@
                 "default": false,
                 "title": "Merged",
                 "type": "boolean"
+              },
+              "possible_matches": {
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A bought item that may be what a new item meant. It was not put back: ask first.",
+                  "properties": {
+                    "item_id": {
+                      "format": "uuid",
+                      "title": "Item Id",
+                      "type": "string"
+                    },
+                    "name": {
+                      "title": "Name",
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "title": "Quantity",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "enum": [
+                        "unit_differs",
+                        "similar_name"
+                      ],
+                      "title": "Reason",
+                      "type": "string"
+                    },
+                    "unit": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Unit"
+                    },
+                    "version": {
+                      "title": "Version",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "item_id",
+                    "version",
+                    "name",
+                    "quantity",
+                    "unit",
+                    "reason"
+                  ],
+                  "title": "PossibleMatch",
+                  "type": "object"
+                },
+                "maxItems": 3,
+                "title": "Possible Matches",
+                "type": "array"
+              },
+              "put_back": {
+                "default": false,
+                "title": "Put Back",
+                "type": "boolean"
               }
             },
             "required": [
@@ -12415,6 +12790,11 @@
           ],
           "default": null,
           "title": "Open Count"
+        },
+        "put_back_count": {
+          "default": 0,
+          "title": "Put Back Count",
+          "type": "integer"
         }
       },
       "required": [
@@ -15999,10 +16379,20 @@
             }
           ],
           "default": null
+        },
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        },
+        "weekday": {
+          "title": "Weekday",
+          "type": "string"
         }
       },
       "required": [
-        "day"
+        "day",
+        "weekday",
+        "timezone"
       ],
       "title": "BriefOutput",
       "type": "object"
@@ -16249,6 +16639,10 @@
           ],
           "default": null
         },
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        },
         "today": {
           "anyOf": [
             {
@@ -16484,10 +16878,16 @@
             }
           ],
           "default": null
+        },
+        "weekday": {
+          "title": "Weekday",
+          "type": "string"
         }
       },
       "required": [
-        "day"
+        "day",
+        "weekday",
+        "timezone"
       ],
       "title": "StartOutput",
       "type": "object"
@@ -19053,6 +19453,15 @@
                         "default": false,
                         "title": "Last Weekday",
                         "type": "boolean"
+                      },
+                      "mode": {
+                        "default": "from_completion",
+                        "enum": [
+                          "from_completion",
+                          "fixed_calendar"
+                        ],
+                        "title": "Mode",
+                        "type": "string"
                       },
                       "until": {
                         "anyOf": [
@@ -25066,6 +25475,15 @@
                           "title": "Last Weekday",
                           "type": "boolean"
                         },
+                        "mode": {
+                          "default": "from_completion",
+                          "enum": [
+                            "from_completion",
+                            "fixed_calendar"
+                          ],
+                          "title": "Mode",
+                          "type": "string"
+                        },
                         "until": {
                           "anyOf": [
                             {
@@ -25801,6 +26219,15 @@
                         "default": false,
                         "title": "Last Weekday",
                         "type": "boolean"
+                      },
+                      "mode": {
+                        "default": "from_completion",
+                        "enum": [
+                          "from_completion",
+                          "fixed_calendar"
+                        ],
+                        "title": "Mode",
+                        "type": "string"
                       },
                       "until": {
                         "anyOf": [
@@ -28607,6 +29034,15 @@
                       "title": "Last Weekday",
                       "type": "boolean"
                     },
+                    "mode": {
+                      "default": "from_completion",
+                      "enum": [
+                        "from_completion",
+                        "fixed_calendar"
+                      ],
+                      "title": "Mode",
+                      "type": "string"
+                    },
                     "until": {
                       "anyOf": [
                         {
@@ -29163,6 +29599,15 @@
                       "title": "Last Weekday",
                       "type": "boolean"
                     },
+                    "mode": {
+                      "default": "from_completion",
+                      "enum": [
+                        "from_completion",
+                        "fixed_calendar"
+                      ],
+                      "title": "Mode",
+                      "type": "string"
+                    },
                     "until": {
                       "anyOf": [
                         {
@@ -29466,6 +29911,14 @@
                     "last_weekday": {
                       "default": false,
                       "type": "boolean"
+                    },
+                    "mode": {
+                      "default": "from_completion",
+                      "enum": [
+                        "from_completion",
+                        "fixed_calendar"
+                      ],
+                      "type": "string"
                     },
                     "until": {
                       "anyOf": [
@@ -29901,6 +30354,15 @@
                       "title": "Last Weekday",
                       "type": "boolean"
                     },
+                    "mode": {
+                      "default": "from_completion",
+                      "enum": [
+                        "from_completion",
+                        "fixed_calendar"
+                      ],
+                      "title": "Mode",
+                      "type": "string"
+                    },
                     "until": {
                       "anyOf": [
                         {
@@ -30321,6 +30783,15 @@
                       "default": false,
                       "title": "Last Weekday",
                       "type": "boolean"
+                    },
+                    "mode": {
+                      "default": "from_completion",
+                      "enum": [
+                        "from_completion",
+                        "fixed_calendar"
+                      ],
+                      "title": "Mode",
+                      "type": "string"
                     },
                     "until": {
                       "anyOf": [

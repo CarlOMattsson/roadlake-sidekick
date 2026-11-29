@@ -24,6 +24,7 @@ from sidekick.mcp.idempotency import IdempotencyKey
 from sidekick.mcp.results import output_schema, result, spoken_names
 from sidekick.mcp.text import spoken_date
 from sidekick.mcp.tool_context import ToolContext
+from sidekick.shared.owner_day import moment_label, weekday_name
 from sidekick.structured.base import Output
 from sidekick.tasks.application.models import MAX_RESCHEDULE_TASKS, RescheduleTaskItem
 
@@ -62,15 +63,12 @@ def target_day(when: RescheduleWhen, today: date) -> date | None:
     return when
 
 
-_WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-
-
 def day_in_words(day: date, today: date) -> str:
     """A day for voice: "tomorrow", or the weekday and date, such as "Monday 2 November"."""
 
     if day == today + timedelta(days=1):
         return "tomorrow"
-    return f"{_WEEKDAYS[day.weekday()]} {spoken_date(day, today)}"
+    return f"{weekday_name(day)} {spoken_date(day, today)}"
 
 
 def _summary(titles: list[str], targets: set[date | None], today: date) -> str:
@@ -133,6 +131,6 @@ def register_reschedule_tools(mcp: FastMCP, ctx: ToolContext) -> None:
         targets = {target_day(item.when, today) for item in items}
         lines = [_summary([task.title for task in tasks], targets, today)]
         for record in records:
-            due = record.due_at.isoformat() if record.due_at else "none"
+            due = moment_label(record.due_at, zone) if record.due_at else "none"
             lines.append(f"{record.id} version {record.version}, due {due}")
         return result(structured, "\n".join(lines))

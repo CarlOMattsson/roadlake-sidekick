@@ -93,6 +93,8 @@ class RecurrenceRecord(Output):
     day_of_month: int | None = None
     last_weekday: bool = False
     until: date | None = None
+    mode: Literal["from_completion", "fixed_calendar"] = "from_completion"
+    """What the next due date counts from: the completion, or the fixed schedule."""
 
 
 class RecurrenceInput(Output):
@@ -108,6 +110,12 @@ class RecurrenceInput(Output):
     """Monthly only: the last Monday to Friday of the month; not with day_of_month."""
     until: date | None = None
     """Last day an occurrence may fall on, in the owner's zone."""
+    mode: Literal["from_completion", "fixed_calendar"] = "from_completion"
+    """from_completion (default): the next date counts from when the Task is completed; right for
+    a chore done a set time after the last time. fixed_calendar: the next date is the next
+    occurrence of the schedule after the due date and after today, whenever the Task is
+    completed; right for a fixed date such as a renewal, an inspection or a birthday. Send the
+    existing rule's mode again when changing other fields, or it reverts to from_completion."""
 
     @model_validator(mode="after")
     def validate_rule(self) -> RecurrenceInput:

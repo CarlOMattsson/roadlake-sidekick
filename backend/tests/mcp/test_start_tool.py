@@ -29,6 +29,7 @@ from tests.support.settings import make_settings
 
 ZONE = ZoneInfo("Europe/Stockholm")
 TODAY = "2026-11-23"
+DAY_LINE = "Day Monday 2026-11-23, time zone Europe/Stockholm."
 NOON = datetime(2026, 11, 23, 12, 0, tzinfo=ZONE)
 WRITER = frozenset(
     {"tasks:read", "tasks:write", "contacts:read", "contacts:write", "projects:read"}
@@ -114,8 +115,8 @@ async def test_an_empty_day_has_a_day_and_no_part() -> None:
     async with Client(_server(container, Actor(owner, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
-    assert _data(start) == {"day": TODAY}
-    assert _text(start) == "Inget att visa på startvyn."
+    assert _data(start) == {"day": TODAY, "weekday": "Monday", "timezone": "Europe/Stockholm"}
+    assert _text(start) == f"Inget att visa på startvyn.\n{DAY_LINE}"
 
 
 @pytest.mark.asyncio
@@ -155,7 +156,7 @@ async def test_the_spoken_line_holds_counts_only() -> None:
     async with Client(_server(container, Actor(owner, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
-    assert _text(start) == "2 idag · 3 förslag · 1 väntar"
+    assert _text(start) == f"2 idag · 3 förslag · 1 väntar\n{DAY_LINE}"
     for private in ("Overdue invoice", "Call the printer", "Await the quote", "Holm", "Morning"):
         assert private not in _text(start)
 
@@ -168,7 +169,7 @@ async def test_the_spoken_line_follows_the_app_language() -> None:
     async with Client(_server(container, Actor(owner, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
-    assert _text(start) == "2 today · 3 suggestions · 1 waiting"
+    assert _text(start) == f"2 today · 3 suggestions · 1 waiting\n{DAY_LINE}"
     assert _data(start)["insight"]["text"] == "You have been waiting for Erik Holm for 9 days."
 
 
@@ -243,7 +244,7 @@ async def test_another_owners_records_are_never_part_of_the_view() -> None:
     async with Client(_server(container, Actor(other, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
-    assert _data(start) == {"day": TODAY}
+    assert set(_data(start)) == {"day", "weekday", "timezone"}
 
 
 @pytest.mark.asyncio

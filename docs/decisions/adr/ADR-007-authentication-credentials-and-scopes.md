@@ -1,6 +1,6 @@
 # ADR-007: Authenticate with purpose-separated, hashed credentials and enforce scopes in the use cases
 
-- Status: Accepted (D-090, 2026-11-11); records the delivered design, no behaviour changed. Revised 2026-11-16: the vocabulary gains the opt-in scope `ai:run` (ADR-011, D-096); the decision is unchanged. Revised 2026-11-22: `automation:read` and `automation:write` get their first meaning and the opt-in scope `automation:run` is added (ADR-013, D-098); the decision is unchanged.
+- Status: Accepted (D-090, 2026-11-11); records the delivered design, no behaviour changed. Revised 2026-11-16: the vocabulary gains the opt-in scope `ai:run` (ADR-011, D-096); the decision is unchanged. Revised 2026-11-22: `automation:read` and `automation:write` get their first meaning and the opt-in scope `automation:run` is added (ADR-013, D-098); the decision is unchanged. Amended 2026-11-28: `license:write` also allows listing and revoking connections; see "Amendment 2026-11-28" below.
 - Date: 2026-11-11
 - Owners: Sidekick application maintainers
 
@@ -81,6 +81,15 @@ tool description is advice to the model, not an authorization; the server check 
 - A second authorization server or a login UI of Sidekick's own: rejected; FastMCP's proxy is used.
 - Scopes carried by the client or read from the upstream grant: rejected.
 - Distinguishing credential kinds by prefix or by scope naming alone: rejected in favour of the `purpose` column.
+
+## Amendment 2026-11-28: `license:write` also covers listing and revoking connections
+
+The scope text above says `license:write` alone allows `set_license_key`. It now allows two more app-only tools:
+`list_connections`, which lists personal tokens, paired phones and webhook tokens without any secret, and
+`revoke_connection`, which revokes one of them and cannot be undone. The scope is still the one administrative scope
+and is still opt-in in practice: a token that only changes tasks has neither the licence key nor the other
+credentials within reach. A client that holds `license:write` can, however, end every other credential, so grant it
+deliberately. The vocabulary and the decision are unchanged.
 
 ## Evidence
 

@@ -12,7 +12,7 @@ Access: read
 
 Scopes: requires no single scope; the answer holds only the parts whose read scope the session has (`journal:read`, `projects:read`, `shopping:read`, `tasks:read`).
 
-Returns: `BriefOutput` with `day` (date), `diary` (BriefDiary or null), `shopping` (BriefShopping or null), `tasks` (BriefTasks or null).
+Returns: `BriefOutput` with `day` (date), `timezone` (string), `weekday` (string), `diary` (BriefDiary or null), `shopping` (BriefShopping or null), `tasks` (BriefTasks or null).
 
 No parameters.
 
@@ -24,7 +24,7 @@ Access: read
 
 Scopes: requires no single scope; the answer holds only the parts whose read scope the session has (`automation:read`, `contacts:read`, `projects:read`, `start:read`, `tasks:read`).
 
-Returns: `StartOutput` with `day` (date), `insight` (StartInsight or null), `more` (StartMore or null), `ready` (StartReady or null), `since_last` (StartSinceLast or null), `suggestions` (StartSuggestions or null), `today` (StartToday or null), `unavailable` (array of PartUnavailable or null), `waiting` (StartWaiting or null).
+Returns: `StartOutput` with `day` (date), `timezone` (string), `weekday` (string), `insight` (StartInsight or null), `more` (StartMore or null), `ready` (StartReady or null), `since_last` (StartSinceLast or null), `suggestions` (StartSuggestions or null), `today` (StartToday or null), `unavailable` (array of PartUnavailable or null), `waiting` (StartWaiting or null).
 
 No parameters.
 

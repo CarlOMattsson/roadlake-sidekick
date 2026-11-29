@@ -73,13 +73,13 @@ Returns: `ListResult` with `shopping_list` (ListRecord).
 
 ## `add_shopping_items`
 
-Commit 1-50 user-reviewed items atomically to one owned active list; on failure none are added.
+Commit 1-50 user-reviewed items to one owned active list, all or none.
 
 Access: write
 
 Scopes: requires `shopping:read`, `shopping:write`.
 
-Returns: `BatchResult` with `evaluated_on` (date), `items` (array of AddedItem), `list_name` (string), `merged_count` (integer), `open_count` (integer or null).
+Returns: `BatchResult` with `evaluated_on` (date), `items` (array of AddedItem), `list_name` (string), `merged_count` (integer), `open_count` (integer or null), `put_back_count` (integer).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |

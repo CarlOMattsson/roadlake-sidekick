@@ -5,6 +5,7 @@ use case answers the call, an unknown field or a rule the domain refuses is a to
 echoes nothing, and a read-only caller cannot change it.
 """
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -61,6 +62,7 @@ async def test_update_task_sets_changes_and_removes_recurrence() -> None:
             "day_of_month": None,
             "last_weekday": False,
             "until": None,
+            "mode": "from_completion",
         }
 
         monthly = _task(
@@ -159,3 +161,62 @@ async def test_update_task_refuses_a_bad_rule_and_a_reader() -> None:
         read = await client.call_tool("get_task", {"task_id": task["id"]})
     assert read.structured_content["task"]["recurrence"] is None
     assert read.structured_content["task"]["version"] == task["version"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_fixed_calendar_rule_reopens_on_the_next_future_date() -> None:
+    container = create_container(make_settings(), database_factory())
+    owner = container.auth.provision_user("owner", "Owner")
+    server = create_mcp_server(
+        container, actor_provider=lambda: Actor(owner, SCOPES), enable_auth=False
+    )
+
+    async with Client(server) as client:
+        task = _task(
+            await client.call_tool(
+                "create_task", {"title": "Inspection", "idempotency_key": "rec-mcp-fixed-01"}
+            )
+        )
+        rule = {"frequency": "yearly", "mode": "fixed_calendar"}
+        # Years overdue: a rule that counted from the completion would land on today's date.
+        planned = _task(
+            await client.call_tool(
+                "update_task",
+                {
+                    "task_id": task["id"],
+                    "version": task["version"],
+                    "idempotency_key": "rec-mcp-fixed-02",
+                    "changes": {"recurrence": rule, "due_at": "2020-03-01T09:00:00Z"},
+                },
+            )
+        )
+        assert planned["recurrence"]["mode"] == "fixed_calendar"
+
+        before = datetime.now(UTC)
+        done = _task(
+            await client.call_tool(
+                "complete_task",
+                {
+                    "task_id": task["id"],
+                    "version": planned["version"],
+                    "idempotency_key": "rec-mcp-fixed-03",
+                },
+            )
+        )
+
+        due = datetime.fromisoformat(done["due_at"])
+        assert (due.month, due.day, due.hour) == (3, 1, 9)
+        assert before < due <= before + timedelta(days=366)
+        assert done["recurrence"]["mode"] == "fixed_calendar"
+        refused = await client.call_tool(
+            "update_task",
+            {
+                "task_id": task["id"],
+                "version": done["version"],
+                "idempotency_key": "rec-mcp-fixed-04",
+                "changes": {"recurrence": {"frequency": "yearly", "mode": "whenever"}},
+            },
+            raise_on_error=False,
+        )
+        assert refused.is_error

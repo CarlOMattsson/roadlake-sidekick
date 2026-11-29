@@ -156,6 +156,64 @@ describe("the next occurrence of a yearly rule", () => {
   });
 });
 
+describe("the next occurrence of a fixed-calendar rule", () => {
+  const fixed = { mode: "fixed_calendar" as const };
+
+  it("keeps a yearly date when the Task is completed late or early", () => {
+    const yearly = { frequency: "yearly" as const, ...fixed };
+    // Due 1 March 2026, completed 20 November 2026: next 1 March 2027, not 20 November 2027.
+    expect(next(yearly, { due: day(2026, 3, 1) })).toBe("2027-03-01");
+    // Due 1 March 2027, completed early: a whole year past the due date.
+    expect(next(yearly, { due: day(2027, 3, 1) })).toBe("2028-03-01");
+    // Years overdue still lands on the next future date.
+    expect(next(yearly, { due: day(2023, 3, 1) })).toBe("2027-03-01");
+  });
+
+  it("moves 29 February to the 28th in a year without one", () => {
+    expect(
+      next(
+        { frequency: "yearly", ...fixed },
+        { today: day(2028, 2, 29), due: day(2028, 2, 29) },
+      ),
+    ).toBe("2029-02-28");
+  });
+
+  it("steps whole days and weeks from the due day", () => {
+    expect(
+      next(
+        { frequency: "daily", interval: 3, ...fixed },
+        { due: day(2026, 11, 1) },
+      ),
+    ).toBe("2026-11-22");
+    expect(
+      next(
+        { frequency: "weekly", interval: 2, ...fixed },
+        { due: day(2026, 11, 2) },
+      ),
+    ).toBe("2026-11-30");
+  });
+
+  it("keeps the due week's grid for weekdays in every other week", () => {
+    const rule = {
+      frequency: "weekly" as const,
+      interval: 2,
+      weekdays: [0, 3],
+      ...fixed,
+    };
+    // Due Monday 9 November: the grid weeks are 9 and 23 November; on Friday 20th the next is Monday 23rd.
+    expect(next(rule, { due: day(2026, 11, 9) })).toBe("2026-11-23");
+  });
+
+  it("counts a monthly rule from the due month", () => {
+    expect(
+      next(
+        { frequency: "monthly", day_of_month: 15, ...fixed },
+        { due: day(2026, 11, 15) },
+      ),
+    ).toBe("2026-12-15");
+  });
+});
+
 describe("the end of a rule", () => {
   it("gives nothing when the next occurrence is after the end date", () => {
     expect(next({ frequency: "daily", until: "2026-11-20" })).toBeNull();

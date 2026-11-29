@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -102,20 +102,44 @@ class ListDetail(ListResult):
     store: str | None = None
 
 
+class PossibleMatch(Closed):
+    """A bought item that may be what a new item meant. It was not put back: ask first."""
+
+    item_id: UUID
+    version: int
+    name: str
+    quantity: Decimal
+    unit: str | None
+    # unit_differs: the same name bought in another unit. similar_name: a looser name match.
+    reason: Literal["unit_differs", "similar_name"]
+
+
 class AddedItem(Closed):
     client_ref: str
     item: ItemRecord
-    # True when merge_duplicates folded this input into an unpurchased item of the same name and
-    # unit: `item` is then that existing item with its increased quantity.
+    # True when this input was folded into an existing item instead of creating a row: either
+    # merge_duplicates added it to an unpurchased item of the same name and unit, or the item was
+    # already bought and has been put back (`put_back`). `item` is then that existing item.
     merged: bool = False
+    # True when the item matched a bought item of the list, which is now back on the list
+    # (unpurchased, with its unit, store and note; the asked quantity when one was sent). Always
+    # together with `merged`, so a reader that does not know put_back still sees a merge.
+    put_back: bool = False
+    # Bought items that may be the same product but were not put back, so `item` is a new row.
+    # A retry reads them as the bought items are now.
+    possible_matches: Annotated[list[PossibleMatch], Field(max_length=3)] = Field(
+        default_factory=list[PossibleMatch]
+    )
 
 
 class BatchResult(Closed):
     items: Annotated[list[AddedItem], Field(max_length=50)]
     evaluated_on: date
     list_name: str
-    # How many inputs were merged into existing items instead of creating new rows.
+    # How many inputs were merged into existing items (or put back) instead of creating new rows.
     merged_count: int = 0
+    # How many of the merged inputs were bought items put back on the list.
+    put_back_count: int = 0
     # Unpurchased, untrashed items in the list after this write.
     # None in results stored before this field existed (idempotent replay).
     open_count: int | None = None

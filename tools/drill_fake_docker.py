@@ -310,6 +310,10 @@ class FakeDocker:
             self.save()
             out(USER_ID + "\n")
             die(0)
+        if tool == "python" and "neutral_copy" in text:
+            # The neutral-copy probe of the drill: the fake has no settings, so it answers what a restored copy says.
+            out("neutral_copy=True memory_ingest_enabled=False\n")
+            die(0)
         if tool == "python" and "-I" in rest and "-c" in rest:
             self.crypto(rest, key_from_env)
         die(0)

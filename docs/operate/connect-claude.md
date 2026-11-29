@@ -37,7 +37,7 @@ holds, for example "What are my open tasks?".
 whatever GitHub says. The example ships with read scopes for projects, tasks, contacts and shopping only: Claude can
 read those, cannot change anything, and has no access to the Journal. Add `journal:read` for the Journal; a `:write`
 scope (listed next to its `:read`, for example `projects:write,projects:read`) lets Claude change that data, and
-`license:write` lets the app enter the instance's license key (add it only if you enter the key in the app), and
+`license:write` lets the app enter the instance's license key and also lets Claude list your other credentials (personal tokens, paired phones and webhook tokens) and revoke any of them, which cannot be undone (add it only if you want that), and
 `automation:read` / `automation:write` let Claude read and draft your automations (you approve them in the app; `automation:run`, for a routine's own token, is never needed here). Widen the list deliberately, then recreate the API (`docker compose --env-file selfhost.env up -d --force-recreate api`). If Claude
 does not pick up the change, remove the connector and add it again.
 

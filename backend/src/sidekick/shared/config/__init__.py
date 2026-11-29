@@ -7,6 +7,7 @@ of this package. Import from `sidekick.shared.config`, not from the group module
 from functools import lru_cache
 
 from sidekick.shared.config.instance import DEFAULT_OWNER_TIMEZONE, parse_owner_timezone
+from sidekick.shared.config.neutral import log_neutral_copy
 from sidekick.shared.config.oauth import (
     DEFAULT_MCP_OAUTH_REDIRECT_URIS,
     parse_mcp_oauth_identities,
@@ -51,7 +52,9 @@ __all__ = [
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    log_neutral_copy(settings.neutral_copy)  # once per process: the result is cached
+    return settings
 
 
 def get_admin_settings() -> Settings:

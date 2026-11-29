@@ -26,6 +26,9 @@ NON_OPENING_TOOLS = (
     "move_to_trash",
     "exclude_from_memory",
     "recall_memory",
+    # The connection tools open no view yet; the Control room gets one in a later change.
+    "list_connections",
+    "revoke_connection",
 )
 
 
