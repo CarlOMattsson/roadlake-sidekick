@@ -1,4 +1,4 @@
-"""The Control MCP App: trash, recent changes and memory open one inline card, and no other tool."""
+"""The Control MCP App: trash, changes, memory, activity and connections open one inline card."""
 
 import re
 
@@ -11,23 +11,22 @@ from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.shared.types import Actor, new_uuid7
 from tests.support.settings import make_settings
 
-# The tools that open the Control card. They are the only four; the rest open no view.
+# The tools that open the Control card. They are the only five; the rest open no view.
 OPENING_TOOLS = (
     "list_trash",
     "list_recent_changes",
     "get_memory_status",
     "list_assistant_activity",
+    "list_connections",
 )
 
-# Tools that act on trash or memory but must not open a view of their own.
+# Tools that act on trash, memory or connections but must not open a view of their own.
 NON_OPENING_TOOLS = (
     "restore_from_trash",
     "set_memory_settings",
     "move_to_trash",
     "exclude_from_memory",
     "recall_memory",
-    # The connection tools open no view yet; the Control room gets one in a later change.
-    "list_connections",
     "revoke_connection",
 )
 

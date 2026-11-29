@@ -1,4 +1,5 @@
 import { activityEn, activitySv } from "./activity-labels";
+import { connectionsEn, connectionsSv } from "./connections-labels";
 import { eraseEn, eraseSv } from "./erase-labels";
 import { tableEn, tableSv } from "./table-labels";
 import type { ChangeRecord, MemoryDomain } from "./transport";
@@ -97,6 +98,7 @@ export const controlEn = {
   restoreFailed: "Couldn’t restore.",
   ...eraseEn,
   ...tableEn,
+  ...connectionsEn,
   // History: changes (with Undo/Restore) and activity (read only) in one list
   historyEmpty: "No history yet.",
   historyEmptyHint: "Changes made by you or Claude show up here.",
@@ -233,6 +235,7 @@ export const controlEn = {
     resumed: "The owner resumed memory in the card.",
     memoryChanged: "The owner changed the memory settings in the card.",
     forgotten: "The owner removed an item from memory in the card.",
+    revoked: "The owner revoked a connection in the card.",
   },
   /** Spoken name of a storage kind, for trash and change rows. */
   kinds: {
@@ -307,6 +310,7 @@ export const controlSv: ControlLabels = {
   restoreFailed: "Det gick inte att återställa.",
   ...eraseSv,
   ...tableSv,
+  ...connectionsSv,
   historyEmpty: "Ingen historik ännu.",
   historyEmptyHint: "Det du eller Claude ändrar visas här.",
   historyAskExample: "Lägg till mjölk på inköpslistan",
@@ -423,6 +427,7 @@ export const controlSv: ControlLabels = {
     resumed: "Användaren återupptog minnet i kortet.",
     memoryChanged: "Användaren ändrade minnesinställningarna i kortet.",
     forgotten: "Användaren tog bort en post ur minnet i kortet.",
+    revoked: "Användaren återkallade en anslutning i kortet.",
   },
   kinds: {
     domain: "Område",

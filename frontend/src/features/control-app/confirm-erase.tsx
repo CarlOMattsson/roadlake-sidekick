@@ -1,13 +1,15 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 /**
  * The question before anything is removed for good, inline where the owner pressed the button. It takes the focus when
  * it opens, so a screen reader reads it and the buttons are next in order. Cancel comes first in the DOM, so Tab reaches
  * the safe button before the red one (the red one keeps its place on the left); Escape cancels too. While the removal
- * is on its way (`busy`) neither button answers.
+ * is on its way (`busy`) neither button answers. `detail` is a second line under the question, for what the removal
+ * costs (the question names what goes; the detail says how to get it back), and is part of the group's description.
  */
 export function ConfirmErase({
   question,
+  detail,
   yes,
   no,
   busy,
@@ -15,6 +17,7 @@ export function ConfirmErase({
   onNo,
 }: {
   question: string;
+  detail?: string;
   yes: string;
   no: string;
   busy: boolean;
@@ -22,6 +25,7 @@ export function ConfirmErase({
   onNo: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const detailId = useId();
   const cancel = useRef(onNo);
   const waiting = useRef(busy);
   useEffect(() => {
@@ -46,9 +50,15 @@ export function ConfirmErase({
       tabIndex={-1}
       role="group"
       aria-label={question}
+      aria-describedby={detail ? detailId : undefined}
       className="control-confirm"
     >
       <p className="control-confirm-title">{question}</p>
+      {detail ? (
+        <p id={detailId} className="control-confirm-detail">
+          {detail}
+        </p>
+      ) : null}
       <div className="control-confirm-actions">
         <button
           type="button"

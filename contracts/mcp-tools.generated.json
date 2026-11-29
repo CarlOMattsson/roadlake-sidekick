@@ -11177,6 +11177,11 @@
     "title": "Lista assistentens aktivitet"
   },
   {
+    "_meta": {
+      "ui": {
+        "resourceUri": "ui://sidekick/app-v1.html"
+      }
+    },
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,

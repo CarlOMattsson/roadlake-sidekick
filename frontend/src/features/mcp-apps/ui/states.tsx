@@ -61,6 +61,7 @@ const errorEn = {
     "control:changes": "Couldn’t load the history",
     "control:activity": "Couldn’t load the history",
     "control:memory": "Couldn’t load the memory settings",
+    "control:connections": "Couldn’t load the connections",
   } as Record<string, string>,
 };
 
@@ -102,6 +103,7 @@ const errorSv: typeof errorEn = {
     "control:changes": "Historiken kunde inte hämtas",
     "control:activity": "Historiken kunde inte hämtas",
     "control:memory": "Minnesinställningarna kunde inte hämtas",
+    "control:connections": "Anslutningarna kunde inte hämtas",
   },
 };
 

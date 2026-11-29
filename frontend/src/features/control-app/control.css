@@ -603,3 +603,120 @@
   font: var(--sk-type-section);
   color: var(--sk-fg);
 }
+
+/* ---- Anslutningar (connections-view.tsx) ---- */
+
+/* A revoked or expired connection is over: its title as quiet as its meta line. */
+.sidekick-control .control-row--quiet .control-row-primary {
+  color: var(--sk-muted);
+}
+
+/* "6 behörigheter ⌄": a tertiary text button on the text's left edge (its padding hangs into the margin), in the meta
+   colour at the button type, so it reads as a detail to open and not as the row's action. */
+.sidekick-control .control-row .control-row-action > .control-caps-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s1);
+  margin-inline-start: calc(-1 * (var(--sk-s4) - var(--sk-hairline)));
+  color: var(--sk-muted);
+}
+.sidekick-control .control-caps-toggle > svg {
+  flex: none;
+}
+.sidekick-control .control-caps-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+
+/* Återkalla stands on the row's end edge, apart from the toggle, so a slip of the thumb from the toggle does not reach
+   the red button. */
+.sidekick-control
+  .control-row
+  .control-row-action.control-row-action--stacked
+  > .control-row-btn.control-revoke-btn.sk-btn--secondary.sk-btn--compact {
+  margin-inline-start: auto;
+}
+
+/* The card's name and "Anslutningar ›" share one line, so the way to Connections costs the card no height: the name on
+   the start, the entry on the end edge, both on the line's centre. */
+.sidekick-control .control-headline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s3);
+  min-width: 0;
+}
+.sidekick-control .control-headline > :first-child {
+  min-width: 0;
+}
+
+/* "Anslutningar ›": quiet text in the label type and the muted colour, its › the 24 glyph at 16 on the end edge. Its box
+   is the 44 to tap, but the margins take that back to its own line, so the head line does not grow: it reaches up into
+   the card's padding and only 6 down, short of the tabs' own target under it. */
+.sidekick-control button.control-connections-entry {
+  --entry-above: calc(38px - var(--sk-type-label-line));
+  --entry-below: 6px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  margin: calc(-1 * var(--entry-above)) -8px calc(-1 * var(--entry-below));
+  padding: var(--entry-above) 8px var(--entry-below);
+  border: 0;
+  background: none;
+  color: var(--sk-muted);
+  font: var(--sk-type-label);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sidekick-control .control-connections-entry > svg {
+  flex: none;
+  width: var(--sk-type-label-line);
+  height: var(--sk-type-label-line);
+  margin-inline-end: -4px;
+}
+/* Fullscreen: beside the 28 high title, 12 above the tabs, so the target is centred on the title's line. */
+.sk-rooms__pane .sidekick-control button.control-connections-entry {
+  --entry-above: calc((44px - var(--sk-type-label-line)) / 2);
+  --entry-below: calc((44px - var(--sk-type-label-line)) / 2);
+}
+@media (hover: hover) {
+  :root:not([data-host-pointer="coarse"])
+    .sidekick-control
+    .control-connections-entry:hover {
+    color: var(--sk-fg);
+  }
+}
+
+/* The opened permissions: one line per area ("Uppgifter: läsa, bocka av"), in the meta type and colour. */
+.sidekick-control .control-caps {
+  display: grid;
+  gap: var(--sk-s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+
+/* What revoking costs, under the question, in the muted colour. */
+.sidekick-control .control-confirm-detail {
+  color: var(--sk-muted);
+}
+
+/* The one sentence where this connection may not read the list: body type in the text colour, it is the view's content. */
+.sidekick-control .control-refused {
+  margin: 0;
+  font: var(--sk-type-body);
+  color: var(--sk-fg);
+}
+
+/* "Avslutade (n)" and its quiet rows. */
+.sidekick-control .control-ended {
+  display: grid;
+}
+
+/* The line on the Claude connector closes the list, with a little air above it. */
+.sidekick-control .control-connector-note {
+  margin-top: var(--sk-s2);
+}

@@ -39,7 +39,11 @@ import { HostToolError } from "@/features/mcp-apps/bridge";
 import { sidekickShellLabelsFor } from "@/features/mcp-apps/sidekick-shell-labels";
 import { dirtyDomains } from "@/features/mcp-apps/dirty-domains";
 import { ROOT_VIEW, type NavEntry } from "@/features/mcp-apps/nav-state";
-import { isRoomId, type RoomId } from "@/features/mcp-apps/router";
+import {
+  isRoomId,
+  toolBareName,
+  type RoomId,
+} from "@/features/mcp-apps/router";
 import type {
   RoomProps,
   RoomTarget,
@@ -197,6 +201,13 @@ export function entryOfTarget(target: RoomTarget): NavEntry {
   };
 }
 
+/**
+ * Reads whose refusal a room draws itself, as one of its views' normal states, so the shell does not cover the room with
+ * its "no access" line: list_connections needs the owner scope most connectors are not given, and only the Connections
+ * view of Control depends on it.
+ */
+const OWN_REFUSAL_TOOLS: ReadonlySet<string> = new Set(["list_connections"]);
+
 export function RoomAdapter({
   Room,
   shell,
@@ -246,6 +257,7 @@ export function RoomAdapter({
           if (
             domains.length === 0 &&
             !answered.current &&
+            !OWN_REFUSAL_TOOLS.has(toolBareName(name)) &&
             error instanceof HostToolError &&
             error.code === "forbidden"
           )

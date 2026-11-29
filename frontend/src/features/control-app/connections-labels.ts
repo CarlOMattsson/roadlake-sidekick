@@ -1,0 +1,237 @@
+import type { ConnectionRecord } from "./transport";
+
+type Kind = ConnectionRecord["kind"];
+
+/**
+ * The texts of the Connections view (connections-view.tsx): what reaches Sidekick besides the Claude connector, and
+ * revoking one. Swedish first. A sentence ends with a full stop, a button and a meta part without one. The commands named
+ * in `connectionsRefused` are the server's real ones (docs/reference/cli.md).
+ */
+export type ConnectionsLabels = {
+  connectionsTitle: string;
+  /** The kind of a connection in plain words. */
+  connectionKinds: Record<Kind, string>;
+  /** The view's first line: how many are active and how many have ended. */
+  connectionsMeta: (active: number, ended: number) => string;
+  connectionsEmpty: string;
+  connectionsEmptyHint: string;
+  /** Only ended connections are left. */
+  noneActive: string;
+  usedWhen: (when: string) => string;
+  neverUsed: string;
+  expiresOn: (date: string) => string;
+  /** A personal token issued without an end date. */
+  noEnd: string;
+  expiredOn: (date: string) => string;
+  revokedWhen: (when: string) => string;
+  /** The toggle of a row's permissions: its count. */
+  capabilitiesCount: (count: number) => string;
+  /** Its accessible name: the visible words first, then the connection. */
+  capabilitiesLabel: (count: number, title: string) => string;
+  /** The fold of the revoked and expired ones: "Avslutade (3)". */
+  endedFold: (count: number) => string;
+  revoke: string;
+  revokeLabel: (title: string) => string;
+  revoking: string;
+  revokeQuestion: (title: string) => string;
+  /** What revoking does to this kind: it stops at once, how to get it back, and that it cannot be undone. */
+  revokeDetail: Record<Kind, string>;
+  revokeYes: string;
+  revokeNo: string;
+  /** The receipt after a revoke ("Återkallad: Pixel 8", see `receiptText`). */
+  revokedReceipt: string;
+  revokeForbidden: string;
+  revokeGone: string;
+  revokeFailed: string;
+  /** The one calm sentence when this connection may not read the list. */
+  connectionsRefused: string;
+  connectionsTruncated: string;
+  /** The last line of the view: the one connection this list never shows. */
+  connectorNote: string;
+  /** A capability's area ("tasks" of `companion:tasks:read`) in a word. An unknown area shows the capability as it is. */
+  capabilityAreas: Record<string, string>;
+  /** What a capability allows in its area ("read" of `tasks:read`). An unknown one shows as it is. */
+  capabilityVerbs: Record<string, string>;
+};
+
+const CAPABILITY_AREAS_EN: Record<string, string> = {
+  tasks: "Tasks",
+  projects: "Projects",
+  work: "Work",
+  contacts: "Contacts",
+  journal: "Journal",
+  shopping: "Shopping",
+  start: "Start",
+  suggestions: "Suggestions",
+  automation: "Automations",
+  ai: "AI steps",
+  push: "Notifications",
+  license: "License",
+};
+
+const CAPABILITY_AREAS_SV: Record<string, string> = {
+  tasks: "Uppgifter",
+  projects: "Projekt",
+  work: "Arbete",
+  contacts: "Kontakter",
+  journal: "Dagbok",
+  shopping: "Inköp",
+  start: "Start",
+  suggestions: "Förslag",
+  automation: "Automationer",
+  ai: "AI-steg",
+  push: "Notiser",
+  license: "Licens",
+};
+
+export const connectionsEn: ConnectionsLabels = {
+  connectionsTitle: "Connections",
+  connectionKinds: {
+    companion_device: "Phone",
+    personal_token: "Personal token",
+    webhook_token: "Webhook",
+  },
+  connectionsMeta: (active, ended) =>
+    `${active === 0 ? "None active" : `${active} active`}${ended > 0 ? ` · ${ended} ended` : ""}`,
+  connectionsEmpty: "No other connections.",
+  connectionsEmptyHint:
+    "Phones, personal tokens and webhooks that reach Sidekick show up here.",
+  noneActive: "No connection is active right now.",
+  usedWhen: (when) => `used ${when}`,
+  neverUsed: "never used",
+  expiresOn: (date) => `expires ${date}`,
+  noEnd: "no end date",
+  expiredOn: (date) => `expired ${date}`,
+  revokedWhen: (when) => `revoked ${when}`,
+  capabilitiesCount: (count) =>
+    count === 1 ? "1 permission" : `${count} permissions`,
+  capabilitiesLabel: (count, title) =>
+    `${count === 1 ? "1 permission" : `${count} permissions`} for ${title}`,
+  endedFold: (count) => `Ended (${count})`,
+  revoke: "Revoke",
+  revokeLabel: (title) => `Revoke ${title}`,
+  revoking: "Revoking…",
+  revokeQuestion: (title) => `Revoke “${title}”?`,
+  revokeDetail: {
+    companion_device:
+      "The phone stops reaching Sidekick at once and has to be paired again. This can’t be undone.",
+    personal_token:
+      "The token stops working at once and a new one has to be created. This can’t be undone.",
+    webhook_token:
+      "The webhook stops working at once and a new token has to be created. This can’t be undone.",
+  },
+  revokeYes: "Revoke",
+  revokeNo: "Cancel",
+  revokedReceipt: "Revoked",
+  revokeForbidden: "This connection may not revoke other connections.",
+  revokeGone: "That connection no longer exists. Refreshing the list.",
+  revokeFailed: "Couldn’t revoke.",
+  connectionsRefused:
+    "This connection may not manage other connections, but you can do it on the server’s command line with sidekick-admin, sidekick-companion and sidekick-webhooks.",
+  connectionsTruncated:
+    "The list is cut short: the oldest ended connections aren’t shown.",
+  connectorNote: "The Claude connector itself is managed in Claude’s settings.",
+  capabilityAreas: CAPABILITY_AREAS_EN,
+  capabilityVerbs: {
+    read: "read",
+    write: "change",
+    complete: "check off",
+    decide: "decide",
+    erase: "delete permanently",
+    add: "add",
+    create: "create",
+    run: "run",
+  },
+};
+
+export const connectionsSv: ConnectionsLabels = {
+  connectionsTitle: "Anslutningar",
+  connectionKinds: {
+    companion_device: "Telefon",
+    personal_token: "Personlig token",
+    webhook_token: "Webhook",
+  },
+  connectionsMeta: (active, ended) =>
+    `${active === 0 ? "Ingen aktiv" : `${active} ${active === 1 ? "aktiv" : "aktiva"}`}${ended > 0 ? ` · ${ended} ${ended === 1 ? "avslutad" : "avslutade"}` : ""}`,
+  connectionsEmpty: "Inga andra anslutningar.",
+  connectionsEmptyHint:
+    "Telefoner, personliga token och webhooks som når Sidekick visas här.",
+  noneActive: "Ingen anslutning är aktiv just nu.",
+  usedWhen: (when) => `använd ${when}`,
+  neverUsed: "aldrig använd",
+  expiresOn: (date) => `går ut ${date}`,
+  noEnd: "inget slutdatum",
+  expiredOn: (date) => `gick ut ${date}`,
+  revokedWhen: (when) => `återkallad ${when}`,
+  capabilitiesCount: (count) =>
+    count === 1 ? "1 behörighet" : `${count} behörigheter`,
+  capabilitiesLabel: (count, title) =>
+    `${count === 1 ? "1 behörighet" : `${count} behörigheter`} för ${title}`,
+  endedFold: (count) => `Avslutade (${count})`,
+  revoke: "Återkalla",
+  revokeLabel: (title) => `Återkalla ${title}`,
+  revoking: "Återkallar…",
+  revokeQuestion: (title) => `Återkalla ”${title}”?`,
+  revokeDetail: {
+    companion_device:
+      "Telefonen slutar nå Sidekick direkt och måste paras ihop igen. Det går inte att ångra.",
+    personal_token:
+      "Token slutar fungera direkt och en ny måste skapas. Det går inte att ångra.",
+    webhook_token:
+      "Webhooken slutar fungera direkt och en ny token måste skapas. Det går inte att ångra.",
+  },
+  revokeYes: "Återkalla",
+  revokeNo: "Avbryt",
+  revokedReceipt: "Återkallad",
+  revokeForbidden:
+    "Den här anslutningen får inte återkalla andra anslutningar.",
+  revokeGone: "Anslutningen finns inte längre. Listan uppdateras.",
+  revokeFailed: "Det gick inte att återkalla.",
+  connectionsRefused:
+    "Den här anslutningen får inte hantera andra anslutningar, men du kan göra det på serverns kommandorad med sidekick-admin, sidekick-companion och sidekick-webhooks.",
+  connectionsTruncated:
+    "Listan är avkortad: de äldsta avslutade anslutningarna visas inte.",
+  connectorNote:
+    "Själva kopplingen till Claude hanteras i Claudes inställningar.",
+  capabilityAreas: CAPABILITY_AREAS_SV,
+  capabilityVerbs: {
+    read: "läsa",
+    write: "ändra",
+    complete: "bocka av",
+    decide: "besluta",
+    erase: "radera för gott",
+    add: "lägga till",
+    create: "skapa",
+    run: "köra",
+  },
+};
+
+/** The prefixes that only say which kind of credential holds the capability, not what it allows. */
+const HOLDER_PREFIXES = new Set(["companion", "webhook"]);
+
+/**
+ * A connection's capabilities as a few human lines, one per area in the order they first appear: "Uppgifter: läsa,
+ * bocka av", "Notiser". A capability whose area is unknown is its own line, as it arrived, so nothing is hidden.
+ */
+export function capabilityLines(
+  capabilities: readonly string[],
+  labels: Pick<ConnectionsLabels, "capabilityAreas" | "capabilityVerbs">,
+): string[] {
+  const groups = new Map<string, string[]>();
+  for (const capability of capabilities) {
+    const parts = capability.split(":");
+    if (parts.length > 1 && HOLDER_PREFIXES.has(parts[0] ?? "")) parts.shift();
+    const area = labels.capabilityAreas[parts[0] ?? ""];
+    if (!area) {
+      groups.set(capability, []);
+      continue;
+    }
+    const verb = parts.slice(1).join(":");
+    const verbs = groups.get(area) ?? [];
+    if (verb) verbs.push(labels.capabilityVerbs[verb] ?? verb);
+    groups.set(area, verbs);
+  }
+  return [...groups].map(([area, verbs]) =>
+    verbs.length > 0 ? `${area}: ${verbs.join(", ")}` : area,
+  );
+}

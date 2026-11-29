@@ -8,10 +8,13 @@ import {
 import { ErrorNotice, Skeleton } from "../mcp-apps/ui/states";
 import { Tabs } from "../mcp-apps/ui/tabs";
 import { RoomHead } from "../mcp-apps/ui/room-head";
+import { BackHeader } from "../mcp-apps/ui/back-header";
+import { ChevronRightIcon } from "../mcp-apps/ui/icons";
 import { LicenseRow } from "../mcp-apps/license-mark";
 import { UpdateReminderRow } from "../mcp-apps/update-reminder";
 import type { RoomTarget } from "../mcp-apps/room-types";
 import { AiUsageRow } from "./ai-usage-row";
+import { ConnectionsView } from "./connections-view";
 import type { ControlLabels } from "./labels";
 import { HistoryView } from "./history-view";
 import { MemoryView } from "./memory-view";
@@ -19,6 +22,8 @@ import { TrashView } from "./trash-view";
 import type {
   ActivityList,
   ChangesList,
+  ConnectionList,
+  ConnectionsRead,
   ControlTransport,
   MemoryStatus,
   TrashList,
@@ -26,26 +31,34 @@ import type {
 import "../mcp-apps/ui/tokens.css";
 import "./control.css";
 
-export type ControlViewName = "trash" | "history" | "memory";
+export type ControlViewName = "trash" | "history" | "memory" | "connections";
 /** The History tab holds two parts, changes and activity; each is read through its own tool. */
 export type ControlData = {
   trash?: TrashList;
   changes?: ChangesList;
   memory?: MemoryStatus;
   activity?: ActivityList;
+  connections?: ConnectionsRead;
 };
 
-const VIEW_ORDER: readonly ControlViewName[] = ["trash", "history", "memory"];
+/** The card's three tabs. Connections is a view of its own, reached from the card's head line, not a tab. */
+type ControlTab = Exclude<ControlViewName, "connections">;
+const TAB_ORDER: readonly ControlTab[] = ["trash", "history", "memory"];
+const VIEW_ORDER: readonly ControlViewName[] = [...TAB_ORDER, "connections"];
 
-/** The letter of each view after `g` (desktop spec 2.6): Borttaget, Historik, Minne. */
-const VIEW_KEYS: Record<ControlViewName, string> = {
+/** The letter of each tab after `g` (desktop spec 2.6): Borttaget, Historik, Minne. */
+const VIEW_KEYS: Record<ControlTab, string> = {
   trash: "b",
   history: "h",
   memory: "m",
 };
 
+function isTab(view: ControlViewName): view is ControlTab {
+  return view !== "connections";
+}
+
 /**
- * The view a room target names: the tab names ("memory", "history", "trash") and the tools' own, where
+ * The view a room target names: the tab names ("memory", "history", "trash", "connections") and the tools' own, where
  * list_recent_changes ("changes") and list_assistant_activity ("activity") both open History. An unknown or missing
  * name gives undefined.
  */
@@ -57,8 +70,9 @@ export function controlViewNamed(name: string | undefined) {
 /**
  * Which view a tool result belongs to, from its shape: list_trash has items and has_more,
  * list_recent_changes has changes, get_memory_status has settings and provider, and
- * list_assistant_activity has items and next_cursor whose entries carry source, state and operation.
- * The last two are both the History view; the data says which part arrived.
+ * list_assistant_activity has items and next_cursor whose entries carry source, state and operation, and
+ * list_connections has items and truncated whose entries carry kind, status and capabilities.
+ * Changes and activity are both the History view; the data says which part arrived.
  * Anything else (an error answer, another tool) is not for this app and gives undefined.
  */
 export function viewOf(
@@ -67,9 +81,16 @@ export function viewOf(
   | { view: "trash"; data: TrashList }
   | { view: "memory"; data: MemoryStatus }
   | { view: "history"; data: ControlData }
+  | { view: "connections"; data: ConnectionList }
   | undefined {
   if (typeof structured !== "object" || structured === null) return undefined;
   const value = structured as Record<string, unknown>;
+  if (
+    Array.isArray(value.items) &&
+    typeof value.truncated === "boolean" &&
+    value.items.every(isConnection)
+  )
+    return { view: "connections", data: structured as ConnectionList };
   if (
     typeof value.settings === "object" &&
     value.settings !== null &&
@@ -95,6 +116,16 @@ export function partsOf(name: ControlViewName): (keyof ControlData)[] {
   return name === "history" ? ["changes", "activity"] : [name];
 }
 
+function isConnection(item: unknown): boolean {
+  if (typeof item !== "object" || item === null) return false;
+  const entry = item as Record<string, unknown>;
+  return (
+    typeof entry.kind === "string" &&
+    typeof entry.status === "string" &&
+    Array.isArray(entry.capabilities)
+  );
+}
+
 function isActivityEntry(item: unknown): boolean {
   if (typeof item !== "object" || item === null) return false;
   const entry = item as Record<string, unknown>;
@@ -107,8 +138,8 @@ function isActivityEntry(item: unknown): boolean {
 }
 
 /**
- * The Control card: tabs between Trash, Changes and Memory, and the chosen view below.
- * The tool that opened the app decides the first view; the other two are read through their own
+ * The Control card: tabs between Trash, History, Memory and Connections, and the chosen view below.
+ * The tool that opened the app decides the first view; the others are read through their own
  * existing tools the first time they are chosen, and kept for the life of the card (each view reads
  * again after its own actions). Reading a view never blocks the others.
  */
@@ -161,7 +192,18 @@ export function ControlApp({
    */
   onOpenFull?: (view: ControlViewName) => void;
 }) {
-  const [view, setView] = useState(initialView);
+  // Connections only where the host has list_connections (the phone does not).
+  const [view, setView] = useState<ControlViewName>(
+    isTab(initialView) || transport.connections ? initialView : "trash",
+  );
+  // The tab Back leads to from Connections: the one the owner came from, Borttaget when Claude opened Connections.
+  const [lastTab, setLastTab] = useState<ControlTab>(
+    isTab(initialView) ? initialView : "trash",
+  );
+  const connectionsEntry = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  // Set by the owner's own step into or out of Connections: the focus follows it (the button pressed is gone).
+  const moveFocus = useRef(false);
   const [data, setData] = useState(initialData);
   const [loading, setLoading] = useState(false);
   // False, or what the failed read threw: the notice names the connection only when it may be that.
@@ -189,6 +231,10 @@ export function ControlApp({
     (v: MemoryStatus) => remember("memory", v),
     [remember],
   );
+  const onConnections = useCallback(
+    (v: ConnectionsRead) => remember("connections", v),
+    [remember],
+  );
 
   /** Reads a view; History is two reads in parallel, all of them or only the parts still missing. */
   async function read(name: ControlViewName, all = true) {
@@ -200,6 +246,10 @@ export function ControlApp({
       changes: transport.changes,
       memory: transport.memoryStatus,
       activity: transport.activity,
+      connections: () =>
+        transport.connections
+          ? transport.connections()
+          : Promise.reject(new Error("The host has no list_connections.")),
     };
     const parts = partsOf(name).filter((p) => all || data[p] === undefined);
     const results = await Promise.allSettled(
@@ -221,8 +271,8 @@ export function ControlApp({
 
   // A card mounted without data (a hidden room) reads its first view for itself.
   const readInitial = useEffectEvent(() => {
-    if (partsOf(initialView).some((p) => initialData[p] === undefined))
-      void read(initialView, false);
+    if (partsOf(view).some((p) => initialData[p] === undefined))
+      void read(view, false);
   });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the first read of a card mounted without data sets its loading state by design.
@@ -240,6 +290,7 @@ export function ControlApp({
 
   function choose(next: ControlViewName) {
     if (next === view) return;
+    if (isTab(next)) setLastTab(next);
     setView(next);
     if (partsOf(next).some((p) => data[p] === undefined))
       void read(next, false);
@@ -250,7 +301,26 @@ export function ControlApp({
     }
   }
 
-  const options = VIEW_ORDER.map((value) => ({
+  /** Into Connections with the focus on its Back; out of it to the tab, with the focus on the entry that opened it. */
+  function openConnections() {
+    moveFocus.current = true;
+    choose("connections");
+  }
+  function leaveConnections() {
+    moveFocus.current = true;
+    choose(lastTab);
+  }
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    if (view === "connections")
+      card.current
+        ?.querySelector<HTMLButtonElement>(".sk-back-header__back")
+        ?.focus();
+    else connectionsEntry.current?.focus();
+  }, [view]);
+
+  const options = TAB_ORDER.map((value) => ({
     value,
     label: labels.views[value],
   }));
@@ -258,29 +328,57 @@ export function ControlApp({
     <Tabs
       label={labels.title}
       options={options}
-      value={view}
+      value={isTab(view) ? view : null}
       onChange={choose}
       fit="equal"
     />
   );
+  // "Anslutningar ›" on the card's head line, beside its name, so it costs the tabs no height. Only where the host has
+  // the tool.
+  const entry = transport.connections ? (
+    <button
+      ref={connectionsEntry}
+      type="button"
+      className="control-connections-entry"
+      onClick={openConnections}
+    >
+      {labels.connectionsTitle}
+      <ChevronRightIcon />
+    </button>
+  ) : null;
+  const named = heading ? (
+    <h2 className="control-title">{labels.title}</h2>
+  ) : titled ? (
+    <p className="sk-eyebrow">{labels.title}</p>
+  ) : null;
   return (
     <section className="sidekick-control" aria-label={labels.title}>
-      <div className="control-card sk-card">
+      <div className="control-card sk-card" ref={card}>
         {/* Fullscreen: the shell's Back row names the room where it leads, and the view's title `control` stands under
-            it as a detail view's, then the tabs. */}
-        {heading ? (
-          <h2 className="control-title">{labels.title}</h2>
-        ) : titled ? (
-          <p className="sk-eyebrow">{labels.title}</p>
-        ) : null}
+            it as a detail view's, then the tabs; "Anslutningar ›" sits at the end of that name's line. Connections is
+            one step below the tabs: a Back row to them, named by the card, and its title. */}
+        {view === "connections" ? (
+          <BackHeader
+            label={labels.title}
+            onBack={leaveConnections}
+            title={labels.connectionsTitle}
+          />
+        ) : entry ? (
+          <div className="control-headline">
+            {named}
+            {entry}
+          </div>
+        ) : (
+          named
+        )}
         {/* Fullscreen: the tabs are the room head (ui/room-head.tsx), in the shell's row in a wide frame; in place they
             stand as they are, with no tools of their own. */}
-        {heading ? (
+        {view === "connections" ? null : heading ? (
           <RoomHead
             scope="sidekick-control"
             tools={false}
             keysTitle={labels.title}
-            views={VIEW_ORDER.map((value) => ({
+            views={TAB_ORDER.map((value) => ({
               key: VIEW_KEYS[value],
               label: labels.views[value],
               onChoose: () => choose(value),
@@ -335,6 +433,17 @@ export function ControlApp({
               onModelContext={onModelContext}
               onOpenFull={openFull}
               recall={heading}
+            />
+          ) : view === "connections" && data.connections ? (
+            <ConnectionsView
+              initial={data.connections}
+              transport={transport}
+              labels={labels}
+              now={now}
+              onData={onConnections}
+              onModelContext={onModelContext}
+              onOpenFull={openFull}
+              full={heading}
             />
           ) : null}
         </div>

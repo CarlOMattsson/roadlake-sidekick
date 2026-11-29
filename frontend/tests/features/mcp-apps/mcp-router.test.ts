@@ -192,6 +192,27 @@ const SHAPES: [string, unknown, { room: string; view: string }][] = [
     { nodes: [], truncated: false },
     { room: "work", view: "hierarchy" },
   ],
+  [
+    "connections",
+    {
+      items: [
+        {
+          kind: "companion_device",
+          id: "c1",
+          label: "Pixel 8",
+          capabilities: ["companion:tasks:read"],
+          status: "active",
+        },
+      ],
+      truncated: false,
+    },
+    { room: "control", view: "connections" },
+  ],
+  [
+    "empty connections",
+    { items: [], truncated: false },
+    { room: "control", view: "connections" },
+  ],
   ["board", { columns: { todo: [workItem] } }, { room: "work", view: "board" }],
   [
     "agenda",
@@ -212,6 +233,17 @@ it.each(SHAPES)(
     expect(routeFor({ structuredContent: data })).toEqual(route);
   },
 );
+
+it("routes list_connections to the Connections view of Control", () => {
+  expect(routeForTool("list_connections")).toEqual({
+    room: "control",
+    view: "connections",
+  });
+  expect(routeForTool("sidekick__list_connections")).toEqual({
+    room: "control",
+    view: "connections",
+  });
+});
 
 it("routes get_start to the root of Start, which is its home view", () => {
   expect(routeForTool("get_start")).toEqual({ room: "start", view: "root" });

@@ -7,6 +7,7 @@ import {
   bigAgenda,
   bigBoard,
   bigChanges,
+  bigConnections,
   bigContactContext,
   bigContactList,
   bigHierarchy,
@@ -203,6 +204,15 @@ const scenarios: Scenario[] = [
     resource: "control",
     result: memoryStatus,
     replies: controlReplies,
+  },
+  {
+    name: "control-anslutningar",
+    resource: "control",
+    result: bigConnections,
+    replies: {
+      ...controlReplies,
+      list_connections: { structuredContent: bigConnections },
+    },
   },
 ];
 

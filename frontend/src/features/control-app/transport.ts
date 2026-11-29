@@ -2,7 +2,8 @@
  * Contract of the Control app (trash, recent changes, memory). Every call goes through an existing
  * MCP tool; the app adds no command of its own. The record types are derived from the generated
  * tool contract (list_trash, list_recent_changes, get_memory_status, set_memory_settings,
- * list_assistant_activity), so a backend change to one of them breaks the typecheck here.
+ * list_assistant_activity, list_connections, revoke_connection), so a backend change to one of them breaks the
+ * typecheck here.
  */
 import type { Item, WithOptional } from "../../lib/mcp/derived";
 import type { ToolResults } from "../../lib/mcp/tool-results.generated";
@@ -96,6 +97,18 @@ export type MemoryChange = {
 /** The month's AI cost as get_ai_usage reports it: spent of the cap, Claude Code's own estimate, and today's starts. */
 export type AiUsage = ToolResults["get_ai_usage"];
 
+/** One personal token, paired phone or webhook token that reaches Sidekick. It never carries a secret. */
+export type ConnectionRecord = Item<ToolResults["list_connections"]["items"]>;
+export type ConnectionList = ToolResults["list_connections"];
+/**
+ * What the Connections view holds: the list, or `"refused"` when this connection may not read it. Reading the list
+ * needs the owner scope `license:write`, which many connectors do not carry; that is a normal state of the view, not a
+ * failure, so it is data and not an error.
+ */
+export type ConnectionsRead = ConnectionList | typeof CONNECTIONS_REFUSED;
+export const CONNECTIONS_REFUSED = "refused";
+export type RevokeResult = ToolResults["revoke_connection"];
+
 /** What emptying the trash did: Tasks removed, and Tasks that had Steps or links left and so stayed. */
 export type EmptyResult = { removed: number; kept: number };
 
@@ -129,6 +142,16 @@ export type ControlTransport = {
    * called only where the instance shows the row (ai-usage-row.tsx).
    */
   aiUsage?: () => Promise<AiUsage>;
+  /**
+   * list_connections: what reaches Sidekick besides the Claude connector. Resolves `"refused"` when the server refuses
+   * it for this connection. Absent where the host does not offer the tool; the Connections tab is then not drawn.
+   */
+  connections?: () => Promise<ConnectionsRead>;
+  /**
+   * revoke_connection with confirm=true. Called only after the owner said yes in the row's own question. Absent where the
+   * host does not offer the tool; the rows then have no Revoke.
+   */
+  revokeConnection?: (connection: ConnectionRecord) => Promise<RevokeResult>;
 };
 
 /** What the trash view needs of a transport: the phone's trash screen builds just this, without the rest of Control. */

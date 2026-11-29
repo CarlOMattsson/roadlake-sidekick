@@ -680,6 +680,44 @@ export const memoryStatus = {
     },
   ],
 };
+/** list_connections: six active (phones, tokens, webhooks, with long labels) and fourteen ended ones. */
+const connectionKinds = [
+  "companion_device",
+  "personal_token",
+  "webhook_token",
+] as const;
+const connectionCapabilities = {
+  companion_device: [
+    "companion:tasks:read",
+    "companion:tasks:complete",
+    "companion:shopping:read",
+    "companion:shopping:write",
+    "companion:journal:read",
+    "companion:journal:write",
+    "companion:push",
+    "companion:license",
+  ],
+  personal_token: ["tasks:read", "tasks:write", "projects:read"],
+  webhook_token: ["webhook:shopping:add", "webhook:tasks:create"],
+};
+export const bigConnections = {
+  items: range(0, 20).map((n) => {
+    const kind = connectionKinds[n % 3]!;
+    const status = n < 6 ? "active" : n % 2 ? "expired" : "revoked";
+    return {
+      kind,
+      id: uid(9, n),
+      label: `${longTitles[n % longTitles.length]}`,
+      capabilities: connectionCapabilities[kind],
+      status,
+      created_at: iso(-40 - n),
+      last_used_at: n % 4 === 2 ? null : iso(-(n % 3)),
+      expires_at: kind === "personal_token" ? null : iso(300 - n),
+      revoked_at: status === "revoked" ? iso(-10 - n) : null,
+    };
+  }),
+  truncated: true,
+};
 export const controlReplies: Record<string, unknown> = {
   list_trash: { structuredContent: bigTrash },
   list_recent_changes: { structuredContent: bigChanges },

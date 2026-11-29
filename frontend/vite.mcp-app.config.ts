@@ -34,7 +34,9 @@ const apps = {
 // measured 302 927 bytes, 295.8 KiB, 177 bytes under the budget).
 // 2026-11-23: 296 KiB to 300 KiB for the owner-decision tickets in the bridge (issue #53).
 // 2026-11-24: 300 KiB to 304 KiB for journal photos in the day view (issue #42; measured 310 277 bytes).
-const GZIP_BUDGET_BYTES = 304 * 1024;
+// 2026-11-29: 304 KiB to 308 KiB for Control's Connections view (the list, its permissions in plain words and the
+// revoke question, in both languages; measured 314 502 bytes, 307.1 KiB).
+const GZIP_BUDGET_BYTES = 308 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

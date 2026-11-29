@@ -41,6 +41,7 @@ export function ControlRow({
   secondary,
   action,
   stackedAction = false,
+  quiet = false,
   below,
 }: {
   primary: string;
@@ -48,11 +49,13 @@ export function ControlRow({
   action?: ReactNode;
   /** Several buttons: the action stands under the text, side by side, not in the end column that fits one word. */
   stackedAction?: boolean;
+  /** A row that is over (a revoked or expired connection): its title in the muted colour, as the meta. */
+  quiet?: boolean;
   /** Full-width content under the row's text and action (a confirmation, a panel). */
   below?: ReactNode;
 }) {
   return (
-    <li className="control-row">
+    <li className={quiet ? "control-row control-row--quiet" : "control-row"}>
       <div className="control-row-text">
         <span className="control-row-primary">{primary}</span>
         {/* One meta line, cut with an ellipsis at its end; each "·" part is its own span. */}
@@ -141,7 +144,7 @@ export function ViewOpenLink({
   onOpenFull,
 }: {
   labels: ControlLabels;
-  view: keyof ControlLabels["views"];
+  view: keyof ControlLabels["views"] | "connections";
   /** Rows the card does not list. */
   hidden?: number;
   /** The server holds rows beyond the ones read, so `hidden` is "at least". */
@@ -152,7 +155,9 @@ export function ViewOpenLink({
   if (full || !onOpenFull) return null;
   return (
     <OpenLink
-      label={labels.openView(labels.views[view])}
+      label={labels.openView(
+        view === "connections" ? labels.connectionsTitle : labels.views[view],
+      )}
       {...(hidden > 0 ? { more: labels.moreRows(hidden, moreRead) } : {})}
       onOpen={onOpenFull}
     />

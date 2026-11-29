@@ -469,6 +469,7 @@ describe("the heading of a failed read, for every view a tool can open", () => {
     "control:changes": "Historiken kunde inte hämtas",
     "control:activity": "Historiken kunde inte hämtas",
     "control:memory": "Minnesinställningarna kunde inte hämtas",
+    "control:connections": "Anslutningarna kunde inte hämtas",
   };
   const routes = [
     ...new Set(

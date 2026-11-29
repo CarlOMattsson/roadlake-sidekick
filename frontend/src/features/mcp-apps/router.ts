@@ -56,7 +56,7 @@ export const ROOT_VIEW = "root";
  * journal: day, entry, card (one entry as a compact card), draft, pending.
  * contacts: list, contact (with context), compact (one contact record).
  * shopping: list, lists, batch (items just added or updated).
- * control: trash, changes, memory, activity.
+ * control: trash, changes, memory, activity, connections.
  */
 export type Route = { room: RoomId; view: string };
 
@@ -109,6 +109,7 @@ export const TOOL_ROUTES: Readonly<Record<string, Route>> = {
   list_recent_changes: control("changes"),
   get_memory_status: control("memory"),
   list_assistant_activity: control("activity"),
+  list_connections: control("connections"),
 };
 
 /**
@@ -148,6 +149,11 @@ const isPendingItem = (item: unknown) =>
   hasString(item, "source_id") &&
   hasString(item, "journal_date") &&
   hasString(item, "state");
+const isConnectionItem = (item: unknown) =>
+  hasString(item, "kind") &&
+  hasString(item, "status") &&
+  isObj(item) &&
+  Array.isArray(item.capabilities);
 const isActivityItem = (item: unknown) =>
   hasString(item, "source") &&
   hasString(item, "state") &&
@@ -230,6 +236,12 @@ export function routeForShape(structured: unknown): Route | undefined {
     (isObj(data.item) && typeof data.list_name === "string")
   )
     return shopping("batch");
+  if (
+    Array.isArray(data.items) &&
+    typeof data.truncated === "boolean" &&
+    everyItem(data.items, isConnectionItem)
+  )
+    return control("connections");
   if (Array.isArray(data.items)) {
     const items = data.items;
     if (typeof data.has_more === "boolean") return control("trash");

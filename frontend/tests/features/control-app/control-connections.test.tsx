@@ -1,0 +1,555 @@
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
+
+import { ConnectionsView } from "@/features/control-app/connections-view";
+import {
+  controlEn,
+  controlSv,
+  type ControlLabels,
+} from "@/features/control-app/labels";
+import {
+  CONNECTIONS_REFUSED,
+  type ConnectionRecord,
+  type ConnectionsRead,
+  type ControlTransport,
+  type RevokeResult,
+} from "@/features/control-app/transport";
+
+const now = () => new Date("2026-11-29T10:00:00Z");
+
+/** An error as the app client throws it: only the closed code is read by the view. */
+function fail(code: string): Error {
+  return Object.assign(new Error(code), { code });
+}
+
+const phone: ConnectionRecord = {
+  kind: "companion_device",
+  id: "019f0000-0000-7000-8000-000000000201",
+  label: "Pixel 8",
+  capabilities: [
+    "companion:tasks:read",
+    "companion:tasks:complete",
+    "companion:shopping:read",
+    "companion:shopping:write",
+    "companion:push",
+    "companion:license",
+  ],
+  status: "active",
+  created_at: "2026-10-01T08:00:00Z",
+  last_used_at: "2026-11-29T09:30:00Z",
+  expires_at: "2027-02-01T12:00:00Z",
+  revoked_at: null,
+};
+
+const token: ConnectionRecord = {
+  kind: "personal_token",
+  id: "019f0000-0000-7000-8000-000000000202",
+  label: "Skrivbordstoken",
+  capabilities: ["tasks:read", "license:write"],
+  status: "active",
+  created_at: "2026-10-05T08:00:00Z",
+  last_used_at: null,
+  expires_at: null,
+  revoked_at: null,
+};
+
+const oldHook: ConnectionRecord = {
+  kind: "webhook_token",
+  id: "019f0000-0000-7000-8000-000000000203",
+  label: "Kassa-webhook",
+  capabilities: ["webhook:shopping:add"],
+  status: "revoked",
+  created_at: "2026-09-01T08:00:00Z",
+  last_used_at: "2026-09-20T08:00:00Z",
+  expires_at: null,
+  revoked_at: "2026-10-10T12:00:00Z",
+};
+
+const lapsed: ConnectionRecord = {
+  kind: "personal_token",
+  id: "019f0000-0000-7000-8000-000000000204",
+  label: "Gammal token",
+  capabilities: ["tasks:read"],
+  status: "expired",
+  created_at: "2026-08-01T08:00:00Z",
+  last_used_at: null,
+  expires_at: "2026-09-15T12:00:00Z",
+  revoked_at: null,
+};
+
+const hook: ConnectionRecord = {
+  kind: "webhook_token",
+  id: "019f0000-0000-7000-8000-000000000205",
+  label: "Kassan",
+  capabilities: ["webhook:shopping:add"],
+  status: "active",
+  created_at: "2026-10-20T08:00:00Z",
+  last_used_at: "2026-11-28T08:00:00Z",
+  expires_at: null,
+  revoked_at: null,
+};
+
+const tablet: ConnectionRecord = {
+  ...phone,
+  id: "019f0000-0000-7000-8000-000000000206",
+  label: "Surfplatta",
+};
+
+type Revoke = (connection: ConnectionRecord) => Promise<RevokeResult>;
+type Read = () => Promise<ConnectionsRead>;
+
+/** What a successful revoke answers: the same record, now revoked a moment ago. */
+function revoked(connection: ConnectionRecord): Promise<RevokeResult> {
+  return Promise.resolve({
+    status: "revoked",
+    connection: {
+      ...connection,
+      status: "revoked",
+      revoked_at: "2026-11-29T09:59:50Z",
+    },
+  });
+}
+
+function makeTransport(
+  options: {
+    revoke?: Mock<Revoke> | null;
+    again?: ConnectionsRead;
+  } = {},
+) {
+  const revokeConnection =
+    options.revoke === null
+      ? undefined
+      : (options.revoke ?? vi.fn<Revoke>(revoked));
+  const connections = vi.fn<Read>(() =>
+    Promise.resolve(
+      options.again ?? {
+        items: [phone, token, oldHook, lapsed],
+        truncated: false,
+      },
+    ),
+  );
+  const transport: Pick<ControlTransport, "connections" | "revokeConnection"> =
+    {
+      connections,
+      ...(revokeConnection ? { revokeConnection } : {}),
+    };
+  return { transport, revokeConnection, connections };
+}
+
+function renderView(
+  initial: ConnectionsRead,
+  transport: Pick<ControlTransport, "connections" | "revokeConnection">,
+  extra: {
+    labels?: ControlLabels;
+    onModelContext?: (summary: string) => void;
+    onOpenFull?: () => void;
+    full?: boolean;
+  } = {},
+) {
+  return render(
+    <ConnectionsView
+      initial={initial}
+      transport={transport}
+      labels={extra.labels ?? controlSv}
+      now={now}
+      full={extra.full ?? true}
+      {...(extra.onModelContext
+        ? { onModelContext: extra.onModelContext }
+        : {})}
+      {...(extra.onOpenFull ? { onOpenFull: extra.onOpenFull } : {})}
+    />,
+  );
+}
+
+const full4: ConnectionsRead = {
+  items: [phone, token, oldHook, lapsed],
+  truncated: false,
+};
+
+afterEach(() => cleanup());
+
+describe("the list of connections", () => {
+  it("lists the active ones first with kind, last use and end, and counts them", () => {
+    const { transport } = makeTransport();
+    renderView(full4, transport);
+
+    const list = screen.getByRole("list", { name: "Anslutningar" });
+    const rows = list.querySelectorAll("li");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Pixel 8");
+    expect(rows[1]).toHaveTextContent("Skrivbordstoken");
+
+    expect(screen.getByText("Telefon")).toBeVisible();
+    expect(screen.getByText("· använd för 30 min sedan")).toBeVisible();
+    expect(screen.getByText("· går ut 1 feb 2027")).toBeVisible();
+    expect(screen.getByText("Personlig token")).toBeVisible();
+    expect(screen.getByText("· aldrig använd")).toBeVisible();
+    expect(screen.getByText("· inget slutdatum")).toBeVisible();
+    expect(screen.getByText("2 aktiva · 2 avslutade")).toBeVisible();
+    // The connector note ends the view.
+    expect(screen.getByText(controlSv.connectorNote)).toBeVisible();
+  });
+
+  it("folds the ended ones away, and shows them quiet and without Återkalla when asked", async () => {
+    const user = userEvent.setup();
+    const { transport } = makeTransport();
+    renderView(full4, transport);
+
+    expect(screen.queryByText("Kassa-webhook")).toBeNull();
+    expect(screen.queryByText("Gammal token")).toBeNull();
+    const fold = screen.getByRole("button", { name: /^Avslutade\s?\(2\)$/ });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(fold);
+
+    expect(fold).toHaveAttribute("aria-expanded", "true");
+    const ended = screen.getByRole("list", { name: "Avslutade (2)" });
+    const rows = ended.querySelectorAll("li");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toHaveClass("control-row--quiet");
+      expect(row.querySelector("button")).toBeNull();
+    }
+    expect(screen.getByText("Webhook")).toBeVisible();
+    expect(screen.getByText("· återkallad 10 okt")).toBeVisible();
+    expect(screen.getByText("· gick ut 15 sep")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Återkalla Kassa-webhook" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Återkalla Gammal token" }),
+    ).toBeNull();
+  });
+
+  it("opens and closes a row's permissions in human words", async () => {
+    const user = userEvent.setup();
+    const { transport } = makeTransport();
+    renderView(full4, transport);
+
+    const toggle = screen.getByRole("button", {
+      name: "6 behörigheter för Pixel 8",
+    });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Uppgifter: läsa, bocka av")).toBeNull();
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const lines = screen.getByRole("list", {
+      name: "6 behörigheter för Pixel 8",
+    });
+    expect(
+      [...lines.querySelectorAll("li")].map((line) => line.textContent),
+    ).toEqual([
+      "Uppgifter: läsa, bocka av",
+      "Inköp: läsa, ändra",
+      "Notiser",
+      "Licens",
+    ]);
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Uppgifter: läsa, bocka av")).toBeNull();
+  });
+
+  it("says it in English too", () => {
+    const { transport } = makeTransport();
+    renderView(full4, transport, { labels: controlEn });
+
+    expect(screen.getByText("2 active · 2 ended")).toBeVisible();
+    expect(screen.getByText("Phone")).toBeVisible();
+    expect(screen.getByText("Personal token")).toBeVisible();
+    expect(screen.getByText("· never used")).toBeVisible();
+    expect(screen.getByText("· no end date")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "6 permissions for Pixel 8" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Revoke Pixel 8" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^Ended\s?\(2\)$/ }),
+    ).toBeVisible();
+  });
+});
+
+describe("the states of the view", () => {
+  it("is one calm sentence with the connector note, no Försök igen and no list, when refused", () => {
+    const { transport } = makeTransport();
+    renderView(CONNECTIONS_REFUSED, transport);
+
+    expect(
+      screen.getByText(
+        "Den här anslutningen får inte hantera andra anslutningar, men du kan göra det på serverns kommandorad med sidekick-admin, sidekick-companion och sidekick-webhooks.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(controlSv.connectorNote)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Försök igen" })).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says there are none, with a hint, when the list is empty", () => {
+    const { transport } = makeTransport();
+    renderView({ items: [], truncated: false }, transport);
+
+    expect(screen.getByText(controlSv.connectionsEmpty)).toBeVisible();
+    expect(screen.getByText(controlSv.connectionsEmptyHint)).toBeVisible();
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText(/aktiv/)).toBeNull();
+  });
+
+  it("says when only ended connections are left", () => {
+    const { transport } = makeTransport();
+    renderView({ items: [oldHook], truncated: false }, transport);
+
+    expect(screen.getByText(controlSv.noneActive)).toBeVisible();
+    expect(screen.getByText("Ingen aktiv · 1 avslutad")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^Avslutade\s?\(1\)$/ }),
+    ).toBeVisible();
+  });
+
+  it("says the list is cut short in the full view", () => {
+    const { transport } = makeTransport();
+    renderView({ items: [phone], truncated: true }, transport);
+
+    expect(screen.getByText(controlSv.connectionsTruncated)).toBeVisible();
+  });
+
+  it("offers no Återkalla where the transport has no revokeConnection", () => {
+    const { transport } = makeTransport({ revoke: null });
+    renderView(full4, transport);
+
+    expect(screen.queryByRole("button", { name: /^Återkalla/ })).toBeNull();
+    // The rest of the row still works.
+    expect(
+      screen.getByRole("button", { name: "6 behörigheter för Pixel 8" }),
+    ).toBeVisible();
+  });
+});
+
+describe("Återkalla", () => {
+  it("asks first, names the connection and what it costs, takes focus, and calls nothing yet", async () => {
+    const user = userEvent.setup();
+    const { transport, revokeConnection } = makeTransport();
+    renderView(full4, transport);
+
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
+
+    const question = screen.getByRole("group", {
+      name: "Återkalla ”Pixel 8”?",
+    });
+    expect(question).toHaveFocus();
+    expect(question).toHaveTextContent(controlSv.revokeDetail.companion_device);
+    expect(revokeConnection).not.toHaveBeenCalled();
+    // The other rows wait while the question stands open.
+    expect(
+      screen.getByRole("button", { name: "Återkalla Skrivbordstoken" }),
+    ).toBeDisabled();
+  });
+
+  it("calls revoke once with the record only after the owner's yes, and marks the row in place", async () => {
+    const user = userEvent.setup();
+    const onModelContext = vi.fn();
+    const { transport, revokeConnection } = makeTransport();
+    renderView(full4, transport, { onModelContext });
+
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
+    const question = screen.getByRole("group", {
+      name: "Återkalla ”Pixel 8”?",
+    });
+    await user.click(
+      within(question).getByRole("button", { name: "Återkalla" }),
+    );
+
+    await waitFor(() => expect(revokeConnection).toHaveBeenCalledTimes(1));
+    expect(revokeConnection).toHaveBeenCalledWith(phone);
+    expect(await screen.findByText("· återkallad nyss")).toBeVisible();
+    // The row stays among the active ones, quiet, with no Återkalla and no question left.
+    const list = screen.getByRole("list", { name: "Anslutningar" });
+    const rows = list.querySelectorAll("li");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Pixel 8");
+    expect(rows[0]).toHaveClass("control-row--quiet");
+    expect(
+      screen.queryByRole("button", { name: "Återkalla Pixel 8" }),
+    ).toBeNull();
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.getByText("Återkallad: Pixel 8")).toBeVisible();
+    expect(onModelContext).toHaveBeenCalledTimes(1);
+    expect(onModelContext).toHaveBeenCalledWith(controlSv.modelNote.revoked);
+    // The other rows are usable again once the revoke is over.
+    expect(
+      screen.getByRole("button", { name: "Återkalla Skrivbordstoken" }),
+    ).toBeEnabled();
+  });
+
+  it("calls nothing on Avbryt and gives the focus back to the row's button", async () => {
+    const user = userEvent.setup();
+    const { transport, revokeConnection } = makeTransport();
+    renderView(full4, transport);
+    const open = screen.getByRole("button", { name: "Återkalla Pixel 8" });
+
+    await user.click(open);
+    await user.click(screen.getByRole("button", { name: "Avbryt" }));
+
+    expect(revokeConnection).not.toHaveBeenCalled();
+    expect(screen.queryByRole("group")).toBeNull();
+    await waitFor(() => expect(open).toHaveFocus());
+    expect(open).toBeEnabled();
+  });
+
+  it("calls nothing on Escape either, and focus goes back", async () => {
+    const user = userEvent.setup();
+    const { transport, revokeConnection } = makeTransport();
+    renderView(full4, transport);
+    const open = screen.getByRole("button", { name: "Återkalla Pixel 8" });
+
+    await user.click(open);
+    await user.keyboard("{Escape}");
+
+    expect(revokeConnection).not.toHaveBeenCalled();
+    expect(screen.queryByRole("group")).toBeNull();
+    await waitFor(() => expect(open).toHaveFocus());
+  });
+
+  it("can be done with the keyboard alone", async () => {
+    const user = userEvent.setup();
+    const { transport, revokeConnection } = makeTransport();
+    renderView({ items: [phone], truncated: false }, transport);
+
+    screen.getByRole("button", { name: "Återkalla Pixel 8" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("group")).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Återkalla" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(revokeConnection).toHaveBeenCalledTimes(1));
+  });
+
+  it("says it failed, in the row, and offers a retry that calls revoke again", async () => {
+    const user = userEvent.setup();
+    const revoke = vi
+      .fn<Revoke>()
+      .mockRejectedValueOnce(fail("internal_error"))
+      .mockImplementation(revoked);
+    const { transport } = makeTransport({ revoke });
+    renderView(full4, transport);
+
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
+    await user.click(
+      within(screen.getByRole("group")).getByRole("button", {
+        name: "Återkalla",
+      }),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Det gick inte att återkalla.");
+    // The notice sits in the row of the connection, not above the list.
+    expect(alert.closest("li")).toHaveTextContent("Pixel 8");
+    expect(screen.queryByRole("group")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Försök igen" }));
+
+    await waitFor(() => expect(revoke).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("· återkallad nyss")).toBeVisible();
+  });
+
+  it("says no permission, without a retry, on forbidden", async () => {
+    const user = userEvent.setup();
+    const { transport, revokeConnection } = makeTransport({
+      revoke: vi.fn<Revoke>(() => Promise.reject(fail("forbidden"))),
+    });
+    renderView(full4, transport);
+
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
+    await user.click(
+      within(screen.getByRole("group")).getByRole("button", {
+        name: "Återkalla",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      controlSv.revokeForbidden,
+    );
+    expect(screen.queryByRole("button", { name: "Försök igen" })).toBeNull();
+    expect(revokeConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the connection is gone and reads the list again on not_found", async () => {
+    const user = userEvent.setup();
+    const { transport, connections } = makeTransport({
+      revoke: vi.fn<Revoke>(() => Promise.reject(fail("not_found"))),
+      again: { items: [token, oldHook, lapsed, tablet], truncated: false },
+    });
+    renderView(full4, transport);
+
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
+    await user.click(
+      within(screen.getByRole("group")).getByRole("button", {
+        name: "Återkalla",
+      }),
+    );
+
+    await waitFor(() => expect(connections).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(controlSv.revokeGone)).toBeVisible();
+    // The fresh list replaced the old one: Pixel 8 is gone from it.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Återkalla Pixel 8" }),
+      ).toBeNull(),
+    );
+    expect(screen.getByText("Surfplatta")).toBeVisible();
+  });
+});
+
+describe("the inline card", () => {
+  it("lists two active rows and points to the rest behind its open link", async () => {
+    const user = userEvent.setup();
+    const onOpenFull = vi.fn();
+    const { transport } = makeTransport();
+    renderView(
+      { items: [phone, token, hook, tablet, oldHook], truncated: true },
+      transport,
+      { full: false, onOpenFull },
+    );
+
+    const list = screen.getByRole("list", { name: "Anslutningar" });
+    expect(list.querySelectorAll("li")).toHaveLength(2);
+    expect(screen.queryByText("Surfplatta")).toBeNull();
+    // The fold of ended ones and the truncation note wait behind the link.
+    expect(screen.queryByRole("button", { name: /^Avslutade/ })).toBeNull();
+    expect(screen.queryByText(controlSv.connectionsTruncated)).toBeNull();
+
+    const open = screen.getByRole("button", { name: /^Öppna Anslutningar/ });
+    expect(open).toHaveTextContent("Öppna Anslutningar · 2 till");
+    await user.click(open);
+    expect(onOpenFull).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists everything and has no link when the card cannot open", () => {
+    const { transport } = makeTransport();
+    renderView(
+      { items: [phone, token, hook, tablet], truncated: false },
+      transport,
+      {
+        full: false,
+      },
+    );
+
+    expect(
+      screen.getByRole("list", { name: "Anslutningar" }).querySelectorAll("li"),
+    ).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: /^Öppna/ })).toBeNull();
+  });
+});

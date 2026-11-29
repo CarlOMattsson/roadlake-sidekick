@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  capabilityLines,
+  connectionsEn,
+  connectionsSv,
+} from "@/features/control-app/connections-labels";
+import {
   actionName,
   controlEn,
   controlSv,
@@ -215,5 +220,85 @@ describe("Control deleted-items wording", () => {
 describe("Swedish empty states say ännu, not än", () => {
   it.each([controlSv.historyEmpty, controlSv.recallEmpty])("%s", (text) => {
     expect(text).toMatch(/ ännu\.$/);
+  });
+});
+
+describe("Connections labels", () => {
+  it("cover the same keys, with the same types, in both languages", () => {
+    const sv = connectionsSv as Record<string, unknown>;
+    const en = connectionsEn as Record<string, unknown>;
+    expect(Object.keys(en).sort()).toEqual(Object.keys(sv).sort());
+    for (const key of Object.keys(en))
+      expect(typeof en[key]).toBe(typeof sv[key]);
+  });
+
+  it("are part of both control label sets", () => {
+    expect(controlSv.connectionsTitle).toBe("Anslutningar");
+    expect(controlEn.connectionsTitle).toBe("Connections");
+  });
+
+  it.each([connectionsSv, connectionsEn])(
+    "name all three kinds and say what revoking costs for each",
+    (labels) => {
+      const kinds = ["companion_device", "personal_token", "webhook_token"];
+      expect(Object.keys(labels.connectionKinds).sort()).toEqual(kinds.sort());
+      expect(Object.keys(labels.revokeDetail).sort()).toEqual(kinds.sort());
+      for (const kind of kinds as (keyof typeof labels.revokeDetail)[]) {
+        expect(labels.connectionKinds[kind]).not.toBe("");
+        expect(labels.revokeDetail[kind]).toMatch(/\.$/);
+      }
+    },
+  );
+
+  it("groups the capabilities into a few human lines, one per area", () => {
+    const capabilities = [
+      "companion:tasks:read",
+      "companion:tasks:complete",
+      "companion:push",
+      "weird:thing",
+    ];
+    expect(capabilityLines(capabilities, connectionsSv)).toEqual([
+      "Uppgifter: läsa, bocka av",
+      "Notiser",
+      "weird:thing",
+    ]);
+    expect(capabilityLines(capabilities, connectionsEn)).toEqual([
+      "Tasks: read, check off",
+      "Notifications",
+      "weird:thing",
+    ]);
+  });
+
+  it("shows an unknown verb as it is and nothing for no capabilities", () => {
+    expect(capabilityLines(["webhook:shopping:add"], connectionsSv)).toEqual([
+      "Inköp: lägga till",
+    ]);
+    expect(capabilityLines(["tasks:levitate"], connectionsEn)).toEqual([
+      "Tasks: levitate",
+    ]);
+    expect(capabilityLines([], connectionsSv)).toEqual([]);
+  });
+
+  it("counts active and ended in the singular and the plural", () => {
+    expect(connectionsSv.connectionsMeta(1, 1)).toBe("1 aktiv · 1 avslutad");
+    expect(connectionsSv.connectionsMeta(2, 3)).toBe("2 aktiva · 3 avslutade");
+    expect(connectionsSv.connectionsMeta(0, 2)).toBe(
+      "Ingen aktiv · 2 avslutade",
+    );
+    expect(connectionsSv.connectionsMeta(3, 0)).toBe("3 aktiva");
+    expect(connectionsEn.connectionsMeta(1, 1)).toBe("1 active · 1 ended");
+    expect(connectionsEn.connectionsMeta(0, 2)).toBe("None active · 2 ended");
+    expect(connectionsEn.connectionsMeta(3, 0)).toBe("3 active");
+  });
+
+  it("count permissions in the singular and the plural", () => {
+    expect(connectionsSv.capabilitiesCount(1)).toBe("1 behörighet");
+    expect(connectionsSv.capabilitiesLabel(6, "Pixel 8")).toBe(
+      "6 behörigheter för Pixel 8",
+    );
+    expect(connectionsEn.capabilitiesCount(1)).toBe("1 permission");
+    expect(connectionsEn.capabilitiesLabel(6, "Pixel 8")).toBe(
+      "6 permissions for Pixel 8",
+    );
   });
 });

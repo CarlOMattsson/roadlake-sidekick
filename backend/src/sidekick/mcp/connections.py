@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 from uuid import UUID
 
 from fastmcp import FastMCP
+from fastmcp.apps import AppConfig
 from fastmcp.tools import ToolResult
 from pydantic import Field
 
@@ -27,6 +28,7 @@ from sidekick.connections.service import CONNECTIONS_SCOPE, ConnectionKind
 from sidekick.mcp.annotations import DESTRUCTIVE, READ
 from sidekick.mcp.correlation import request_correlation_id_or_new
 from sidekick.mcp.results import output_schema, result
+from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.text import flat
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.structured.base import Output
@@ -118,6 +120,7 @@ def register_connection_tools(mcp: FastMCP, ctx: ToolContext) -> None:
         description=LIST_DESCRIPTION,
         output_schema=output_schema(ConnectionListResult),
         annotations=READ,
+        app=AppConfig(resource_uri=SIDEKICK_APP_URI),
     )
     @ctx.instrument("list_connections")
     def list_connections() -> ToolResult:

@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import type { RoomProps, RoomTransport } from "../mcp-apps/room-types";
 import { appLocale } from "../mcp-apps/app-locale";
 import { ErrorNotice, toolResultCause } from "../mcp-apps/ui/states";
+import { createConnectionsTransport } from "./connections-transport";
 import {
   ControlApp,
   controlViewNamed,
@@ -17,15 +18,17 @@ import {
   type ControlViewName,
 } from "./control-app";
 import { controlLabels, type ControlLabels } from "./labels";
-import type {
-  ActivityList,
-  AiUsage,
-  ChangesList,
-  ControlTransport,
-  MemoryStatus,
-  RecallRequest,
-  RecallResult,
-  RecalledFact,
+import {
+  CONNECTIONS_REFUSED,
+  writeFailure,
+  type ActivityList,
+  type AiUsage,
+  type ChangesList,
+  type ControlTransport,
+  type MemoryStatus,
+  type RecallRequest,
+  type RecallResult,
+  type RecalledFact,
 } from "./transport";
 import { createTrashTransport } from "./trash-transport";
 
@@ -40,6 +43,7 @@ function createControlTransport(
     supportsTool?.("exclude_from_memory") !== false;
   return {
     ...createTrashTransport(call, supportsTool),
+    ...createConnectionsTransport(call, supportsTool),
     changes: () => call<ChangesList>("list_recent_changes", { limit: 20 }),
     undoPurchase: (change, key) =>
       call("set_shopping_item_purchased", {
@@ -116,6 +120,18 @@ function afterResult(
   initialError: boolean,
 ): Shown {
   const found = initialError ? undefined : viewOf(initial);
+  // list_connections refused for lack of permission is the Connections view's own calm state, not a failure.
+  if (
+    initialError &&
+    prev.current === "connections" &&
+    writeFailure(toolResultCause(initial)) === "forbidden"
+  )
+    return {
+      failed: false,
+      known: { connections: CONNECTIONS_REFUSED },
+      current: "connections",
+      revision: prev.revision + 1,
+    };
   if (!found) {
     // An error answer for the first call leaves nothing to show; later errors keep the card.
     return {
@@ -207,25 +223,27 @@ export function ControlRoom(props: RoomProps) {
         ? transport.trash().then((trash) => ({ trash }))
         : name === "memory"
           ? transport.memoryStatus().then((memory) => ({ memory }))
-          : Promise.allSettled([
-              transport.changes(),
-              transport.activity(),
-            ]).then(([changes, activity]) => {
-              // Either part is enough; only both failing is a failure.
-              if (
-                changes.status === "rejected" &&
-                activity.status === "rejected"
-              )
-                throw changes.reason;
-              return {
-                ...(changes.status === "fulfilled"
-                  ? { changes: changes.value }
-                  : {}),
-                ...(activity.status === "fulfilled"
-                  ? { activity: activity.value }
-                  : {}),
-              };
-            });
+          : name === "connections" && transport.connections
+            ? transport.connections().then((connections) => ({ connections }))
+            : Promise.allSettled([
+                transport.changes(),
+                transport.activity(),
+              ]).then(([changes, activity]) => {
+                // Either part is enough; only both failing is a failure.
+                if (
+                  changes.status === "rejected" &&
+                  activity.status === "rejected"
+                )
+                  throw changes.reason;
+                return {
+                  ...(changes.status === "fulfilled"
+                    ? { changes: changes.value }
+                    : {}),
+                  ...(activity.status === "fulfilled"
+                    ? { activity: activity.value }
+                    : {}),
+                };
+              });
     // A tool result that came while this read was on its way is newer: it keeps the card, and this answer is dropped.
     const asked = shown.revision;
     read
