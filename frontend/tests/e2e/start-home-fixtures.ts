@@ -105,6 +105,12 @@ export const fullStart: StartHome = {
   more: { contacts: 42, automations_failed_today: null },
 };
 
+/** The Communications part: counts only, when the room is on and the session may read it. */
+export const withCommunications: StartHome = {
+  ...fullStart,
+  communications: { waiting_on_me: 3, follow_up_due: 1 },
+};
+
 /** A day with nothing that asks for the owner. */
 export const quietStart: StartHome = { day: "2026-11-23" };
 

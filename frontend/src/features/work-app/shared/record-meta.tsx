@@ -30,7 +30,7 @@ export function rowStatus(
 
 /**
  * The time of a row: how late it is when overdue, else the date (a short date, or the `today` word). It starts the meta line, so
- * it starts with a capital, as every line of the app does and as a Contact's or Project's Task rows (TaskDue) write it:
+ * it starts with a capital, as every line of the app does and as a Contact's or Project's Task rows (DueText) write it:
  * The due word, then the status. A Task with a clock time reads it after the date ("Imorgon kl 17:30"); under `today`
  * only the clock time stands.
  * None for a done or cancelled record, and none under `today` for a Task due today without a clock time, as the group

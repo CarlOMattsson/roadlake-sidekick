@@ -1,0 +1,599 @@
+/* The Communications room (issue #61, phase 1). Host tokens first, through the family's --sk-* (tokens.css), so the
+   host's light or dark theme decides. One column on a phone, two panes from 600 px, three from 1000 px: the room
+   measures itself (use-room-width.ts) and writes data-layout on its root, which these rules read. Controls are at least
+   44 px; the inline card never scrolls inside itself. */
+.sidekick-communications {
+  background: transparent;
+  font-family: var(--sk-font);
+  font-size: var(--sk-type-body-size);
+  line-height: var(--sk-line-height);
+  color: var(--sk-fg);
+  overflow-wrap: anywhere;
+}
+
+/* Beside the queue the room takes the width it is given: the panes are its reading widths, not one centred column. */
+.sidekick-communications:is([data-layout="two"], [data-layout="three"]) {
+  --sk-room-max: 80rem;
+}
+
+.sidekick-communications .comm-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Panes ---- */
+.sidekick-communications .comm-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s5);
+}
+.sidekick-communications[data-layout="two"] .comm-panes {
+  grid-template-columns: minmax(16rem, 22.5rem) minmax(0, 1fr);
+  gap: 0;
+}
+.sidekick-communications[data-layout="three"] .comm-panes {
+  grid-template-columns: minmax(16rem, 22.5rem) minmax(0, 1fr) minmax(
+      18rem,
+      1fr
+    );
+  gap: 0;
+}
+.sidekick-communications .comm-pane {
+  min-width: 0;
+}
+/* A hairline between panes, and the gap on both sides of it. */
+.sidekick-communications:is([data-layout="two"], [data-layout="three"])
+  .comm-pane
+  + .comm-pane {
+  border-inline-start: var(--sk-hairline) solid var(--sk-line);
+  padding-inline-start: var(--sk-s5);
+  margin-inline-start: var(--sk-s5);
+}
+.sidekick-communications .comm-pane--empty {
+  padding-block-start: var(--sk-s5);
+}
+
+/* ---- Fields ---- */
+.sidekick-communications .comm-field {
+  display: grid;
+  gap: var(--sk-s1);
+  min-width: 0;
+}
+.sidekick-communications .comm-field__label {
+  font: var(--sk-type-label);
+  color: var(--sk-muted);
+}
+.sidekick-communications
+  :is(select, input[type="text"], input[type="date"], textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--sk-tap);
+  padding: var(--sk-s2) var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: transparent;
+  color: var(--sk-fg);
+  font: var(--sk-type-body);
+}
+.sidekick-communications select {
+  color-scheme: inherit;
+}
+.sidekick-communications .comm-textarea {
+  resize: vertical;
+}
+.sidekick-communications .comm-draft__body {
+  min-height: 10rem;
+}
+.sidekick-communications .comm-hint {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-row-error {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-danger-fg);
+}
+
+.sidekick-communications .comm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s2);
+}
+
+/* ---- Rows (the queue's own are in queue.css) ---- */
+.sidekick-communications .comm-row-secondary[data-due="true"],
+.sidekick-communications .sk-row-secondary[data-due="true"] {
+  color: var(--sk-overdue-fg);
+}
+/* A row's open area is the row template's, not a framed button (the family's button rule reaches every button in the
+   room, so the row's own reset is restated at the room's weight). */
+.sidekick-communications button.sk-row-open {
+  min-height: var(--sk-row-min);
+  padding: var(--sk-row-pad) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+}
+
+/* ---- The matter (design 2026-12-01 §2.3): a letter that is decided like a decision card ---- */
+.sidekick-communications .comm-item {
+  display: grid;
+  gap: var(--sk-s2);
+  min-width: 0;
+}
+/* The title and, beside the queue, the matter's ⋯ at its end. */
+.sidekick-communications .comm-item__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sk-s2);
+  min-width: 0;
+}
+.sidekick-communications .comm-item__head > .sk-iconbtn {
+  flex: none;
+  margin-inline-end: calc(-1 * var(--sk-s2));
+}
+.sidekick-communications .comm-item__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: var(--sk-type-title);
+}
+/* Three panes (design 2.1, image 17): the matter's title in display and its note in reading type, as the split
+   layout sets a wide frame's detail pane. Two panes keep the title and body sizes (image 16). */
+.sidekick-communications[data-layout="three"] .comm-pane--item {
+  --sk-type-display: var(--sk-type-title-weight)
+    var(--sk-type-display-wide-size) / var(--sk-type-display-wide-line)
+    var(--sk-font);
+  --sk-type-read: var(--sk-type-body-weight) var(--sk-type-read-wide-size) /
+    var(--sk-type-read-wide-line) var(--sk-font);
+}
+.sidekick-communications[data-layout="three"] .comm-item__title {
+  font: var(--sk-type-display);
+}
+/* A tap on the title edits it, as in the Task: the button is the heading's text, no frame. */
+.sidekick-communications button.comm-item__title-btn {
+  display: block;
+  width: 100%;
+  min-height: var(--sk-tap);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.sidekick-communications .comm-title-edit {
+  display: grid;
+  gap: var(--sk-s2);
+}
+.sidekick-communications .comm-title-edit__field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--sk-tap-lg, 48px);
+  font: var(--sk-type-title);
+}
+.sidekick-communications .comm-item__meta {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-communications input[type="date"] {
+  justify-self: start;
+  width: auto;
+  min-width: min(100%, 11rem);
+}
+.sidekick-communications .comm-section {
+  display: grid;
+  gap: var(--sk-s2);
+  margin-block-start: var(--sk-s3);
+}
+.sidekick-communications .comm-section__head {
+  margin: 0;
+  font: var(--sk-type-section);
+  color: var(--sk-fg);
+}
+
+/* Who and what: the family's rows, one line each, the glyph in a 44 lead, the name, ›. */
+.sidekick-communications .comm-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sidekick-communications .comm-links > .sk-row {
+  align-items: center;
+}
+/* The glyph on the content edge and the name on 56, as a contact row in Work. */
+.sidekick-communications .comm-links .sk-row-lead {
+  min-width: 44px;
+  justify-content: flex-start;
+}
+.sidekick-communications .comm-avatar {
+  display: grid;
+  place-items: center;
+  width: max(32px, 2.25em);
+  height: max(32px, 2.25em);
+  border-radius: var(--sk-radius-pill);
+  background: var(--sk-selected-bg);
+  color: var(--sk-fg);
+  font: var(--sk-type-caption);
+  font-weight: var(--sk-weight-semibold);
+  user-select: none;
+}
+.sidekick-communications .comm-link-glyph {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--sk-muted);
+}
+/* "+ Koppla …", "+ Lägg till anteckning", "+ Skriv ett utkast": the family's action row. */
+.sidekick-communications .comm-action-row {
+  justify-self: stretch;
+}
+
+/* Where it stands: read text, three lines on a phone; a tap edits it. */
+.sidekick-communications .comm-note {
+  display: grid;
+  justify-items: start;
+  margin-block-start: var(--sk-s2);
+}
+.sidekick-communications button.comm-note__text {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-body);
+  text-align: start;
+  cursor: text;
+}
+.sidekick-communications .comm-note__p {
+  display: block;
+  max-width: 56ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.sidekick-communications[data-layout="three"] .comm-note__p {
+  font: var(--sk-type-read);
+}
+.sidekick-communications[data-layout="one"] .comm-note__p--clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.sidekick-communications .comm-note__more {
+  margin-inline-start: calc(-1 * var(--sk-s3));
+}
+.sidekick-communications .comm-note-edit {
+  display: grid;
+  gap: var(--sk-s2);
+  margin-block-start: var(--sk-s2);
+}
+.sidekick-communications .comm-item > .comm-paper,
+.sidekick-communications .comm-item > .comm-action-row {
+  margin-block-start: var(--sk-s2);
+}
+
+/* The property chips, 40 drawn with a 48 target, and the response row: Senare ⌄ left, Löst right. A chip's choices
+   unfold on a row of their own under them. */
+.sidekick-communications .comm-chips,
+.sidekick-communications .comm-answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s2);
+  min-width: 0;
+}
+.sidekick-communications .comm-chips {
+  margin-block-start: var(--sk-s1);
+}
+.sidekick-communications .comm-answers {
+  margin-block-start: var(--sk-s2);
+}
+.sidekick-communications :is(.comm-chips, .comm-answers) > .sk-chip-choices,
+.sidekick-communications .comm-chips__day {
+  order: 1;
+  flex-basis: 100%;
+}
+.sidekick-communications .comm-chips > .sk-chip {
+  max-width: 100%;
+}
+.sidekick-communications .comm-chips > .sk-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidekick-communications .comm-chips svg,
+.sidekick-communications .comm-later svg {
+  flex: none;
+  color: var(--sk-muted);
+}
+/* The ⌄ sits 4 into the chip's padding, so three chips share a 351 px phone row. */
+.sidekick-communications .comm-chips > .sk-chip > svg {
+  margin-inline-end: -4px;
+}
+.sidekick-communications
+  :is(.sk-prop-chip, .comm-later)[aria-expanded="true"]
+  > svg {
+  transform: rotate(180deg);
+}
+.sidekick-communications .comm-chip-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s1);
+}
+.sidekick-communications .comm-chip-follow > svg {
+  width: 16px;
+  height: 16px;
+}
+.sidekick-communications .comm-chip-follow time[data-tone="overdue"] {
+  color: var(--sk-overdue-fg, var(--sk-danger-fg));
+}
+.sidekick-communications .comm-answers > button.comm-later {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sidekick-communications .comm-answers > button.comm-resolve {
+  margin-inline-start: auto;
+}
+
+/* The matter after Flytta till papperskorgen: the line, Ångra, and where the trash is. */
+.sidekick-communications .comm-trashed {
+  display: grid;
+  gap: var(--sk-s2);
+}
+.sidekick-communications .comm-trashed__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s3);
+}
+.sidekick-communications .comm-trashed__line > p {
+  margin: 0;
+  font: var(--sk-type-body);
+}
+
+/* A hit and the "Ny uppgift" row of the link sheet: the glyph in the lead, the name and its meta line. */
+.sidekick-communications button.comm-sheet-row {
+  gap: var(--sk-s3);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sidekick-communications button.comm-sheet-row:active:not(:disabled) {
+  background: var(--sk-bg);
+}
+
+/* ---- The draft (design 2.5) ---- */
+.sidekick-communications .comm-draft {
+  display: grid;
+  gap: var(--sk-s3);
+  min-width: 0;
+}
+.sidekick-communications .comm-draft__none,
+.sidekick-communications .comm-ask {
+  display: grid;
+  gap: var(--sk-s2);
+}
+.sidekick-communications .comm-draft__none > .sk-btn,
+.sidekick-communications .comm-draft-entry > .sk-btn {
+  justify-self: start;
+}
+/* The heading and its ⋯ on one row; the ⋯'s 44 target hangs into the gutter so the glyph ends on the content edge. */
+.sidekick-communications .comm-draft__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+  min-height: var(--sk-tap);
+  margin-block-end: calc(var(--sk-s3) * -1);
+}
+.sidekick-communications .comm-draft__head > .sk-iconbtn {
+  margin-inline-end: calc((var(--sk-tap) - var(--sk-icon, 24px)) / -2);
+}
+/* The line under the heading (its state and who wrote last), and the line that names a text in a conflict. */
+.sidekick-communications .comm-draft__meta,
+.sidekick-communications .comm-draft__lab {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-draft__meta {
+  margin-block-start: calc(var(--sk-s3) * -1 + var(--sk-s1));
+}
+/* The question before a discard: on the surface, under the heading where ⋯ opened it. */
+.sidekick-communications .comm-draft > .comm-ask {
+  padding: var(--sk-s3);
+  border-radius: var(--sk-radius-card);
+  background: var(--sk-surface);
+}
+/* The save line sits close under the text it speaks of; it keeps its line while empty, so nothing jumps. */
+.sidekick-communications .comm-draft__save {
+  min-height: var(--sk-type-meta-line, 1.25rem);
+  margin: calc(var(--sk-s3) * -1 + 6px) 0 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-draft__save.comm-row-error {
+  color: var(--sk-danger-fg);
+}
+/* The owner's choices are tertiary, at the row's end: the slot before them is kept for "Copy the text" (N4). */
+.sidekick-communications .comm-draft__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sk-s2);
+}
+.sidekick-communications .comm-draft__note {
+  margin-block-start: calc(var(--sk-s3) * -1 + var(--sk-s1));
+}
+/* A conflict: the band, the owner's text with Keep mine, Claude's text with Take Claude's. The two answers are equal
+   secondaries; in one column each takes the width. */
+.sidekick-communications .comm-draft__body[data-conflict] {
+  min-height: 0;
+  border-color: var(--sk-ring);
+  box-shadow: 0 0 0 var(--sk-hairline) var(--sk-ring);
+}
+.sidekick-communications .comm-draft__choice {
+  display: flex;
+  margin-block-start: calc(var(--sk-s3) * -1 + var(--sk-s2));
+}
+.sidekick-communications[data-layout="one"] .comm-draft__choice > .sk-btn {
+  flex: 1;
+}
+.sidekick-communications .comm-draft__theirs {
+  display: grid;
+  gap: var(--sk-s1);
+  margin-block-start: var(--sk-s1);
+}
+.sidekick-communications .comm-draft__theirs > .comm-draft__choice {
+  margin-block-start: var(--sk-s1);
+}
+
+/* The draft's surface: the one surface in the matter, so the text that can leave Sidekick stands apart from the text
+   about the matter. Radius 12, no edge. On the phone the whole card opens the draft. */
+.sidekick-communications .comm-paper {
+  box-sizing: border-box;
+  padding: var(--sk-s3) var(--sk-s4);
+  border-radius: var(--sk-radius-card);
+  background: var(--sk-surface);
+  color: var(--sk-fg);
+}
+.sidekick-communications button.comm-draft-card {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--sk-tap);
+  margin: 0;
+  border: 0;
+  text-align: start;
+  font: var(--sk-type-body);
+  cursor: pointer;
+}
+.sidekick-communications button.comm-draft-card:active {
+  background: var(--sk-press, var(--sk-surface));
+}
+.sidekick-communications button.comm-draft-card:focus-visible {
+  outline: 2px solid var(--sk-ring);
+  outline-offset: 2px;
+}
+.sidekick-communications .comm-paper__kick,
+.sidekick-communications .comm-paper__foot {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-paper__body {
+  font: var(--sk-type-body);
+  white-space: pre-line;
+}
+.sidekick-communications .comm-paper__body--clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.sidekick-communications .comm-paper__foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 2px;
+}
+.sidekick-communications .comm-paper__foot > svg {
+  flex: none;
+  color: var(--sk-fg);
+}
+.sidekick-communications .comm-paper__foot > svg:last-child {
+  width: 16px;
+  height: 16px;
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-paper__state {
+  flex: 1;
+  min-width: 0;
+}
+.sidekick-communications .comm-paper__state strong {
+  font-weight: var(--sk-weight-semibold);
+  color: var(--sk-fg);
+}
+/* Phase 2's forms (ADR-015), reserved: approved is the family's chosen (fill and a 2 px outline), uncertain amber with
+   ⚠ (never red: red means an error, late or delete). No draft is in them today. */
+.sidekick-communications .comm-paper[data-form="approved"] {
+  background: var(--sk-selected-bg);
+  box-shadow: inset 0 0 0 2px var(--sk-selected-line);
+}
+.sidekick-communications .comm-paper[data-form="uncertain"] {
+  background: var(--sk-warning-bg);
+  box-shadow: inset 0 0 0 var(--sk-hairline) var(--sk-warning-line);
+}
+.sidekick-communications
+  .comm-paper[data-form="uncertain"]
+  :is(
+    .comm-paper__kick,
+    .comm-paper__body,
+    .comm-paper__foot,
+    .comm-paper__state strong,
+    svg
+  ) {
+  color: var(--sk-warning-fg);
+}
+/* Under the matter (two panes) the draft starts after a hairline, as a section of its own. */
+.sidekick-communications .comm-item > .comm-draft {
+  margin-block-start: var(--sk-s3);
+  padding-block-start: var(--sk-s4);
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+}
+
+/* ---- The inline card ---- */
+.sidekick-communications .comm-card__overdue {
+  color: var(--sk-overdue-fg);
+}
+.sidekick-communications .comm-card .sk-card__meta {
+  margin: 0;
+}
+
+/* ---- The draft difference ---- */
+.sidekick-communications .comm-diff {
+  display: grid;
+  gap: var(--sk-s1);
+}
+.sidekick-communications .comm-diff__text,
+.sidekick-communications .comm-diff__line {
+  margin: 0;
+  font: var(--sk-type-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sidekick-communications .comm-diff__tag {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+/* A change is never colour alone: struck through for what was taken out, underlined for what was added. */
+.sidekick-communications .comm-diff__del {
+  text-decoration: line-through;
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-diff__ins {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+  font-weight: var(--sk-weight-semibold);
+}

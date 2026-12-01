@@ -18,6 +18,7 @@ from sidekick.shared.types import Actor
 from sidekick.start.application.start import (
     PartName,
     PartUnavailable,
+    StartCommunications,
     StartInsight,
     StartMore,
     StartParts,
@@ -29,7 +30,12 @@ from sidekick.start.application.start import (
     StartWaiting,
     compose_start,
 )
-from sidekick.start.sources import ReadyNowSource, WaitingTasksSource, WorkAgendaSource
+from sidekick.start.sources import (
+    CommunicationsCountsSource,
+    ReadyNowSource,
+    WaitingTasksSource,
+    WorkAgendaSource,
+)
 from sidekick.structured.owner_day import OwnerDayOutput, owner_day_fields
 
 if TYPE_CHECKING:
@@ -48,6 +54,7 @@ class StartOutput(OwnerDayOutput):
     waiting: StartWaiting | None = None
     since_last: StartSinceLast | None = None
     more: StartMore | None = None
+    communications: StartCommunications | None = None
     unavailable: list[PartUnavailable] | None = None
 
 
@@ -70,6 +77,7 @@ def start_structured(container: Container, actor: Actor, *, correlation_id: str)
         automations=container.automation_activity,
         contacts=container.contacts,
         ready=ReadyNowSource(container.ready_conversations),
+        communications=CommunicationsCountsSource(container.communication_start_counter),
     )
 
     def note_failure(part: PartName, error: Exception) -> None:
@@ -83,5 +91,6 @@ def start_structured(container: Container, actor: Actor, *, correlation_id: str)
 
     view = compose_start(actor, now, zone, container.settings.mcp_app_locale, sources, note_failure)
     failures = {"unavailable": view.unavailable} if view.unavailable else {}
-    output = StartOutput(**owner_day_fields(now, zone), **view.parts, **failures)
+    locale = container.settings.mcp_app_locale
+    output = StartOutput(**owner_day_fields(now, zone, locale), **view.parts, **failures)
     return StartResult(output, view.parts)

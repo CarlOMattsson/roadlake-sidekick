@@ -1,9 +1,9 @@
-/* The view switcher of the Work shell (view-tabs.tsx) is the shared Tabs (ui/tabs.css), designsystem §3 "Flikar": 44 px
+/* The view switcher of a room head (view-tabs.tsx) is the shared Tabs (ui/tabs.css), designsystem §3 "Flikar": 44 px
    high, no background, a 3 px line under the pressed tab. This file only places it in the room header: the tabs
    share the row in equal cells, tighter than the shared 12 (4 on each side) so three labels keep their reserve
    beside the tools on a 360 px phone, and a hairline runs under the whole row, tools included (work-shell.css). The
    wrap takes the rest of the row beside the tools; its width never depends on what it shows, so the row measures the
-   same whether it is shown or hidden. */
+   same whether it is shown or hidden. Communications' state tabs (Open, Later, Resolved) are the same switcher. */
 .work-view-tabs-wrap {
   position: relative;
   display: flex;
@@ -11,21 +11,24 @@
   min-width: 0;
 }
 /* The 2 of padding above and below (taken back by the margins) keep the tabs' 48 targets inside the clip. */
-.sidekick-work .sk-tabs.work-view-tabs {
+:is(.sidekick-work, .sidekick-communications) .sk-tabs.work-view-tabs {
   flex: 1 1 0;
   margin-block: -2px;
   padding-block: 2px;
   overflow: hidden;
 }
 /* The tabs do not fit (view-tabs.tsx): hidden, at the same width, and the picker stands in their place. */
-.sidekick-work .sk-tabs.work-view-tabs.work-view-tabs--narrow {
+:is(.sidekick-work, .sidekick-communications)
+  .sk-tabs.work-view-tabs.work-view-tabs--narrow {
   position: absolute;
   inset: 0 0 auto;
   visibility: hidden;
 }
 /* The line lies on the shell's hairline (work-shell.css) as it always did, so the tab does not reach the extra pixel
    over it that the shared tab takes over its own rule: that would clip the 48 target by one. */
-.sidekick-work .sk-tabs.work-view-tabs .sk-tabs__tab {
+:is(.sidekick-work, .sidekick-communications)
+  .sk-tabs.work-view-tabs
+  .sk-tabs__tab {
   margin-bottom: 0;
   padding-inline: var(--sk-s1);
 }
@@ -39,10 +42,12 @@
    edge: the group is moved 12 out so its clip still holds the first tab's hover and ring. The phone keeps its equal
    cells. */
 @container sk-frame (min-width: 40rem) {
-  .sidekick-work .sk-tabs.work-view-tabs {
+  :is(.sidekick-work, .sidekick-communications) .sk-tabs.work-view-tabs {
     margin-inline-start: calc(-1 * var(--sk-s3));
   }
-  .sidekick-work .sk-tabs.work-view-tabs .sk-tabs__tab {
+  :is(.sidekick-work, .sidekick-communications)
+    .sk-tabs.work-view-tabs
+    .sk-tabs__tab {
     flex: 0 0 auto;
     padding-inline: var(--sk-s3);
   }

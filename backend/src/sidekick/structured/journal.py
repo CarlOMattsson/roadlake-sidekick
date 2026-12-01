@@ -167,6 +167,32 @@ class DayDoneRecord(Output):
     truncated: bool
 
 
+class DayMatterRecord(Output):
+    id: UUID
+    title: str
+    state: Literal["open", "deferred", "resolved"]
+    # The day, in the owner's zone, a deferred matter waits until.
+    deferred_on: date | None
+    # The latest moment inside the day that the matter was created, changed or had a draft saved.
+    touched_at: datetime
+    # Named only when the actor may read contacts, tasks or projects; otherwise null.
+    contact_name: str | None
+    task_title: str | None
+    project_title: str | None
+
+
+class DayCommunicationsCountsRecord(Output):
+    ongoing: Annotated[int, Field(ge=0)]
+    resolved: Annotated[int, Field(ge=0)]
+
+
+class DayCommunicationsRecord(Output):
+    # Empty with zero counts without communications:read or with the Communications room off.
+    matters: Annotated[list[DayMatterRecord], Field(max_length=50)]
+    counts: DayCommunicationsCountsRecord
+    truncated: bool
+
+
 class JournalDayResult(Output):
     journal_date: date
     owner_timezone: Annotated[str, Field(min_length=1, max_length=64)]
@@ -177,6 +203,7 @@ class JournalDayResult(Output):
     entry_fingerprint: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     summary: JournalSummaryRecord
     done: DayDoneRecord
+    communications: DayCommunicationsRecord
     # The photos that hang on the day itself, not on one of its entries.
     day_attachments: PhotoAttachments = Field(default_factory=PhotoAttachments)
 
@@ -272,6 +299,28 @@ def done_record(done: Any) -> DayDoneRecord:
             tasks=done.counts.tasks, steps=done.counts.steps, purchases=done.counts.purchases
         ),
         truncated=done.truncated,
+    )
+
+
+def communications_record(communications: Any) -> DayCommunicationsRecord:
+    return DayCommunicationsRecord(
+        matters=[
+            DayMatterRecord(
+                id=item.id,
+                title=item.title,
+                state=item.state,
+                deferred_on=item.deferred_on,
+                touched_at=item.touched_at,
+                contact_name=item.contact_name,
+                task_title=item.task_title,
+                project_title=item.project_title,
+            )
+            for item in communications.matters
+        ],
+        counts=DayCommunicationsCountsRecord(
+            ongoing=communications.ongoing, resolved=communications.resolved
+        ),
+        truncated=communications.truncated,
     )
 
 
@@ -531,6 +580,7 @@ def journal_day_structured(
         entry_fingerprint=day.entry_fingerprint,
         summary=summary_record(day.journal_date, day.summary, day.summary_status),
         done=done_record(day.done),
+        communications=communications_record(day.communications),
         day_attachments=attachments_record(
             container.journal_photos.day_summary(actor, day.journal_date)
         ),

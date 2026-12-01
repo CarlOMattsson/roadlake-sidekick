@@ -518,7 +518,7 @@
    and brown say a warning that asks for action, and red says late (desktop spec 1.8, H18). */
 .sidekick-work .work-card-meta > .work-card-priority,
 .sidekick-work .work-chip > .work-card-priority,
-.sidekick-work .work-prop-chip .work-card-priority[data-priority="high"] {
+.sidekick-work .sk-prop-chip .work-card-priority[data-priority="high"] {
   white-space: nowrap;
   color: var(--sk-fg);
   font-weight: var(--sk-weight-semibold);

@@ -11,6 +11,7 @@ import tseslint from "typescript-eslint";
  * violations are listed per file below ("existing, to be removed"); the list may only shrink.
  */
 const FEATURE_FOLDERS = [
+  "communications-app",
   "control-app",
   "journal-app",
   "mcp-apps",
@@ -38,6 +39,7 @@ const EXISTING_BOUNDARY_EXCEPTIONS = {
   ],
   // existing, to be removed: the shell composes feature room entry points; how rooms compose is still open.
   "src/features/mcp-apps/sidekick-rooms.tsx": [
+    "communications-app/room",
     "control-app/room",
     "journal-app/room",
     "shopping-app/room",

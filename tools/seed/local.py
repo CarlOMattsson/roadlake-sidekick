@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
 
+from sidekick.activity.application.service import ActivityLedger
+from sidekick.activity.persistence import ActivityStore
 from sidekick.composition import create_auth_service, create_stores
 from sidekick.contacts.application.service import ContactService, CreateContactCommand
 from sidekick.journal.application.capture import JournalCaptureService
@@ -112,6 +114,7 @@ def build_services(settings: Settings) -> Services:
     stores = create_stores(session_factory)
     clock = SystemClock()
     cursor_codec = CursorCodec(settings.cursor_signing_key)
+    activity_ledger = ActivityLedger(ActivityStore(session_factory))
     return Services(
         auth=create_auth_service(session_factory, settings),
         contexts=ContextService(
@@ -120,7 +123,7 @@ def build_services(settings: Settings) -> Services:
         projects=ProjectService(stores.tasks, clock, cursor_codec),
         tasks=TaskService(stores.tasks, clock, cursor_codec),
         steps=StepsService(stores.work, clock, cursor_codec),
-        contacts=ContactService(stores.contacts, clock, cursor_codec),
+        contacts=ContactService(stores.contacts, clock, cursor_codec, activity_ledger),
         journal=JournalService(stores.journal, clock, cursor_codec),
         journal_capture=JournalCaptureService(stores.journal, clock),
     )

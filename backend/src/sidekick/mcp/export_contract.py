@@ -8,10 +8,14 @@ from pathlib import Path
 from sidekick.composition import create_container
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.config import get_settings
+from sidekick.shared.rooms import ROOMS
 
 
 async def export() -> list[dict[str, object]]:
-    container = create_container(get_settings())
+    # The contract is the whole curated surface: the rooms that are off by default are in it too.
+    container = create_container(
+        get_settings().model_copy(update={"enabled_rooms": ",".join(ROOMS)})
+    )
     tools = await create_mcp_server(container).list_tools()
     return [
         {

@@ -102,7 +102,7 @@ function renderTask(work: WorkTransport, labels = workSv) {
 
 /** A property row: the name is aria-hidden (its own span), the value is its own span. */
 function expectPropRow(row: HTMLElement, name: string, value: string) {
-  expect(row.querySelector(".work-prop-label")?.textContent).toBe(name);
+  expect(row.querySelector(".sk-prop-label")?.textContent).toBe(name);
   expect(within(row).getByText(value)).toBeInTheDocument();
 }
 
@@ -238,7 +238,7 @@ describe("the place chip of the Task page", () => {
     expect(value.closest("button")).toBeNull();
     expect(value.parentElement).toHaveClass("work-prop-static");
     expect(
-      value.parentElement?.querySelector(".work-prop-label")?.textContent,
+      value.parentElement?.querySelector(".sk-prop-label")?.textContent,
     ).toBe("Plats");
   });
 });

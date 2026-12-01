@@ -10,6 +10,7 @@ from dataclasses import replace
 from datetime import date, datetime
 from uuid import UUID
 
+from sidekick.communications.start_counts_store import CommunicationStartCounter
 from sidekick.contacts.application.service import ContactService
 from sidekick.journal.application.day import JournalDayService
 from sidekick.shared.types import Actor
@@ -26,7 +27,12 @@ from sidekick.start.application.compose import (
 )
 from sidekick.start.application.ingredients import DiaryDay, DiaryEntryLine
 from sidekick.start.application.ready import ReadyConversationService
-from sidekick.start.application.start import ReadyFacts, WaitingTask, WaitingTasks
+from sidekick.start.application.start import (
+    CommunicationFacts,
+    ReadyFacts,
+    WaitingTask,
+    WaitingTasks,
+)
 from sidekick.work.application.models import WorkQuery, WorkRow
 from sidekick.work.application.work_lists import WorkListService
 
@@ -140,6 +146,21 @@ class WaitingTasksSource:
             ],
             total=len(waiting),
             capped=capped,
+        )
+
+
+class CommunicationsCountsSource:
+    """The Communications room's two counts for the Start view; needs `communications:read`."""
+
+    def __init__(self, counter: CommunicationStartCounter) -> None:
+        self._counter = counter
+
+    def communication_facts(
+        self, actor: Actor, *, now: datetime, today: date
+    ) -> CommunicationFacts:
+        counts = self._counter.counts(actor, now=now, today=today)
+        return CommunicationFacts(
+            waiting_on_me=counts.waiting_on_me, follow_up_due=counts.follow_up_due
         )
 
 

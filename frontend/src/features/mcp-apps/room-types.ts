@@ -72,6 +72,11 @@ export type RoomTransport = Pick<
    */
   openLink?: HostBridge["openLink"];
   /**
+   * Exposes a tool of the room to the host (bridge `registerTool`, the App Tools probe behind SIDEKICK_MCP_APP_TOOLS).
+   * Absent where the host has no such bridge (the mobile app); a room then registers nothing.
+   */
+  registerTool?: HostBridge["registerTool"];
+  /**
    * Whether the host can answer `call(name, ...)` at all. Absent: every tool (the Claude host proxies the whole
    * server). A host with a closed list of routes (the mobile app) answers false for the rest, and a room then offers
    * no menu item, button or link whose tool is not there, as it does for a view that `availableViews` leaves out.

@@ -10,6 +10,7 @@ from sidekick.journal.application.paging import (
     journal_day_cursor_key,
 )
 from sidekick.journal.application.store import JournalStore
+from sidekick.journal.domain.day_communications import DayCommunications
 from sidekick.journal.domain.day_done import DayDone
 from sidekick.journal.domain.entry import EntryHead, JournalEntry
 from sidekick.journal.domain.records import DaySummaryStatus
@@ -111,7 +112,7 @@ class JournalDayService:
         cursor: str | None = None,
         include_done: bool = True,
     ) -> JournalDay:
-        """One diary day. `include_done` false skips the done read for callers that ignore it."""
+        """One diary day. `include_done` false skips the done and communications reads."""
 
         actor.require("journal:read")
         validate_limit(limit, maximum=100, error=ValidationError)
@@ -126,6 +127,7 @@ class JournalDayService:
             DailySummary | None,
             list[EntryHead],
             DayDone,
+            DayCommunications,
         ]:
             entries = self.store.list_journal_entries(
                 session,
@@ -161,9 +163,16 @@ class JournalDayService:
                 if include_done
                 else DayDone()
             )
-            return entries, summary_status, summary, active, done
+            communications = (
+                self.store.read_day_communications(
+                    session, actor, journal_date, self.owner_timezone, self.clock.now()
+                )
+                if include_done
+                else DayCommunications()
+            )
+            return entries, summary_status, summary, active, done, communications
 
-        rows, summary_status, summary, active, done = self.store.transaction(read)
+        rows, summary_status, summary, active, done, communications = self.store.transaction(read)
         entries, next_cursor = paginate(
             rows, limit, lambda last: entry_cursor(self.cursor_codec, actor, last, query_key)
         )
@@ -175,4 +184,5 @@ class JournalDayService:
             entry_fingerprint=entry_fingerprint(active),
             summary=summary,
             done=done,
+            communications=communications,
         )

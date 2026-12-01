@@ -98,7 +98,6 @@ describe("createConnectionsTransport", () => {
     expect(call).toHaveBeenCalledWith("revoke_connection", {
       kind: "companion_device",
       connection_id: phone.id,
-      confirm: true,
     });
   });
 
@@ -147,9 +146,10 @@ function hiddenProps(
   call: ReturnType<typeof vi.fn<Call>>,
   view?: string,
   supportsTool?: (name: string) => boolean,
+  mode: RoomProps["mode"] = "full",
 ) {
   const props: RoomProps = {
-    mode: "full",
+    mode,
     view,
     transport: {
       call: call as RoomTransport["call"],
@@ -284,7 +284,9 @@ describe("Control room, the Connections view", () => {
   it("opens Connections from the entry with the focus on its Back, and Back returns to the tab with the focus on the entry", async () => {
     const user = userEvent.setup();
     const call = vi.fn<Call>((name) => answer(name));
-    render(<ControlRoom {...hiddenProps(call, "memory")} />);
+    render(
+      <ControlRoom {...hiddenProps(call, "memory", undefined, "inline")} />,
+    );
 
     await user.click(
       await screen.findByRole("button", { name: "Anslutningar" }),
@@ -309,10 +311,32 @@ describe("Control room, the Connections view", () => {
     expect(screen.getByRole("button", { name: "Anslutningar" })).toHaveFocus();
   });
 
+  it("draws one Back only in fullscreen: the shell's, with the view's title and no Back of its own", async () => {
+    const user = userEvent.setup();
+    const call = vi.fn<Call>((name) => answer(name));
+    render(<ControlRoom {...hiddenProps(call, "memory")} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Anslutningar" }),
+    );
+    expect(await screen.findByText("Pixel 8")).toBeVisible();
+    expect(
+      screen.getAllByRole("heading", { name: "Anslutningar" }),
+    ).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /^Tillbaka till/ })).toBeNull();
+    expect(
+      screen.queryByRole("group", { name: "Minne och kontroll" }),
+    ).toBeNull();
+  });
+
   it("leads Back to Borttaget when Claude opened Connections directly", async () => {
     const user = userEvent.setup();
     const call = vi.fn<Call>((name) => answer(name));
-    render(<ControlRoom {...hiddenProps(call, "connections")} />);
+    render(
+      <ControlRoom
+        {...hiddenProps(call, "connections", undefined, "inline")}
+      />,
+    );
 
     await user.click(
       await screen.findByRole("button", {

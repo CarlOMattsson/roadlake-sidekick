@@ -17,6 +17,7 @@ export type StartWaiting = NonNullable<Generated["waiting"]>;
 export type StartWaitingRow = StartWaiting["items"][number];
 export type StartReadyRow = NonNullable<Generated["ready"]>["items"][number];
 export type StartSinceLast = NonNullable<Generated["since_last"]>;
+export type StartCommunications = NonNullable<Generated["communications"]>;
 export type StartPart = NonNullable<Generated["unavailable"]>[number]["part"];
 
 type Obj = Record<string, unknown>;
@@ -43,6 +44,7 @@ const NAMED_FAILURES: readonly StartPart[] = [
   "today",
   "waiting",
   "since_last",
+  "communications",
 ];
 
 export function failedParts(start: StartHome): StartPart[] {
@@ -93,6 +95,7 @@ export function isQuiet(start: StartHome, hidden: ReadonlySet<string>) {
     readyRows(start, hidden).length === 0 &&
     !start.today?.items.length &&
     !start.waiting?.items.length &&
+    !start.communications &&
     failedParts(start).length === 0
   );
 }
@@ -226,6 +229,30 @@ export function suggestionsMeta(
   const pending = start.suggestions?.pending_count ?? 0;
   if (pending <= 0) return undefined;
   return t.suggestionsWaiting(pending);
+}
+
+/** Where the Communications row leads: the room's own home. */
+export function communicationsTarget(t: HomeLabels): RoomTarget {
+  return { room: "communications", label: t.communications };
+}
+
+/**
+ * The Communications row's line: "3 väntar på dig · 1 uppföljning idag". A count of nothing is left out, and a part
+ * with neither count gives undefined.
+ */
+export function communicationsMeta(
+  start: StartHome,
+  t: HomeLabels,
+): string | undefined {
+  const part = start.communications;
+  if (!part) return undefined;
+  const line = [
+    part.waiting_on_me > 0 ? t.communicationsWaiting(part.waiting_on_me) : null,
+    part.follow_up_due > 0
+      ? t.communicationsFollowUp(part.follow_up_due)
+      : null,
+  ].filter((piece): piece is string => piece !== null);
+  return line.length ? line.join(" · ") : undefined;
 }
 
 /** The longest a title may be in the phrase sent to Claude; the rest is cut at a word with "…". */

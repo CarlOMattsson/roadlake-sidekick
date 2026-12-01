@@ -1,9 +1,11 @@
 """The day rule and the Step completion time, with no database."""
 
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+import sidekick.memory as memory
 from sidekick.journal.domain.day_done import DayDone, day_bounds
 from sidekick.tasks.domain import TaskStatus
 from sidekick.work.domain.steps import Step
@@ -91,3 +93,17 @@ def test_setting_status_completed_records_the_time_and_reopening_clears_it() -> 
 
 def test_a_new_step_has_no_completion_time() -> None:
     assert _step().completed_at is None
+
+
+def test_the_days_done_and_communications_are_never_read_into_memory() -> None:
+    """A matter's title is shown in the diary view only; nothing under memory reads the day."""
+
+    root = Path(memory.__file__).parent
+    forbidden = ("day_done", "DayDone", "day_communications", "day_touched", "communications")
+    offenders = [
+        str(path.relative_to(root))
+        for path in root.rglob("*.py")
+        if any(word in path.read_text() for word in forbidden)
+    ]
+
+    assert offenders == []

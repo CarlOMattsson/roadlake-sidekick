@@ -189,6 +189,28 @@ the foreign keys. Rolling it back drops the two tables, which loses only the con
 export carries the conversations as a collection (format 12); the day marks are transient and are not exported, so a
 restored conversation starts with every day open. An export of an earlier format has no conversations and restores none.
 
+## Migration 125: communications
+
+`125_communications.py` is an additive (expand) migration. It adds two tables: `communication_items` (one row per matter
+the owner follows in other places: a short title, a working note in the owner's or Claude's own words and never pasted
+message text, who has to act, a state of open, deferred or resolved, and optional links to a contact, a project and a
+task) and `communication_drafts` (the reply being written for a matter; at most one draft per matter is open, through a
+partial unique index, and a cancelled draft is closed and stays as a row). Title and destination label lengths, the
+version, and the coherence of `deferred_until` and `resolved_at` with the state are held by CHECK constraints; the value
+sets for modes live in the application. A link to a contact, project or task is a composite foreign key with the owner,
+so a matter cannot point at another owner's record, and it is set to NULL when that record is erased. A draft is erased
+with its matter, and both tables leave with the owner's account, through the foreign keys. The application role may read,
+insert, update and delete both tables (a matter is trashed first and erased only from the trash). Rolling it back drops
+the two tables, which loses only the matters and drafts written after the migration.
+
+## Migration 126: Slack and Microsoft references
+
+`126_external_reference_slack_microsoft.py` widens the
+`external_references_provider_check` constraint so an external reference may name the providers `slack` and `microsoft`
+beside the Google ones and `other`. No table, column, row or grant changes; the hosts a link may use and the kinds that
+fit each provider stay in the application. Rolling it back restores the narrower constraint, and it fails while a
+reference with one of the new providers exists, so those are removed or changed first.
+
 ## Changing the schema: the checked-in fingerprint
 
 `backend/tests/fixtures/baseline-catalogue.json` is the schema fingerprint: after `yoyo apply` on an empty database,

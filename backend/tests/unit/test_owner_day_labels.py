@@ -1,6 +1,6 @@
 """How a day reads for a model: weekday, owner's zone name, and the shared dates row of a write."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sidekick.mcp.text import stored_dates
@@ -65,13 +65,35 @@ def test_the_day_after_the_spring_clock_change_keeps_its_weekday() -> None:
 
 
 def test_owner_day_fields_carry_day_weekday_and_the_iana_name() -> None:
-    fields = owner_day_fields(datetime(2026, 10, 28, 23, 30, tzinfo=UTC), STOCKHOLM)
+    now = datetime(2026, 10, 28, 23, 30, tzinfo=UTC)
+    fields = owner_day_fields(now, STOCKHOLM, "en")
     assert fields == {
         "day": date(2026, 10, 29),
         "weekday": "Thursday",
         "timezone": "Europe/Stockholm",
     }
-    assert day_line(fields) == "Day Thursday 2026-10-29, time zone Europe/Stockholm."
+    assert day_line(fields, "en") == "Day Thursday 2026-10-29, time zone Europe/Stockholm."
+
+
+def test_the_day_fields_and_row_follow_the_app_language_and_default_to_swedish() -> None:
+    now = datetime(2026, 10, 28, 23, 30, tzinfo=UTC)
+    fields = owner_day_fields(now, STOCKHOLM)
+    assert fields["weekday"] == "torsdag"
+    assert day_line(fields) == "Dag torsdag 2026-10-29, tidszon Europe/Stockholm."
+    assert [weekday_name(date(2026, 11, 30) + timedelta(days=n), "sv") for n in range(7)] == [
+        "måndag",
+        "tisdag",
+        "onsdag",
+        "torsdag",
+        "fredag",
+        "lördag",
+        "söndag",
+    ]
+
+
+def test_the_text_of_a_write_stays_english_whatever_the_app_language() -> None:
+    assert weekday_name(date(2026, 12, 3)) == "Thursday"
+    assert day_label(date(2026, 12, 3)) == "Thursday 2026-12-03"
 
 
 def test_stored_dates_is_one_row_with_labels_and_leaves_unset_dates_out() -> None:

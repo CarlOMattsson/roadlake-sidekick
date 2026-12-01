@@ -29,8 +29,14 @@ export type ServerRoomsNative = Pick<
 
 const ALL_ROOMS = "all";
 
-/** The rooms the companion API does not serve: Control (the phone's settings stand in its place). */
-const PHONE_WITHOUT: readonly (typeof ROOM_IDS)[number][] = ["control"];
+/**
+ * The rooms the companion API does not serve: Control (the phone's settings stand in its place) and Communications
+ * (not on Android before its phase 4, issue #61).
+ */
+const PHONE_WITHOUT: readonly (typeof ROOM_IDS)[number][] = [
+  "control",
+  "communications",
+];
 
 /** The rooms the phone draws: the server's list, or every room when it did not say, without those it cannot serve. */
 function phoneRooms(rooms: readonly string[] | undefined): string[] {

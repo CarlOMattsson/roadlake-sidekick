@@ -93,11 +93,12 @@ SUPERSEDED_TOOL_DESCRIPTIONS: dict[str, str] = {
 # never rewritten. Only the tool/field pairs listed here are exempt, and they are removed from the
 # runtime output schema before it is compared with the reviewed one.
 ADDITIVE_OUTPUT_FIELDS: dict[str, tuple[str, ...]] = {
-    # The diary day's "Gjort" section.
+    # The diary day's "Gjort" section and its "Kommunikation" section (`communications`).
     # `day_attachments`: the photos that hang on the day itself (2026-11-22).
     "get_journal_day": (
         "entry_fingerprint",
         "done",
+        "communications",
         "owner_timezone",
         "today",
         "day_attachments",

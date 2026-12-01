@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { formatDayHeading } from "./dates";
 import { DaySummary, hasDaySummary } from "./day-summary";
-import { DoneSection } from "./done-section";
+import { DayDone } from "./day-done";
 import { EntryRow } from "./entry-row";
 import type { TagOption } from "../mcp-apps/ui/tag-vocabulary";
 import { ChevronRightIcon } from "../mcp-apps/ui/icons";
@@ -55,6 +55,7 @@ export function WeekDay({
   queuedIds,
   tagVocabulary,
   onOpen,
+  onOpenMatter,
 }: {
   day: JournalDay;
   today: string;
@@ -62,8 +63,9 @@ export function WeekDay({
   queuedIds: ReadonlySet<string>;
   tagVocabulary?: readonly TagOption[];
   onOpen: (id: string) => void;
+  /** Present where the shell can open the Communications room: a matter in «Kommunikation» opens it. Absent: plain text. */
+  onOpenMatter?: (id: string) => void;
 }) {
-  const [doneOpen, setDoneOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? day.entries : day.entries.slice(0, weekEntryLimit);
   const written = day.entries.length > 0 || hasDaySummary(day.summary);
@@ -105,15 +107,7 @@ export function WeekDay({
           </button>
         </p>
       )}
-      {day.done && (
-        <DoneSection
-          done={day.done}
-          labels={t}
-          level="h4"
-          open={doneOpen}
-          onToggle={() => setDoneOpen((open) => !open)}
-        />
-      )}
+      <DayDone day={day} labels={t} level="h4" onOpenMatter={onOpenMatter} />
     </section>
   );
 }

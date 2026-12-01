@@ -249,7 +249,47 @@ async def test_get_start_states_the_weekday_and_zone_in_both_blocks() -> None:
     structured = _data(start)
     assert (structured["day"], structured["weekday"], structured["timezone"]) == (
         "2026-12-02",
-        "Wednesday",
+        "onsdag",
         "Europe/Stockholm",
     )
-    assert _lines(start)[-1] == "Day Wednesday 2026-12-02, time zone Europe/Stockholm."
+    # The app language is Swedish by default; the weekday and the day row follow it, the text of
+    # the write results above stays English.
+    assert _lines(start)[-1] == "Dag onsdag 2026-12-02, tidszon Europe/Stockholm."
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_complete_task_on_a_recurring_task_echoes_the_next_due_day() -> None:
+    container, actor = _world()
+    async with _client(container, actor) as client:
+        created = await client.call_tool(
+            "create_task",
+            {
+                "title": "Veckostäd",
+                "due_at": "2026-12-03",
+                "idempotency_key": "echo-recurring-create",
+            },
+        )
+        task = _data(created)["task"]
+        repeating = await client.call_tool(
+            "update_task",
+            {
+                "task_id": task["id"],
+                "version": task["version"],
+                "idempotency_key": "echo-recurring-repeat",
+                "changes": {"recurrence": {"frequency": "weekly"}},
+            },
+        )
+        task = _data(repeating)["task"]
+        completed = await client.call_tool(
+            "complete_task",
+            {
+                "task_id": task["id"],
+                "version": task["version"],
+                "idempotency_key": "echo-recurring-complete",
+            },
+        )
+
+    # The echo names the due date the completion stored: a week after completion, at the old 23:59.
+    assert _data(completed)["task"]["due_at"].startswith("2026-12-09")
+    assert _lines(completed)[2] == "Stored: due Wednesday 2026-12-09 23:59 Europe/Stockholm."

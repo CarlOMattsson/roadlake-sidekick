@@ -32,12 +32,15 @@ class RecordKind(StrEnum):
     JOURNAL_ENTRY = "journal_entry"
     SHOPPING_ITEM = "shopping_item"
     JOURNAL_ATTACHMENT = "journal_attachment"
+    COMMUNICATION_ITEM = "communication_item"
 
 
-#: Kinds the change feed never names: a Journal source is immutable and cannot be trashed, and a
-#: photo's change would show its alt text and has no feed entry of its own.
+#: Kinds the change feed never names: a Journal source is immutable and cannot be trashed, a
+#: photo's change would show its alt text and has no feed entry of its own, and a communication
+#: matter's title is the owner's private working text, which the feed does not carry. The matter
+#: and its draft follow one kind: the draft has no trash state of its own.
 UNFEEDED_KINDS: frozenset[RecordKind] = frozenset(
-    {RecordKind.JOURNAL_SOURCE, RecordKind.JOURNAL_ATTACHMENT}
+    {RecordKind.JOURNAL_SOURCE, RecordKind.JOURNAL_ATTACHMENT, RecordKind.COMMUNICATION_ITEM}
 )
 
 

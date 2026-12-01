@@ -7,6 +7,7 @@ the fixed protocol list and the tool a registered one, so a client cannot write 
 a log field by choosing a method or tool name.
 """
 
+import itertools
 import json
 import logging
 import re
@@ -52,6 +53,11 @@ _INVALID_PROTOCOL_VERSION = "invalid"
 _MAX_BODY_BYTES = 8192
 _TOOL_ERROR_CLASS = "ToolError"
 _SCHEMA_ERROR_CODE = "json_schema"
+# A tool the open app calls every few seconds. A success of one is logged once in
+# `_QUIET_SUCCESS_EVERY` calls; every failure is logged.
+_QUIET_TOOLS = frozenset({"poll_communications"})
+_QUIET_SUCCESS_EVERY = 20
+_quiet_successes = itertools.count()
 
 
 def _log(
@@ -159,7 +165,7 @@ class McpRequestLogging(Middleware):
                 error_code=_error_code(result.structured_content),
                 duration_ms=duration_ms,
             )
-        else:
+        elif tool not in _QUIET_TOOLS or next(_quiet_successes) % _QUIET_SUCCESS_EVERY == 0:
             _log(method, outcome="success", tool=tool, duration_ms=duration_ms)
         return result
 

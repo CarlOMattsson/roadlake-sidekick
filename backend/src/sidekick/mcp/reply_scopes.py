@@ -95,6 +95,10 @@ WRITE_REPLY_READ_SCOPES: Final[Mapping[str, str]] = {
         ("save_ready_conversation", "start_ready_conversation", "skip_ready_conversation"),
         "start:read",
     ),
+    # Communications: the reply carries the matter, so the write tools need the room's read scope.
+    **dict.fromkeys(
+        ("save_communication_items", "save_communication_draft"), "communications:read"
+    ),
     **dict.fromkeys(
         (
             "create_contact",

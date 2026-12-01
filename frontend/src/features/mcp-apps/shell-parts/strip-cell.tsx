@@ -4,6 +4,7 @@ import type { StripFace } from "@/features/mcp-apps/nav-icons";
 import type { StripRoomId } from "@/features/mcp-apps/router";
 import {
   BasketIcon,
+  BubblesIcon,
   CheckRingIcon,
   HouseIcon,
   NotebookIcon,
@@ -19,6 +20,7 @@ const ROOM_GLYPHS: Record<StripRoomId, (props: RoomIconProps) => ReactNode> = {
   journal: NotebookIcon,
   shopping: BasketIcon,
   contacts: PeopleIcon,
+  communications: BubblesIcon,
 };
 
 /**

@@ -22,6 +22,7 @@ from sidekick.mcp.board import register_board_tools
 from sidekick.mcp.brief import register_brief_tools
 from sidekick.mcp.change_source import OwnerDecisionsFromTheApp, ToolChangeSource
 from sidekick.mcp.changes import register_change_tools
+from sidekick.mcp.communication_tools import register_communication_tools
 from sidekick.mcp.connections import register_connection_tools
 from sidekick.mcp.contacts import register_contacts_tools
 from sidekick.mcp.control import register_control_tools
@@ -127,6 +128,7 @@ def _register_tools(
     register_brief_tools(mcp, ctx)
     register_start_tools(mcp, ctx)
     register_ready_tools(mcp, ctx)
+    register_communication_tools(mcp, ctx)
     register_change_tools(mcp, ctx)
     register_reschedule_tools(mcp, ctx)
     register_review_tools(mcp, ctx)
@@ -159,6 +161,8 @@ def _register_app_resources(
         owner_timezone=container.settings.owner_timezone,
         show_ai_usage=container.settings.mcp_app_show_ai_usage,
         nav_icons=container.settings.mcp_app_nav_icons,
+        neutral_copy=container.settings.neutral_copy,
+        app_tools=container.settings.mcp_app_tools,
     )
 
 

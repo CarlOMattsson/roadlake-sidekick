@@ -356,8 +356,12 @@ export function ControlApp({
       <div className="control-card sk-card" ref={card}>
         {/* Fullscreen: the shell's Back row names the room where it leads, and the view's title `control` stands under
             it as a detail view's, then the tabs; "Anslutningar ›" sits at the end of that name's line. Connections is
-            one step below the tabs: a Back row to them, named by the card, and its title. */}
-        {view === "connections" ? (
+            one step below the tabs: in the card a Back row to them, named by the card, and its title; fullscreen only
+            its title, since the shell's Back row is already there (two Back rows stacked read as one too many). */}
+        {view === "connections" && heading ? (
+          // Fullscreen: the shell's Back row above is the one way back, so the view only adds its title.
+          <h2 className="control-title">{labels.connectionsTitle}</h2>
+        ) : view === "connections" ? (
           <BackHeader
             label={labels.title}
             onBack={leaveConnections}

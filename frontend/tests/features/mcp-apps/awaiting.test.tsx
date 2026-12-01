@@ -223,6 +223,20 @@ describe("AwaitingResult with the room the tool belongs to", () => {
     );
   });
 
+  it("draws Connections as it will be loaded: one Back row, its own title and no tabs", () => {
+    const { container } = render(
+      <AwaitingResult locale="sv" room="control" view="connections" />,
+    );
+
+    const head = container.querySelector(".sidekick-wait-head");
+    expect(head?.querySelectorAll(".sk-back-header__back")).toHaveLength(1);
+    expect(head?.querySelector("h2.control-title")).toHaveTextContent(
+      "Anslutningar",
+    );
+    expect(head?.querySelector(".sk-segmented")).toBeNull();
+    expect(head?.querySelector(".sk-segmented__option")).toBeNull();
+  });
+
   it("draws no strip and no header in an inline card, only the line and the rows", () => {
     const { container } = render(
       <AwaitingResult locale="sv" room="work" view="agenda" full={false} />,

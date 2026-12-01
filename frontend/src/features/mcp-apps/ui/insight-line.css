@@ -31,7 +31,13 @@
    sentence's start edge (12 of padding that hang into the margin, as the Task's "Visa mer": inside the 12 a narrow
    frame keeps at its side). It comes 8 up into the sentence's last line box, so its words stand about one line gap
    under the sentence and read as part of it; the target stays 48. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   .sk-insight
   button.sk-insight__more,
 .sk-insight .sk-insight__more {

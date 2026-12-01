@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { createPoller, type Poller } from "./poller";
+import {
+  applyPoll,
+  pollHadNews,
+  queueOf,
+  withPage,
+  withRows,
+  type PollOutcome,
+  type Queue,
+} from "./queue-state";
+import {
+  DEFAULT_FILTER,
+  type CommunicationsTransport,
+  type ItemRow,
+  type QueueFilter,
+  type QueueRead,
+} from "./transport";
+
+/** Poll failures in a row after which the room says, quietly, that it is not updating. */
+export const PAUSED_AFTER = 3;
+
+export type LiveQueue = {
+  phase: "reading" | "ready" | "failed";
+  queue: Queue | undefined;
+  cause?: unknown;
+  /** A read of another filter or a further page is on its way; the rows held stay on screen. */
+  busy: boolean;
+  /** The poll has failed PAUSED_AFTER times in a row. */
+  paused: boolean;
+  setFilter: (filter: QueueFilter) => void;
+  loadMore: () => void;
+  /** Reads the queue again in place (Try again, a resync). */
+  reload: () => void;
+  /** Rows a write answered with. */
+  applyRows: (rows: readonly ItemRow[]) => void;
+  /** The owner wrote something: poll at once, so Claude's answer to it shows soon. */
+  kick: () => void;
+  /** The owner typed or chose: keep the fast pace. */
+  touch: () => void;
+};
+
+/** Whether a document is shown (not a background tab). */
+function documentShown(): boolean {
+  return (
+    typeof document === "undefined" || document.visibilityState !== "hidden"
+  );
+}
+
+/**
+ * The queue of the room and its live refresh. `initial` is get_communications' answer that opened the room, if any;
+ * without it the queue is read here. `onPoll` hears every applied poll, so the open matter can read itself again.
+ * Polling runs while `active` and the document is shown, and only where the host offers the poll tool.
+ */
+export function useLiveQueue({
+  api,
+  initial,
+  active,
+  onPoll,
+}: {
+  api: CommunicationsTransport;
+  initial: QueueRead | undefined;
+  active: boolean;
+  onPoll?: (outcome: Extract<PollOutcome, { resync: false }>) => void;
+}): LiveQueue {
+  const [state, setState] = useState<{
+    phase: LiveQueue["phase"];
+    queue?: Queue;
+    cause?: unknown;
+  }>(() =>
+    initial
+      ? { phase: "ready", queue: queueOf(initial, DEFAULT_FILTER) }
+      : { phase: "reading" },
+  );
+  const [busy, setBusy] = useState(false);
+  const [failures, setFailures] = useState(0);
+  // The queue as it is now, set at once with every change: a poll and a write that answer between two renders each
+  // build on the other's result, never on a queue a render has not drawn yet.
+  const queueRef = useRef(state.queue);
+  const show = useCallback((queue: Queue) => {
+    queueRef.current = queue;
+    setState({ phase: "ready", queue });
+  }, []);
+  const filterRef = useRef<QueueFilter>(state.queue?.filter ?? DEFAULT_FILTER);
+  // Bumped by every read of a whole queue: a poll or page that started before it answers for a queue no longer shown.
+  const generation = useRef(0);
+  const onPollRef = useRef(onPoll);
+  useEffect(() => {
+    onPollRef.current = onPoll;
+  });
+  const apiRef = useRef(api);
+  useEffect(() => {
+    apiRef.current = api;
+  });
+
+  /** Reads a whole queue; every state change happens in the answer, so an effect may call it. */
+  const fetchQueue = useCallback(
+    (filter: QueueFilter) => {
+      const asked = ++generation.current;
+      filterRef.current = filter;
+      apiRef.current.list(filter).then(
+        (answer) => {
+          if (asked !== generation.current) return;
+          setBusy(false);
+          show(queueOf(answer, filter));
+        },
+        (cause: unknown) => {
+          if (asked !== generation.current) return;
+          setBusy(false);
+          // Rows already shown stay; only a first read that failed shows the notice.
+          setState((prev) => (prev.queue ? prev : { phase: "failed", cause }));
+        },
+      );
+    },
+    [show],
+  );
+  const read = useCallback(
+    (filter: QueueFilter) => {
+      setBusy(true);
+      fetchQueue(filter);
+    },
+    [fetchQueue],
+  );
+
+  // The first read, when no result opened the room.
+  const [startRead] = useState(() => initial === undefined);
+  useEffect(() => {
+    if (startRead) fetchQueue(DEFAULT_FILTER);
+  }, [startRead, fetchQueue]);
+
+  const poller = useRef<Poller | null>(null);
+  const tick = useCallback(async (): Promise<"news" | "calm"> => {
+    const poll = apiRef.current.poll;
+    const held = queueRef.current;
+    if (!poll || !held) return "calm";
+    const asked = generation.current;
+    let answer;
+    try {
+      answer = await poll(held.pollCursor);
+    } catch (error) {
+      setFailures((n) => n + 1);
+      throw error;
+    }
+    setFailures(0);
+    if (asked !== generation.current) return "calm";
+    // Applied to the queue as it is now: a write may have changed it while the poll was out.
+    const current = queueRef.current ?? held;
+    const outcome = applyPoll(current, answer);
+    if (outcome.resync) {
+      read(filterRef.current);
+      return "news";
+    }
+    show(outcome.queue);
+    onPollRef.current?.(outcome);
+    return pollHadNews(answer) ? "news" : "calm";
+  }, [read, show]);
+
+  const [shown, setShown] = useState(documentShown);
+  useEffect(() => {
+    const onVisibility = () => setShown(documentShown());
+    const onFocus = () => poller.current?.kick();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+
+  const ready = state.phase === "ready";
+  const live = active && shown && ready && api.poll !== undefined;
+  // The poller lives while the room is live; a new one starts at the base pace.
+  useEffect(() => {
+    if (!live) return undefined;
+    const running = createPoller({ tick });
+    poller.current = running;
+    running.start();
+    return () => {
+      running.stop();
+      poller.current = null;
+    };
+  }, [live, tick]);
+
+  const setFilter = useCallback(
+    (filter: QueueFilter) => {
+      poller.current?.touch();
+      read(filter);
+    },
+    [read],
+  );
+  const loadMore = useCallback(() => {
+    const held = queueRef.current;
+    if (!held?.nextCursor) return;
+    const asked = generation.current;
+    setBusy(true);
+    apiRef.current.list(held.filter, held.nextCursor).then(
+      (answer) => {
+        setBusy(false);
+        const current = queueRef.current;
+        if (asked !== generation.current || !current) return;
+        show(withPage(current, answer));
+      },
+      () => setBusy(false),
+    );
+  }, [show]);
+  const reload = useCallback(() => {
+    setFailures(0);
+    read(filterRef.current);
+  }, [read]);
+  const applyRows = useCallback(
+    (rows: readonly ItemRow[]) => {
+      const current = queueRef.current;
+      if (current) show(withRows(current, rows));
+    },
+    [show],
+  );
+  const kick = useCallback(() => poller.current?.kick(), []);
+  const touch = useCallback(() => poller.current?.touch(), []);
+
+  return {
+    phase: state.phase,
+    queue: state.queue,
+    cause: state.cause,
+    busy,
+    paused: failures >= PAUSED_AFTER,
+    setFilter,
+    loadMore,
+    reload,
+    applyRows,
+    kick,
+    touch,
+  };
+}

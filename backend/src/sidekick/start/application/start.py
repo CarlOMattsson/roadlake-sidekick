@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, time, timedelta, tzinfo
+from datetime import date, datetime, time, timedelta, tzinfo
 from typing import Literal, Protocol, TypedDict
 from uuid import UUID
 
@@ -40,7 +40,9 @@ TODAY_ROW_LIMIT = 3
 WAITING_ROW_LIMIT = 2
 READY_ROW_LIMIT = 2
 
-PartName = Literal["insight", "ready", "suggestions", "today", "waiting", "since_last", "more"]
+PartName = Literal[
+    "insight", "ready", "suggestions", "today", "waiting", "since_last", "more", "communications"
+]
 """The parts that can fail. `insight` is pure and is named for completeness."""
 
 
@@ -114,6 +116,15 @@ class StartMore(ClosedRecord):
     automations_failed_today: int | None = None
 
 
+class StartCommunications(ClosedRecord):
+    """Counts only: no title, name or text."""
+
+    waiting_on_me: int
+    """Open matters the owner has to act on."""
+    follow_up_due: int
+    """Open matters whose follow-up day is today or earlier."""
+
+
 class PartUnavailable(ClosedRecord):
     part: PartName
     error: Literal["unavailable"] = "unavailable"
@@ -129,6 +140,7 @@ class StartParts(TypedDict, total=False):
     waiting: StartWaiting
     since_last: StartSinceLast
     more: StartMore
+    communications: StartCommunications
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,12 +201,27 @@ class ContactsSource(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class CommunicationFacts:
+    waiting_on_me: int
+    follow_up_due: int
+
+
+class CommunicationsSource(Protocol):
+    def communication_facts(
+        self, actor: Actor, *, now: datetime, today: date
+    ) -> CommunicationFacts:
+        """The two counts of the Communications room, as of `now` and the owner's `today`."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
 class StartSources:
     agenda: AgendaSource
     waiting: WaitingSource
     automations: AutomationSource
     contacts: ContactsSource
     ready: ReadySource
+    communications: CommunicationsSource
 
 
 class _Composer:
@@ -332,6 +359,18 @@ class _Composer:
         if count is not None:
             self.contacts_total = count or None
 
+    def communications(self) -> None:
+        facts = self._attempt(
+            "communications",
+            lambda: self.sources.communications.communication_facts(
+                self.actor, now=self.now, today=self.now.astimezone(self.zone).date()
+            ),
+        )
+        if facts is not None and (facts.waiting_on_me or facts.follow_up_due):
+            self.parts["communications"] = StartCommunications(
+                waiting_on_me=facts.waiting_on_me, follow_up_due=facts.follow_up_due
+            )
+
     def finish(self, locale: AppLocale) -> StartView:
         counts = {
             name: value
@@ -377,6 +416,8 @@ def compose_start(
         composer.automation_activity()
     if "contacts:read" in scopes:
         composer.contacts()
+    if "communications:read" in scopes:
+        composer.communications()
     return composer.finish(locale)
 
 

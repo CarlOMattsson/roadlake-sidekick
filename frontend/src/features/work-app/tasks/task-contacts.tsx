@@ -16,7 +16,6 @@ import {
   ContactSearchSheet,
   useContactSearch,
 } from "./contact-search";
-import "./task-contacts.css";
 
 /** The busy marker of the `createContact` row; a Contact id is never this. */
 const CREATE_ROW = "create";
@@ -223,7 +222,7 @@ export function LinkContact({
         createOffered && (
           <button
             type="button"
-            className="sk-action-row work-contact-sheet-create"
+            className="sk-action-row"
             disabled={busy}
             aria-busy={busyId === CREATE_ROW || undefined}
             onClick={() => createAndLink(q)}

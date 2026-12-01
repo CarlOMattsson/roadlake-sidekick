@@ -1,7 +1,7 @@
 import { hierarchyDetailLabelsFor } from "../hierarchy/hierarchy-detail-labels";
 import { priorityLabel, type WorkLabels } from "../shared/labels";
 import type { WorkTask, WorkTaskChanges } from "../transport/transport";
-import { ChipChoices, PropLabel } from "./chip-choices";
+import { ChipChoices, PropLabel } from "../../mcp-apps/ui/chip-choices";
 import { PRIORITY_CHOICES, isPriorityChoice } from "./task-edit";
 import { taskPlaceLabelsFor } from "./task-place-labels";
 
@@ -37,7 +37,7 @@ export function TaskPriority({
   );
   if (!writable)
     return value === "high" ? (
-      <span className="sk-chip work-prop-chip work-prop-static">
+      <span className="sk-chip sk-prop-chip work-prop-static">
         <PropLabel text={label} />
         <span>{text}</span>
       </span>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronDownIcon } from "../../mcp-apps/ui/icons";
-import { KeyScope, onEscapeKey } from "../../mcp-apps/ui/key-scope";
+import { ChevronDownIcon } from "./icons";
+import { KeyScope, onEscapeKey } from "./key-scope";
+import "./chip-choices.css";
 
 export type ChipChoice = { value: string; label: string };
 
@@ -20,6 +21,7 @@ export function ChipChoices({
   value,
   busy,
   onChoose,
+  chipClassName = "sk-chip sk-prop-chip",
 }: {
   /** The chip's accessible name: the `changePriority` or `changeStatus` label, then the value. */
   name: string;
@@ -34,6 +36,8 @@ export function ChipChoices({
   value: string;
   busy: boolean;
   onChoose: (value: string) => void;
+  /** The opening control's class: the property chip by default; a decision card's "Senare ⌄" is a compact button. */
+  chipClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -59,7 +63,7 @@ export function ChipChoices({
       <button
         ref={chip}
         type="button"
-        className="sk-chip work-prop-chip"
+        className={chipClassName}
         aria-label={name}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
@@ -79,7 +83,7 @@ export function ChipChoices({
           id={panelId}
           role="group"
           aria-label={groupLabel}
-          className="work-chip-choices"
+          className="sk-chip-choices"
           onEscape={close}
         >
           {options.map((option) => (
@@ -108,7 +112,7 @@ export function ChipChoices({
 export function PropLabel({ text }: { text: string }) {
   return (
     <>
-      <span className="work-prop-label" aria-hidden="true">
+      <span className="sk-prop-label" aria-hidden="true">
         {text}
       </span>
       {/* A space between name and value, so the visible text reads "Status Pågår" and the row's accessible name

@@ -1,0 +1,456 @@
+import { describe, expect, it } from "vitest";
+import {
+  draftForm,
+  draftReducer,
+  editorFrom,
+  EMPTY_EDITOR,
+  openDraft,
+  saveLine,
+  saveWrite,
+  shouldAutosave,
+  type DraftEditor,
+  type ServerDraft,
+} from "@/features/communications-app/draft-state";
+import type {
+  Draft,
+  DraftSummary,
+  DraftText,
+} from "@/features/communications-app/transport";
+
+// Fixtures: UUID-like ids and fixed ISO times. No personal data.
+function uuid(n: number): string {
+  return `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+}
+
+const ITEM_ID = uuid(1);
+const DRAFT_ID = uuid(101);
+const AT = "2026-12-01T10:00:00.000Z";
+const LABEL = "Anna, e-mail";
+const TEXT = "Thanks, I will reply on Monday.";
+
+/** The server copy the editor starts from: version 1. */
+function server(overrides: Partial<ServerDraft> = {}): ServerDraft {
+  return {
+    id: DRAFT_ID,
+    version: 1,
+    digest: "digest-1",
+    state: "editing",
+    lastEditedBy: "assistant",
+    updatedAt: AT,
+    body: TEXT,
+    label: LABEL,
+    ...overrides,
+  };
+}
+
+/** A draft summary of DRAFT_ID. The default is version 2, a newer copy than `server()`. */
+function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
+  return {
+    id: DRAFT_ID,
+    item_id: ITEM_ID,
+    body_length: 31,
+    closed_at: null,
+    created_at: AT,
+    destination: { label: LABEL },
+    digest: "digest-2",
+    last_edited_by: "owner",
+    state: "editing",
+    updated_at: AT,
+    version: 2,
+    ...overrides,
+  };
+}
+
+/** A newer copy of the draft (version 2) with the given text. */
+function later(body: string): ServerDraft {
+  return server({ version: 2, digest: "digest-2", body });
+}
+
+/** A draft as get_communication_item lists it: a summary with its body. */
+function draftRecord(
+  overrides: Partial<DraftSummary> & { body?: string } = {},
+): Draft {
+  const { body = "Draft body", ...rest } = overrides;
+  return { ...summary(rest), body };
+}
+
+const clean = (draft: ServerDraft = server()): DraftEditor => editorFrom(draft);
+
+const typed = (state: DraftEditor, body?: string, label?: string) =>
+  draftReducer(state, { type: "typed", body, label });
+
+const loaded = (state: DraftEditor, draft: ServerDraft | null) =>
+  draftReducer(state, { type: "loaded", draft });
+
+const seen = (state: DraftEditor, draft: DraftSummary | null) =>
+  draftReducer(state, { type: "summary", summary: draft });
+
+const saved = (
+  state: DraftEditor,
+  draft: DraftSummary,
+  sent: DraftText | undefined,
+) => draftReducer(state, { type: "saved", summary: draft, sent });
+
+/** Runs an action that carries no payload. */
+function step(
+  state: DraftEditor,
+  type: "saveStarted" | "saveFailed" | "saveStale" | "keepMine" | "takeTheirs",
+): DraftEditor {
+  return draftReducer(state, { type });
+}
+
+/** An editor with the owner's text on a conflict with Claude's newer copy. */
+function conflicted(): DraftEditor {
+  return loaded(typed(clean(), "My words"), later("Claude's words"));
+}
+
+describe("draftReducer: typing", () => {
+  it("makes the editor dirty when the owner types, and keeps the server copy", () => {
+    const start = clean();
+    const next = typed(start, "Changed");
+    expect(next.dirty).toBe(true);
+    expect(next.body).toBe("Changed");
+    expect(next.label).toBe(LABEL);
+    expect(next.server).toBe(start.server);
+  });
+
+  it("is clean again when typing back to the server text", () => {
+    expect(typed(typed(clean(), "Changed"), TEXT).dirty).toBe(false);
+  });
+});
+
+describe("draftReducer: loaded", () => {
+  it("replaces a clean editor's text with the newer server copy", () => {
+    const next = loaded(clean(), later("Newer text"));
+    expect(next.body).toBe("Newer text");
+    expect(next.server?.version).toBe(2);
+    expect(next.dirty).toBe(false);
+    expect(next.conflict).toBeNull();
+  });
+
+  it("keeps a dirty editor's text and reports a conflict when the server text differs", () => {
+    const start = typed(clean(), "My words");
+    const claudes = later("Claude's words");
+    const next = loaded(start, claudes);
+    expect(next.conflict).toEqual(claudes);
+    expect(next.body).toBe("My words");
+    expect(next.label).toBe(LABEL);
+    expect(next.dirty).toBe(true);
+    expect(next.server).toEqual(start.server);
+  });
+
+  it("clears dirty when the owner's text already matches the newer server copy", () => {
+    const next = loaded(typed(clean(), "Same words"), later("Same words"));
+    expect(next.dirty).toBe(false);
+    expect(next.server?.version).toBe(2);
+    expect(next.conflict).toBeNull();
+  });
+
+  it("only clears stale when a dirty editor already holds the server copy", () => {
+    const stale = { ...typed(clean(), "Mine"), stale: true };
+    const next = loaded(stale, server());
+    expect(next.stale).toBe(false);
+    expect(next.conflict).toBeNull();
+    expect(next.dirty).toBe(true);
+    expect(next.body).toBe("Mine");
+  });
+
+  it("keeps the text when the draft was closed while the owner typed", () => {
+    const next = loaded(typed(clean(), "Still mine"), null);
+    expect(next.server).toBeNull();
+    expect(next.body).toBe("Still mine");
+    expect(next.dirty).toBe(true);
+    expect(next.conflict).toBeNull();
+  });
+
+  it("only marks the editor stale while a save is out", () => {
+    const saving = step(typed(clean(), "Saving this"), "saveStarted");
+    const next = loaded(saving, later("Other"));
+    expect(next.stale).toBe(true);
+    expect(next.saving).toBe(true);
+    expect(next.body).toBe("Saving this");
+    expect(next.conflict).toBeNull();
+  });
+});
+
+describe("draftReducer: saving", () => {
+  it("takes the server version of a save and stays clean when nothing was typed meanwhile", () => {
+    const saving = step(typed(clean(), "Sent text"), "saveStarted");
+    const next = saved(saving, summary({ version: 2 }), {
+      body: "Sent text",
+      label: LABEL,
+    });
+    expect(next.server?.version).toBe(2);
+    expect(next.server?.body).toBe("Sent text");
+    expect(next.saving).toBe(false);
+    expect(next.dirty).toBe(false);
+  });
+
+  it("stays dirty when the owner typed during the save", () => {
+    const saving = step(typed(clean(), "Sent text"), "saveStarted");
+    const during = typed(saving, "Sent text, and more");
+    const next = saved(during, summary({ version: 2 }), {
+      body: "Sent text",
+      label: LABEL,
+    });
+    expect(next.server?.body).toBe("Sent text");
+    expect(next.body).toBe("Sent text, and more");
+    expect(next.dirty).toBe(true);
+    expect(next.saving).toBe(false);
+  });
+
+  it("empties the editor when the saved draft is cancelled or closed", () => {
+    const saving = step(clean(), "saveStarted");
+    for (const gone of [
+      summary({ state: "cancelled", version: 3 }),
+      summary({ closed_at: AT, version: 3 }),
+    ]) {
+      const next = saved(saving, gone, undefined);
+      expect(next.body).toBe("");
+      expect(next.label).toBe("");
+      expect(next.server).toBeNull();
+      expect(next.dirty).toBe(false);
+      expect(next.saving).toBe(false);
+    }
+  });
+
+  it("stops saving and marks stale when the save names an old version", () => {
+    const saving = step(typed(clean(), "Mine"), "saveStarted");
+    const next = step(saving, "saveStale");
+    expect(next.saving).toBe(false);
+    expect(next.stale).toBe(true);
+    expect(next.body).toBe("Mine");
+  });
+});
+
+describe("draftReducer: a stale save that names the current version", () => {
+  const refused = () =>
+    draftReducer(step(typed(clean(), "Mine"), "saveStarted"), {
+      type: "saveStale",
+      currentVersion: 3,
+    });
+
+  it("remembers the version and reads again instead of showing an older copy as Claude's", () => {
+    const next = refused();
+    expect(next.stale).toBe(true);
+    expect(next.atLeast).toBe(3);
+    // A read of version 2 is older than the server said: no conflict is made of it.
+    const old = loaded(next, later("Older"));
+    expect(old.conflict).toBeNull();
+    expect(old.stale).toBe(true);
+    expect(old.atLeast).toBeUndefined();
+    expect(old.body).toBe("Mine");
+  });
+
+  it("makes the conflict of a read that has reached that version", () => {
+    const current = server({
+      version: 3,
+      digest: "digest-3",
+      body: "Claude's",
+    });
+    const next = loaded(refused(), current);
+    expect(next.conflict).toEqual(current);
+    expect(next.atLeast).toBeUndefined();
+    expect(next.body).toBe("Mine");
+  });
+
+  it("works as before when the refusal names no version", () => {
+    const next = step(step(typed(clean(), "Mine"), "saveStarted"), "saveStale");
+    expect(next.atLeast).toBeUndefined();
+    expect(loaded(next, later("Claude's")).conflict?.body).toBe("Claude's");
+  });
+});
+
+describe("draftReducer: summary", () => {
+  it("ignores a summary with the same version and digest as the server copy", () => {
+    const start = clean();
+    expect(seen(start, summary({ version: 1, digest: "digest-1" }))).toBe(
+      start,
+    );
+  });
+
+  it("sets stale on a newer summary of the held draft", () => {
+    const start = clean();
+    const next = seen(start, summary({ version: 2, digest: "digest-2" }));
+    expect(next.stale).toBe(true);
+    expect(next.server).toBe(start.server);
+  });
+
+  it("sets stale when the version is the same but the digest differs", () => {
+    const next = seen(clean(), summary({ version: 1, digest: "digest-other" }));
+    expect(next.stale).toBe(true);
+  });
+
+  it("ignores a summary older than the server copy", () => {
+    const start = clean(server({ version: 3, digest: "digest-3" }));
+    expect(seen(start, summary({ version: 2, digest: "digest-old" }))).toBe(
+      start,
+    );
+  });
+
+  it("ignores a summary while a save is out", () => {
+    const saving = step(clean(), "saveStarted");
+    const next = seen(saving, summary());
+    expect(next).toBe(saving);
+    expect(next.stale).toBe(false);
+  });
+
+  it("ignores a summary that matches the conflict the owner has not decided", () => {
+    const start = conflicted();
+    expect(seen(start, summary())).toBe(start);
+  });
+});
+
+describe("draftReducer: keepMine and takeTheirs", () => {
+  it("keepMine moves the conflict to the server copy and stays dirty", () => {
+    const start = conflicted();
+    const next = step(start, "keepMine");
+    expect(next.server).toEqual(start.conflict);
+    expect(next.conflict).toBeNull();
+    expect(next.dirty).toBe(true);
+    expect(next.body).toBe("My words");
+  });
+
+  it("the next save after keepMine names Claude's version and sends the owner's text", () => {
+    expect(saveWrite(step(conflicted(), "keepMine"), ITEM_ID)).toEqual({
+      draftId: DRAFT_ID,
+      expectedVersion: 2,
+      text: { body: "My words", label: LABEL },
+    });
+  });
+
+  it("takeTheirs replaces the text and label with Claude's copy and clears dirty", () => {
+    const start = conflicted();
+    const next = step(start, "takeTheirs");
+    expect(next.body).toBe("Claude's words");
+    expect(next.label).toBe(LABEL);
+    expect(next.server).toEqual(start.conflict);
+    expect(next.dirty).toBe(false);
+    expect(next.conflict).toBeNull();
+  });
+
+  it("changes nothing without a conflict", () => {
+    const start = clean();
+    expect(step(start, "keepMine")).toBe(start);
+    expect(step(start, "takeTheirs")).toBe(start);
+  });
+});
+
+describe("saveWrite", () => {
+  it("without a server draft names the matter and sends the text, with a state if asked", () => {
+    const start = typed(EMPTY_EDITOR, "New reply");
+    expect(saveWrite(start, ITEM_ID)).toEqual({
+      itemId: ITEM_ID,
+      text: { body: "New reply", label: "" },
+    });
+    expect(saveWrite(start, ITEM_ID, "ready_for_review")).toEqual({
+      itemId: ITEM_ID,
+      text: { body: "New reply", label: "" },
+      state: "ready_for_review",
+    });
+  });
+
+  it("with a clean server draft names the draft and its version, and no text", () => {
+    const write = saveWrite(clean(), ITEM_ID);
+    expect(write).toEqual({ draftId: DRAFT_ID, expectedVersion: 1 });
+    expect(write).not.toHaveProperty("text");
+
+    const stateOnly = saveWrite(clean(), ITEM_ID, "cancelled");
+    expect(stateOnly).toEqual({
+      draftId: DRAFT_ID,
+      expectedVersion: 1,
+      state: "cancelled",
+    });
+    expect(stateOnly).not.toHaveProperty("text");
+  });
+
+  it("with a server draft and dirty text includes the text", () => {
+    expect(saveWrite(typed(clean(), "Edited"), ITEM_ID)).toEqual({
+      draftId: DRAFT_ID,
+      expectedVersion: 1,
+      text: { body: "Edited", label: LABEL },
+    });
+  });
+});
+
+describe("shouldAutosave", () => {
+  const dirty = typed(clean(), "Edited");
+
+  it("is true for a dirty editor that is idle, without conflict or stale", () => {
+    expect(shouldAutosave(dirty)).toBe(true);
+  });
+
+  it("is false for a clean editor", () => {
+    expect(shouldAutosave(clean())).toBe(false);
+  });
+
+  it("is false while a save is out", () => {
+    expect(shouldAutosave(step(dirty, "saveStarted"))).toBe(false);
+  });
+
+  it("is false during a conflict", () => {
+    const start = loaded(dirty, later("Claude's"));
+    expect(start.conflict).not.toBeNull();
+    expect(shouldAutosave(start)).toBe(false);
+  });
+
+  it("is false when the editor is stale, from a failed save or from a summary", () => {
+    expect(shouldAutosave(step(dirty, "saveStale"))).toBe(false);
+    expect(shouldAutosave(seen(dirty, summary()))).toBe(false);
+  });
+});
+
+describe("openDraft", () => {
+  it("skips cancelled and closed drafts and takes the open one with its text", () => {
+    const picked = openDraft([
+      draftRecord({ id: uuid(201), state: "cancelled", body: "Old" }),
+      draftRecord({ id: uuid(202), closed_at: AT, body: "Closed" }),
+      draftRecord({
+        id: uuid(203),
+        version: 4,
+        digest: "digest-4",
+        body: "Open",
+      }),
+    ]);
+    expect(picked).toEqual({
+      id: uuid(203),
+      version: 4,
+      digest: "digest-4",
+      state: "editing",
+      lastEditedBy: "owner",
+      updatedAt: AT,
+      body: "Open",
+      label: LABEL,
+    });
+  });
+
+  it("returns null when every draft is cancelled or closed, or there are none", () => {
+    expect(
+      openDraft([
+        draftRecord({ state: "cancelled" }),
+        draftRecord({ closed_at: AT }),
+      ]),
+    ).toBeNull();
+    expect(openDraft([])).toBeNull();
+  });
+});
+
+describe("the draft's card form and its save line", () => {
+  it("is a draft while written and ready once Claude or the owner says so", () => {
+    expect(draftForm("editing")).toBe("draft");
+    expect(draftForm("ready_for_review")).toBe("ready");
+  });
+
+  it("says saved, unsaved, saving or failed, and nothing while a conflict waits for a choice", () => {
+    expect(saveLine(EMPTY_EDITOR)).toBeNull();
+    expect(saveLine(clean())).toBe("saved");
+    const dirty = typed(clean(), "Edited");
+    expect(saveLine(dirty)).toBe("unsaved");
+    expect(saveLine({ ...dirty, saving: true })).toBe("saving");
+    expect(saveLine({ ...dirty, failed: true })).toBe("failed");
+    // A refused write that turned into a conflict is not a failure: the line is empty, not red.
+    expect(
+      saveLine({ ...dirty, failed: true, conflict: server({ version: 2 }) }),
+    ).toBeNull();
+  });
+});

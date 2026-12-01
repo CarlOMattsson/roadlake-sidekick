@@ -255,7 +255,10 @@ def error_result(error: Exception) -> ToolResult:
     if isinstance(error, FieldValidationError):
         # The rows hold field names and fixed words, never a value, so the caller can correct them.
         message = f"{message} Fields: {'; '.join(error.rows)}"
-    structured_content = {
+    current_version = error.current_version if isinstance(error, SidekickError) else None
+    if current_version is not None:
+        message = f"{message} It is at version {current_version} now."
+    structured_content: dict[str, object] = {
         "code": code,
         "message": message,
         # The id of the request being answered, so the reply matches its log lines. Outside a
@@ -264,6 +267,9 @@ def error_result(error: Exception) -> ToolResult:
     }
     if reason is not None:
         structured_content["reason"] = reason
+    if current_version is not None:
+        # A bare number, so the caller can read once and retry at it; never any text of the record.
+        structured_content["current_version"] = current_version
     return ToolResult(
         structured_content=structured_content,
         content=[TextContent(type="text", text=message)],

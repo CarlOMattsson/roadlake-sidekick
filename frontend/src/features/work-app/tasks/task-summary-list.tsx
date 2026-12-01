@@ -16,7 +16,7 @@ import {
   type WorkTransport,
 } from "../transport/transport";
 import { useWorkWrite } from "../shared/use-work-write";
-import { TaskDue } from "./task-due";
+import { DueText } from "../../mcp-apps/ui/due-text";
 
 /**
  * Task summaries as the shared task row (the board's and the agenda's): the status ring, the title that opens the
@@ -148,7 +148,10 @@ export function TaskSummaryList({
                     <p className="work-card-meta">
                       {showDue && task.due_at && (
                         <span className="work-card-due">
-                          <TaskDue dueAt={task.due_at} labels={t} />
+                          <DueText
+                            dueAt={task.due_at}
+                            dateLocale={t.dateLocale}
+                          />
                         </span>
                       )}
                       {showStatus && <span>{statusText}</span>}

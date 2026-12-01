@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { HOME_LABELS, homeLabelsFor } from "@/features/start-app/home/labels";
 import {
   automationsMeta,
+  communicationsMeta,
+  communicationsTarget,
   failedParts,
   homeHeading,
   isQuiet,
@@ -25,6 +27,7 @@ import {
   homeIds,
   partlyStart,
   quietStart,
+  withCommunications,
 } from "../../e2e/start-home-fixtures";
 import { inboxPage } from "../../e2e/suggestions-fixtures";
 
@@ -284,5 +287,66 @@ describe("the phrase that starts a ready conversation", () => {
     const cut = phraseTitle(long);
     expect(cut.length).toBeLessThanOrEqual(PHRASE_TITLE_MAX + 1);
     expect(cut.endsWith("ord…")).toBe(true);
+  });
+});
+
+describe("the Communications row", () => {
+  it("says what waits and what is due, a count of nothing left out", () => {
+    expect(communicationsMeta(withCommunications, sv)).toBe(
+      "3 väntar på dig · 1 uppföljning idag",
+    );
+    expect(communicationsMeta(withCommunications, en)).toBe(
+      "3 waiting on you · 1 follow-up today",
+    );
+    const onlyDue = {
+      ...fullStart,
+      communications: { waiting_on_me: 0, follow_up_due: 4 },
+    };
+    expect(communicationsMeta(onlyDue, sv)).toBe("4 uppföljningar idag");
+    expect(communicationsMeta(onlyDue, en)).toBe("4 follow-ups today");
+    const onlyWaiting = {
+      ...fullStart,
+      communications: { waiting_on_me: 1, follow_up_due: 0 },
+    };
+    expect(communicationsMeta(onlyWaiting, sv)).toBe("1 väntar på dig");
+  });
+
+  it("has no line without the part or with two zero counts", () => {
+    expect(communicationsMeta(fullStart, sv)).toBeUndefined();
+    expect(
+      communicationsMeta(
+        {
+          ...fullStart,
+          communications: { waiting_on_me: 0, follow_up_due: 0 },
+        },
+        sv,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("opens the room's home, named in the owner's language", () => {
+    expect(communicationsTarget(sv)).toEqual({
+      room: "communications",
+      label: "Kommunikation",
+    });
+    expect(communicationsTarget(en).label).toBe("Communications");
+  });
+
+  it("is something that asks for the owner, so the day is not quiet", () => {
+    expect(
+      isQuiet(
+        {
+          day: "2026-11-23",
+          communications: { waiting_on_me: 1, follow_up_due: 0 },
+        },
+        none,
+      ),
+    ).toBe(false);
+    expect(
+      failedParts({
+        day: "2026-11-23",
+        unavailable: [{ part: "communications", error: "unavailable" }],
+      }),
+    ).toEqual(["communications"]);
   });
 });

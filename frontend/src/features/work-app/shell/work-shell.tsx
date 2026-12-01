@@ -4,7 +4,7 @@ import { AppFrame } from "../../mcp-apps/ui/layout";
 import { RoomSurfaceContext } from "../../mcp-apps/ui/room-context";
 import { RoomHead, type RoomHeadProps } from "../../mcp-apps/ui/room-head";
 import { useListLayout } from "../../mcp-apps/ui/split-layout";
-import { ViewTabs, type ViewTabOption } from "./view-tabs";
+import { ViewTabs, type ViewTabOption } from "../../mcp-apps/ui/view-tabs";
 import type { WorkShellLabels } from "./work-shell-labels";
 import { createWorkTabsState, workTabsReducer } from "./work-shell-tabs";
 import "./work-shell.css";

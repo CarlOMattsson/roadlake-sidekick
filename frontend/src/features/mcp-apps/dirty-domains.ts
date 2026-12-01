@@ -6,7 +6,8 @@
  */
 import type { RoomId } from "@/features/mcp-apps/router";
 
-const READS = /^(get|list|search|show|recall)(_|$)/;
+// poll_communications is a read too: the Communications room calls it every few seconds.
+const READS = /^(get|list|search|show|recall|poll)(_|$)/;
 
 /** Tools that move or restore records of any domain. */
 const EVERYWHERE = /^(move_to_trash|restore_from_trash|exclude_from_memory)$/;
@@ -23,8 +24,17 @@ export function dirtyDomains(toolName: string): RoomId[] {
 /** The domains of a write other than Control, which every write marks (see dirtyDomains). */
 function domainsOfWrite(toolName: string): RoomId[] {
   if (EVERYWHERE.test(toolName))
-    return ["start", "work", "journal", "contacts", "shopping"];
+    return [
+      "start",
+      "work",
+      "journal",
+      "contacts",
+      "shopping",
+      "communications",
+    ];
   if (toolName.includes("shopping")) return ["shopping"];
+  // A matter or its draft is shown only in Communications, which links to Contacts and Work by id alone.
+  if (toolName.includes("communication")) return ["communications"];
   // An automation's approval or report mark changes only what Start shows of it.
   if (toolName.includes("automation")) return ["start"];
   // An approved suggestion creates Tasks and Contacts, and may write a journal entry.

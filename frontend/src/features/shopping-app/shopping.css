@@ -467,7 +467,7 @@
   padding: 0;
   font: var(--sk-type-body);
 }
-.shopping-batch-names > li {
+.shopping-batch-names > li:not(.shopping-batch-match) {
   padding-inline-start: var(--sk-s4);
   text-indent: calc(-1 * var(--sk-s4));
   display: -webkit-box;
@@ -478,8 +478,32 @@
   overflow-wrap: break-word;
 }
 .shopping-batch-names > li > span,
-.shopping-batch-names > li:not(:has(span)) {
+.shopping-batch-names > li:not(:has(span), .shopping-batch-match) {
   color: var(--sk-muted);
+}
+/* A possible match under its new row: one calm meta line in the muted colour, hung 16 in under the row's text, then
+   "Ja, lägg tillbaka" (secondary) and "Behåll båda" (tertiary) as compact buttons, 40 drawn and 48 to tap, 8 apart. The
+   line is never clamped: it is the question the buttons answer. */
+.shopping-batch-names > li.shopping-batch-match {
+  display: grid;
+  gap: var(--sk-s1);
+  margin-block: var(--sk-s1) var(--sk-s2);
+  padding-inline-start: var(--sk-s4);
+  overflow-wrap: break-word;
+}
+.shopping-batch-match > p {
+  margin: 0;
+  color: var(--sk-muted);
+  font: var(--sk-type-meta);
+}
+.shopping-batch-match > p.shopping-batch-match-failed {
+  color: var(--sk-danger-fg);
+}
+.shopping-batch-match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s2);
+  margin-block-start: var(--sk-s1);
 }
 
 /* The list head's one meta line: the shared Progress in its bar layout (progress.css), "1 av 8 köpta" and the bar to

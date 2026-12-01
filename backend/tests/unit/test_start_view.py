@@ -18,6 +18,7 @@ from sidekick.automations.domain.activity import PendingSuggestions, RunFacts, W
 from sidekick.shared.types import Actor
 from sidekick.start.application.compose import AgendaGroupName, AgendaItem, AgendaPage
 from sidekick.start.application.start import (
+    CommunicationFacts,
     PartName,
     ReadyFacts,
     StartSources,
@@ -115,6 +116,21 @@ class FakeReady:
         return self.rows
 
 
+class FakeCommunications:
+    def __init__(self, facts: CommunicationFacts | None = None, error: Exception | None = None):
+        self.facts = facts or CommunicationFacts(0, 0)
+        self.error = error
+        self.calls = 0
+        self.asked: tuple[datetime, Any] | None = None
+
+    def communication_facts(self, actor: Actor, *, now: datetime, today: Any) -> CommunicationFacts:
+        self.calls += 1
+        self.asked = (now, today)
+        if self.error is not None:
+            raise self.error
+        return self.facts
+
+
 def _ready(title: str) -> ReadyFacts:
     return ReadyFacts(id=uuid4(), title=title, kind="custom", local_time="18:00", version=1)
 
@@ -138,6 +154,7 @@ def _compose(
     automations: FakeAutomations | None = None,
     contacts: FakeContacts | None = None,
     ready: FakeReady | None = None,
+    communications: FakeCommunications | None = None,
     failures: list[tuple[PartName, Exception]] | None = None,
 ) -> StartView:
     sources = StartSources(
@@ -146,6 +163,7 @@ def _compose(
         automations=automations or FakeAutomations(),
         contacts=contacts or FakeContacts(),
         ready=ready or FakeReady(),
+        communications=communications or FakeCommunications(),
     )
     sink = failures if failures is not None else []
     return compose_start(
@@ -418,3 +436,54 @@ def test_a_failing_ready_source_is_named_and_the_other_parts_stand() -> None:
     assert [part for part, _ in failures] == ["ready"]
     assert "ready" not in view.parts
     assert [item.part for item in view.unavailable] == ["ready"]
+
+
+def test_the_communications_part_shows_two_counts_and_asks_in_the_owners_day() -> None:
+    source = FakeCommunications(CommunicationFacts(waiting_on_me=3, follow_up_due=1))
+
+    view = _compose(frozenset({"communications:read"}), communications=source)
+
+    part = dict(view.parts)["communications"]
+    assert (part.waiting_on_me, part.follow_up_due) == (3, 1)
+    assert source.asked is not None and str(source.asked[1]) == "2026-11-23"
+
+
+def test_either_count_alone_is_enough_for_the_part() -> None:
+    only_due = _compose(
+        frozenset({"communications:read"}),
+        communications=FakeCommunications(CommunicationFacts(0, 2)),
+    )
+
+    assert dict(only_due.parts)["communications"].follow_up_due == 2
+
+
+def test_no_waiting_matter_and_no_follow_up_leaves_the_part_out() -> None:
+    view = _compose(frozenset({"communications:read"}))
+
+    assert "communications" not in view.parts
+    assert view.unavailable == []
+
+
+def test_the_communications_part_needs_its_read_scope_and_reads_nothing_without_it() -> None:
+    source = FakeCommunications(CommunicationFacts(5, 5))
+
+    view = _compose(EVERYTHING, communications=source)
+
+    assert "communications" not in view.parts
+    assert source.calls == 0
+
+
+def test_a_failing_communications_source_names_the_part_and_the_rest_stands() -> None:
+    failures: list[tuple[PartName, Exception]] = []
+    error = RuntimeError("the secret")
+
+    view = _compose(
+        EVERYTHING | {"communications:read"},
+        contacts=FakeContacts(4),
+        communications=FakeCommunications(error=error),
+        failures=failures,
+    )
+
+    assert [item.part for item in view.unavailable] == ["communications"]
+    assert failures == [("communications", error)]
+    assert dict(view.parts)["more"].contacts == 4

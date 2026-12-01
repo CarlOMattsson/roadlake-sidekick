@@ -50,6 +50,7 @@ def _tools(scopes: ToolScopes, *names: str) -> dict[str, ToolScopes]:
 
 
 _JOURNAL_RELATED_READS: Final = ("contacts:read", "projects:read", "tasks:read")
+_COMMUNICATION_LINK_READS: Final = _JOURNAL_RELATED_READS
 
 # What each tool needs for itself. A write tool's reply scope is added by `_with_reply_scope`.
 _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
@@ -198,12 +199,13 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         ToolScopes(("journal:read",)),
         "list_journal_entries",
         "get_journal_entry",
-        "get_journal_day",
         "get_daily_journal_summary",
         "get_journal_source",
         "list_pending_journal",
         "get_journal_draft",
     ),
+    # The day also lists the Communications matters touched on it, when the session may read them.
+    "get_journal_day": ToolScopes(("journal:read",), optional=("communications:read",)),
     **_tools(
         ToolScopes(("journal:write",), optional=_JOURNAL_RELATED_READS),
         "create_manual_journal_entry",
@@ -243,7 +245,14 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     # Start: each part needs the read scope of the room it shows; no part needs a scope of its own
     # yet, so the whole answer is optional parts.
     "get_start": ToolScopes(
-        optional=("automation:read", "contacts:read", "projects:read", "start:read", "tasks:read")
+        optional=(
+            "automation:read",
+            "communications:read",
+            "contacts:read",
+            "projects:read",
+            "start:read",
+            "tasks:read",
+        )
     ),
     # Ready conversations are Start's own. Starting one reads each ingredient with the scope of
     # the room it comes from and leaves out the ones the session cannot read.
@@ -254,6 +263,18 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         optional=("automation:read", "journal:read", "shopping:read", "tasks:read"),
     ),
     "skip_ready_conversation": ToolScopes(("start:write",)),
+    # Communications: the matters and drafts are the room's own. The reads and the item save also
+    # name the linked person, task and project, each only with the read scope of its room.
+    **_tools(
+        ToolScopes(("communications:read",), optional=_COMMUNICATION_LINK_READS),
+        "get_communications",
+        "get_communication_item",
+        "poll_communications",
+    ),
+    "save_communication_items": ToolScopes(
+        ("communications:write",), optional=_COMMUNICATION_LINK_READS
+    ),
+    "save_communication_draft": ToolScopes(("communications:write",)),
     "list_recent_changes": ToolScopes(optional=_sorted(CHANGE_SCOPES)),
     "search": ToolScopes(any_of=_sorted(SEARCH_SCOPE.values())),
     "recall_memory": ToolScopes(any_of=_sorted(MEMORY_READ_SCOPE.values())),

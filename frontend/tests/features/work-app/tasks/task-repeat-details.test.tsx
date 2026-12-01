@@ -57,7 +57,8 @@ describe("the repeat details of a Task", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByText("Nästa gång: tis 24 nov")).toBeVisible();
+    // Without a due date the next run takes the completion's time, 10:00 now.
+    expect(screen.getByText("Nästa gång: tis 24 nov kl 10:00")).toBeVisible();
     expect(screen.queryByText(/Utan vald dag/)).toBeNull();
   });
 
@@ -68,7 +69,7 @@ describe("the repeat details of a Task", () => {
         "Utan vald dag: en vecka efter att uppgiften bockats av.",
       ),
     ).toBeVisible();
-    expect(screen.getByText("Nästa gång: fre 27 nov")).toBeVisible();
+    expect(screen.getByText("Nästa gång: fre 27 nov kl 10:00")).toBeVisible();
     unmount();
 
     show({ ...weekly, interval: 2, weekdays: [] }, taskPlaceLabelsEn);
@@ -76,7 +77,7 @@ describe("the repeat details of a Task", () => {
     expect(
       screen.getByText("No day chosen: two weeks after the task is completed."),
     ).toBeVisible();
-    expect(screen.getByText("Next: Fri 4 Dec")).toBeVisible();
+    expect(screen.getByText("Next: Fri 4 Dec 10:00 am")).toBeVisible();
   });
 
   it("shows the next occurrence of a monthly rule from the due date, and no weekday question", () => {
@@ -134,7 +135,41 @@ describe("the repeat details of a Task", () => {
         "Follows the calendar, even when the task is completed early or late.",
       ),
     ).toBeVisible();
-    expect(screen.getByText("Next: Mon 1 Mar 2027")).toBeVisible();
+    expect(screen.getByText("Next: Mon 1 Mar 2027 9:00 am")).toBeVisible();
+  });
+
+  it("keeps a timed Task's time of day from the completion, and a bare date bare", () => {
+    // Due 09:00 Stockholm, completed now at 10:00: the next day counts from now, at 09:00 (backend 20289ebb).
+    const { unmount } = show(
+      { ...weekly, frequency: "daily", weekdays: [] },
+      taskPlaceLabelsSv,
+      "2026-11-20T08:00:00Z",
+    );
+    expect(screen.getByText("Nästa gång: lör 21 nov kl 09:00")).toBeVisible();
+    unmount();
+    // Due 23:59 (a bare date): no time of day.
+    show(
+      { ...weekly, frequency: "daily", weekdays: [] },
+      taskPlaceLabelsEn,
+      "2026-11-20T22:59:00Z",
+    );
+    expect(screen.getByText("Next: Sat 21 Nov")).toBeVisible();
+  });
+
+  it("on a fixed calendar keeps a grid day whose time is still ahead", () => {
+    // Every third day from Tuesday 17 November 11:00; completed on the grid day Friday 20th at 10:00: still today, 11:00.
+    show(
+      {
+        ...weekly,
+        frequency: "daily",
+        interval: 3,
+        weekdays: [],
+        mode: "fixed_calendar",
+      },
+      taskPlaceLabelsSv,
+      "2026-11-17T10:00:00Z",
+    );
+    expect(screen.getByText("Nästa gång: fre 20 nov kl 11:00")).toBeVisible();
   });
 
   it("shows nothing for a Task that does not repeat", () => {

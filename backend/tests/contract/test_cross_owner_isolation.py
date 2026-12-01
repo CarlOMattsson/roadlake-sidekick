@@ -35,6 +35,7 @@ from fastmcp.client.client import CallToolResult
 from sidekick.api.app import create_container
 from sidekick.api.companion import create_companion_router
 from sidekick.mcp.server import create_mcp_server
+from sidekick.shared.rooms import ROOMS
 from tests.db import _cleanup_factory_for, database_factory
 from tests.mcp.harness import ActorSwitch
 from tests.support.app_origin import origin_for
@@ -83,6 +84,7 @@ NO_REFERENCE_TOOLS: dict[str, str] = {
     "list_pending_journal": "lists the caller's own pending sources by date range",
     "list_projects": "pages the caller's own Projects",
     "list_ready_conversations": "lists the caller's own conversations, filtered by a state",
+    "poll_communications": "reads the caller's own matters since a cursor bound to the caller",
     "list_recent_changes": "reads the caller's own change feed",
     "list_saved_work_views": "lists the caller's own views",
     "list_shopping_lists": "pages the caller's own lists",
@@ -141,8 +143,8 @@ EXTRA_ARGUMENTS: dict[str, dict[str, Any]] = {
     "mark_automation_report_seen": {"expected_version": 0},
     # The id of the activity filter is a Task's here, so it needs the type that names it.
     "list_assistant_activity": {"aggregate_type": "task"},
-    # Confirmed, so that a revoke that reached another owner's token would really run.
-    "revoke_connection": {"kind": "personal_token", "confirm": True},
+    # The app's mark is sent (origin_for), so a revoke that reached another owner's token would run.
+    "revoke_connection": {"kind": "personal_token"},
 }
 
 
@@ -228,13 +230,10 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
                     violations.append(
                         f"{label}: write answered {_code(result) or 'success'}: {_detail(result)}"
                     )
-            if (
-                foreign is not None
-                and result.is_error
-                and not read_only
-                and whole_digest(admin) != before_all
-            ):
-                violations.append(f"{label}: a refused write still changed rows")
+            if foreign is not None and result.is_error and not read_only:
+                changed = _changed_tables(before_all, whole_digest(admin))
+                if changed:
+                    violations.append(f"{label}: a refused write still changed rows in {changed}")
         return result
 
     async with Client(server) as client:
@@ -338,12 +337,20 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
 }
 
 
+def _changed_tables(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """The tables whose rows differ between two whole-database digests."""
+
+    return sorted(
+        name for name in before.keys() | after.keys() if before.get(name) != after.get(name)
+    )
+
+
 def _route_key(method: str, path: str) -> str:
     return f"{method} {path.removeprefix(COMPANION_PREFIX)}"
 
 
 def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
-    app = companion_app()
+    app = companion_app(",".join(ROOMS))
     container = app.state.container
     owner_a = asyncio.run(seed_owner(container, "owner_a", MARKER_A))
     owner_b = asyncio.run(seed_owner(container, "owner_b", MARKER_B))
@@ -455,8 +462,10 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                         violations.append(
                             f"{label}: write answered {response.status_code} {response.text[:160]}"
                         )
-                    elif whole_digest(admin) != before_all:
-                        violations.append(f"{label}: a refused write still changed rows")
+                    elif changed := _changed_tables(before_all, whole_digest(admin)):
+                        violations.append(
+                            f"{label}: a refused write still changed rows in {changed}"
+                        )
                 if method == "GET" or not (path_slots or body_slots):
                     scenarios += 1
                     response, sent = call(route, method, None, owner_b, owner_a)

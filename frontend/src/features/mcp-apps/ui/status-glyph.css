@@ -44,16 +44,16 @@
 /* Done at rest (§4 Tillstånd): the tick in outline in --sk-muted, no fill, on a done
    Task in Status's "Klar (n)", a done Step and "Klar idag". The ink fill with a knocked-out tick is only Ångra's moment:
    the row that carries data-undo="on" while its Undo stands (agenda.tsx, board.tsx). */
-:is(.sidekick-work, .sidekick-shopping)
+:is(.sidekick-work, .sidekick-shopping, .sidekick-communications)
   .sk-status-glyph:has(.sk-status-glyph__check) {
   color: var(--sk-muted);
 }
-:is(.sidekick-work, .sidekick-shopping)
+:is(.sidekick-work, .sidekick-shopping, .sidekick-communications)
   .sk-status-glyph:has(.sk-status-glyph__check)
   .sk-status-glyph__frame--solid {
   fill: none;
 }
-:is(.sidekick-work, .sidekick-shopping)
+:is(.sidekick-work, .sidekick-shopping, .sidekick-communications)
   .sk-status-glyph:has(.sk-status-glyph__check)
   .sk-status-glyph__check {
   stroke: currentColor;

@@ -76,10 +76,20 @@ afterEach(() => {
   declare(undefined);
 });
 
-it("is every room when the document declares nothing", () => {
+it("is every room but the opt-in ones when the document declares nothing", () => {
   declare(undefined);
-  expect(enabledRooms()).toEqual(ROOM_IDS);
+  expect(enabledRooms()).toEqual(
+    ROOM_IDS.filter((room) => room !== "communications"),
+  );
   expect(roomEnabled("journal")).toBe(true);
+  expect(roomEnabled("communications")).toBe(false);
+});
+
+it("shows Communications only where the instance names it", () => {
+  declare("work,journal");
+  expect(roomEnabled("communications")).toBe(false);
+  declare("work,communications");
+  expect(roomEnabled("communications")).toBe(true);
 });
 
 it("reads the declared rooms and always keeps work", () => {

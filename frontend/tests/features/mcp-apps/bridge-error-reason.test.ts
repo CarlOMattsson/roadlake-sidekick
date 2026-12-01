@@ -4,6 +4,10 @@ import {
   HostToolError,
   MCP_APPS_PROTOCOL_VERSION,
 } from "@/features/mcp-apps/bridge";
+import {
+  currentVersionOf,
+  isStale,
+} from "@/features/communications-app/transport";
 import { errorCode, errorReason } from "@/lib/mcp/errors";
 
 // A refused tools/call carries the server's closed code and closed reason, and nothing of its text. Simulated host in
@@ -64,4 +68,29 @@ it("drops a reason that is not a short string", async () => {
   expect(errorReason(long)).toBeUndefined();
   const odd = await refusedWith({ code: "conflict", reason: 7 });
   expect(errorReason(odd)).toBeUndefined();
+});
+
+it("carries the current version of a stale-version refusal to the Communications room", async () => {
+  const error = await refusedWith({
+    code: "conflict",
+    current_version: 7,
+    message: "It is at version 7 now.",
+  });
+  expect(error).toBeInstanceOf(HostToolError);
+  expect((error as HostToolError).currentVersion).toBe(7);
+  expect(isStale(error)).toBe(true);
+  expect(currentVersionOf(error)).toBe(7);
+  expect((error as Error).message).toBe("Tool request failed");
+});
+
+it("accepts a current version of 0 and leaves out one that is not a non-negative integer", async () => {
+  const zero = await refusedWith({ code: "conflict", current_version: 0 });
+  expect((zero as HostToolError).currentVersion).toBe(0);
+  for (const bad of [-1, 1.5, "7", null, Number.NaN, 1e300]) {
+    const error = await refusedWith({ code: "conflict", current_version: bad });
+    expect((error as HostToolError).currentVersion).toBeUndefined();
+    expect(currentVersionOf(error)).toBeUndefined();
+  }
+  const absent = await refusedWith({ code: "conflict" });
+  expect((absent as HostToolError).currentVersion).toBeUndefined();
 });

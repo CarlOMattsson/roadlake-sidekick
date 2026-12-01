@@ -12,7 +12,7 @@ import {
 import { GroupSelect } from "../hierarchy/group-select";
 import { groupSelectLabelsFor } from "../hierarchy/group-select-labels";
 import type { WorkLabels } from "../shared/labels";
-import { PropLabel } from "./chip-choices";
+import { PropLabel } from "../../mcp-apps/ui/chip-choices";
 import { taskPlaceLabelsFor } from "./task-place-labels";
 import { TaskPriority } from "./task-priority";
 import { TaskRepeat } from "./task-repeat";
@@ -112,7 +112,7 @@ export function TaskPlace({
         <button
           ref={chip}
           type="button"
-          className="sk-chip work-prop-chip"
+          className="sk-chip sk-prop-chip"
           aria-label={`${words.changePlace}: ${name}`}
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
@@ -127,7 +127,7 @@ export function TaskPlace({
           <ChevronDownIcon size={16} />
         </button>
       ) : (
-        <span className="sk-chip work-prop-chip work-prop-static">
+        <span className="sk-chip sk-prop-chip work-prop-static">
           <PropLabel text={words.props.place} />
           <span>{name}</span>
         </span>

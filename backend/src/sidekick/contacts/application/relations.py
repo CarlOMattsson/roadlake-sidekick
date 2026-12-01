@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from typing import cast
 from uuid import UUID
 
+from sidekick.contacts.application.activity import record_contact_activity
 from sidekick.contacts.application.models import (
     JOURNAL_CONTEXT_LIMIT,
     ContactContext,
@@ -15,6 +16,7 @@ from sidekick.contacts.application.models import (
 )
 from sidekick.contacts.application.paging import contact_cursor
 from sidekick.contacts.application.store import ContactStore
+from sidekick.contacts.domain.activity import ContactActivityRecorder
 from sidekick.contacts.domain.contact import Contact
 from sidekick.projects.domain import ProjectStatus
 from sidekick.shared.errors import NotFoundError
@@ -33,10 +35,37 @@ from sidekick.tasks.domain import TaskStatus
 
 
 class ContactRelationService:
-    def __init__(self, store: ContactStore, clock: Clock, cursor_codec: CursorCodec) -> None:
+    def __init__(
+        self,
+        store: ContactStore,
+        clock: Clock,
+        cursor_codec: CursorCodec,
+        activity_ledger: ContactActivityRecorder | None = None,
+    ) -> None:
         self.store = store
         self.clock = clock
         self.cursor_codec = cursor_codec
+        self.activity_ledger = activity_ledger
+
+    def _record(
+        self,
+        session: TxSession,
+        actor: Actor,
+        contact: Contact,
+        operation: str,
+        correlation_id: str | None,
+        evidence: dict[str, object],
+    ) -> None:
+        record_contact_activity(
+            self.activity_ledger,
+            session,
+            contact=contact,
+            operation=operation,
+            actor=actor,
+            occurred_at=self.clock.now(),
+            correlation_id=correlation_id,
+            evidence=evidence,
+        )
 
     def _write[R: Mapping[str, object]](
         self,
@@ -91,7 +120,7 @@ class ContactRelationService:
         project_id: UUID,
         correlation_id: str | None,
     ) -> ProjectLinkRecord:
-        self.store.get_contact(session, actor.user_id, contact_id)
+        contact = self.store.get_contact(session, actor.user_id, contact_id)
         project = self.store.get_project(session, actor.user_id, project_id)
         if project.status is ProjectStatus.COMPLETED:
             raise NotFoundError("project not found")
@@ -107,6 +136,15 @@ class ContactRelationService:
             related_id=project_id,
             correlation_id=correlation_id,
         )
+        if created_at is not None:
+            self._record(
+                session,
+                actor,
+                contact,
+                "link_contact_to_project",
+                correlation_id,
+                {"project_id": str(project_id)},
+            )
         return {
             "contact_id": str(contact_id),
             "project_id": str(project_id),
@@ -144,11 +182,11 @@ class ContactRelationService:
         project_id: UUID,
         correlation_id: str | None,
     ) -> ProjectLinkRecord:
-        self.store.get_contact(session, actor.user_id, contact_id)
+        contact = self.store.get_contact(session, actor.user_id, contact_id)
         project = self.store.get_project(session, actor.user_id, project_id)
         if project.status is ProjectStatus.COMPLETED:
             raise NotFoundError("project not found")
-        self.store.unlink_project_contact(session, actor.user_id, project_id, contact_id)
+        removed = self.store.unlink_project_contact(session, actor.user_id, project_id, contact_id)
         self.store.append_audit(
             session,
             actor_id=actor.user_id,
@@ -159,6 +197,15 @@ class ContactRelationService:
             related_id=project_id,
             correlation_id=correlation_id,
         )
+        if removed:
+            self._record(
+                session,
+                actor,
+                contact,
+                "unlink_contact_from_project",
+                correlation_id,
+                {"project_id": str(project_id)},
+            )
         return {"contact_id": str(contact_id), "project_id": str(project_id), "linked": False}
 
     def link_task(
@@ -189,7 +236,7 @@ class ContactRelationService:
         task_id: UUID,
         correlation_id: str | None,
     ) -> TaskLinkRecord:
-        self.store.get_contact(session, actor.user_id, contact_id)
+        contact = self.store.get_contact(session, actor.user_id, contact_id)
         task = self.store.get_task(session, actor.user_id, task_id)
         if task.status is TaskStatus.COMPLETED:
             raise NotFoundError("task not found")
@@ -205,6 +252,15 @@ class ContactRelationService:
             related_id=task_id,
             correlation_id=correlation_id,
         )
+        if created_at is not None:
+            self._record(
+                session,
+                actor,
+                contact,
+                "link_contact_to_task",
+                correlation_id,
+                {"task_id": str(task_id)},
+            )
         return {
             "contact_id": str(contact_id),
             "task_id": str(task_id),
@@ -240,11 +296,11 @@ class ContactRelationService:
         task_id: UUID,
         correlation_id: str | None,
     ) -> TaskLinkRecord:
-        self.store.get_contact(session, actor.user_id, contact_id)
+        contact = self.store.get_contact(session, actor.user_id, contact_id)
         task = self.store.get_task(session, actor.user_id, task_id)
         if task.status is TaskStatus.COMPLETED:
             raise NotFoundError("task not found")
-        self.store.unlink_task_contact(session, actor.user_id, task_id, contact_id)
+        removed = self.store.unlink_task_contact(session, actor.user_id, task_id, contact_id)
         self.store.append_audit(
             session,
             actor_id=actor.user_id,
@@ -255,6 +311,15 @@ class ContactRelationService:
             related_id=task_id,
             correlation_id=correlation_id,
         )
+        if removed:
+            self._record(
+                session,
+                actor,
+                contact,
+                "unlink_contact_from_task",
+                correlation_id,
+                {"task_id": str(task_id)},
+            )
         return {"contact_id": str(contact_id), "task_id": str(task_id), "linked": False}
 
     def list_project_contacts(

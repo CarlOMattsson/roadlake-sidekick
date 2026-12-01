@@ -1,9 +1,10 @@
 """Contacts, aliases, and Contact links to Projects, Tasks and journal entries."""
 
 from datetime import date, datetime
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, delete, func, or_, select, text
+from sqlalchemy import ColumnElement, CursorResult, and_, delete, func, or_, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.contacts.application.models import TaskProgress
@@ -434,14 +435,17 @@ class ContactStore:
     @staticmethod
     def unlink_project_contact(
         session: Session, owner_id: UUID, project_id: UUID, contact_id: UUID
-    ) -> None:
-        session.execute(
+    ) -> bool:
+        """Delete the link; whether there was one to delete."""
+
+        result = session.execute(
             delete(ProjectContactRow).where(
                 ProjectContactRow.owner_id == owner_id,
                 ProjectContactRow.project_id == project_id,
                 ProjectContactRow.contact_id == contact_id,
             )
         )
+        return bool(cast(CursorResult[Any], result).rowcount)
 
     @staticmethod
     def list_project_contacts(
@@ -517,14 +521,17 @@ class ContactStore:
     @staticmethod
     def unlink_task_contact(
         session: Session, owner_id: UUID, task_id: UUID, contact_id: UUID
-    ) -> None:
-        session.execute(
+    ) -> bool:
+        """Delete the link; whether there was one to delete."""
+
+        result = session.execute(
             delete(TaskContactRow).where(
                 TaskContactRow.owner_id == owner_id,
                 TaskContactRow.task_id == task_id,
                 TaskContactRow.contact_id == contact_id,
             )
         )
+        return bool(cast(CursorResult[Any], result).rowcount)
 
     @staticmethod
     def list_task_contacts(

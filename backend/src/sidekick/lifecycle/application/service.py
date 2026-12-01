@@ -163,6 +163,7 @@ _READ_SCOPE = {
     RecordKind.JOURNAL_ENTRY: "journal:read",
     RecordKind.SHOPPING_ITEM: "shopping:read",
     RecordKind.JOURNAL_ATTACHMENT: "journal:read",
+    RecordKind.COMMUNICATION_ITEM: "communications:read",
 }
 _WRITE_SCOPE = {
     RecordKind.DOMAIN: "projects:write",
@@ -176,6 +177,7 @@ _WRITE_SCOPE = {
     RecordKind.JOURNAL_ENTRY: "journal:write",
     RecordKind.SHOPPING_ITEM: "shopping:write",
     RecordKind.JOURNAL_ATTACHMENT: "journal:write",
+    RecordKind.COMMUNICATION_ITEM: "communications:write",
 }
 #: The read and the write scopes of the lifecycle kinds (also read by the MCP tool reference).
 READ_SCOPES = frozenset(_READ_SCOPE.values())
@@ -187,7 +189,7 @@ _CHANGE_SCOPE: dict[str, tuple[str, ...]] = {
     **{
         kind.value: (scope,)
         for kind, scope in _READ_SCOPE.items()
-        if kind is not RecordKind.JOURNAL_ATTACHMENT
+        if kind not in UNFEEDED_KINDS or kind is RecordKind.JOURNAL_SOURCE
     },
     "shopping_list": ("shopping:read",),
     "contact_alias": ("contacts:read",),

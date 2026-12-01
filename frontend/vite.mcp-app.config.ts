@@ -36,7 +36,17 @@ const apps = {
 // 2026-11-24: 300 KiB to 304 KiB for journal photos in the day view (issue #42; measured 310 277 bytes).
 // 2026-11-29: 304 KiB to 308 KiB for Control's Connections view (the list, its permissions in plain words and the
 // revoke question, in both languages; measured 314 502 bytes, 307.1 KiB).
-const GZIP_BUDGET_BYTES = 308 * 1024;
+// 2026-12-01: 308 KiB to 310 KiB for the shopping batch card's put-back rows and its possible-match question, and the
+// repeat preview's time of day (measured 315 961 bytes, 308.6 KiB).
+// 2026-12-01: 310 KiB to 324 KiB for the Communications room (issue #61 phase 1: queue with filters and choice of
+// several, the matter, the draft editor with its conflict, the live poll and the inline card, in both languages;
+// measured 329 551 bytes, 321.8 KiB).
+// 2026-12-01: 324 KiB to 332 KiB for Communications links with a picker, the Dagbok Kommunikation fold, the draft
+// word diff, the recurring-review offer and the App Tools probe (measured 335 455 bytes, 327.6 KiB).
+// 2026-12-01: 332 KiB to 340 KiB for the Communications matter view (property chips, the response row, link rows,
+// the shared link sheet with "Ny uppgift", the ⋯ with title edit, trash and Ångra), merged with the queue's rework
+// (measured 344 034 bytes, 336.0 KiB).
+const GZIP_BUDGET_BYTES = 340 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

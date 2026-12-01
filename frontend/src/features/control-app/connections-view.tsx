@@ -41,7 +41,7 @@ type ConnectionsTransport = Pick<
  * revoked and expired ones are folded away under "Avslutade (n)", quiet and without actions.
  *
  * One action per active row, Återkalla. It asks first, in the row, naming the connection, what revoking costs and that it
- * cannot be undone; only the owner's yes calls revoke_connection (with confirm=true). A revoked row stays where it was,
+ * cannot be undone; only the owner's yes calls revoke_connection (the app's call, proved by a decision ticket). A revoked row stays where it was,
  * quiet and marked revoked, while the view is open; the receipt bar says what happened.
  *
  * Where this connection may not read the list (it lacks the owner scope), the view is one calm sentence that points to
@@ -136,8 +136,6 @@ export function ConnectionsView({
     setFailedRow(null);
     try {
       const result = await transport.revokeConnection(item);
-      if (result.status === "needs_confirmation")
-        throw new Error("The server did not revoke the connection.");
       setConfirming(null);
       setRevokedHere((current) => new Set(current).add(item.id));
       change((current) =>

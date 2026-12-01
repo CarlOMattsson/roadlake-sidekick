@@ -84,6 +84,29 @@ def with_ai_usage(html: str, shown: bool) -> str:
     return html.replace("<head>", '<head><meta name="sidekick-ai-usage" content="on">', 1)
 
 
+def with_app_tools(html: str, enabled: bool) -> str:
+    """Declares that the app may expose its own tools to the host (SIDEKICK_MCP_APP_TOOLS).
+
+    A probe of the MCP Apps `appCapabilities.tools`. Without the meta (the default) the app declares
+    no tools and answers no `tools/list` or `tools/call` from the host.
+    """
+    if not enabled:
+        return html
+    return html.replace("<head>", '<head><meta name="sidekick-app-tools" content="on">', 1)
+
+
+def with_neutral_copy(html: str, neutral: bool) -> str:
+    """Declares that this instance is a neutral copy (SIDEKICK_NEUTRAL_COPY), so the app says so.
+
+    The copy has push, server AI, memory sending and backups forced off; the app shows one calm line
+    so the owner does not mistake it for the live instance. Without the meta (the default) nothing
+    is drawn.
+    """
+    if not neutral:
+        return html
+    return html.replace("<head>", '<head><meta name="sidekick-neutral-copy" content="on">', 1)
+
+
 def with_update_reminder(html: str, reminder: UpdateReminder | None) -> str:
     """Declares the running code and when to remind (SIDEKICK_UPDATE_REMINDER_DAYS), for the app.
 
@@ -125,17 +148,26 @@ def with_app_context(
     owner_timezone: str = DEFAULT_OWNER_TIMEZONE,
     show_ai_usage: bool = False,
     nav_icons: NavIcons = "auto",
+    neutral_copy: bool = False,
+    app_tools: bool = False,
 ) -> str:
     """The app document with all the instance declares: language, time zone, rooms, update reminder,
-    license state, whether Control shows the AI cost and what the room strip draws. `license_view`
-    `None` declares no license."""
+    license state, whether Control shows the AI cost, what the room strip draws and whether this is
+    a neutral copy. `license_view` `None` declares no license. `app_tools` declares the App Tools
+    probe."""
     declared = with_update_reminder(
         with_enabled_rooms(with_app_locale(html, locale), rooms), update
     )
-    return with_nav_icons(
-        with_ai_usage(
-            with_owner_timezone(with_license(declared, license_view), owner_timezone),
-            show_ai_usage,
+    return with_neutral_copy(
+        with_app_tools(
+            with_nav_icons(
+                with_ai_usage(
+                    with_owner_timezone(with_license(declared, license_view), owner_timezone),
+                    show_ai_usage,
+                ),
+                nav_icons,
+            ),
+            app_tools,
         ),
-        nav_icons,
+        neutral_copy,
     )

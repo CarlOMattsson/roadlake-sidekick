@@ -47,9 +47,9 @@ Use this for bounded entries and summary status on one explicit date.
 
 Access: read
 
-Scopes: requires `journal:read`.
+Scopes: requires `journal:read`; some arguments or parts of the answer also use `communications:read`.
 
-Returns: `JournalDayResult` with `done` (DayDoneRecord), `entries` (array of JournalEntryRecord), `entry_fingerprint` (string), `journal_date` (date), `next_cursor` (string or null), `owner_timezone` (string), `summary` (JournalSummaryRecord), `today` (date), `day_attachments` (PhotoAttachments).
+Returns: `JournalDayResult` with `communications` (DayCommunicationsRecord), `done` (DayDoneRecord), `entries` (array of JournalEntryRecord), `entry_fingerprint` (string), `journal_date` (date), `next_cursor` (string or null), `owner_timezone` (string), `summary` (JournalSummaryRecord), `today` (date), `day_attachments` (PhotoAttachments).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |

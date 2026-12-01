@@ -176,7 +176,8 @@ def register_brief_tools(mcp: FastMCP, ctx: ToolContext) -> None:
     def get_today_brief() -> ToolResult:
         actor = ctx.actor_provider()
         now = ctx.container.work_lists.clock.now()
-        owner_day = owner_day_fields(now, ctx.container.settings.owner_zone)
+        locale = ctx.container.settings.mcp_app_locale
+        owner_day = owner_day_fields(now, ctx.container.settings.owner_zone, locale)
         parts = compose_brief(
             actor,
             now,
@@ -186,5 +187,5 @@ def register_brief_tools(mcp: FastMCP, ctx: ToolContext) -> None:
             shopping=ShoppingListsSource(ctx.container.shopping),
         )
         structured = BriefOutput(**owner_day, **parts).model_dump(mode="json", exclude_unset=True)
-        summary = _summary_text(parts, ctx.container.settings.mcp_app_locale)
-        return result(structured, f"{summary}\n{day_line(owner_day)}")
+        summary = _summary_text(parts, locale)
+        return result(structured, f"{summary}\n{day_line(owner_day, locale)}")

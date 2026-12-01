@@ -25,6 +25,8 @@ from sidekick.shared.persistence.models import (
     AutomationRow,
     AutomationRunRow,
     AutomationSuggestionRow,
+    CommunicationDraftRow,
+    CommunicationItemRow,
     ContactAliasRow,
     ContactRow,
     ContactTagRow,
@@ -66,7 +68,15 @@ from sidekick.shared.persistence.models import (
 from sidekick.shopping.persistence.rows import ShoppingItemRow, ShoppingListRow, ShoppingStatusRow
 
 EXPORT_FORMAT = "sidekick.owner-export"
-EXPORT_FORMAT_VERSION = 12
+EXPORT_FORMAT_VERSION = 13
+# Format 12 (written at migrations 123 and 124) has no communication collections, which migration
+# 125 added: the matters the owner follows and their reply drafts. Such an export is still read:
+# the collections are simply absent and restore as empty. A matter that is in the trash is part of
+# the export like any other record, and its draft goes with it.
+FORMAT_WITHOUT_COMMUNICATIONS = 12
+COLLECTIONS_ADDED_IN_FORMAT_13: frozenset[str] = frozenset(
+    {"communication_items", "communication_drafts"}
+)
 # Format 11 (written at migrations 121 and 124) has no `ready_conversations` collection, which
 # migration 123 added. Such an export is still read: the collection is simply absent and restores
 # as empty. The day marks (`ready_conversation_days`) are transient and never exported.
@@ -172,6 +182,10 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     ("123_ready_conversations", False),
     # Fields beside a photo (place, camera, orientation): columns of that collection.
     ("124_journal_attachment_details", True),
+    # Adds the communication matters and their drafts, which are exported (format 13).
+    ("125_communications", False),
+    # Widens the provider list of external references (Slack, Microsoft): no table or column.
+    ("126_external_reference_slack_microsoft", True),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -207,10 +221,14 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # released; the build that wrote 116 and 117 before format 9 existed wrote format 8), a format 9
 # export at migration 116, 117 or 124 (the photo collection came with format 10), a format 10
 # export at migration 124 (the build that first wrote photos), a format 11 export at migration
-# 121 or 124 (the repetition collections came with it) and a format 12 export at migration 123 or
-# 124 (the heads from the last format-changing migration on).
+# 121 or 124 (the repetition collections came with it), a format 12 export at migration 123 or 124
+# (the ready conversations came with it) and a format 13 export at migration 125 (the heads from the
+# last format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
+    FORMAT_WITHOUT_COMMUNICATIONS: frozenset(
+        {"123_ready_conversations", "124_journal_attachment_details"}
+    ),
     FORMAT_WITHOUT_READY_CONVERSATIONS: frozenset({"121_review", "124_journal_attachment_details"}),
     FORMAT_WITHOUT_REVIEW: frozenset({"124_journal_attachment_details"}),
     FORMAT_WITHOUT_PHOTOS: frozenset(
@@ -301,6 +319,10 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
     ExportSource("review_cards", ReviewCardRow),
     ExportSource("review_log", ReviewLogRow),
     ExportSource("ready_conversations", ReadyConversationRow),
+    # A matter links to a contact, a project and a task, and a draft to its matter, so a restore
+    # writes the matters after those records and the drafts after the matters.
+    ExportSource("communication_items", CommunicationItemRow),
+    ExportSource("communication_drafts", CommunicationDraftRow),
     # The forgotten-statement salt is not exported yet, and neither are the statements it keys
     # (`memory_forgotten_facts`). An export written now therefore restores without them.
     ExportSource("memory_settings", MemorySettingsRow, redacted_fields=frozenset({"forget_salt"})),

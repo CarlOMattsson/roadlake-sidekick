@@ -18,12 +18,12 @@ AUTOMATION_REPORT_APP_TOOLS = frozenset(
 # Every tool the server refuses unless the request comes from the app: the decisions above, the
 # Journal photo tools, which take or return the bytes of a photo, and the two report tools that move
 # the owner's mark or hand a page to the app's download, and the owner's approval of a whole group
-# of suggestions.
+# of suggestions, the owner's revoking of a connection, and the open Communications room's poll.
 APP_ONLY_CALLS = (
     OWNER_DECISIONS
     | frozenset(JOURNAL_PHOTO_TOOL_NAMES)
     | AUTOMATION_REPORT_APP_TOOLS
-    | frozenset({"approve_suggestion_group"})
+    | frozenset({"approve_suggestion_group", "revoke_connection", "poll_communications"})
 )
 
 

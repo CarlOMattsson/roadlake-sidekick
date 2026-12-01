@@ -22,6 +22,7 @@ from sidekick.mcp.journal_records import (
 from sidekick.mcp.journal_text import (
     SPOKEN_TITLE_LIMIT,
     JournalToolContext,
+    communications_row,
     counted,
     done_row,
     entry_row,
@@ -193,6 +194,7 @@ def _register_get_journal_day(mcp: FastMCP, ctx: JournalToolContext) -> None:
                     f"entry_fingerprint {structured.entry_fingerprint}; "
                     "the daily summary status is included.",
                     *done_row(structured.done),
+                    *communications_row(structured.communications),
                 ],
             ),
         )

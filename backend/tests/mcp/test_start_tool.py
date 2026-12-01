@@ -29,7 +29,8 @@ from tests.support.settings import make_settings
 
 ZONE = ZoneInfo("Europe/Stockholm")
 TODAY = "2026-11-23"
-DAY_LINE = "Day Monday 2026-11-23, time zone Europe/Stockholm."
+DAY_LINE = "Dag måndag 2026-11-23, tidszon Europe/Stockholm."
+DAY_LINE_EN = "Day Monday 2026-11-23, time zone Europe/Stockholm."
 NOON = datetime(2026, 11, 23, 12, 0, tzinfo=ZONE)
 WRITER = frozenset(
     {"tasks:read", "tasks:write", "contacts:read", "contacts:write", "projects:read"}
@@ -115,7 +116,7 @@ async def test_an_empty_day_has_a_day_and_no_part() -> None:
     async with Client(_server(container, Actor(owner, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
-    assert _data(start) == {"day": TODAY, "weekday": "Monday", "timezone": "Europe/Stockholm"}
+    assert _data(start) == {"day": TODAY, "weekday": "måndag", "timezone": "Europe/Stockholm"}
     assert _text(start) == f"Inget att visa på startvyn.\n{DAY_LINE}"
 
 
@@ -169,7 +170,7 @@ async def test_the_spoken_line_follows_the_app_language() -> None:
     async with Client(_server(container, Actor(owner, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
-    assert _text(start) == f"2 today · 3 suggestions · 1 waiting\n{DAY_LINE}"
+    assert _text(start) == f"2 today · 3 suggestions · 1 waiting\n{DAY_LINE_EN}"
     assert _data(start)["insight"]["text"] == "You have been waiting for Erik Holm for 9 days."
 
 

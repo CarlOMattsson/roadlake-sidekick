@@ -7,15 +7,18 @@ import type { JournalDay } from "./transport";
 export type WeekSegment =
   { kind: "day"; day: JournalDay } | { kind: "gap"; dates: string[] };
 
-/** A day with something done (a task, a step or a purchase), so its «Gjort» is worth a section of its own. */
+/** A day with something done (a task, a step or a purchase) or a matter touched, so its sections are worth a place. */
 function hasDone(day: JournalDay): boolean {
   const counts = day.done?.counts;
+  const matters = day.communications?.counts;
   return (
-    counts !== undefined && counts.tasks + counts.steps + counts.purchases > 0
+    (counts !== undefined &&
+      counts.tasks + counts.steps + counts.purchases > 0) ||
+    (matters !== undefined && matters.ongoing + matters.resolved > 0)
   );
 }
 
-/** A day with no entry, no summary and nothing done. */
+/** A day with no entry, no summary and nothing done or touched. */
 export function isEmptyDay(day: JournalDay): boolean {
   return (
     day.entries.length === 0 && !hasDaySummary(day.summary) && !hasDone(day)

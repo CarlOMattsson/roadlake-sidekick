@@ -99,7 +99,10 @@ CHARS_PER_TOKEN = 3.5
 # (`aggregate_type`, `aggregate_id`: what happened to one record); measured 29 283, rounded up.
 # 2026-11-28: raised to 29 500 when the connection tools, the recurrence mode and the put-back
 # description of `add_shopping_items` landed together; measured ~29 417, rounded up.
-TOKEN_BUDGET = 29_500
+# 2026-12-01: raised to 31 100 for the four model-visible Communications tools
+# (`get_communications`, `get_communication_item`, `save_communication_items`,
+# `save_communication_draft`; the poll is app-only); measured ~31 050, rounded up.
+TOKEN_BUDGET = 31_100
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -151,7 +154,15 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # model-visible tools, rounded up.
 # All of the 2026-11-28 changes together, with the recurrence mode and the put-back fields of
 # `add_shopping_items`: measured 281 008 for the 98 model-visible tools, rounded up.
-OUTPUT_SCHEMA_CHAR_CAP = 281_100
+# 2026-12-01: raised to 299 100 for the output of the four model-visible Communications tools (the
+# matter and draft records, the counts and the paging); measured 299 007 for the 102 model-visible
+# tools, rounded up.
+# 2026-12-01: raised to 300 000 for the Communications part of `get_start` (two counts, 855
+# characters); measured 299 945 for the 102 model-visible tools, rounded up.
+# 2026-12-01: raised to 302 000 for the Communications links, the Dagbok Kommunikation fold and
+# `current_version` on the conflict answers of the Communications tools (the observed version a
+# retry needs); measured 301 642 for the 102 model-visible tools, rounded up.
+OUTPUT_SCHEMA_CHAR_CAP = 302_000
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

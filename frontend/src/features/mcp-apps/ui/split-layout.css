@@ -69,6 +69,7 @@
     .sidekick-work,
     .sidekick-journal,
     .sidekick-shopping,
+    .sidekick-communications,
     .sidekick-control
   ) {
   max-width: none;

@@ -9,7 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 Kind = Literal["mail", "calendar_event", "document"]
-Provider = Literal["google_gmail", "google_calendar", "google_drive", "other"]
+Provider = Literal["google_gmail", "google_calendar", "google_drive", "slack", "microsoft", "other"]
 Source = Literal["claude_connector", "manual"]
 
 

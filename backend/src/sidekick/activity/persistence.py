@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from sidekick.activity.application.service import (
@@ -71,11 +71,34 @@ class ActivityStore(StoreBase):
         )
 
     @staticmethod
+    def next_aggregate_version(
+        session: Session, owner_id: UUID, aggregate_type: str, aggregate_id: UUID
+    ) -> int:
+        """The next ledger version of one record, serialised per record by a transaction lock."""
+
+        session.execute(
+            select(
+                func.pg_advisory_xact_lock(
+                    func.hashtextextended(f"sidekick:ledger:{aggregate_type}:{aggregate_id}", 0)
+                )
+            )
+        )
+        latest = session.scalar(
+            select(func.max(DomainEventRow.aggregate_version)).where(
+                DomainEventRow.owner_id == owner_id,
+                DomainEventRow.aggregate_type == aggregate_type,
+                DomainEventRow.aggregate_id == aggregate_id,
+            )
+        )
+        return (latest or 0) + 1
+
+    @staticmethod
     def activity_entries(
         session: Session,
         owner: UUID,
         *,
         aggregate_types: Sequence[str] | None,
+        excluded_aggregate_types: Sequence[str],
         aggregate_id: UUID | None,
         category: str | None,
         state: str | None,
@@ -86,12 +109,17 @@ class ActivityStore(StoreBase):
         at most `limit` rows.
 
         `aggregate_types` None keeps every type; a sequence keeps only those types.
+        `excluded_aggregate_types` drops the types named, whatever `aggregate_types` says.
         `aggregate_id` keeps the entries of one record (an index on owner, type and id covers it).
         """
 
         statement = select(ActivityEntryRow).where(ActivityEntryRow.owner_id == owner)
         if aggregate_types is not None:
             statement = statement.where(ActivityEntryRow.aggregate_type.in_(aggregate_types))
+        if excluded_aggregate_types:
+            statement = statement.where(
+                ActivityEntryRow.aggregate_type.not_in(excluded_aggregate_types)
+            )
         if aggregate_id is not None:
             statement = statement.where(ActivityEntryRow.aggregate_id == aggregate_id)
         if category is not None:

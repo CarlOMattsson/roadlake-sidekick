@@ -1026,6 +1026,25 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
             },
         )
 
+        # Communications: a matter and its reply draft.
+        matter = (
+            await call(
+                "save_communication_items",
+                {
+                    "idempotency_key": key + "commitems",
+                    "items": [{"changes": {"title": "Reply to the supplier"}}],
+                },
+            )
+        )["items"][0]["item"]
+        await call(
+            "save_communication_draft",
+            {
+                "idempotency_key": key + "commdraft",
+                "item_id": matter["id"],
+                "body": "Thank you, we accept.",
+            },
+        )
+
         # Licence and memory settings. The test instance has no licence public key, so the key is
         # refused and the refusal is audited (closed reason, no key text) under the request's id.
         await call("set_license_key", {"key": "not-a-real-licence-key"})
@@ -1035,7 +1054,7 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
         # The webhook token made before the scenario started is revoked once the owner confirms.
         await call(
             "revoke_connection",
-            {"kind": "webhook_token", "connection_id": str(hook.record.id), "confirm": True},
+            {"kind": "webhook_token", "connection_id": str(hook.record.id)},
         )
 
     async with Client(server) as client:

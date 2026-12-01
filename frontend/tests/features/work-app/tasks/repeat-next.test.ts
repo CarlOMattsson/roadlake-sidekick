@@ -1,32 +1,58 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BARE_DATE_MINUTE,
   dayText,
-  nextOccurrenceDay,
+  minuteText,
+  nextOccurrence,
   weekdayOf,
   type NextRule,
+  type WallTime,
 } from "@/features/work-app/tasks/repeat-next";
 
 /*
  * The next occurrence of a repeat rule, mirroring RecurrenceRule.next_due_at in the backend (the expected days follow its
- * rules by hand). `today` stands for the day the Task is completed; Friday 20 November 2026 unless a case says otherwise.
+ * rules by hand; the cases under "the time of day" are the backend's own, from tests/unit/test_task_recurrence*.py).
+ * `today` stands for the day the Task is completed, Friday 20 November 2026 at 10:00 unless a case says otherwise; a
+ * due day without a time is a bare date (23:59).
  */
 
 const DAY_MS = 86_400_000;
 const day = (year: number, month: number, date: number) =>
   Math.round(Date.UTC(year, month - 1, date) / DAY_MS);
 const FRIDAY = day(2026, 11, 20);
+const TEN = 10 * 60;
 
 function next(
   rule: NextRule,
   options: { today?: number; due?: number | null } = {},
 ): string | null {
-  const found = nextOccurrenceDay(
+  const found = nextOccurrence(
     rule,
-    options.today ?? FRIDAY,
-    options.due ?? null,
+    { day: options.today ?? FRIDAY, minute: TEN },
+    options.due == null ? null : { day: options.due, minute: BARE_DATE_MINUTE },
   );
-  return found === null ? null : dayText(found);
+  return found === null ? null : dayText(found.day);
+}
+
+/** A wall time from `YYYY-MM-DD HH:MM`. */
+function at(text: string): WallTime {
+  const [date, clock] = text.split(" ") as [string, string];
+  const [year, month, date_] = date.split("-").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const [hour, minute] = clock.split(":").map(Number) as [number, number];
+  return { day: day(year, month, date_), minute: hour * 60 + minute };
+}
+
+/** The next occurrence as `YYYY-MM-DD HH:MM`, completed at `now` with the Task due at `due`. */
+function nextAt(rule: NextRule, now: string, due?: string): string | null {
+  const found = nextOccurrence(rule, at(now), due ? at(due) : null);
+  return found === null
+    ? null
+    : `${dayText(found.day)} ${minuteText(found.minute)}`;
 }
 
 describe("weekdayOf", () => {
@@ -225,5 +251,163 @@ describe("the end of a rule", () => {
   it("gives nothing for an interval the server would refuse", () => {
     expect(next({ frequency: "daily", interval: 0 })).toBeNull();
     expect(next({ frequency: "daily", interval: 13 })).toBeNull();
+  });
+});
+
+describe("the time of day of the next occurrence", () => {
+  const fixed = { mode: "fixed_calendar" as const };
+
+  it("from the completion counts the days from the completion, at the due date's time", () => {
+    // test_recurring_completion_reopens_same_task_and_keeps_history: due and done Friday 21 August 10:00.
+    expect(
+      nextAt(
+        { frequency: "weekly", weekdays: [4] },
+        "2026-08-21 10:00",
+        "2026-08-21 10:00",
+      ),
+    ).toBe("2026-08-28 10:00");
+    // Backend 20289ebb: due at 09:00, done at 14:05, the next run is tomorrow at 09:00.
+    expect(
+      nextAt({ frequency: "daily" }, "2026-11-20 14:05", "2026-11-20 09:00"),
+    ).toBe("2026-11-21 09:00");
+    // A bare date stays a bare date.
+    expect(
+      nextAt({ frequency: "daily" }, "2026-11-20 14:05", "2026-11-20 23:59"),
+    ).toBe("2026-11-21 23:59");
+    // Without a due date the completion's time stands.
+    expect(nextAt({ frequency: "daily" }, "2026-11-20 14:05")).toBe(
+      "2026-11-21 14:05",
+    );
+    // test_a_monthly_rule_without_a_day_keeps_the_day_the_task_was_due.
+    expect(
+      nextAt({ frequency: "monthly" }, "2026-11-03 09:00", "2026-11-15 09:00"),
+    ).toBe("2026-12-15 09:00");
+    // test_old_stored_rule_without_a_mode_counts_from_completion (a year from the completion, at the due time).
+    expect(
+      nextAt({ frequency: "yearly" }, "2026-04-01 10:00", "2026-03-12 08:00"),
+    ).toBe("2027-04-01 08:00");
+  });
+
+  it("on a fixed calendar keeps the due date's time, not the completion's", () => {
+    // test_the_due_dates_wall_clock_time_is_kept_not_the_completions.
+    expect(
+      nextAt(
+        { frequency: "yearly", ...fixed },
+        "2026-11-28 21:45",
+        "2026-03-01 09:00",
+      ),
+    ).toBe("2027-03-01 09:00");
+  });
+
+  it("on a fixed calendar reads the time: a grid day whose time is still ahead is the next one", () => {
+    // test_daily_skips_the_days_that_have_passed_and_stays_on_the_due_time.
+    const rule = { frequency: "daily" as const, interval: 3, ...fixed };
+    const due = "2026-08-01 09:00";
+    expect(nextAt(rule, "2026-08-31 10:00", due)).toBe("2026-09-03 09:00");
+    expect(nextAt(rule, "2026-08-31 08:00", due)).toBe("2026-08-31 09:00");
+    expect(nextAt(rule, "2026-07-20 08:00", due)).toBe("2026-08-04 09:00");
+    // test_a_task_completed_on_its_due_day_moves_a_whole_step.
+    expect(
+      nextAt(
+        { frequency: "daily", ...fixed },
+        "2026-08-01 10:00",
+        "2026-08-01 09:00",
+      ),
+    ).toBe("2026-08-02 09:00");
+  });
+
+  it("on a fixed calendar steps whole weeks, and keeps the due week's grid for weekdays", () => {
+    // test_weekly_without_weekdays_steps_whole_weeks_from_the_due_date.
+    const weeks = { frequency: "weekly" as const, interval: 2, ...fixed };
+    expect(nextAt(weeks, "2026-08-20 08:00", "2026-08-03 08:00")).toBe(
+      "2026-08-31 08:00",
+    );
+    expect(nextAt(weeks, "2026-08-01 08:00", "2026-08-03 08:00")).toBe(
+      "2026-08-17 08:00",
+    );
+    // test_weekly_weekdays_with_an_interval_keep_the_due_weeks_grid (due Monday 3 August 08:00).
+    const days = { ...weeks, weekdays: [0, 3] };
+    expect(nextAt(days, "2026-08-03 09:00", "2026-08-03 08:00")).toBe(
+      "2026-08-06 08:00",
+    );
+    expect(nextAt(days, "2026-08-12 08:00", "2026-08-03 08:00")).toBe(
+      "2026-08-17 08:00",
+    );
+    expect(nextAt(days, "2026-08-17 12:00", "2026-08-03 08:00")).toBe(
+      "2026-08-20 08:00",
+    );
+    // test_weekly_weekdays_completed_early_do_not_skip_the_coming_day.
+    expect(
+      nextAt(
+        { frequency: "weekly", weekdays: [0, 3], ...fixed },
+        "2026-08-03 07:00",
+        "2026-08-06 08:00",
+      ),
+    ).toBe("2026-08-10 08:00");
+  });
+
+  it("on a fixed calendar counts months from the due month, clamps and keeps the last weekday", () => {
+    // test_monthly_counts_from_the_due_month_and_is_never_overdue.
+    const rule = { frequency: "monthly" as const, day_of_month: 15, ...fixed };
+    expect(nextAt(rule, "2026-09-20 08:00", "2026-08-15 08:00")).toBe(
+      "2026-10-15 08:00",
+    );
+    expect(nextAt(rule, "2026-07-01 08:00", "2026-08-15 08:00")).toBe(
+      "2026-09-15 08:00",
+    );
+    expect(nextAt(rule, "2026-08-14 08:00", "2026-08-15 08:00")).toBe(
+      "2026-09-15 08:00",
+    );
+    // test_monthly_month_end_clamps_and_the_last_weekday_is_kept.
+    expect(
+      nextAt(
+        { frequency: "monthly", day_of_month: 31, ...fixed },
+        "2027-01-31 12:00",
+        "2027-01-31 08:00",
+      ),
+    ).toBe("2027-02-28 08:00");
+    expect(
+      nextAt(
+        { frequency: "monthly", last_weekday: true, ...fixed },
+        "2026-08-31 12:00",
+        "2026-08-31 08:00",
+      ),
+    ).toBe("2026-09-30 08:00");
+  });
+
+  it("on a fixed calendar without a due date counts from the completion, at its time", () => {
+    // test_a_rule_without_a_due_date_counts_from_the_completion.
+    expect(nextAt({ frequency: "yearly", ...fixed }, "2026-08-21 10:00")).toBe(
+      "2027-08-21 10:00",
+    );
+    expect(
+      nextAt(
+        { frequency: "weekly", weekdays: [4], ...fixed },
+        "2026-08-21 10:00",
+      ),
+    ).toBe("2026-08-28 10:00");
+  });
+
+  it("keeps a bare date bare on a fixed calendar: 23:59, a whole step on", () => {
+    expect(
+      nextAt(
+        { frequency: "daily", ...fixed },
+        "2026-11-20 10:00",
+        "2026-11-20 23:59",
+      ),
+    ).toBe("2026-11-21 23:59");
+  });
+
+  it("ends a fixed rule at its end date", () => {
+    // test_until_ends_a_fixed_rule.
+    const rule = {
+      frequency: "yearly" as const,
+      until: "2027-12-31",
+      ...fixed,
+    };
+    expect(nextAt(rule, "2026-11-28 08:00", "2026-03-01 08:00")).toBe(
+      "2027-03-01 08:00",
+    );
+    expect(nextAt(rule, "2027-04-01 08:00", "2027-03-01 08:00")).toBeNull();
   });
 });

@@ -657,6 +657,7 @@ async def test_every_tool_with_a_ticket_binding_takes_the_ticket_and_is_an_app_o
         "run_ai_plan",
         "approve_automation",
         "approve_suggestion_group",
+        "revoke_connection",
     }
     for name, tool in bound.items():
         assert TICKET_ARGUMENT in tool.parameters["properties"], name
@@ -680,4 +681,8 @@ async def test_the_app_only_tools_without_a_ticket_are_exactly_the_photo_and_rep
     }
     # No app card calls these yet, so none has a result that could carry a ticket for it; each is
     # still refused without the origin mark. A tool added here needs a ticket or a decision.
-    assert without_ticket == set(JOURNAL_PHOTO_TOOL_NAMES) | AUTOMATION_REPORT_APP_TOOLS
+    # `poll_communications` is the open Communications room's own read: it decides nothing, so no
+    # ticket is needed, and it is refused by name without the origin mark.
+    assert without_ticket == (
+        set(JOURNAL_PHOTO_TOOL_NAMES) | AUTOMATION_REPORT_APP_TOOLS | {"poll_communications"}
+    )

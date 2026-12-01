@@ -101,7 +101,7 @@ afterEach(() => {
 
 it("keeps the strip's rooms in a fixed order: the cells, then the rows of Mer", () => {
   expect(PRIMARY_ROOM_IDS).toEqual(["start", "work", "journal", "shopping"]);
-  expect(MORE_ROOM_IDS).toEqual(["contacts"]);
+  expect(MORE_ROOM_IDS).toEqual(["contacts", "communications"]);
   expect(STRIP_ROOM_IDS).toEqual([...PRIMARY_ROOM_IDS, ...MORE_ROOM_IDS]);
 });
 

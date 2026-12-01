@@ -1,5 +1,14 @@
 import { clearWire } from "@/lib/mcp/clear-wire";
+import {
+  closedField,
+  currentVersionField,
+} from "@/features/mcp-apps/error-fields";
 import { applyHostStyle } from "@/features/mcp-apps/host-style";
+import {
+  appToolsEnabled,
+  createAppToolsEndpoint,
+  type AppTool,
+} from "@/features/mcp-apps/app-tools";
 
 /**
  * MCP Apps 2026-01-26 host bridge shared by every Sidekick App resource.
@@ -151,6 +160,10 @@ const DECISION_TOOLS: Readonly<
     objectArg: "group_digest",
     refresh: { tool: "list_suggestions", args: () => ({}) },
   },
+  revoke_connection: {
+    objectArg: "connection_id",
+    refresh: { tool: "list_connections", args: () => ({}) },
+  },
 };
 
 /**
@@ -180,16 +193,23 @@ export type HostToolResult = { structuredContent: unknown; isError: boolean };
 /**
  * A tools/call the server answered with isError. `code` is the server's closed error code
  * (for example "conflict") and `reason` its closed reason (for example "ai_budget_reached") when
- * present; the message stays generic so no backend text leaks.
+ * present; the message stays generic so no backend text leaks. A stale-version conflict also names the version the
+ * record has now as `currentVersion` (a bare non-negative integer, otherwise left out).
  */
 export class HostToolError extends Error {
   readonly code: string | undefined;
   readonly reason: string | undefined;
-  constructor(code: string | undefined, reason?: string) {
+  readonly currentVersion: number | undefined;
+  constructor(
+    code: string | undefined,
+    reason?: string,
+    currentVersion?: number,
+  ) {
     super("Tool request failed");
     this.name = "HostToolError";
     this.code = code;
     this.reason = reason;
+    this.currentVersion = currentVersion;
   }
 }
 
@@ -234,6 +254,13 @@ export type HostBridge = {
    * teardown it resolves false. It never throws.
    */
   openLink: (url: string) => Promise<boolean>;
+  /**
+   * App Tools probe (SIDEKICK_MCP_APP_TOOLS, off by default): exposes a tool of the app to the host, which may list and
+   * call it (`tools/list`, `tools/call` host to view). Returns the function that removes it. With the flag off, nothing
+   * is declared or listed and the tool is never reachable, so this is safe to call always. A tool may only read or
+   * change what the view shows; see app-tools.ts.
+   */
+  registerTool: (tool: AppTool) => () => void;
   /** What the host supports. All true before the handshake and for hosts that declare nothing. */
   getFeatures: () => HostFeatures;
   onToolResult: (listener: (result: HostToolResult) => void) => void;
@@ -265,17 +292,6 @@ function hasId(id: unknown): boolean {
   return id !== undefined && id !== null;
 }
 
-/** Sidekick error results carry a short closed code and reason; anything else is dropped. */
-function closedField(
-  structured: unknown,
-  field: "code" | "reason",
-): string | undefined {
-  const value = (structured as Record<string, unknown> | null | undefined)?.[
-    field
-  ];
-  return typeof value === "string" && value.length <= 64 ? value : undefined;
-}
-
 export function createHostBridge(app: {
   name: string;
   version: string;
@@ -286,6 +302,11 @@ export function createHostBridge(app: {
   let lastContext: { text: string; sentAt: number } | undefined;
   let lastMessage: { text: string; sentAt: number } | undefined;
   let features: HostFeatures = featuresFrom(undefined);
+  const appTools = createAppToolsEndpoint({
+    enabled: appToolsEnabled(),
+    send,
+    ready: () => handshakeDone && !closed,
+  });
   const pending = new Map<
     number,
     {
@@ -408,6 +429,11 @@ export function createHostBridge(app: {
       };
       applyHostStyle(hostContext, document.documentElement);
       for (const listener of hostContextListeners) listener(hostContext);
+    } else if (
+      message.method === "tools/list" ||
+      message.method === "tools/call"
+    ) {
+      appTools.answer(message);
     } else if (message.method === "ping") {
       // A ping without an id is a notification and gets no reply.
       if (hasId(message.id)) send({ id: message.id, result: {} });
@@ -455,6 +481,7 @@ export function createHostBridge(app: {
       throw new HostToolError(
         closedField(result.structuredContent, "code"),
         closedField(result.structuredContent, "reason"),
+        currentVersionField(result.structuredContent),
       );
     if (result.structuredContent === undefined)
       throw new HostToolError(undefined);
@@ -468,7 +495,10 @@ export function createHostBridge(app: {
       return request("ui/initialize", {
         protocolVersion: MCP_APPS_PROTOCOL_VERSION,
         appInfo: app,
-        appCapabilities: { availableDisplayModes: APP_DISPLAY_MODES },
+        appCapabilities: {
+          availableDisplayModes: APP_DISPLAY_MODES,
+          ...appTools.capability,
+        },
       })
         .then((value) => {
           const host = value as {
@@ -583,6 +613,9 @@ export function createHostBridge(app: {
         () => true,
         () => false,
       );
+    },
+    registerTool(tool) {
+      return appTools.register(tool);
     },
     getFeatures() {
       return features;

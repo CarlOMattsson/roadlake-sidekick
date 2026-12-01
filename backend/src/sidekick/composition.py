@@ -21,6 +21,9 @@ from sidekick.automations.application.suggestions import SuggestionService
 from sidekick.automations.effect_applier import ServiceEffectApplier
 from sidekick.automations.persistence import SqlAutomationStore
 from sidekick.automations.report_store import SqlReportStore
+from sidekick.communications.application import CommunicationService
+from sidekick.communications.persistence import SqlCommunicationStore
+from sidekick.communications.start_counts_store import CommunicationStartCounter
 from sidekick.companion.persistence import CompanionDeviceStore
 from sidekick.companion.push import PushSubscriptionService
 from sidekick.companion.push_outbox_store import install_wake_hook
@@ -153,6 +156,10 @@ class Container:
     automation_report: AutomationReportService
     # The owner's standing prompts for Claude on a schedule, composed from the other rooms on start.
     ready_conversations: ReadyConversationService
+    # The Communications room (opt-in): matters the owner follows and their reply drafts.
+    communications: CommunicationService
+    # The two counts the Start view shows about it (numbers only, never a title or a name).
+    communication_start_counter: CommunicationStartCounter
     # The Android companion's services (ADR-005): pairing and device tokens, push endpoints, and
     # the reminders the phone fetches. The companion routes reach them only through here.
     companion_devices: CompanionDeviceService
@@ -359,6 +366,19 @@ def _create_shopping_service(
     )
 
 
+def _create_communications(
+    factory: SessionFactory, settings: Settings, telemetry: TelemetryPort, cursor_codec: CursorCodec
+) -> CommunicationService:
+    """The Communications room (opt-in): matters the owner follows and their reply drafts."""
+
+    return CommunicationService(
+        SqlCommunicationStore(factory, telemetry),
+        SystemClock(),
+        settings.owner_zone,
+        cursor_codec,
+    )
+
+
 def _create_ready_service(
     factory: SessionFactory,
     settings: Settings,
@@ -440,10 +460,9 @@ def create_auto_apply_service(
         )
     stores = create_stores(factory, telemetry)
     cursor_codec = CursorCodec(settings.cursor_signing_key)
-    tasks = _create_task_service(
-        settings, stores, cursor_codec, ActivityLedger(ActivityStore(factory, telemetry))
-    )
-    contacts = ContactService(stores.contacts, SystemClock(), cursor_codec)
+    ledger = ActivityLedger(ActivityStore(factory, telemetry))
+    tasks = _create_task_service(settings, stores, cursor_codec, ledger)
+    contacts = ContactService(stores.contacts, SystemClock(), cursor_codec, ledger)
     return _create_suggestion_service(
         SqlAutomationStore(factory, telemetry),
         tasks,
@@ -453,6 +472,16 @@ def create_auto_apply_service(
         settings,
         telemetry,
     )
+
+
+def _install_push_wake(factory: SessionFactory, settings: Settings) -> None:
+    """With push on, Task and Step changes queue a wake push in the writing transaction (ADR-005,
+    D-078: push through UnifiedPush)."""
+
+    if settings.push_enabled:
+        install_wake_hook(
+            factory, min_interval=timedelta(seconds=settings.push_wake_min_interval_seconds)
+        )
 
 
 def create_container(
@@ -465,19 +494,13 @@ def create_container(
         require_unprivileged_role=settings.environment == "production",
         timeouts=settings.database_timeouts,
     )
-    if settings.push_enabled:
-        # Task and Step changes queue a wake push in the writing transaction (ADR-005, D-078: push
-        # through UnifiedPush).
-        install_wake_hook(
-            factory, min_interval=timedelta(seconds=settings.push_wake_min_interval_seconds)
-        )
+    _install_push_wake(factory, settings)
     refuse_ai_key_outside_ai_worker(settings)
     resolved_telemetry = telemetry or configure_observability(settings.environment)
     stores = create_stores(factory, resolved_telemetry)
     cursor_codec = CursorCodec(settings.cursor_signing_key)
     activity_store = ActivityStore(factory, resolved_telemetry)
     activity_ledger = ActivityLedger(activity_store)
-    activity_service = ActivityService(activity_store, cursor_codec)
     tasks = _create_task_service(settings, stores, cursor_codec, activity_ledger)
     projects = ProjectService(stores.tasks, SystemClock(), cursor_codec)
     contexts = ContextService(
@@ -490,7 +513,7 @@ def create_container(
     ai_services = _create_ai_services(
         settings, stores.work, cursor_codec, resolved_telemetry, activity_ledger
     )
-    contacts = ContactService(stores.contacts, SystemClock(), cursor_codec)
+    contacts = ContactService(stores.contacts, SystemClock(), cursor_codec, activity_ledger)
     automation_store = SqlAutomationStore(factory, resolved_telemetry)
     memory_store = SqlAlchemyMemoryStore(factory)
     auth_service = create_auth_service(factory, settings, memory_store)
@@ -516,7 +539,9 @@ def create_container(
         task_bulk=TaskBulkService(tasks),
         task_review=TaskReviewService(tasks),
         contacts=contacts,
-        contact_relations=ContactRelationService(stores.contacts, SystemClock(), cursor_codec),
+        contact_relations=ContactRelationService(
+            stores.contacts, SystemClock(), cursor_codec, activity_ledger
+        ),
         journal=JournalService(stores.journal, SystemClock(), cursor_codec),
         journal_capture=JournalCaptureService(stores.journal, SystemClock()),
         journal_day=journal_day,
@@ -536,7 +561,7 @@ def create_container(
         ),
         journal_analysis=JournalAnalysisService(stores.journal, SystemClock()),
         journal_finalize=JournalFinalizeService(stores.journal, SystemClock()),
-        activity=activity_service,
+        activity=ActivityService(activity_store, cursor_codec),
         lifecycle=create_lifecycle_service(factory, resolved_telemetry, settings),
         process_runs=ProcessRunService(stores.work, tasks, SystemClock(), activity_ledger),
         ai_plans=ai_services.plans,
@@ -561,6 +586,8 @@ def create_container(
             resolved_telemetry,
             (work_lists, contacts, shopping, journal_day, automation_activity),
         ),
+        communications=_create_communications(factory, settings, resolved_telemetry, cursor_codec),
+        communication_start_counter=CommunicationStartCounter(factory, resolved_telemetry),
         companion_devices=companion_devices,
         push_subscriptions=PushSubscriptionService.from_settings(
             SqlPushSubscriptionStore(factory), settings

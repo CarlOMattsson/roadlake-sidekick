@@ -7,6 +7,7 @@ import { ErrorNotice, toolResultCause } from "../mcp-apps/ui/states";
 import { toolOffered } from "../mcp-apps/tool-support";
 import type { ToolResults } from "../../lib/mcp/tool-results.generated";
 import { BatchCard, batchSummary, type BatchSummary } from "./batch-card";
+import type { MatchActions } from "./batch-match";
 import { shoppingEn, shoppingSv } from "./labels";
 import { ShoppingView } from "./shopping-view";
 import {
@@ -17,6 +18,22 @@ import {
 } from "./transport";
 
 /** The shopping room: all state and rendering of the Sidekick shopping app. The entry only mounts it. */
+
+/** Sets one item bought or open at `version` (set_shopping_item_purchased). */
+function setPurchased(
+  call: RoomTransport["call"],
+  itemId: string,
+  purchased: boolean,
+  version: number,
+  key: string,
+) {
+  return call<{ item: ShoppingItem }>("set_shopping_item_purchased", {
+    item_id: itemId,
+    purchased,
+    version,
+    idempotency_key: key,
+  });
+}
 
 /** Every read and write goes through the host's tools/call; the room holds no credential and no URL. */
 function createShoppingTransport(
@@ -93,12 +110,7 @@ function createShoppingTransport(
         idempotency_key: key,
       }),
     purchase: (item, key) =>
-      call<{ item: ShoppingItem }>("set_shopping_item_purchased", {
-        item_id: item.id,
-        purchased: !item.purchased,
-        version: item.version,
-        idempotency_key: key,
-      }),
+      setPurchased(call, item.id, !item.purchased, item.version, key),
   };
 }
 
@@ -229,6 +241,22 @@ export function ShoppingRoom(props: RoomProps) {
       ),
     [props.transport.call, searchContacts, canTrash, props.transport.offline],
   );
+  // Answering a possible match in the batch card puts the bought row back and trashes the new one, so both tools must be there.
+  const matchActions = useMemo<MatchActions | undefined>(() => {
+    const trash = api.trashItem;
+    if (!trash) return undefined;
+    return {
+      putBack: (match, key) =>
+        setPurchased(
+          props.transport.call,
+          match.item_id,
+          false,
+          match.version,
+          key,
+        ),
+      trash: (item, key) => trash(item.id, item.version, key),
+    };
+  }, [api, props.transport.call]);
   const locale = appLocale();
   const labels = locale.startsWith("sv") ? shoppingSv : shoppingEn;
   const fullscreen = props.mode === "full";
@@ -313,9 +341,16 @@ export function ShoppingRoom(props: RoomProps) {
   if (batch && !fullscreen) {
     return (
       <BatchCard
+        // A new result asks its own questions: the answers to the last one do not carry over.
+        key={revision}
         summary={batch}
         labels={labels}
         onOpen={canOpenFullscreen ? requestFullscreen : undefined}
+        actions={matchActions}
+        onAnswered={(sentence) => {
+          props.transport.updateModelContext(sentence).catch(() => undefined);
+          props.onDirty?.(["shopping"]);
+        }}
       />
     );
   }

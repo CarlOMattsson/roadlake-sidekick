@@ -58,6 +58,7 @@ Replaced decisions (D-036, D-051, D-056, D-085, D-086) are in the [archive](arch
 | D-096 | [AI-delegated steps](#d-096---ai-delegated-steps) |
 | D-097 | [The server runs approved AI steps](#d-097---the-server-runs-approved-ai-steps) |
 | D-098 | [Automations, suggestions and journal photos](#d-098---automations-suggestions-and-journal-photos) |
+| D-099 | [Communications: the host sends, the owner approves](#d-099---communications-the-host-sends-the-owner-approves) |
 
 ### D-004 - One set of use cases for HTTP and MCP
 
@@ -429,3 +430,18 @@ authorises anything. Automations are off by default and are enabled per installa
 photos are stored as files with their metadata in PostgreSQL, can be erased through the trash, never go to memory, and
 are downscaled and re-encoded by the client before upload. This partly amends D-064: the narrow deciding tool and the
 app-only group approval apply to suggestions and to nothing else. No chat engine, provider registry or agent returns.
+
+### D-099 - Communications: the host sends, the owner approves
+
+Status: Accepted (2026-12-01); recorded as [ADR-015](adr/ADR-015-communications-send-approval.md); builds on
+[D-057](#d-057---small-changes-directly-destructive-operations-always-confirmed) and leaves
+[ADR-013](adr/ADR-013-automations-and-suggestions.md) unchanged.
+Sidekick never fetches and never sends. The host's own connectors read Slack, Gmail or Outlook and send replies;
+Sidekick holds the working state, the exact approved draft and an honest outcome, and it cannot stop the host from
+calling a connector directly. Source text is kept only in a separate temporary table: at most 24 hours, deleted outright
+when the matter is resolved or trashed, never exported, indexed, logged or sent to memory, and left out of the dumps the
+operations scripts take. Every source is reference only unless a setting allows temporary content for Gmail or Outlook.
+Only the owner approves a reply, one draft at a time, in the app, with a decision ticket bound to a digest of exactly what
+was shown (text, account, recipients, subject and reply target); the approval lasts at most 24 hours and any change
+clears it. Sending needs the opt-in scope `communications:deliver`, allows one live attempt per draft, records `sent`,
+`failed` or `unknown` with how it is known, and never resends on its own. Automations never get a send effect.

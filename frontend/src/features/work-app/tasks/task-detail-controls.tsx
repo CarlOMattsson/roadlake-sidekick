@@ -14,7 +14,7 @@ import {
 import { dateInputValue } from "./task-edit";
 import { triageDueAt } from "../shared/work-items";
 import { useUndoHold } from "../../mcp-apps/ui/undo-hold";
-import { PropLabel } from "./chip-choices";
+import { PropLabel } from "../../mcp-apps/ui/chip-choices";
 import { taskPlaceLabelsFor } from "./task-place-labels";
 
 /** The ⋯ is the one shared glyph of mcp-apps/ui/icons.tsx. */
@@ -107,7 +107,7 @@ export function TaskProps({
         <button
           ref={dueChip}
           type="button"
-          className="sk-chip work-prop-chip"
+          className="sk-chip sk-prop-chip"
           aria-label={hasDue && sentence ? `${dueName}: ${sentence}` : dueName}
           aria-expanded={open === "due"}
           disabled={busy}
@@ -122,7 +122,7 @@ export function TaskProps({
         <button
           ref={statusChip}
           type="button"
-          className="sk-chip work-prop-chip"
+          className="sk-chip sk-prop-chip"
           aria-label={`${dl.changeStatus}: ${taskStatusLabel(t, status)}`}
           aria-expanded={open === "status"}
           disabled={busy}

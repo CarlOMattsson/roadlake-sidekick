@@ -14,6 +14,7 @@ import type {
   ToolResults,
 } from "../../lib/mcp/tool-results.generated";
 import type { RoomTransport } from "../mcp-apps/room-types";
+import { doneFrom, extrasOf, withExtras } from "./day-extras";
 import { emptyDay } from "./empty-day";
 import { withEntry } from "./entry-result";
 import type { DayPhotoIds, PhotoTransport } from "./photo-transport";
@@ -27,6 +28,7 @@ import {
   type TagTransport,
 } from "./tag-transport";
 
+export { doneFrom };
 export type JournalKeyPoint =
   ToolResults["get_journal_entry"]["entry"]["key_points"][number];
 /** One linked Project or Contact. `label` is its name; null when the read had no content or scope. */
@@ -64,6 +66,8 @@ export type JournalDonePurchase = Item<JournalDayResult["done"]["purchases"]>;
  * `counts` are the real totals and `truncated` is true when a list was cut.
  */
 export type JournalDone = JournalDayResult["done"];
+/** The Communications matters touched on the day (`communications`): ongoing or resolved, with the names they concern. */
+export type JournalCommunications = JournalDayResult["communications"];
 /** One day. `done` is absent from an older server: the day then shows no Gjort section. */
 export type JournalDay = Pick<
   JournalDayResult,
@@ -72,6 +76,7 @@ export type JournalDay = Pick<
   entries: JournalEntry[];
   summary: JournalDaySummary;
   done?: JournalDone;
+  communications?: JournalCommunications;
   /** The owner's IANA zone, named by the server; absent from an older server. */
   owner_timezone?: string;
 } & DayPhotoIds;
@@ -310,8 +315,8 @@ export function createJournalTransport(
         include_content: true,
         limit: 50,
       }).then(
-        // `done` is checked as the root's is; a malformed one is dropped, not drawn.
-        ({ done, ...day }) => ({ ...day, ...withDone(done) }),
+        // `done` and `communications` are checked as the root's are; a malformed one is dropped, not drawn.
+        withExtras,
         (error: unknown) => {
           if (isNotFound(error)) return emptyDay(journalDate);
           throw error;
@@ -513,7 +518,7 @@ export function rootFromToolResult(
         entries: data.entries,
         next_cursor: cursorFrom(data),
         summary: data.summary as JournalDaySummary,
-        ...withDone((data as { done?: unknown }).done),
+        ...extrasOf(data),
         ...withOwnerTimezone(
           (data as { owner_timezone?: unknown }).owner_timezone,
         ),
@@ -586,50 +591,7 @@ function isPendingItem(value: unknown): value is JournalPendingItem {
   );
 }
 
-/**
- * The day's `done` when it has the shape the journal read returns: `tasks`, `steps` and `purchases`, each a list of objects whose id, title and time
- * (`completed_at`, or `purchased_at` for purchases) are strings. `counts` falls back to the list lengths and `truncated` to false. Anything else, or an older server
- * without the field, gives no `done`, and the day shows no Gjort section.
- */
-export function doneFrom(value: unknown): JournalDone | undefined {
-  if (!isPlainObject(value)) return undefined;
-  const list = <T>(items: unknown, time: string): T[] | undefined =>
-    Array.isArray(items) &&
-    items.every(
-      (item) =>
-        isPlainObject(item) &&
-        typeof item.id === "string" &&
-        typeof item.title === "string" &&
-        typeof item[time] === "string",
-    )
-      ? (items as T[])
-      : undefined;
-  const tasks = list<JournalDoneTask>(value.tasks, "completed_at");
-  const steps = list<JournalDoneStep>(value.steps, "completed_at");
-  const purchases = list<JournalDonePurchase>(value.purchases, "purchased_at");
-  if (!tasks || !steps || !purchases) return undefined;
-  const counts = isPlainObject(value.counts) ? value.counts : {};
-  const count = (n: unknown, shown: number) =>
-    typeof n === "number" && Number.isFinite(n) ? Math.max(n, shown) : shown;
-  return {
-    tasks,
-    steps,
-    purchases,
-    counts: {
-      tasks: count(counts.tasks, tasks.length),
-      steps: count(counts.steps, steps.length),
-      purchases: count(counts.purchases, purchases.length),
-    },
-    truncated: value.truncated === true,
-  };
-}
-
 /** The owner's zone the server named on a day result; anything but a non-empty string is left out. */
 function withOwnerTimezone(value: unknown): { owner_timezone?: string } {
   return typeof value === "string" && value ? { owner_timezone: value } : {};
-}
-
-function withDone(value: unknown): { done?: JournalDone } {
-  const done = doneFrom(value);
-  return done ? { done } : {};
 }

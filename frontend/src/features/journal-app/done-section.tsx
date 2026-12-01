@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { ReactNode } from "react";
+import { ChevronRightIcon } from "../mcp-apps/ui/icons";
 import { Fold } from "../mcp-apps/ui/fold";
 import { formatTime } from "./dates";
 import type { JournalLabels } from "./labels";
@@ -48,7 +49,7 @@ const doneRowLimit = 3;
 type DoneKind = "tasks" | "steps" | "purchases";
 
 /** One kind in the open section: its label, its rows (at most three until the owner asks for all) and the server's cut. */
-function DoneGroup({
+export function DoneGroup({
   id,
   label,
   rows,
@@ -56,10 +57,19 @@ function DoneGroup({
   whole,
   onWhole,
   labels: t,
+  hideLabel = false,
 }: {
   id: string;
   label: string;
-  rows: { key: string; row: ReactNode }[];
+  /** The label names the list for a screen reader only, where the fold above already says what the rows are. */
+  hideLabel?: boolean;
+  /** `onOpen` makes the whole row a button with the row template's › column; without it the row is plain text. */
+  rows: {
+    key: string;
+    row: ReactNode;
+    onOpen?: () => void;
+    openLabel?: string;
+  }[];
   /** How many the server counted but did not send (it sends at most 50 per kind). */
   unsent: number;
   whole: boolean;
@@ -71,13 +81,39 @@ function DoneGroup({
   const shown = whole ? rows : rows.slice(0, doneRowLimit);
   return (
     <>
-      <p className="journal-done-label" id={`${id}-label`}>
+      <p
+        className={
+          hideLabel
+            ? "journal-done-label journal-visually-hidden"
+            : "journal-done-label"
+        }
+        id={`${id}-label`}
+      >
         {label}
       </p>
       <ul id={id} className="journal-done-list" aria-labelledby={`${id}-label`}>
-        {shown.map(({ key, row }) => (
-          <li key={key} className="journal-done-row">
-            <div className="journal-entry-card">{row}</div>
+        {shown.map(({ key, row, onOpen, openLabel }) => (
+          <li
+            key={key}
+            className="journal-done-row"
+            data-navigates={onOpen ? "true" : undefined}
+            data-sk-row={onOpen ? "" : undefined}
+          >
+            {onOpen ? (
+              <button
+                type="button"
+                className="journal-entry-card"
+                aria-label={openLabel}
+                onClick={onOpen}
+              >
+                {row}
+                <span className="journal-entry-chevron" aria-hidden="true">
+                  <ChevronRightIcon />
+                </span>
+              </button>
+            ) : (
+              <div className="journal-entry-card">{row}</div>
+            )}
           </li>
         ))}
       </ul>

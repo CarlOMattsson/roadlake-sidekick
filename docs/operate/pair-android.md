@@ -115,7 +115,7 @@ successful answer is the structured content of the MCP tool of the same name
 | `SIDEKICK_PUSH_AUTH_HOST` and `SIDEKICK_PUSH_AUTH_TOKEN` | Only for an own ntfy server that needs a token to publish. The host must also be in the allowlist. | unset |
 | `SIDEKICK_OWNER_TIMEZONE` | The zone for "today", the summary time and the quiet hours. | the built-in default |
 | `SIDEKICK_PUSH_SUMMARY_TIME`, `SIDEKICK_PUSH_DUE_LEAD_MINUTES`, `SIDEKICK_PUSH_QUIET_START`, `SIDEKICK_PUSH_QUIET_END` | When reminders fire. | 08:00, 15 minutes, 21:00, 07:00 |
-| `SIDEKICK_ENABLED_ROOMS` | Which rooms the server (and so the app) shows. | every room |
+| `SIDEKICK_ENABLED_ROOMS` | Which rooms the server (and so the app) shows. Communications is off unless named. | every room but Communications |
 
 The phone must reach the server over **HTTPS** at a public address, the same kind of address Claude uses for
 the connector (see the self-hosting guide below). The example Caddyfile in `deploy/selfhost/` already forwards the exact companion paths, and the API answers

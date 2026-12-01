@@ -3,7 +3,12 @@
 from datetime import date, datetime, tzinfo
 from zoneinfo import ZoneInfo
 
-WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+from sidekick.shared.locale import AppLocale
+
+WEEKDAYS: dict[AppLocale, tuple[str, ...]] = {
+    "sv": ("måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag"),
+    "en": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
+}
 
 
 def day_start(now: datetime, zone: tzinfo) -> datetime:
@@ -18,16 +23,19 @@ def month_start(now: datetime, zone: tzinfo) -> datetime:
     return day_start(now, zone).replace(day=1)
 
 
-def weekday_name(day: date) -> str:
-    """The English weekday name of a calendar day, such as "Thursday"."""
+def weekday_name(day: date, locale: AppLocale = "en") -> str:
+    """The weekday name of a calendar day in the chosen language, "Thursday" or "torsdag".
 
-    return WEEKDAYS[day.weekday()]
+    English is the default: the text of a write result is English whatever the app language is.
+    """
+
+    return WEEKDAYS[locale][day.weekday()]
 
 
-def day_label(day: date) -> str:
+def day_label(day: date, locale: AppLocale = "en") -> str:
     """A calendar day with its weekday, such as "Thursday 2026-12-03"."""
 
-    return f"{weekday_name(day)} {day.isoformat()}"
+    return f"{weekday_name(day, locale)} {day.isoformat()}"
 
 
 def moment_label(instant: datetime, zone: ZoneInfo) -> str:

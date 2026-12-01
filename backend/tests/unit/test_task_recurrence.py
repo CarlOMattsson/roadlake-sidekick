@@ -194,6 +194,51 @@ def test_daily_recurrence_keeps_local_wall_clock_across_a_clock_change() -> None
     assert rule.next_due_at(anchor, STOCKHOLM) == datetime(2026, 10, 25, 8, 0, tzinfo=UTC)
 
 
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        (RecurrenceRule(frequency="daily"), datetime(2026, 12, 3, 22, 59, tzinfo=UTC)),
+        (RecurrenceRule(frequency="weekly"), datetime(2026, 12, 9, 22, 59, tzinfo=UTC)),
+        (
+            RecurrenceRule(frequency="weekly", weekdays=(3,)),
+            datetime(2026, 12, 3, 22, 59, tzinfo=UTC),
+        ),
+        (
+            RecurrenceRule(frequency="weekly", weekdays=(0, 3), interval=2),
+            datetime(2026, 12, 3, 22, 59, tzinfo=UTC),
+        ),
+        (RecurrenceRule(frequency="monthly"), datetime(2027, 1, 3, 22, 59, tzinfo=UTC)),
+        (RecurrenceRule(frequency="yearly"), datetime(2027, 12, 2, 22, 59, tzinfo=UTC)),
+    ],
+)
+def test_a_timed_task_counts_the_date_from_completion_and_keeps_its_due_time(
+    rule: RecurrenceRule, expected: datetime
+) -> None:
+    # Due Thursday 23:59 in Stockholm (22:59 UTC), completed Wednesday 2 December at 12:00 local.
+    due = datetime(2026, 12, 3, 22, 59, tzinfo=UTC)
+    completed = datetime(2026, 12, 2, 11, 0, tzinfo=UTC)
+
+    assert rule.next_due_at(completed, STOCKHOLM, due) == expected
+
+
+def test_a_timed_task_keeps_its_due_wall_clock_across_a_clock_change() -> None:
+    rule = RecurrenceRule(frequency="daily")
+    # Due 09:00 Stockholm on Saturday 24 October (07:00 UTC, CEST), completed that evening at
+    # 20:00; Sunday 25 October is CET, so 09:00 local is 08:00 UTC.
+    due = datetime(2026, 10, 24, 7, 0, tzinfo=UTC)
+    completed = datetime(2026, 10, 24, 18, 0, tzinfo=UTC)
+
+    assert rule.next_due_at(completed, STOCKHOLM, due) == datetime(2026, 10, 25, 8, 0, tzinfo=UTC)
+
+
+def test_a_task_without_a_due_date_takes_the_time_of_the_completion() -> None:
+    completed = datetime(2026, 12, 2, 11, 0, tzinfo=UTC)
+
+    assert RecurrenceRule(frequency="daily").next_due_at(completed, STOCKHOLM) == datetime(
+        2026, 12, 3, 11, 0, tzinfo=UTC
+    )
+
+
 def test_until_is_compared_as_an_owner_date() -> None:
     rule = RecurrenceRule(frequency="daily", until=date(2026, 8, 24))
 
@@ -366,8 +411,9 @@ def test_a_monthly_due_month_is_read_in_the_owner_zone() -> None:
     rule = RecurrenceRule(frequency="monthly")
     # 23:30 UTC on 31 Jan is already 1 Feb in Stockholm, so the due month is February.
     due = datetime(2026, 1, 31, 23, 30, tzinfo=UTC)
+    # The occurrence is 1 March at the due time, 00:30 in Stockholm.
     assert rule.next_due_at(datetime(2026, 1, 20, 9, tzinfo=UTC), STOCKHOLM, due) == datetime(
-        2026, 3, 1, 9, tzinfo=UTC
+        2026, 2, 28, 23, 30, tzinfo=UTC
     )
 
 

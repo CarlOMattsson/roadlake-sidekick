@@ -31,7 +31,8 @@ class InstanceSettings(SettingsGroup):
     enabled_rooms: str = Field(
         default=DEFAULT_ENABLED_ROOMS,
         description="Comma-separated rooms shown: work, start, journal, shopping, contacts, "
-        "control. Work and Start are always on.",
+        "communications, control. Work and Start are always on. Communications is off unless "
+        "named.",
     )
     webhooks_enabled: bool = Field(
         default=False,

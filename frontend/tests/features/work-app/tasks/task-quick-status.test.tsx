@@ -238,9 +238,7 @@ describe("TaskFrame Markera klar", () => {
     const props = done.closest(".work-task-props");
     expect(props).not.toBeNull();
     expect(props?.lastElementChild).toBe(done);
-    expect(props?.querySelectorAll(".work-prop-chip").length).toBeGreaterThan(
-      0,
-    );
+    expect(props?.querySelectorAll(".sk-prop-chip").length).toBeGreaterThan(0);
   });
 
   it("writes Klar through the status write, with the shown version and key, and shows Återöppna with Ångra in the receipt bar", async () => {
@@ -385,7 +383,7 @@ async function dueLine(labels: WorkLabels = workEn): Promise<HTMLElement> {
   const chip = await screen.findByRole("button", {
     name: new RegExp(`^${labels.changeDue}: `),
   });
-  return chip.querySelector<HTMLElement>("span:not(.work-prop-label)") ?? chip;
+  return chip.querySelector<HTMLElement>("span:not(.sk-prop-label)") ?? chip;
 }
 
 // Thursday 12 November 2026, 11:00 on the owner's clock (Europe/Stockholm, UTC+1), and the end of the next day there.
@@ -475,7 +473,7 @@ describe("TaskFrame due date", () => {
       "work-task-late",
     ]);
     const place = screen.getByRole("button", { name: "Ändra plats: Kök" });
-    expect(place.querySelector(".work-prop-label")?.textContent).toBe("Plats");
+    expect(place.querySelector(".sk-prop-label")?.textContent).toBe("Plats");
     expect(within(place).getByText("Kök")).toBeInTheDocument();
     unmount();
 

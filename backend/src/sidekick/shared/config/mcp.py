@@ -31,6 +31,13 @@ class McpServerSettings(SettingsGroup):
         default=False,
         description="Show the month's AI cost as a row in Control; off by default.",
     )
+    mcp_app_tools: bool = Field(
+        default=False,
+        description=(
+            "Let the app expose its own tools to the host (MCP Apps `appCapabilities.tools`); "
+            "a probe, off by default."
+        ),
+    )
     mcp_stdio_owner_id: str = Field(
         default="",
         description="User UUID the local stdio entrance acts as; empty means it will not start.",

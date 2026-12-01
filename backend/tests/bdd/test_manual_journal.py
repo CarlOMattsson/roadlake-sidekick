@@ -12,6 +12,7 @@ from uuid import UUID
 
 import pytest
 
+from sidekick.journal.domain.day_communications import DayCommunications
 from sidekick.journal.domain.day_done import DayDone
 from sidekick.journal.domain.entry import (
     EntryHead,
@@ -96,6 +97,12 @@ class ManualJournalStore(InMemoryStore):
     def read_day_done(self, session: Any, actor: Any, journal_date: Any, zone: Any) -> DayDone:
         del session, actor, journal_date, zone
         return DayDone()
+
+    def read_day_communications(
+        self, session: Any, actor: Any, journal_date: Any, zone: Any, now: Any
+    ) -> DayCommunications:
+        del session, actor, journal_date, zone, now
+        return DayCommunications()
 
     def save_journal_source(self, session: Any, source: Any) -> None:
         del session

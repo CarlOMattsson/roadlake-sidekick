@@ -1,8 +1,8 @@
 """`list_connections` and `revoke_connection`: the owner's credentials over MCP.
 
-The list never carries a secret; the revoke is the only change, needs the owner scope and an
-explicit `confirm`, and really ends the credential. A companion device or a webhook token cannot
-call either tool, because `/mcp/` accepts neither.
+The list never carries a secret; the revoke is the only change, needs the owner scope and the
+app's proof (a decision ticket the list hands the app), and really ends the credential. A companion
+device or a webhook token cannot call either tool, because `/mcp/` accepts neither.
 """
 
 from __future__ import annotations
@@ -18,12 +18,19 @@ from fastmcp.client.client import CallToolResult
 from sqlalchemy import select
 
 from sidekick.mcp.annotations import DESTRUCTIVE, READ
+from sidekick.mcp.change_source import REQUIRES_APP_META
 from sidekick.mcp.connections import CONNECTION_TOOL_NAMES, CONNECTION_TOOL_SCOPES, CONNECTOR_NOTE
+from sidekick.mcp.decision_ticket import (
+    DECISION_TICKET_BINDING_META,
+    DECISION_TICKETS_META,
+    TICKET_ARGUMENT,
+)
 from sidekick.mcp.rooms import TOOL_ROOM
 from sidekick.mcp.tool_scopes import TOOL_SCOPES
 from sidekick.shared.persistence.models import AuditEventRow
 from sidekick.shared.types import Actor
 from tests.mcp.harness import SwitchableServer
+from tests.support.app_origin import origin_for
 from tests.support.companion import bearer
 from tests.support.connections import WITHOUT_OWNER_SCOPE, Connections, build_connections
 
@@ -68,7 +75,31 @@ def _everything(result: CallToolResult) -> str:
 async def _call(world: Connections, actor: Actor, tool: str, **arguments: Any) -> CallToolResult:
     server = SwitchableServer.build(world.container, actor)
     async with server.client(actor) as client:
-        return await client.call_tool(tool, arguments, raise_on_error=False)
+        return await client.call_tool(tool, arguments, meta=origin_for(tool), raise_on_error=False)
+
+
+def _tickets(result: CallToolResult) -> dict[str, str]:
+    return dict((result.meta or {}).get(DECISION_TICKETS_META) or {})
+
+
+def _is_app_only(result: CallToolResult) -> bool:
+    structured = result.structured_content or {}
+    return (
+        result.is_error
+        and structured.get("code") == "forbidden"
+        and structured.get("reason") == "app_only"
+    )
+
+
+async def _as_host_without_meta(
+    world: Connections, tool: str, arguments: dict[str, Any], *, ticket: str | None = None
+) -> CallToolResult:
+    """A call as a host that drops `params._meta`: no origin mark, the ticket if there is one."""
+
+    server = SwitchableServer.build(world.container, world.actor)
+    sent = {**arguments, **({TICKET_ARGUMENT: ticket} if ticket else {})}
+    async with server.client(world.actor) as client:
+        return await client.call_tool(tool, sent, raise_on_error=False)
 
 
 def _revoked_event_count(world: Connections) -> int:
@@ -155,23 +186,140 @@ async def test_the_list_needs_the_owner_scope() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.integration
-async def test_revoking_without_confirm_changes_nothing() -> None:
+async def test_the_revoke_is_hidden_from_the_model_and_needs_the_apps_proof() -> None:
     world = build_connections()
+    server = SwitchableServer.build(world.container, world.actor)
+    async with server.client(world.actor) as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
 
-    answer = await _call(
-        world,
-        world.actor,
-        "revoke_connection",
-        kind="companion_device",
-        connection_id=str(world.device_id),
+    meta = tools["revoke_connection"].meta or {}
+    assert meta["ui"]["visibility"] == ["app"]
+    assert "resourceUri" not in meta["ui"]
+    assert meta[REQUIRES_APP_META] is True
+    assert meta[DECISION_TICKET_BINDING_META] == {"object": "connection_id", "digest": "kind"}
+    assert "confirm" not in tools["revoke_connection"].inputSchema["properties"]
+    assert "app" not in (tools["list_connections"].meta or {}).get("ui", {}).get("visibility", [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_revoking_without_the_apps_proof_is_refused_and_changes_nothing() -> None:
+    world = build_connections()
+    arguments = {"kind": "companion_device", "connection_id": str(world.device_id)}
+
+    # The model's call: no origin mark and no ticket.
+    named = await _as_host_without_meta(world, "revoke_connection", arguments)
+    # A ticket that was not issued for this call, or was made up.
+    made_up = await _as_host_without_meta(
+        world, "revoke_connection", arguments, ticket="v1.9999999999.abc.def"
     )
 
-    assert not answer.is_error
-    assert (answer.structured_content or {})["status"] == "needs_confirmation"
-    assert (answer.structured_content or {})["connection"]["status"] == "active"
-    assert "cannot be undone" in " ".join(getattr(part, "text", "") for part in answer.content)
+    assert _is_app_only(named) and _is_app_only(made_up)
     assert _all_work(world) == [True, True, True]
     assert _revoked_event_count(world) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_the_list_hands_out_a_meta_ticket_for_each_connection_not_revoked() -> None:
+    world = build_connections()
+    revoked = {"kind": "webhook_token", "connection_id": str(world.hook_id)}
+    await _call(world, world.actor, "revoke_connection", **revoked)
+
+    listed = await _call(world, world.actor, "list_connections")
+
+    assert set(_tickets(listed)) == {
+        f"revoke_connection:{world.token_id}",
+        f"revoke_connection:{world.device_id}",
+    }
+    assert not [t for t in _tickets(listed).values() if t in _everything(listed)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_ticket_from_the_list_revokes_once_without_the_origin_mark() -> None:
+    world = build_connections()
+    server = SwitchableServer.build(world.container, world.actor)
+    arguments = {"kind": "companion_device", "connection_id": str(world.device_id)}
+    async with server.client(world.actor) as client:
+        listed = await client.call_tool("list_connections", {}, meta=origin_for("list_connections"))
+        ticket = _tickets(listed)[f"revoke_connection:{world.device_id}"]
+        # The ticket of another connection of the same owner does not hold for this one.
+        other = _tickets(listed)[f"revoke_connection:{world.token_id}"]
+        crossed = await client.call_tool(
+            "revoke_connection", {**arguments, TICKET_ARGUMENT: other}, raise_on_error=False
+        )
+        # The ticket was made for the kind it was listed under.
+        wrong_kind = await client.call_tool(
+            "revoke_connection",
+            {
+                "kind": "webhook_token",
+                "connection_id": str(world.device_id),
+                TICKET_ARGUMENT: ticket,
+            },
+            raise_on_error=False,
+        )
+        assert _is_app_only(crossed) and _is_app_only(wrong_kind)
+        assert _all_work(world) == [True, True, True]
+
+        done = await client.call_tool(
+            "revoke_connection", {**arguments, TICKET_ARGUMENT: ticket}, raise_on_error=False
+        )
+        again = await client.call_tool(
+            "revoke_connection", {**arguments, TICKET_ARGUMENT: ticket}, raise_on_error=False
+        )
+
+    assert not done.is_error
+    assert (done.structured_content or {})["status"] == "revoked"
+    assert _all_work(world) == [True, False, True]
+    assert _revoked_event_count(world) == 1
+    # A spent ticket is refused: the replay does nothing.
+    assert _is_app_only(again)
+    assert _revoked_event_count(world) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_ticket_is_not_valid_for_another_owner() -> None:
+    world = build_connections()
+    other = build_connections(world.app, "someone_else")
+    server = SwitchableServer.build(world.container, world.actor)
+    async with server.client(world.actor) as client:
+        listed = await client.call_tool("list_connections", {}, meta=origin_for("list_connections"))
+        ticket = _tickets(listed)[f"revoke_connection:{world.device_id}"]
+        server.switch.use(other.actor)
+        refused = await client.call_tool(
+            "revoke_connection",
+            {
+                "kind": "companion_device",
+                "connection_id": str(world.device_id),
+                TICKET_ARGUMENT: ticket,
+            },
+            raise_on_error=False,
+        )
+
+    assert _is_app_only(refused)
+    assert _all_work(world) == [True, True, True]
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_ticket_for_a_connection_revoked_since_the_list_answers_already_revoked() -> None:
+    world = build_connections()
+    server = SwitchableServer.build(world.container, world.actor)
+    arguments = {"kind": "personal_token", "connection_id": str(world.token_id)}
+    async with server.client(world.actor) as client:
+        listed = await client.call_tool("list_connections", {}, meta=origin_for("list_connections"))
+        ticket = _tickets(listed)[f"revoke_connection:{world.token_id}"]
+        await client.call_tool("revoke_connection", arguments, meta=origin_for("revoke_connection"))
+        events = _revoked_event_count(world)
+
+        again = await client.call_tool(
+            "revoke_connection", {**arguments, TICKET_ARGUMENT: ticket}, raise_on_error=False
+        )
+
+    assert (again.structured_content or {})["status"] == "already_revoked"
+    assert _revoked_event_count(world) == events
 
 
 @pytest.mark.asyncio
@@ -180,7 +328,7 @@ async def test_revoking_without_confirm_changes_nothing() -> None:
     ("kind", "which"),
     [("personal_token", 0), ("companion_device", 1), ("webhook_token", 2)],
 )
-async def test_revoking_with_confirm_ends_that_credential_and_audits_it(
+async def test_revoking_with_the_apps_mark_ends_that_credential_and_audits_it(
     kind: str, which: int, caplog: pytest.LogCaptureFixture
 ) -> None:
     world = build_connections()
@@ -197,7 +345,6 @@ async def test_revoking_with_confirm_ends_that_credential_and_audits_it(
         "revoke_connection",
         kind=kind,
         connection_id=str(ids[kind]),
-        confirm=True,
     )
 
     assert not answer.is_error
@@ -214,7 +361,7 @@ async def test_revoking_with_confirm_ends_that_credential_and_audits_it(
         )
     assert event.actor_id == world.owner_id
     assert event.target_id == ids[kind]
-    assert event.source == "claude"
+    assert event.source == "you"
     assert event.correlation_id
     logged = " ".join(record.getMessage() + str(record.__dict__) for record in caplog.records)
     assert not [secret for secret in world.secrets if secret in logged]
@@ -226,33 +373,32 @@ async def test_revoking_with_confirm_ends_that_credential_and_audits_it(
 async def test_revoking_a_revoked_connection_says_so_and_adds_no_event() -> None:
     world = build_connections()
     arguments = {"kind": "webhook_token", "connection_id": str(world.hook_id)}
-    await _call(world, world.actor, "revoke_connection", confirm=True, **arguments)
+    await _call(world, world.actor, "revoke_connection", **arguments)
     events = _revoked_event_count(world)
 
-    again = await _call(world, world.actor, "revoke_connection", confirm=True, **arguments)
-    unconfirmed = await _call(world, world.actor, "revoke_connection", **arguments)
+    again = await _call(world, world.actor, "revoke_connection", **arguments)
+    unmarked = await _as_host_without_meta(world, "revoke_connection", arguments)
 
     assert (again.structured_content or {})["status"] == "already_revoked"
-    assert (unconfirmed.structured_content or {})["status"] == "already_revoked"
+    assert _is_app_only(unmarked)
     assert _revoked_event_count(world) == events
 
 
 @pytest.mark.asyncio
 @pytest.mark.integration
-@pytest.mark.parametrize("confirm", [False, True])
 async def test_a_revoked_connection_is_answered_without_calling_the_revoke(
-    confirm: bool, monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     world = build_connections()
     arguments = {"kind": "companion_device", "connection_id": str(world.device_id)}
-    await _call(world, world.actor, "revoke_connection", confirm=True, **arguments)
+    await _call(world, world.actor, "revoke_connection", **arguments)
 
     def refuse(*_: object, **__: object) -> None:
         raise AssertionError("the revoke ran for a connection that was already revoked")
 
     monkeypatch.setattr(type(world.container.connections), "revoke", refuse)
 
-    again = await _call(world, world.actor, "revoke_connection", confirm=confirm, **arguments)
+    again = await _call(world, world.actor, "revoke_connection", **arguments)
 
     assert not again.is_error
     assert (again.structured_content or {})["status"] == "already_revoked"
@@ -276,7 +422,6 @@ async def test_an_unknown_id_and_an_id_of_another_kind_are_not_found() -> None:
             "revoke_connection",
             kind=kind,
             connection_id=str(connection_id),
-            confirm=True,
         )
         assert _code(answer) == "not_found", (kind, connection_id)
 
@@ -296,7 +441,6 @@ async def test_another_owners_connection_is_not_found() -> None:
         "revoke_connection",
         kind="companion_device",
         connection_id=str(other.device_id),
-        confirm=True,
     )
 
     assert _code(answer) == "not_found"
@@ -308,7 +452,7 @@ async def test_another_owners_connection_is_not_found() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.integration
-async def test_revoking_needs_the_owner_scope_even_with_confirm() -> None:
+async def test_revoking_needs_the_owner_scope_even_with_the_apps_mark() -> None:
     world = build_connections()
 
     refused = await _call(
@@ -317,7 +461,6 @@ async def test_revoking_needs_the_owner_scope_even_with_confirm() -> None:
         "revoke_connection",
         kind="personal_token",
         connection_id=str(world.token_id),
-        confirm=True,
     )
 
     assert _code(refused) == "forbidden"

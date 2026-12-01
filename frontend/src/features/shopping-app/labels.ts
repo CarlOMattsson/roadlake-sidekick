@@ -120,6 +120,25 @@ export const shoppingEn = {
    *  amount "Already there: Milk". The amount's word follows the name. */
   updatedPrefix: "Updated:",
   existedPrefix: "Already there:",
+  /** An added item that matched a bought one on the list: that row is back, no new row. */
+  putBackPrefix: "Back on the list:",
+  /**
+   * Under a new row: a bought item that may be the same one (another unit, a similar name). The server never puts it
+   * back by itself, so the card asks: "Bananas is already bought (2 st) — same?".
+   */
+  boughtMatch: (name: string, amount?: string) =>
+    `${name} is already bought${amount ? ` (${amount})` : ""} — same?`,
+  /** Puts the bought row back on the list and removes the new row. */
+  matchSame: "Yes, put it back",
+  /** Leaves both rows as they are. */
+  matchKeepBoth: "Keep both",
+  matchFailed: "Couldn’t change the list.",
+  /** Sentences for the host model after the owner answers a possible match in the card: no names (D-058). */
+  matchModelNote: {
+    same: "The owner put a bought item back on the shopping list in the card and removed the new row.",
+    keepBoth:
+      "The owner kept both the new item and the bought one in the card.",
+  },
   nowAmount: (amount: string) => `now ${amount}`,
   moreItems: (count: number) => `+${count} more`,
   /** After "Open list · ": the open items the card leaves out. */
@@ -298,6 +317,16 @@ export const shoppingSv: ShoppingLabels = {
     `Väntar på anslutning: ${names} · skickas när du är ansluten igen`,
   updatedPrefix: "Uppdaterad:",
   existedPrefix: "Fanns redan:",
+  putBackPrefix: "Tillbaka på listan:",
+  boughtMatch: (name: string, amount?: string) =>
+    `${name} finns redan som köpt${amount ? ` (${amount})` : ""} — samma?`,
+  matchSame: "Ja, lägg tillbaka",
+  matchKeepBoth: "Behåll båda",
+  matchFailed: "Det gick inte att ändra listan.",
+  matchModelNote: {
+    same: "Användaren lade tillbaka en köpt vara på inköpslistan i kortet och tog bort den nya raden.",
+    keepBoth: "Användaren behöll både den nya varan och den köpta i kortet.",
+  },
   nowAmount: (amount: string) => `nu ${amount}`,
   moreItems: (count: number) => `+${count} fler`,
   hiddenItems: (count: number) => `${count} till`,

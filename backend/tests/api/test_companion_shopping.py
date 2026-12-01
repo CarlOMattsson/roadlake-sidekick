@@ -215,6 +215,47 @@ def test_create_and_add_replay_the_same_answer_and_a_reused_key_is_409() -> None
 
 
 @pytest.mark.integration
+def test_an_add_without_quantity_keeps_the_put_back_quantity_and_one_with_it_replaces_it() -> None:
+    """The phone sends `quantity` only when the user typed one; the route must not invent a 1."""
+    app = companion_app()
+    user_id = owner(app)
+    shopping_list = new_list(app, user_id)
+    items_url = f"{LISTS}/{shopping_list['id']}/items"
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id)
+
+        def add(key: str, item: dict[str, Any]) -> dict[str, Any]:
+            body = {"items": [{"client_ref": "r", **item}], "merge_duplicates": True}
+            answer = client.post(items_url, headers=write(token, key), json=body)
+            assert answer.status_code == 200
+            return answer.json()["items"][0]["item"]
+
+        def buy(item: dict[str, Any], key: str) -> None:
+            bought = client.post(
+                f"{ITEMS}/{item['id']}/purchased",
+                headers=write(token, key),
+                json={"purchased": True, "version": item["version"]},
+            )
+            assert bought.status_code == 200
+
+        bananas = add("put-back-add-001", {"name": "Bananer", "quantity": "6", "unit": "st"})
+        buy(bananas, "put-back-buy-001")
+        kept = add("put-back-add-002", {"name": "Bananer"})
+        assert (kept["id"], kept["purchased"], kept["quantity"]) == (
+            bananas["id"],
+            False,
+            "6.000",
+        )
+        buy(kept, "put-back-buy-002")
+        replaced = add("put-back-add-003", {"name": "Bananer", "quantity": "2"})
+    assert (replaced["id"], replaced["purchased"], replaced["quantity"]) == (
+        bananas["id"],
+        False,
+        "2.000",
+    )
+
+
+@pytest.mark.integration
 def test_purchased_is_versioned_undoable_and_a_foreign_item_is_404() -> None:
     app = companion_app()
     user_id = owner(app)

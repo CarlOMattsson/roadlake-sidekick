@@ -1,4 +1,4 @@
-/* The Task's waiting section: the last row of the property list (name · value · ⌄, drawn by .work-prop-chip in
+/* The Task's waiting section: the last row of the property list (name · value · ⌄, drawn by .sk-prop-chip in
    task-detail.css), directly under the priority row, and the panel its tap opens under it. The value is the person's name
    over a muted line "sedan idag · följ upp 23 nov" (the follow-up part takes the overdue tone once its day has come; the
    colour only supports the words); a Task that waits on nobody reads "Ingen" in the muted tone. */

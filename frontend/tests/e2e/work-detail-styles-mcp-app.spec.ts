@@ -29,7 +29,7 @@ test("Task view: no frame of its own, the status and due date are property chips
   });
   // The status is a property chip, not a radio group.
   await expect(app.getByRole("radiogroup")).toHaveCount(0);
-  const chips = app.locator("button.work-prop-chip");
+  const chips = app.locator("button.sk-prop-chip");
   expect(await chips.count()).toBeGreaterThan(0);
   for (const chip of await chips.all()) {
     await expect(chip).toHaveClass(/sk-chip/);
@@ -76,7 +76,7 @@ test("Task view: the chosen chip of a property's choices has the 2 px outline in
   });
   await settled(app);
   await app
-    .locator("button.work-prop-chip", {
+    .locator("button.sk-prop-chip", {
       has: app.locator(".work-card-priority"),
     })
     .click();
@@ -178,8 +178,8 @@ test("Task view: a long place wraps inside its chip, the ⌄ stays at its end, a
   const [chipBox, glyph, text] = await Promise.all([
     box(chip),
     box(chip.locator("svg")),
-    // The value, not the row name (work-prop-label) before it.
-    box(chip.locator("span:not(.work-prop-label)").first()),
+    // The value, not the row name (sk-prop-label) before it.
+    box(chip.locator("span:not(.sk-prop-label)").first()),
   ]);
   expect(chipBox.height).toBeGreaterThanOrEqual(44);
   // Wrapped onto more than one line, the text stays inside the chip and the glyph stays at its end.
@@ -188,7 +188,7 @@ test("Task view: a long place wraps inside its chip, the ⌄ stays at its end, a
   expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(320);
   expect(
     await style(
-      chip.locator("span:not(.work-prop-label)").first(),
+      chip.locator("span:not(.sk-prop-label)").first(),
       "minWidth",
       "overflowWrap",
     ),

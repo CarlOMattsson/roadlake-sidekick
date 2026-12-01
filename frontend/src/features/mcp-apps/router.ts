@@ -17,6 +17,7 @@ export const ROOM_IDS = [
   "journal",
   "contacts",
   "shopping",
+  "communications",
   "control",
 ] as const;
 export type RoomId = (typeof ROOM_IDS)[number];
@@ -40,7 +41,7 @@ export const PRIMARY_ROOM_IDS = [
 ] as const satisfies StripRow;
 type StripRow = readonly RoomId[] & { readonly length: 1 | 2 | 3 | 4 };
 /** Rooms used about once a week or less: rows of the strip's last cell, "Mer ⌄", in order. */
-export const MORE_ROOM_IDS = ["contacts"] as const;
+export const MORE_ROOM_IDS = ["contacts", "communications"] as const;
 /** Every room the strip leads to: its cells, then the rows of Mer (the narrow room picker lists them in this order). */
 export const STRIP_ROOM_IDS = [...PRIMARY_ROOM_IDS, ...MORE_ROOM_IDS] as const;
 export type StripRoomId = (typeof STRIP_ROOM_IDS)[number];
@@ -56,6 +57,7 @@ export const ROOT_VIEW = "root";
  * journal: day, entry, card (one entry as a compact card), draft, pending.
  * contacts: list, contact (with context), compact (one contact record).
  * shopping: list, lists, batch (items just added or updated).
+ * communications: root (the queue, get_communications).
  * control: trash, changes, memory, activity, connections.
  */
 export type Route = { room: RoomId; view: string };
@@ -65,6 +67,10 @@ const work = (view: string): Route => ({ room: "work", view });
 const journal = (view: string): Route => ({ room: "journal", view });
 const contacts = (view: string): Route => ({ room: "contacts", view });
 const shopping = (view: string): Route => ({ room: "shopping", view });
+const communications = (view: string): Route => ({
+  room: "communications",
+  view,
+});
 const control = (view: string): Route => ({ room: "control", view });
 
 /** Tool name to route. Contact tools belong to Contacts although their resource is the Work app. */
@@ -104,6 +110,8 @@ export const TOOL_ROUTES: Readonly<Record<string, Route>> = {
   list_shopping_lists: shopping("lists"),
   add_shopping_items: shopping("batch"),
   update_shopping_item: shopping("batch"),
+  // Communications (opt-in; only get_communications opens the app)
+  get_communications: communications(ROOT_VIEW),
   // Control
   list_trash: control("trash"),
   list_recent_changes: control("changes"),
@@ -173,6 +181,13 @@ const isDecidedItem = (item: unknown) =>
 export function routeForShape(structured: unknown): Route | undefined {
   if (!isObj(structured)) return undefined;
   const data = structured;
+  // get_communications: the queue with its poll marker, a key no other result has.
+  if (
+    typeof data.poll_cursor === "string" &&
+    isObj(data.counts) &&
+    Array.isArray(data.items)
+  )
+    return communications(ROOT_VIEW);
   if (
     Array.isArray(data.groups) &&
     Array.isArray(data.items) &&

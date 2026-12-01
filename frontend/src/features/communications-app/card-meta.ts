@@ -1,0 +1,61 @@
+import { ownerToday } from "../mcp-apps/app-timezone";
+import type { CommunicationsLabels } from "./labels";
+import type { ItemRow } from "./transport";
+
+const DAY_MS = 86_400_000;
+
+/** A calendar day (YYYY-MM-DD) as «tis 1 dec» / «Tue 1 Dec»: read at noon in UTC so no zone moves it. */
+export function weekdayDay(day: string, locale: string): string {
+  const when = new Date(`${day}T12:00:00Z`);
+  if (Number.isNaN(when.getTime())) return day;
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(when)
+    .replace(/\./g, "");
+}
+
+/** The card's kicker: the room's name and the owner's today. */
+export function cardKicker(
+  labels: CommunicationsLabels,
+  now: Date = new Date(),
+): string {
+  return labels.cardKicker(
+    weekdayDay(ownerToday(undefined, now), labels.dateLocale),
+  );
+}
+
+/** One row's meta on the card, in the family's order: time, need, draft, person, project. `overdue` is the time part, drawn in the overdue colour. */
+export type CardMeta = { overdue: string | null; rest: string[] };
+
+export function cardRowMeta(
+  row: ItemRow,
+  labels: CommunicationsLabels,
+  now: Date = new Date(),
+): CardMeta {
+  const today = ownerToday(undefined, now);
+  let overdue: string | null = null;
+  const rest: string[] = [];
+  if (row.follow_up_on) {
+    const late = Math.round(
+      (Date.parse(`${today}T12:00:00Z`) -
+        Date.parse(`${row.follow_up_on}T12:00:00Z`)) /
+        DAY_MS,
+    );
+    if (late > 0) overdue = labels.cardOverdue(late);
+    else if (late === 0) rest.push(labels.cardFollowUpToday);
+    else
+      rest.push(
+        labels.followUpOn(weekdayDay(row.follow_up_on, labels.dateLocale)),
+      );
+  }
+  rest.push(labels.cardNeed[row.attention]);
+  if (row.draft && row.draft.state !== "cancelled")
+    rest.push(labels.draftShort[row.draft.state]);
+  if (row.contact_name) rest.push(row.contact_name);
+  if (row.project_title) rest.push(row.project_title);
+  return { overdue, rest };
+}

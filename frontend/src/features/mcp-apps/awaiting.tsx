@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { Segmented } from "./ui/segmented";
 import { controlLabels } from "../control-app/labels";
-import { ViewTabs } from "../work-app/shell/view-tabs";
+import { ViewTabs } from "./ui/view-tabs";
 import { workShellLabelsFor } from "../work-app/shell/work-shell-labels";
 import { sidekickShellLabelsFor } from "./sidekick-shell-labels";
 import { CONTROL_PARENT } from "./nav-state";
@@ -23,7 +23,8 @@ import "./awaiting.css";
  * - After the handshake the host context may name the tool that opened the card (`toolInfo`, optional in MCP Apps
  *   2026-01-26). The entry routes it to `room` and `view`, and the placeholder marks that room in the strip and draws
  *   its real header, inert: Work's tab row (ViewTabs, search and + held off while the list loads, and ⋯); Control's
- *   the Back row to the room, title and tabs, with no strip (Control applies to every room). The header sits in a
+ *   the Back row to the room, title and tabs, with no strip (Control applies to every room); Connections has the
+ *   Back row and its own title and no tabs, as loaded. The header sits in a
  *   `sk-rooms__pane`, as in the shell, so the rooms' own rules place it exactly as the loaded view.
  * - `full` false (the host said inline): a card has no strip, so only the rows are drawn.
  *
@@ -147,20 +148,26 @@ export function AwaitingResult({
     );
   } else if (full && room === "control") {
     const control = controlLabels[sv ? "sv" : "en"];
+    // Connections is one view below the tabs and shows none: the shell's Back row and its own title, as loaded.
+    const connections = view === "connections";
     head = (
       <>
         <BackHeader label={shell.rooms[CONTROL_PARENT]} onBack={nothing} />
         <div className="sidekick-control">
-          <h2 className="control-title">{control.title}</h2>
-          <Segmented
-            label={control.title}
-            options={CONTROL_VIEWS.map((value) => ({
-              value,
-              label: control.views[value],
-            }))}
-            value={controlView}
-            onChange={nothing}
-          />
+          <h2 className="control-title">
+            {connections ? control.connectionsTitle : control.title}
+          </h2>
+          {connections ? null : (
+            <Segmented
+              label={control.title}
+              options={CONTROL_VIEWS.map((value) => ({
+                value,
+                label: control.views[value],
+              }))}
+              value={controlView}
+              onChange={nothing}
+            />
+          )}
         </div>
       </>
     );

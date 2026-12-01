@@ -38,6 +38,7 @@ export function JournalRoom(props: JournalRoomProps) {
     contactsOn,
     canOpenContact,
     canOpenProject,
+    canOpenMatter,
   } = useRoomCapabilities(props.transport);
   const queuedIds = useQueuedRecords(transport);
   const locale = appLocale();
@@ -218,6 +219,16 @@ export function JournalRoom(props: JournalRoomProps) {
       onOpenTask={
         navigate
           ? (id) => navigate({ room: "work", view: "task", id })
+          : undefined
+      }
+      // The Communications room reads the matter itself; a matter is opened by `focus_item_id`, as a card's row does.
+      onOpenMatter={
+        navigate && canOpenMatter
+          ? (id) =>
+              navigate({
+                room: "communications",
+                data: { focus_item_id: id },
+              })
           : undefined
       }
     />

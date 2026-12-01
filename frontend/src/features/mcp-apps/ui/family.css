@@ -105,7 +105,13 @@
    Tertiary (--quiet, --open): text in the text colour at 600, no surface; held, it takes --sk-surface.
    Destructive (--danger): the overdue red at 600, no fill and no edge; only in ⋯ and the row menu, followed by Ångra.
    No button has a grey fill: the tonal level is gone (reviewers read it as disabled). Disabled is opacity 0.5. ---- */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button,
 .sk-btn {
   box-sizing: border-box;
@@ -124,10 +130,22 @@
 
 /* A button held off with aria-disabled (it stays focusable and says why) looks like a disabled one. The icon buttons
    draw their own held-off state. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button:disabled,
 .sk-btn:disabled,
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button[aria-disabled="true"]:not(.sk-iconbtn),
 .sk-btn[aria-disabled="true"]:not(.sk-iconbtn) {
   opacity: 0.5;
@@ -145,9 +163,21 @@
 
 /* Primary: the screen's one main action, filled with the host's inverse pair (a dark button on a light host, a light
    one on a dark host). Full: 48 high with 20 at the sides, 16/20 600. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button[type="submit"],
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-btn--primary,
 .sk-btn--primary {
   min-height: var(--sk-tap-lg);
@@ -159,7 +189,13 @@
 }
 
 /* Explicit secondary wins over the submit default. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-btn--secondary,
 .sk-btn--secondary {
   border-color: var(--sk-border);
@@ -169,7 +205,13 @@
 }
 
 /* Tertiary: no frame and no surface, the text colour at 600 ("Visa alla", "Återställ", "Flytta 5 till imorgon"). */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-btn--quiet,
 .sk-btn--quiet {
   border-color: transparent;
@@ -179,7 +221,13 @@
 }
 
 /* Destructive: the overdue red as text, no fill and no edge, so it never out-shouts the primary. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-btn--danger,
 .sk-btn--danger {
   border-color: transparent;
@@ -189,7 +237,13 @@
 }
 
 /* A text button while it is held: the surface, so the tap shows where it landed. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button:is(.sk-btn--quiet, .sk-btn--open, .sk-btn--danger):active:not(
     :disabled
   ) {
@@ -199,7 +253,13 @@
 /* Compact: a primary, secondary or tertiary at 40 drawn (--sk-compact) and 48 to tap,
    the ::after 4 past every edge of the frame (locked). 14/18 600 (--sk-type-button), 16 at the sides (15 inside a 1 px edge), as
    wide as its text. Rows set it on their title line with negative margins, so a row does not grow. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-btn--compact,
 .sk-btn--compact {
   position: relative;
@@ -223,7 +283,13 @@
    40 drawn and 48 to tap like a compact button, radius 8 like every button, a 1 px edge in --sk-border, no surface, the
    text colour at 500 and 14/18. The chosen chip (aria-pressed) has the selected tone, a 2 px outline in the text colour
    (the edge and 1 px inside it, so nothing moves), a 16 px tick before its text and 600. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-chip,
 .sk-chip {
   position: relative;
@@ -248,7 +314,13 @@
   position: absolute;
   inset: calc(-4px - var(--sk-hairline));
 }
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-chip[aria-pressed="true"],
 .sk-chip[aria-pressed="true"] {
   border-color: var(--sk-selected-line);
@@ -272,7 +344,13 @@
 /* Open: "Öppna agendan ›", the tertiary level of an inline card. No frame and no fill, 600 at 16/20, 44
    high. The 12 padding is pulled back by margin-inline-start, so the text sits on the content edge. The chevron is a 16
    glyph with 4 between. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-btn--open,
 .sk-btn--open {
   display: inline-flex;
@@ -291,7 +369,13 @@
   cursor: pointer;
 }
 /* The open link never wraps or shrinks: "Öppna projektet ›" stands on one line in every card, whatever sits beside it. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-btn--open,
 .sk-btn--open {
   flex: none;
@@ -319,7 +403,13 @@
 
 /* ---- "Visa fler" (designsystem §3): the next page of a list, a quiet text button on the list's start edge, 44 high,
    the same in every room. It says what it fetches when that is not plain ("Visa fler uppgifter"). ---- */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-more,
 .sk-more {
   display: block;
@@ -387,7 +477,13 @@
 /* ---- Glyph button (designsystem §3, Ikonknapp): no frame, a 44 x 44 box, and a 48 px target: the ::after
    extends the target by 2 px on each side. The glyph (icons.tsx, 24 px) is --sk-fg, or --sk-muted in a row
    (sk-iconbtn--row). aria-label is required. ---- */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-iconbtn,
 .sk-iconbtn {
   position: relative;
@@ -432,7 +528,13 @@
 /* The + of a list view: the screen's primary as a round ink button, 32 drawn
    (--sk-plus) in the 44 box and 48 to tap. While its create field is open the field's own + is the primary, so the
    head's + is drawn held (the surface) and the screen keeps one ink. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-iconbtn--primary,
 .sk-iconbtn--primary {
   padding: calc((var(--sk-tap) - var(--sk-plus)) / 2);
@@ -440,7 +542,13 @@
   background: var(--sk-inverse-bg) content-box;
   color: var(--sk-inverse-fg);
 }
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-iconbtn--primary[aria-expanded="true"],
 .sk-iconbtn--primary[aria-expanded="true"] {
   background: var(--sk-surface) content-box;
@@ -448,13 +556,25 @@
 }
 /* While the list loads or could not be read the + does nothing and is no primary: the plain glyph in the tertiary
    colour, so "Försök igen" stays the error's one ink. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   .sk-iconbtn--primary[aria-disabled="true"],
 .sk-iconbtn--primary[aria-disabled="true"] {
   background: none;
   color: var(--sk-tertiary);
 }
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-iconbtn--row,
 .sk-iconbtn--row {
   color: var(--sk-muted);
@@ -465,7 +585,13 @@
    the fill it has (chosen chips keep theirs), so the chosen state still reads. The ink primary lightens toward its
    text. Only with a hovering pointer and never when the host reports a coarse one (row.css has the rows' rule), so a
    phone draws what it drew before. ---- */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   :is(
     button.sk-btn--secondary,
     button.sk-btn--quiet,
@@ -574,7 +700,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+  :is(
+      .sidekick-work,
+      .sidekick-journal,
+      .sidekick-shopping,
+      .sidekick-communications,
+      .sidekick-control
+    )
     :is(
       button.sk-btn--secondary,
       button.sk-btn--quiet,
@@ -588,7 +720,13 @@
 }
 
 /* ---- Error: one box, in the card or at the row where it happened. ---- */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   [role="alert"],
 .sk-error {
   box-sizing: border-box;
@@ -601,14 +739,26 @@
   font-size: var(--sk-type-meta-size);
 }
 
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   [role="alert"]
   > p,
 .sk-error > p {
   margin: 0 0 var(--sk-s2);
 }
 
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   [role="alert"]
   > p:last-child,
 .sk-error > p:last-child {

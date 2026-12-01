@@ -1,25 +1,39 @@
 """The rooms an instance shows (`SIDEKICK_ENABLED_ROOMS`) and the scopes a room stands for.
 
 A room is one of the app's places: Work (`work`), Start (`start`), Journal (`journal`), Shopping
-(`shopping`), Contacts (`contacts`) and Control (`control`). An instance can leave rooms out, for
-example a work machine that shows Work only. A room that is left out takes its MCP tools, its
-navigation and its companion routes with it; its data stays where it is. Work and Start are always
-on: Start holds no records of its own and reads the other rooms, leaving out the parts of a room
-that is off, so an instance that names no other room still has a Start view.
+(`shopping`), Contacts (`contacts`), Communications (`communications`) and Control (`control`).
+Communications is opt-in: it is off unless `SIDEKICK_ENABLED_ROOMS` names it. An instance can leave
+the other rooms out, for example a work machine that shows Work only. A room that is left out
+takes its MCP tools, its navigation and its companion routes with it; its data stays where it is.
+Work and Start are always on: Start holds no records of its own and reads the other rooms,
+leaving out the parts of a room that is off, so an instance that names no other room still has a
+Start view.
 """
 
 from collections.abc import Collection, Iterable
 from typing import Final, Literal
 
-type Room = Literal["work", "start", "journal", "shopping", "contacts", "control"]
+type Room = Literal["work", "start", "journal", "shopping", "contacts", "communications", "control"]
 
 # In the order the app lists them. `work` is the room every instance has.
-ROOMS: Final[tuple[Room, ...]] = ("work", "start", "journal", "shopping", "contacts", "control")
+ROOMS: Final[tuple[Room, ...]] = (
+    "work",
+    "start",
+    "journal",
+    "shopping",
+    "contacts",
+    "communications",
+    "control",
+)
 REQUIRED_ROOM: Final[Room] = "work"
 # The rooms no setting switches off. `work` must be named; `start` is added when it is not, so an
 # instance configured before the room existed keeps working.
 ALWAYS_ON: Final[frozenset[Room]] = frozenset({"work", "start"})
-DEFAULT_ENABLED_ROOMS: Final = ",".join(ROOMS)
+# The rooms that are off until an instance names them in `SIDEKICK_ENABLED_ROOMS`. A blank setting
+# and the default value leave them out; every other room is on by default.
+OPT_IN_ROOMS: Final[frozenset[Room]] = frozenset({"communications"})
+DEFAULT_ROOMS: Final[tuple[Room, ...]] = tuple(room for room in ROOMS if room not in OPT_IN_ROOMS)
+DEFAULT_ENABLED_ROOMS: Final = ",".join(DEFAULT_ROOMS)
 
 # The read and write scopes of the rooms that hold records of their own. A disabled room's scopes
 # are taken off the actor of the MCP surface, so the tools that look across rooms (search, the
@@ -31,18 +45,20 @@ ROOM_SCOPES: Final[dict[Room, frozenset[str]]] = {
     "journal": frozenset({"journal:read", "journal:write"}),
     "shopping": frozenset({"shopping:read", "shopping:write"}),
     "contacts": frozenset({"contacts:read", "contacts:write"}),
+    "communications": frozenset({"communications:read", "communications:write"}),
 }
 
 
 def parse_enabled_rooms(value: str) -> frozenset[Room]:
-    """Parse the comma list. Blank means every room; unknown names and a missing `work` fail.
+    """Parse the comma list. Blank means the default rooms (every room but the opt-in ones);
+    unknown names and a missing `work` fail.
 
     The rooms in `ALWAYS_ON` are part of the answer whether the list names them or not.
     """
 
     names = [name.strip().lower() for name in value.split(",") if name.strip()]
     if not names:
-        return frozenset(ROOMS)
+        return frozenset(DEFAULT_ROOMS)
     unknown = sorted({name for name in names if name not in ROOMS})
     if unknown:
         raise ValueError(

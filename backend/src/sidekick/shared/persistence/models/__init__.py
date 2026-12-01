@@ -41,6 +41,7 @@ from .automations import (
     AutomationSuggestionRow,
 )
 from .base import RETAINED_UNMAPPED_TABLES, SCHEMA, Base
+from .communications import CommunicationDraftRow, CommunicationItemRow
 from .companion import CompanionPairingRow, PushOutboxRow, PushReminderRow, PushSubscriptionRow
 from .contacts import (
     ContactAliasRow,
@@ -122,6 +123,8 @@ __all__ = [
     "Boolean",
     "CheckConstraint",
     "ClassVar",
+    "CommunicationDraftRow",
+    "CommunicationItemRow",
     "CompanionPairingRow",
     "Computed",
     "ContactAliasRow",

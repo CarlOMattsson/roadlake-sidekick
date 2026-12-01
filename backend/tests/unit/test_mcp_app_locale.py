@@ -54,6 +54,30 @@ def test_the_ai_usage_row_is_declared_only_when_switched_on() -> None:
     assert shown.count('<meta name="sidekick-ai-usage" content="on">') == 1
 
 
+def test_the_app_tools_probe_is_declared_only_when_switched_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    html = "<html><head></head><body></body></html>"
+    assert Settings.model_fields["mcp_app_tools"].default is False
+    assert "sidekick-app-tools" not in with_app_context(html, "sv", [], None)
+    shown = with_app_context(html, "sv", [], None, app_tools=True)
+    assert shown.count('<meta name="sidekick-app-tools" content="on">') == 1
+    monkeypatch.setenv("SIDEKICK_MCP_APP_TOOLS", "true")
+    assert Settings().mcp_app_tools is True
+
+
+def test_a_neutral_copy_is_declared_only_when_switched_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    html = "<html><head></head><body></body></html>"
+    assert Settings.model_fields["neutral_copy"].default is False
+    assert "sidekick-neutral-copy" not in with_app_context(html, "sv", [], None)
+    declared = with_app_context(html, "sv", [], None, neutral_copy=True)
+    assert declared.count('<meta name="sidekick-neutral-copy" content="on">') == 1
+    monkeypatch.setenv("SIDEKICK_NEUTRAL_COPY", "true")
+    assert Settings().neutral_copy is True
+
+
 def test_the_room_strip_icons_default_to_auto_and_declare_nothing() -> None:
     html = "<html><head></head><body></body></html>"
     assert Settings.model_fields["mcp_app_nav_icons"].default == "auto"

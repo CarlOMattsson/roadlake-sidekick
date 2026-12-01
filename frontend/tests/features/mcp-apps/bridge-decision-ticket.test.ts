@@ -108,6 +108,37 @@ describe("decision ticket", () => {
     expect(call?.params?._meta).toEqual(APP_ORIGIN_META);
   });
 
+  it("sends the ticket list_connections handed out with the revoke, once, bound to that connection", async () => {
+    const bridge = await startBridge();
+    toolResultNotification(
+      ticketMeta({
+        "revoke_connection:c1": "ticket-c1",
+        "revoke_connection:c2": "ticket-c2",
+      }),
+    );
+
+    await bridge.call("revoke_connection", {
+      kind: "companion_device",
+      connection_id: "c2",
+    });
+    await bridge.call("revoke_connection", {
+      kind: "companion_device",
+      connection_id: "c2",
+    });
+
+    const [first, second] = toolCalls();
+    expect(first?.params?.arguments).toEqual({
+      kind: "companion_device",
+      connection_id: "c2",
+      decision_ticket: "ticket-c2",
+    });
+    expect(second?.params?.arguments).toEqual({
+      kind: "companion_device",
+      connection_id: "c2",
+    });
+    expect(first?.params?._meta).toEqual(APP_ORIGIN_META);
+  });
+
   it("takes tickets from a tools/call answer, one per object", async () => {
     const bridge = await startBridge();
     answers = [
@@ -261,6 +292,13 @@ describe("decision ticket refresh on app_only", () => {
       "list_suggestions",
       {},
       "approve_suggestion_group:d1",
+    ],
+    [
+      "revoke_connection",
+      { kind: "companion_device", connection_id: "c1" },
+      "list_connections",
+      {},
+      "revoke_connection:c1",
     ],
   ])(
     "%s: reads fresh tickets once, then decides again with the new ticket",

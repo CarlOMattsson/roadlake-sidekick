@@ -11,6 +11,7 @@ from sidekick.journal.domain.summary import SummaryContent
 from sidekick.mcp.text import count_phrase, flat, rows_text, spoken_date, stored_dates
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.structured.journal import (
+    DayCommunicationsRecord,
     DayDoneRecord,
     JournalEntryRecord,
     JournalEntryResult,
@@ -105,6 +106,19 @@ def done_row(done: DayDoneRecord) -> list[str]:
     return [
         f"Done that day (owner's zone): {counts.tasks} tasks, {counts.steps} steps, "
         f"{counts.purchases} purchases" + ("; lists are cut at 50." if done.truncated else ".")
+    ]
+
+
+def communications_row(communications: DayCommunicationsRecord) -> list[str]:
+    """One counts-only line about the matters touched that day; nothing when none were."""
+
+    counts = communications.counts
+    if not (counts.ongoing or counts.resolved):
+        return []
+    return [
+        f"Communications matters touched that day: {counts.ongoing} ongoing, "
+        f"{counts.resolved} resolved"
+        + ("; the list is cut at 50." if communications.truncated else ".")
     ]
 
 

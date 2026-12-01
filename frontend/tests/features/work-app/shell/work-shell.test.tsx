@@ -126,7 +126,7 @@ describe("task detail layout at 320 px", () => {
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
     const done = screen.getByRole("button", { name: "Done" });
     for (const chip of screen.getAllByRole("button")) {
-      if (chip !== done) expect(chip).toHaveClass("sk-chip", "work-prop-chip");
+      if (chip !== done) expect(chip).toHaveClass("sk-chip", "sk-prop-chip");
     }
     // Markera klar is the last control of the property row (task-detail-controls.tsx renders `done` after the chips).
     expect(done.parentElement?.lastElementChild).toBe(done);

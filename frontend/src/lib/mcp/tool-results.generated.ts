@@ -190,6 +190,57 @@ export type ToolResults = {
     totals: ReportCounts;
     window: ReportWindowRecord;
   };
+  get_communication_item: {
+    drafts: Array<{
+      body: string;
+      body_length: number;
+      closed_at: string | null;
+      created_at: string;
+      destination: DestinationRecord;
+      digest: string;
+      id: string;
+      item_id: string;
+      last_edited_by: "owner" | "assistant";
+      state: "editing" | "ready_for_review" | "cancelled";
+      updated_at: string;
+      version: number;
+    }>;
+    item: {
+      attention:
+        | "needs_reply"
+        | "needs_decision"
+        | "needs_follow_up"
+        | "fyi"
+        | "unknown";
+      changed_at: string;
+      contact_id: string | null;
+      contact_name: string | null;
+      created_at: string;
+      created_by: "owner" | "assistant";
+      deferred_until: string | null;
+      draft: DraftSummaryRecord | null;
+      follow_up_on: string | null;
+      has_note: boolean;
+      id: string;
+      note: string | null;
+      project_id: string | null;
+      project_title: string | null;
+      resolved_at: string | null;
+      responsibility: "me" | "other" | "shared" | "unknown";
+      state: "open" | "deferred" | "resolved";
+      task_id: string | null;
+      task_title: string | null;
+      title: string;
+      version: number;
+    };
+  };
+  get_communications: {
+    counts: CountsRecord;
+    issued_at: string;
+    items: Array<ItemRowRecord>;
+    next_cursor: string | null;
+    poll_cursor: string;
+  };
   get_contact_context: {
     contact: ContactRecord;
     journal_entries: {
@@ -234,6 +285,23 @@ export type ToolResults = {
   get_daily_journal_summary: JournalSummaryResult;
   get_domain: DomainOutput;
   get_journal_day: {
+    communications: {
+      counts: {
+        ongoing: number;
+        resolved: number;
+      };
+      matters: Array<{
+        contact_name: string | null;
+        deferred_on: string | null;
+        id: string;
+        project_title: string | null;
+        state: "open" | "deferred" | "resolved";
+        task_title: string | null;
+        title: string;
+        touched_at: string;
+      }>;
+      truncated: boolean;
+    };
     day_attachments: PhotoAttachments;
     done: {
       counts: {
@@ -430,6 +498,10 @@ export type ToolResults = {
     store: string | null;
   };
   get_start: {
+    communications: {
+      follow_up_due: number;
+      waiting_on_me: number;
+    } | null;
     day: string;
     insight: {
       code:
@@ -489,7 +561,8 @@ export type ToolResults = {
         | "today"
         | "waiting"
         | "since_last"
-        | "more";
+        | "more"
+        | "communications";
     }> | null;
     waiting: {
       capped: boolean;
@@ -1009,6 +1082,14 @@ export type ToolResults = {
     version: number;
   };
   move_to_trash: TrashItemRecord;
+  poll_communications: {
+    counts: CountsRecord;
+    cursor: string;
+    drafts: Array<DraftSummaryRecord>;
+    items: Array<ItemRowRecord>;
+    removed: Array<string>;
+    resync: boolean;
+  };
   recall_memory: {
     facts: Array<{
       occurred: string | null;
@@ -1091,12 +1172,24 @@ export type ToolResults = {
   };
   revoke_connection: {
     connection: ConnectionRecord;
-    status: "needs_confirmation" | "revoked" | "already_revoked";
+    status: "revoked" | "already_revoked";
   };
   run_ai_plan: AiPlanOutput;
   save_automation: {
     automation: AutomationRecord;
     ignored_nulls: Array<string>;
+  };
+  save_communication_draft: {
+    draft: DraftSummaryRecord;
+    item_version: number;
+    outcome: "created" | "updated" | "unchanged";
+  };
+  save_communication_items: {
+    ignored_nulls: Array<string>;
+    items: Array<{
+      item: ItemRowRecord;
+      outcome: "created" | "updated" | "unchanged";
+    }>;
   };
   save_ready_conversation: {
     conversation: ReadyConversationRecord;
@@ -1659,6 +1752,24 @@ export type ToolInputs = {
     limit?: number;
     since?: string | null;
   };
+  get_communication_item: {
+    item_id: string;
+  };
+  get_communications: {
+    attention?:
+      | "needs_reply"
+      | "needs_decision"
+      | "needs_follow_up"
+      | "fyi"
+      | "unknown"
+      | null;
+    contact_id?: string | null;
+    cursor?: string | null;
+    limit?: number;
+    project_id?: string | null;
+    responsibility?: "me" | "other" | "shared" | "unknown" | null;
+    states?: Array<"open" | "deferred" | "resolved"> | null;
+  };
   get_contact_context: {
     contact_id: string;
     include_completed?: boolean;
@@ -1787,7 +1898,13 @@ export type ToolInputs = {
     instance_ref?: string | null;
     kind: "mail" | "calendar_event" | "document";
     occurs_at?: string | null;
-    provider: "google_gmail" | "google_calendar" | "google_drive" | "other";
+    provider:
+      | "google_gmail"
+      | "google_calendar"
+      | "google_drive"
+      | "slack"
+      | "microsoft"
+      | "other";
     task_id: string;
     title: string;
     url?: string | null;
@@ -1925,6 +2042,7 @@ export type ToolInputs = {
       | "contact"
       | "journal_entry"
       | "shopping_item"
+      | "communication_item"
       | null;
     limit?: number;
   };
@@ -1944,9 +2062,13 @@ export type ToolInputs = {
       | "action"
       | "contact"
       | "journal_entry"
-      | "shopping_item";
+      | "shopping_item"
+      | "communication_item";
     record_id: string;
     version: number;
+  };
+  poll_communications: {
+    cursor?: string | null;
   };
   recall_memory: {
     kinds?: Array<"journal_entry" | "contact" | "project" | "task"> | null;
@@ -2080,7 +2202,8 @@ export type ToolInputs = {
       | "action"
       | "contact"
       | "journal_entry"
-      | "shopping_item";
+      | "shopping_item"
+      | "communication_item";
     record_id: string;
     version: number;
   };
@@ -2128,8 +2251,8 @@ export type ToolInputs = {
     }>;
   };
   revoke_connection: {
-    confirm?: boolean;
     connection_id: string;
+    decision_ticket?: string | null;
     kind: "personal_token" | "companion_device" | "webhook_token";
   };
   run_ai_plan: {
@@ -2171,6 +2294,45 @@ export type ToolInputs = {
     clear?: Array<"cadence"> | null;
     expected_version?: number | null;
     idempotency_key: string;
+  };
+  save_communication_draft: {
+    body?: string | null;
+    destination?: {
+      label?: string | null;
+    } | null;
+    draft_id?: string | null;
+    expected_version?: number | null;
+    idempotency_key: string;
+    item_id?: string | null;
+    state?: "editing" | "ready_for_review" | "cancelled" | null;
+  };
+  save_communication_items: {
+    idempotency_key: string;
+    items: Array<{
+      changes: {
+        attention?:
+          | "needs_reply"
+          | "needs_decision"
+          | "needs_follow_up"
+          | "fyi"
+          | "unknown"
+          | null;
+        contact_id?: string | null;
+        deferred_until?: string | null;
+        follow_up_on?: string | null;
+        note?: string | null;
+        project_id?: string | null;
+        responsibility?: "me" | "other" | "shared" | "unknown" | null;
+        state?: "open" | "deferred" | "resolved" | null;
+        task_id?: string | null;
+        title?: string | null;
+      };
+      clear?: Array<
+        "note" | "follow_up_on" | "contact_id" | "project_id" | "task_id"
+      > | null;
+      expected_version?: number | null;
+      item_id?: string | null;
+    }>;
   };
   save_ready_conversation: {
     changes: {
@@ -2832,6 +2994,14 @@ export type AppliedRecordRef = {
   kind: string;
 };
 
+export type AttentionCounts = {
+  fyi: number;
+  needs_decision: number;
+  needs_follow_up: number;
+  needs_reply: number;
+  unknown: number;
+};
+
 export type AutoApplyLimits = {
   per_day: number;
   per_run: number;
@@ -2947,6 +3117,16 @@ export type ContactSummaryRecord = {
   version: number;
 };
 
+export type CountsRecord = {
+  deferred: number;
+  drafts_ready: number;
+  follow_up_due: number;
+  open_by_attention: AttentionCounts;
+  open_by_responsibility: ResponsibilityCounts;
+  open_total: number;
+  resolved: number;
+};
+
 export type DecisionResult = {
   applied: AppliedRecordRef | null;
   error_code:
@@ -2978,6 +3158,10 @@ export type DecisionsOutput = {
   items: Array<DecisionResult>;
 };
 
+export type DestinationRecord = {
+  label: string | null;
+};
+
 export type DomainOutput = {
   domain: DomainRecord;
 };
@@ -3001,6 +3185,20 @@ export type DomainRecord = {
   review_cadence: string | null;
   status: string;
   tags: Array<string>;
+  updated_at: string;
+  version: number;
+};
+
+export type DraftSummaryRecord = {
+  body_length: number;
+  closed_at: string | null;
+  created_at: string;
+  destination: DestinationRecord;
+  digest: string;
+  id: string;
+  item_id: string;
+  last_edited_by: "owner" | "assistant";
+  state: "editing" | "ready_for_review" | "cancelled";
   updated_at: string;
   version: number;
 };
@@ -3038,6 +3236,30 @@ export type ItemRecord = {
   target_date: string | null;
   unit: string | null;
   updated_at: string;
+  version: number;
+};
+
+export type ItemRowRecord = {
+  attention:
+    "needs_reply" | "needs_decision" | "needs_follow_up" | "fyi" | "unknown";
+  changed_at: string;
+  contact_id: string | null;
+  contact_name: string | null;
+  created_at: string;
+  created_by: "owner" | "assistant";
+  deferred_until: string | null;
+  draft: DraftSummaryRecord | null;
+  follow_up_on: string | null;
+  has_note: boolean;
+  id: string;
+  project_id: string | null;
+  project_title: string | null;
+  resolved_at: string | null;
+  responsibility: "me" | "other" | "shared" | "unknown";
+  state: "open" | "deferred" | "resolved";
+  task_id: string | null;
+  task_title: string | null;
+  title: string;
   version: number;
 };
 
@@ -3280,7 +3502,13 @@ export type ReferenceRecord = {
   kind: "mail" | "calendar_event" | "document";
   linked_at: string;
   occurs_at: string | null;
-  provider: "google_gmail" | "google_calendar" | "google_drive" | "other";
+  provider:
+    | "google_gmail"
+    | "google_calendar"
+    | "google_drive"
+    | "slack"
+    | "microsoft"
+    | "other";
   snapshot_at: string;
   source: "claude_connector" | "manual";
   title: string;
@@ -3319,6 +3547,13 @@ export type ReportWindowRecord = {
   basis: "last_seen" | "first_look" | "given";
   since: string;
   until: string;
+};
+
+export type ResponsibilityCounts = {
+  me: number;
+  other: number;
+  shared: number;
+  unknown: number;
 };
 
 export type RunRecord = {
@@ -3489,7 +3724,8 @@ export type TrashItemRecord = {
     | "action"
     | "contact"
     | "journal_entry"
-    | "shopping_item";
+    | "shopping_item"
+    | "communication_item";
   label: string | null;
   trashed_at: string | null;
   version: number;

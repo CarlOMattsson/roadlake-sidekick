@@ -218,6 +218,28 @@ export function ownerClockTime(
 }
 
 /**
+ * Minutes since midnight on the owner's wall clock for a due value: 23:59 (1439) for a plain `YYYY-MM-DD`, as a bare
+ * date is stored; null for input that is not a date or a datetime.
+ */
+export function ownerDueMinute(
+  value: string | null | undefined,
+): number | null {
+  if (!value) return null;
+  if (DATE_PATTERN.test(value)) return 23 * 60 + 59;
+  if (!TIMESTAMP_PATTERN.test(value)) return null;
+  const instant = Date.parse(value.replace(/(\.\d{3})\d+/, "$1"));
+  return Number.isNaN(instant) ? null : ownerMinuteOf(new Date(instant));
+}
+
+/** Minutes since midnight on the owner's wall clock at `instant` (0 to 1439). */
+export function ownerMinuteOf(instant: Date): number {
+  const parts = ownerClock().formatToParts(instant);
+  const part = (type: string): number =>
+    Number(parts.find((p) => p.type === type)?.value);
+  return part("hour") * 60 + part("minute");
+}
+
+/**
  * The due instant after moving a Task to another day: the same clock time on `target` when the Task has one, else 23:59
  * (a bare date). `target` is the new day as `YYYY-MM-DD` or as any due value (the 23:59 instant of a shortcut day).
  * Throws on an unreadable `target`; callers pass a day they have checked.

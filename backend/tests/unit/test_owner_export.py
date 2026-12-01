@@ -14,6 +14,7 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_10,
     COLLECTIONS_ADDED_IN_FORMAT_11,
     COLLECTIONS_ADDED_IN_FORMAT_12,
+    COLLECTIONS_ADDED_IN_FORMAT_13,
     COLUMNS_ADDED_IN_FORMAT_7,
     COLUMNS_ADDED_IN_FORMAT_8,
     EXCLUDED_COLLECTIONS,
@@ -23,6 +24,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITH_RETIRED_COLLECTIONS,
     FORMAT_WITHOUT_AI_STEPS,
     FORMAT_WITHOUT_AUTOMATIONS,
+    FORMAT_WITHOUT_COMMUNICATIONS,
     FORMAT_WITHOUT_PHOTOS,
     FORMAT_WITHOUT_READY_CONVERSATIONS,
     FORMAT_WITHOUT_REVIEW,
@@ -424,11 +426,11 @@ def reseal(document: dict[str, Any]) -> dict[str, Any]:
     return document
 
 
-def test_current_export_is_format_twelve_at_the_chain_head() -> None:
+def test_current_export_is_format_thirteen_at_the_chain_head() -> None:
     document = build_export_document(
         OWNER_ID, empty_collections(), exported_at=datetime(2026, 8, 29, 12, 0, tzinfo=UTC)
     )
-    assert document["format_version"] == EXPORT_FORMAT_VERSION == 12
+    assert document["format_version"] == EXPORT_FORMAT_VERSION == 13
     assert document["schema_head"] == SCHEMA_HEAD
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_6
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_8
@@ -436,6 +438,7 @@ def test_current_export_is_format_twelve_at_the_chain_head() -> None:
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_10
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_11
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_12
+    assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_13
     assert "external_references" in document["collections"]
     assert "task_external_references" in document["collections"]
     assert "memory_settings" in document["collections"]
@@ -488,38 +491,46 @@ def test_a_format_4_export_from_the_baseline_or_the_folded_chain_is_still_accept
     assert verification.collection_counts == {source.name: 0 for source in EXPORT_SOURCES}
 
 
-def test_the_head_is_the_photo_details_migration_and_each_format_keeps_its_heads() -> None:
+def test_the_head_is_the_newest_migration_and_each_format_keeps_its_heads() -> None:
     """Migrations 112 and 115 add exported columns before format 8 is first released, so format 8
     was written at 115 or later; migration 116 adds the automation tables, which format 9 exports,
     and migrations 117 and 124 (the photo metadata and its details) add a table that format 10
     exports, migration 121 adds the repetition tables, which format 11 exports, and migration 123
-    adds the ready conversations, which format 12 exports. A format 8 export written at 115 to 124
-    is read, a format 9 export written at 116 to 124, a format 10 export at 124, a format 11 export
-    at 121 or 124 and format 12 is written at 123 or 124. Format 7
+    adds the ready conversations, which format 12 exports, and migration 125 adds the communication
+    matters and drafts, which format 13 exports. A format 8 export written at 115 to 124 is read, a
+    format 9 export written at 116 to 124, a format 10 export at 124, a format 11 export at 121 or
+    124, a format 12 export at 123 or 124 and format 13 is written at 125. Format 7
     was written at 110 (no release stopped at 109) or at 111, which adds a credential table that
     is never exported; migration 108 left the export alone, so format 6 was written at 107 or
     108."""
 
-    assert SCHEMA_HEAD == "124_journal_attachment_details"
+    photo_details = "124_journal_attachment_details"
+    # Migration 126 widens a provider list and leaves every exported table alone, so format 13
+    # is read at 125 and at 126.
+    assert SCHEMA_HEAD == "126_external_reference_slack_microsoft"
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
-        "123_ready_conversations",
+        "125_communications",
         SCHEMA_HEAD,
+    }
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_COMMUNICATIONS] == {
+        "123_ready_conversations",
+        photo_details,
     }
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_READY_CONVERSATIONS] == {
         "121_review",
-        SCHEMA_HEAD,
+        photo_details,
     }
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_PHOTOS] == {
         "116_automations",
         "117_journal_attachments",
-        SCHEMA_HEAD,
+        photo_details,
     }
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_REVIEW] == {SCHEMA_HEAD}
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_REVIEW] == {photo_details}
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_AUTOMATIONS] == {
         "115_contact_slack_profile",
         "116_automations",
         "117_journal_attachments",
-        SCHEMA_HEAD,
+        photo_details,
     }
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_AI_STEPS] == {HEAD_110, HEAD_111}
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_TASK_REVIEW] == {
@@ -777,7 +788,7 @@ def test_a_current_export_carries_the_profile_columns() -> None:
     )
 
 
-@pytest.mark.parametrize("version", [0, 1, 3, 13, "12", True, None, [12]])
+@pytest.mark.parametrize("version", [0, 1, 3, 14, "13", True, None, [13]])
 def test_a_format_version_that_the_head_never_wrote_is_refused(version: object) -> None:
     current = build_export_document(
         OWNER_ID, empty_collections(), exported_at=datetime(2026, 8, 29, 12, 0, tzinfo=UTC)

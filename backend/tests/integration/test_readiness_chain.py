@@ -1,7 +1,7 @@
 """Readiness needs every migration of the image applied, not only one with a high number.
 
 A database that has the newest numbered migration but misses an earlier one of the chain (here a
-database that applied 124 but not 121 and what depends on it) is behind the image, however the
+database that applied 125 but not 121 and what depends on it) is behind the image, however the
 numbers sort. The deletes run in a transaction that is rolled back.
 """
 
@@ -61,7 +61,7 @@ def test_a_database_that_has_the_newest_number_but_misses_an_earlier_migration_i
             newest = session.scalar(
                 text(
                     "SELECT EXISTS (SELECT 1 FROM public._yoyo_migration "
-                    "WHERE migration_id = '124_journal_attachment_details')"
+                    "WHERE migration_id = '126_external_reference_slack_microsoft')"
                 )
             )
         assert newest is True

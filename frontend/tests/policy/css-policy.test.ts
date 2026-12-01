@@ -38,6 +38,7 @@ import {
 // The shared MCP-app kit, its room shell and the four rooms, with their subfolders.
 const scannedDirs = [
   "mcp-apps",
+  "communications-app",
   "work-app",
   "journal-app",
   "shopping-app",

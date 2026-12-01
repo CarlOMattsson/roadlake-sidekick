@@ -42,6 +42,8 @@ JOURNAL_ATTACHMENTS = "117_journal_attachments"
 REVIEW = "121_review"
 READY = "123_ready_conversations"
 ATTACHMENT_DETAILS = "124_journal_attachment_details"
+COMMUNICATIONS = "125_communications"
+REFERENCE_PROVIDERS = "126_external_reference_slack_microsoft"
 
 
 # The catalogue facts a migration can change, each as sorted text rows. Deparsed definitions

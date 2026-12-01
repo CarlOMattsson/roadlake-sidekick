@@ -79,6 +79,15 @@ MCP_SCOPE_DESCRIPTIONS: dict[str, str] = {
         "Draft, change, pause and archive ready conversations, start one for the day, and skip "
         "a day."
     ),
+    "communications:read": (
+        "Read the Communications room: the matters the owner follows and their reply drafts. "
+        "The room is off unless SIDEKICK_ENABLED_ROOMS names it."
+    ),
+    "communications:write": (
+        "Create and change communication matters and write their reply drafts. A draft is "
+        "never sent: Sidekick sends nothing. The name communications:deliver is reserved for a "
+        "later phase and is not granted."
+    ),
     "ai:run": (
         "Start an approved AI step and report its result, for the owner's own Claude Code. "
         "It cannot approve a plan or accept a result."

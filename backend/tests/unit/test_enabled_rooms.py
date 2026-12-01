@@ -19,7 +19,13 @@ from sidekick.mcp.app_meta import with_app_context, with_enabled_rooms
 from sidekick.mcp.rooms import room_actor_provider
 from sidekick.shared.config import Settings
 from sidekick.shared.observability import NoopTelemetryAdapter
-from sidekick.shared.rooms import ROOM_SCOPES, ROOMS, disabled_scopes, parse_enabled_rooms
+from sidekick.shared.rooms import (
+    OPT_IN_ROOMS,
+    ROOM_SCOPES,
+    ROOMS,
+    disabled_scopes,
+    parse_enabled_rooms,
+)
 from sidekick.shared.types import Actor, new_uuid7
 
 SHOPPING = "/companion/v1/shopping/lists"
@@ -27,10 +33,24 @@ JOURNAL = "/companion/v1/journal/entries"
 WORK = "/companion/v1/work/agenda"
 
 
-def test_every_room_is_on_by_default() -> None:
-    assert Settings().enabled_room_set == frozenset(ROOMS)
-    assert parse_enabled_rooms("") == frozenset(ROOMS)
-    assert parse_enabled_rooms("  ,, ") == frozenset(ROOMS)
+def test_every_room_but_the_opt_in_ones_is_on_by_default() -> None:
+    default = frozenset(ROOMS) - OPT_IN_ROOMS
+    assert Settings().enabled_room_set == default
+    assert parse_enabled_rooms("") == default
+    assert parse_enabled_rooms("  ,, ") == default
+    assert "communications" not in default
+
+
+def test_communications_is_on_only_when_it_is_named() -> None:
+    assert {"communications"} == OPT_IN_ROOMS
+    assert "communications" in parse_enabled_rooms("work,communications")
+    assert "communications" not in parse_enabled_rooms("work,contacts")
+    assert ROOM_SCOPES["communications"] == {"communications:read", "communications:write"}
+    assert disabled_scopes(parse_enabled_rooms("")) >= ROOM_SCOPES["communications"]
+    assert (
+        not disabled_scopes(parse_enabled_rooms("work,communications"))
+        & ROOM_SCOPES["communications"]
+    )
 
 
 def test_a_comma_list_names_the_rooms_that_are_on() -> None:
@@ -73,11 +93,16 @@ def test_the_work_room_cannot_be_switched_off(monkeypatch: pytest.MonkeyPatch) -
 
 def test_a_room_that_is_off_loses_exactly_its_own_scopes() -> None:
     assert disabled_scopes(ROOMS) == frozenset()
-    assert disabled_scopes({"work", "journal", "shopping", "contacts", "control"}) == frozenset()
+    assert disabled_scopes({"work", "journal", "shopping", "contacts", "control"}) == {
+        "communications:read",
+        "communications:write",
+    }
     assert disabled_scopes({"work"}) == frozenset().union(
         *(scopes for room, scopes in ROOM_SCOPES.items() if room != "start")
     )
     assert disabled_scopes({"work", "journal"}) == {
+        "communications:read",
+        "communications:write",
         "shopping:read",
         "shopping:write",
         "contacts:read",

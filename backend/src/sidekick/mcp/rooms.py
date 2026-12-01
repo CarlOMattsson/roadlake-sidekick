@@ -172,6 +172,14 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
         "unlink_contact_from_task",
         "list_task_contacts",
     ),
+    # Communications (opt-in room): the owner's matters in other services and their reply drafts.
+    "communications": (
+        "get_communications",
+        "get_communication_item",
+        "save_communication_items",
+        "save_communication_draft",
+        "poll_communications",
+    ),
     "control": (
         "list_recent_changes",
         "list_assistant_activity",

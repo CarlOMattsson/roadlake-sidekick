@@ -14,7 +14,7 @@ import {
   dayAddTool,
   useDayWrite,
 } from "./day-write";
-import { DoneSection } from "./done-section";
+import { DayDone } from "./day-done";
 import { JournalViewSwitch } from "./view-switch";
 import { weekTitle } from "./week-frame";
 import { EntryTextForm } from "./entry-write";
@@ -54,6 +54,8 @@ type DayFrameProps = FrameProps & {
   control?: HostSettingsEntry;
   /** Present in fullscreen: switches to the calendar week view of the shown day. Absent: no switch. */
   onShowWeek?: () => void;
+  /** Present where the shell can open the Communications room: a matter in «Kommunikation» opens it. Absent: plain text. */
+  onOpenMatter?: (id: string) => void;
   /** The day opens with the form for a new entry open (the week view's +). */
   startComposing?: boolean;
   /** Called once the form was opened that way, so the view does not open it again on a later mount. */
@@ -76,6 +78,7 @@ export function DayFrame({
   onTellClaude,
   control,
   onShowWeek,
+  onOpenMatter,
   startComposing,
   onComposeStarted,
 }: DayFrameProps) {
@@ -83,7 +86,6 @@ export function DayFrame({
   const addButton = useRef<HTMLButtonElement>(null);
   const more = useDayMore(t, fullscreen, control, moreButton);
   // «Gjort» is folded until the owner opens it; it stays open while she steps between days.
-  const [doneOpen, setDoneOpen] = useState(false);
   const [phase, setPhase] = useState<
     "idle" | "loading" | "forbidden" | "error"
   >("idle");
@@ -237,17 +239,8 @@ export function DayFrame({
 
   // The summary section shows with a summary or a note about one; an empty summary is not shown.
   const summaryShown = hasDaySummary(page.summary);
-  // What was done on the day (completed tasks and steps, and purchases, as the journal read returns them); an older server sends no `done`, and the section is then absent.
-  // Keyed by the day: a kind shown in full is back to its first rows on the next day; the fold itself stays as it was.
-  const done = page.done ? (
-    <DoneSection
-      key={page.journal_date}
-      done={page.done}
-      labels={t}
-      open={doneOpen}
-      onToggle={() => setDoneOpen((open) => !open)}
-    />
-  ) : null;
+  // «Gjort» (what was done on the day) and «Kommunikation» (the matters touched), each absent from an older server.
+  const done = <DayDone day={page} labels={t} onOpenMatter={onOpenMatter} />;
 
   // Design language 4.6: `[` `]` and ← → step to the previous and next day, `t` to today. A day after today is never
   // offered, so a step stops there. Fullscreen only: an inline card has no shortcuts.

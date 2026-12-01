@@ -11,6 +11,7 @@ from typing import Protocol, cast
 from uuid import UUID
 
 from sidekick.activity.domain import ActivityCategory, category_for_operation
+from sidekick.contacts.domain.contact import Contact
 from sidekick.shared.change_source import current_change_source
 from sidekick.shared.errors import ValidationError
 from sidekick.shared.types import (
@@ -37,23 +38,39 @@ JsonObject = dict[str, object]
 # retired automation engine readable.
 ACTIVITY_AGGREGATE_SCOPES: dict[str, str] = {
     "task": "tasks:read",
+    "contact": "contacts:read",
     "automation_run": "tasks:read",
     "process_run": "projects:read",
 }
 _ACTIVITY_UNMAPPED_SCOPES = frozenset({"tasks:read", "projects:read"})
 
 
-def _visible_activity_aggregate_types(actor: Actor) -> tuple[str, ...] | None:
-    """Mapped aggregate types the actor may read, or None when every type is visible."""
-    if actor.scopes >= _ACTIVITY_UNMAPPED_SCOPES:
-        return None
-    return tuple(
+def _visible_activity_aggregate_types(
+    actor: Actor,
+) -> tuple[tuple[str, ...] | None, tuple[str, ...]]:
+    """(included, excluded) aggregate types for the actor.
+
+    `included` is the mapped types the actor may read, or None when every type is visible
+    (the actor holds the cross-domain scopes). `excluded` is the mapped types such an actor
+    still may not read, for example contacts without `contacts:read`.
+    """
+    unreadable = tuple(
         sorted(
             aggregate_type
             for aggregate_type, scope in ACTIVITY_AGGREGATE_SCOPES.items()
-            if scope in actor.scopes
+            if scope not in actor.scopes
         )
     )
+    if actor.scopes >= _ACTIVITY_UNMAPPED_SCOPES:
+        return None, unreadable
+    readable = tuple(
+        sorted(
+            aggregate_type
+            for aggregate_type in ACTIVITY_AGGREGATE_SCOPES
+            if aggregate_type not in unreadable
+        )
+    )
+    return readable, ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +123,13 @@ class ActivityWriter(Protocol):
         """Store the ledger event, then its projection, in the open transaction."""
         ...
 
+    def next_aggregate_version(
+        self, session: TxSession, owner_id: UUID, aggregate_type: str, aggregate_id: UUID
+    ) -> int:
+        """The next free ledger version of one record, held against a concurrent writer until
+        the open transaction ends."""
+        ...
+
 
 class ActivityStore(ActivityWriter, TransactionalStore, IdempotentStore, Protocol):
     def activity_entries(
@@ -114,6 +138,7 @@ class ActivityStore(ActivityWriter, TransactionalStore, IdempotentStore, Protoco
         owner: UUID,
         *,
         aggregate_types: Sequence[str] | None,
+        excluded_aggregate_types: Sequence[str],
         aggregate_id: UUID | None,
         category: str | None,
         state: str | None,
@@ -271,6 +296,47 @@ class ActivityLedger:
             occurred_at=occurred_at,
         )
 
+    def record_contact(
+        self,
+        session: TxSession,
+        *,
+        contact: Contact,
+        operation: str,
+        actor_id: UUID,
+        actor_type: str,
+        occurred_at: datetime,
+        correlation_id: str | None = None,
+        evidence: Mapping[str, object] | None = None,
+    ) -> UUID:
+        """Record a Contact command, including a link that leaves the Contact's version as it is.
+
+        Only the name and whether the Contact is archived are kept as values. E-mail, phone,
+        address, note and profile text never enter the ledger; `evidence` names the fields a
+        change touched and the id of what a link joined, never their values. The ledger version
+        is the next free one of the record, because a link does not advance the Contact's own.
+        """
+
+        version = self.writer.next_aggregate_version(
+            session, contact.owner_id, "contact", contact.id
+        )
+        return self.append(
+            session,
+            owner_id=contact.owner_id,
+            aggregate_type="contact",
+            aggregate_id=contact.id,
+            aggregate_version=version,
+            event_type=f"contact.{operation}",
+            actor_type=actor_type,
+            actor_id=actor_id,
+            operation=operation,
+            category=ActivityCategory.CONTACT_CHANGES,
+            summary=f"{operation.replace('_', ' ').capitalize()}: {contact.display_name}",
+            after_values={"display_name": contact.display_name, "archived": contact.archived},
+            evidence=dict(evidence) if evidence else None,
+            correlation_id=correlation_id,
+            occurred_at=occurred_at,
+        )
+
     def record_unchanged_review(
         self,
         session: TxSession,
@@ -336,11 +402,17 @@ class ActivityService:
         validate_limit(limit, maximum=100, error=ValidationError)
         if aggregate_id is not None and aggregate_type is None:
             raise ValidationError("aggregate_id needs aggregate_type")
-        visible_types = _visible_activity_aggregate_types(actor)
+        visible_types, excluded_types = _visible_activity_aggregate_types(actor)
         if aggregate_type is not None:
-            allowed = visible_types is None or aggregate_type in visible_types
+            allowed = (
+                aggregate_type not in excluded_types
+                if visible_types is None
+                else aggregate_type in visible_types
+            )
             visible_types = (aggregate_type,) if allowed else ()
         visible_key = "*" if visible_types is None else ",".join(visible_types) or "-"
+        if excluded_types:
+            visible_key += f"!{','.join(excluded_types)}"
         query_key = (
             f"activity:v1:category={category or '*'}:state={state or '*'}:types={visible_key}"
             f":id={aggregate_id or '*'}"
@@ -352,6 +424,7 @@ class ActivityService:
                 session,
                 actor.user_id,
                 aggregate_types=visible_types,
+                excluded_aggregate_types=excluded_types,
                 aggregate_id=aggregate_id,
                 category=category,
                 state=state,

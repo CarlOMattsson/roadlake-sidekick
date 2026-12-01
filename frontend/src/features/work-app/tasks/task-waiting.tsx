@@ -21,7 +21,7 @@ import {
   ContactSearchSheet,
   useContactSearch,
 } from "./contact-search";
-import { PropLabel } from "./chip-choices";
+import { PropLabel } from "../../mcp-apps/ui/chip-choices";
 import { dateInputValue } from "./task-edit";
 import { taskPlaceLabelsFor } from "./task-place-labels";
 import "./task-waiting.css";
@@ -177,7 +177,7 @@ export function TaskWaiting({
   if (!writable)
     return (
       <div className="work-task-waiting">
-        <span className="sk-chip work-prop-chip work-prop-static">
+        <span className="sk-chip sk-prop-chip work-prop-static">
           <PropLabel text={rowName} />
           {value}
         </span>
@@ -216,7 +216,7 @@ export function TaskWaiting({
       <button
         ref={row}
         type="button"
-        className="sk-chip work-prop-chip"
+        className="sk-chip sk-prop-chip"
         data-empty={summary ? undefined : "true"}
         aria-label={`${rowName}: ${summary ? [name, ...meta].join(", ") : wt.none}`}
         aria-expanded={panel !== undefined}

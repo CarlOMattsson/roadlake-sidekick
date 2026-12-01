@@ -28,6 +28,7 @@ KindValue = Literal[
     "contact",
     "journal_entry",
     "shopping_item",
+    "communication_item",
 ]
 
 # A Journal source is immutable and the application role holds no UPDATE grant on its table, so
@@ -52,6 +53,7 @@ READ_SCOPE_BY_KIND: dict[RecordKind, str] = {
     RecordKind.JOURNAL_ENTRY: "journal:read",
     RecordKind.SHOPPING_ITEM: "shopping:read",
     RecordKind.JOURNAL_ATTACHMENT: "journal:read",
+    RecordKind.COMMUNICATION_ITEM: "communications:read",
 }
 
 

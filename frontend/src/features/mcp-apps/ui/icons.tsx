@@ -374,6 +374,16 @@ export function PeopleIcon({ size }: RoomIconProps) {
   );
 }
 
+/** Two speech bubbles, one answering the other: the Communications room. */
+export function BubblesIcon({ size }: RoomIconProps) {
+  return (
+    <Outline size={size}>
+      <path d="M5.5 4h8A1.5 1.5 0 0 1 15 5.5V11a1.5 1.5 0 0 1-1.5 1.5H9l-3 3v-3h-.5A1.5 1.5 0 0 1 4 11V5.5A1.5 1.5 0 0 1 5.5 4z" />
+      <path d="M18 8.5h.5A1.5 1.5 0 0 1 20 10v6a1.5 1.5 0 0 1-1.5 1.5H18v3l-3-3h-4.5A1.5 1.5 0 0 1 9 16v-1" />
+    </Outline>
+  );
+}
+
 /** An open book: the Library room. */
 export function OpenBookIcon({ size }: RoomIconProps) {
   return (

@@ -35,6 +35,7 @@ from tests.support.migration_baseline import (
     ATTACHMENT_DETAILS,
     AUTOMATIONS,
     BASELINE,
+    COMMUNICATIONS,
     CONTACT_SLACK,
     DROP_AUTOMATION,
     FORGOTTEN_FACTS,
@@ -42,6 +43,7 @@ from tests.support.migration_baseline import (
     MIGRATIONS_PATH,
     OLD_NAME,
     READY,
+    REFERENCE_PROVIDERS,
     REVIEW,
     TAG_LINKS,
     TASK_AMBITION,
@@ -122,6 +124,8 @@ APP_PRIVILEGES = {
     "automation_runs": "SIU",
     "automation_suggestions": "SIU",
     "automations": "SIU",
+    "communication_drafts": "SIUD",
+    "communication_items": "SIUD",
     "companion_pairings": "SIU",
     "contact_aliases": "SIUD",
     "contact_tags": "SIUD",
@@ -215,6 +219,8 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         REVIEW,
         READY,
         ATTACHMENT_DETAILS,
+        COMMUNICATIONS,
+        REFERENCE_PROVIDERS,
     }
     engine = create_engine(_admin_url())
     try:
@@ -427,6 +433,12 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "ALTER TABLE sidekick.contacts DROP COLUMN slack; "
         "ALTER TABLE sidekick.tasks DROP COLUMN last_reviewed_at; "
         "ALTER TABLE sidekick.tasks DROP COLUMN ambition_since; "
+        "ALTER TABLE sidekick.external_references "
+        "DROP CONSTRAINT external_references_provider_check; "
+        "ALTER TABLE sidekick.external_references "
+        "ADD CONSTRAINT external_references_provider_check CHECK (provider IN "
+        "('google_gmail', 'google_calendar', 'google_drive', 'other')); "
+        "DROP TABLE sidekick.communication_drafts, sidekick.communication_items; "
         "DROP TABLE sidekick.journal_attachments; "
         "DROP TABLE sidekick.ready_conversation_days, sidekick.ready_conversations; "
         "DROP TABLE sidekick.review_log, sidekick.review_cards, sidekick.review_settings; "
@@ -465,6 +477,8 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         REVIEW,
         READY,
         ATTACHMENT_DETAILS,
+        COMMUNICATIONS,
+        REFERENCE_PROVIDERS,
     }
     engine = create_engine(_admin_url())
     try:
@@ -497,6 +511,8 @@ def _stamp(ids: list[str]) -> None:
         REVIEW,
         READY,
         ATTACHMENT_DETAILS,
+        COMMUNICATIONS,
+        REFERENCE_PROVIDERS,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

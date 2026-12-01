@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from sidekick.api.app import create_app
 from sidekick.companion.service import CompanionDeviceService
 from sidekick.shared.auth import MCP_SCOPES
+from sidekick.shared.rooms import DEFAULT_ENABLED_ROOMS
 from sidekick.shared.types import Actor
 from tests.db import database_factory
 from tests.support.settings import make_settings
@@ -22,8 +23,13 @@ TITLE = "Ring tandläkaren companion-hemlig-titel"
 OWNER_SCOPES = frozenset(MCP_SCOPES)
 
 
-def companion_app() -> FastAPI:
-    settings = make_settings().model_copy(update={"companion_enabled": True})
+def companion_app(enabled_rooms: str = DEFAULT_ENABLED_ROOMS) -> FastAPI:
+    """The app of a fresh instance: by default the rooms it shows without being told, so the
+    opt-in Communications room is off unless a test names it."""
+
+    settings = make_settings().model_copy(
+        update={"companion_enabled": True, "enabled_rooms": enabled_rooms}
+    )
     return create_app(settings, database_factory())
 
 

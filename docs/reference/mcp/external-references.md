@@ -20,7 +20,7 @@ Returns: `LinkResult` with `linked` (boolean), `reference` (ReferenceRecord), `r
 | `external_id` | string | yes | 1 to 500 characters |
 | `idempotency_key` | string | yes | 8 to 128 characters |
 | `kind` | string | yes | one of `mail`, `calendar_event`, `document` |
-| `provider` | string | yes | one of `google_gmail`, `google_calendar`, `google_drive`, `other` |
+| `provider` | string | yes | one of `google_gmail`, `google_calendar`, `google_drive`, `slack`, `microsoft`, `other` |
 | `task_id` | uuid | yes | - |
 | `title` | string | yes | 1 to 300 characters |
 | `instance_ref` | string | no | 1 to 500 characters; may be null |

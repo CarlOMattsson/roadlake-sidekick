@@ -15,7 +15,8 @@ import {
  *
  * A read the server refuses for lack of permission resolves `"refused"`: most connectors are not given the owner scope
  * these tools need, and the view explains that calmly instead of offering Try again. Any other failure is thrown.
- * `confirm: true` is set here because the view calls `revokeConnection` only after the owner's own yes.
+ * `revoke_connection` is app-only: the view calls `revokeConnection` only after the owner's own yes, and the host bridge
+ * sends the decision ticket `list_connections` handed out with it (`DECISION_TOOLS` in the bridge).
  */
 export function createConnectionsTransport(
   call: RoomTransport["call"],
@@ -43,7 +44,6 @@ export function createConnectionsTransport(
             call<RevokeResult>("revoke_connection", {
               kind: connection.kind,
               connection_id: connection.id,
-              confirm: true,
             }),
         }
       : {}),

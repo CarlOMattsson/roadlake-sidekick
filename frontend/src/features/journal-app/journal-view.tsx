@@ -43,6 +43,7 @@ export function JournalView({
   onOpenContact,
   onOpenProject,
   onOpenTask,
+  onOpenMatter,
   onRoute,
   refreshKey,
   onTellClaude,
@@ -61,6 +62,8 @@ export function JournalView({
   onOpenProject?: (link: { id: string; label: string | null }) => void;
   /** Absent: the saved entry shows no task buttons. Present: each created task gets an "Open the task" button. */
   onOpenTask?: (id: string) => void;
+  /** Present where the shell can open the Communications room: a matter in «Kommunikation» opens it. Absent: plain text. */
+  onOpenMatter?: (id: string) => void;
   /**
    * Present (the shell's navigation): entries, drafts and originals open through it, not on the view's own
    * stack, so the shell's Back goes back. Absent: the view keeps its own stack and its own Back.
@@ -227,6 +230,7 @@ export function JournalView({
               : undefined
           }
           onFilterTags={transport.listTaggedEntries ? filterTags : undefined}
+          onOpenMatter={onOpenMatter}
           transport={transport}
           labels={t}
           moves={moves}
@@ -250,6 +254,7 @@ export function JournalView({
           onTellClaude={onTellClaude}
           control={control}
           onShowWeek={fullscreen ? () => showWeek(top) : undefined}
+          onOpenMatter={onOpenMatter}
           startComposing={compose}
           onComposeStarted={() => setCompose(false)}
         />

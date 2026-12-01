@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { Tabs } from "../../mcp-apps/ui/tabs";
-import { useViewPicker } from "../../mcp-apps/ui/view-picker";
+import { Tabs } from "./tabs";
+import { useViewPicker } from "./view-picker";
 import "./view-tabs.css";
 
 /**
- * The view switcher of the Work shell (Agenda, Status, Projekt), designsystem §3 "Flikar" and "Rumshuvud": the shared
- * `Tabs` (mcp-apps/ui/tabs.tsx), in equal cells on one line, with no rule of their own because the shell's row draws
+ * The view switcher of a room head (Work's Agenda, Status, Projekt; Communications' Open, Later, Resolved),
+ * designsystem §3 "Flikar" and "Rumshuvud": the shared `Tabs` (tabs.tsx), in equal cells on one line, with no rule of their own because the shell's row draws
  * the hairline across its full width, tools included.
  *
  * When the tabs do not fit beside the tools (measured, never by breakpoint: 320 px, text at 200 %), the row gives way

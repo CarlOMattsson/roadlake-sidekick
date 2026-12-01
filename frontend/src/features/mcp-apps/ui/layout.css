@@ -95,6 +95,7 @@
     .sidekick-work,
     .sidekick-journal,
     .sidekick-shopping,
+    .sidekick-communications,
     .sidekick-control
   ):not(:has(.sk-shell)) {
   max-width: var(--sk-room-max);

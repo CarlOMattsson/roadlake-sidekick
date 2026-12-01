@@ -465,6 +465,7 @@ describe("the heading of a failed read, for every view a tool can open", () => {
     "shopping:list": "Inköpslistan kunde inte hämtas",
     "shopping:batch": "Inköpslistan kunde inte hämtas",
     "shopping:lists": "Listorna kunde inte hämtas",
+    "communications:root": "Kommunikation kunde inte hämtas",
     "control:trash": "Det borttagna kunde inte hämtas",
     "control:changes": "Historiken kunde inte hämtas",
     "control:activity": "Historiken kunde inte hämtas",

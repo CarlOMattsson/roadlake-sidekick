@@ -175,7 +175,13 @@ button.sk-row-open {
    line under it in 15,4 text-2, ⌄ (--sk-chevron, muted, as a row's ›) on the content edge, the row's 6 over and under
    and a 48 target over the whole width. No fill and no edge. Where it stands as a heading, its context pulls it into
    the heading's line (h3 > .sk-fold). */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   .sk-fold {
   display: flex;
   align-items: center;
@@ -230,7 +236,13 @@ h3 > .sk-fold:has(.sk-fold-meta) {
 /* The action row: the list's own tertiary row, "+ Lägg till steg", "+ Koppla kontakt" and "Flytta N
    försenade till imorgon". A glyph the ring's size in the ring's column (its middle on the ring's), the text in the row
    type at 500 and ink on the title's x, 48 high, no surface, no edge and no ›. Held, it takes the surface. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   .sk-action-row {
   display: flex;
   align-items: center;
@@ -255,7 +267,13 @@ h3 > .sk-fold:has(.sk-fold-meta) {
     var(--sk-lead-w) + var(--sk-lead-hang) + 2px - var(--sk-ring-glyph)
   );
 }
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   .sk-action-row:active:not(:disabled) {
   background: var(--sk-surface);
 }

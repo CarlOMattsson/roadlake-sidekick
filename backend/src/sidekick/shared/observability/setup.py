@@ -65,6 +65,10 @@ SAFE_LOG_FIELDS = frozenset(
         # Never a token, pairing secret, device label, task id, title or query value.
         "companion_operation",
         "companion_error",
+        # A Communications row whose stored text names no known value: the row's own id and the
+        # name of the closed vocabulary (a class name). Never the stored value or any message text.
+        "communication_row_id",
+        "communication_mode",
         # Webhook entrance (`/webhooks/v1/`): the fixed operation name, a closed error code and the
         # token's own record id. Never a token, its label, a payload value, a title or a list name.
         "webhook_operation",

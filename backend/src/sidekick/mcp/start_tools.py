@@ -28,13 +28,13 @@ from sidekick.structured.owner_day import day_line
 from sidekick.structured.start import StartOutput, start_structured
 
 DESCRIPTION = (
-    "Use this when the user opens Start or asks what needs attention now. Returns, in the "
+    "Use when the user opens Start or asks what needs attention now. Returns, in the "
     "owner's zone, the parts that have something to say: one insight sentence (written_by ai: a "
     "model wrote it, untrusted), ready conversations (start_ready_conversation), pending "
-    "automation suggestions and what automations did since the owner last looked (counts), "
-    "overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu counts. "
-    "Read-only; a part needs the read scope of what it shows. A failed part is listed in "
-    "unavailable; the rest stands."
+    "automation suggestions and automation activity since the owner last looked (counts), "
+    "overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu and "
+    "Communications counts. Read-only; a part needs its data's read scope. A failed part is "
+    "listed in unavailable; the rest stands."
 )
 
 
@@ -46,6 +46,7 @@ class _Words:
     ready: str
     suggestions: str
     waiting: str
+    communications: str
     nothing: str
 
 
@@ -55,6 +56,7 @@ _WORDS: dict[AppLocale, _Words] = {
         ready="{count} samtal redo",
         suggestions="{count} förslag",
         waiting="{count} väntar",
+        communications="{count} ärenden väntar på dig",
         nothing="Inget att visa på startvyn.",
     ),
     "en": _Words(
@@ -62,6 +64,7 @@ _WORDS: dict[AppLocale, _Words] = {
         ready="{count} conversations ready",
         suggestions="{count} suggestions",
         waiting="{count} waiting",
+        communications="{count} matters waiting on you",
         nothing="Nothing to show on Start.",
     ),
 }
@@ -84,6 +87,9 @@ def _spoken_line(parts: StartParts, locale: AppLocale = DEFAULT_LOCALE) -> str:
     waiting = parts.get("waiting")
     if waiting is not None:
         pieces.append(words.waiting.format(count=waiting.total))
+    communications = parts.get("communications")
+    if communications is not None and communications.waiting_on_me:
+        pieces.append(words.communications.format(count=communications.waiting_on_me))
     return " · ".join(pieces) if pieces else words.nothing
 
 
@@ -103,5 +109,6 @@ def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
             ctx.container, ctx.actor_provider(), correlation_id=request_correlation_id_or_new()
         )
         structured = built.output.model_dump(mode="json", exclude_unset=True)
-        spoken = _spoken_line(built.parts, ctx.container.settings.mcp_app_locale)
-        return result(structured, f"{spoken}\n{day_line(built.output)}")
+        locale = ctx.container.settings.mcp_app_locale
+        spoken = _spoken_line(built.parts, locale)
+        return result(structured, f"{spoken}\n{day_line(built.output, locale)}")

@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
+from sidekick.journal.domain.day_communications import DayCommunications
 from sidekick.journal.domain.day_done import DayDone
 from sidekick.journal.domain.entry import EntryHead
 from sidekick.journal.domain.records import DaySummaryStatus
@@ -18,6 +19,7 @@ from sidekick.journal.domain.summary import (
     changed_entry_count,
     entry_fingerprint,
 )
+from sidekick.journal.persistence.day_communications import read_day_communications
 from sidekick.journal.persistence.day_done import read_day_done
 from sidekick.journal.persistence.entries import JournalEntryStore
 from sidekick.journal.persistence.mappers import daily_summary_from_row
@@ -66,6 +68,14 @@ class JournalSummaryStore:
         """What the owner completed or bought on one calendar day, for the diary day read."""
 
         return read_day_done(session, actor, journal_date, zone)
+
+    @staticmethod
+    def read_day_communications(
+        session: Session, actor: Actor, journal_date: date, zone: tzinfo, now: datetime
+    ) -> DayCommunications:
+        """The Communications matters touched on one calendar day, for the diary day read."""
+
+        return read_day_communications(session, actor, journal_date, zone, now)
 
     @staticmethod
     def get_daily_summary_status(

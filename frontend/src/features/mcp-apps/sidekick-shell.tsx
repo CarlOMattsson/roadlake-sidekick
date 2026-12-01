@@ -42,6 +42,7 @@ import {
 import { ShortcutHelp } from "@/features/mcp-apps/ui/shortcut-help";
 import { useShortcuts } from "@/features/mcp-apps/ui/shortcuts";
 import { useViewPicker } from "@/features/mcp-apps/ui/view-picker";
+import { NeutralCopyLine } from "@/features/mcp-apps/neutral-copy";
 import { ShellBar } from "./shell-parts/shell-bar";
 import {
   backName,
@@ -519,6 +520,7 @@ export function SidekickShell({
             <p className="sk-rooms__note" role="status" aria-live="polite">
               {asked}
             </p>
+            <NeutralCopyLine text={labels.neutralCopy} />
             <ShellPanes
               nav={nav}
               rooms={rooms}

@@ -24,6 +24,7 @@ import {
   type ComponentType,
 } from "react";
 
+import { CommunicationsRoom } from "@/features/communications-app/room";
 import { ControlRoom } from "@/features/control-app/room";
 import { JournalRoom } from "@/features/journal-app/room";
 import { ShoppingRoom } from "@/features/shopping-app/room";
@@ -276,6 +277,7 @@ export function RoomAdapter({
       updateModelContext: (sentence) =>
         host.transport.updateModelContext(sentence),
       openLink: host.transport.openLink,
+      registerTool: host.transport.registerTool,
       supportsTool: host.transport.supportsTool,
       supportsCall: host.transport.supportsCall,
       offline: host.transport.offline,
@@ -346,12 +348,13 @@ function adapt(Room: ComponentType<RoomProps>) {
   return Adapted;
 }
 
-/** The six rooms, each behind its adapter. */
+/** The seven rooms, each behind its adapter. */
 export const SIDEKICK_ROOMS: RoomRegistry = {
   start: adapt(StartRoom),
   work: adapt(WorkRoom),
   journal: adapt(JournalRoom),
   contacts: adapt(ContactsRoom),
   shopping: adapt(ShoppingRoom),
+  communications: adapt(CommunicationsRoom),
   control: adapt(ControlRoom),
 };

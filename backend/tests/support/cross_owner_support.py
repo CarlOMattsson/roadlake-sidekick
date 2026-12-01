@@ -73,7 +73,19 @@ NAME_KIND: dict[str, str] = {
     "aggregate_id": "task",
 }
 # `kind` enum values (trash, memory exclusion, change refs) to the seeded kind they address.
-ENUM_KIND: dict[str, str] = {"journal_entry": "entry", "shopping_item": "item"}
+ENUM_KIND: dict[str, str] = {
+    "journal_entry": "entry",
+    "shopping_item": "item",
+    "communication_item": "matter",
+}
+# Parameters whose name a shopping item or a journal draft also uses, but which a Communications
+# tool means as its own record.
+TOOL_PARAM_KIND: dict[tuple[str, str], str] = {
+    ("get_communication_item", "item_id"): "matter",
+    ("save_communication_items", "item_id"): "matter",
+    ("save_communication_draft", "item_id"): "matter",
+    ("save_communication_draft", "draft_id"): "reply_draft",
+}
 # A bare `id` or `record_id` takes its kind from a sibling `kind`, else from the nearest
 # `*_ids` ancestor, else from the tool.
 TOOL_ID_KIND: dict[str, str] = {"reorder_task_steps": "step", "reorder_step_actions": "action"}
@@ -102,11 +114,24 @@ VERSIONED = frozenset(
         "action",
         "view",
         "reference",
+        "matter",
+        "reply_draft",
     }
 )
 # The parameters that carry the version of the record the call changes.
 VERSION_NAMES = ("version", "expected_version", "run_version", "task_version")
-TRASHABLE = ("domain", "process", "project", "task", "step", "action", "contact", "entry", "item")
+TRASHABLE = (
+    "domain",
+    "process",
+    "project",
+    "task",
+    "step",
+    "action",
+    "contact",
+    "entry",
+    "item",
+    "matter",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,11 +270,33 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
                     },
                 )
                 item = added["items"][0]["item"]
+            elif kind == "matter":
+                created = await call(
+                    "save_communication_items", {"items": [{"changes": {"title": label("matter")}}]}
+                )
+                item = created["items"][0]["item"]
+            elif kind == "reply_draft":
+                matter = await make("matter")
+                created = await call(
+                    "save_communication_draft",
+                    {"item_id": matter.id, "body": label("reply draft body")},
+                )
+                item = created["draft"]
             else:
                 raise AssertionError(kind)
             return Record(item["id"], item.get("version"))
 
-        for kind in ("domain", "process", "project", "contact", "entry", "list", "item"):
+        for kind in (
+            "domain",
+            "process",
+            "project",
+            "contact",
+            "entry",
+            "list",
+            "item",
+            "matter",
+            "reply_draft",
+        ):
             seed.records[kind] = await make(kind)
         seed.records["photo"] = await make("photo")
         # A task inside the project, with a tag, a contact, a step, an action and a reference.
@@ -719,7 +766,7 @@ class ToolShape:
                 TOOL_ID_KIND.get(self.tool, ""),
             )
         else:
-            kind = NAME_KIND.get(key, "")
+            kind = TOOL_PARAM_KIND.get((self.tool, key)) or NAME_KIND.get(key, "")
         record_id, version = reference(Slot(path, kind))
         local.append((record_id, version if kind in VERSIONED else None))
         return record_id

@@ -86,6 +86,26 @@ export function formatShortDate(value: string, locale: string): string {
     .replace(/\bSept\b/, "Sep");
 }
 
+/** A calendar date as weekday, day and short month, without periods: "tors 3 dec", "Thu 3 Dec". */
+export function formatShortDateWithWeekday(
+  value: string,
+  locale: string,
+): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  return new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  )
+    .toLocaleDateString(locale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    })
+    .replace(/\./g, "")
+    .replace(/\bSept\b/, "Sep");
+}
+
 /**
  * A calendar date with its weekday and full month, in lower case: "tisdag 3 november" in Swedish. Used for
  * the day buttons' names, so a screen reader says the whole date. `weekday: "short"` gives "ons 4 november".

@@ -8,6 +8,7 @@ import {
 } from "@/mobile/companion-transport";
 import { JOURNAL_ROUTES, JOURNAL_TOOLS } from "@/mobile/companion-journal";
 import { SHOPPING_ROUTES, SHOPPING_TOOLS } from "@/mobile/companion-shopping";
+import { parseTypedItems } from "@/features/shopping-app/shopping-view-parts/parse-items";
 import { fakeNative, ok } from "@tests/helpers/fake-native";
 
 const LIST_ID = "019f0000-0000-7000-8000-0000000000b1";
@@ -146,6 +147,29 @@ describe("Shopping over the companion transport", () => {
       idempotency_key: KEY,
     });
     expect(native.requests[0]?.body).toEqual({ items: [{ name: "Ägg" }] });
+  });
+
+  it("sends quantity only for items whose typed text named an amount, so a put-back keeps the bought row's quantity", async () => {
+    const { native, transport } = setup();
+    // The room's add path: typed text, parsed, one client_ref each, as `createShoppingTransport` builds it.
+    const items = parseTypedItems("bananer, 2 l mjölk").map((item, index) => ({
+      ...item,
+      client_ref: String(index),
+    }));
+    await transport.call("add_shopping_items", {
+      list_id: LIST_ID,
+      items,
+      merge_duplicates: true,
+      idempotency_key: KEY,
+    });
+    const sent = (native.requests[0]?.body as { items: object[] }).items;
+    expect(sent).toEqual([
+      { name: "Bananer", client_ref: "0" },
+      { name: "Mjölk", client_ref: "1", quantity: "2", unit: "l" },
+    ]);
+    // `toEqual` ignores an undefined key, but JSON would not: the key must be absent.
+    expect(Object.keys(sent[0] ?? {})).not.toContain("quantity");
+    expect(JSON.stringify(sent[0])).not.toContain("quantity");
   });
 
   it.each([

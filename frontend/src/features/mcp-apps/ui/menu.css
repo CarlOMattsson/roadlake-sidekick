@@ -14,7 +14,13 @@
 .sk-menu-panel[hidden] {
   display: none;
 }
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-menu-item,
 .sk-menu-item {
   display: flex;
@@ -64,7 +70,13 @@
   font: var(--sk-type-meta);
 }
 /* The hairline between entries, as Work's ⋯: above the button rule's border: 0 in specificity. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   .sk-menu-item
   + .sk-menu-item {
   border-top: var(--sk-hairline) solid var(--sk-line);
@@ -81,7 +93,13 @@
   -webkit-mask: var(--sk-check) center / 100% no-repeat;
   mask: var(--sk-check) center / 100% no-repeat;
 }
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   button.sk-menu-item--danger,
 .sk-menu-item--danger {
   color: var(--sk-overdue-fg);
@@ -144,7 +162,13 @@
 
 /* An entry is a 44 row with rounded ends inside the 4 of air: no hairline between entries (the panel's rule), the
    ring inside its box. Above the panel's entry rule (above) in specificity. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   .sk-menu-popover
   button.sk-menu-item,
 .sk-menu-popover .sk-menu-item {
@@ -159,7 +183,13 @@
   outline-offset: -2px;
 }
 /* A deletion stands last, after a divider across the menu. */
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   .sk-menu-popover
   button.sk-menu-item--danger:not(:first-child),
 .sk-menu-popover .sk-menu-item--danger:not(:first-child) {
@@ -185,7 +215,13 @@
     );
   }
 }
-:is(.sidekick-work, .sidekick-journal, .sidekick-shopping, .sidekick-control)
+:is(
+    .sidekick-work,
+    .sidekick-journal,
+    .sidekick-shopping,
+    .sidekick-communications,
+    .sidekick-control
+  )
   .sk-menu-popover
   button.sk-menu-item:not(:disabled):focus-visible {
   background: var(--sk-hover, color-mix(in srgb, var(--sk-fg) 5%, transparent));

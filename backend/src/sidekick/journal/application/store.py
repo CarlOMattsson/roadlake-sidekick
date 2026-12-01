@@ -6,6 +6,7 @@ from typing import Protocol
 from uuid import UUID
 
 from sidekick.contacts.domain.contact import Contact
+from sidekick.journal.domain.day_communications import DayCommunications
 from sidekick.journal.domain.day_done import DayDone
 from sidekick.journal.domain.entry import EntryHead, JournalEntry, JournalOrder
 from sidekick.journal.domain.records import (
@@ -137,6 +138,10 @@ class JournalStore(TransactionalStore, IdempotentStore, AuditingStore, RecordTag
     def read_day_done(
         self, session: TxSession, actor: Actor, journal_date: date, zone: tzinfo
     ) -> DayDone: ...
+
+    def read_day_communications(
+        self, session: TxSession, actor: Actor, journal_date: date, zone: tzinfo, now: datetime
+    ) -> DayCommunications: ...
 
     def get_journal_entries_relations(
         self, session: TxSession, owner_id: UUID, entry_ids: tuple[UUID, ...]

@@ -28,6 +28,10 @@ export function useRoomCapabilities(host: RoomTransport) {
     toolOffered(host, "move_to_trash", { kind: "journal_entry" }) &&
     toolOffered(host, "restore_from_trash", { kind: "journal_entry" });
   // A linked Task shows by its title where it can be read and opened: get_task offered and the Work room on.
+  // A matter in «Kommunikation» opens the Communications room, where that room is on and the host reads a matter.
+  const canOpenMatter =
+    roomEnabled("communications") &&
+    toolOffered(host, "get_communication_item");
   const canReadTasks = roomEnabled("work") && toolOffered(host, "get_task");
   // Tags: the vocabulary needs list_tags; the filter also needs the tagged read; editing needs the tags write. The phone
   // answers none of them (its routes take no tags), so the room shows no filter and no tag editing there.
@@ -80,5 +84,6 @@ export function useRoomCapabilities(host: RoomTransport) {
     contactsOn,
     canOpenContact,
     canOpenProject,
+    canOpenMatter,
   };
 }

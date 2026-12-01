@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   deliverToolResult,
@@ -702,6 +703,87 @@ test("Segmented (Godkänn and Avslå): a 1 px framed row of options that are at 
   ).toBe("none");
   expect(failures).toEqual([]);
 });
+
+// Fable's design 3.1 (image 13): the Kommunikation fold, one meta line per matter in the room's own words. Simulated
+// host. JOURNAL_SHOTS=<dir> writes a 375 px screenshot per theme for the visual check against the mockup.
+for (const theme of ["light", "dark"] as const) {
+  test(`the Kommunikation fold reads time, state, person and project on one line (${theme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.clock.setFixedTime(new Date("2026-10-24T12:00:00Z"));
+    const day = {
+      ...journalDay,
+      communications: {
+        matters: [
+          {
+            id: "m1",
+            title: "Svara om offerten till föreningen",
+            state: "open",
+            deferred_on: null,
+            touched_at: "2026-10-24T09:12:00Z",
+            contact_name: "Anna Andersson",
+            project_title: "Höstens upphandling",
+            task_title: null,
+          },
+          {
+            id: "m2",
+            title: "Bekräfta tid för styrelsemötet",
+            state: "resolved",
+            deferred_on: null,
+            touched_at: "2026-10-24T11:40:00Z",
+            contact_name: "Lena Holm",
+            project_title: null,
+            task_title: null,
+          },
+          {
+            id: "m3",
+            title: "Avtalsutkastet från juristen",
+            state: "deferred",
+            deferred_on: "2026-10-29",
+            touched_at: "2026-10-24T14:20:00Z",
+            contact_name: "Karin Ek",
+            project_title: null,
+            task_title: null,
+          },
+        ],
+        counts: { ongoing: 2, resolved: 1 },
+        truncated: false,
+      },
+    };
+    const { app } = await openSimulatedApp(page, {
+      resource: readBuiltApp("journal", "sv"),
+      width: 375,
+      height: 900,
+      hostContext: { ...fullscreen, locale: "sv", theme },
+      replies: { get_journal_day: ok(day) },
+    });
+    await waitForAppInitialized(page);
+    await deliverToolResult(page, day);
+    await settled(app);
+    const fold = app.getByRole("button", { name: /^Kommunikation/ });
+    await expect(fold).toContainText("2 öppna · 1 löst");
+    await fold.click();
+    const rows = app.locator(".journal-matters .journal-done-row");
+    await expect(rows).toHaveCount(3);
+    const metas = await rows.locator(".journal-entry-meta").allTextContents();
+    expect(metas.map((text) => text.replace(/^\d{2}:\d{2}/, "HH:MM"))).toEqual([
+      "HH:MM · Öppet · Anna Andersson · Höstens upphandling",
+      "HH:MM · Löst · Lena Holm",
+      "HH:MM · Senare, tillbaka tors 29 okt · Karin Ek",
+    ]);
+    await expect(rows.locator(".journal-entry-excerpt")).toHaveCount(0);
+    await settled(app);
+    const shots = process.env.JOURNAL_SHOTS;
+    if (shots) {
+      mkdirSync(shots, { recursive: true });
+      await page.screenshot({
+        path: `${shots}/dagbok-kommunikation-375-${theme}.png`,
+        fullPage: true,
+      });
+    }
+  });
+}
 
 test("Segmented in a 320 px frame: only the label gets smaller (14 px), the option keeps its 12 px padding and 44 px height", async ({
   page,

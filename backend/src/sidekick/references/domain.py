@@ -24,12 +24,30 @@ PROVIDER_KINDS: Final[dict[str, frozenset[str]]] = {
     "google_gmail": frozenset({"mail"}),
     "google_calendar": frozenset({"calendar_event"}),
     "google_drive": frozenset({"document"}),
+    # A Slack permalink (a message, a canvas, a file) is kept as a pointer to a shared item.
+    "slack": frozenset({"document"}),
+    "microsoft": frozenset({"mail", "calendar_event", "document"}),
     OTHER_PROVIDER: frozenset(KINDS),
 }
 PROVIDER_HOSTS: Final[dict[str, frozenset[str]]] = {
     "google_gmail": frozenset({"mail.google.com"}),
     "google_calendar": frozenset({"calendar.google.com"}),
     "google_drive": frozenset({"docs.google.com", "drive.google.com"}),
+    "slack": frozenset({"slack.com", "app.slack.com"}),
+    "microsoft": frozenset(
+        {
+            "outlook.office.com",
+            "outlook.office365.com",
+            "outlook.live.com",
+            "teams.microsoft.com",
+            "teams.live.com",
+        }
+    ),
+}
+# Team hosts are subdomains of a registered domain (`acme.slack.com`). A suffix matches only
+# behind a dot, so `evilslack.com` and `slack.com.evil.example` never pass.
+PROVIDER_HOST_SUFFIXES: Final[dict[str, tuple[str, ...]]] = {
+    "slack": (".slack.com",),
 }
 # Best-effort guard against links that carry a credential. Not a complete defence.
 # Query and fragment parameter names are matched case-insensitively: exact names, then prefixes
@@ -74,6 +92,13 @@ def _is_credential_parameter(name: str) -> bool:
     )
 
 
+def _host_matches(provider: str, host: str, allowed_hosts: frozenset[str]) -> bool:
+    suffixes = PROVIDER_HOST_SUFFIXES.get(provider, ())
+    return host in allowed_hosts or any(
+        host.endswith(suffix) and len(host) > len(suffix) for suffix in suffixes
+    )
+
+
 def _clean(value: str, maximum: int, *, field: str) -> str:
     cleaned = value.strip()
     if not cleaned or len(cleaned) > maximum or any(ord(c) < 32 or ord(c) == 127 for c in cleaned):
@@ -107,7 +132,7 @@ def validate_reference_url(provider: str, value: str) -> str:
     ):
         raise ValidationError("invalid external reference link")
     allowed_hosts = PROVIDER_HOSTS.get(provider)
-    if allowed_hosts is not None and host.lower() not in allowed_hosts:
+    if allowed_hosts is not None and not _host_matches(provider, host.lower(), allowed_hosts):
         raise ValidationError("external reference link does not match its provider")
     pairs = parse_qsl(parsed.query, keep_blank_values=True)
     if "=" in parsed.fragment:

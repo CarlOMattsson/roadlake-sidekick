@@ -45,6 +45,9 @@ class SidekickError(Exception):
     subject: str | None
     # What a stale-version conflict was about ("task", "shopping_item"); the MCP layer words it.
     subject_kind: str | None
+    # The version the record has now, on a stale-version conflict that knows it. A bare number:
+    # it lets the caller read once and retry, and carries no text of the record.
+    current_version: int | None
 
     def __init__(
         self,
@@ -52,11 +55,13 @@ class SidekickError(Exception):
         reason: SidekickErrorReason | None = None,
         subject: str | None = None,
         subject_kind: str | None = None,
+        current_version: int | None = None,
     ) -> None:
         super().__init__(*args)
         self.reason = reason
         self.subject = subject
         self.subject_kind = subject_kind
+        self.current_version = current_version
 
 
 class ValidationError(SidekickError):

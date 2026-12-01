@@ -91,6 +91,10 @@
 .sidekick-journal .journal-done-row > .journal-entry-card {
   grid-template-columns: minmax(0, 1fr);
 }
+/* A row that opens a record («Kommunikation»: a matter) is a button with the › column of the diary's own rows. */
+.sidekick-journal .journal-done-row[data-navigates] > .journal-entry-card {
+  grid-template-columns: minmax(0, 1fr) var(--sk-tap);
+}
 /* The bought items are the row's text: all of them, not a two-line excerpt. */
 .sidekick-journal .journal-done-items {
   display: block;

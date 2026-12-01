@@ -39,6 +39,21 @@ class RecurrenceData(TypedDict):
     mode: str
 
 
+def _at_time_of(day: datetime, due_at: datetime | None, zone: tzinfo) -> datetime:
+    """`day` (in the owner's zone) set to the wall-clock time of the due date in `zone`.
+
+    A task due at 23:59 stays due at 23:59, and a clock change does not move it. Without a due
+    date the day keeps the time it has.
+    """
+
+    if due_at is None:
+        return day
+    clock = due_at.astimezone(zone)
+    return day.replace(
+        hour=clock.hour, minute=clock.minute, second=clock.second, microsecond=clock.microsecond
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class RecurrenceRule:
     frequency: str
@@ -105,11 +120,14 @@ class RecurrenceRule:
     def next_due_at(
         self, anchor: datetime, zone: tzinfo = UTC, due_at: datetime | None = None
     ) -> datetime | None:
-        """Return the next occurrence, preserving the anchor's wall-clock time in `zone`.
+        """Return the next occurrence, at the due date's wall-clock time in `zone`.
 
-        Weekdays, the day of the month, `until` and the wall-clock time are all read in the
-        owner's zone, so a Task completed at 00:30 Stockholm on a Monday recurs on the right
-        weekday although that instant is still Sunday in UTC. The result is in UTC.
+        The date counts from the anchor (the completion). The time of day is that of `due_at`
+        when the Task has one, so a Task due at 23:59 stays due at 23:59; without `due_at` it is
+        the anchor's. Weekdays, the day of the month, `until` and the wall-clock time are all read
+        in the owner's zone, so a Task completed at 00:30 Stockholm on a Monday recurs on the
+        right weekday although that instant is still Sunday in UTC, and a clock change does not
+        move the time. The result is in UTC.
 
         A monthly rule counts its interval from the month the Task was due (`due_at`), so the
         next occurrence is always in a later month than the one just completed. A due date that
@@ -175,6 +193,7 @@ class RecurrenceRule:
                 candidate = anchor.replace(year=year)
             except ValueError:  # 29 February
                 candidate = anchor.replace(year=year, day=28)
+        candidate = _at_time_of(candidate, due_at, zone)
         if self.until is not None and candidate.date() > self.until:
             return None
         return candidate.astimezone(UTC)
@@ -245,7 +264,10 @@ class RecurrenceRule:
         return None
 
     def _monthly_candidate(self, anchor: datetime, base: datetime, months: int) -> datetime:
-        """The occurrence `months` after `base`'s month, at the anchor's wall-clock time."""
+        """The occurrence `months` after `base`'s month, at the anchor's wall-clock time.
+
+        `next_due_at` then sets the due date's time of day over it when the Task has one.
+        """
 
         year, month_index = divmod(base.year * 12 + base.month - 1 + months, 12)
         month = month_index + 1

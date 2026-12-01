@@ -22,7 +22,7 @@ from tests.support.settings import make_settings
 
 OWNER_ZONE = ZoneInfo("Europe/Stockholm")
 TODAY = "2026-10-29"
-DAY_LINE = "Day Thursday 2026-10-29, time zone Europe/Stockholm."
+DAY_LINE = "Dag torsdag 2026-10-29, tidszon Europe/Stockholm."
 NOON = datetime(2026, 10, 29, 12, 0, tzinfo=OWNER_ZONE)
 ALL_SCOPES = frozenset(
     {
@@ -143,7 +143,7 @@ async def test_empty_day_reports_zero_counts_and_an_empty_diary() -> None:
 
     structured = _data(brief)
     assert structured["day"] == TODAY
-    assert structured["weekday"] == "Thursday"
+    assert structured["weekday"] == "torsdag"
     assert structured["timezone"] == "Europe/Stockholm"
     assert structured["tasks"] == {
         "overdue_count": 0,
@@ -263,7 +263,7 @@ async def test_the_day_and_today_follow_the_owner_zone_not_utc() -> None:
     structured = _data(brief)
     assert structured["day"] == TODAY
     # The UTC day is a Wednesday; the owner's day is the Thursday.
-    assert structured["weekday"] == "Thursday"
+    assert structured["weekday"] == "torsdag"
     tasks = structured["tasks"]
     assert (tasks["overdue_count"], tasks["today_count"], tasks["upcoming_7d_count"]) == (0, 1, 1)
     assert [row["id"] for row in tasks["items"]] == [late_today["id"]]

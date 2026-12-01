@@ -123,3 +123,34 @@ def test_a_cursor_belongs_to_the_filter_it_was_issued_for() -> None:
         service.list_activity(actor, cursor=cursor, aggregate_type="task")
 
     assert len(store.queries) == 1
+
+
+@pytest.mark.parametrize(
+    ("scopes", "asked"),
+    [
+        (TASKS_ONLY, ()),
+        (TASKS_AND_PROJECTS, ()),
+        (TASKS_AND_PROJECTS | {"contacts:read"}, ("contact",)),
+    ],
+)
+def test_contact_history_needs_the_contacts_read_scope(
+    scopes: frozenset[str], asked: tuple[str, ...]
+) -> None:
+    service, store = _service()
+
+    service.list_activity(Actor(uuid4(), scopes), aggregate_type="contact", aggregate_id=uuid4())
+
+    assert store.queries[0]["aggregate_types"] == asked
+
+
+def test_a_whole_history_leaves_out_contacts_the_actor_may_not_read() -> None:
+    service, store = _service()
+
+    service.list_activity(Actor(uuid4(), TASKS_AND_PROJECTS))
+    service.list_activity(Actor(uuid4(), TASKS_AND_PROJECTS | {"contacts:read"}))
+
+    without, with_scope = store.queries
+    assert without["aggregate_types"] is None
+    assert without["excluded_aggregate_types"] == ("contact",)
+    assert with_scope["aggregate_types"] is None
+    assert with_scope["excluded_aggregate_types"] == ()

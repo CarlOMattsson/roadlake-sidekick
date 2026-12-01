@@ -148,7 +148,7 @@ export type ControlTransport = {
    */
   connections?: () => Promise<ConnectionsRead>;
   /**
-   * revoke_connection with confirm=true. Called only after the owner said yes in the row's own question. Absent where the
+   * revoke_connection, which the host bridge proves with the decision ticket list_connections handed out. Called only after the owner said yes in the row's own question. Absent where the
    * host does not offer the tool; the rows then have no Revoke.
    */
   revokeConnection?: (connection: ConnectionRecord) => Promise<RevokeResult>;

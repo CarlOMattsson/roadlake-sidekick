@@ -327,9 +327,9 @@ class InMemoryStore:
 
     def unlink_project_contact(
         self, session: Any, owner_id: UUID, project_id: UUID, contact_id: UUID
-    ) -> None:
+    ) -> bool:
         del session
-        self.project_contacts.pop((project_id, contact_id), None)
+        return self.project_contacts.pop((project_id, contact_id), None) is not None
 
     def list_project_contacts(
         self, session: Any, owner_id: UUID, project_id: UUID, limit: int, offset: int = 0
@@ -365,9 +365,9 @@ class InMemoryStore:
 
     def unlink_task_contact(
         self, session: Any, owner_id: UUID, task_id: UUID, contact_id: UUID
-    ) -> None:
+    ) -> bool:
         del session
-        self.task_contacts.pop((task_id, contact_id), None)
+        return self.task_contacts.pop((task_id, contact_id), None) is not None
 
     def list_task_contacts(
         self, session: Any, owner_id: UUID, task_id: UUID, limit: int, offset: int = 0

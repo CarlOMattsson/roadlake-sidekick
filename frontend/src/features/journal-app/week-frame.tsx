@@ -80,6 +80,8 @@ type WeekFrameProps = FrameProps & {
   control?: HostSettingsEntry;
   /** In a wide frame the tag filter stands under the calendar; choosing a tag opens the tagged list (the day view's). Absent: no filter. */
   onFilterTags?: (tags: string[]) => void;
+  /** Present where the shell can open the Communications room: a matter in «Kommunikation» opens it. Absent: plain text. */
+  onOpenMatter?: (id: string) => void;
 };
 
 /**
@@ -101,6 +103,7 @@ export function WeekFrame({
   refreshKey,
   control,
   onFilterTags,
+  onOpenMatter,
 }: WeekFrameProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -246,6 +249,7 @@ export function WeekFrame({
                 queuedIds={queuedIds}
                 tagVocabulary={vocabulary.suggestions}
                 onOpen={(id) => onOpen({ kind: "entry", id })}
+                onOpenMatter={onOpenMatter}
               />
             );
           const wholeWeek = segments.length === 1;

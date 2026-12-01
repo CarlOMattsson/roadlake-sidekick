@@ -95,6 +95,21 @@ def test_stale_version_without_a_name_keeps_the_generic_advice() -> None:
     assert _text(result) == f"That changed in the meantime. {STALE_ADVICE}"
 
 
+def test_stale_version_that_knows_the_current_one_names_it_as_a_bare_number() -> None:
+    result = error_result(ConflictError("stale", reason="stale_version", current_version=7))
+
+    assert _text(result) == f"That changed in the meantime. {STALE_ADVICE} It is at version 7 now."
+    content = _structured(result)
+    assert content["current_version"] == 7
+    assert content["message"] == _text(result)
+
+
+def test_an_error_without_a_known_version_carries_no_current_version() -> None:
+    assert "current_version" not in _structured(
+        error_result(ConflictError("stale", reason="stale_version"))
+    )
+
+
 def test_stale_shopping_item_names_the_item_and_says_what_to_do() -> None:
     result = error_result(
         ConflictError(

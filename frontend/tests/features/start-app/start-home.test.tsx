@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { declareEnabledRooms } from "@/features/mcp-apps/enabled-rooms";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import { StartRoom } from "@/features/start-app/room";
 import {
@@ -17,6 +18,7 @@ import {
   skipped,
   afterTick,
   taskReply,
+  withCommunications,
 } from "../../e2e/start-home-fixtures";
 import { inboxPage } from "../../e2e/suggestions-fixtures";
 
@@ -61,6 +63,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  document.head
+    .querySelectorAll('meta[name="sidekick-rooms"]')
+    .forEach((meta) => meta.remove());
   document.head
     .querySelectorAll('meta[name="sidekick-app-locale"]')
     .forEach((meta) => meta.remove());
@@ -496,6 +501,86 @@ describe("the Start room's home view", () => {
       view: "agenda",
     });
     expect(screen.getByRole("button", { name: /^Förslag/ })).toBeTruthy();
+  });
+
+  it("leads to Communications with its two counts, when the room is on", async () => {
+    declareEnabledRooms(["work", "start", "communications"]);
+    const onNavigate = vi.fn();
+    const { transport } = transportOf({ get_start: () => withCommunications });
+    render(
+      <StartRoom mode="full" transport={transport} onNavigate={onNavigate} />,
+    );
+    const row = await screen.findByRole("button", {
+      name: /^Kommunikation.*3 väntar på dig · 1 uppföljning idag$/,
+    });
+    fireEvent.click(row);
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      room: "communications",
+      label: "Kommunikation",
+    });
+    // Counts only: the row carries no title, name or sentence of a matter.
+    expect(document.body.textContent).not.toMatch(/\b0 väntar/);
+  });
+
+  it("draws no row to Communications when the server sent no part, or the room is off", async () => {
+    declareEnabledRooms(["work", "start", "communications"]);
+    const none = transportOf({ get_start: () => fullStart });
+    const first = render(
+      <StartRoom mode="full" transport={none.transport} onNavigate={vi.fn()} />,
+    );
+    await screen.findByRole("heading", {
+      level: 2,
+      name: "Måndag 23 november",
+    });
+    expect(screen.queryByRole("button", { name: /^Kommunikation/ })).toBeNull();
+    first.unmount();
+
+    declareEnabledRooms(["work", "start"]);
+    const off = transportOf({ get_start: () => withCommunications });
+    render(
+      <StartRoom mode="full" transport={off.transport} onNavigate={vi.fn()} />,
+    );
+    await screen.findByRole("heading", {
+      level: 2,
+      name: "Måndag 23 november",
+    });
+    expect(screen.queryByRole("button", { name: /^Kommunikation/ })).toBeNull();
+  });
+
+  it("names a Communications part that could not be read, and keeps the rest", async () => {
+    declareEnabledRooms(["work", "start", "communications"]);
+    const { transport } = transportOf({
+      get_start: () => ({
+        ...fullStart,
+        unavailable: [{ part: "communications", error: "unavailable" }],
+      }),
+    });
+    render(
+      <StartRoom mode="full" transport={transport} onNavigate={vi.fn()} />,
+    );
+    expect(
+      await screen.findByText("Kunde inte uppdatera Kommunikation"),
+    ).toBeTruthy();
+    expect(headingTexts()).toContain("Idag (4)");
+  });
+
+  it("says the Communications row in English", async () => {
+    setLocale("en");
+    declareEnabledRooms(["work", "start", "communications"]);
+    const { transport } = transportOf({
+      get_start: () => ({
+        ...withCommunications,
+        communications: { waiting_on_me: 1, follow_up_due: 2 },
+      }),
+    });
+    render(
+      <StartRoom mode="full" transport={transport} onNavigate={vi.fn()} />,
+    );
+    expect(
+      await screen.findByRole("button", {
+        name: /^Communications.*1 waiting on you · 2 follow-ups today$/,
+      }),
+    ).toBeTruthy();
   });
 
   it("reads in English", async () => {

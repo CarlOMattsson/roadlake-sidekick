@@ -1,6 +1,20 @@
-import { ownerDayNumber, parseDueDay, workDate } from "../../mcp-apps/ui/due";
-import { ChipChoices, PropLabel } from "./chip-choices";
-import { dayText, nextOccurrenceDay, weekdayOf } from "./repeat-next";
+import {
+  dueClockText,
+  ownerDayNumber,
+  ownerDueAt,
+  ownerDueMinute,
+  ownerMinuteOf,
+  parseDueDay,
+  workDate,
+} from "../../mcp-apps/ui/due";
+import { ChipChoices, PropLabel } from "../../mcp-apps/ui/chip-choices";
+import {
+  BARE_DATE_MINUTE,
+  dayText,
+  minuteText,
+  nextOccurrence,
+  weekdayOf,
+} from "./repeat-next";
 import type { TaskPlaceLabels } from "./task-place-labels";
 import type { WorkTask, WorkTaskChanges } from "../transport/transport";
 
@@ -143,7 +157,7 @@ export function TaskRepeat({
 
   if (!writable)
     return current ? (
-      <span className="sk-chip work-prop-chip work-prop-static">
+      <span className="sk-chip sk-prop-chip work-prop-static">
         <PropLabel text={words.props.repeat} />
         <span>{shown}</span>
       </span>
@@ -283,7 +297,7 @@ function ModeChoices({
       <div
         role="group"
         aria-label={words.repeatModeFor(title)}
-        className="work-chip-choices"
+        className="sk-chip-choices"
       >
         {options.map(({ mode, label }) => (
           <button
@@ -308,7 +322,10 @@ function ModeChoices({
   );
 }
 
-/** "Nästa gång: tis 24 nov": when the rule falls next if the Task is completed today; nothing when the rule has ended. */
+/**
+ * "Nästa gång: tis 24 nov kl 09:00": when the rule falls next if the Task is completed now, with the time of day the
+ * server will give it (the due date's; none for 23:59, a bare date); nothing when the rule has ended.
+ */
 function NextLine({
   rule,
   dueAt,
@@ -319,16 +336,36 @@ function NextLine({
   words: TaskPlaceLabels;
 }) {
   const now = new Date();
-  const next = nextOccurrenceDay(rule, ownerDayNumber(now), parseDueDay(dueAt));
+  const dueDay = parseDueDay(dueAt);
+  const dueMinute = ownerDueMinute(dueAt);
+  const next = nextOccurrence(
+    rule,
+    { day: ownerDayNumber(now), minute: ownerMinuteOf(now) },
+    dueDay === null || dueMinute === null
+      ? null
+      : { day: dueDay, minute: dueMinute },
+  );
   if (next === null) return null;
-  const date = workDate(dayText(next), now, words.dateLocale, {
+  const day = dayText(next.day);
+  const date = workDate(day, now, words.dateLocale, {
     inline: true,
     relative: false,
     weekday: false,
   });
-  const weekday = words.weekdayNames.short[weekdayOf(next)];
+  const weekday = words.weekdayNames.short[weekdayOf(next.day)];
+  const clock =
+    next.minute === BARE_DATE_MINUTE
+      ? ""
+      : dueClockText(
+          ownerDueAt(day, minuteText(next.minute)),
+          words.dateLocale,
+        );
   return (
-    <p className="work-repeat-next">{words.repeatNext(`${weekday} ${date}`)}</p>
+    <p className="work-repeat-next">
+      {words.repeatNext(
+        clock ? `${weekday} ${date} ${clock}` : `${weekday} ${date}`,
+      )}
+    </p>
   );
 }
 

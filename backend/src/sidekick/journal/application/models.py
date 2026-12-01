@@ -5,6 +5,7 @@ from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
+from sidekick.journal.domain.day_communications import DayCommunications
 from sidekick.journal.domain.day_done import DayDone
 from sidekick.journal.domain.entry import JournalEntry, KeyPoint
 from sidekick.journal.domain.records import DaySummaryStatus
@@ -77,6 +78,8 @@ class JournalDay:
     summary: DailySummary | None = None
     done: DayDone = field(default_factory=DayDone)
     """What was completed or bought that day, in the owner's zone. Always present."""
+    communications: DayCommunications = field(default_factory=DayCommunications)
+    """The Communications matters touched that day; empty without the room or its read scope."""
 
 
 def source_command_data(command: CreateSourceCommand) -> dict[str, Any]:

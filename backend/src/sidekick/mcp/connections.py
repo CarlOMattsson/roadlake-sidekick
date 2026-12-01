@@ -9,8 +9,10 @@ token is never accepted by `/mcp/` at all.
 
 No secret is ever returned: the records hold a kind, an id, a label, capabilities and dates, and
 the services behind them hold no token, digest or push endpoint to give. Revoking is the only
-change this module can make. It cannot be undone, so it takes `confirm=true` after the owner has
-said yes; without it the tool changes nothing and says what would be revoked.
+change this module can make. It cannot be undone, so it is the owner's decision in the app and
+nothing the model can do: the tool is hidden from the model and refused unless the call proves the
+app made it, the same way as approving an automation (`sidekick.mcp.decision_ticket`). The list
+hands the app one ticket for each connection that is not revoked, bound to its id and its kind.
 """
 
 from __future__ import annotations
@@ -26,7 +28,9 @@ from pydantic import Field
 
 from sidekick.connections.service import CONNECTIONS_SCOPE, ConnectionKind
 from sidekick.mcp.annotations import DESTRUCTIVE, READ
+from sidekick.mcp.change_source import REQUIRES_APP_META
 from sidekick.mcp.correlation import request_correlation_id_or_new
+from sidekick.mcp.decision_ticket import DecisionTicket, TicketEntry, ticket_binding
 from sidekick.mcp.results import output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.text import flat
@@ -54,12 +58,17 @@ LIST_DESCRIPTION = (
     "Needs the owner scope license:write."
 )
 REVOKE_DESCRIPTION = (
-    "Use this only after the user gives an explicit yes in this turn to revoke one connection "
-    "from list_connections (kind, connection_id). Without confirm=true nothing changes and the "
-    "answer names what would be revoked; repeat with confirm=true after the yes. It cannot be "
-    "undone: the credential stops at once and must be paired or created again. Needs the owner "
-    "scope license:write."
+    "App only: the owner revokes one connection from list_connections (kind, connection_id) in "
+    "the Connections view, which proves the call with a decision ticket. It cannot be undone: the "
+    "credential stops at once and must be paired or created again. A revoked one is answered as "
+    "already_revoked. Needs the owner scope license:write."
 )
+# Revoking is the owner's act inside the open app, so it is hidden from the model and opens no card.
+_APP_ONLY = AppConfig(visibility=["app"])
+# The server refuses a call without the app's proof (`OwnerDecisionsFromTheApp`): the decision
+# ticket bound to the connection id and its kind, or, for one more release, the app's origin mark.
+_REQUIRES_APP = {REQUIRES_APP_META: True, **ticket_binding("connection_id", "kind")}
+REVOKE_ACTION = "revoke_connection"
 
 
 class ConnectionRecord(Output):
@@ -82,7 +91,7 @@ class ConnectionListResult(Output):
 
 
 class RevokeConnectionResult(Output):
-    status: Literal["needs_confirmation", "revoked", "already_revoked"]
+    status: Literal["revoked", "already_revoked"]
     connection: ConnectionRecord
 
 
@@ -128,17 +137,29 @@ def register_connection_tools(mcp: FastMCP, ctx: ToolContext) -> None:
         output = ConnectionListResult(
             items=[_record(item) for item in listed.items], truncated=listed.truncated
         )
-        return result(output.model_dump(mode="json"), _list_summary(output))
+        reply = result(output.model_dump(mode="json"), _list_summary(output))
+        # The app revokes a connection it was shown, so each one that is not revoked comes with its
+        # ticket, in the result `_meta` only.
+        return ctx.with_tickets(
+            reply,
+            [
+                TicketEntry(REVOKE_ACTION, str(item.id), item.kind)
+                for item in listed.items
+                if item.status != "revoked"
+            ],
+        )
 
     @mcp.tool(
-        name="revoke_connection",
+        name=REVOKE_ACTION,
         description=REVOKE_DESCRIPTION,
         output_schema=output_schema(RevokeConnectionResult),
         annotations=DESTRUCTIVE,
+        app=_APP_ONLY,
+        meta=_REQUIRES_APP,
     )
-    @ctx.instrument("revoke_connection")
+    @ctx.instrument(REVOKE_ACTION)
     def revoke_connection(
-        kind: ConnectionKind, connection_id: UUID, confirm: bool = False
+        kind: ConnectionKind, connection_id: UUID, decision_ticket: DecisionTicket = None
     ) -> ToolResult:
         actor = ctx.actor_provider()
         service = ctx.container.connections
@@ -148,15 +169,6 @@ def register_connection_tools(mcp: FastMCP, ctx: ToolContext) -> None:
             output = RevokeConnectionResult(status="already_revoked", connection=_record(current))
             return result(
                 output.model_dump(mode="json"), f"The {_subject(current)} was already revoked."
-            )
-        if not confirm:
-            output = RevokeConnectionResult(
-                status="needs_confirmation", connection=_record(current)
-            )
-            return result(
-                output.model_dump(mode="json"),
-                f"Not revoked yet. Revoking the {_subject(current)} cannot be undone; ask the "
-                "user, then repeat with confirm=true.",
             )
         revocation = service.revoke(
             actor, kind, connection_id, correlation_id=request_correlation_id_or_new()

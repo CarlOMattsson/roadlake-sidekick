@@ -111,6 +111,17 @@ TOOL_TITLES: dict[str, LocalizedText] = {
     "save_ready_conversation": {"sv": "Spara färdigt samtal", "en": "Save ready conversation"},
     "start_ready_conversation": {"sv": "Starta färdigt samtal", "en": "Start ready conversation"},
     "skip_ready_conversation": {"sv": "Hoppa över färdigt samtal", "en": "Skip ready conversation"},
+    "get_communications": {"sv": "Visa kommunikation", "en": "Show communications"},
+    "get_communication_item": {
+        "sv": "Visa kommunikationsärende",
+        "en": "Show communication matter",
+    },
+    "save_communication_items": {
+        "sv": "Spara kommunikationsärenden",
+        "en": "Save communication matters",
+    },
+    "save_communication_draft": {"sv": "Spara svarsutkast", "en": "Save reply draft"},
+    "poll_communications": {"sv": "Uppdatera kommunikation", "en": "Refresh communications"},
     "list_recent_changes": {"sv": "Senaste ändringar", "en": "Recent changes"},
     "reschedule_tasks": {"sv": "Flytta uppgifter", "en": "Reschedule tasks"},
     "get_review_queue": {"sv": "Visa uppgifter att gå igenom", "en": "View tasks to review"},

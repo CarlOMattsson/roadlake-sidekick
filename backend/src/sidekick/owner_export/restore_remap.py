@@ -16,6 +16,7 @@ from sidekick.owner_export.catalogue import (
 )
 from sidekick.owner_export.persistence import coerce_restore_value, is_derived_column
 from sidekick.owner_export.restore_automations import apply_restore_rules as apply_automation_rules
+from sidekick.owner_export.restore_communications import is_clearable_link
 
 _RESTORE_NAMESPACE = UUID("8db7a0e3-4f84-5c6a-9f7d-3e40ab69d4b8")
 POLYMORPHIC_SOURCE_NAMES = {
@@ -236,6 +237,9 @@ def _remap_restore_value(
         mapped = identity_map.get((target, old_value))
         if mapped is not None:
             return mapped
+    if is_clearable_link(source.name, field):
+        # The record is not in the export: the link is cleared, as the database does on erase.
+        return None
     raise ExportRefused(f"unresolved restore reference {source.name}.{field}")
 
 

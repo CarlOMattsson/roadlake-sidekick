@@ -10,7 +10,8 @@ type Part =
   | "today"
   | "waiting"
   | "since_last"
-  | "more";
+  | "more"
+  | "communications";
 
 const homeEn = {
   dateLocale: "en-GB",
@@ -61,6 +62,11 @@ const homeEn = {
       : count === 1
         ? "1 more waits"
         : `${count} more wait`,
+  /** The row to the Communications room; its line is built from two counts. */
+  communications: "Communications",
+  communicationsWaiting: (count: number) => `${count} waiting on you`,
+  communicationsFollowUp: (count: number) =>
+    count === 1 ? "1 follow-up today" : `${count} follow-ups today`,
   automations: "Automations",
   failedToday: (count: number) =>
     count === 1 ? "1 failed today" : `${count} failed today`,
@@ -81,6 +87,7 @@ const homeEn = {
     waiting: "Couldn’t refresh what waits on others",
     since_last: "Couldn’t refresh the automations",
     more: "Couldn’t refresh the counts",
+    communications: "Couldn’t refresh Communications",
   } satisfies Record<Part, string>,
 };
 
@@ -122,6 +129,10 @@ const homeSv: HomeLabels = {
   waitingSince: (date) => `sedan ${date}`,
   waitingMore: (count, capped) =>
     capped ? `${count}+ till väntar` : `${count} till väntar`,
+  communications: "Kommunikation",
+  communicationsWaiting: (count) => `${count} väntar på dig`,
+  communicationsFollowUp: (count) =>
+    count === 1 ? "1 uppföljning idag" : `${count} uppföljningar idag`,
   automations: "Automationer",
   failedToday: (count) => `${count} misslyckades idag`,
   sinceLast: "Sedan sist",
@@ -138,6 +149,7 @@ const homeSv: HomeLabels = {
     waiting: "Kunde inte uppdatera det som väntar på andra",
     since_last: "Kunde inte uppdatera automationerna",
     more: "Kunde inte uppdatera siffrorna",
+    communications: "Kunde inte uppdatera Kommunikation",
   },
 };
 

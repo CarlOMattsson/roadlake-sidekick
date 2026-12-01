@@ -1,5 +1,13 @@
 {
   "day": {
+    "communications": {
+      "counts": {
+        "ongoing": 0,
+        "resolved": 0
+      },
+      "matters": [],
+      "truncated": false
+    },
     "day_attachments": {
       "count": 0,
       "ids": []
@@ -23,14 +31,14 @@
           "ids": []
         },
         "contact_ids": [],
-        "id": "01a20534-44f8-70a9-9a3f-8b134382a526",
+        "id": "01a23134-b604-7f38-8a86-492f43ca1512",
         "journal_date": "2026-11-10",
         "key_points": [],
         "links": [],
         "memory_excluded": false,
         "occurred_at": null,
         "project_ids": [],
-        "source_id": "01a20534-44ee-7c0d-8988-a2edf8f17c81",
+        "source_id": "01a23134-b5c3-7e11-a43a-157695183ac8",
         "summary": "Gick längs vattnet och funderade på nästa vecka.\nÅ, vilken kväll!",
         "summary_by": "you",
         "tags": [],
@@ -39,7 +47,7 @@
         "version": 1
       }
     ],
-    "entry_fingerprint": "81a434d156ba63b4aac14d20004b8eab8e46eed6ef2254e914a7128fbeaad295",
+    "entry_fingerprint": "d856ff2370a27f8ad9f864727160d5f35a4e3fde816146d9d11b7179a4646358",
     "journal_date": "2026-11-10",
     "next_cursor": null,
     "owner_timezone": "Europe/Stockholm",
@@ -54,9 +62,17 @@
       "status": null,
       "version": null
     },
-    "today": "2026-11-22"
+    "today": "2026-12-01"
   },
   "emptyDay": {
+    "communications": {
+      "counts": {
+        "ongoing": 0,
+        "resolved": 0
+      },
+      "matters": [],
+      "truncated": false
+    },
     "day_attachments": {
       "count": 0,
       "ids": []
@@ -88,7 +104,7 @@
       "status": null,
       "version": null
     },
-    "today": "2026-11-22"
+    "today": "2026-12-01"
   },
   "entry": {
     "entry": {
@@ -98,14 +114,14 @@
         "ids": []
       },
       "contact_ids": [],
-      "id": "01a20534-44f8-70a9-9a3f-8b134382a526",
+      "id": "01a23134-b604-7f38-8a86-492f43ca1512",
       "journal_date": "2026-11-10",
       "key_points": [],
       "links": [],
       "memory_excluded": false,
       "occurred_at": null,
       "project_ids": [],
-      "source_id": "01a20534-44ee-7c0d-8988-a2edf8f17c81",
+      "source_id": "01a23134-b5c3-7e11-a43a-157695183ac8",
       "summary": "Gick längs vattnet och funderade på nästa vecka.\nÅ, vilken kväll!",
       "summary_by": "you",
       "tags": [],
@@ -117,8 +133,8 @@
   "source": {
     "source": {
       "content_fingerprint": "4ad8c64250122729885ff5d247493f71ac34c095a9d1c89bdfb403ad01a6a529",
-      "created_at": "2026-11-22T21:40:41.326824Z",
-      "id": "01a20534-44ee-7c0d-8988-a2edf8f17c81",
+      "created_at": "2026-12-01T10:44:27.715278Z",
+      "id": "01a23134-b5c3-7e11-a43a-157695183ac8",
       "journal_date": "2026-11-10",
       "language": null,
       "occurred_at": null,
@@ -136,14 +152,14 @@
         "ids": []
       },
       "contact_ids": [],
-      "id": "01a20534-44f8-70a9-9a3f-8b134382a526",
+      "id": "01a23134-b604-7f38-8a86-492f43ca1512",
       "journal_date": "2026-11-10",
       "key_points": [],
       "links": [],
       "memory_excluded": false,
       "occurred_at": null,
       "project_ids": [],
-      "source_id": "01a20534-44ee-7c0d-8988-a2edf8f17c81",
+      "source_id": "01a23134-b5c3-7e11-a43a-157695183ac8",
       "summary": "Gick längs vattnet och funderade på nästa vecka.\nÅ, vilken kväll!",
       "summary_by": "you",
       "tags": [],

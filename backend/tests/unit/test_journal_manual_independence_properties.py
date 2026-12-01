@@ -10,6 +10,7 @@ from uuid import UUID
 from hypothesis import given
 from hypothesis import strategies as st
 
+from sidekick.journal.domain.day_communications import DayCommunications
 from sidekick.journal.domain.day_done import DayDone
 from sidekick.journal.domain.entry import EntryHead, JournalEntry, KeyPoint, KeyPointKind
 from sidekick.journal.domain.source import JournalSource, SourceType
@@ -56,6 +57,12 @@ class ManualOnlyStore:
     def read_day_done(self, session: Any, actor: Any, journal_date: Any, zone: Any) -> DayDone:
         del session, actor, journal_date, zone
         return DayDone()
+
+    def read_day_communications(
+        self, session: Any, actor: Any, journal_date: Any, zone: Any, now: Any
+    ) -> DayCommunications:
+        del session, actor, journal_date, zone, now
+        return DayCommunications()
 
     def idempotent(
         self,

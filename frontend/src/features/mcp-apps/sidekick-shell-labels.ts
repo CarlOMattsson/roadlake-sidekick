@@ -9,7 +9,7 @@ import type { RoomId } from "@/features/mcp-apps/router";
 export type SidekickShellLabels = {
   /** Accessible name of the room strip. */
   stripLabel: string;
-  /** Room names. The strip shows work, journal and shopping, then Mer with contacts; Control is named by its own title. */
+  /** Room names. The strip shows work, journal and shopping, then Mer with contacts and communications; Control is named by its own title. */
   rooms: Record<RoomId, string>;
   /**
    * The strip's last cell, "Mer ⌄", and the name of its menu. While a room of Mer is open the cell shows that room's
@@ -35,6 +35,8 @@ export type SidekickShellLabels = {
   askedNote: (room: string) => string;
   /** A room whose first read the server refused (a missing scope): a calm line, no retry. */
   noAccess: (room: string) => string;
+  /** One calm line on a restored test copy (SIDEKICK_NEUTRAL_COPY): what is switched off there. */
+  neutralCopy: string;
   /** The question before a Back that would drop edits not yet saved, and its two answers. */
   unsavedAsk: string;
   unsavedDiscard: string;
@@ -98,6 +100,7 @@ export const sidekickShellLabelsSv: SidekickShellLabels = {
     journal: "Dagbok",
     contacts: "Kontakter",
     shopping: "Inköp",
+    communications: "Kommunikation",
     control: "Kontroll",
   },
   viewNames: {
@@ -119,6 +122,7 @@ export const sidekickShellLabelsSv: SidekickShellLabels = {
   openRoomMessage: (room) => `Öppna ${room}`,
   askedNote: (room) => `Bad Claude öppna ${room}`,
   noAccess: (room) => `Sidekick-anslutningen har inte tillgång till ${room}.`,
+  neutralCopy: "Provkopia: push, AI-körningar, minne och backup är avstängda.",
   unsavedAsk: "Släng ändringarna?",
   unsavedDiscard: "Släng",
   unsavedKeep: "Fortsätt redigera",
@@ -191,6 +195,7 @@ export const sidekickShellLabelsEn: SidekickShellLabels = {
     journal: "Journal",
     contacts: "Contacts",
     shopping: "Shopping",
+    communications: "Communications",
     control: "Control",
   },
   viewNames: {
@@ -212,6 +217,7 @@ export const sidekickShellLabelsEn: SidekickShellLabels = {
   openRoomMessage: (room) => `Open ${room}`,
   askedNote: (room) => `Asked Claude to open ${room}`,
   noAccess: (room) => `The Sidekick connection doesn’t have access to ${room}.`,
+  neutralCopy: "Test copy: push, AI runs, memory and backups are switched off.",
   unsavedAsk: "Discard your changes?",
   unsavedDiscard: "Discard",
   unsavedKeep: "Keep editing",

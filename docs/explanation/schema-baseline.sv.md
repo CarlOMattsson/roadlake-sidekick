@@ -191,6 +191,29 @@ samtalen och deras dagmarkeringar. Ägarexporten bär samtalen som en samling (f
 och exporteras inte, så ett återställt samtal börjar med varje dag öppen. En export av ett tidigare format har inga samtal
 och återställer inga.
 
+## Migrering 125: kommunikation
+
+`125_communications.py` är en additiv (expand) migrering. Den lägger till två tabeller: `communication_items` (en rad per
+ärende som ägaren följer på andra ställen: en kort titel, en arbetsanteckning med ägarens eller Claudes egna ord och aldrig
+inklistrad meddelandetext, vem som ska agera, ett tillstånd som öppet, uppskjutet eller löst, och valfria länkar till en
+kontakt, ett projekt och en uppgift) och `communication_drafts` (svaret som skrivs för ett ärende; högst ett utkast per
+ärende är öppet, genom ett partiellt unikt index, och ett avbrutet utkast stängs och finns kvar som rad). Längd på titel
+och mottagaretikett, versionen och att `deferred_until` och `resolved_at` stämmer med tillståndet hålls av CHECK-villkor;
+värdemängderna för lägen finns i applikationen. En länk till en kontakt, ett projekt eller en uppgift är en sammansatt
+främmande nyckel med ägaren, så ett ärende kan inte peka på en annan ägares post, och den sätts till NULL när posten
+raderas. Ett utkast raderas med sitt ärende, och båda tabellerna försvinner med ägarens konto genom de främmande
+nycklarna. Programrollen får läsa, lägga till, ändra och radera båda tabellerna (ett ärende läggs först i papperskorgen
+och raderas först därifrån). En återställning av migreringen tar bort de två tabellerna, vilket bara förlorar de ärenden
+och utkast som skrivits efter migreringen.
+
+## Migrering 126: Slack- och Microsoft-referenser
+
+`126_external_reference_slack_microsoft.py` är en additiv (expand) migrering. Den vidgar villkoret
+`external_references_provider_check` så att en extern referens kan ange leverantörerna `slack` och `microsoft` vid sidan
+av Google och `other`. Ingen tabell, kolumn, rad eller behörighet ändras; vilka värdar en länk får använda och vilka slag
+som passar varje leverantör finns kvar i applikationen. En återställning av migreringen återinför det smalare villkoret
+och misslyckas så länge det finns en referens med någon av de nya leverantörerna, så de tas bort eller ändras först.
+
 ## Ändra schemat: det incheckade fingeravtrycket
 
 `backend/tests/fixtures/baseline-catalogue.json` är schemats fingeravtryck: efter `yoyo apply` på en tom databas de

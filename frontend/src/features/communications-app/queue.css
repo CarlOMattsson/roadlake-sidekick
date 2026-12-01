@@ -1,0 +1,266 @@
+/* The Communications queue (design M1–M3, M8): groups by whose move it is, the family's row with a ring, choosing
+   several as a mode, the action row of the review and the empty states. Family tokens only, so the host's light or
+   dark theme decides; the row is the row template (row.css), the ring the family's StatusGlyph. */
+
+/* ---- Groups ---- */
+.sidekick-communications .comm-queue {
+  display: grid;
+  gap: var(--sk-s3);
+  min-width: 0;
+}
+.sidekick-communications .comm-groups {
+  display: grid;
+  gap: 0;
+}
+/* A group's heading in the section type with its count muted (Counted), 24 under the group above and 4 over its
+   first row (--sk-section-above, --sk-section-below); the first stands 12 under the room head. */
+.sidekick-communications .comm-group__head {
+  margin: var(--sk-section-above) 0 var(--sk-section-below);
+  font: var(--sk-type-section);
+  color: var(--sk-fg);
+}
+.sidekick-communications .comm-group:first-child > .comm-group__head {
+  margin-top: var(--sk-s3);
+}
+/* For information is a fold row (ui/fold.tsx): its 48 line is the heading, so it brings its own air. */
+.sidekick-communications .comm-group--fold > .comm-group__head {
+  margin-block: var(--sk-s4) 0;
+}
+.sidekick-communications .comm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- The row: ring | title and meta line | › ---- */
+/* The ring's column is the leading column of the family (--sk-lead-w): the ring stands on the content edge, its
+   button hangs into the side margin, and its middle is on the first title line's middle. The target is the whole
+   column in the row's height. */
+.sidekick-communications .comm-lead {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--sk-lead-w);
+  min-height: var(--sk-row-min);
+  margin: 0 0 0 var(--sk-lead-hang);
+  padding: calc(
+      var(--sk-row-pad) + var(--sk-type-row-line) / 2 - var(--sk-ring-glyph) / 2
+    )
+    0 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--sk-fg);
+  font: inherit;
+}
+.sidekick-communications button.comm-ring {
+  align-self: stretch;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sidekick-communications button.comm-ring:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.sidekick-communications button.comm-ring:focus-visible {
+  outline-offset: -2px;
+}
+.sidekick-communications .comm-lead > :is(.sk-status-glyph, svg) {
+  width: var(--sk-ring-glyph);
+  height: var(--sk-ring-glyph);
+}
+/* The › stands on the title line, as in every room's row. */
+.sidekick-communications .comm-row .sk-row-open {
+  align-items: flex-start;
+}
+.sidekick-communications .comm-row .sk-row-chevron {
+  height: var(--sk-type-row-line);
+}
+/* Only the time of an overdue follow-up is red, never the whole line (design 2.6). */
+.sidekick-communications .comm-overdue {
+  color: var(--sk-overdue-fg);
+}
+/* Just resolved, while the receipt offers Undo: the filled ring (status-glyph.css, data-undo) and a muted title. */
+.sidekick-communications .comm-row[data-undo="on"] .sk-row-primary {
+  color: var(--sk-muted);
+}
+
+/* ---- Choosing several: the whole row is the label of its box ---- */
+.sidekick-communications .comm-choose {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: flex-start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sidekick-communications .comm-choose > .sk-row-text {
+  padding: var(--sk-row-pad) 0;
+}
+/* The native box lies invisible over the leading column, for the keyboard and assistive technology; the family's
+   square (22 in the ring's 24, 2 px in the text colour, radius 5) is drawn in its place. */
+.sidekick-communications .comm-choose__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sidekick-communications .comm-choose__box {
+  box-sizing: border-box;
+  width: calc(var(--sk-ring-glyph) * 22 / 24);
+  height: calc(var(--sk-ring-glyph) * 22 / 24);
+  margin-top: calc(var(--sk-ring-glyph) / 24);
+  border: 2px solid var(--sk-fg);
+  border-radius: 5px;
+}
+.sidekick-communications .comm-choose__input:checked + .comm-choose__box {
+  background: var(--sk-fg);
+}
+.sidekick-communications
+  .comm-choose__input:checked
+  + .comm-choose__box::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--sk-bg);
+  -webkit-mask: var(--sk-check) center / 70% no-repeat;
+  mask: var(--sk-check) center / 70% no-repeat;
+}
+.sidekick-communications .comm-choose__input:focus-visible + .comm-choose__box {
+  outline: 2px solid var(--sk-ring);
+  outline-offset: 2px;
+}
+
+/* The head while choosing: the count where the tabs stand, Done where ⋯ stands, its text on the content edge. */
+.sidekick-communications .comm-choose-head {
+  display: flex;
+  align-items: center;
+  min-height: var(--sk-tabs-h);
+  margin: 0;
+  font: var(--sk-type-label-strong);
+  color: var(--sk-fg);
+}
+.sidekick-communications .comm-choose-done {
+  flex: none;
+  margin-inline-end: calc(-1 * var(--sk-s4) + var(--sk-hairline));
+}
+
+/* ---- Show all, the review's action row, what the room covers ---- */
+/* "Show all 14" under a group, its text in the title column. */
+.sidekick-communications button.comm-show-all {
+  display: flex;
+  align-items: center;
+  min-height: var(--sk-tap);
+  margin: 0;
+  padding: 0 0 0 calc(var(--sk-lead-w) + var(--sk-lead-hang));
+  border: 0;
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-button);
+  cursor: pointer;
+}
+.sidekick-communications .comm-more {
+  justify-self: start;
+  margin-top: var(--sk-s3);
+}
+.sidekick-communications .comm-review--row {
+  display: grid;
+  gap: var(--sk-s1);
+  margin-top: var(--sk-s4);
+}
+/* The review offer as a row: + in the ring's column, the action in the row type, what it does on the meta line. */
+.sidekick-communications button.comm-action {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-height: var(--sk-row-min);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--sk-fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sidekick-communications button.comm-action > .sk-row-text {
+  padding: var(--sk-row-pad) 0;
+}
+.sidekick-communications button.comm-action:disabled {
+  opacity: 1;
+  color: var(--sk-muted);
+  cursor: default;
+}
+.sidekick-communications .comm-coverage {
+  margin: var(--sk-s3) 0 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-review--button {
+  display: grid;
+  gap: var(--sk-s2);
+  justify-items: start;
+  margin-top: var(--sk-s2);
+}
+
+/* ---- The foot: the choice's actions and the receipt, one sticky band ---- */
+.sidekick-communications .comm-foot {
+  display: grid;
+  gap: var(--sk-s2);
+  max-width: 30rem;
+}
+/* Empty it has no height (the receipt's slot stays in the page as its live region). In the full view it floats over
+   the foot of the window, above the host's reply field, as the receipt does alone (receipt.css). */
+.sidekick-communications .sk-frame[data-mode="full"] .comm-foot {
+  position: sticky;
+  bottom: calc(var(--sk-notice-bottom, 0px) + var(--sk-s2));
+  z-index: 4;
+}
+.sidekick-communications .comm-foot:has(.comm-choosebar, .sk-receipt) {
+  margin-top: var(--sk-s3);
+}
+.sidekick-communications .comm-foot .sk-receipt-slot.sk-receipt-slot {
+  position: static;
+  margin: 0;
+}
+/* The choice's actions: an elevated panel as the receipt's, the buttons at its end. */
+.sidekick-communications .comm-choosebar {
+  display: grid;
+  gap: var(--sk-s1);
+  box-sizing: border-box;
+  padding: var(--sk-s1);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius-card);
+  background: var(--sk-bg);
+  box-shadow:
+    0 6px 20px rgb(0 0 0 / 0.16),
+    0 1px 3px rgb(0 0 0 / 0.1);
+}
+.sidekick-communications .comm-choosebar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sk-s2);
+}
+.sidekick-communications .comm-choosebar > p {
+  margin: 0 var(--sk-s2) var(--sk-s1);
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  text-align: end;
+}
+.sidekick-communications .comm-choosebar > .comm-row-error {
+  color: var(--sk-danger-fg);
+}
+@media (forced-colors: active) {
+  .sidekick-communications .comm-choosebar {
+    border-color: CanvasText;
+  }
+}

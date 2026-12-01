@@ -338,3 +338,34 @@ in its shortcut help. The answer rises in over `--sk-dur-slow`; under reduced mo
 A photo is drawn only from a `data:image/` URL (`isDrawablePhoto`): the app makes no request of its own. Its `alt`
 must not give the answer away ("Foto att känna igen"). `tests/e2e/review-cards-mcp-app.spec.ts` builds a test surface
 of the cards and measures them in Chromium (no host); no view uses them yet.
+
+## Property chips: `ChipChoices` and `PropLabel` (`chip-choices.tsx`)
+
+```ts
+<ChipChoices
+  name: string              // accessible name: "Ändra vem som agerar: På mig"
+  label?: string            // a property row's name before the value (PropLabel, Work's rows)
+  text: ReactNode           // what the chip shows
+  groupLabel: string        // the unfolded group's name
+  options: { value: string; label: string }[]
+  value: string             // the ticked option ("" ticks none)
+  busy: boolean
+  onChoose: (value: string) => void
+  chipClassName?: string /> // default "sk-chip sk-prop-chip"; a decision card's "Senare ⌄" passes a compact button
+```
+
+The design system's egenskapschip: "{value} ⌄" unfolds its choices as chips on a row of their own
+(`.sk-chip-choices`, flex-basis 100 %), the current one ticked. Work draws `.sk-prop-chip` as a property row inside
+`.sidekick-work`; elsewhere it is the family's 40 px chip with a 48 target. Moved from `work-app/tasks/` (2026-12-01).
+
+## `DueText` (`due-text.tsx`)
+
+`<DueText dueAt dateLocale />`: a due day as text, "2 dagar försenad" (`data-tone="overdue"`), "Idag" or a short
+date with the clock time when the value has one. A Task row's meta line and a matter's follow-up chip.
+
+## Search sheet: `useSheetSearch` + `SearchSheet` (`search-sheet.tsx`)
+
+The sheet at the window's foot that finds a record: title and × on top, the caller's `before` (a segment, a create
+row), the hits growing upwards and the field at the foot, over the host's reply field and the keyboard. The hook
+searches as it is typed (300 ms, two characters), drops old answers and pages "Visa fler" one page at a time.
+Work's Contact sheet and the Communications link sheet (Kontakt | Projekt | Uppgift) are built on it.

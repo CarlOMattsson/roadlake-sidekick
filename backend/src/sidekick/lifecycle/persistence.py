@@ -27,6 +27,7 @@ from sidekick.shared.locale import DEFAULT_LOCALE, AppLocale, LocalizedText, loc
 from sidekick.shared.persistence.models import (
     ActionRow,
     AuditEventRow,
+    CommunicationItemRow,
     ContactAliasRow,
     ContactRow,
     DomainRow,
@@ -58,6 +59,7 @@ LIFECYCLE_ROWS: dict[RecordKind, tuple[type[Any], str]] = {
     RecordKind.JOURNAL_ENTRY: (JournalEntryRow, "title"),
     RecordKind.SHOPPING_ITEM: (ShoppingItemRow, "name"),
     RecordKind.JOURNAL_ATTACHMENT: (JournalAttachmentRow, "trash_label"),
+    RecordKind.COMMUNICATION_ITEM: (CommunicationItemRow, "title"),
 }
 
 
@@ -322,6 +324,9 @@ class LifecycleStore(StoreBase):
             row.version = current_version + 1
         if hasattr(row, "updated_at"):
             row.updated_at = now
+        if hasattr(row, "changed_at"):
+            # A communication matter's poll reads `changed_at`: the room sees it leave and return.
+            row.changed_at = now
         session.flush()
         return LifecycleStore._trash_item(kind, row)
 

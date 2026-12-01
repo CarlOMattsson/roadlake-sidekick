@@ -96,12 +96,17 @@ class Env:
 
     def record_history(self, aggregate_type: str, aggregate_id: UUID) -> None:
         def write(session: Any) -> None:
-            ActivityLedger(self.container.activity.store).append(
+            store = self.container.activity.store
+            ActivityLedger(store).append(
                 session,
                 owner_id=self.owner,
                 aggregate_type=aggregate_type,
                 aggregate_id=aggregate_id,
-                aggregate_version=1,
+                # The ledger may already hold events of this record (a Contact's creation), so
+                # the history row takes the next free version, as the ledger's own writers do.
+                aggregate_version=store.next_aggregate_version(
+                    session, self.owner, aggregate_type, aggregate_id
+                ),
                 event_type=f"{aggregate_type}.recorded",
                 actor_type="user",
                 actor_id=self.owner,
@@ -230,8 +235,7 @@ def test_removed_records_of_other_kinds_never_make_a_backup_unrestorable(
 ) -> None:
     env = Env()
     kind, record_id, version = make(env)
-    # The ledger does not write these kinds today; the history row is what a future writer or an
-    # older release would have left behind for the record.
+    # A further history row, as an older release or another writer would have left for the record.
     env.record_history(kind.value, record_id)
     env.remove_permanently(kind, record_id, version)
 

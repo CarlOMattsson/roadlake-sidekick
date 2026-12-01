@@ -273,8 +273,19 @@ it("marks the domains a write may have changed and none for a read", () => {
     "journal",
     "contacts",
     "shopping",
+    "communications",
     "control",
   ]);
+  // A matter or its draft marks Communications only; the room's poll is a read, called every few seconds.
+  expect(dirtyDomains("save_communication_draft")).toEqual([
+    "communications",
+    "control",
+  ]);
+  expect(dirtyDomains("save_communication_items")).toEqual([
+    "communications",
+    "control",
+  ]);
+  expect(dirtyDomains("poll_communications")).toEqual([]);
 });
 
 // Ändringar, Papperskorg, Aktivitet and Minne in Kontroll show what every write changes.

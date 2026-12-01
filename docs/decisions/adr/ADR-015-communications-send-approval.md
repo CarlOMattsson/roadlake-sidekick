@@ -1,0 +1,188 @@
+# ADR-015: Communications: host-mediated sources, temporary source context and owner-approved delivery
+
+- Status: Accepted (D-099, 2026-12-01). Phase 1 (matters and reply drafts, no sources, no sending) is delivered; phases 2a (sources)
+  and 2b (approval and delivery) are built on this record. It does not change ADR-013. ADR-007 gains the opt-in scope
+  `communications:deliver` when phase 2b delivers it. Approval on the phone waits for an amendment to ADR-005.
+- Date: 2026-12-01
+- Owners: Sidekick application maintainers
+
+## Context
+
+The Communications room (issue #61) holds the owner's working state of what waits on them in other services: a matter, who it waits
+on, when to follow up, and a reply draft that the owner and Claude edit together. Phase 1 stores only what the owner or Claude write in
+their own words and sends nothing. The next phases want three things: Claude reads Slack, Gmail or Outlook through the host's own
+connectors and keeps a short excerpt next to a matter; the owner approves a reply; Claude sends it through the host's connector.
+
+What constrains the design:
+
+- D-046: Claude is the primary assistant platform, and Sidekick owns its data and logic. D-092 and ADR-009: one curated MCP surface, no
+  conversation engine, no standalone web client. The MCP App view has `connect-src 'none'` and the direct channel is gone (D-088), so a
+  view can reach the server only through the host's MCP tool-call method.
+- The external-references module stores a pointer and never content, participants or tokens (`backend/src/sidekick/references/domain.py`).
+- ADR-013: in the automation effect catalogue, send, delete, pay and publish are not representable.
+- D-057: a terminal decision is confirmed by the owner per action. Sending is terminal and cannot be undone.
+- The decision ticket (issue #53, `backend/src/sidekick/mcp/decision_ticket.py`) already proves that a decision only the owner makes
+  came from the app: an HMAC over action, object id, the object's digest as shown, owner, OAuth client, a 15-minute expiry and a
+  single-use nonce, handed to the view in the result's `_meta`.
+- Slack's API terms (in force from 2025-10-10) forbid persistent copies, archives, indexes or long-term stores of other
+  organisations' API data and allow limited, temporary handling; the real-time search API says the data must not be stored or copied.
+  How these terms bind a user whose host model writes an excerpt into a self-hosted Sidekick is a legal question this record does
+  not answer.
+- Sidekick has no credentials for those services, cannot see what the host sends, and cannot stop the host from calling a connector.
+
+## Decision
+
+### 1. Sidekick never fetches and never sends
+
+- The host is its own authorisation boundary. Sidekick builds no OAuth client for Slack, Google or Microsoft, no webhook, no server-side
+  fetch and no runner. A recurring review is a ready conversation that the host runs with its connectors.
+- Sidekick holds the working state, the exact approved draft and an honest outcome. What it promises: it never shows a draft as approved
+  without the owner's own action in the app, and it never hands out text to send other than the approved text. What it cannot promise:
+  that the host does not call a connector directly. The approval is a gate in the workflow, not a technical barrier to sending. Tool
+  descriptions, the ready-conversation instruction and the user documentation say so plainly.
+
+### 2. Durable working state and temporary source context are separate tables
+
+- **Durable** (`communication_items`, `communication_drafts`, `communication_deliveries`, `communication_reviews`): only the owner's or
+  Claude's own words, identifiers, closed codes and pointers. A matter's title is at most 120 characters, a label in Claude's own words
+  and never a quotation, also for a source that is reference only. A note is a working note; the descriptions say not to paste
+  message text. This cannot be checked by a machine and is not claimed to be.
+- **Temporary** (`communication_source_context`): its own `UNLOGGED` table, so its content is never written to the write-ahead log.
+  At most five rows per matter and 4 000 characters per row. `expires_at` is `NOT NULL`, set by the server and at most 24 hours after
+  the write; no client can set it. Every read filters on `expires_at`, so a late purge leaks nothing. Rows are deleted outright (never
+  through the trash) when the matter is resolved or trashed, when the owner clears them, and when they expire; a purge job in the
+  existing bounded worker runs every five minutes and logs counts only.
+- The temporary text never reaches: the owner export and the encrypted backup bundles (`EXCLUDED_COLLECTIONS`, never an
+  `ExportSource`), `domain_events` (an event says only that context was set or cleared, with ids), idempotency results, `search`,
+  `list_recent_changes`, memory (`MemoryKind` stays closed), push, Start, `poll_communications`, logs, spans, metrics, audit and the
+  MCP request log. It is returned to the model by `get_communication_item` only, marked as untrusted data (D-060 still lets Claude read
+  it), and the room renders it as text with its expiry time.
+- The operations scripts dump the database with the table's data excluded, on every instance including the maintainer's own. A
+  self-hoster who takes dumps by other means is responsible for them; the operator documentation says so.
+- **Policy per source** is a closed table in code, like `PROVIDER_KINDS`: `manual` has no source; `slack`, `teams` and `other` are
+  `reference_only` and cannot be changed in v1; `gmail` and `outlook` are `reference_only` unless `SIDEKICK_COMMUNICATIONS_CONTEXT`
+  names them, which makes them `temporary`. A context write for a `reference_only` source is refused with a closed code. Durable
+  source content is not representable in v1.
+- The source of a matter is an external reference (new providers `slack` and `microsoft` in the closed provider list); the module
+  keeps its rule that it stores no content.
+- After a draft is sent, its body is purged 24 hours later when the matter's source is `reference_only`; the row, the outcome and
+  the pointers stay. When the body is purged the stored digests of that draft and of its attempts are cleared too, because an unkeyed
+  digest of a short message can confirm a guessed text. For other sources the sent body is kept.
+
+### 3. Approval: one draft at a time, only by the owner, only in the app, bound to the digest
+
+- The draft digest, version `v2`, is SHA-256 over canonical JSON of `["v2", body, provider, account_label, recipients, subject,
+  reply_target]`. `recipients` is the list in the order the room shows it. `reply_target` is the identity of the referenced pointer
+  (`kind`, `provider`, `account_ref`, `external_id`, `instance_ref`, `url`) or `null`, **not the pointer's row id**: a pointer row is
+  refreshed in place by identity, so its URL can change under an unchanged id. The digest is computed, never trusted from a client,
+  and clients treat it as an opaque 64-character hex string. `v1` (phase 1) stays valid for drafts that have no destination fields.
+- `decide_communication_draft` is app-only (`visibility: ["app"]`), carries `com.roadlake.sidekick/ownerDecision` and not
+  `anthropic/requiresUserInteraction` (see ADR-011, amendment 2026-11-23), and is refused without a valid decision ticket for
+  `(action, draft id, digest)`. Its actions are `approve`, `revoke` and `reopen`. The server recomputes the digest from the current row;
+  if it differs from the ticket's, the decision is refused and the room shows the current text. The ticket mechanism does not change;
+  only the action names are new.
+- One draft per call. There is no group approval, no batch send and no model-decided path (D-057). Unlike suggestions in ADR-013, no
+  model tool can approve, at any count, and there is no auto policy; adding either needs a new record. In voice mode the owner still taps
+  in the app.
+- An approval is valid only while all of these hold: the draft is `approved`, `approved_digest` equals the digest of the current row,
+  and at most 24 hours have passed since `approved_at`. This is checked as a computed condition wherever an approval is relied on, not
+  only through state transitions. Any change to a field the digest covers clears the approval and returns the draft to `editing`. An
+  expired approval is shown as `ready_for_review` again.
+- The room shows, before the tap, the exact body, provider, account label, every recipient in full, the subject and the reply target.
+  Text from the model and from sources is rendered as text, links go through `openLink`. Deterministic warnings (for example a link in
+  the body, or a recipient that matches none of the linked contact's addresses) may be shown; they are signals, never the control.
+- In a host that drops `_meta`, the room shows that approval needs a host that supports it instead of a button that cannot work.
+- Approval on the phone is not allowed until an amendment to ADR-005 adds it with the same digest binding, a paired device's grant and
+  the same negative tests. The owner's decision of 2026-11-28 that a paired phone may decide suggestions does not extend to sending.
+
+### 4. Delivery: attempts, at most one live attempt, honest outcomes, no automatic resend
+
+- `begin_communication_delivery` needs the opt-in scope `communications:deliver` and carries `destructiveHint`. It takes one draft, the
+  digest and `source_checked: true` (the model's statement that it read the source again; Sidekick cannot verify it). Under a row lock
+  on the draft it checks the approval condition in section 3 and that the given digest matches, then creates the attempt. A partial
+  unique index on `communication_deliveries (draft_id)` where the outcome is not `failed` makes a second live attempt impossible in the
+  database, not only in code; a second session gets `ConflictError`. It returns the attempt id and the exact body, recipients,
+  subject and reply target, read from the server row and not from the model's memory.
+- The stored idempotency result of `begin_communication_delivery` holds ids, versions and codes only; a retry rebuilds the text from
+  the draft row (the existing `replay` and `rebuild` hooks). Once the attempt is no longer pending, or the body is purged, a retry
+  returns the state without text.
+- `record_communication_delivery` is idempotent on the attempt id and takes `sent`, `failed` or `unknown`, an evidence level
+  (`agent_reported` or `source_verified`), a pointer to the sent message and a closed error code (`declined_by_user`,
+  `connector_unavailable`, `provider_error`, `timeout`, `other`). `sent` and `cancelled` are final. An attempt with no outcome after
+  10 minutes becomes `delivery_unknown` (the worker sets it).
+- There is no automatic resend. From `delivery_unknown` the only way on is to check the source and report `sent` or `failed`. A
+  `failed` or `delivery_unknown` draft returns to `editing` only by the owner's `reopen` in the app, and then needs a new approval. If
+  Claude finds new incoming messages before it begins, it takes no attempt and returns the draft to `ready_for_review`.
+- The room states what Sidekick knows: "reported by Claude" or "checked in the source". Attempt rows never hold text.
+- `communications:deliver` is opt-in like `automation:run`: a default token never has it, and a token without it can triage and draft
+  but never take an attempt. The recommended holder is the owner's interactive connector only. A routine's or a coding agent's
+  credential should never hold it: a scheduled host task can run in auto mode with all connectors, so there the host's own send
+  confirmation may not be shown.
+
+### 5. Nothing else gets a send effect
+
+ADR-013 stands unchanged: an automation can never send. The ready conversation for a recurring review says draft, never send. App
+Tools, if adopted after their trial, change only the view and can never approve, send or write. A notification on Android carries
+counts only, never names or text.
+
+### The owner's answers (2026-12-01)
+
+All ten questions were answered as recommended: (1) `communications:deliver` is its own opt-in scope, not granted by default; (2) an
+approval is valid for 24 hours; (3) temporary content is switched on per source by a setting, otherwise every source is reference only;
+the first sources are a private Gmail account (temporary) and then Slack (reference only); (4) Claude may write a title of at most 120
+characters in its own words for a reference-only source, never a quotation; (5) a sent body is purged after 24 hours for
+reference-only sources and kept for others; (6) the operations scripts exclude the temporary table from dumps, on every instance; (7)
+the room becomes on by default after phase 2b, in the same release as its documentation; (8) Android gets reading and triage and a
+count-only notification, and approval on the phone one at a time only after phase 2b has been in use for some weeks; (9) no watch app
+(the phone's notification is mirrored) and no XR until a concrete need exists; (10) App Tools are decided after their trial and dropped
+without loss if the per-call host confirmation hinders more than it helps. Before employer approval only synthetic and private data is
+used; that rule belongs to the owner and is not enforced in code.
+
+## What this does not guarantee
+
+- That the host does not send through a connector without `begin_communication_delivery`, or that the text the host sent is the
+  approved text. Sidekick hands out only the approved text and records what it is told.
+- That a decision ticket is unforgeable by any client. It rests on the host keeping a result's `_meta` out of the model's context; the
+  MCP Apps specification (2026-01-26) describes `_meta` as "not intended for model context" as guidance, not as a requirement. A client
+  that exposes `_meta` to a model or a script holding the owner's token can produce a valid approval. The control there is the
+  credential.
+- That source text never reaches durable fields. A title, note or draft written from a source, or text the owner copies into a task or
+  the journal, follows that record's rules, including memory.
+- That no copy outlives 24 hours anywhere: dumps taken outside the scripts, file-system copies, deleted rows until `VACUUM` reclaims
+  them, the host's own conversation history, and the payload hash of a context write in the idempotency record (an unkeyed fingerprint
+  that can confirm a guessed text but not recover one, pruned with the record after 30 days).
+
+## Alternatives rejected
+
+- **Sidekick's own integrations** (OAuth clients, webhooks, server-side fetch and send): new secrets and attack surface, the providers'
+  app terms land on Sidekick, and it contradicts D-046 and ADR-009.
+- **A durable mirror** of messages or persistent source summaries: against the Slack terms and the owner's 24-hour limit, and every
+  copy would have to be found again in exports, events and backups.
+- **A context column with a TTL on the matter:** one row with two lifetimes leaks through exports, events and idempotency results.
+- **Approval a model can give**, also capped at three as for suggestions: a send is terminal and cannot be undone.
+- **Group approval or batch send:** D-057.
+- **Binding approval to the row version or to the reply pointer's id:** the version moves for unrelated reasons and the pointer row can
+  change its URL under the same id; only a digest of what the owner saw binds the decision.
+- **Automatic resend after an unknown outcome:** it risks sending twice.
+- **Stored session context and reuse of the suggestions table:** a matter is not a proposed change to Sidekick; the patterns are reused
+  (digests, caps per call, untrusted-text handling), the tables are not.
+
+## Consequences
+
+- Hard to change once data and clients exist: the digest composition and its version tag, the approval condition, the one-live-attempt
+  index, the meaning of `communications:deliver`, the closed source policy with `reference_only` as default, and the split between
+  durable and temporary tables. They change only by a new digest version, a new code or a new record.
+- ADR-007's status line and scope list gain `communications:deliver` when phase 2b delivers it, not before; until then the name is only
+  reserved.
+- ADR-005 needs an amendment before the room comes to Android, and another before approval on the phone.
+- Phases 2a and 2b add five tools (the contract goes from 140 to 145); one of them, `decide_communication_draft`, is hidden from
+  the model.
+- Operator documentation states what Sidekick cannot prevent, the dump exclusion, and the recommended holders of
+  `communications:deliver`.
+
+## Evidence
+
+Phase 1: `backend/src/sidekick/communications/` (`DIGEST_VERSION = "v1"`, the caps of 10 per call and 3 model state changes),
+`migrations/125_communications.py`, `docs/reference/mcp/communications.md`, the reserved scope name in `docs/reference/scopes.md`, and
+the ticket in `backend/src/sidekick/mcp/decision_ticket.py`. Phases 2a and 2b are planned; this section is completed with their paths,
+including the leak test over every place in section 2 and the negative approval tests, when they exist.

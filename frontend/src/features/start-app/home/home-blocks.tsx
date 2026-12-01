@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 
+import { roomEnabled } from "../../mcp-apps/enabled-rooms";
 import type { RoomTarget } from "../../mcp-apps/room-types";
 import { Counted } from "../../mcp-apps/ui/count";
 import { ChevronRightIcon } from "../../mcp-apps/ui/icons";
@@ -10,6 +11,8 @@ import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
 import type { HomeLabels } from "./labels";
 import {
   automationsMeta,
+  communicationsMeta,
+  communicationsTarget,
   failedParts,
   isQuiet,
   readyRows,
@@ -74,6 +77,10 @@ export function HomeBlocks({
   const insight = start.insight?.text.trim() ? start.insight : undefined;
   const suggestionsLine = suggestionsMeta(start, t);
   const automationsLine = automationsMeta(start, t);
+  const communicationsLine = communicationsMeta(start, t);
+  const showCommunications = Boolean(
+    onNavigate && communicationsLine && roomEnabled("communications"),
+  );
 
   return (
     <>
@@ -250,6 +257,24 @@ export function HomeBlocks({
           ) : null}
         </section>
       ) : null}
+
+      {showCommunications && onNavigate ? (
+        <div className="start-home-block">
+          {notice("communications")}
+          <ul className="start-home-links" aria-label={t.communications}>
+            <Row
+              primary={t.communications}
+              secondary={
+                <span className="start-home-meta">{communicationsLine}</span>
+              }
+              navigates
+              onOpen={() => onNavigate(communicationsTarget(t))}
+            />
+          </ul>
+        </div>
+      ) : (
+        notice("communications")
+      )}
 
       {automations && onNavigate ? (
         <div className="start-home-block">

@@ -14,6 +14,7 @@ class ActivityCategory(StrEnum):
     TASK_STATUS_CHANGE = "task_status_change"
     PROJECT_CHANGES = "project_changes"
     AI_STEPS = "ai_steps"
+    CONTACT_CHANGES = "contact_changes"
 
 
 def category_for_operation(

@@ -78,7 +78,7 @@ describe("the place chip of a Task in a Project", () => {
     const chip = await screen.findByRole("button", {
       name: "Ändra plats: Flytt",
     });
-    expect(chip.querySelector(".work-prop-label")?.textContent).toBe("Plats");
+    expect(chip.querySelector(".sk-prop-label")?.textContent).toBe("Plats");
     expect(within(chip).getByText("Flytt")).toBeInTheDocument();
     expect(getProject).not.toHaveBeenCalled();
 

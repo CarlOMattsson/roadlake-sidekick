@@ -1,0 +1,631 @@
+"""Communication matters and drafts, read and written owner-filtered.
+
+Every statement names the owner, and a row of another owner answers as not found, so no id reveals
+whether a row exists. A matter in the trash is invisible here unless a read asks for it by name
+(`include_trashed`); the trash itself is the lifecycle's. A draft follows its matter and is erased
+with it by the foreign key. `title`, `note`, `body` and `destination_label` are text the owner and
+Claude write; nothing here logs them.
+"""
+
+import logging
+from collections.abc import Collection, Iterable
+from datetime import datetime
+from enum import StrEnum
+from typing import cast
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
+
+from sidekick.communications.domain import (
+    MAX_LIVE_ITEMS,
+    Attention,
+    Draft,
+    DraftState,
+    Editor,
+    Item,
+    ItemState,
+    LinkNames,
+    Responsibility,
+)
+from sidekick.shared.errors import ConflictError, NotFoundError
+from sidekick.shared.observability import TelemetryPort
+from sidekick.shared.persistence.models import (
+    CommunicationDraftRow,
+    CommunicationItemRow,
+    ContactRow,
+    ProjectRow,
+    TaskRow,
+)
+from sidekick.shared.persistence.stores.base import StoreBase
+
+LOGGER = logging.getLogger("sidekick.communications.persistence")
+
+_ITEM_PRIMARY_KEY = "communication_items_pkey"
+_DRAFT_PRIMARY_KEY = "communication_drafts_pkey"
+_OPEN_DRAFT_INDEX = "uq_communication_drafts_open_item"
+_LINK_CONSTRAINTS = frozenset(
+    {
+        "fk_communication_items_contact_owner",
+        "fk_communication_items_project_owner",
+        "fk_communication_items_task_owner",
+    }
+)
+
+
+def _mode[Mode: StrEnum](kind: type[Mode], value: str, fallback: Mode, row_id: UUID) -> Mode:
+    """The mode a stored value names. The columns hold plain text, so a value a later or earlier
+    build wrote may be unknown here: it reads as `fallback` and one bad row never breaks a list.
+    Only the row's id is logged, never its text."""
+
+    try:
+        return kind(value)
+    except ValueError:
+        LOGGER.warning(
+            "communication row holds an unknown value",
+            extra={"communication_row_id": str(row_id), "communication_mode": kind.__name__},
+        )
+        return fallback
+
+
+def item_from_row(row: CommunicationItemRow) -> Item:
+    return Item(
+        id=row.id,
+        owner_id=row.owner_id,
+        title=row.title,
+        note=row.note,
+        attention=_mode(Attention, row.attention, Attention.UNKNOWN, row.id),
+        responsibility=_mode(Responsibility, row.responsibility, Responsibility.UNKNOWN, row.id),
+        state=_mode(ItemState, row.state, ItemState.OPEN, row.id),
+        deferred_until=row.deferred_until,
+        resolved_at=row.resolved_at,
+        follow_up_on=row.follow_up_on,
+        contact_id=row.contact_id,
+        project_id=row.project_id,
+        task_id=row.task_id,
+        created_by=cast("Editor", row.created_by),
+        version=row.version,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+        changed_at=row.changed_at,
+        trashed_at=row.trashed_at,
+    )
+
+
+def draft_from_row(row: CommunicationDraftRow) -> Draft:
+    return Draft(
+        id=row.id,
+        owner_id=row.owner_id,
+        item_id=row.item_id,
+        body=row.body,
+        destination_label=row.destination_label,
+        state=_mode(DraftState, row.state, DraftState.EDITING, row.id),
+        last_edited_by=cast("Editor", row.last_edited_by),
+        closed_at=row.closed_at,
+        version=row.version,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _apply_item(row: CommunicationItemRow, item: Item) -> None:
+    row.title = item.title
+    row.note = item.note
+    row.attention = item.attention.value
+    row.responsibility = item.responsibility.value
+    row.state = item.state.value
+    row.deferred_until = item.deferred_until
+    row.resolved_at = item.resolved_at
+    row.follow_up_on = item.follow_up_on
+    row.contact_id = item.contact_id
+    row.project_id = item.project_id
+    row.task_id = item.task_id
+    row.version = item.version
+    row.updated_at = item.updated_at
+    row.changed_at = item.changed_at
+
+
+def _apply_draft(row: CommunicationDraftRow, draft: Draft) -> None:
+    row.body = draft.body
+    row.destination_label = draft.destination_label
+    row.state = draft.state.value
+    row.last_edited_by = draft.last_edited_by
+    row.closed_at = draft.closed_at
+    row.version = draft.version
+    row.updated_at = draft.updated_at
+
+
+def _constraint_of(error: IntegrityError) -> str | None:
+    diag = getattr(error.orig, "diag", None)
+    return getattr(diag, "constraint_name", None)
+
+
+def _state_clause(states: Collection[ItemState], now: datetime) -> ColumnElement[bool]:
+    """Rows in any of the states a reader sees: a deferred row whose time has passed is open."""
+
+    clauses: list[ColumnElement[bool]] = []
+    if ItemState.OPEN in states:
+        clauses.append(
+            or_(
+                CommunicationItemRow.state == ItemState.OPEN.value,
+                and_(
+                    CommunicationItemRow.state == ItemState.DEFERRED.value,
+                    CommunicationItemRow.deferred_until <= now,
+                ),
+            )
+        )
+    if ItemState.DEFERRED in states:
+        clauses.append(
+            and_(
+                CommunicationItemRow.state == ItemState.DEFERRED.value,
+                CommunicationItemRow.deferred_until > now,
+            )
+        )
+    if ItemState.RESOLVED in states:
+        clauses.append(CommunicationItemRow.state == ItemState.RESOLVED.value)
+    return or_(*clauses)
+
+
+class CommunicationStore:
+    """Matters and drafts. The operations are static and owner-filtered; `SqlCommunicationStore`
+    adds the transaction boundary, idempotency and audit of `StoreBase`."""
+
+    @staticmethod
+    def get_item(
+        session: Session,
+        owner_id: UUID,
+        item_id: UUID,
+        *,
+        lock: bool = False,
+        include_trashed: bool = False,
+    ) -> Item:
+        statement = select(CommunicationItemRow).where(
+            CommunicationItemRow.id == item_id, CommunicationItemRow.owner_id == owner_id
+        )
+        if not include_trashed:
+            statement = statement.where(CommunicationItemRow.trashed_at.is_(None))
+        row = session.scalar(statement.with_for_update() if lock else statement)
+        if row is None:
+            raise NotFoundError("communication matter not found")
+        return item_from_row(row)
+
+    @staticmethod
+    def count_live_items(session: Session, owner_id: UUID) -> int:
+        """Matters that are neither resolved nor in the trash: what the owner's cap counts."""
+
+        return (
+            session.scalar(
+                select(func.count())
+                .select_from(CommunicationItemRow)
+                .where(
+                    CommunicationItemRow.owner_id == owner_id,
+                    CommunicationItemRow.trashed_at.is_(None),
+                    CommunicationItemRow.state != ItemState.RESOLVED.value,
+                )
+            )
+            or 0
+        )
+
+    @staticmethod
+    def save_item(session: Session, item: Item, expected_version: int | None = None) -> None:
+        """Insert the matter, or update it when the stored version is `expected_version`."""
+
+        row = session.scalar(
+            select(CommunicationItemRow)
+            .where(
+                CommunicationItemRow.id == item.id,
+                CommunicationItemRow.owner_id == item.owner_id,
+            )
+            .with_for_update()
+        )
+        if row is None:
+            row = CommunicationItemRow(
+                id=item.id,
+                owner_id=item.owner_id,
+                created_by=item.created_by,
+                created_at=item.created_at,
+            )
+            _apply_item(row, item)
+            CommunicationStore.flush_row(session, row)
+            return
+        if expected_version is not None and row.version != expected_version:
+            raise ConflictError(
+                "stale communication matter version",
+                reason="stale_version",
+                current_version=row.version,
+            )
+        _apply_item(row, item)
+        CommunicationStore.flush_row(session, row)
+
+    @staticmethod
+    def flush_row(session: Session, row: object) -> None:
+        try:
+            with session.begin_nested():
+                session.add(row)
+                session.flush()
+        except IntegrityError as error:
+            name = _constraint_of(error)
+            if name == _ITEM_PRIMARY_KEY:
+                # An id another owner holds answers as a missing row, like any lookup.
+                raise NotFoundError("communication matter not found") from None
+            if name in _LINK_CONSTRAINTS:
+                # A record of another owner is a missing one, so a link cannot probe what exists.
+                raise NotFoundError("linked contact, project or task not found") from None
+            raise
+
+    @staticmethod
+    def ensure_links(
+        session: Session,
+        owner_id: UUID,
+        contact_id: UUID | None,
+        project_id: UUID | None,
+        task_id: UUID | None,
+    ) -> None:
+        """Each given link names one of the owner's own records, else it is as good as missing."""
+
+        for model, link in ((ContactRow, contact_id), (ProjectRow, project_id), (TaskRow, task_id)):
+            if link is None:
+                continue
+            found = session.scalar(
+                select(model.id).where(
+                    model.id == link, model.owner_id == owner_id, model.trashed_at.is_(None)
+                )
+            )
+            if found is None:
+                raise NotFoundError("linked contact, project or task not found")
+
+    @staticmethod
+    def link_names(
+        session: Session,
+        owner_id: UUID,
+        contact_ids: Collection[UUID],
+        project_ids: Collection[UUID],
+        task_ids: Collection[UUID],
+    ) -> LinkNames:
+        """The titles of the owner's live records among the ids; a trashed one has none."""
+
+        contacts = (
+            {
+                row.id: row.display_name
+                for row in session.execute(
+                    select(ContactRow.id, ContactRow.display_name).where(
+                        ContactRow.owner_id == owner_id,
+                        ContactRow.id.in_(contact_ids),
+                        ContactRow.trashed_at.is_(None),
+                    )
+                )
+            }
+            if contact_ids
+            else {}
+        )
+        projects = (
+            {
+                row.id: row.title
+                for row in session.execute(
+                    select(ProjectRow.id, ProjectRow.title).where(
+                        ProjectRow.owner_id == owner_id,
+                        ProjectRow.id.in_(project_ids),
+                        ProjectRow.trashed_at.is_(None),
+                    )
+                )
+            }
+            if project_ids
+            else {}
+        )
+        tasks = (
+            {
+                row.id: row.title
+                for row in session.execute(
+                    select(TaskRow.id, TaskRow.title).where(
+                        TaskRow.owner_id == owner_id,
+                        TaskRow.id.in_(task_ids),
+                        TaskRow.trashed_at.is_(None),
+                    )
+                )
+            }
+            if task_ids
+            else {}
+        )
+        return LinkNames(contacts=contacts, projects=projects, tasks=tasks)
+
+    @staticmethod
+    def touch_item(session: Session, owner_id: UUID, item_id: UUID, now: datetime) -> None:
+        """Move the matter's `changed_at` (its draft changed); its version stays."""
+
+        session.execute(
+            update(CommunicationItemRow)
+            .where(
+                CommunicationItemRow.id == item_id,
+                CommunicationItemRow.owner_id == owner_id,
+                CommunicationItemRow.changed_at < now,
+            )
+            .values(changed_at=now)
+        )
+
+    @staticmethod
+    def list_items(
+        session: Session,
+        owner_id: UUID,
+        *,
+        states: Collection[ItemState],
+        now: datetime,
+        attention: Attention | None,
+        responsibility: Responsibility | None,
+        contact_id: UUID | None,
+        project_id: UUID | None,
+        after: tuple[datetime, UUID] | None,
+        limit: int,
+    ) -> list[Item]:
+        """Matters in the given states, newest change first, after the keyset position."""
+
+        statement = select(CommunicationItemRow).where(
+            CommunicationItemRow.owner_id == owner_id,
+            CommunicationItemRow.trashed_at.is_(None),
+            _state_clause(states, now),
+        )
+        if attention is not None:
+            statement = statement.where(CommunicationItemRow.attention == attention.value)
+        if responsibility is not None:
+            statement = statement.where(CommunicationItemRow.responsibility == responsibility.value)
+        if contact_id is not None:
+            statement = statement.where(CommunicationItemRow.contact_id == contact_id)
+        if project_id is not None:
+            statement = statement.where(CommunicationItemRow.project_id == project_id)
+        if after is not None:
+            changed_at, item_id = after
+            statement = statement.where(
+                or_(
+                    CommunicationItemRow.changed_at < changed_at,
+                    and_(
+                        CommunicationItemRow.changed_at == changed_at,
+                        CommunicationItemRow.id < item_id,
+                    ),
+                )
+            )
+        rows = session.scalars(
+            statement.order_by(
+                CommunicationItemRow.changed_at.desc(), CommunicationItemRow.id.desc()
+            ).limit(limit)
+        )
+        return [item_from_row(row) for row in rows]
+
+    @staticmethod
+    def summary_rows(session: Session, owner_id: UUID) -> list[Item]:
+        """Every live matter that is not resolved: the rows the counts are made from."""
+
+        rows = session.scalars(
+            select(CommunicationItemRow)
+            .where(
+                CommunicationItemRow.owner_id == owner_id,
+                CommunicationItemRow.trashed_at.is_(None),
+                CommunicationItemRow.state != ItemState.RESOLVED.value,
+            )
+            .limit(MAX_LIVE_ITEMS + 100)
+        )
+        return [item_from_row(row) for row in rows]
+
+    @staticmethod
+    def count_resolved(session: Session, owner_id: UUID) -> int:
+        return (
+            session.scalar(
+                select(func.count())
+                .select_from(CommunicationItemRow)
+                .where(
+                    CommunicationItemRow.owner_id == owner_id,
+                    CommunicationItemRow.trashed_at.is_(None),
+                    CommunicationItemRow.state == ItemState.RESOLVED.value,
+                )
+            )
+            or 0
+        )
+
+    @staticmethod
+    def open_draft(
+        session: Session, owner_id: UUID, item_id: UUID, *, lock: bool = False
+    ) -> Draft | None:
+        statement = select(CommunicationDraftRow).where(
+            CommunicationDraftRow.owner_id == owner_id,
+            CommunicationDraftRow.item_id == item_id,
+            CommunicationDraftRow.closed_at.is_(None),
+        )
+        row = session.scalar(statement.with_for_update() if lock else statement)
+        return None if row is None else draft_from_row(row)
+
+    @staticmethod
+    def get_draft(session: Session, owner_id: UUID, draft_id: UUID, *, lock: bool = False) -> Draft:
+        """A draft of a matter that is not in the trash."""
+
+        statement = (
+            select(CommunicationDraftRow)
+            .join(
+                CommunicationItemRow,
+                and_(
+                    CommunicationItemRow.id == CommunicationDraftRow.item_id,
+                    CommunicationItemRow.owner_id == CommunicationDraftRow.owner_id,
+                ),
+            )
+            .where(
+                CommunicationDraftRow.id == draft_id,
+                CommunicationDraftRow.owner_id == owner_id,
+                CommunicationItemRow.trashed_at.is_(None),
+            )
+        )
+        row = session.scalar(
+            statement.with_for_update(of=CommunicationDraftRow) if lock else statement
+        )
+        if row is None:
+            raise NotFoundError("communication draft not found")
+        return draft_from_row(row)
+
+    @staticmethod
+    def open_drafts_of(session: Session, owner_id: UUID, item_ids: Iterable[UUID]) -> list[Draft]:
+        """The open draft of each matter that has one (at most one per matter)."""
+
+        ids = list(item_ids)
+        if not ids:
+            return []
+        rows = session.scalars(
+            select(CommunicationDraftRow).where(
+                CommunicationDraftRow.owner_id == owner_id,
+                CommunicationDraftRow.item_id.in_(ids),
+                CommunicationDraftRow.closed_at.is_(None),
+            )
+        )
+        return [draft_from_row(row) for row in rows]
+
+    @staticmethod
+    def drafts_of(session: Session, owner_id: UUID, item_id: UUID, limit: int) -> list[Draft]:
+        """At most `limit` drafts of a matter: the open one, then the closed, newest first."""
+
+        rows = session.scalars(
+            select(CommunicationDraftRow)
+            .where(
+                CommunicationDraftRow.owner_id == owner_id,
+                CommunicationDraftRow.item_id == item_id,
+            )
+            .order_by(
+                CommunicationDraftRow.closed_at.is_(None).desc(),
+                CommunicationDraftRow.created_at.desc(),
+                CommunicationDraftRow.id.desc(),
+            )
+            .limit(limit)
+        )
+        return [draft_from_row(row) for row in rows]
+
+    @staticmethod
+    def prune_closed_drafts(session: Session, owner_id: UUID, item_id: UUID, keep: int) -> None:
+        """Delete the oldest closed drafts of a matter beyond the `keep` newest.
+
+        A closed draft was cancelled and superseded, so nothing refers to it; this keeps the
+        number of drafts per matter bounded.
+        """
+
+        stale = (
+            select(CommunicationDraftRow.id)
+            .where(
+                CommunicationDraftRow.owner_id == owner_id,
+                CommunicationDraftRow.item_id == item_id,
+                CommunicationDraftRow.closed_at.is_not(None),
+            )
+            .order_by(CommunicationDraftRow.created_at.desc(), CommunicationDraftRow.id.desc())
+            .offset(keep)
+        )
+        session.execute(
+            delete(CommunicationDraftRow).where(
+                CommunicationDraftRow.id.in_(stale), CommunicationDraftRow.owner_id == owner_id
+            )
+        )
+
+    @staticmethod
+    def save_draft(session: Session, draft: Draft, expected_version: int | None) -> None:
+        """Insert the draft, or update it when the stored version is `expected_version`."""
+
+        row = session.scalar(
+            select(CommunicationDraftRow)
+            .where(
+                CommunicationDraftRow.id == draft.id,
+                CommunicationDraftRow.owner_id == draft.owner_id,
+            )
+            .with_for_update()
+        )
+        try:
+            with session.begin_nested():
+                if row is None:
+                    row = CommunicationDraftRow(
+                        id=draft.id,
+                        owner_id=draft.owner_id,
+                        item_id=draft.item_id,
+                        created_at=draft.created_at,
+                    )
+                elif expected_version is not None and row.version != expected_version:
+                    raise ConflictError(
+                        "stale communication draft version",
+                        reason="stale_version",
+                        current_version=row.version,
+                    )
+                _apply_draft(row, draft)
+                session.add(row)
+                session.flush()
+        except IntegrityError as error:
+            name = _constraint_of(error)
+            if name == _OPEN_DRAFT_INDEX:
+                # Someone else opened a draft for the matter first.
+                raise ConflictError(
+                    "the matter already has an open draft", reason="stale_version"
+                ) from None
+            if name == _DRAFT_PRIMARY_KEY:
+                raise NotFoundError("communication draft not found") from None
+            raise
+
+    @staticmethod
+    def changed_since(session: Session, owner_id: UUID, since: datetime, limit: int) -> list[Item]:
+        """Matters, trashed ones too, whose `changed_at` is after `since`, oldest change first."""
+
+        rows = session.scalars(
+            select(CommunicationItemRow)
+            .where(
+                CommunicationItemRow.owner_id == owner_id,
+                CommunicationItemRow.changed_at > since,
+            )
+            .order_by(CommunicationItemRow.changed_at, CommunicationItemRow.id)
+            .limit(limit)
+        )
+        return [item_from_row(row) for row in rows]
+
+    @staticmethod
+    def drafts_changed_since(
+        session: Session, owner_id: UUID, since: datetime, limit: int
+    ) -> list[Draft]:
+        """Drafts of live matters whose `updated_at` is after `since`, oldest change first."""
+
+        rows = session.scalars(
+            select(CommunicationDraftRow)
+            .join(
+                CommunicationItemRow,
+                and_(
+                    CommunicationItemRow.id == CommunicationDraftRow.item_id,
+                    CommunicationItemRow.owner_id == CommunicationDraftRow.owner_id,
+                ),
+            )
+            .where(
+                CommunicationDraftRow.owner_id == owner_id,
+                CommunicationDraftRow.updated_at > since,
+                CommunicationItemRow.trashed_at.is_(None),
+            )
+            .order_by(CommunicationDraftRow.updated_at, CommunicationDraftRow.id)
+            .limit(limit)
+        )
+        return [draft_from_row(row) for row in rows]
+
+    @staticmethod
+    def count_ready_drafts(session: Session, owner_id: UUID) -> int:
+        return (
+            session.scalar(
+                select(func.count())
+                .select_from(CommunicationDraftRow)
+                .join(
+                    CommunicationItemRow,
+                    and_(
+                        CommunicationItemRow.id == CommunicationDraftRow.item_id,
+                        CommunicationItemRow.owner_id == CommunicationDraftRow.owner_id,
+                    ),
+                )
+                .where(
+                    CommunicationDraftRow.owner_id == owner_id,
+                    CommunicationDraftRow.closed_at.is_(None),
+                    CommunicationDraftRow.state == DraftState.READY_FOR_REVIEW.value,
+                    CommunicationItemRow.trashed_at.is_(None),
+                )
+            )
+            or 0
+        )
+
+
+class SqlCommunicationStore(CommunicationStore, StoreBase):
+    """The communication operations with the transaction, idempotency and audit of `StoreBase`."""
+
+    def __init__(
+        self, session_factory: sessionmaker[Session], telemetry: TelemetryPort | None = None
+    ) -> None:
+        super().__init__(session_factory, telemetry)

@@ -152,6 +152,74 @@ def test_other_provider_still_refuses_unsafe_links(url: str) -> None:
         validate_reference_url("other", url)
 
 
+@pytest.mark.parametrize(
+    ("provider", "url"),
+    [
+        ("slack", "https://slack.com/app_redirect?channel=C123"),
+        ("slack", "https://app.slack.com/client/T123/C123"),
+        ("slack", "https://acme.slack.com/archives/C123/p1700000000000100"),
+        ("slack", "https://acme.enterprise.slack.com/docs/T123/F123"),
+        ("microsoft", "https://outlook.office.com/mail/inbox/id/AAMk"),
+        ("microsoft", "https://outlook.office365.com/owa/?itemid=abc"),
+        ("microsoft", "https://outlook.live.com/mail/0/inbox/id/abc"),
+        ("microsoft", "https://teams.microsoft.com/l/message/19:abc/1700000000000"),
+        ("microsoft", "https://teams.live.com/meet/abc"),
+    ],
+)
+def test_slack_and_microsoft_links_on_their_own_hosts_are_allowed(provider: str, url: str) -> None:
+    assert validate_reference_url(provider, url) == url
+
+
+@pytest.mark.parametrize(
+    ("provider", "url"),
+    [
+        ("slack", "https://evilslack.com/archives/C1"),
+        ("slack", "https://slack.com.evil.example/archives/C1"),
+        ("slack", "https://acme.slack.com.evil.example/archives/C1"),
+        ("slack", "https://notslack.com/x"),
+        ("slack", "https://slack.co/x"),
+        ("slack", "https://.slack.com/x"),
+        ("slack", "https://acme.slack.com@evil.example/x"),
+        ("slack", "https://acme.slack.com:8443/x"),
+        ("slack", "http://acme.slack.com/x"),
+        ("slack", "https://outlook.office.com/x"),
+        ("microsoft", "https://acme.slack.com/x"),
+        ("microsoft", "https://evil-outlook.office.com/x"),
+        ("microsoft", "https://outlook.office.com.evil.example/x"),
+        ("microsoft", "https://xoutlook.office365.com/x"),
+        ("microsoft", "https://sub.outlook.office.com/x"),
+        ("microsoft", "https://office.com/x"),
+        ("microsoft", "https://login.microsoftonline.com/x"),
+        ("microsoft", "https://teams.microsoft.com.evil.example/x"),
+        ("microsoft", "https://teams.live.com@evil.example/x"),
+        ("microsoft", "https://outlook.live.com/mail?access_token=abc"),
+    ],
+)
+def test_slack_and_microsoft_lookalike_and_wrong_hosts_are_refused(provider: str, url: str) -> None:
+    with pytest.raises(ValidationError):
+        validate_reference_url(provider, url)
+
+
+def test_slack_and_microsoft_hosts_are_normalized_and_kinds_checked() -> None:
+    assert (
+        validate_reference_url("slack", "HTTPS://Acme.Slack.COM/archives/C1")
+        == "https://acme.slack.com/archives/C1"
+    )
+    reference = details(
+        kind="mail",
+        provider="microsoft",
+        url="https://outlook.office.com/mail/inbox/id/1",
+    )
+    assert reference.provider == "microsoft"
+    assert details(kind="document", provider="slack", url=None).provider == "slack"
+    with pytest.raises(ValidationError):
+        details(kind="mail", provider="slack", url=None)
+    with pytest.raises(ValidationError):
+        details(kind="mail", provider="slack", url="https://acme.slack.com/archives/C1")
+    with pytest.raises(ValidationError):
+        details(kind="document", provider="microsoft", url="https://evilslack.com/x")
+
+
 def test_unknown_provider_is_refused() -> None:
     with pytest.raises(ValidationError):
         validate_reference_url("microsoft_graph", "https://outlook.office.com/x")

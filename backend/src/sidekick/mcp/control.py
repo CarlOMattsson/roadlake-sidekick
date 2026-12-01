@@ -103,7 +103,7 @@ def register_control_tools(mcp: FastMCP, ctx: ToolContext) -> None:
             "Activity Center entries: what changed, by whom, and in which state. Summary, "
             "values before and after a change and evidence are included by default; "
             "include_content=false omits them. To see what happened to one record, give its "
-            "aggregate_type (for example task) and aggregate_id. Read-only; do not use it for "
+            "aggregate_type (task or contact) and aggregate_id. Read-only; do not use it for "
             "another user or to change any setting."
         ),
         output_schema=output_schema(ActivityPageResult),

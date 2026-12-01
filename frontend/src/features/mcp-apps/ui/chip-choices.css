@@ -1,0 +1,9 @@
+/* A chip's choices (the repeat rules, the priorities, a matter's needs) under the chips, the current one ticked, as
+   the row menu's Status and Datum. A row of their own across the whole width, so they wrap together and never beside
+   the chips above. */
+.sk-chip-choices {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s2);
+}

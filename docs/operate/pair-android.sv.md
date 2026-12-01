@@ -118,7 +118,7 @@ det strukturerade innehållet från MCP-verktyget med samma namn
 | `SIDEKICK_PUSH_AUTH_HOST` och `SIDEKICK_PUSH_AUTH_TOKEN` | Bara för en egen ntfy-server som kräver en token för att publicera. Värden måste också stå i listan över tillåtna värdar. | inte satta |
 | `SIDEKICK_OWNER_TIMEZONE` | Tidszonen för "idag", sammanfattningens tid och de tysta timmarna. | det inbyggda förvalet |
 | `SIDEKICK_PUSH_SUMMARY_TIME`, `SIDEKICK_PUSH_DUE_LEAD_MINUTES`, `SIDEKICK_PUSH_QUIET_START`, `SIDEKICK_PUSH_QUIET_END` | När påminnelserna skickas. | 08:00, 15 minuter, 21:00, 07:00 |
-| `SIDEKICK_ENABLED_ROOMS` | Vilka rum servern (och därmed appen) visar. | alla rum |
+| `SIDEKICK_ENABLED_ROOMS` | Vilka rum servern (och därmed appen) visar. Kommunikation är av om det inte nämns. | alla rum utom Kommunikation |
 
 Telefonen måste nå servern över **HTTPS** på en publik adress, samma slags adress som Claude använder för
 anslutningen (se självhostingguiden nedan). Exemplet på Caddyfile i `deploy/selfhost/` skickar redan vidare exakt de companion-sökvägar som behövs, och API:et svarar

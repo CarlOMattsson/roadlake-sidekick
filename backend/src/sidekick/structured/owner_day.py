@@ -10,8 +10,14 @@ from datetime import date, datetime
 from typing import TypedDict
 from zoneinfo import ZoneInfo
 
+from sidekick.shared.locale import DEFAULT_LOCALE, AppLocale, LocalizedText, localized
 from sidekick.shared.owner_day import day_label, weekday_name
 from sidekick.structured.base import Output
+
+_DAY_LINE: LocalizedText = {
+    "sv": "Dag {day}, tidszon {zone}.",
+    "en": "Day {day}, time zone {zone}.",
+}
 
 
 class OwnerDayFields(TypedDict):
@@ -24,24 +30,30 @@ class OwnerDayOutput(Output):
     """The head of a result about the owner's day."""
 
     day: date
-    # The English weekday name of `day`, and the IANA name of the owner's zone that `day` is in.
+    # The weekday name of `day` in the app language, and the IANA name of the owner's zone that
+    # `day` is in.
     # Comments, not field docstrings: those would go into the model-visible schema.
     weekday: str
     timezone: str
 
 
-def owner_day_fields(now: datetime, zone: ZoneInfo) -> OwnerDayFields:
-    """The owner's calendar day at `now`, with its weekday and the zone name."""
+def owner_day_fields(
+    now: datetime, zone: ZoneInfo, locale: AppLocale = DEFAULT_LOCALE
+) -> OwnerDayFields:
+    """The owner's calendar day at `now`, its weekday in the app language and the zone name."""
 
     day = now.astimezone(zone).date()
-    return OwnerDayFields(day=day, weekday=weekday_name(day), timezone=zone.key)
+    return OwnerDayFields(day=day, weekday=weekday_name(day, locale), timezone=zone.key)
 
 
-def day_line(output: OwnerDayOutput | OwnerDayFields) -> str:
-    """The same facts as one text row, after the spoken line.
+def day_line(output: OwnerDayOutput | OwnerDayFields, locale: AppLocale = DEFAULT_LOCALE) -> str:
+    """The same facts as one text row, after the spoken line, in the app language.
 
-    Reads "Day Thursday 2026-12-03, time zone Europe/Stockholm."
+    Reads "Dag torsdag 2026-12-03, tidszon Europe/Stockholm." in Swedish and "Day Thursday
+    2026-12-03, time zone Europe/Stockholm." in English.
     """
 
     fields = output if isinstance(output, dict) else output.model_dump()
-    return f"Day {day_label(fields['day'])}, time zone {fields['timezone']}."
+    return localized(_DAY_LINE, locale).format(
+        day=day_label(fields["day"], locale), zone=fields["timezone"]
+    )

@@ -5,10 +5,12 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
+from sidekick.contacts.application.activity import record_contact_activity
 from sidekick.contacts.application.models import CreateContactCommand, UpdateContactCommand
 from sidekick.contacts.application.paging import contact_cursor
 from sidekick.contacts.application.serialization import contact_to_data
 from sidekick.contacts.application.store import ContactStore
+from sidekick.contacts.domain.activity import ContactActivityRecorder
 from sidekick.contacts.domain.contact import Contact, ContactAlias
 from sidekick.contacts.domain.normalization import (
     normalize_context_note,
@@ -40,10 +42,37 @@ SAME_NAME_LIMIT = 5
 
 
 class ContactService:
-    def __init__(self, store: ContactStore, clock: Clock, cursor_codec: CursorCodec) -> None:
+    def __init__(
+        self,
+        store: ContactStore,
+        clock: Clock,
+        cursor_codec: CursorCodec,
+        activity_ledger: ContactActivityRecorder | None = None,
+    ) -> None:
         self.store = store
         self.clock = clock
         self.cursor_codec = cursor_codec
+        self.activity_ledger = activity_ledger
+
+    def _record(
+        self,
+        session: TxSession,
+        actor: Actor,
+        contact: Contact,
+        operation: str,
+        correlation_id: str | None,
+        evidence: dict[str, object] | None = None,
+    ) -> None:
+        record_contact_activity(
+            self.activity_ledger,
+            session,
+            contact=contact,
+            operation=operation,
+            actor=actor,
+            occurred_at=self.clock.now(),
+            correlation_id=correlation_id,
+            evidence=evidence,
+        )
 
     def _replayed(self, session: TxSession, actor: Actor, result: dict[str, Any]) -> Contact:
         """The Contact a (possibly replayed) write refers to, re-read by id.
@@ -261,6 +290,7 @@ class ContactService:
             target_id=contact.id,
             correlation_id=correlation_id,
         )
+        self._record(session, actor, contact, "create_contact", correlation_id)
         return contact
 
     def update(
@@ -306,6 +336,7 @@ class ContactService:
         contact = self.store.get_contact(session, actor.user_id, contact_id)
         now = self.clock.now()
         changes = command.changes()
+        changed = [*changes, *(["tags"] if not isinstance(command.tags, UnsetType) else [])]
         # Tags are relations, but part of the Contact's version: a tags-only update advances it too.
         updated = contact.update(now=now, **changes) if changes else contact.retag(now=now)
         self.store.save_contact(session, updated, expected_version=expected_version)
@@ -327,6 +358,14 @@ class ContactService:
             target_type="contact",
             target_id=contact.id,
             correlation_id=correlation_id,
+        )
+        self._record(
+            session,
+            actor,
+            updated,
+            "update_contact",
+            correlation_id,
+            {"changed_fields": sorted(changed)},
         )
         return contact_to_data(updated)
 
@@ -377,6 +416,7 @@ class ContactService:
             target_id=contact.id,
             correlation_id=correlation_id,
         )
+        self._record(session, actor, updated, "archive_contact", correlation_id)
         return contact_to_data(updated)
 
     def restore(
@@ -428,6 +468,7 @@ class ContactService:
             target_id=contact.id,
             correlation_id=correlation_id,
         )
+        self._record(session, actor, updated, "restore_contact", correlation_id)
         return contact_to_data(updated)
 
     def add_alias(
@@ -484,6 +525,7 @@ class ContactService:
             target_id=alias_id,
             correlation_id=correlation_id,
         )
+        self._record(session, actor, updated, "add_contact_alias", correlation_id)
         return contact_to_data(updated)
 
     def remove_alias(
@@ -544,6 +586,7 @@ class ContactService:
             related_id=contact_id,
             correlation_id=correlation_id,
         )
+        self._record(session, actor, updated, "remove_contact_alias", correlation_id)
         return contact_to_data(updated)
 
     def waiting_contact_names(self, actor: Actor, contact_ids: Sequence[UUID]) -> dict[UUID, str]:
