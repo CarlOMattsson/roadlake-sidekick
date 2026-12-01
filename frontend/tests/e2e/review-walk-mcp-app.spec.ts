@@ -191,17 +191,21 @@ async function shot(page: Page, app: FrameLocator, name: string) {
 
 async function targets(app: FrameLocator) {
   const buttons = card(app).locator("button:visible");
-  const sizes: { text: string; height: number; width: number }[] = [];
-  for (let i = 0; i < (await buttons.count()); i++) {
-    const button = buttons.nth(i);
-    const size = await effectiveTargetSize(button);
-    sizes.push({
-      text: (await button.innerText()).trim(),
-      height: size?.height ?? 0,
-      width: size?.width ?? 0,
-    });
-  }
-  return sizes;
+  // All buttons at once: a walk's Ångra only lives 15 s, so one-by-one round trips must not eat that time.
+  return Promise.all(
+    Array.from({ length: await buttons.count() }, async (_, i) => {
+      const button = buttons.nth(i);
+      const [size, text] = await Promise.all([
+        effectiveTargetSize(button),
+        button.innerText(),
+      ]);
+      return {
+        text: text.trim(),
+        height: size?.height ?? 0,
+        width: size?.width ?? 0,
+      };
+    }),
+  );
 }
 
 for (const view of [

@@ -256,7 +256,7 @@ const SETTLE_CAP_MS = 5000;
  * Waits until the app in the frame has finished drawing, instead of sleeping for a fixed time. It
  * waits for: one yield so render work queued by the last message can run, no aria-busy or skeleton
  * left, fonts loaded, all finite running CSS animations finished (infinite ones such as the skeleton
- * pulse are skipped), and two painted frames. Gives up after SETTLE_CAP_MS. Written as one
+ * pulse and the 15 s Ångra time line are skipped), and two painted frames. Gives up after SETTLE_CAP_MS. Written as one
  * self-contained function, because Playwright serialises its source into the iframe.
  */
 export async function settled(frame: FrameLocator): Promise<void> {
@@ -269,10 +269,14 @@ export async function settled(frame: FrameLocator): Promise<void> {
         document.querySelector('[aria-busy="true"], .sk-skeleton') !== null;
       const finiteRunning = () =>
         document.getAnimations().filter((animation) => {
-          const iterations = (
-            animation.effect as KeyframeEffect | null
-          )?.getTiming().iterations;
-          return iterations !== Infinity && animation.playState === "running";
+          const effect = animation.effect as KeyframeEffect | null;
+          // The Ångra time line is a finite 15 s countdown, not drawing: waiting for it would burn the whole cap on
+          // every receipt and push a walk past Ångra's own life.
+          if (effect?.target?.closest(".sk-undo-time")) return false;
+          return (
+            effect?.getTiming().iterations !== Infinity &&
+            animation.playState === "running"
+          );
         });
       const drawn = async () => {
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
