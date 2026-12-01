@@ -52,6 +52,7 @@ PostgreSQL-databas.
 | **Dagbok** | Flera anteckningar per dag, egen skrivning och redigering, anteckningar och sammanfattningar skrivna av Claude, taggar, länkad kontext, en dagvy och en veckovy måndag till söndag, och foton på en anteckning eller en dag med tid, plats och kamera. |
 | **Kontakter** | Personer, organisationer, roller, kontaktvägar, relationsanteckningar och taggar, länkade till uppgifter, projekt och dagboksanteckningar; vem du väntar på och när personen senast fanns i dagboken. |
 | **Inköp** | Listor, mängder med + och −, butiksgrupper, flytt av en vara till en annan lista, avprickning och ångra, presentmottagare bland dina kontakter. |
+| **Kommunikation** | Nytt, och avstängt som förval: ett ställe för samtalen som väntar på dig. Claude läser din e-post och chatt via sina egna kopplingar, noterar vad som behöver svar, beslut eller uppföljning och skriver utkast som du redigerar bredvid. Varje ärende kopplas till personerna, projekten och uppgifterna det gäller och syns i dagboken de dagar det rört sig. Sidekick hämtar eller skickar aldrig meddelanden själv. |
 | **AI-steg** | Lämna en uppgift till AI: Claude gör en plan med steg för dig och för AI, du godkänner den i appen, och AI-stegen körs inom kostnadstak och ett begränsat antal försök, med varje resultat för dig att godta eller göra om. |
 | **Automationer** | Återkommande AI-arbete som bara föreslår: du godkänner varje automations specifikation, dess körningar sparar förslag, och inget ändras förrän du har bestämt dig. Att tillämpa förslag som kontrollen har släppt igenom utan klick är avslaget som förval och kräver en separat bekräftelse. |
 | **Färdiga samtal** | Stående uppmaningar, till exempel en morgongenomgång, som Claude kan erbjuda enligt ett schema; en instruktion du inte själv har skrivit visas som overifierad text. |
@@ -82,6 +83,7 @@ Claude arbetar genom en kurerad uppsättning MCP-verktyg, så du frågar på van
 - **Arbete:** `get_work_agenda` och `get_work_board`, `list_tasks`, `create_task` och `update_task`, samt steg, projekt och processer.
 - **Dagbok:** `write_journal_entry`, `get_journal_day` och `list_journal_entries`, och `set_daily_journal_summary` för dagens sammanfattning.
 - **Kontakter:** `list_contacts`, `create_contact` och `get_contact_context`, med länkar till uppgifter och projekt.
+- **Kommunikation:** `get_communications` och `get_communication_item`, `save_communication_items` för att notera eller ändra ärenden och `save_communication_draft` för ett svarsutkast.
 - **Inköp:** `get_shopping_list`, `add_shopping_items` och `set_shopping_items_purchased`.
 - **AI-steg:** `set_ai_plan` och `get_ai_plan`, `start_ai_step` och `review_ai_step_result`.
 - **Automationer och förslag:** `save_automation` gör ett utkast, `start_automation_run` och `record_automation_results` kör det, `list_suggestions` och `decide_suggestions` (högst tre åt gången, när du ber om det) tar hand om det som hittades, och `undo_suggestion` tar tillbaka ett godkännande.
@@ -101,6 +103,10 @@ Rummen på svenska, som är standardspråket, med påhittade exempeldata i en si
     <td align="center" valign="top"><img src="docs/images/rooms/journal-day.png" width="200" alt="Rummet Dagbok med en dag, veckonavigering, en dagssammanfattning och en anteckning."><br><strong>Dagbok</strong><br>En dag med sammanfattning</td>
     <td align="center" valign="top"><img src="docs/images/rooms/contact.png" width="200" alt="Rummet Kontakter med en påhittad leverantör, roll, organisation och anteckningar."><br><strong>Kontakter</strong><br>En person i sitt sammanhang</td>
     <td align="center" valign="top"><img src="docs/images/rooms/shopping-list.png" width="200" alt="Rummet Inköp med en lista grupperad per butik, avprickningsförlopp och mängder."><br><strong>Inköp</strong><br>En lista per butik</td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/images/rooms/communications-queue.png" width="200" alt="Rummet Kommunikation på en telefon: påhittade ärenden grupperade under Väntar på mig, Väntar på andra och För kännedom."><br><strong>Kommunikation</strong><br>Grupperat efter vems tur det är</td>
+    <td align="center" valign="top"><img src="docs/images/rooms/communications-matter.png" width="200" alt="Ett påhittat ärende: titel, kopplad person och projekt, Claudes anteckning, ett svarsutkast och knapparna Senare och Löst."><br><strong>Kommunikation</strong><br>Ett ärende med utkast och kopplingar</td>
   </tr>
 </table>
 

@@ -52,6 +52,7 @@ your own PostgreSQL database.
 | **Journal** | Several entries per day, manual writing and editing, entries and summaries written by Claude, tags, linked context, a day view and a Monday-to-Sunday week view, and photos on an entry or a day with their time, place and camera. |
 | **Contacts** | People, organisations, roles, contact channels, relationship notes and tags, linked to tasks, projects and journal entries; who you are waiting on and when they were last in the journal. |
 | **Shopping** | Lists, quantities with + and −, store groups, moving an item to another list, purchase ticks and undo, gift recipients from your contacts. |
+| **Communications** | New, and off by default: one place for the conversations that need something from you. Claude reads your mail and chat through its own connectors, records what needs a reply, a decision or a follow-up, and drafts answers you edit beside it. Each matter links to the people, projects and tasks it concerns, and shows up in the journal on the days it moved. Sidekick itself never fetches or sends messages. |
 | **AI steps** | Hand a task to AI: Claude drafts a plan of steps for you and for AI, you approve it in the app, and the AI steps run within money caps and a limit of attempts, with each result for you to accept or redo. |
 | **Automations** | Recurring AI work that only proposes: you approve each automation's spec, its runs record suggestions, and nothing changes until you decide. Applying cleared suggestions without a click is off by default and needs a separate confirmation. |
 | **Ready conversations** | Standing prompts, such as a morning review, that Claude can offer on a schedule; an instruction you did not write yourself is shown as unverified text. |
@@ -62,7 +63,7 @@ your own PostgreSQL database.
 On a wide screen the room strip names each room; on a phone the open room shows its icon and name, and the others an
 icon only.
 
-The MCP apps' labels are Swedish by default (Start = Start, Arbete = Work, Dagbok = Journal, Inköp = Shopping, Minne och kontroll = Memory and control).
+The MCP apps' labels are Swedish by default (Start = Start, Arbete = Work, Dagbok = Journal, Inköp = Shopping, Kommunikation = Communications, Minne och kontroll = Memory and control).
 Set `SIDEKICK_MCP_APP_LOCALE=en` on the server for English. The Android app has its own language setting; see
 [Languages](docs/reference/languages.md#the-android-app).
 
@@ -83,6 +84,7 @@ Claude works through a curated set of MCP tools, so you ask in plain language an
 - **Work:** `get_work_agenda` and `get_work_board`, `list_tasks`, `create_task` and `update_task`, plus steps, projects and processes.
 - **Journal:** `write_journal_entry`, `get_journal_day` and `list_journal_entries`, and `set_daily_journal_summary` for a day's summary.
 - **Contacts:** `list_contacts`, `create_contact` and `get_contact_context`, with links to tasks and projects.
+- **Communications:** `get_communications` and `get_communication_item`, `save_communication_items` to record or update matters, and `save_communication_draft` for a reply draft.
 - **Shopping:** `get_shopping_list`, `add_shopping_items` and `set_shopping_items_purchased`.
 - **AI steps:** `set_ai_plan` and `get_ai_plan`, `start_ai_step` and `review_ai_step_result`.
 - **Automations and suggestions:** `save_automation` drafts one, `start_automation_run` and `record_automation_results` run it, `list_suggestions` and `decide_suggestions` (at most three at a time, when you ask) handle what it found, and `undo_suggestion` takes an approval back.
@@ -102,6 +104,10 @@ The rooms in Swedish, the default language, with fictitious sample data in a sim
     <td align="center" valign="top"><img src="docs/images/rooms/journal-day.png" width="200" alt="Journal room showing one day with week navigation, a daily summary and an entry."><br><strong>Journal</strong><br>A day with its summary</td>
     <td align="center" valign="top"><img src="docs/images/rooms/contact.png" width="200" alt="Contacts room showing a fictitious supplier with role, organisation and notes."><br><strong>Contacts</strong><br>A person in context</td>
     <td align="center" valign="top"><img src="docs/images/rooms/shopping-list.png" width="200" alt="Shopping room showing a list grouped by store with purchase progress and quantities."><br><strong>Shopping</strong><br>A list grouped by store</td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/images/rooms/communications-queue.png" width="200" alt="Communications room on a phone: fictitious matters grouped under Waiting on me, Waiting on others and For information."><br><strong>Communications</strong><br>Grouped by whose move it is</td>
+    <td align="center" valign="top"><img src="docs/images/rooms/communications-matter.png" width="200" alt="One fictitious matter: its title, a linked person and project, Claude's note, a reply draft and the Later and Resolved buttons."><br><strong>Communications</strong><br>A matter with its draft and links</td>
   </tr>
 </table>
 
