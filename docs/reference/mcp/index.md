@@ -22,7 +22,7 @@ Sidekick exposes 144 MCP tools: 105 that Claude can call and 39 that only the MC
 - [`complete_task`](tasks.md#complete_task): Mark one owned task complete using its current version. (write)
 - [`restore_task`](tasks.md#restore_task): Bring back one archived task so it is active again, using its current version: the undo of archive, e.g. after review_tasks. (write)
 - [`reschedule_tasks`](tasks.md#reschedule_tasks): Use this when the user wants to move 1 to 20 tasks at once, for example to tomorrow, next week (Monday), a given date, or to clear the due date. (write)
-- [`get_review_queue`](tasks.md#get_review_queue): Use this when the user wants to go through or clean up many tasks at once. (read)
+- [`get_review_queue`](tasks.md#get_review_queue): Use this to review or clean up many tasks at once. (read)
 - [`review_tasks`](tasks.md#review_tasks): Save 1 to 20 confirmed decisions on get_review_queue rows: keep, done, move (when: tomorrow, next_week, a date or clear), waiting (optional follow_up), flag, archive (undo with restore_task) or ambition (kept in view, undated, never reminded; for what the user wants someday). (write)
 - [`get_work_board`](tasks.md#get_work_board): Use this for the Status view: one page of Work records, most overdue first, grouped into status columns. (read)
 - [`get_work_agenda`](tasks.md#get_work_agenda): Use this for one bounded page of dated Work records, grouped as overdue, today, upcoming or scheduled later. (read)

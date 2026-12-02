@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta, tzinfo
 from typing import Any, Final, cast
 from uuid import UUID
 
@@ -34,6 +34,7 @@ from sidekick.priorities.domain import (
     Relink,
     Tier,
     apply_changes,
+    board_as_of,
     effective_status,
     op_of,
     written_by_of,
@@ -78,6 +79,17 @@ class BoardView:
     important: tuple[PriorityView, ...]
     not_now: tuple[PriorityView, ...]
     history: tuple[PriorityView, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BoardUpkeep:
+    """Two counts about how the board is kept, for the one-line insight on Start: no titles."""
+
+    days_since_reviewed: int
+    """Whole days since the board was last changed or confirmed."""
+    quiet_top: int
+    """Top priorities with a confirmed link where no Task the confirmed links reach was completed
+    within the quiet window. Zero when the caller may not read Tasks."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +195,52 @@ class PriorityService:
 
         def read(session: TxSession) -> BoardView:
             return self._view(session, actor, include_history, limit)
+
+        return self.store.transaction(read)
+
+    def rows_as_of(self, actor: Actor, day: date, zone: tzinfo) -> tuple[Priority, ...]:
+        """The priorities in force at the end of `day` in `zone`, best first (history included)."""
+
+        actor.require(READ_SCOPE)
+        return self.store.transaction(
+            lambda session: board_as_of(self.store.all_rows(session, actor.user_id), day, zone)
+        )
+
+    def upkeep(self, actor: Actor, *, now: datetime, quiet_days: int) -> BoardUpkeep | None:
+        """How the board is kept as of `now`, or `None` when nothing is ranked.
+
+        A top priority counts as quiet when it has a confirmed link to a record that is alive and
+        no Task those links reach was completed in the last `quiet_days` days. The count needs
+        `tasks:read`, because it is read from the Tasks.
+        """
+
+        actor.require(READ_SCOPE)
+        since = now - timedelta(days=quiet_days)
+
+        def read(session: TxSession) -> BoardUpkeep | None:
+            board = self.store.read_board(session, actor.user_id)
+            if not board.active:
+                return None
+            reviewed = board.reviewed_at
+            idle = max(0, (now - reviewed).days) if reviewed is not None else 0
+            quiet = 0
+            if TASKS_READ in actor.scopes:
+                top = board.tier(Tier.TOP)
+                info = self.store.link_info(
+                    session, actor.user_id, [link.ref for row in top for link in row.links]
+                )
+                for row in top:
+                    confirmed = [
+                        link.ref
+                        for link in row.links
+                        if (known := info.get(link.ref)) is not None
+                        and effective_status(link, live=not known.inactive) == "verified"
+                    ]
+                    if confirmed and not self.store.completed_since(
+                        session, actor.user_id, confirmed, since
+                    ):
+                        quiet += 1
+            return BoardUpkeep(idle, quiet)
 
         return self.store.transaction(read)
 

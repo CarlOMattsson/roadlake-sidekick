@@ -32,10 +32,11 @@ class McpServerSettings(SettingsGroup):
         description="Show the month's AI cost as a row in Control; off by default.",
     )
     mcp_app_tools: bool = Field(
-        default=False,
+        default=True,
         description=(
-            "Let the app expose its own tools to the host (MCP Apps `appCapabilities.tools`); "
-            "a probe, off by default."
+            "Let the app expose its own tools to the host (MCP Apps `appCapabilities.tools`): "
+            "tools that only move what a room shows and never write; on by default, "
+            "and a host without the feature never calls them."
         ),
     )
     mcp_stdio_owner_id: str = Field(

@@ -5,6 +5,7 @@ import type { RoomTarget } from "../../mcp-apps/room-types";
 import { Counted } from "../../mcp-apps/ui/count";
 import { ChevronRightIcon } from "../../mcp-apps/ui/icons";
 import { InsightLine } from "../../mcp-apps/ui/insight-line";
+import { MarkedTitle } from "../../mcp-apps/ui/marked-title";
 import { Row } from "../../mcp-apps/ui/row";
 import { EmptyState, ErrorNotice } from "../../mcp-apps/ui/states";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
@@ -192,7 +193,14 @@ export function HomeBlocks({
                         ring ? t.completeTask(row.title) : undefined
                       }
                       leadingDisabled={done.busy.has(row.id)}
-                      primary={row.title}
+                      primary={
+                        <MarkedTitle
+                          tier={row.priority_tier}
+                          locale={t.dateLocale}
+                        >
+                          {row.title}
+                        </MarkedTitle>
+                      }
                       secondary={
                         <span className="start-home-meta">
                           <span

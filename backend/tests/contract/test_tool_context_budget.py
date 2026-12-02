@@ -115,7 +115,7 @@ LARGEST_LISTED = 5
 # Measured 2026-10-25: the longest model-visible description is 527 chars, rounded up to 50.
 DESCRIPTION_CHAR_CAP = 550
 # The walk-through guide lives in this one description, so it has its own cap (measured 982 on
-# 2026-11-22).
+# 2026-11-22, 994 on 2026-12-02 after the sentence on priorities).
 GUIDE_TOOL = "get_review_queue"
 GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # Measured 2026-11-11: the 70 model-visible tools carry 170 527 characters of outputSchema; the cap
@@ -180,7 +180,14 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # not_now, null without `priorities:read`) on the rows of `list_tasks`, `get_work_agenda` and
 # `get_work_board` and on the review queue's rows, 608 characters together; measured 328 766,
 # rounded up. The token budget is unchanged (no description or input changed).
-OUTPUT_SCHEMA_CHAR_CAP = 328_800
+# 2026-12-02: raised to 331 300 for issue #62 phase 2: the board's compact block (`priorities`) on
+# the review queue, `get_today_brief`, `start_ready_conversation` and `get_communications`, the line
+# that ranked on a past day in `get_journal_day` (`priorities_then`), `priority_tier` on every
+# Communications matter row and the two insight codes `priorities_stale` and `top_priority_quiet`
+# and `priority_tier` on Start's today rows (all null without `priorities:read`), and `ambition` on
+# the task record; measured 331 293, rounded up. The token
+# budget is unchanged: the review guide gained one sentence and gave up the same room elsewhere.
+OUTPUT_SCHEMA_CHAR_CAP = 331_300
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

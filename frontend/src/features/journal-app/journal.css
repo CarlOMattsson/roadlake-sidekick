@@ -75,6 +75,11 @@
 .sidekick-journal .journal-done .sk-fold-meta {
   white-space: normal;
 }
+/* «Viktigast då», open: the one line of titles, in the body type under the fold row. */
+.sidekick-journal .journal-then-line {
+  margin: var(--sk-s2) 0 0;
+  overflow-wrap: anywhere;
+}
 /* Open: a muted label per kind in the label role of «Dagen i korthet» (15,4/600), 12 above it, and the rows' 6 under. */
 .sidekick-journal .journal-done-label {
   margin: var(--sk-s3) 0 0;

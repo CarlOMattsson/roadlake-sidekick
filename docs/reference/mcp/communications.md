@@ -12,9 +12,9 @@ Use this when the user opens Communications or asks what waits on them in mail, 
 
 Access: read
 
-Scopes: requires `communications:read`; some arguments or parts of the answer also use `contacts:read`, `projects:read`, `tasks:read`.
+Scopes: requires `communications:read`; some arguments or parts of the answer also use `contacts:read`, `priorities:read`, `projects:read`, `tasks:read`.
 
-Returns: `CommunicationsOutput` with `counts` (CountsRecord), `issued_at` (date-time), `items` (array of ItemRowRecord), `poll_cursor` (string), `reviews` (array of ReviewRecord), `next_cursor` (string or null).
+Returns: `CommunicationsOutput` with `counts` (CountsRecord), `issued_at` (date-time), `items` (array of ItemRowRecord), `poll_cursor` (string), `reviews` (array of ReviewRecord), `next_cursor` (string or null), `priorities` (string or null).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ Read one communication matter: its work note, links (with the linked contact's n
 
 Access: read
 
-Scopes: requires `communications:read`; some arguments or parts of the answer also use `contacts:read`, `projects:read`, `tasks:read`.
+Scopes: requires `communications:read`; some arguments or parts of the answer also use `contacts:read`, `priorities:read`, `projects:read`, `tasks:read`.
 
 Returns: `CommunicationItemOutput` with `drafts` (array of DraftRecord), `item` (ItemRecord).
 
@@ -48,7 +48,7 @@ Create (leave out item_id) or change (item_id and expected_version) 1 to 10 matt
 
 Access: write
 
-Scopes: requires `communications:read`, `communications:write`; some arguments or parts of the answer also use `contacts:read`, `projects:read`, `tasks:read`.
+Scopes: requires `communications:read`, `communications:write`; some arguments or parts of the answer also use `contacts:read`, `priorities:read`, `projects:read`, `tasks:read`.
 
 Returns: `SavedCommunicationItemsOutput` with `items` (array of SavedItemRecord), `ignored_nulls` (array of string).
 

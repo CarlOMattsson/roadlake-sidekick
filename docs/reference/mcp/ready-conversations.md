@@ -60,9 +60,9 @@ Start a ready conversation today: marks the day started and returns its instruct
 
 Access: write
 
-Scopes: requires `start:read`, `start:write`; some arguments or parts of the answer also use `automation:read`, `journal:read`, `shopping:read`, `tasks:read`.
+Scopes: requires `start:read`, `start:write`; some arguments or parts of the answer also use `automation:read`, `journal:read`, `priorities:read`, `shopping:read`, `tasks:read`.
 
-Returns: `StartedReadyConversationOutput` with `blocks` (array of ReadyBlockRecord), `conversation` (ReadyConversationRecord), `instruction_notice` (string or null), `truncated` (boolean), `unavailable` (array of string or null).
+Returns: `StartedReadyConversationOutput` with `blocks` (array of ReadyBlockRecord), `conversation` (ReadyConversationRecord), `instruction_notice` (string or null), `priorities` (string or null), `truncated` (boolean), `unavailable` (array of string or null).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |

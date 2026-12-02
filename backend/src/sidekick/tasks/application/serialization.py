@@ -39,6 +39,7 @@ class TaskPublicData(TypedDict):
     last_completed_at: str | None
     last_reviewed_at: str | None
     ai_possible: bool
+    ambition: bool
 
 
 def task_public_data(task: Task) -> TaskPublicData:
@@ -83,4 +84,5 @@ def task_public_data(task: Task) -> TaskPublicData:
         ),
         "last_reviewed_at": task.last_reviewed_at.isoformat() if task.last_reviewed_at else None,
         "ai_possible": task.ai_possible_since is not None,
+        "ambition": task.ambition_since is not None,
     }

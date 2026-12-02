@@ -63,6 +63,7 @@ import { homeLabelsFor } from "./home/labels";
 import { isStartHome } from "./home/model";
 import { StartHomeView } from "./home/start-home";
 import { createHomeTransport } from "./home/transport";
+import { prefillOf } from "../mcp-apps/priority-prefill";
 import { prioritiesLabelsFor } from "./priorities/labels";
 import { isPrioritiesBoard } from "./priorities/model";
 import { PrioritiesCard } from "./priorities/priorities-card";
@@ -134,6 +135,7 @@ export function StartRoom(props: RoomProps) {
           t={tp}
           mode={frameMode}
           initial={isPrioritiesBoard(initial) ? initial : undefined}
+          prefill={prefillOf(initial)}
           refreshKey={props.refreshKey}
           sendMessage={props.sendMessage}
           updateModelContext={transport.updateModelContext}

@@ -6,7 +6,7 @@ fixed; the owner's zone is Stockholm so that "tomorrow" is the owner's day.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -20,6 +20,7 @@ from sidekick.start.application.compose import AgendaGroupName, AgendaItem, Agen
 from sidekick.start.application.start import (
     CommunicationFacts,
     PartName,
+    PriorityUpkeep,
     ReadyFacts,
     StartPriorities,
     StartPriority,
@@ -150,16 +151,40 @@ def _waiting(days: int, contact: str | None = "Erik") -> WaitingTask:
 
 
 class FakePriorities:
-    def __init__(self, board: StartPriorities | None = None, error: Exception | None = None):
+    def __init__(
+        self,
+        board: StartPriorities | None = None,
+        error: Exception | None = None,
+        upkeep: PriorityUpkeep | None = None,
+        upkeep_error: Exception | None = None,
+        tiers: dict[UUID, str] | None = None,
+        tiers_error: Exception | None = None,
+    ):
+        self.tiers = tiers or {}
+        self.tiers_error = tiers_error
+        self.tier_calls: list[list[UUID]] = []
         self.board_ = board or StartPriorities(version=1, top=[], important=[], not_now=[])
         self.error = error
         self.calls = 0
+        self.upkeep_ = upkeep
+        self.upkeep_error = upkeep_error
 
     def board(self, actor: Actor) -> StartPriorities:
         self.calls += 1
         if self.error is not None:
             raise self.error
         return self.board_
+
+    def upkeep(self, actor: Actor, *, now: datetime) -> PriorityUpkeep | None:
+        if self.upkeep_error is not None:
+            raise self.upkeep_error
+        return self.upkeep_
+
+    def task_tiers(self, actor: Actor, task_ids: Collection[UUID]) -> dict[UUID, str]:
+        self.tier_calls.append(list(task_ids))
+        if self.tiers_error is not None:
+            raise self.tiers_error
+        return {task_id: self.tiers[task_id] for task_id in task_ids if task_id in self.tiers}
 
 
 def _compose(
@@ -558,3 +583,112 @@ def test_a_failing_priorities_source_names_the_part_and_the_rest_stands() -> Non
     assert [item.part for item in view.unavailable] == ["priorities"]
     assert failures == [("priorities", error)]
     assert dict(view.parts)["more"].contacts == 4
+
+
+_RANKED = StartPriorities(
+    version=3,
+    top=[
+        StartPriority(
+            id=uuid4(),
+            title="PRIORITY-TITLE-SENTINEL",
+            links=[StartPriorityLink(kind="project", status="verified")],
+        )
+    ],
+    important=[],
+    not_now=[],
+)
+_PRIORITIES = frozenset({"priorities:read"})
+
+
+def test_a_stale_board_becomes_the_insight_with_a_count_and_no_title() -> None:
+    source = FakePriorities(_RANKED, upkeep=PriorityUpkeep(days_since_reviewed=50, quiet_top=0))
+
+    view = _compose(_PRIORITIES, priorities=source)
+
+    insight = dict(view.parts)["insight"]
+    assert insight.code == "priorities_stale"
+    assert insight.written_by == "system"
+    assert "50" in insight.text
+    assert "SENTINEL" not in insight.text
+
+
+def test_a_quiet_top_priority_becomes_the_insight() -> None:
+    source = FakePriorities(_RANKED, upkeep=PriorityUpkeep(days_since_reviewed=3, quiet_top=1))
+
+    view = _compose(_PRIORITIES, priorities=source)
+
+    assert dict(view.parts)["insight"].code == "top_priority_quiet"
+
+
+def test_a_work_signal_ranks_before_the_priority_insights() -> None:
+    source = FakePriorities(_RANKED, upkeep=PriorityUpkeep(days_since_reviewed=90, quiet_top=2))
+    waiting = FakeWaiting([_waiting(9)])
+
+    view = _compose(EVERYTHING | _PRIORITIES, waiting=waiting, priorities=source)
+
+    assert dict(view.parts)["insight"].code == "waiting_long"
+
+
+def test_an_empty_board_has_no_priority_insight_and_is_not_asked_for_its_upkeep() -> None:
+    source = FakePriorities(upkeep=PriorityUpkeep(days_since_reviewed=90, quiet_top=2))
+
+    view = _compose(_PRIORITIES, priorities=source)
+
+    assert "insight" not in view.parts
+
+
+def test_a_failing_upkeep_costs_the_insight_and_not_the_board() -> None:
+    failures: list[tuple[PartName, Exception]] = []
+    error = RuntimeError("the secret")
+    source = FakePriorities(_RANKED, upkeep_error=error)
+
+    view = _compose(_PRIORITIES, priorities=source, failures=failures)
+
+    assert dict(view.parts)["priorities"] == _RANKED
+    assert "insight" not in view.parts
+    assert [item.part for item in view.unavailable] == ["insight"]
+    assert failures == [("insight", error)]
+
+
+def _today_rows(view: StartView) -> list[Any]:
+    return dict(view.parts)["today"].items
+
+
+def test_today_rows_carry_the_boards_tier_read_once_with_priorities_read() -> None:
+    top, plain = _item("overdue", "On the board", None), _item("today", "Not on it", None)
+    source = FakePriorities(tiers={top.id: "top"})
+
+    view = _compose(
+        frozenset({"tasks:read", "priorities:read"}),
+        agenda=FakeAgenda([top, plain]),
+        priorities=source,
+    )
+
+    assert [row.priority_tier for row in _today_rows(view)] == ["top", None]
+    assert source.tier_calls == [[top.id, plain.id]]
+
+
+def test_today_rows_have_a_null_tier_and_no_lookup_without_priorities_read() -> None:
+    row = _item("today", "On the board", None)
+    source = FakePriorities(tiers={row.id: "top"})
+
+    view = _compose(frozenset({"tasks:read"}), agenda=FakeAgenda([row]), priorities=source)
+
+    assert [r.priority_tier for r in _today_rows(view)] == [None]
+    assert source.tier_calls == []
+
+
+def test_a_failing_tier_read_keeps_the_rows_and_names_the_part() -> None:
+    row = _item("today", "On the board", None)
+    failures: list[tuple[PartName, Exception]] = []
+    error = RuntimeError("down")
+
+    view = _compose(
+        frozenset({"tasks:read", "priorities:read"}),
+        agenda=FakeAgenda([row]),
+        priorities=FakePriorities(tiers_error=error),
+        failures=failures,
+    )
+
+    assert [r.priority_tier for r in _today_rows(view)] == [None]
+    assert ("priorities", error) in failures

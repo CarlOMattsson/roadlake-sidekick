@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from fastmcp import Client
@@ -17,6 +18,7 @@ from fastmcp import Client
 from sidekick.api.app import Container
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.types import Actor
+from sidekick.tasks.application.models import UpdateTaskCommand
 from tests.support.priority_tier_world import World
 
 pytestmark = pytest.mark.integration
@@ -160,3 +162,41 @@ async def test_the_review_queue_keeps_buckets_first_and_ignores_the_board_withou
     assert [row["id"] for row in with_board["tasks"]][-1] == str(overdue_top.id)
     assert _titles(without["tasks"], tasks) == _by_id(tasks)
     assert {row["priority_tier"] for row in without["tasks"]} == {None}
+
+
+@pytest.mark.asyncio
+async def test_get_start_rows_of_today_carry_the_tier_only_with_the_board_scope() -> None:
+    world = World("tier-start")
+    tasks = _board(world, due_at=LONG_OVERDUE)
+    tier_of = {str(task.id): TIERS_BY_TITLE[title] for title, task in tasks.items()}
+
+    with_board = await _call(world.container, world.reader, "get_start")
+    without = await _call(world.container, world.blind, "get_start")
+
+    rows = with_board["today"]["items"]
+    assert len(rows) == 3  # the part shows at most three rows
+    assert {row["id"]: row["priority_tier"] for row in rows} == {
+        row["id"]: tier_of[row["id"]] for row in rows
+    }
+    assert any(row["priority_tier"] is not None for row in rows)
+    assert {row["priority_tier"] for row in without["today"]["items"]} == {None}
+
+
+@pytest.mark.asyncio
+async def test_get_task_says_whether_the_task_is_an_ambition() -> None:
+    world = World("tier-ambition")
+    plain = world.task("Plain")
+    dream = world.task("Dream")
+    world.container.tasks.update(
+        world.writer,
+        dream.id,
+        version=dream.version,
+        idempotency_key=f"ambition-{uuid4().hex}",
+        command=UpdateTaskCommand(ambition=True),
+    )
+
+    seen_plain = await _call(world.container, world.reader, "get_task", task_id=str(plain.id))
+    seen_dream = await _call(world.container, world.reader, "get_task", task_id=str(dream.id))
+
+    assert seen_plain["task"]["ambition"] is False
+    assert seen_dream["task"]["ambition"] is True

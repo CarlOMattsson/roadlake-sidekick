@@ -49,6 +49,11 @@ export type CreateFieldProps = {
   initialText?: string;
   /** Empty the field when the text is sent, send in order, and put a failed text back (see above). */
   optimistic?: boolean;
+  /**
+   * The caller draws its own close beside the field's block (a heading's ×): the square is always +, off while the
+   * field is empty, so two × never stand together. Escape still closes.
+   */
+  closeElsewhere?: boolean;
 };
 
 export function CreateField({
@@ -62,6 +67,7 @@ export function CreateField({
   note,
   initialText = "",
   optimistic = false,
+  closeElsewhere = false,
 }: CreateFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -172,7 +178,7 @@ export function CreateField({
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
         />
-        {trimmed === "" ? (
+        {trimmed === "" && !closeElsewhere ? (
           <button
             type="button"
             className="sk-createfield__btn"
@@ -186,6 +192,7 @@ export function CreateField({
             type="button"
             className="sk-createfield__btn sk-createfield__btn--add"
             aria-label={addLabel}
+            disabled={trimmed === ""}
             onClick={create}
           >
             <PlusIcon />

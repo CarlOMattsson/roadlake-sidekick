@@ -72,7 +72,7 @@ export type RoomTransport = Pick<
    */
   openLink?: HostBridge["openLink"];
   /**
-   * Exposes a tool of the room to the host (bridge `registerTool`, the App Tools probe behind SIDEKICK_MCP_APP_TOOLS).
+   * Exposes a tool of the room to the host (bridge `registerTool`, App Tools, SIDEKICK_MCP_APP_TOOLS).
    * Absent where the host has no such bridge (the mobile app); a room then registers nothing.
    */
   registerTool?: HostBridge["registerTool"];

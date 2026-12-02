@@ -50,6 +50,7 @@ export const fullStart: StartHome = {
         agenda_group: "overdue",
         due_at: "2026-11-15T22:59:00Z",
         project_title: null,
+        priority_tier: null,
       },
       {
         id: homeIds.overdueRecent,
@@ -59,6 +60,7 @@ export const fullStart: StartHome = {
         agenda_group: "overdue",
         due_at: "2026-11-21T09:00:00Z",
         project_title: "Köksrenovering",
+        priority_tier: null,
       },
       {
         id: homeIds.dueToday,
@@ -68,6 +70,7 @@ export const fullStart: StartHome = {
         agenda_group: "today",
         due_at: "2026-11-23T15:00:00Z",
         project_title: null,
+        priority_tier: null,
       },
     ],
   },

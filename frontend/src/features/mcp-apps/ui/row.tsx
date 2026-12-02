@@ -20,7 +20,8 @@ import "./row.css";
  */
 export type RowProps = {
   leading?: ReactNode;
-  primary: string;
+  /** The title; a ReactNode so a row can lead it with the top-priority mark (MarkedTitle). */
+  primary: ReactNode;
   secondary?: ReactNode;
   trailing?: ReactNode;
   navigates?: boolean;

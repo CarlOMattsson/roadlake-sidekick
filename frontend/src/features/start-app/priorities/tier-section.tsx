@@ -1,20 +1,18 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
-import { CreateField } from "../../mcp-apps/ui/create-field";
 import { CloseIcon, MoreIcon, PlusIcon } from "../../mcp-apps/ui/icons";
 import { onEscapeKey } from "../../mcp-apps/ui/key-scope";
 import { Menu, MenuItem, useMenuPopover } from "../../mcp-apps/ui/menu";
 import type { PrioritiesLabels } from "./labels";
+import type { LinkSearch } from "./link-search";
 import {
-  NOTE_MAX,
-  TITLE_MAX,
-  cleanTitle,
   entriesOf,
   hasDetail,
   interpretationOf,
   isFull,
+  linksOf,
   otherTiers,
-  rewordChange,
+  tierTakes,
   type PrioritiesBoard,
   type PriorityChange,
   type PriorityEntry,
@@ -22,6 +20,7 @@ import {
 } from "./model";
 import type { BoardProblem } from "./use-board";
 import { EntryDetail, detailChip } from "./entry-detail";
+import { AddComposer, EntryEditor, type FormEnv } from "./entry-forms";
 
 /** What a tier needs of the card: the board, the writes and where the owner is editing. */
 export type TierEnv = {
@@ -35,6 +34,10 @@ export type TierEnv = {
   ) => Promise<boolean>;
   busy?: string;
   problem?: BoardProblem;
+  /** Finds records to link while adding or editing; absent where the host has no search. */
+  searchLinks?: LinkSearch;
+  /** "Ny prioritering" is open over the tiers: they draw no add row of their own, so one field is open at a time. */
+  addingElsewhere?: boolean;
   /** The full view: notes under the titles and the full tier's sentence. The inline card keeps one line per entry. */
   roomy: boolean;
   /** The one field open on the card: an add field (`add:<tier>`) or an entry being edited (its id). */
@@ -108,20 +111,13 @@ export function TierSection({
             env={env}
           />
         ))}
-        {!full && env.send ? (
+        {!full && env.send && !env.addingElsewhere ? (
           <li className="prio-row prio-row--add">
             {adding ? (
-              <CreateField
-                label={t.addTo(tierName)}
-                placeholder={t.addPlaceholder}
-                closeLabel={t.close}
-                addLabel={t.add}
-                errorLabel={t.writeFailed}
-                onCreate={(text) => {
-                  const title = cleanTitle(text);
-                  if (!title || !env.send) return false;
-                  return env.send([{ op: "add", tier, title }], addKey, tier);
-                }}
+              <AddComposer
+                tier={tier}
+                env={formEnv(env)}
+                at={addKey}
                 onClose={() => {
                   env.onEditing(undefined);
                   requestAnimationFrame(() => addButton.current?.focus());
@@ -166,8 +162,18 @@ export function TierSection({
   );
 }
 
-/** The line under a tier for a write that did not land there. */
-function problemText(
+/** The forms' part of a tier's env; the forms are drawn only where the card can write. */
+function formEnv(env: TierEnv): FormEnv {
+  return {
+    t: env.t,
+    send: env.send ?? (() => Promise.resolve(false)),
+    busy: env.busy,
+    searchLinks: env.searchLinks,
+  };
+}
+
+/** The line for a write that did not land: under its tier, or under the new entry. */
+export function problemText(
   problem: BoardProblem,
   tierName: string,
   t: PrioritiesLabels,
@@ -238,17 +244,13 @@ function EntryRow({
       <li className="prio-row prio-row--edit" data-entry-id={entry.id}>
         <EntryEditor
           entry={entry}
-          t={t}
-          busy={held}
+          tier={tier}
+          env={formEnv(env)}
           onCancel={() => {
             env.onEditing(undefined);
             requestAnimationFrame(() => titleButton.current?.focus());
           }}
-          onSave={(change) =>
-            send([change], entry.id).then((done) => {
-              if (done) env.onEditing(undefined);
-            })
-          }
+          onSaved={() => env.onEditing(undefined)}
         />
       </li>
     );
@@ -379,18 +381,26 @@ function EntryRow({
               }}
             />
           ) : null}
-          {otherTiers(tier).map((other) => (
-            <MenuItem
-              key={other}
-              label={t.moveTo(t.tiers[other])}
-              disabled={isFull(board, other)}
-              meta={isFull(board, other) ? t.full : undefined}
-              onChoose={() => {
-                closeMenu();
-                move(other);
-              }}
-            />
-          ))}
+          {otherTiers(tier).map((other) => {
+            // Inte nu takes no person: the move is held back here, before the server would refuse it.
+            const barred = isFull(board, other)
+              ? t.full
+              : tierTakes(other, linksOf(entry))
+                ? undefined
+                : t.hasContact;
+            return (
+              <MenuItem
+                key={other}
+                label={t.moveTo(t.tiers[other])}
+                disabled={barred !== undefined}
+                meta={barred}
+                onChoose={() => {
+                  closeMenu();
+                  move(other);
+                }}
+              />
+            );
+          })}
           <MenuItem
             danger
             label={t.remove}
@@ -410,97 +420,5 @@ function EntryRow({
         />
       ) : null}
     </li>
-  );
-}
-
-/**
- * Editing an entry in its place: the title (one line, 80 characters) and the optional "Vad det betyder" (280), then
- * Spara and Avbryt. Enter in the title saves, Escape cancels. Spara waits for something to change.
- */
-function EntryEditor({
-  entry,
-  t,
-  busy,
-  onCancel,
-  onSave,
-}: {
-  entry: PriorityEntry;
-  t: PrioritiesLabels;
-  busy: boolean;
-  onCancel: () => void;
-  onSave: (change: PriorityChange) => Promise<void>;
-}) {
-  const id = useId();
-  const field = useRef<HTMLInputElement>(null);
-  const [title, setTitle] = useState(entry.title);
-  const [note, setNote] = useState(entry.note ?? "");
-  const change = rewordChange(entry, title, note);
-  useEffect(() => {
-    field.current?.focus();
-    field.current?.select();
-  }, []);
-  const save = () => {
-    if (change && !busy) void onSave(change);
-  };
-  const escape = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      onCancel();
-    }
-  };
-  return (
-    <div className="prio-edit">
-      <label className="start-visually-hidden" htmlFor={`${id}-title`}>
-        {t.titleField}
-      </label>
-      <input
-        id={`${id}-title`}
-        ref={field}
-        type="text"
-        className="prio-input"
-        value={title}
-        maxLength={TITLE_MAX}
-        enterKeyHint="done"
-        onChange={(event) => setTitle(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            save();
-          } else escape(event);
-        }}
-      />
-      <label className="prio-edit__label" htmlFor={`${id}-note`}>
-        {t.noteField}
-      </label>
-      <textarea
-        id={`${id}-note`}
-        className="prio-input prio-input--note"
-        rows={2}
-        maxLength={NOTE_MAX}
-        value={note}
-        placeholder={t.noteHint}
-        onChange={(event) => setNote(event.currentTarget.value)}
-        onKeyDown={escape}
-      />
-      <div className="prio-edit__actions">
-        <button
-          type="button"
-          className="sk-btn sk-btn--secondary sk-btn--compact"
-          disabled={busy || change === undefined}
-          onClick={save}
-        >
-          {busy ? t.saving : t.save}
-        </button>
-        <button
-          type="button"
-          className="sk-btn sk-btn--quiet sk-btn--compact"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          {t.cancel}
-        </button>
-      </div>
-    </div>
   );
 }

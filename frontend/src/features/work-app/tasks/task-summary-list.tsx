@@ -1,5 +1,6 @@
 import { useContext, useRef, useState } from "react";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
+import { MarkedTitle } from "../../mcp-apps/ui/marked-title";
 import { TagChips } from "../../mcp-apps/ui/tags";
 import { KnownTags } from "../shared/work-tags";
 import { fillLabel } from "../agenda/agenda-undo";
@@ -138,7 +139,12 @@ export function TaskSummaryList({
                       onOpen({ kind: "task", id: task.id }, task.title)
                     }
                   >
-                    {task.title}
+                    <MarkedTitle
+                      tier={task.priority_tier}
+                      locale={t.dateLocale}
+                    >
+                      {task.title}
+                    </MarkedTitle>
                   </button>
                   {entry?.undo ? (
                     <p role="status" className="work-card-meta">

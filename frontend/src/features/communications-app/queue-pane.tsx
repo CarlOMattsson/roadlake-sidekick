@@ -135,7 +135,7 @@ function Rows({
 }
 
 /** The rows of the tab: the queue's, with the ones just resolved still in their place. */
-function shownRows(
+export function shownRows(
   items: readonly ItemRow[],
   held: ReadonlyMap<string, ItemRow>,
   state: ItemState,

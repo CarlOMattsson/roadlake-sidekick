@@ -77,6 +77,7 @@ export type ToolResults = {
     count: number;
     tasks: Array<{
       ai_possible: boolean;
+      ambition: boolean;
       archived_at: string | null;
       attention_requested: boolean;
       blocked_last_reminded_at: string | null;
@@ -236,6 +237,7 @@ export type ToolResults = {
       id: string;
       last_checked_at: string | null;
       note: string | null;
+      priority_tier: "top" | "important" | "not_now" | null;
       project_id: string | null;
       project_title: string | null;
       resolution:
@@ -262,6 +264,7 @@ export type ToolResults = {
     items: Array<ItemRowRecord>;
     next_cursor: string | null;
     poll_cursor: string;
+    priorities: string | null;
     reviews: Array<{
       account_label: string | null;
       id: string;
@@ -370,6 +373,7 @@ export type ToolResults = {
     journal_date: string;
     next_cursor: string | null;
     owner_timezone: string;
+    priorities_then: string | null;
     summary: JournalSummaryRecord;
     today: string;
   };
@@ -513,6 +517,7 @@ export type ToolResults = {
       [key: string]: number;
     };
     next_cursor: string | null;
+    priorities: string | null;
     remaining_total: number;
     scope: "suggested" | "all";
     tasks: Array<{
@@ -551,6 +556,8 @@ export type ToolResults = {
         | "overdue_backlog"
         | "waiting_long"
         | "tomorrow_heavy"
+        | "priorities_stale"
+        | "top_priority_quiet"
         | "automation_summary";
       text: string;
       written_by: "system" | "ai";
@@ -592,6 +599,7 @@ export type ToolResults = {
         due_at: string | null;
         id: string;
         kind: string;
+        priority_tier: "top" | "important" | "not_now" | null;
         project_title: string | null;
         title: string;
         version: number;
@@ -709,6 +717,7 @@ export type ToolResults = {
   get_task: {
     task: {
       ai_possible: boolean;
+      ambition: boolean;
       archived_at: string | null;
       attention_requested: boolean;
       blocked_last_reminded_at: string | null;
@@ -756,6 +765,7 @@ export type ToolResults = {
       has_summary: boolean;
       truncated: boolean;
     } | null;
+    priorities?: string | null;
     shopping?: {
       lists: Array<{
         id: string;
@@ -1411,6 +1421,7 @@ export type ToolResults = {
     }>;
     conversation: ReadyConversationRecord;
     instruction_notice: string | null;
+    priorities: string | null;
     truncated: boolean;
     unavailable: Array<
       | "tasks_done_today"
@@ -3437,6 +3448,7 @@ export type ItemRowRecord = {
   has_note: boolean;
   id: string;
   last_checked_at: string | null;
+  priority_tier: "top" | "important" | "not_now" | null;
   project_id: string | null;
   project_title: string | null;
   resolution: "answered" | "no_reply_needed" | "handed_over" | "other" | null;
@@ -3911,6 +3923,7 @@ export type TaskOutput = {
 
 export type TaskRecord = {
   ai_possible: boolean;
+  ambition: boolean;
   archived_at: string | null;
   attention_requested: boolean;
   blocked_last_reminded_at: string | null;

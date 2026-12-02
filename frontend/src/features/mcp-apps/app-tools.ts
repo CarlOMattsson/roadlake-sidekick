@@ -1,16 +1,17 @@
 /**
- * App Tools probe (plan-kommunikation-komplett §5, K7): tools the app itself exposes to the host, answered over
+ * App Tools (plan-kommunikation-komplett §5): tools the app itself exposes to the host, answered over
  * `tools/list` and `tools/call` from the host to the view. MCP Apps 2026-01-26 declares `appCapabilities.tools` but
  * defines no behaviour for it; the SDK (`@modelcontextprotocol/ext-apps`) implements it as `App.registerTool`. This
- * file is the Sidekick bridge's own small version. It is a Sidekick setting, SIDEKICK_MCP_APP_TOOLS (off by default),
- * which the backend writes into the app document as `<meta name="sidekick-app-tools" content="on">`. Without the meta
- * the bridge declares no tools and answers no tool request.
+ * file is the Sidekick bridge's own small version. It is a Sidekick setting, SIDEKICK_MCP_APP_TOOLS (on by default;
+ * `false` turns it off), which the backend writes into the app document as `<meta name="sidekick-app-tools"
+ * content="on">`. Without the meta the bridge declares no tools and answers no tool request. Claude's App Tools are a
+ * public preview that not every organisation has; where the host never lists them the view works as before.
  *
  * A tool here may only read or change what the view shows. It never approves, sends or writes, and everything it can
  * say, the owner can also say in chat and do with the ordinary tools.
  */
 
-/** A tool's JSON Schema input as the host lists it (the probe's tools take no or simple arguments). */
+/** A tool's JSON Schema input as the host lists it. The root must be an object schema, or the host drops the view's tools. */
 export type AppToolSchema = {
   type: "object";
   properties?: Record<string, unknown>;
@@ -30,8 +31,13 @@ export type AppTool = {
   title?: string;
   description: string;
   inputSchema: AppToolSchema;
-  /** `readOnlyHint` tells the host the call changes nothing. */
-  annotations?: { readOnlyHint?: boolean };
+  /** MCP tool annotations: `readOnlyHint` tells the host the call changes nothing, not even what the view shows. */
+  annotations?: {
+    readOnlyHint?: boolean;
+    destructiveHint?: boolean;
+    idempotentHint?: boolean;
+    openWorldHint?: boolean;
+  };
   run: (
     args: Record<string, unknown>,
   ) => AppToolResult | Promise<AppToolResult>;
@@ -43,6 +49,26 @@ export type AppToolListing = Omit<AppTool, "run">;
 /** JSON-RPC codes the bridge answers with. */
 export const METHOD_NOT_FOUND = -32601;
 export const INVALID_PARAMS = -32602;
+
+/** The name rule of the host: 1 to 128 characters of letters, digits, dot, underscore and hyphen. */
+export const APP_TOOL_NAME = /^[A-Za-z0-9._-]{1,128}$/;
+
+/** The host shows the name and the first line of the description, cut at this many characters. */
+export const APP_TOOL_FIRST_LINE_MAX = 200;
+
+/**
+ * What is wrong with a tool's definition for the host, as short phrases (empty: fine). A definition the host cannot
+ * accept makes it drop every tool of the view, so the registry refuses it instead of listing it.
+ */
+export function appToolProblems(tool: AppToolListing): string[] {
+  const problems: string[] = [];
+  if (!APP_TOOL_NAME.test(tool.name)) problems.push("name");
+  if (tool.inputSchema?.type !== "object") problems.push("schema root");
+  const first = tool.description.split("\n", 1)[0] ?? "";
+  if (first.trim() === "" || first.length > APP_TOOL_FIRST_LINE_MAX)
+    problems.push("description first line");
+  return problems;
+}
 
 /** A text longer than this is cut: a tool answers a short line, never a document. */
 export const APP_TOOL_TEXT_MAX_CHARS = 1_000;
@@ -95,6 +121,8 @@ export function createAppToolRegistry(): AppToolRegistry {
   };
   return {
     register(tool) {
+      // The host drops all tools of a view when one definition is invalid: this one is never listed.
+      if (appToolProblems(tool).length > 0) return () => {};
       tools.set(tool.name, tool);
       changed();
       return () => {

@@ -1,11 +1,13 @@
 import { useContext, useId, useRef, useState } from "react";
+import type { RoomTarget } from "../../mcp-apps/room-types";
+import type { ToolSupport } from "../../mcp-apps/tool-support";
 import { RoomSurfaceContext } from "../../mcp-apps/ui/room-context";
+import { usePriorityShortcut } from "../shared/use-priority-shortcut";
 import { initialsOf } from "../../mcp-apps/ui/initials";
 import { ContactAliasSummary } from "./contact-aliases";
 import { DetailMenu } from "../../mcp-apps/ui/detail-menu";
-import { menuButtonKeys } from "../../mcp-apps/ui/menu";
 import type { WorkLabels } from "../shared/labels";
-import { MoreIcon } from "../tasks/task-detail-controls";
+import { DetailMoreButton } from "../view/parts/detail-more";
 import { ContactProfileLine } from "./contact-journal-entries";
 import { DetailBar } from "../view/parts/detail-bar";
 import { DetailTitle } from "../view/parts/detail-title";
@@ -24,6 +26,8 @@ export function ContactHeader({
   labels: t,
   back,
   onEdit,
+  transport,
+  onNavigate,
 }: {
   frame: DetailFrame;
   record: ContactRecord;
@@ -31,6 +35,10 @@ export function ContactHeader({
   back?: BackTarget;
   /** Opens the editor. */
   onEdit: () => void;
+  /** What the host answers: the shortcut into the priorities card needs set_priorities. */
+  transport: ToolSupport;
+  /** Goes to another room (the shortcut); absent: it is not offered. */
+  onNavigate?: (target: RoomTarget) => void;
 }) {
   const { phase, write, editing, heading } = frame;
   const { contact, unlinks } = record;
@@ -39,6 +47,7 @@ export function ContactHeader({
   const menuId = useId();
   const moreButton = useRef<HTMLButtonElement>(null);
   const ready = phase === "ready" ? contact : undefined;
+  const priority = usePriorityShortcut(transport, t.dateLocale, onNavigate);
   const busy = write.kind === "busy";
   function edit() {
     setMenuOpen(false);
@@ -81,19 +90,14 @@ export function ContactHeader({
         kicker={phase !== "gone" ? t.contact : undefined}
         actions={
           ready ? (
-            <button
-              ref={moreButton}
-              type="button"
-              className="sk-iconbtn work-detail-action"
-              aria-label={t.moreActions}
-              aria-expanded={menuOpen}
-              aria-controls={menuOpen ? menuId : undefined}
+            <DetailMoreButton
+              buttonRef={moreButton}
+              label={t.moreActions}
+              open={menuOpen}
+              menuId={menuId}
               disabled={busy || editing}
-              onClick={() => setMenuOpen(!menuOpen)}
-              onKeyDown={menuButtonKeys(menuOpen, setMenuOpen)}
-            >
-              <MoreIcon />
-            </button>
+              setOpen={setMenuOpen}
+            />
           ) : undefined
         }
       />
@@ -119,6 +123,18 @@ export function ContactHeader({
           anchor={moreButton}
           busy={busy || editing || unlinks.busy}
           edit={ready.archived ? undefined : { label: t.edit, onChoose: edit }}
+          extra={
+            ready.archived
+              ? undefined
+              : priority.choice(
+                  {
+                    kind: "contact",
+                    id: ready.id,
+                    label: ready.display_name,
+                  },
+                  () => setMenuOpen(false),
+                )
+          }
           archive={{
             label: ready.archived ? t.restoreContact : t.archiveContact,
             onChoose: archive,

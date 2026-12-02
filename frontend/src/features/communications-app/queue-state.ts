@@ -215,9 +215,22 @@ function byDay(a: string | null, b: string | null): number {
   return a < b ? -1 : 1;
 }
 
+/** The priority board's tier as a rank: top, important, no tier, not now. */
+function byTier(a: ItemRow, b: ItemRow): number {
+  const rank = (row: ItemRow): number =>
+    row.priority_tier === "top"
+      ? 0
+      : row.priority_tier === "important"
+        ? 1
+        : row.priority_tier === "not_now"
+          ? 3
+          : 2;
+  return rank(a) - rank(b);
+}
+
 /**
  * The order within a group (design 1.3). Mine: a follow-up whose day has come first (the oldest first), then a draft to
- * review, then the newest change. Others: the nearest follow-up first, none last. For information: the newest change.
+ * review, then the tier (top, important, none, not now), then the newest change. Others: the nearest follow-up first, none last. For information: the newest change.
  */
 function turnOrder(turn: Turn, today: string) {
   return (a: ItemRow, b: ItemRow): number => {
@@ -232,6 +245,8 @@ function turnOrder(turn: Turn, today: string) {
       const readyA = a.draft?.state === "ready_for_review";
       const readyB = b.draft?.state === "ready_for_review";
       if (readyA !== readyB) return readyA ? -1 : 1;
+      const tier = byTier(a, b);
+      if (tier !== 0) return tier;
     }
     if (turn === "others") {
       const day = byDay(a.follow_up_on, b.follow_up_on);

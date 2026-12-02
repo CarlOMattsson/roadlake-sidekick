@@ -193,6 +193,17 @@ export function useQueueActions({
     setRingFailed(false);
     setChoosing(true);
   }, []);
+  /** Replaces the choice with these ids (an App Tool's change of the view); an empty list ends choosing. */
+  const select = useCallback(
+    (ids: readonly string[]) => {
+      live.touch();
+      setRingFailed(false);
+      setBulk({ busy: false, failed: false });
+      setChosen(new Set(ids));
+      setChoosing(ids.length > 0);
+    },
+    [live],
+  );
   const endChoosing = useCallback(() => {
     setChoosing(false);
     setChosen(new Set());
@@ -268,6 +279,7 @@ export function useQueueActions({
     choosing,
     chosen,
     choose,
+    select,
     startChoosing,
     endChoosing,
     batch,

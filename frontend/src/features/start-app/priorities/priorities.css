@@ -389,3 +389,114 @@
   font: var(--sk-type-meta);
   color: var(--sk-muted);
 }
+
+/* Adding: the create field, then the links under it. */
+.sidekick-start .prio-compose {
+  display: grid;
+  gap: var(--sk-s1);
+  min-width: 0;
+}
+
+/* The links while adding or editing: a chip per link (kind muted, the name, × at its end), "+ Koppla" after them. A
+   chip is drawn 32 high; its × reaches the 44 target across the 12 between wrapped lines. An assumed link is dashed,
+   as on the row's chip. */
+.sidekick-start .prio-linkline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s3) var(--sk-s2);
+  min-width: 0;
+  min-height: var(--sk-tap);
+}
+.sidekick-start .prio-chips {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sidekick-start .prio-chip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding-inline-start: var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius-pill);
+  font: var(--sk-type-meta);
+  color: var(--sk-fg);
+}
+.sidekick-start .prio-chip[data-assumed="true"] {
+  border-style: dashed;
+}
+.sidekick-start .prio-chip__text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sidekick-start .prio-chip__kind {
+  color: var(--sk-muted);
+}
+.sidekick-start .prio-chip__remove.sk-iconbtn {
+  flex: none;
+  width: 32px;
+  height: 30px;
+}
+.sidekick-start .prio-chip__remove.sk-iconbtn::after {
+  inset: -7px -6px;
+}
+.sidekick-start .prio-chip__remove svg {
+  width: 16px;
+  height: 16px;
+}
+/* "+ Koppla": the add rows' quiet form (+ on the content edge, muted row type), sized to its words so it can follow
+   the chips on their line. */
+.sidekick-start .prio-linkline__add.sk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s2);
+  min-height: var(--sk-tap);
+  padding: 0 var(--sk-s2) 0 0;
+  border: 0;
+  background: none;
+  color: var(--sk-muted);
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-normal);
+}
+.sidekick-start .prio-linkline__add svg {
+  flex: none;
+  width: var(--sk-icon);
+  height: var(--sk-icon);
+}
+.sidekick-start .prio-linkline__full {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+/* Under Inte nu the sheet says before any search that people are not found here. */
+.sidekick-start .prio-sheet__note {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+
+/* "Ny prioritering", opened from a record elsewhere: over the tiers, its heading with × on the content edge, the tier
+   choice, then the field and the links. */
+.sidekick-start .prio-new {
+  display: grid;
+  gap: var(--sk-s2);
+  min-width: 0;
+  padding-block-end: var(--sk-s2);
+  border-block-end: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-start .prio-new__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+}
+.sidekick-start .prio-new__close {
+  flex: none;
+  margin-inline-end: calc(var(--sk-s2) * -1 - 2px);
+}

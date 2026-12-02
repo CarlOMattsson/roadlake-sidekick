@@ -59,6 +59,7 @@ from sidekick.communications.sources import (
     SourcePointer,
     check_reference_fits,
 )
+from sidekick.priorities.domain import Tier
 from sidekick.references.domain import ExternalReferenceDetails
 from sidekick.shared.change_source import current_change_source
 from sidekick.shared.errors import ConflictError, InvalidInputError, ValidationError
@@ -80,6 +81,7 @@ WRITE_SCOPE: Final = "communications:write"
 CONTACTS_READ: Final = "contacts:read"
 PROJECTS_READ: Final = "projects:read"
 TASKS_READ: Final = "tasks:read"
+PRIORITIES_READ: Final = "priorities:read"
 MAX_PAGE: Final = 25
 POLL_LIMIT: Final = 50
 """Rows of each kind one poll answers; more than this and the room reads the queue again."""
@@ -136,6 +138,9 @@ class CommunicationStoreProtocol(SourceStoreProtocol, Protocol):
         after: tuple[datetime, UUID] | None,
         limit: int,
     ) -> list[Item]: ...
+    def priority_tiers(
+        self, session: TxSession, owner_id: UUID, item_ids: Iterable[UUID]
+    ) -> dict[UUID, Tier]: ...
     def context_counts(
         self, session: TxSession, owner_id: UUID, item_ids: Collection[UUID], now: datetime
     ) -> dict[UUID, int]: ...
@@ -185,6 +190,9 @@ class ItemView:
     links: LinkTitles = NO_LINK_TITLES
     context_count: int = 0
     """Unexpired source context rows the matter holds; the text is only in `ItemDetail`."""
+    priority_tier: Tier | None = None
+    """The tier the priority board gives the matter through its links; None without
+    `priorities:read` or when the board does not reach it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,6 +210,7 @@ class ItemDetail:
     pointer: SourcePointer | None = None
     context: tuple[ContextEntry, ...] = ()
     context_policy: ContextPolicy = ContextPolicy.NONE
+    priority_tier: Tier | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -356,6 +365,17 @@ class CommunicationService:
         names = self.store.link_names(session, actor.user_id, contacts, projects, tasks)
         return [link_titles_of(item, names) for item in items]
 
+    def _tiers(self, session: TxSession, actor: Actor, items: Sequence[Item]) -> dict[UUID, Tier]:
+        """The board's tier of each matter, one query for the page; none without the board scope.
+
+        The tier comes from the matter's links alone. Nothing the matter says, and no text read in
+        its source, is looked at, and the tier is never written back into either.
+        """
+
+        if PRIORITIES_READ not in actor.scopes or not items:
+            return {}
+        return self.store.priority_tiers(session, actor.user_id, [item.id for item in items])
+
     def _views(
         self, session: TxSession, actor: Actor, items: Sequence[Item], now: datetime
     ) -> list[ItemView]:
@@ -369,6 +389,7 @@ class CommunicationService:
         context = self.store.context_counts(
             session, actor.user_id, [item.id for item in items], now
         )
+        tiers = self._tiers(session, actor, items)
         return [
             ItemView(
                 item,
@@ -376,6 +397,7 @@ class CommunicationService:
                 drafts.get(item.id),
                 links,
                 context.get(item.id, 0),
+                tiers.get(item.id),
             )
             for item, links in zip(items, titles, strict=True)
         ]
@@ -473,6 +495,7 @@ class CommunicationService:
                 pointer=pointers.get(reference_id) if reference_id else None,
                 context=tuple(self.store.live_context(session, actor.user_id, item_id, now)),
                 context_policy=self.sources.policy_of(item.source_kind),
+                priority_tier=self._tiers(session, actor, [item]).get(item.id),
             )
 
         return self.store.transaction(read)

@@ -225,6 +225,7 @@ export function WorkView({
           labels={t}
           moves={moves}
           onOpen={open}
+          onNavigate={onRoute}
           contactsOpen={contactsOpen}
           projectOpenable={supportsTool?.("get_project") !== false}
           refreshKey={refreshKey}
@@ -259,6 +260,7 @@ export function WorkView({
             labels={t}
             moves={moves}
             onOpen={open}
+            onNavigate={onRoute}
             contactsOpen={contactsOpen}
             refreshKey={refreshKey}
             startEditing={editContactId === top.id}
@@ -336,6 +338,7 @@ export function WorkView({
           labels={t}
           moves={moves}
           onOpen={open}
+          onNavigate={onRoute}
           refreshKey={refreshKey}
           back={backTarget}
         />
@@ -349,6 +352,7 @@ export function WorkView({
           labels={t}
           moves={moves}
           onOpen={open}
+          onNavigate={onRoute}
           refreshKey={refreshKey}
           back={backTarget}
         />

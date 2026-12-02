@@ -24,6 +24,8 @@ InsightCode = Literal[
     "overdue_backlog",
     "waiting_long",
     "tomorrow_heavy",
+    "priorities_stale",
+    "top_priority_quiet",
     "automation_summary",
 ]
 WrittenBy = Literal["system", "ai"]
@@ -35,6 +37,10 @@ WAITING_LONG_DAYS: Final = 7
 TOMORROW_HEAVY_FACTOR: Final = 3
 TOMORROW_HEAVY_MINIMUM: Final = 3
 """Tomorrow needs at least this many tasks, so one task against none is not heavy."""
+PRIORITIES_STALE_DAYS: Final = 42
+"""A priority board nobody changed or confirmed for this many days is called stale."""
+TOP_PRIORITY_QUIET_DAYS: Final = 14
+"""A top priority whose linked tasks saw nothing completed for this many days is called quiet."""
 NAME_LIMIT: Final = 60
 SUMMARY_LIMIT: Final = 160
 
@@ -93,6 +99,28 @@ CATALOGUE: Final[tuple[Template, ...]] = (
         fields=frozenset({"count"}),
     ),
     Template(
+        code="priorities_stale",
+        priority=50,
+        written_by="system",
+        text={
+            "sv": "Dina prioriteringar har inte setts över på {days} dagar.",
+            "en": "Your priorities have not been looked over in {days} days.",
+        },
+        fields=frozenset({"days"}),
+    ),
+    Template(
+        code="top_priority_quiet",
+        priority=60,
+        written_by="system",
+        text={
+            "sv": (
+                "Inget har avslutats på {count} av dina viktigaste prioriteringar på {days} dagar."
+            ),
+            "en": "Nothing has been completed on {count} of your top priorities in {days} days.",
+        },
+        fields=frozenset({"count", "days"}),
+    ),
+    Template(
         code="automation_summary",
         priority=90,
         written_by="ai",
@@ -116,6 +144,10 @@ class InsightFacts:
     longest_waiting_days: int = 0
     today_tasks: int = 0
     tomorrow_tasks: int = 0
+    priorities_idle_days: int = 0
+    """Days since the priority board was last changed or confirmed; 0 for an empty board."""
+    quiet_top_priorities: int = 0
+    """Top priorities with a confirmed link whose tasks saw nothing completed lately."""
     automation_summary: str | None = None
     """What the latest automation run wrote about itself: model-written, untrusted."""
 
@@ -156,6 +188,13 @@ def _fields(facts: InsightFacts) -> dict[InsightCode, dict[str, str]]:
         and facts.tomorrow_tasks >= TOMORROW_HEAVY_FACTOR * facts.today_tasks
     ):
         found["tomorrow_heavy"] = {"count": str(facts.tomorrow_tasks)}
+    if facts.priorities_idle_days >= PRIORITIES_STALE_DAYS:
+        found["priorities_stale"] = {"days": str(facts.priorities_idle_days)}
+    if facts.quiet_top_priorities >= 1:
+        found["top_priority_quiet"] = {
+            "count": str(facts.quiet_top_priorities),
+            "days": str(TOP_PRIORITY_QUIET_DAYS),
+        }
     summary = _name(facts.automation_summary, SUMMARY_LIMIT)
     if summary is not None:
         found["automation_summary"] = {"summary": summary}

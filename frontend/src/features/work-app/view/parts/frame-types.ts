@@ -1,3 +1,4 @@
+import type { RoomTarget } from "../../../mcp-apps/room-types";
 import type { WorkLabels } from "../../shared/labels";
 import {
   writeFailure,
@@ -12,6 +13,11 @@ export type FrameProps = {
   moves: number;
   /** `label` is the record's short name (a title), for the host's model-context line when the frame routes. */
   onOpen: (frame: WorkFrame, label?: string) => void;
+  /**
+   * Goes to a view of another room (a shortcut in the ⋯ menu). Given only where the shell routes (the full view);
+   * absent: the frame offers no such shortcut.
+   */
+  onNavigate?: (target: RoomTarget) => void;
   /** True when a Contact list frame is already in the stack, so "All contacts" is not offered. */
   contactsOpen?: boolean;
   /** A new value reads the record again in place (nothing the user typed or opened is reset). */

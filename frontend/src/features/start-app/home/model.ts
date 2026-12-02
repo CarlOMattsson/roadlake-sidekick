@@ -4,6 +4,7 @@
  */
 import type { RoomTarget } from "../../mcp-apps/room-types";
 import { ownerClockTime, relativeDue, workDate } from "../../mcp-apps/ui/due";
+import type { RowPriorityTier } from "../../mcp-apps/ui/priority-mark";
 import type { ToolResults } from "@/lib/mcp/tool-results.generated";
 import type { HomeLabels } from "./labels";
 
@@ -14,9 +15,21 @@ type Generated = ToolResults["get_start"];
  * (issue #62) is always sent with priorities:read, its tiers empty when the board is, and drawn as Start's "Viktigast
  * nu" line; absent without the scope, and Start then says nothing of priorities.
  */
-export type StartHome = { day: string } & Partial<Omit<Generated, "day">>;
-export type StartToday = NonNullable<Generated["today"]>;
-export type StartTodayRow = StartToday["items"][number];
+export type StartHome = { day: string } & Partial<
+  Omit<Generated, "day" | "today">
+> & { today?: StartToday };
+type GeneratedToday = NonNullable<Generated["today"]>;
+/** The part of today with its rows typed as StartTodayRow. */
+export type StartToday = Omit<GeneratedToday, "items"> & {
+  items: StartTodayRow[];
+};
+/**
+ * One row of today. `priority_tier` is optional on purpose: the server adds it to get_start's `today.items` when it
+ * has one (issue #62), and an older contract or server leaves it out; Start draws the top-priority mark only when it is there.
+ */
+export type StartTodayRow = GeneratedToday["items"][number] & {
+  priority_tier?: RowPriorityTier;
+};
 export type StartWaiting = NonNullable<Generated["waiting"]>;
 export type StartWaitingRow = StartWaiting["items"][number];
 export type StartReadyRow = NonNullable<Generated["ready"]>["items"][number];

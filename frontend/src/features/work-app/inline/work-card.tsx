@@ -329,6 +329,7 @@ function ReadyCard({
                     item={item}
                     disabled={superseded}
                     onOpen={onOpenItem}
+                    locale={labels.dateLocale}
                   />
                 ) : (
                   <span className="work-compact-row-title">{item.title}</span>

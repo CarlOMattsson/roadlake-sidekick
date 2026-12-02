@@ -95,6 +95,7 @@ SUPERSEDED_TOOL_DESCRIPTIONS: dict[str, str] = {
 ADDITIVE_OUTPUT_FIELDS: dict[str, tuple[str, ...]] = {
     # The diary day's "Gjort" section and its "Kommunikation" section (`communications`).
     # `day_attachments`: the photos that hang on the day itself (2026-11-22).
+    # `priorities_then`: the titles that ranked top or important on a past day (2026-12-02).
     "get_journal_day": (
         "entry_fingerprint",
         "done",
@@ -102,6 +103,7 @@ ADDITIVE_OUTPUT_FIELDS: dict[str, tuple[str, ...]] = {
         "owner_timezone",
         "today",
         "day_attachments",
+        "priorities_then",
     ),
     # The owner's zone and calendar date, so the phone can say "today" the way the server does.
     "list_journal_entries": ("owner_timezone", "today"),

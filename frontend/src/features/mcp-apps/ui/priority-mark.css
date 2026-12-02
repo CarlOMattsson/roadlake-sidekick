@@ -1,0 +1,33 @@
+/* The top-priority mark (priority-mark.tsx): a 6 px dot in the text colour before a Task's title, on the title's
+   line; the word is for a screen reader only. */
+.sk-prio-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  vertical-align: middle;
+  margin-inline-end: var(--sk-s1);
+}
+.sk-prio-mark__dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--sk-fg);
+}
+.sk-prio-mark__text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+@media (forced-colors: active) {
+  .sk-prio-mark__dot {
+    background: CanvasText;
+  }
+}

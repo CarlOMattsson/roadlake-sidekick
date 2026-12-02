@@ -29,6 +29,7 @@ from sidekick.mcp.journal_text import (
     links_row,
     summary_phrase,
     tags_row,
+    then_row,
 )
 from sidekick.mcp.results import output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
@@ -195,6 +196,7 @@ def _register_get_journal_day(mcp: FastMCP, ctx: JournalToolContext) -> None:
                     "the daily summary status is included.",
                     *done_row(structured.done),
                     *communications_row(structured.communications),
+                    *then_row(structured.priorities_then),
                 ],
             ),
         )

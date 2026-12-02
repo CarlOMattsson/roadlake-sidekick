@@ -77,6 +77,8 @@ def test_the_deterministic_codes_come_in_priority_order() -> None:
         longest_waiting_days=8,
         today_tasks=1,
         tomorrow_tasks=4,
+        priorities_idle_days=50,
+        quiet_top_priorities=2,
         automation_summary="Allt gick bra.",
     )
     codes = [insight.code for insight in applicable_insights(facts, "sv")]
@@ -85,6 +87,8 @@ def test_the_deterministic_codes_come_in_priority_order() -> None:
         "overdue_backlog",
         "waiting_long",
         "tomorrow_heavy",
+        "priorities_stale",
+        "top_priority_quiet",
         "automation_summary",
     ]
     chosen = choose_insight(facts, "sv")
@@ -120,6 +124,10 @@ def test_the_ai_summary_shows_only_when_nothing_deterministic_applies() -> None:
         (InsightFacts(today_tasks=2, tomorrow_tasks=5), None),
         (InsightFacts(today_tasks=2, tomorrow_tasks=6), "tomorrow_heavy"),
         (InsightFacts(today_tasks=0, tomorrow_tasks=1), None),
+        (InsightFacts(priorities_idle_days=41), None),
+        (InsightFacts(priorities_idle_days=42), "priorities_stale"),
+        (InsightFacts(quiet_top_priorities=0), None),
+        (InsightFacts(quiet_top_priorities=1), "top_priority_quiet"),
     ],
 )
 def test_the_thresholds(facts: InsightFacts, code: str | None) -> None:
@@ -187,3 +195,30 @@ def test_a_sentence_holds_only_template_words_and_its_own_fields() -> None:
     assert chosen is not None
     assert chosen.code == "overdue_backlog"
     assert secret not in chosen.text
+
+
+def test_the_priority_insights_say_a_count_and_never_a_title() -> None:
+    stale = InsightFacts(priorities_idle_days=45)
+    assert _sentence(stale, "sv") == "Dina prioriteringar har inte setts över på 45 dagar."
+    assert _sentence(stale, "en") == "Your priorities have not been looked over in 45 days."
+    quiet = InsightFacts(quiet_top_priorities=2)
+    assert _sentence(quiet, "sv") == (
+        "Inget har avslutats på 2 av dina viktigaste prioriteringar på 14 dagar."
+    )
+    assert _sentence(quiet, "en") == (
+        "Nothing has been completed on 2 of your top priorities in 14 days."
+    )
+    for code in ("priorities_stale", "top_priority_quiet"):
+        template = next(item for item in CATALOGUE if item.code == code)
+        assert template.fields <= {"count", "days"}
+        assert template.written_by == "system"
+
+
+def test_a_stale_board_is_said_before_a_quiet_top_priority_and_after_the_work_signals() -> None:
+    both = InsightFacts(priorities_idle_days=60, quiet_top_priorities=1)
+    chosen = choose_insight(both, "en")
+    assert chosen is not None
+    assert chosen.code == "priorities_stale"
+    work = choose_insight(InsightFacts(tomorrow_tasks=4, priorities_idle_days=60), "en")
+    assert work is not None
+    assert work.code == "tomorrow_heavy"

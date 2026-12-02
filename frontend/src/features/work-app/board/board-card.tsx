@@ -30,6 +30,7 @@ import {
   type WorkItemRecord,
 } from "../transport/transport";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
+import { MarkedTitle } from "../../mcp-apps/ui/marked-title";
 
 /* In the columns layout the handle is the only part that stops the browser from scrolling; the card body still scrolls. */
 const handleStyle: CSSProperties = { touchAction: "none", userSelect: "none" };
@@ -44,26 +45,35 @@ export function RecordTitle({
   disabled,
   onOpen,
   hint,
+  locale,
 }: {
   item: WorkItemRecord;
   disabled: boolean;
   onOpen: (frame: WorkFrame) => void;
   hint?: string;
+  /** The language of the top-priority mark's hidden word. */
+  locale: string;
 }) {
   const target = frameFor(item);
-  if (!target) return <p className="work-card-title">{item.title}</p>;
+  const title = (
+    <MarkedTitle tier={item.priority_tier} locale={locale}>
+      {item.title}
+    </MarkedTitle>
+  );
+  if (!target) return <p className="work-card-title">{title}</p>;
   return (
     <button
       type="button"
       disabled={disabled}
-      // The whole title, also where the row clamps it (one line while the row's menu is open at large text).
-      aria-label={item.title}
+      // The whole title, also where the row clamps it (one line while the row's menu is open at large text). A marked
+      // title has no label: its name comes from its content, which starts with the mark's hidden word.
+      aria-label={item.priority_tier === "top" ? undefined : item.title}
       data-sk-open=""
       aria-keyshortcuts={hint && "Shift+F10"}
       {...{ "aria-description": hint }}
       onClick={() => onOpen(target)}
     >
-      {item.title}
+      {title}
     </button>
   );
 }
@@ -237,6 +247,7 @@ export function BoardCard({
           disabled={disabled}
           onOpen={onOpen}
           hint={task ? rowMenuHint(t) : undefined}
+          locale={t.dateLocale}
         />
       </div>
       {/* The single layout's rows end in › like every row that opens a view (§3, Chevronregeln); Ångra takes its

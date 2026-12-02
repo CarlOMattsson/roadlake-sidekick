@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
+import type { PriorityPrefill } from "../../mcp-apps/priority-prefill";
 import { Card } from "../../mcp-apps/ui/card";
 import { workDate } from "../../mcp-apps/ui/due";
 import { Fold } from "../../mcp-apps/ui/fold";
@@ -25,19 +26,17 @@ import {
 import type { PrioritiesLabels } from "./labels";
 import {
   TIERS,
-  findEntry,
   isEmptyBoard,
-  isFull,
   linkRef,
   linksOf,
   modelContextLine,
-  periodText,
   type PrioritiesBoard,
   type PriorityEntry,
-  type PriorityHistoryEntry,
   type PriorityTier,
 } from "./model";
-import { TierSection, type TierEnv } from "./tier-section";
+import { NewEntry } from "./entry-forms";
+import { HistoryList } from "./history-list";
+import { TierSection, problemText, type TierEnv } from "./tier-section";
 import type { PrioritiesTransport } from "./transport";
 import { usePrioritiesBoard, type PrioritiesBoardState } from "./use-board";
 import "./priorities.css";
@@ -58,6 +57,7 @@ export function PrioritiesCard({
   mode,
   initial,
   refreshKey,
+  prefill,
   sendMessage,
   updateModelContext,
 }: {
@@ -65,6 +65,8 @@ export function PrioritiesCard({
   t: PrioritiesLabels;
   mode: "inline" | "full";
   initial?: PrioritiesBoard;
+  /** A record elsewhere opened the card to add it ("Gör till prioritering"): the add flow starts with it. */
+  prefill?: PriorityPrefill;
   refreshKey?: number;
   sendMessage?: (text: string) => Promise<boolean>;
   /** The host's ui/update-model-context: the card says the board's new version, never a title. */
@@ -83,6 +85,7 @@ export function PrioritiesCard({
   const roomy = mode === "full";
   const ids = useId();
   const [editing, setEditing] = useState<string | undefined>(undefined);
+  const [adding, setAdding] = useState(prefill);
   const [announce, setAnnounce] = useState("");
   const focusAfter = useRef<
     { tier: PriorityTier; title: string; position?: number } | undefined
@@ -253,6 +256,19 @@ export function PrioritiesCard({
       onMoved={onMoved}
       onAnnounce={setAnnounce}
       sendMessage={sendMessage}
+      searchLinks={api.searchLinks}
+      newEntry={
+        adding && state.canWrite
+          ? {
+              prefill: adding,
+              onDone: (title, tier) => {
+                setAdding(undefined);
+                receipt.show({ message: t.added(title, t.tiers[tier]) });
+              },
+              onClose: () => setAdding(undefined),
+            }
+          : undefined
+      }
     />
   );
 
@@ -362,6 +378,8 @@ function BoardBody({
   onMoved,
   onAnnounce,
   sendMessage,
+  searchLinks,
+  newEntry,
 }: {
   state: PrioritiesBoardState;
   t: PrioritiesLabels;
@@ -372,6 +390,13 @@ function BoardBody({
   onMoved: TierEnv["onMoved"];
   onAnnounce: TierEnv["onAnnounce"];
   sendMessage?: (text: string) => Promise<boolean>;
+  searchLinks?: TierEnv["searchLinks"];
+  /** The add flow a record elsewhere opened, over the tiers, until it is added or closed. */
+  newEntry?: {
+    prefill: PriorityPrefill;
+    onDone: (title: string, tier: PriorityTier) => void;
+    onClose: () => void;
+  };
 }): ReactNode {
   const read = state.state;
   if (read.phase === "reading")
@@ -402,7 +427,18 @@ function BoardBody({
     onRemove: remove,
     onMoved,
     onAnnounce,
+    searchLinks,
+    addingElsewhere: newEntry !== undefined && state.canWrite,
   };
+  const problem = state.problem;
+  const newProblem =
+    problem && problem.kind !== "conflict" && problem.at === "new"
+      ? problemText(
+          problem,
+          problem.kind === "full" ? t.tiers[problem.tier] : "",
+          t,
+        )
+      : undefined;
   return (
     <>
       {state.problem?.kind === "conflict" ? (
@@ -410,7 +446,17 @@ function BoardBody({
           {t.conflictBody}
         </MessageBox>
       ) : null}
-      {isEmptyBoard(board) ? (
+      {newEntry && state.canWrite ? (
+        <NewEntry
+          prefill={newEntry.prefill}
+          board={board}
+          env={{ t, send: state.send, busy: state.busy, searchLinks }}
+          problem={newProblem}
+          onDone={newEntry.onDone}
+          onClose={newEntry.onClose}
+        />
+      ) : null}
+      {isEmptyBoard(board) && !newEntry ? (
         <EmptyState
           title={t.empty}
           hint={t.emptyHint}
@@ -432,88 +478,5 @@ function BoardBody({
         ))}
       </div>
     </>
-  );
-}
-
-/**
- * "Tidigare": the latest ended entries, each with the tier it stood in and its period ("Viktigast · 12 sep – 3 nov"),
- * and "Lägg tillbaka" while its tier has room and the entry is not on the board again.
- */
-function HistoryList({
-  id,
-  read,
-  board,
-  t,
-  busy,
-  canWrite,
-  onRestore,
-  onRetry,
-}: {
-  id: string;
-  read: NonNullable<PrioritiesBoardState["history"]>;
-  board: PrioritiesBoard;
-  t: PrioritiesLabels;
-  busy?: string;
-  canWrite: boolean;
-  onRestore: (entry: PriorityHistoryEntry) => void;
-  onRetry: () => void;
-}) {
-  if (read.phase === "reading")
-    return (
-      <div id={id} className="prio-history" aria-busy="true">
-        <SkeletonRows rows={2} glyph={false} />
-      </div>
-    );
-  if (read.phase === "failed")
-    return (
-      <div id={id} className="prio-history">
-        <ErrorNotice
-          locale={t.dateLocale}
-          placement="row"
-          message={t.historyFailed}
-          onRetry={onRetry}
-        />
-      </div>
-    );
-  const now = new Date();
-  // An entry moved to another tier or relinked stands on the board again under its new row: "Tidigare" lists what ended.
-  const shown = read.value.filter((entry) => !findEntry(board, entry.id));
-  if (shown.length === 0)
-    return (
-      <div id={id} className="prio-history">
-        <p className="prio-history__empty">{t.historyEmpty}</p>
-      </div>
-    );
-  const onBoard = new Set(
-    TIERS.flatMap((tier) => board[tier].map((entry) => entry.title)),
-  );
-  return (
-    <ul id={id} className="prio-history" aria-label={t.history}>
-      {shown.map((entry) => {
-        const back =
-          canWrite && !isFull(board, entry.tier) && !onBoard.has(entry.title);
-        return (
-          <li key={entry.id} className="prio-history__row">
-            <span className="prio-history__text">
-              <span className="prio-history__title">{entry.title}</span>
-              <span className="prio-history__meta">
-                {`${t.tiers[entry.tier]} · ${periodText(entry.active_from, entry.active_until, t.dateLocale, now)}`}
-              </span>
-            </span>
-            {back ? (
-              <button
-                type="button"
-                className="sk-btn sk-btn--quiet sk-btn--compact"
-                aria-label={t.restoreEntry(entry.title)}
-                disabled={busy !== undefined}
-                onClick={() => onRestore(entry)}
-              >
-                {t.restore}
-              </button>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
   );
 }

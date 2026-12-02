@@ -255,7 +255,7 @@ export type HostBridge = {
    */
   openLink: (url: string) => Promise<boolean>;
   /**
-   * App Tools probe (SIDEKICK_MCP_APP_TOOLS, off by default): exposes a tool of the app to the host, which may list and
+   * App Tools (SIDEKICK_MCP_APP_TOOLS, on by default): exposes a tool of the app to the host, which may list and
    * call it (`tools/list`, `tools/call` host to view). Returns the function that removes it. With the flag off, nothing
    * is declared or listed and the tool is never reachable, so this is safe to call always. A tool may only read or
    * change what the view shows; see app-tools.ts.

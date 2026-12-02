@@ -345,3 +345,123 @@ test("Start's line on a phone, in English", async ({ page }) => {
   expect((await line.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await shot(page, app, "home-375-light-en");
 });
+
+/** What the host answers for the card's link search: an Area, a Project, a Contact and a Task. */
+const linkReplies = {
+  list_domains: ok({
+    domains: [{ id: linkIds.area, name: "Uppväxten", status: "active" }],
+    next_cursor: null,
+  }),
+  list_processes: ok({ processes: [], next_cursor: null }),
+  search: ok({
+    searched: ["project", "contact", "task"],
+    projects: {
+      hits: [
+        {
+          id: linkIds.project,
+          title: "Uppsatsen",
+          status: "active",
+          version: 1,
+        },
+      ],
+    },
+    contacts: {
+      hits: [{ id: linkIds.contact, display_name: "Uppdragsgivaren" }],
+    },
+    tasks: {
+      hits: [
+        { id: linkIds.task, title: "Uppringning", status: "todo", version: 1 },
+      ],
+    },
+  }),
+};
+
+for (const theme of ["light", "dark"] as const)
+  for (const locale of ["sv", "en"] as const)
+    test(`adding with links: the sheet finds every kind and a pick becomes a chip (375 px, ${theme}, ${locale})`, async ({
+      page,
+    }) => {
+      test.slow();
+      const sv = locale === "sv";
+      const { app, failures, networkRequests } = await openPriorities(page, {
+        width: 375,
+        theme,
+        locale,
+        result: partBoard,
+        replies: linkReplies,
+      });
+      await app
+        .getByRole("button", {
+          name: sv ? "Lägg till i Viktigast" : "Add to Top",
+        })
+        .click();
+      await app.getByRole("button", { name: sv ? "Koppla" : "Link" }).click();
+      await app.getByRole("searchbox").fill("Upp");
+      await expect(app.getByText("Uppdragsgivaren")).toBeVisible();
+      await settled(app);
+      expect(await smallTargets(app)).toEqual([]);
+      expect((await cardHeight(app)).horizontal).toBe(false);
+      await shot(page, app, `link-sheet-375-${theme}-${locale}`);
+      await app.getByRole("button", { name: /^Uppsatsen/ }).click();
+      await expect(app.locator(".prio-chip")).toHaveCount(1);
+      await shot(page, app, `link-chip-375-${theme}-${locale}`);
+      expect(await smallTargets(app)).toEqual([]);
+      const size = await cardHeight(app);
+      expect(size.height).toBeLessThanOrEqual(MAX_CARD_HEIGHT);
+      expect(size.horizontal).toBe(false);
+      expect(failures).toEqual([]);
+      expect(networkRequests()).toBe(0);
+    });
+
+for (const theme of ["light", "dark"] as const)
+  test(`editing an entry shows its links as chips, the assumed one dashed (375 px, ${theme})`, async ({
+    page,
+  }) => {
+    test.slow();
+    const { app, failures } = await openPriorities(page, {
+      width: 375,
+      theme,
+      result: fullBoard,
+      replies: linkReplies,
+    });
+    await app.getByRole("button", { name: "Ändra Avsluta uppsatsen" }).click();
+    await expect(app.locator(".prio-chip")).toHaveCount(2);
+    await expect(app.locator('.prio-chip[data-assumed="true"]')).toHaveCount(1);
+    await settled(app);
+    expect(await smallTargets(app)).toEqual([]);
+    expect((await cardHeight(app)).horizontal).toBe(false);
+    await shot(page, app, `edit-links-375-${theme}-sv`);
+    expect(failures).toEqual([]);
+  });
+
+for (const theme of ["light", "dark"] as const)
+  test(`"Gör till prioritering" opens the add flow with the Contact linked and Inte nu left out (375 px, ${theme})`, async ({
+    page,
+  }) => {
+    test.slow();
+    const { app, failures } = await openPriorities(page, {
+      width: 375,
+      theme,
+      board: partBoard,
+      result: {
+        priority_prefill: {
+          link: {
+            kind: "contact",
+            id: linkIds.contact,
+            label: "Uppdragsgivaren",
+          },
+        },
+      },
+      replies: linkReplies,
+    });
+    const block = app.getByRole("region", { name: "Ny prioritering" });
+    await expect(block).toBeVisible();
+    await expect(block.getByRole("button", { name: "Inte nu" })).toHaveCount(0);
+    await expect(block.locator(".prio-chip")).toHaveCount(1);
+    await shot(page, app, `prefill-375-${theme}-sv`);
+    expect(await smallTargets(app)).toEqual([]);
+    const size = await cardHeight(app);
+    expect(size.height).toBeLessThanOrEqual(MAX_CARD_HEIGHT);
+    expect(size.horizontal).toBe(false);
+    expect(failures).toEqual([]);
+  });

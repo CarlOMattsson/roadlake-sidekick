@@ -33,6 +33,7 @@ from sidekick.priorities.domain import (
 )
 from sidekick.shared.errors import ConflictError, NotFoundError
 from sidekick.shared.persistence.models import (
+    CommunicationItemRow,
     ContactRow,
     DomainRow,
     PriorityBoardRow,
@@ -93,15 +94,22 @@ def _sort_rank() -> ColumnElement[int]:
     )
 
 
+_Subject = type[TaskRow] | type[CommunicationItemRow]
+
+
 def _best_through(
     link_column: InstrumentedAttribute[UUID | None],
     reached: ColumnElement[bool],
     target: _LinkModel | None,
+    subject: _Subject,
 ) -> ScalarSelect[int]:
     """The best tier among the verified links in force whose `link_column` record `reached` holds
-    for, as a value correlated to the Task row. `target` is the linked record, which has to be
-    alive; None when that record is the Task itself, whose own state the caller already reads."""
+    for, as a value correlated to the `subject` row (a Task, or a Communications matter). `target`
+    is the linked record, which has to be alive; None when that record is the Task itself, whose
+    own state the caller already reads; only a Task has such a link."""
 
+    if target is None and subject is not TaskRow:
+        raise ValueError("a null target is the Task itself, so the subject has to be a Task")
     live: list[ColumnElement[bool]] = (
         [target.trashed_at.is_(None), ~_LINK_INACTIVE[_KIND_OF_MODEL[target]]]
         if target is not None
@@ -123,13 +131,13 @@ def _best_through(
         )
     return (
         statement.where(
-            PriorityLinkRow.owner_id == TaskRow.owner_id,
+            PriorityLinkRow.owner_id == subject.owner_id,
             PriorityLinkRow.status == "verified",
             PriorityRow.active_until.is_(None),
             reached,
             *live,
         )
-        .correlate(TaskRow)
+        .correlate(subject)
         .scalar_subquery()
     )
 
@@ -137,15 +145,10 @@ def _best_through(
 _KIND_OF_MODEL: dict[_LinkModel, LinkKind] = {model: kind for kind, model in _LINK_MODELS.items()}
 
 
-def task_tier_rank() -> ColumnElement[int]:
-    """The best tier a Task takes from the board, as `tier_sort_rank` numbers it, or NULL.
+def _task_area() -> ColumnElement[UUID | None]:
+    """The area of a Task as the board reads it: its own, else its project's, else its process's.
 
-    Correlated to `TaskRow` of the enclosing statement, which names the owner. Only a verified
-    link of a priority in force counts, and only while the linked record is alive (not trashed,
-    archived or completed), the rule a read applies to a link's own status. A Task takes the best
-    tier among priorities that link it directly, its project, its process, its area (its own, or
-    its project's or process's) or one of its contacts.
-    """
+    Correlated to `TaskRow` of the enclosing statement."""
 
     project_area = (
         select(ProjectRow.domain_id)
@@ -159,7 +162,42 @@ def task_tier_rank() -> ColumnElement[int]:
         .correlate(TaskRow)
         .scalar_subquery()
     )
-    area = func.coalesce(TaskRow.domain_id, project_area, process_area)
+    return func.coalesce(TaskRow.domain_id, project_area, process_area)
+
+
+def _task_reached_by(link: LinkRef) -> ColumnElement[bool]:
+    """Whether the Task row of the enclosing statement is one the linked record reaches."""
+
+    if link.kind is LinkKind.TASK:
+        return TaskRow.id == link.id
+    if link.kind is LinkKind.PROJECT:
+        return TaskRow.project_id == link.id
+    if link.kind is LinkKind.PROCESS:
+        return TaskRow.process_id == link.id
+    if link.kind is LinkKind.DOMAIN:
+        return _task_area() == link.id
+    return exists(
+        select(1)
+        .where(
+            TaskContactRow.task_id == TaskRow.id,
+            TaskContactRow.owner_id == TaskRow.owner_id,
+            TaskContactRow.contact_id == link.id,
+        )
+        .correlate(TaskRow)
+    )
+
+
+def task_tier_rank() -> ColumnElement[int]:
+    """The best tier a Task takes from the board, as `tier_sort_rank` numbers it, or NULL.
+
+    Correlated to `TaskRow` of the enclosing statement, which names the owner. Only a verified
+    link of a priority in force counts, and only while the linked record is alive (not trashed,
+    archived or completed), the rule a read applies to a link's own status. A Task takes the best
+    tier among priorities that link it directly, its project, its process, its area (its own, or
+    its project's or process's) or one of its contacts.
+    """
+
+    area = _task_area()
     of_contact = exists(
         select(1)
         .where(
@@ -170,21 +208,85 @@ def task_tier_rank() -> ColumnElement[int]:
         .correlate(TaskRow, PriorityLinkRow)
     )
     return func.least(
-        _best_through(PriorityLinkRow.task_id, PriorityLinkRow.task_id == TaskRow.id, None),
         _best_through(
-            PriorityLinkRow.project_id, PriorityLinkRow.project_id == TaskRow.project_id, ProjectRow
+            PriorityLinkRow.task_id, PriorityLinkRow.task_id == TaskRow.id, None, TaskRow
         ),
         _best_through(
-            PriorityLinkRow.process_id, PriorityLinkRow.process_id == TaskRow.process_id, ProcessRow
+            PriorityLinkRow.project_id,
+            PriorityLinkRow.project_id == TaskRow.project_id,
+            ProjectRow,
+            TaskRow,
         ),
-        _best_through(PriorityLinkRow.domain_id, PriorityLinkRow.domain_id == area, DomainRow),
-        _best_through(PriorityLinkRow.contact_id, of_contact, ContactRow),
+        _best_through(
+            PriorityLinkRow.process_id,
+            PriorityLinkRow.process_id == TaskRow.process_id,
+            ProcessRow,
+            TaskRow,
+        ),
+        _best_through(
+            PriorityLinkRow.domain_id, PriorityLinkRow.domain_id == area, DomainRow, TaskRow
+        ),
+        _best_through(PriorityLinkRow.contact_id, of_contact, ContactRow, TaskRow),
         type_=Integer,
     )
 
 
+def matter_tier_rank() -> ColumnElement[int]:
+    """The best tier a Communications matter takes from the board, as `tier_sort_rank` numbers
+    it, or NULL.
+
+    Correlated to `CommunicationItemRow` of the enclosing statement, which names the owner. The
+    rule is the Task's, over the links the matter holds: its contact, its project (or the area of
+    that project) and its task (with everything the task itself takes). Only a verified link of a
+    priority in force counts, and only while the linked record is alive. Nothing of the matter's
+    text, and nothing a source says about it, is read.
+    """
+
+    matter = CommunicationItemRow
+    project_area = (
+        select(ProjectRow.domain_id)
+        .where(ProjectRow.id == matter.project_id, ProjectRow.owner_id == matter.owner_id)
+        .correlate(matter)
+        .scalar_subquery()
+    )
+    task_rank = (
+        select(task_tier_rank())
+        .where(
+            TaskRow.id == matter.task_id,
+            TaskRow.owner_id == matter.owner_id,
+            TaskRow.trashed_at.is_(None),
+        )
+        .correlate(matter)
+        .scalar_subquery()
+    )
+    return func.least(
+        task_rank,
+        _best_through(
+            PriorityLinkRow.project_id,
+            PriorityLinkRow.project_id == matter.project_id,
+            ProjectRow,
+            matter,
+        ),
+        _best_through(
+            PriorityLinkRow.domain_id, PriorityLinkRow.domain_id == project_area, DomainRow, matter
+        ),
+        _best_through(
+            PriorityLinkRow.contact_id,
+            PriorityLinkRow.contact_id == matter.contact_id,
+            ContactRow,
+            matter,
+        ),
+        type_=Integer,
+    )
+
+
+def _tiers_by_rank(rows: Iterable[tuple[UUID, int | None]]) -> dict[UUID, Tier]:
+    ranks = {tier_sort_rank(tier): tier for tier in TIER_ORDER}
+    return {row_id: ranks[rank] for row_id, rank in rows if rank in ranks}  # NULL: no tier
+
+
 class PriorityTierLookup:
-    """The tier each Task of a page takes from the board, in one query for the whole page."""
+    """The tier each Task or matter of a page takes from the board, one query for the page."""
 
     @staticmethod
     def for_tasks(session: Session, owner_id: UUID, task_ids: Iterable[UUID]) -> dict[UUID, Tier]:
@@ -194,16 +296,28 @@ class PriorityTierLookup:
         ids = set(task_ids)
         if not ids:
             return {}
-        ranks = {tier_sort_rank(tier): tier for tier in TIER_ORDER}
-        found: dict[UUID, Tier] = {}
-        for task_id, rank in session.execute(
-            select(TaskRow.id, task_tier_rank()).where(
-                TaskRow.owner_id == owner_id, TaskRow.id.in_(ids)
-            )
-        ):
-            if rank in ranks:  # NULL: the board does not reach the Task
-                found[task_id] = ranks[rank]
-        return found
+        return _tiers_by_rank(
+            session.execute(
+                select(TaskRow.id, task_tier_rank()).where(
+                    TaskRow.owner_id == owner_id, TaskRow.id.in_(ids)
+                )
+            ).tuples()
+        )
+
+    @staticmethod
+    def for_matters(session: Session, owner_id: UUID, item_ids: Iterable[UUID]) -> dict[UUID, Tier]:
+        """As `for_tasks`, for the Communications matters of the owner."""
+
+        ids = set(item_ids)
+        if not ids:
+            return {}
+        return _tiers_by_rank(
+            session.execute(
+                select(CommunicationItemRow.id, matter_tier_rank()).where(
+                    CommunicationItemRow.owner_id == owner_id, CommunicationItemRow.id.in_(ids)
+                )
+            ).tuples()
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -374,6 +488,30 @@ class SqlPriorityStore(StoreBase):
                     None if trashed else name, trashed, trashed or bool(archived)
                 )
         return found
+
+    @staticmethod
+    def completed_since(
+        session: Session, owner_id: UUID, links: Sequence[LinkRef], since: datetime
+    ) -> bool:
+        """Whether a Task that any of `links` reaches was completed at or after `since`.
+
+        Owner-scoped; a Task in the trash does not count. A recurring Task counts by its last
+        completion, which it keeps while it stays open."""
+
+        if not links:
+            return False
+        return bool(
+            session.scalar(
+                select(
+                    exists().where(
+                        TaskRow.owner_id == owner_id,
+                        TaskRow.trashed_at.is_(None),
+                        or_(TaskRow.completed_at >= since, TaskRow.last_completed_at >= since),
+                        or_(*(_task_reached_by(link) for link in links)),
+                    )
+                )
+            )
+        )
 
     # --- writes ---------------------------------------------------------------------------
 

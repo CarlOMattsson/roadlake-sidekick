@@ -4,8 +4,10 @@ import {
   MCP_APPS_PROTOCOL_VERSION,
 } from "@/features/mcp-apps/bridge";
 import { textResult } from "@/features/mcp-apps/app-tools";
+import { currentMatterTool } from "@/features/communications-app/current-matter-tool";
+import { viewTools } from "@/features/communications-app/view-tools";
 
-// The App Tools probe (SIDEKICK_MCP_APP_TOOLS) against a simulated host. This is not a real Claude host.
+// App Tools (SIDEKICK_MCP_APP_TOOLS) against a simulated host. This is not a real Claude host.
 type Sent = {
   id?: number;
   method?: string;
@@ -145,4 +147,48 @@ it("passes on nothing of a tool that throws", async () => {
   const reply = await answered(78);
   expect(reply?.result?.isError).toBe(true);
   expect(JSON.stringify(reply)).not.toContain("secret");
+});
+
+const roomTools = () => [
+  currentMatterTool(() => undefined),
+  ...viewTools(() => undefined),
+];
+
+it("declares nothing and lists nothing when the room's five tools register with the flag off", async () => {
+  const bridge = await bridgeWith(false);
+  for (const one of roomTools()) bridge.registerTool(one);
+  expect(lastOf("ui/initialize")?.params?.appCapabilities).not.toHaveProperty(
+    "tools",
+  );
+  expect(lastOf("notifications/tools/list_changed")).toBeUndefined();
+  fromHost({ id: 90, method: "tools/list" });
+  expect((await answered(90))?.error?.code).toBe(-32601);
+});
+
+it("lists the room's five tools with the flag on", async () => {
+  const bridge = await bridgeWith(true);
+  for (const one of roomTools()) bridge.registerTool(one);
+  fromHost({ id: 91, method: "tools/list" });
+  const names = (await answered(91))?.result?.tools?.map((entry) => entry.name);
+  expect(names).toHaveLength(5);
+});
+
+it("refuses a definition the host would reject, so one bad tool cannot take the others down", async () => {
+  const bridge = await bridgeWith(true);
+  bridge.registerTool({ ...tool, name: "bad name!" });
+  bridge.registerTool({
+    ...tool,
+    name: "bad_schema",
+    inputSchema: { type: "array" } as unknown as typeof tool.inputSchema,
+  });
+  bridge.registerTool({ ...tool, name: "no_line", description: "" });
+  bridge.registerTool({
+    ...tool,
+    name: "long_line",
+    description: "x".repeat(201),
+  });
+  bridge.registerTool(tool);
+  fromHost({ id: 92, method: "tools/list" });
+  const listed = (await answered(92))?.result?.tools;
+  expect(listed?.map((entry) => entry.name)).toEqual(["current_thing"]);
 });

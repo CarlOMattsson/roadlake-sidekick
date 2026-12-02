@@ -4,8 +4,8 @@ import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import { inlineSummaryLabelsFor } from "../inline/inline-summary-labels";
 import { DetailMenu } from "../../mcp-apps/ui/detail-menu";
-import { menuButtonKeys } from "../../mcp-apps/ui/menu";
-import { MoreIcon, TaskProps } from "./task-detail-controls";
+import { DetailMoreButton } from "../view/parts/detail-more";
+import { TaskProps } from "./task-detail-controls";
 import { useLinkUndo } from "./task-contacts";
 import { TaskEditor } from "./task-edit";
 import { TaskPlace } from "./task-place";
@@ -33,6 +33,7 @@ import {
 } from "../view/parts/use-detail-frame";
 import { useFocusRetry } from "./use-focus-retry";
 import { useTaskOffers } from "./use-task-offers";
+import { useAmbitionShortcut } from "../shared/use-priority-shortcut";
 import { useCutText } from "./use-cut-text";
 import { useTaskWrites } from "./use-task-writes";
 import { WriteStatus } from "../view/parts/write-status";
@@ -52,6 +53,7 @@ export function TaskFrame({
   labels: t,
   moves,
   onOpen,
+  onNavigate,
   contactsOpen,
   projectOpenable = true,
   refreshKey = 0,
@@ -75,7 +77,7 @@ export function TaskFrame({
   const [task, setTask] = useState<WorkTask>();
   // Counts the writes that changed the Task's Steps (completing it completes them); the Steps are read again for each.
   const [stepWrites, setStepWrites] = useState(0);
-  // The ⋯ panel under the title; its one entry is `edit` (design system §3, Tillbakarad).
+  // The ⋯ panel under the title; its entries are in DetailMenu (design system §3, Tillbakarad).
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -104,7 +106,10 @@ export function TaskFrame({
   const aiWords = aiLabelsFor(t.dateLocale);
   const tags = useWorkTags(transport, "task");
   const waiting = useQueuedRecords(transport, task).has(id.toLowerCase());
-  const menuOffered = editOffered || trashOffered || aiMarkOffered;
+  // Only an ambition is lifted to a priority (design §6.1); an older server sends no `ambition`.
+  const priority = useAmbitionShortcut(transport, t, onNavigate, task);
+  const menuOffered =
+    editOffered || trashOffered || aiMarkOffered || priority.offered;
   // Every stored change is confirmed in the bar at the view's foot; the controls keep their place (designsystem §0.6).
   const bar = useReceipt(id);
   // After a `markDone` or its Ångra, focus returns to the done control once it is drawn with its new state.
@@ -251,19 +256,14 @@ export function TaskFrame({
         kicker={phase !== "gone" ? t.task : undefined}
         actions={
           phase === "ready" && task && menuOffered ? (
-            <button
-              ref={moreButton}
-              type="button"
-              className="sk-iconbtn work-detail-action"
-              aria-label={t.moreActions}
-              aria-expanded={menuOpen}
-              aria-controls={menuOpen ? menuId : undefined}
+            <DetailMoreButton
+              buttonRef={moreButton}
+              label={t.moreActions}
+              open={menuOpen}
+              menuId={menuId}
               disabled={write.kind === "busy" || editing}
-              onClick={() => setMenuOpen(!menuOpen)}
-              onKeyDown={menuButtonKeys(menuOpen, setMenuOpen)}
-            >
-              <MoreIcon />
-            </button>
+              setOpen={setMenuOpen}
+            />
           ) : undefined
         }
       />
@@ -313,6 +313,10 @@ export function TaskFrame({
                 }
               : undefined
           }
+          extra={priority.choice(
+            { kind: "task", id: task.id, label: task.title },
+            () => setMenuOpen(false),
+          )}
           remove={
             trashOffered
               ? { label: t.deleteTask, onChoose: trashTask }

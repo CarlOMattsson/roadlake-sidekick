@@ -42,6 +42,13 @@ MAX_OUTPUT_BYTES: Final = 8 * 1024
 """What the composed summary of one start may weigh, as JSON."""
 BLOCK_LINE_LIMIT: Final = 5
 LINE_CHARS: Final = 140
+PRIORITIES_SCOPE: Final = "priorities:read"
+"""The scope that puts the owner's priorities block in front of a start."""
+PRIORITIES_GUIDANCE: Final = (
+    "Ask first what moved on the top priorities today, then the important ones; do not ask "
+    "about the not-now ones."
+)
+"""The line that follows the priorities block in a start. It is for the model, so it is English."""
 
 
 class ReadyKind(StrEnum):
@@ -489,6 +496,12 @@ def readable_ingredients(
     return tuple(item for item in ingredients if INGREDIENT_SCOPES[item] <= scopes)
 
 
+def text_weight(value: str) -> int:
+    """What a string weighs in the answer as JSON, in bytes."""
+
+    return len(json.dumps(value, ensure_ascii=False).encode())
+
+
 def _weight(blocks: Sequence[ReadyBlock]) -> int:
     return len(json.dumps(_as_data(blocks), ensure_ascii=False).encode())
 
@@ -507,9 +520,12 @@ def _as_data(blocks: Sequence[ReadyBlock]) -> list[dict[str, object]]:
 
 
 def fit_blocks(
-    blocks: Sequence[ReadyBlock], limit: int = MAX_OUTPUT_BYTES
+    blocks: Sequence[ReadyBlock], limit: int = MAX_OUTPUT_BYTES, *, reserved: int = 0
 ) -> tuple[tuple[ReadyBlock, ...], bool]:
     """The blocks within `limit` bytes as JSON, and whether any line had to go.
+
+    `reserved` is what the rest of the answer already weighs (the priorities block): the blocks
+    get what is left.
 
     The longest block loses its last line first, so no ingredient is dropped while another still
     holds five. Counts are kept: only the lines of a block are shortened.
@@ -517,7 +533,7 @@ def fit_blocks(
 
     kept = list(blocks)
     cut = False
-    while _weight(kept) > limit:
+    while _weight(kept) + reserved > limit:
         longest = max(range(len(kept)), key=lambda index: (len(kept[index].lines), -index))
         if not kept[longest].lines:
             break

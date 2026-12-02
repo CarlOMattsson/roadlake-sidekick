@@ -897,6 +897,13 @@
   background: var(--sk-inverse-bg);
   color: var(--sk-inverse-fg);
 }
+/* + while the field is empty (a field whose block has its own ×): the square's frame only, the + muted. */
+.sk-createfield .sk-createfield__btn--add:disabled {
+  border-color: var(--sk-border);
+  background: none;
+  color: var(--sk-muted);
+  cursor: default;
+}
 /* The note under the field: 4 below it, the meta type in the muted colour. */
 .sk-createfield__note {
   margin: var(--sk-s1) 0 0;

@@ -65,6 +65,7 @@ export type PriorityChange =
       links?: LinkRef[];
     }
   | { op: "reword"; id: string; title?: string; note?: string }
+  | { op: "relink"; id: string; links: LinkRef[] }
   | { op: "verify_link"; id: string; link: LinkRef }
   | { op: "remove_link"; id: string; link: LinkRef }
   | { op: "reorder"; id: string; position: number }
@@ -149,6 +150,57 @@ export function interpretationOf(entry: PriorityEntry): string | undefined {
 /** Whether an entry has more than its title to show: the assistant's reading or a link. */
 export function hasDetail(entry: PriorityEntry): boolean {
   return interpretationOf(entry) !== undefined || linksOf(entry).length > 0;
+}
+
+/**
+ * A link while the owner adds or edits an entry, before it is sent: the record, the name to show (null when the read
+ * gave none) and, for a link the entry already has, its status. A link picked here has no status: the server keeps it
+ * as `verified`, since the owner set it in the app.
+ */
+export type DraftLink = LinkRef & {
+  label: string | null;
+  status?: PriorityLink["status"];
+};
+
+export const draftOf = (link: PriorityLink): DraftLink => ({
+  kind: link.kind,
+  id: link.id,
+  label: link.label,
+  status: link.status,
+});
+
+export const sameLink = (a: LinkRef, b: LinkRef) =>
+  a.kind === b.kind && a.id === b.id;
+
+/** Whether one of the links is a person: the server refuses those under Inte nu (`contact_not_in_not_now`). */
+export function hasContact(links: readonly LinkRef[]): boolean {
+  return links.some((link) => link.kind === "contact");
+}
+
+/** Whether a tier can hold an entry with these links: Inte nu takes no person. */
+export function tierTakes(tier: PriorityTier, links: readonly LinkRef[]) {
+  return tier !== "not_now" || !hasContact(links);
+}
+
+/** The relink of an entry to the links the owner left, or undefined when they are the links it has, in that order. */
+export function relinkChange(
+  entry: PriorityEntry,
+  links: readonly LinkRef[],
+): PriorityChange | undefined {
+  const now = linksOf(entry);
+  if (
+    now.length === links.length &&
+    now.every((link, index) => sameLink(link, links[index]!))
+  )
+    return undefined;
+  return {
+    op: "relink",
+    id: entry.id,
+    links: links.slice(0, LINKS_MAX).map((link) => ({
+      kind: link.kind,
+      id: link.id,
+    })),
+  };
 }
 
 /** The other tiers an entry can move to, in board order. */

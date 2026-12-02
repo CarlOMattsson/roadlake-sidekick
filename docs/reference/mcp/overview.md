@@ -10,9 +10,9 @@ Use this when the user asks how today stands, or a scheduled morning or evening 
 
 Access: read
 
-Scopes: requires no single scope; the answer holds only the parts whose read scope the session has (`journal:read`, `projects:read`, `shopping:read`, `tasks:read`).
+Scopes: requires no single scope; the answer holds only the parts whose read scope the session has (`journal:read`, `priorities:read`, `projects:read`, `shopping:read`, `tasks:read`).
 
-Returns: `BriefOutput` with `day` (date), `timezone` (string), `weekday` (string), `diary` (BriefDiary or null), `shopping` (BriefShopping or null), `tasks` (BriefTasks or null).
+Returns: `BriefOutput` with `day` (date), `timezone` (string), `weekday` (string), `diary` (BriefDiary or null), `priorities` (string or null), `shopping` (BriefShopping or null), `tasks` (BriefTasks or null).
 
 No parameters.
 

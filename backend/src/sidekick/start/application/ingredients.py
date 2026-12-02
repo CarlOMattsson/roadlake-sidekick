@@ -25,11 +25,13 @@ from sidekick.start.application.compose import (
 from sidekick.start.application.start import AutomationSource, WaitingSource
 from sidekick.start.domain.ready import (
     BLOCK_LINE_LIMIT,
+    PRIORITIES_SCOPE,
     Ingredient,
     ReadyBlock,
     fit_blocks,
     one_line,
     readable_ingredients,
+    text_weight,
 )
 
 
@@ -57,6 +59,12 @@ class DiaryDaySource(Protocol):
         ...
 
 
+class PrioritiesBlockSource(Protocol):
+    def block(self, actor: Actor) -> str | None:
+        """The compact block of the owner's priorities; `None` when nothing is ranked."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class IngredientSources:
     agenda: AgendaSource
@@ -64,6 +72,7 @@ class IngredientSources:
     automations: AutomationSource
     shopping: ShoppingSource
     diary: DiaryDaySource
+    priorities: PrioritiesBlockSource
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +80,8 @@ class Composition:
     blocks: tuple[ReadyBlock, ...]
     unavailable: tuple[Ingredient, ...]
     truncated: bool
+    priorities: str | None = None
+    """The owner's priorities block: it comes before the blocks of the ingredients."""
 
 
 def _lines(titles: Sequence[str]) -> tuple[tuple[str, ...], bool]:
@@ -221,14 +232,20 @@ def compose_ingredients(
     zone: tzinfo,
     ingredients: Sequence[Ingredient],
     sources: IngredientSources,
-    on_failure: Callable[[Ingredient, Exception], None],
+    on_failure: Callable[[str, Exception], None],
 ) -> Composition:
     """The block of every ingredient the actor may read, in the catalogue's order.
 
     `on_failure` is told which ingredient failed and why, so the caller can log the class of the
     error; the ingredient is named in `unavailable` and the others are composed as usual.
+
+    A caller who may read the priorities also gets their compact block, whatever the ingredients,
+    unless the board is empty. It is not an ingredient: the owner cannot leave it out of a
+    conversation, and a failure to read it is logged and costs only the block. It weighs against
+    the size of the answer before any ingredient does.
     """
 
+    priorities = _priorities_block(actor, sources, on_failure)
     reads = _Reads(actor, now, zone, sources)
     blocks: list[ReadyBlock] = []
     unavailable: list[Ingredient] = []
@@ -236,10 +253,23 @@ def compose_ingredients(
         try:
             block = reads.read(ingredient)
         except Exception as error:  # one failing source must not stop the conversation
-            on_failure(ingredient, error)
+            on_failure(ingredient.value, error)
             unavailable.append(ingredient)
             continue
         if block is not None:
             blocks.append(block)
-    fitted, truncated = fit_blocks(blocks)
-    return Composition(fitted, tuple(unavailable), truncated)
+    reserved = 0 if priorities is None else text_weight(priorities)
+    fitted, truncated = fit_blocks(blocks, reserved=reserved)
+    return Composition(fitted, tuple(unavailable), truncated, priorities)
+
+
+def _priorities_block(
+    actor: Actor, sources: IngredientSources, on_failure: Callable[[str, Exception], None]
+) -> str | None:
+    if PRIORITIES_SCOPE not in actor.scopes:
+        return None
+    try:
+        return sources.priorities.block(actor)
+    except Exception as error:  # the block is an extra: a start goes on without it
+        on_failure("priorities", error)
+        return None

@@ -50,7 +50,7 @@ def _tools(scopes: ToolScopes, *names: str) -> dict[str, ToolScopes]:
 
 
 _JOURNAL_RELATED_READS: Final = ("contacts:read", "projects:read", "tasks:read")
-_COMMUNICATION_LINK_READS: Final = _JOURNAL_RELATED_READS
+_COMMUNICATION_LINK_READS: Final = _sorted((*_JOURNAL_RELATED_READS, "priorities:read"))
 _PRIORITY_LINK_READS: Final = ("contacts:read", "projects:read", "tasks:read")
 
 # What each tool needs for itself. A write tool's reply scope is added by `_with_reply_scope`.
@@ -208,7 +208,9 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         "get_journal_draft",
     ),
     # The day also lists the Communications matters touched on it, when the session may read them.
-    "get_journal_day": ToolScopes(("journal:read",), optional=("communications:read",)),
+    "get_journal_day": ToolScopes(
+        ("journal:read",), optional=("communications:read", "priorities:read")
+    ),
     **_tools(
         ToolScopes(("journal:write",), optional=_JOURNAL_RELATED_READS),
         "create_manual_journal_entry",
@@ -243,7 +245,7 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     ),
     # Overview, search and memory: each answers with the parts the session can read.
     "get_today_brief": ToolScopes(
-        optional=("journal:read", "projects:read", "shopping:read", "tasks:read")
+        optional=("journal:read", "priorities:read", "projects:read", "shopping:read", "tasks:read")
     ),
     # Start: each part needs the read scope of the room it shows; no part needs a scope of its own
     # yet, so the whole answer is optional parts.
@@ -264,7 +266,13 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     "save_ready_conversation": ToolScopes(("start:write",)),
     "start_ready_conversation": ToolScopes(
         ("start:write",),
-        optional=("automation:read", "journal:read", "shopping:read", "tasks:read"),
+        optional=(
+            "automation:read",
+            "journal:read",
+            "priorities:read",
+            "shopping:read",
+            "tasks:read",
+        ),
     ),
     "skip_ready_conversation": ToolScopes(("start:write",)),
     # Communications: the matters and drafts are the room's own. The reads and the item save also

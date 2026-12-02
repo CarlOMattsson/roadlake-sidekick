@@ -27,6 +27,7 @@ from pydantic import Field, model_validator
 from sidekick.mcp.annotations import READ, WRITE
 from sidekick.mcp.correlation import request_correlation_id_or_new
 from sidekick.mcp.idempotency import IdempotencyKey
+from sidekick.mcp.priorities_block import priorities_block
 from sidekick.mcp.reschedule import RescheduleWhen, day_in_words, target_day
 from sidekick.mcp.results import output_schema, result, spoken_names
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
@@ -49,20 +50,20 @@ from sidekick.tasks.application.review import (
 from sidekick.tasks.domain.review import ReviewBucket, ReviewDecision
 
 REVIEW_GUIDE = (
-    "Guide: open with the count and the plan in one sentence; offer klar, behåll, flytta, "
-    "väntar, flagga, arkivera, hoppa. Start with likely_done and long_overdue. Say title and "
-    "reason in at most 12 words, no ids or ISO dates. Say each decision back first; behåll is "
-    "keep, never kvar. Done or archive only on the user's word; say probably done only for "
-    "likely_done. Three or more alike: confirm at most three tasks at a time, with count and "
-    "target. Save with review_tasks after 5 decisions, at a group's end and before any pause. "
-    "After about 30 tasks suggest a break. Stop: save, say how many remain. Undo: reverse the "
-    "last save with previous."
+    "Guide: open with the count and plan in a sentence; offer klar, behåll, flytta, väntar, "
+    "flagga, arkivera, hoppa. Start with likely_done and long_overdue. Say title and reason in "
+    "at most 12 words, no ids or ISO dates. Say each decision back first; behåll is keep, never "
+    "kvar. Done or archive only on the user's word; probably done only for likely_done. "
+    "Three or more alike: confirm at most three tasks at a time, with count and target. Save "
+    "with review_tasks every 5 decisions, at a group's end, before a pause. Suggest a break "
+    "after about 30. Stop: save, say how many remain. Undo: reverse the last save with "
+    "previous. Priorities: top first; for not now offer move, ambition or archive."
 )
 QUEUE_DESCRIPTION = (
-    "Use this when the user wants to go through or clean up many tasks at once. Returns open "
-    "tasks not reviewed in 7 days, quickest decisions first: likely_done, long_overdue, "
-    "follow_up_due, overdue; scope=all adds the rest, last. Rows carry id, version and a "
-    "spoken reason; line 1 is what to say. Skipping writes nothing: page on with next_cursor. "
+    "Use this to review or clean up many tasks at once. Returns open tasks not reviewed in "
+    "7 days, quickest decisions first: likely_done, long_overdue, follow_up_due, overdue; "
+    "scope=all adds the rest, last. Rows carry id, version and a spoken reason; say line 1. "
+    "Skipping writes nothing: page on with next_cursor. "
     f"{REVIEW_GUIDE}"
 )
 WALKTHROUGH_PROMPT = """\
@@ -115,6 +116,9 @@ class ReviewQueueOutput(Output):
     """Every Task in the queue now, this page included; skipped Tasks stay in it."""
     bucket_counts: dict[str, int]
     next_cursor: str | None = None
+    priorities: str | None = None
+    """The owner's priorities as a short block of data, for weighing the walk-through. Only with
+    priorities:read and a board that is not empty."""
 
 
 def _span(days: int) -> str:
@@ -179,8 +183,11 @@ def queue_sentence(page: ReviewQueuePage) -> str:
     return f"{head}: {', '.join(parts)}." if parts else f"{head}."
 
 
-def queue_text(page: ReviewQueuePage, records: list[ReviewQueueRecord]) -> str:
-    """The sentence, then one row per Task: id and version, title, reason, Project or Domain."""
+def queue_text(
+    page: ReviewQueuePage, records: list[ReviewQueueRecord], priorities: str | None = None
+) -> str:
+    """The sentence, then one row per Task: id and version, title, reason, Project or Domain,
+    then the priorities block when there is one."""
 
     lines = [queue_sentence(page)]
     for record in records:
@@ -194,6 +201,8 @@ def queue_text(page: ReviewQueuePage, records: list[ReviewQueueRecord]) -> str:
         )
     if page.next_cursor is not None:
         lines.append(f"More: next_cursor {page.next_cursor}.")
+    if priorities is not None:
+        lines.append(priorities)
     return "\n".join(lines)
 
 
@@ -331,14 +340,16 @@ def register_review_tools(mcp: FastMCP, ctx: ToolContext) -> None:
         page = ctx.container.task_review.queue(actor, scope=scope, limit=limit, cursor=cursor)
         today = ctx.container.tasks.clock.now().astimezone(zone).date()
         records = [_record(item, today, zone) for item in page.items]
+        priorities = priorities_block(ctx, actor)
         structured = ReviewQueueOutput(
             tasks=records,
             scope=scope,
             remaining_total=page.remaining_total,
             bucket_counts={bucket.value: count for bucket, count in page.bucket_counts.items()},
             next_cursor=page.next_cursor,
+            priorities=priorities,
         ).model_dump(mode="json")
-        return result(structured, queue_text(page, records))
+        return result(structured, queue_text(page, records, priorities))
 
     @mcp.tool(
         name="review_tasks",

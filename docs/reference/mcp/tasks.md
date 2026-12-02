@@ -189,13 +189,13 @@ A nested field is listed under its parent as `parent.field`; `parent[].field` is
 
 ## `get_review_queue`
 
-Use this when the user wants to go through or clean up many tasks at once.
+Use this to review or clean up many tasks at once.
 
 Access: read
 
 Scopes: requires `tasks:read`; some arguments or parts of the answer also use `priorities:read`, `projects:read`.
 
-Returns: `ReviewQueueOutput` with `bucket_counts` (object), `remaining_total` (integer), `scope` (string), `tasks` (array of ReviewQueueRecord), `next_cursor` (string or null).
+Returns: `ReviewQueueOutput` with `bucket_counts` (object), `remaining_total` (integer), `scope` (string), `tasks` (array of ReviewQueueRecord), `next_cursor` (string or null), `priorities` (string or null).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |

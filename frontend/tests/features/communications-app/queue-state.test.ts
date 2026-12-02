@@ -61,6 +61,7 @@ function row(overrides: Partial<ItemRow> = {}): ItemRow {
     resolved_at: null,
     source_kind: "manual",
     context_count: 0,
+    priority_tier: null,
     task_id: null,
     task_title: null,
     version: 1,
@@ -188,6 +189,7 @@ describe("queueOf and withPage", () => {
     poll_cursor: "poll-1",
     issued_at: "2026-12-01T10:00:00Z",
     reviews: [],
+    priorities: null,
   };
 
   it("sorts the first page and takes both cursors", () => {
@@ -214,6 +216,7 @@ describe("queueOf and withPage", () => {
       poll_cursor: "poll-ignored",
       issued_at: "2026-12-01T10:05:00Z",
       reviews: [],
+      priorities: null,
     };
     const more = withPage(held, page);
     expect(ids(more.items)).toEqual([uuid(3), uuid(2), uuid(1)]);
@@ -464,6 +467,39 @@ describe("groupByTurn", () => {
       uuid(3),
       uuid(2),
       uuid(1),
+    ]);
+  });
+
+  it("breaks ties in mine by the tier: top, important, none, not now, then the newest change", () => {
+    const groups = groupByTurn(
+      [
+        row({ id: uuid(1), changed_at: at(9) }),
+        row({ id: uuid(2), changed_at: at(1), priority_tier: "not_now" }),
+        row({ id: uuid(3), changed_at: at(2), priority_tier: "important" }),
+        row({ id: uuid(4), changed_at: at(3), priority_tier: "top" }),
+        row({ id: uuid(5), changed_at: at(8) }),
+        row({
+          id: uuid(6),
+          changed_at: at(0),
+          draft: summary({ state: "ready_for_review" }),
+          priority_tier: "not_now",
+        }),
+        row({
+          id: uuid(7),
+          follow_up_on: "2026-11-28",
+          priority_tier: "not_now",
+        }),
+      ],
+      today,
+    );
+    expect(ids(groups.get("mine"))).toEqual([
+      uuid(7),
+      uuid(6),
+      uuid(4),
+      uuid(3),
+      uuid(1),
+      uuid(5),
+      uuid(2),
     ]);
   });
 

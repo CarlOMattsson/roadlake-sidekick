@@ -18,7 +18,6 @@ import { AppFrame } from "../mcp-apps/ui/layout";
 import { useReceipt } from "../mcp-apps/ui/receipt";
 import { useRoomShortcuts } from "../mcp-apps/ui/shortcut-registry";
 import { ErrorNotice } from "../mcp-apps/ui/states";
-import { useCurrentMatterTool } from "./current-matter-tool";
 import { InlineCard } from "./inline-card";
 import { communicationsLabels } from "./labels";
 import { modelContextLine } from "./model-context";
@@ -29,7 +28,8 @@ import {
   type PollListener,
 } from "./open-matter";
 import { QueueFoot, QueueHead } from "./queue-head";
-import { QueuePane } from "./queue-pane";
+import { QueuePane, shownRows } from "./queue-pane";
+import { shownOrder } from "./queue-state";
 import {
   createCommunicationsTransport,
   type ItemChangeRow,
@@ -38,6 +38,7 @@ import {
 import { useLiveQueue } from "./use-live-queue";
 import { useNextReturn, useQueueActions } from "./use-queue-actions";
 import { useReviewOffer } from "./use-review-offer";
+import { useRoomTools } from "./use-room-tools";
 import { useRoomWidth } from "./use-room-width";
 
 import "../mcp-apps/ui/tokens.css";
@@ -104,6 +105,8 @@ function Room(props: RoomProps) {
   const [openId, setOpenId] = useState<string | undefined>(() =>
     focusOf(props.initial),
   );
+  // An App Tool asked for this matter's draft in view: how many times, so another ask shows it again.
+  const [draftAsk, setDraftAsk] = useState<{ id: string; n: number }>();
   const [creating, setCreating] = useState(false);
   const [facts, setFacts] = useState<OpenFacts | undefined>();
   const createKey = useRef<PendingKey | undefined>(undefined);
@@ -142,15 +145,37 @@ function Room(props: RoomProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full, filterKey, facts, selectedKey, transport]);
 
-  // The App Tools probe: a read of what is open, only where SIDEKICK_MCP_APP_TOOLS is on (the bridge decides).
-  useCurrentMatterTool(
+  // App Tools (SIDEKICK_MCP_APP_TOOLS, the bridge decides): a read of what is open, and four that move the view. They
+  // get what the room shows and the same state changes the owner's taps make, and no transport.
+  useRoomTools(
     props.transport.registerTool,
     full && active,
     queue
       ? {
-          filter: queue.filter,
-          open: facts,
-          selected: selectedKey ? selectedKey.split(",") : [],
+          view: {
+            filter: queue.filter,
+            open: facts,
+            selected: selectedKey ? selectedKey.split(",") : [],
+          },
+          openId,
+          shown: shownOrder(
+            shownRows(queue.items, actions.held, stateTab),
+            stateTab,
+            today,
+          ).map((row) => ({
+            id: row.id,
+            hasDraft: row.draft !== null && row.draft.state !== "cancelled",
+          })),
+          open: (id, focus) => {
+            live.touch();
+            setOpenId(id);
+            setDraftAsk((prev) =>
+              focus === "draft" ? { id, n: (prev?.n ?? 0) + 1 } : undefined,
+            );
+          },
+          select: actions.select,
+          showState: (state) =>
+            live.setFilter({ ...queue.filter, states: [state] }),
         }
       : undefined,
   );
@@ -168,6 +193,7 @@ function Room(props: RoomProps) {
 
   function openItem(id: string) {
     live.touch();
+    setDraftAsk(undefined);
     setOpenId(id);
   }
 
@@ -351,10 +377,14 @@ function Room(props: RoomProps) {
               layout={layout}
               onRows={live.applyRows}
               onWritten={live.kick}
-              onClose={() => setOpenId(undefined)}
+              onClose={() => {
+                setDraftAsk(undefined);
+                setOpenId(undefined);
+              }}
               onNavigate={props.onNavigate}
               listen={listen}
               onFacts={onFacts}
+              showDraft={draftAsk?.id === openId ? draftAsk?.n : 0}
             />
           ) : !one ? (
             <div

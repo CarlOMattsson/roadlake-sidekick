@@ -280,6 +280,7 @@ export const getReviewQueueResultShape: Shape = {
   properties: {
     bucket_counts: { type: "object", additionalProperties: { type: "number" } },
     next_cursor: { anyOf: [{ type: "string" }, { type: "null" }] },
+    priorities: { anyOf: [{ type: "string" }, { type: "null" }] },
     remaining_total: { type: "number" },
     scope: { type: "string" },
     tasks: {
@@ -315,6 +316,7 @@ export const getTaskResultShape: Shape = {
       type: "object",
       properties: {
         ai_possible: { type: "boolean" },
+        ambition: { type: "boolean" },
         archived_at: { anyOf: [{ type: "string" }, { type: "null" }] },
         attention_requested: { type: "boolean" },
         blocked_last_reminded_at: {

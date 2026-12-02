@@ -1,6 +1,7 @@
 import { HostToolError } from "../../mcp-apps/bridge";
 import type { RoomTransport } from "../../mcp-apps/room-types";
 import { toolOffered } from "../../mcp-apps/tool-support";
+import { createLinkSearch, type LinkSearch } from "./link-search";
 import {
   HISTORY_LIMIT,
   isPrioritiesBoard,
@@ -20,6 +21,8 @@ export type PrioritiesTransport = {
   read: () => Promise<PrioritiesBoard>;
   history: () => Promise<PrioritiesBoard>;
   write?: (args: PrioritiesWriteArgs) => Promise<PrioritiesWrite>;
+  /** Finds records to link while adding or editing (link-search.ts); absent where the host has no `search`. */
+  searchLinks?: LinkSearch;
 };
 
 /** An answer that is not a board is a failed read, never a board drawn from guesses. */
@@ -32,7 +35,9 @@ export function createPrioritiesTransport(
   transport: RoomTransport,
 ): PrioritiesTransport {
   const { call } = transport;
+  const searchLinks = createLinkSearch(transport);
   return {
+    ...(searchLinks ? { searchLinks } : {}),
     offered: toolOffered(transport, "get_priorities"),
     read: () => call<unknown>("get_priorities", {}).then(asBoard),
     history: () =>

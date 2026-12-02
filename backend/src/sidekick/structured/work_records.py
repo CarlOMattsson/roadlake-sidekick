@@ -161,6 +161,7 @@ class TaskRecord(Output):
     """When a review decision last touched the Task; ordinary edits leave it alone."""
     ai_possible: bool = False
     """The owner marked the Task as possible with AI; Claude can then plan it (`set_ai_plan`)."""
+    ambition: bool = False  # kept in view, never due or reminded of (`ambition_since` is set)
     tags: list[str] = Field(default_factory=list)
     description: str | None
 

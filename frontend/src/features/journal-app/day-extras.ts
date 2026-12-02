@@ -9,10 +9,14 @@ import type {
 } from "./transport";
 
 /**
- * What a day result carries besides its entries: `done` («Gjort») and `communications` («Kommunikation»), each checked
- * here so a malformed or older answer never draws. Both are optional on a day.
+ * What a day result carries besides its entries: `done` («Gjort»), `communications` («Kommunikation») and
+ * `priorities_then` («Viktigast då»), each checked here so a malformed or older answer never draws. All are optional on a day.
  */
-type DayExtras = { done?: JournalDone; communications?: JournalCommunications };
+type DayExtras = {
+  done?: JournalDone;
+  communications?: JournalCommunications;
+  priorities_then?: string;
+};
 
 const count = (n: unknown, shown: number) =>
   typeof n === "number" && Number.isFinite(n) ? Math.max(n, shown) : shown;
@@ -99,21 +103,28 @@ export function communicationsFrom(
   };
 }
 
-/** The checked `done` and `communications` of a day result, each left out when absent or malformed. */
+/** The checked `done`, `communications` and `priorities_then` of a day result, each left out when absent or malformed. */
 export function extrasOf(data: unknown): DayExtras {
-  const { done, communications } = (data ?? {}) as Record<string, unknown>;
+  const { done, communications, priorities_then } = (data ?? {}) as Record<
+    string,
+    unknown
+  >;
   const checkedDone = doneFrom(done);
   const checkedCommunications = communicationsFrom(communications);
+  const then =
+    typeof priorities_then === "string" ? priorities_then.trim() : "";
   return {
     ...(checkedDone ? { done: checkedDone } : {}),
     ...(checkedCommunications ? { communications: checkedCommunications } : {}),
+    ...(then ? { priorities_then: then } : {}),
   };
 }
 
-/** A day read with its `done` and `communications` replaced by the checked ones. */
+/** A day read with its `done`, `communications` and `priorities_then` replaced by the checked ones. */
 export function withExtras(day: JournalDay): JournalDay {
-  const { done, communications, ...rest } = day;
+  const { done, communications, priorities_then, ...rest } = day;
   void done;
   void communications;
+  void priorities_then;
   return { ...rest, ...extrasOf(day) };
 }

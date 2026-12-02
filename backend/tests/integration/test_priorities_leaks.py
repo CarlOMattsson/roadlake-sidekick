@@ -11,7 +11,7 @@ into memory.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -57,8 +57,10 @@ SCOPES = frozenset(
         "journal:read",
         "shopping:read",
         "start:read",
+        "start:write",
     }
 )
+READY_CADENCE = {"frequency": "daily", "local_time": "06:00"}
 
 
 class FixedClock:
@@ -70,7 +72,7 @@ class FixedClock:
 
 
 async def _call(server: SwitchableServer, actor: Actor, name: str, **arguments: Any) -> Any:
-    if name == "set_priorities":
+    if name in ("set_priorities", "save_ready_conversation", "start_ready_conversation"):
         arguments.setdefault("idempotency_key", f"leak-{uuid4().hex}")
     async with server.client(actor) as client:
         return await client.call_tool(name, arguments, meta=APP_ORIGIN, raise_on_error=False)
@@ -154,6 +156,39 @@ async def test_no_text_of_a_priority_reaches_a_log_a_record_a_feed_a_metric_or_a
     for name in ("get_priorities", "get_start", "get_today_brief", "search", "list_recent_changes"):
         await _call(server, claude, name, **({"query": "PRIORITY"} if name == "search" else {}))
     await _call(server, claude, "get_priorities", include_history=True)
+    # The review queue carries the compact block and a past Journal day one line of the titles;
+    # both are read here so the searches below cover them.
+    container.journal.clock = FixedClock(NOON + timedelta(days=5))
+    queue = await _call(server, claude, "get_review_queue")
+    assert REWORDED in json.dumps(queue.structured_content["priorities"])
+    day = await _call(server, claude, "get_journal_day", journal_date="2026-12-01")
+    assert REWORDED in day.structured_content["priorities_then"]
+    # A ready conversation that starts with the block in front of it, and an old board that makes
+    # the insight on Start say something: neither may put a title anywhere but the answer.
+    saved = await _call(
+        server,
+        claude,
+        "save_ready_conversation",
+        changes={"title": "Leak review", "cadence": READY_CADENCE},
+    )
+    assert not saved.is_error, saved.structured_content
+    started = await _call(
+        server,
+        claude,
+        "start_ready_conversation",
+        conversation_id=saved.structured_content["conversation"]["id"],
+    )
+    assert not started.is_error, started.structured_content
+    assert REWORDED in json.dumps(started.structured_content)
+    with container.session_factory.begin() as session:
+        session.execute(
+            text("UPDATE sidekick.priority_boards SET reviewed_at = now() - interval '60 days'")
+        )
+    stale = await _call(server, claude, "get_start")
+    assert stale.structured_content["insight"]["code"] == "priorities_stale"
+    assert not any(
+        sentinel in stale.structured_content["insight"]["text"] for sentinel in SENTINELS
+    )
 
     with container.session_factory.begin() as session:
         searched = {
@@ -214,17 +249,49 @@ async def test_the_answers_of_the_priority_tools_carry_the_text_to_the_owner_onl
     )
     mine = await _call(server, claude, "get_start")
     assert TITLE in json.dumps(mine.structured_content)
+    container.journal.clock = FixedClock(datetime.now(ZONE) + timedelta(days=3))
+    today = datetime.now(ZONE).date().isoformat()
+    assert TITLE in str((await _call(server, claude, "get_review_queue")).structured_content)
+    assert TITLE in str(
+        (await _call(server, claude, "get_journal_day", journal_date=today)).structured_content
+    )
+    brief = await _call(server, claude, "get_today_brief")
+    assert TITLE in json.dumps(brief.structured_content)
+    conversation = await _call(
+        server,
+        claude,
+        "save_ready_conversation",
+        changes={"title": "Mine only", "cadence": READY_CADENCE},
+    )
+    conversation_id = conversation.structured_content["conversation"]["id"]
+    started = await _call(
+        server, claude, "start_ready_conversation", conversation_id=conversation_id
+    )
+    assert TITLE in json.dumps(started.structured_content)
     theirs = Actor(stranger, SCOPES)
-    for name in ("get_priorities", "get_start"):
-        other = await _call(server, theirs, name)
+    for name, arguments in (
+        ("get_priorities", {}),
+        ("get_start", {}),
+        ("get_today_brief", {}),
+        ("get_review_queue", {}),
+        ("get_journal_day", {"journal_date": today}),
+    ):
+        other = await _call(server, theirs, name, **arguments)
         assert not other.is_error
         assert TITLE not in json.dumps(other.structured_content)
         assert all(TITLE not in str(getattr(block, "text", "")) for block in other.content)
     without = Actor(owner, SCOPES - {"priorities:read"})
-    blind = await _call(server, without, "get_start")
-    assert not blind.is_error
-    assert TITLE not in json.dumps(blind.structured_content)
-    assert all(TITLE not in str(getattr(block, "text", "")) for block in blind.content)
+    for name, arguments in (
+        ("get_start", {}),
+        ("get_review_queue", {}),
+        ("get_journal_day", {"journal_date": today}),
+        ("get_today_brief", {}),
+        ("start_ready_conversation", {"conversation_id": conversation_id}),
+    ):
+        blind = await _call(server, without, name, **arguments)
+        assert not blind.is_error, name
+        assert TITLE not in json.dumps(blind.structured_content), name
+        assert all(TITLE not in str(getattr(block, "text", "")) for block in blind.content), name
 
 
 def test_memory_never_names_the_priority_board() -> None:

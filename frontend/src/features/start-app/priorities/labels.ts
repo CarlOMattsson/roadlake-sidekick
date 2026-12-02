@@ -87,12 +87,35 @@ const prioritiesSv = {
   reading: "Tolkning",
   showDetail: (title: string) => `Vad ${title} syftar på`,
   /** An unverified link: a muted word after it, then one tap to confirm it or remove it. */
-  assumption: "antagande",
+  assumption: "stämmer det?",
   verify: "Stämmer",
   verifyLink: (name: string) => `Stämmer: ${name}`,
   removeLink: (name: string) => `Ta bort kopplingen ${name}`,
   verified: (name: string) => `Bekräftad: ${name}`,
   linkRemoved: (name: string) => `Kopplingen borttagen: ${name}`,
+  /** Links set while adding or editing: chips with ×, "+ Koppla" while there is room, and the search sheet. */
+  links: "Kopplingar",
+  link: "Koppla",
+  linkTo: (title: string) => `Koppla ${title}`,
+  linkSheet: "Koppla till",
+  linkSearch: "Sök område, projekt, process, kontakt eller uppgift",
+  linkSearchNoContact: "Sök område, projekt, process eller uppgift",
+  linkSearchHint: "Skriv minst två tecken.",
+  linkSearching: "Söker…",
+  linkNoMatches: (query: string) => `Inget som matchar ”${query}”.`,
+  linkCurrent: "Kopplad",
+  linksFull: "Tre kopplingar är max.",
+  unlink: (name: string) => `Ta bort ${name}`,
+  /** Said in the sheet under Inte nu, before the owner can pick a person the server would refuse. */
+  noContactHere: "Under Inte nu kan en person inte kopplas.",
+  /** In ⋯, on "Flytta till Inte nu" for an entry that links a person. */
+  hasContact: "har en person",
+  /** The add flow opened from a record elsewhere ("Gör till prioritering"): the tier to add it to, then the field. */
+  newEntry: "Ny prioritering",
+  newEntryTier: "Lägg till i",
+  newEntryNoRoom:
+    "Alla nivåer som kan ta den här är fulla. Flytta eller ta bort en för att ge plats.",
+  added: (title: string, tier: string) => `Tillagd under ${tier}: ${title}`,
 };
 
 export type PrioritiesLabels = typeof prioritiesSv;
@@ -168,12 +191,31 @@ const prioritiesEn: PrioritiesLabels = {
   moreLinks: (kind, more) => `${kind} +${more}`,
   reading: "Reading",
   showDetail: (title) => `What ${title} refers to`,
-  assumption: "assumed",
+  assumption: "is that right?",
   verify: "Correct",
   verifyLink: (name) => `Correct: ${name}`,
   removeLink: (name) => `Remove the link ${name}`,
   verified: (name) => `Confirmed: ${name}`,
   linkRemoved: (name) => `Link removed: ${name}`,
+  links: "Links",
+  link: "Link",
+  linkTo: (title) => `Link ${title}`,
+  linkSheet: "Link to",
+  linkSearch: "Search area, project, process, contact or task",
+  linkSearchNoContact: "Search area, project, process or task",
+  linkSearchHint: "Type at least two characters.",
+  linkSearching: "Searching…",
+  linkNoMatches: (query) => `Nothing matches “${query}”.`,
+  linkCurrent: "Linked",
+  linksFull: "Three links is the most.",
+  unlink: (name) => `Remove ${name}`,
+  noContactHere: "A person cannot be linked under Not now.",
+  hasContact: "links a person",
+  newEntry: "New priority",
+  newEntryTier: "Add to",
+  newEntryNoRoom:
+    "Every tier that can take this is full. Move or remove one to make room.",
+  added: (title, tier) => `Added under ${tier}: ${title}`,
 };
 
 export function prioritiesLabelsFor(locale: string): PrioritiesLabels {

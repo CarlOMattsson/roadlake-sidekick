@@ -760,7 +760,7 @@ The open Communications room asks what changed since the cursor it was given.
 
 Access: read
 
-Scopes: requires `communications:read`; some arguments or parts of the answer also use `contacts:read`, `projects:read`, `tasks:read`.
+Scopes: requires `communications:read`; some arguments or parts of the answer also use `contacts:read`, `priorities:read`, `projects:read`, `tasks:read`.
 
 Returns: `PollOutput` with `counts` (CountsRecord), `cursor` (string), `drafts` (array of DraftSummaryRecord), `items` (array of ItemRowRecord), `removed` (array of uuid), `resync` (boolean).
 

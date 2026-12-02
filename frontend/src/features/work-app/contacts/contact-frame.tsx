@@ -12,6 +12,7 @@ export function ContactFrame({
   labels: t,
   moves,
   onOpen,
+  onNavigate,
   contactsOpen,
   refreshKey = 0,
   startEditing = false,
@@ -50,6 +51,8 @@ export function ContactFrame({
         labels={t}
         back={back}
         onEdit={startEdit}
+        transport={transport}
+        onNavigate={onNavigate}
       />
       {phase === "loading" && <p role="status">{t.loading}</p>}
       {phase === "error" && (

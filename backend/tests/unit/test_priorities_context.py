@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from sidekick.shared.priorities_context import (
     MAX_TITLE_CHARS,
+    THEN_MAX_CHARS,
     ContextLine,
     ContextLink,
     priorities_context,
+    priorities_then_line,
 )
 
 PROJECT = ContextLink("project", verified=True)
@@ -93,3 +95,18 @@ def test_a_task_link_is_tagged_like_the_other_kinds() -> None:
 
     assert block is not None
     assert block.splitlines()[1] == "top: Call the landlord [task, task?]"
+
+
+def test_the_line_for_a_past_day_lists_top_then_important_and_nothing_else() -> None:
+    assert priorities_then_line([], []) is None
+    assert priorities_then_line(["A", "B"], ["C"]) == "A · B · C"
+    assert priorities_then_line([], ["C"]) == "C"
+
+
+def test_the_line_for_a_past_day_cuts_each_title_and_fits_its_cap() -> None:
+    long = "x" * 200
+    line = priorities_then_line([long] * 3, [long] * 3)
+
+    assert line is not None
+    assert len(line) <= THEN_MAX_CHARS
+    assert all(len(title) <= MAX_TITLE_CHARS for title in line.split(" · "))

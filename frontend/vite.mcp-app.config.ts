@@ -49,7 +49,10 @@ const apps = {
 // 2026-12-01: 340 KiB to 344 KiB for the priorities card and Start's "Viktigast nu" line (issue #62, the card and
 // the line: three tiers with add, edit, reorder, move, remove, the conflict view, Tidigare and the links to confirm, in both languages; +7 210
 // bytes over the 344 297 of the branch it was built on; measured 351 889 bytes, 343.6 KiB, with the generated types).
-const GZIP_BUDGET_BYTES = 344 * 1024;
+// 2026-12-02: 344 KiB to 352 KiB for issue #62 phase 2 (the link picker across five kinds, the Top mark on rows,
+// the priority shortcuts in the menus, "Viktigast då" in Dagbok) and the Communications view tools (App Tools);
+// measured 357 137 bytes, 348.8 KiB.
+const GZIP_BUDGET_BYTES = 352 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

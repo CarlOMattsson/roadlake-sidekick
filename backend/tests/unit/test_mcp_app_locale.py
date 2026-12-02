@@ -54,16 +54,18 @@ def test_the_ai_usage_row_is_declared_only_when_switched_on() -> None:
     assert shown.count('<meta name="sidekick-ai-usage" content="on">') == 1
 
 
-def test_the_app_tools_probe_is_declared_only_when_switched_on(
+def test_app_tools_are_on_by_default_and_declared_only_while_on(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     html = "<html><head></head><body></body></html>"
-    assert Settings.model_fields["mcp_app_tools"].default is False
-    assert "sidekick-app-tools" not in with_app_context(html, "sv", [], None)
+    assert Settings.model_fields["mcp_app_tools"].default is True
+    assert "sidekick-app-tools" not in with_app_context(html, "sv", [], None, app_tools=False)
     shown = with_app_context(html, "sv", [], None, app_tools=True)
     assert shown.count('<meta name="sidekick-app-tools" content="on">') == 1
-    monkeypatch.setenv("SIDEKICK_MCP_APP_TOOLS", "true")
-    assert Settings().mcp_app_tools is True
+    monkeypatch.delenv("SIDEKICK_MCP_APP_TOOLS", raising=False)
+    assert Settings(_env_file=None).mcp_app_tools is True
+    monkeypatch.setenv("SIDEKICK_MCP_APP_TOOLS", "false")
+    assert Settings(_env_file=None).mcp_app_tools is False
 
 
 def test_a_neutral_copy_is_declared_only_when_switched_on(

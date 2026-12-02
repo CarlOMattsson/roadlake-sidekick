@@ -6,8 +6,7 @@ import { ErrorNotice } from "../../mcp-apps/ui/states";
 import { useToolSupport } from "../../mcp-apps/tool-support";
 import { projectStatusLabel } from "../shared/labels";
 import { DetailMenu } from "../../mcp-apps/ui/detail-menu";
-import { menuButtonKeys } from "../../mcp-apps/ui/menu";
-import { MoreIcon } from "../tasks/task-detail-controls";
+import { DetailMoreButton } from "../view/parts/detail-more";
 import { ProjectEditor } from "./project-edit";
 import { CreateParentTask } from "./parent-task-create";
 import type {
@@ -31,6 +30,7 @@ import { WriteStatus } from "../view/parts/write-status";
 import { TagField } from "../../mcp-apps/ui/tags";
 import { KnownTags, useWorkTags } from "../shared/work-tags";
 import { useQueuedRecords } from "../shared/use-queued-records";
+import { usePriorityShortcut } from "../shared/use-priority-shortcut";
 import { WaitingLine } from "../shared/waiting-line";
 
 export function ProjectFrame({
@@ -39,6 +39,7 @@ export function ProjectFrame({
   labels: t,
   moves,
   onOpen,
+  onNavigate,
   refreshKey = 0,
   back,
 }: FrameProps & { id: string }) {
@@ -51,7 +52,9 @@ export function ProjectFrame({
   // or create a Task here yet.
   const offers = useToolSupport(transport);
   const editOffered = offers("update_project");
-  // The ⋯ in the Back row holds `edit`, as a Task's and a Contact's do; a tap on the title edits too.
+  const priority = usePriorityShortcut(transport, t.dateLocale, onNavigate);
+  // The ⋯ in the Back row holds `edit`, as a Task's and a Contact's do, and the shortcut into the priorities card;
+  // a tap on the title edits too.
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -155,20 +158,15 @@ export function ProjectFrame({
         back={back}
         kicker={phase !== "gone" ? t.project : undefined}
         actions={
-          phase === "ready" && project && editOffered ? (
-            <button
-              ref={moreButton}
-              type="button"
-              className="sk-iconbtn work-detail-action"
-              aria-label={t.moreActions}
-              aria-expanded={menuOpen}
-              aria-controls={menuOpen ? menuId : undefined}
+          phase === "ready" && project && (editOffered || priority.offered) ? (
+            <DetailMoreButton
+              buttonRef={moreButton}
+              label={t.moreActions}
+              open={menuOpen}
+              menuId={menuId}
               disabled={write.kind === "busy" || editing}
-              onClick={() => setMenuOpen(!menuOpen)}
-              onKeyDown={menuButtonKeys(menuOpen, setMenuOpen)}
-            >
-              <MoreIcon />
-            </button>
+              setOpen={setMenuOpen}
+            />
           ) : undefined
         }
       />
@@ -190,18 +188,27 @@ export function ProjectFrame({
       {phase === "ready" && project && waiting && (
         <WaitingLine text={t.queued} />
       )}
-      {phase === "ready" && project && editOffered && menuOpen && (
-        <DetailMenu
-          id={menuId}
-          anchor={moreButton}
-          busy={write.kind === "busy" || editing}
-          edit={{ label: t.edit, onChoose: startEdit }}
-          onClose={() => {
-            setMenuOpen(false);
-            moreButton.current?.focus();
-          }}
-        />
-      )}
+      {phase === "ready" &&
+        project &&
+        (editOffered || priority.offered) &&
+        menuOpen && (
+          <DetailMenu
+            id={menuId}
+            anchor={moreButton}
+            busy={write.kind === "busy" || editing}
+            edit={
+              editOffered ? { label: t.edit, onChoose: startEdit } : undefined
+            }
+            extra={priority.choice(
+              { kind: "project", id: project.id, label: project.title },
+              () => setMenuOpen(false),
+            )}
+            onClose={() => {
+              setMenuOpen(false);
+              moreButton.current?.focus();
+            }}
+          />
+        )}
       {phase === "loading" && <p role="status">{t.loading}</p>}
       {phase === "error" && (
         <ErrorNotice

@@ -230,6 +230,7 @@ export function AgendaRow({
             disabled={disabled}
             onOpen={ctx.onOpen}
             hint={choices ? rowMenuHint(t) : undefined}
+            locale={t.dateLocale}
           />
           {sending ? (
             <p className="work-card-meta">

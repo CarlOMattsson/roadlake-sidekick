@@ -87,8 +87,9 @@ def with_ai_usage(html: str, shown: bool) -> str:
 def with_app_tools(html: str, enabled: bool) -> str:
     """Declares that the app may expose its own tools to the host (SIDEKICK_MCP_APP_TOOLS).
 
-    A probe of the MCP Apps `appCapabilities.tools`. Without the meta (the default) the app declares
-    no tools and answers no `tools/list` or `tools/call` from the host.
+    The MCP Apps `appCapabilities.tools`: tools that only move what a room shows and never write.
+    The setting is on by default; without the meta (it is set to false) the app declares no tools
+    and answers no `tools/list` or `tools/call` from the host.
     """
     if not enabled:
         return html

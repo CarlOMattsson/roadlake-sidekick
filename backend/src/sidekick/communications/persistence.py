@@ -32,6 +32,8 @@ from sidekick.communications.domain import (
     Responsibility,
     SourceKind,
 )
+from sidekick.priorities.domain import Tier
+from sidekick.priorities.persistence import PriorityTierLookup
 from sidekick.shared.errors import ConflictError, NotFoundError
 from sidekick.shared.observability import TelemetryPort
 from sidekick.shared.persistence.models import (
@@ -349,6 +351,15 @@ class CommunicationStore(ContextStore):
             else {}
         )
         return LinkNames(contacts=contacts, projects=projects, tasks=tasks)
+
+    @staticmethod
+    def priority_tiers(
+        session: Session, owner_id: UUID, item_ids: Iterable[UUID]
+    ) -> dict[UUID, Tier]:
+        """The tier each of the owner's matters takes from the priority board, in one query. It
+        reads the matter's links only: never its text, and never the context of its source."""
+
+        return PriorityTierLookup.for_matters(session, owner_id, item_ids)
 
     @staticmethod
     def touch_item(session: Session, owner_id: UUID, item_id: UUID, now: datetime) -> None:

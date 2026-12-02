@@ -107,6 +107,8 @@ class StartedConversation:
     unavailable: tuple[Ingredient, ...]
     truncated: bool
     """True when lines had to go to keep the answer within its size."""
+    priorities: str | None = None
+    """The owner's priorities block, when the caller may read it and something is ranked."""
 
 
 class ReadyConversationService:
@@ -363,20 +365,24 @@ class ReadyConversationService:
             day=today,
         )
 
-        def note_failure(ingredient: Ingredient, error: Exception) -> None:
+        def note_failure(part: str, error: Exception) -> None:
             log_failure(
                 LOGGER,
                 "ready_ingredient_unavailable",
                 error,
                 correlation_id=correlation_id,
-                operation=f"start_ready_conversation.{ingredient.value}",
+                operation=f"start_ready_conversation.{part}",
             )
 
         composition = compose_ingredients(
             actor, now, self.zone, view.conversation.ingredients, self.sources, note_failure
         )
         return StartedConversation(
-            view, composition.blocks, composition.unavailable, composition.truncated
+            view,
+            composition.blocks,
+            composition.unavailable,
+            composition.truncated,
+            composition.priorities,
         )
 
     # --- helpers --------------------------------------------------------------------------

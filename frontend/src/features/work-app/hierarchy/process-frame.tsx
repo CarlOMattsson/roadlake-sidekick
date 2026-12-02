@@ -1,5 +1,8 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { DetailMenu } from "../../mcp-apps/ui/detail-menu";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
+import { DetailMoreButton } from "../view/parts/detail-more";
+import { usePriorityShortcut } from "../shared/use-priority-shortcut";
 import { useToolSupport } from "../../mcp-apps/tool-support";
 import { hierarchyStatusLabel, knownLabel } from "../shared/labels";
 import { CreateParentTask } from "./parent-task-create";
@@ -32,6 +35,7 @@ export function ProcessFrame({
   labels: t,
   moves,
   onOpen,
+  onNavigate,
   refreshKey = 0,
   back,
 }: FrameProps & { id: string }) {
@@ -44,6 +48,11 @@ export function ProcessFrame({
   const tasksOffered = offers("list_tasks", { process_id: id });
   const createOffered = offers("create_task");
   const domainName = useDomainName(transport, process?.domain_id);
+  // The Process is read only here: its ⋯ holds the shortcut into the priorities card and nothing else.
+  const priority = usePriorityShortcut(transport, t.dateLocale, onNavigate);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const moreButton = useRef<HTMLButtonElement>(null);
   useFrameRead(
     frame,
     useCallback(() => transport.getProcess(id), [transport, id]),
@@ -80,10 +89,36 @@ export function ProcessFrame({
       <DetailBar
         back={back}
         kicker={phase !== "gone" ? pl.process : undefined}
+        actions={
+          phase === "ready" && process && priority.offered ? (
+            <DetailMoreButton
+              buttonRef={moreButton}
+              label={t.moreActions}
+              open={menuOpen}
+              menuId={menuId}
+              setOpen={setMenuOpen}
+            />
+          ) : undefined
+        }
       />
       <DetailTitle heading={heading}>
         {phase === "ready" && process ? process.name : pl.process}
       </DetailTitle>
+      {phase === "ready" && process && priority.offered && menuOpen && (
+        <DetailMenu
+          id={menuId}
+          anchor={moreButton}
+          busy={false}
+          extra={priority.choice(
+            { kind: "process", id: process.id, label: process.name },
+            () => setMenuOpen(false),
+          )}
+          onClose={() => {
+            setMenuOpen(false);
+            moreButton.current?.focus();
+          }}
+        />
+      )}
       {phase === "loading" && <p role="status">{t.loading}</p>}
       {phase === "error" && (
         <ErrorNotice

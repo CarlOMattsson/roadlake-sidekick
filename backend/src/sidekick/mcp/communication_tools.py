@@ -55,6 +55,7 @@ from sidekick.mcp.change_source import REQUIRES_APP_META
 from sidekick.mcp.correlation import request_correlation_id_or_new
 from sidekick.mcp.idempotency import IdempotencyKey
 from sidekick.mcp.patch import CLEAR_SENTENCE, sent
+from sidekick.mcp.priorities_block import priorities_block
 from sidekick.mcp.results import card_result, output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.tool_context import ToolContext
@@ -309,8 +310,9 @@ def _register_get(mcp: FastMCP, ctx: ToolContext) -> None:
         limit: Annotated[int, Field(ge=1, le=25)] = 25,
         cursor: str | None = None,
     ) -> ToolResult:
+        actor = ctx.actor_provider()
         page = ctx.container.communications.list_queue(
-            ctx.actor_provider(),
+            actor,
             states=tuple(states) if states else (ItemState.OPEN, ItemState.DEFERRED),
             attention=attention,
             responsibility=responsibility,
@@ -321,14 +323,19 @@ def _register_get(mcp: FastMCP, ctx: ToolContext) -> None:
             limit=limit,
             cursor=cursor,
         )
-        output = queue_output(page)
+        # The board is read with its own scope; a caller without it, an empty board or a board
+        # that cannot be read gets neither the field nor the lines. Nothing of the board enters
+        # a matter.
+        block = priorities_block(ctx, actor)
+        output = queue_output(page, block)
         rows = [
             f"- {item.id} | v{item.version} | {cell(item.title)} | {item.attention.value} | "
             f"{item.responsibility.value} | {item.state.value}"
             f"{' | draft ' + item.draft.state.value if item.draft else ''}"
             for item in output.items
         ]
-        return result(output.model_dump(mode="json"), "\n".join([_queue_line(output), *rows]))
+        lines = [_queue_line(output), *rows, *([block] if block else [])]
+        return result(output.model_dump(mode="json"), "\n".join(lines))
 
 
 def _register_item(mcp: FastMCP, ctx: ToolContext) -> None:

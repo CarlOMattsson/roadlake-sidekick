@@ -11,7 +11,7 @@ latest automation run's own summary in it was written by a model, and it says so
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, tzinfo
 from typing import Literal, Protocol, TypedDict
@@ -19,6 +19,7 @@ from uuid import UUID
 
 from sidekick.automations.domain.activity import PendingSuggestions, RunFacts, WindowCounts
 from sidekick.shared.locale import AppLocale
+from sidekick.shared.priorities_context import ContextLine, ContextLink, priorities_context
 from sidekick.shared.types import Actor
 from sidekick.start.application.compose import (
     AgendaItem,
@@ -82,10 +83,17 @@ class StartSuggestions(ClosedRecord):
     """How many automations the pending suggestions come from."""
 
 
+class StartTodayRow(BriefTaskRecord):
+    """A row of today, with the tier the owner's board gives a Task (issue #62)."""
+
+    priority_tier: Literal["top", "important", "not_now"] | None = None
+    """Only with `priorities:read`, and only for a Task the board reaches; null otherwise."""
+
+
 class StartToday(ClosedRecord):
     overdue_count: int
     today_count: int
-    items: list[BriefTaskRecord]
+    items: list[StartTodayRow]
     """At most `TODAY_ROW_LIMIT` rows, the oldest due first."""
     truncated: bool
 
@@ -153,6 +161,23 @@ class StartPriorities(ClosedRecord):
     top: list[StartPriority]
     important: list[StartPriority]
     not_now: list[StartPriority]
+
+
+def priorities_block(board: StartPriorities) -> str | None:
+    """The compact block of the board for the model to read, or `None` when nothing is ranked."""
+
+    def lines(rows: list[StartPriority]) -> list[ContextLine]:
+        return [
+            ContextLine(
+                row.title,
+                tuple(ContextLink(link.kind, link.status == "verified") for link in row.links),
+            )
+            for row in rows
+        ]
+
+    return priorities_context(
+        board.version, lines(board.top), lines(board.important), lines(board.not_now)
+    )
 
 
 class PartUnavailable(ClosedRecord):
@@ -245,9 +270,26 @@ class CommunicationsSource(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class PriorityUpkeep:
+    """Counts about how the board is kept; the source of the two priority insights."""
+
+    days_since_reviewed: int
+    quiet_top: int
+
+
 class PrioritiesSource(Protocol):
     def board(self, actor: Actor) -> StartPriorities:
         """The owner's board; empty tiers when nothing is ranked."""
+        ...
+
+    def upkeep(self, actor: Actor, *, now: datetime) -> PriorityUpkeep | None:
+        """How the board is kept as of `now`; `None` when nothing is ranked."""
+        ...
+
+    def task_tiers(self, actor: Actor, task_ids: Collection[UUID]) -> Mapping[UUID, str]:
+        """The tier name each Task takes from the board, in one read; a Task the board does
+        not reach has no entry."""
         ...
 
 
@@ -302,10 +344,17 @@ class _Composer:
         items, capped = agenda
         brief = tasks_from_agenda(items, capped, show_project="projects:read" in self.actor.scopes)
         if brief.overdue_count or brief.today_count:
+            rows = brief.items[:TODAY_ROW_LIMIT]
+            tiers = self._tiers_of(rows)
             self.parts["today"] = StartToday(
                 overdue_count=brief.overdue_count,
                 today_count=brief.today_count,
-                items=brief.items[:TODAY_ROW_LIMIT],
+                items=[
+                    StartTodayRow.model_validate(
+                        {**row.model_dump(), "priority_tier": tiers.get(row.id)}
+                    )
+                    for row in rows
+                ],
                 truncated=brief.overdue_count + brief.today_count > TODAY_ROW_LIMIT,
             )
         self.facts = replace(
@@ -314,6 +363,18 @@ class _Composer:
             today_tasks=brief.today_count,
             tomorrow_tasks=_due_tomorrow(items, self.now, self.zone),
         )
+
+    def _tiers_of(self, rows: Sequence[BriefTaskRecord]) -> Mapping[UUID, str]:
+        """The board's tier of the Tasks among `rows`, one read; empty without `priorities:read`.
+        A failed read costs the marks and not the rows."""
+
+        task_ids = [row.id for row in rows if row.kind == "task"]
+        if "priorities:read" not in self.actor.scopes or not task_ids:
+            return {}
+        found = self._attempt(
+            "priorities", lambda: self.sources.priorities.task_tiers(self.actor, task_ids)
+        )
+        return found or {}
 
     def waiting(self) -> None:
         waiting = self._attempt("waiting", lambda: self.sources.waiting.waiting_tasks(self.actor))
@@ -411,8 +472,22 @@ class _Composer:
 
     def priorities(self) -> None:
         board = self._attempt("priorities", lambda: self.sources.priorities.board(self.actor))
-        if board is not None:
-            self.parts["priorities"] = board
+        if board is None:
+            return
+        self.parts["priorities"] = board
+        if not (board.top or board.important or board.not_now):
+            return
+        # The insight reads the board again for its two counts; a failure there costs the
+        # insight and not the board that was already read.
+        upkeep = self._attempt(
+            "insight", lambda: self.sources.priorities.upkeep(self.actor, now=self.now)
+        )
+        if upkeep is not None:
+            self.facts = replace(
+                self.facts,
+                priorities_idle_days=upkeep.days_since_reviewed,
+                quiet_top_priorities=upkeep.quiet_top,
+            )
 
     def finish(self, locale: AppLocale) -> StartView:
         counts = {

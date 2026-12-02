@@ -22,8 +22,11 @@ from sidekick.journal.domain.records import DaySummaryStatus, EntryRelations, Re
 from sidekick.journal.domain.source import SourceType
 from sidekick.journal.domain.summary import DailySummary, SummaryContent
 from sidekick.memory.domain import MemoryKind
+from sidekick.priorities.application import READ_SCOPE as PRIORITIES_READ
+from sidekick.priorities.domain import Tier
 from sidekick.shared.change_source import current_change_source
 from sidekick.shared.errors import ValidationError
+from sidekick.shared.priorities_context import THEN_MAX_CHARS, priorities_then_line
 from sidekick.shared.text_guard import NoImageData
 from sidekick.shared.types import MAX_CURSOR_LENGTH, Actor
 from sidekick.structured.base import Output
@@ -206,6 +209,9 @@ class JournalDayResult(Output):
     communications: DayCommunicationsRecord
     # The photos that hang on the day itself, not on one of its entries.
     day_attachments: PhotoAttachments = Field(default_factory=PhotoAttachments)
+    # What ranked top or important on this past day, in one line of the owner's own titles. Only
+    # with priorities:read, only for a day before today and only when the board held such a row.
+    priorities_then: Annotated[str, Field(max_length=THEN_MAX_CHARS)] | None = None
 
 
 class JournalKeyPointInput(Output):
@@ -469,6 +475,19 @@ def _owner_today(container: Container) -> date:
     return owner_today(container.journal.clock.now(), container.settings.owner_zone)
 
 
+def _priorities_then(container: Container, actor: Actor, day: date, today: date) -> str | None:
+    """The board's top and important titles as of a past `day`; None for today or later, without
+    `priorities:read`, or when the board held neither."""
+
+    if day >= today or PRIORITIES_READ not in actor.scopes:
+        return None
+    rows = container.priorities.rows_as_of(actor, day, container.settings.owner_zone)
+    return priorities_then_line(
+        [row.title for row in rows if row.tier is Tier.TOP],
+        [row.title for row in rows if row.tier is Tier.IMPORTANT],
+    )
+
+
 def journal_entries_structured(
     container: Container,
     actor: Actor,
@@ -569,10 +588,11 @@ def journal_day_structured(
         limit=limit,
         cursor=cursor,
     )
+    today = _owner_today(container)
     return JournalDayResult(
         journal_date=day.journal_date,
         owner_timezone=container.settings.owner_timezone,
-        today=_owner_today(container),
+        today=today,
         entries=entry_records_with_relations(
             container, actor, day.entries, include_content=include_content
         ),
@@ -584,6 +604,7 @@ def journal_day_structured(
         day_attachments=attachments_record(
             container.journal_photos.day_summary(actor, day.journal_date)
         ),
+        priorities_then=_priorities_then(container, actor, day.journal_date, today),
     )
 
 

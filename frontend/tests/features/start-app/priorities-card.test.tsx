@@ -542,8 +542,11 @@ describe("the priorities card", () => {
           throw new HostToolError("validation_error", reason);
         },
       });
+      // An entry without a person: the card holds a move with one back itself (see the links tests).
       fireEvent.click(
-        screen.getByRole("button", { name: "Fler val för Avsluta uppsatsen" }),
+        screen.getByRole("button", {
+          name: "Fler val för Familjemiddagar varje söndag",
+        }),
       );
       fireEvent.click(
         screen.getByRole("button", { name: "Flytta till Inte nu" }),

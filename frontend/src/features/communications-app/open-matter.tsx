@@ -39,6 +39,7 @@ export function OpenMatter({
   onNavigate,
   listen,
   onFacts,
+  showDraft,
 }: {
   api: CommunicationsTransport;
   id: string;
@@ -54,6 +55,8 @@ export function OpenMatter({
   /** Hands the room the matter's poll listener (undefined: none). */
   listen: (listener: PollListener | undefined) => void;
   onFacts: (facts: OpenFacts | undefined) => void;
+  /** Counts the times an App Tool asked for this matter's draft in view (0: never); one column shows the draft layer. */
+  showDraft?: number;
 }) {
   const open = useOpenItem(api, id, onRows);
   const draft = useDraftEditor({
@@ -63,7 +66,13 @@ export function OpenMatter({
     reload: open.reload,
     onSaved: onWritten,
   });
-  const [drafting, setDrafting] = useState(false);
+  const [drafting, setDrafting] = useState((showDraft ?? 0) > 0);
+  // Another ask for the draft (an App Tool's) shows it again, also after the owner went back to the matter.
+  const [asked, setAsked] = useState(showDraft ?? 0);
+  if ((showDraft ?? 0) !== asked) {
+    setAsked(showDraft ?? 0);
+    if ((showDraft ?? 0) > 0) setDrafting(true);
+  }
 
   // A poll that names this matter: another version reads it again; a draft summary that is news does the same
   // through the editor. The owner's own saves come back with the version already held and read nothing.

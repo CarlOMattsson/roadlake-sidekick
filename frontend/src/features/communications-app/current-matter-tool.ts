@@ -1,7 +1,4 @@
-import { useEffect, useRef } from "react";
-
 import { textResult, type AppTool } from "../mcp-apps/app-tools";
-import type { RoomTransport } from "../mcp-apps/room-types";
 import { modelContextLine } from "./model-context";
 import type { OpenFacts } from "./open-matter";
 import type { QueueFilter } from "./transport";
@@ -16,10 +13,11 @@ export type RoomView = {
 };
 
 /**
- * The App Tools probe's one tool (plan-kommunikation-komplett §5, K7): a read of what the Communications room has open.
+ * The App Tools read (plan-kommunikation-komplett §5): what the Communications room has open.
  * It answers ids, versions, the filter and the count of chosen matters, never a title, a note or a draft's text, the
  * same line `modelContextLine` gives the host model. It changes nothing, and it exists only where the host is
- * asked for it (SIDEKICK_MCP_APP_TOOLS); the bridge ignores the registration otherwise.
+ * asked for it (SIDEKICK_MCP_APP_TOOLS); the bridge ignores the registration otherwise. The four tools that move the
+ * view are in view-tools.ts.
  */
 export function currentMatterTool(read: () => RoomView | undefined): AppTool {
   return {
@@ -46,23 +44,4 @@ export function currentMatterTool(read: () => RoomView | undefined): AppTool {
       );
     },
   };
-}
-
-/**
- * Registers the tool while the full room is mounted and shown. `view` is read at call time through a ref, so the tool's
- * definition never changes as the owner moves between matters (the host's "Always allow" is per definition).
- */
-export function useCurrentMatterTool(
-  register: RoomTransport["registerTool"],
-  shown: boolean,
-  view: RoomView | undefined,
-) {
-  const latest = useRef(view);
-  useEffect(() => {
-    latest.current = view;
-  });
-  useEffect(() => {
-    if (!register || !shown) return;
-    return register(currentMatterTool(() => latest.current));
-  }, [register, shown]);
 }

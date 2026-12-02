@@ -77,6 +77,11 @@ export type JournalDay = Pick<
   summary: JournalDaySummary;
   done?: JournalDone;
   communications?: JournalCommunications;
+  /**
+   * The titles that ranked top or important on this past day, one line (`priorities_then`). Null or absent for today, for an older
+   * server, without the priorities scope, or when the board held none: the day then shows no «Viktigast då» row.
+   */
+  priorities_then?: string | null;
   /** The owner's IANA zone, named by the server; absent from an older server. */
   owner_timezone?: string;
 } & DayPhotoIds;

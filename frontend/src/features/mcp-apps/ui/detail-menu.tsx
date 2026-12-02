@@ -1,13 +1,13 @@
 import type { RefObject } from "react";
 import { Menu, MenuItem } from "./menu";
 
-type MenuChoice = { label: string; onChoose: () => void };
+export type MenuChoice = { label: string; onChoose: () => void };
 type MenuToggle = MenuChoice & { pressed: boolean };
 
 /**
  * The menu of a detail view's ⋯ button (the button sits in the Back row of the Task and Project frames), a `Menu`:
  * a popover under the button with a mouse or in a wide frame, the panel under the title on a phone. `edit` first
- * (design system §3, back row), then the record's mark, then `archive` (Restore for an archived record) in the text
+ * (design system §3, back row), then the record's mark, a shortcut (`extra`), then `archive` (Restore for an archived record) in the text
  * colour: Restore undoes it, so it writes at once and the page shows its receipt. Only a deletion is drawn in the
  * danger colour, last. Escape, Tab or a press outside closes it; `onClose` gives the focus back to ⋯.
  */
@@ -17,6 +17,7 @@ export function DetailMenu({
   busy,
   edit,
   toggle,
+  extra,
   archive,
   remove,
   onClose,
@@ -29,6 +30,8 @@ export function DetailMenu({
   edit?: MenuChoice;
   /** A mark the record carries or not (a Task's "Möjlig med AI"): pressed while it is set, ticked at the entry's end. */
   toggle?: MenuToggle;
+  /** A plain entry that leads out of the record (a shortcut into another room), after the mark and before `archive`. */
+  extra?: MenuChoice;
   /** An `archive`, or a `restore` for an archived record; no question first, because Restore and `undo` undo it. */
   archive?: MenuChoice;
   /** A Task's `deleteTask` in the danger colour; no question first, because the trash and `undo` undo it. */
@@ -51,6 +54,13 @@ export function DetailMenu({
           onChoose={toggle.onChoose}
           disabled={busy}
           pressed={toggle.pressed}
+        />
+      )}
+      {extra && (
+        <MenuItem
+          label={extra.label}
+          onChoose={extra.onChoose}
+          disabled={busy}
         />
       )}
       {archive && (

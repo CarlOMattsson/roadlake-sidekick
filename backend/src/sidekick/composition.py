@@ -76,6 +76,7 @@ from sidekick.start.application.ready import ReadyConversationService
 from sidekick.start.persistence import SqlReadyStore
 from sidekick.start.sources import (
     JournalDiaryDaySource,
+    PrioritiesBoardSource,
     ShoppingListsSource,
     WaitingTasksSource,
     WorkAgendaSource,
@@ -385,6 +386,16 @@ def _create_communications(
     )
 
 
+def _create_references(
+    factory: SessionFactory, telemetry: TelemetryPort, cursor_codec: CursorCodec
+) -> ExternalReferenceService:
+    """The links from Sidekick records to things that live in other systems."""
+
+    return ExternalReferenceService(
+        ExternalReferenceStore(factory, telemetry), SystemClock(), telemetry, cursor_codec
+    )
+
+
 def _create_priorities(factory: SessionFactory, telemetry: TelemetryPort) -> PriorityService:
     """The owner's priority board: three tiers of three, with its history."""
 
@@ -402,6 +413,7 @@ def _create_ready_service(
         JournalDayService,
         AutomationActivityService,
     ],
+    priorities: PriorityService,
 ) -> ReadyConversationService:
     """The ready conversations: stored on their own, and composed from the other rooms on start."""
 
@@ -416,6 +428,7 @@ def _create_ready_service(
             automations=automation_activity,
             shopping=ShoppingListsSource(shopping),
             diary=JournalDiaryDaySource(journal_day),
+            priorities=PrioritiesBoardSource(priorities),
         ),
     )
 
@@ -534,6 +547,7 @@ def create_container(
     )
     shopping = _create_shopping_service(factory, settings, resolved_telemetry)
     automation_activity = AutomationActivityService(automation_store)
+    priorities = _create_priorities(factory, resolved_telemetry)
     companion_devices = CompanionDeviceService(CompanionDeviceStore(factory), auth_service)
     webhook_tokens = WebhookTokenService(WebhookTokenStore(factory), auth_service)
     container = Container(
@@ -562,12 +576,7 @@ def create_container(
             stores.journal, create_photo_files(settings), SystemClock()
         ),
         shopping=shopping,
-        references=ExternalReferenceService(
-            ExternalReferenceStore(factory, resolved_telemetry),
-            SystemClock(),
-            resolved_telemetry,
-            cursor_codec,
-        ),
+        references=_create_references(factory, resolved_telemetry, cursor_codec),
         search=SearchService(
             SearchStore(factory, resolved_telemetry), cursor_codec, resolved_telemetry
         ),
@@ -597,10 +606,11 @@ def create_container(
             settings,
             resolved_telemetry,
             (work_lists, contacts, shopping, journal_day, automation_activity),
+            priorities,
         ),
         communications=_create_communications(factory, settings, resolved_telemetry, cursor_codec),
         communication_start_counter=CommunicationStartCounter(factory, resolved_telemetry),
-        priorities=_create_priorities(factory, resolved_telemetry),
+        priorities=priorities,
         companion_devices=companion_devices,
         push_subscriptions=PushSubscriptionService.from_settings(
             SqlPushSubscriptionStore(factory), settings

@@ -6,6 +6,7 @@ for the few facts it needs. Each adapter only maps, and holds no selection rule.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import replace
 from datetime import date, datetime
 from uuid import UUID
@@ -30,13 +31,16 @@ from sidekick.start.application.ingredients import DiaryDay, DiaryEntryLine
 from sidekick.start.application.ready import ReadyConversationService
 from sidekick.start.application.start import (
     CommunicationFacts,
+    PriorityUpkeep,
     ReadyFacts,
     StartPriorities,
     StartPriority,
     StartPriorityLink,
     WaitingTask,
     WaitingTasks,
+    priorities_block,
 )
+from sidekick.start.domain.insights import TOP_PRIORITY_QUIET_DAYS
 from sidekick.work.application.models import WorkQuery, WorkRow
 from sidekick.work.application.work_lists import WorkListService
 
@@ -196,6 +200,23 @@ class PrioritiesBoardSource:
             important=lines(view.important),
             not_now=lines(view.not_now),
         )
+
+    def upkeep(self, actor: Actor, *, now: datetime) -> PriorityUpkeep | None:
+        kept = self._priorities.upkeep(actor, now=now, quiet_days=TOP_PRIORITY_QUIET_DAYS)
+        if kept is None:
+            return None
+        return PriorityUpkeep(kept.days_since_reviewed, kept.quiet_top)
+
+    def task_tiers(self, actor: Actor, task_ids: Collection[UUID]) -> dict[UUID, str]:
+        return {
+            task_id: tier.value
+            for task_id, tier in self._priorities.tiers_for_tasks(actor, task_ids).items()
+        }
+
+    def block(self, actor: Actor) -> str | None:
+        """The compact block of the board for the model, or `None` when nothing is ranked."""
+
+        return priorities_block(self.board(actor))
 
 
 class ReadyNowSource:

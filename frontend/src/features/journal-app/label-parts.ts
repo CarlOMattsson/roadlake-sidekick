@@ -4,6 +4,7 @@ import { entryReadEn, entryReadSv } from "./entry-read-labels";
 import { glanceEn, glanceSv } from "./glance-labels";
 import { mattersEn, mattersSv } from "./matters-labels";
 import { memoryEn, memorySv } from "./memory-labels";
+import { prioritiesThenEn, prioritiesThenSv } from "./priorities-then-labels";
 import { queuedEn, queuedSv } from "./queued-labels";
 import { receiptEn, receiptSv } from "./receipt-labels";
 import { taggedEn, taggedSv } from "./tagged-labels";
@@ -23,6 +24,7 @@ export const partsEn = {
   ...receiptEn,
   ...dayPhotoEn,
   ...mattersEn,
+  ...prioritiesThenEn,
 };
 export const partsSv = {
   ...draftConfirmSv,
@@ -36,4 +38,5 @@ export const partsSv = {
   ...receiptSv,
   ...dayPhotoSv,
   ...mattersSv,
+  ...prioritiesThenSv,
 };

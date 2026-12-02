@@ -41,6 +41,7 @@ function row(over: Partial<ItemRow> = {}): ItemRow {
     resolution: null,
     source_kind: "manual",
     context_count: 0,
+    priority_tier: null,
     created_by: "assistant",
     version: 1,
     changed_at: "2026-12-01T09:00:00Z",

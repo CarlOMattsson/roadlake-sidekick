@@ -73,6 +73,17 @@ and success is never claimed before commit.
 The backend supplies current context, typed relationships, audit and provenance. Host conversation
 text is not automatically stored; capturing a source or deriving a journal draft from it takes an explicit, authorized workflow.
 
+## App Tools
+
+A room may expose a few tools of its own to the host (`appCapabilities.tools`, the setting `SIDEKICK_MCP_APP_TOOLS`, on
+by default). They exist only while the room is shown and may only move what the room shows: the open record, the choice,
+the tab. They are given the room's state changes and no transport, so they cannot write, approve or send, and every
+change they make is one the owner can make by hand or ask for in chat. Their name, title, description and schema are
+constants (the host's "Always allow" is per definition); answers are short text with ids, never record text. A host that
+does not support them never calls them, and the room works the same. Claude's host rules (preview availability,
+approval per call, name and schema limits) are in Anthropic's
+[app tools guide](https://claude.com/docs/connectors/building/mcp-apps/app-tools).
+
 ## Review, privacy and sensitive workflows
 
 User-operated controls are kept separate from model-generated text. MCP tools are direct commands that the server

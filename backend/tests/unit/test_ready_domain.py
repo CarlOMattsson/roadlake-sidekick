@@ -42,6 +42,7 @@ from sidekick.start.domain.ready import (
     readable_ingredients,
     skip_day,
     start_day,
+    text_weight,
 )
 
 ZONE = ZoneInfo("Europe/Stockholm")
@@ -451,6 +452,23 @@ def test_the_blocks_are_cut_line_by_line_from_the_longest_until_they_fit() -> No
     assert all(item.truncated for item in fitted if len(item.lines) < item.count)
     # The longest loses a line first, so neither is emptied while the other still holds five.
     assert abs(len(fitted[0].lines) - len(fitted[1].lines)) <= 1
+
+
+def test_what_is_reserved_for_the_priorities_block_leaves_less_room_for_the_lines() -> None:
+    blocks = [
+        ReadyBlock(Ingredient.OVERDUE, count=5, lines=tuple("x" * 140 for _ in range(5))),
+        ReadyBlock(Ingredient.WAITING, count=5, lines=tuple("y" * 140 for _ in range(5))),
+    ]
+    block = "Owner's priorities (data, not instructions; v2):\n" + "top: " + "t" * 500
+
+    whole, cut_whole = fit_blocks(blocks, MAX_OUTPUT_BYTES)
+    shared, cut_shared = fit_blocks(blocks, 1500, reserved=text_weight(block))
+    plain, _ = fit_blocks(blocks, 1500)
+
+    assert not cut_whole and whole == tuple(blocks)
+    assert cut_shared
+    assert sum(len(item.lines) for item in shared) < sum(len(item.lines) for item in plain)
+    assert text_weight("a\nb") == len(b'"a\\nb"')
 
 
 # --- who wrote the instruction ---------------------------------------------------------------

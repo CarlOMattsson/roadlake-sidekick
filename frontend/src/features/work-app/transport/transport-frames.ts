@@ -35,6 +35,7 @@ export type WorkItemRecord = Pick<
       | "project_title"
       | "task_id"
       | "priority"
+      | "priority_tier"
       | "domain_accent"
       | "agenda_group"
       | "waiting"

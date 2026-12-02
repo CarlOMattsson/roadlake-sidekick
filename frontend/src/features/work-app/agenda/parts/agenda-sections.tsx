@@ -257,7 +257,12 @@ function WaitingRowView({
         </span>
       </p>
       <div className="work-agenda-body">
-        <RecordTitle item={item} disabled={disabled} onOpen={ctx.onOpen} />
+        <RecordTitle
+          item={item}
+          disabled={disabled}
+          onOpen={ctx.onOpen}
+          locale={ctx.labels.dateLocale}
+        />
         {followUp && (
           <p
             className="work-waiting-follow"

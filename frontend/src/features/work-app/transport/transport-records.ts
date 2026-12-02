@@ -51,6 +51,7 @@ export type WorkTask = WithOptional<
     | "waiting_on_contact_id"
     | "tags"
     | "ai_possible"
+    | "ambition"
   >,
   | "description"
   | "priority"
@@ -67,6 +68,7 @@ export type WorkTask = WithOptional<
   | "waiting_on_contact_id"
   | "tags"
   | "ai_possible"
+  | "ambition"
 >;
 /**
  * Fields update_task accepts. An omitted key is left unchanged; null clears due_at, domain_id or
@@ -366,9 +368,15 @@ export type WorkProjectSummary = WithOptional<
 export type WorkTaskSummary = WithOptional<
   Pick<
     Item<Results["list_tasks"]["tasks"]>,
-    "id" | "title" | "status" | "due_at" | "tags" | "ai_possible"
+    | "id"
+    | "title"
+    | "status"
+    | "due_at"
+    | "tags"
+    | "ai_possible"
+    | "priority_tier"
   >,
-  "tags" | "ai_possible"
+  "tags" | "ai_possible" | "priority_tier"
 >;
 /** One Journal entry linked to a Contact, as get_contact_context lists it: id, date and title only. */
 export type WorkJournalEntryLink = Item<

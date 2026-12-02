@@ -32,6 +32,7 @@ from sidekick.start.application.ready import ReadyView
 from sidekick.start.domain.ready import (
     MAX_INSTRUCTION_CHARS,
     MAX_TITLE_CHARS,
+    PRIORITIES_GUIDANCE,
     Ingredient,
     ReadyChange,
     ReadyKind,
@@ -210,7 +211,11 @@ def _register_start(mcp: FastMCP, ctx: ToolContext) -> None:
         )
         output = started_output(started)
         sentence = f"Started the ready conversation {cell(started.view.conversation.title)}."
-        return tool_result(output.model_dump(mode="json"), _reply(sentence, started.view))
+        text = _reply(sentence, started.view)
+        if started.priorities is not None:
+            # The owner's priorities come first, with the line that says what to ask about.
+            text = "\n".join([started.priorities, PRIORITIES_GUIDANCE, text])
+        return tool_result(output.model_dump(mode="json"), text)
 
 
 def _register_skip(mcp: FastMCP, ctx: ToolContext) -> None:
