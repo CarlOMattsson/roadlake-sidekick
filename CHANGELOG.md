@@ -6,6 +6,88 @@ All notable changes to Roadlake Sidekick are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
+### Upgrade notes
+
+- This release has a one-way (`breaking`) database migration, `126_external_reference_slack_microsoft`. It widens the
+  allowed external reference providers to Slack and Microsoft by replacing a database constraint. The other new
+  migrations (125, 127 and 128) only add tables and columns.
+- Take a backup before you update. The updater takes one itself, and it stops before a breaking migration unless you
+  allow it with `--allow-breaking-migration`.
+- A 0.2.x image keeps working against the updated database: migration 126 only accepts more values. Its rollback
+  fails while Slack or Microsoft references exist; remove or change them first, or restore the backup.
+
+### Added
+
+- Priorities (#62): a short board in the Start room with three tiers, Top, Important and Not now, and at most three
+  entries in each. Entries are your own short text. Add, reword, reorder (also with Alt and the arrow keys), move
+  between tiers and remove, with undo.
+- Priority links (#62): an entry can link to an area, project, process, contact or task, up to three links. A link
+  the assistant proposes stays unverified until you confirm it, and goes back to unverified when the linked item is
+  finished or trashed.
+- Priorities steer the order (#62): tasks linked to a confirmed Top priority get a small dot in Work and on Start, and
+  tiers break ties in the agenda and the review queue. Communications matters use the tier to order "waiting on me".
+- Priority history (#62): board changes are kept, so a past day in the Journal shows the Top and Important entries that
+  were in force that day, as a folded row.
+- Priority shortcuts (#62): "Make a priority" in the ⋯ menu of a project, process or contact, and "Lift to priority"
+  on an ambition, open the card with that record already linked.
+- Start insights (#62): two new insight lines, one when the board has not changed for 42 days and one when a top
+  priority with a confirmed link has had no linked task finished in 14 days.
+- Review and conversations (#62): reviewing many tasks, the day brief and ready conversations read the board first, so
+  Claude weighs what you have said matters most.
+- The Start room: the first room, with what needs attention now, today's tasks to tick off with undo, a suggestion
+  inbox and your automations.
+- Ready conversations: a standing prompt, such as a morning review, that Claude can offer on a schedule. Its summary is
+  composed from your own records when it starts and nothing is stored; an instruction you did not write yourself is
+  shown as unverified text.
+- Automations, off by default: Claude drafts a recurring automation, you approve its exact spec in the app, and each run
+  only proposes suggestions. Nothing changes until you decide, and suggestions are approved in groups of at most three.
+  Applying cleared suggestions without a click is a separate opt-in with its own confirmation and daily caps. Runs can
+  be read as a report, with a seen mark and an HTML export.
+- Communications room (#61), off unless named in the room list: one place for the conversations that need something
+  from you. Claude records what needs a reply, a decision or a follow-up and drafts answers you edit beside it. The
+  queue is grouped by whose move it is, and each matter links to a contact, project or task.
+- Communications App Tools: the room lets Claude open a matter, select matters, set the filter and open the next draft,
+  as view changes only. The setting `SIDEKICK_MCP_APP_TOOLS` is on by default, and a host without the feature never
+  calls these tools.
+- Journal: a day shows the Communications matters touched that day in a folded Communications row.
+- Journal photos: add photos to an entry or a day, shown in a strip, a grid and a viewer with each photo's time, place
+  and camera. Photos can also be added from the Android app.
+- Android app: the Start room and its suggestion inbox.
+- Shopping: adding an item that matches one already bought puts that item back on the list instead of creating a second
+  row; a looser match is offered as a possible match.
+- Repeating tasks can follow a fixed calendar: the next due date is the first scheduled occurrence after both the
+  previous due date and today. Counting from completion stays the default.
+- Control: a Connections view lists the connections that reach Sidekick over MCP (personal tokens, paired devices and
+  webhook tokens) with their last use and expiry, and revokes one after a confirmation.
+- Neutral test copy: `restore.sh --neutral` makes a restored copy unable to reach your phone, model account, memory
+  bank or backups. Pushes, model calls, webhooks, memory sending and scheduled backups are off, updates and memory wipes
+  are refused, and the app says so.
+
+### Changed
+
+- On a wide screen, Work, Journal, Shopping, Contacts and Control open a record beside its list, and every room shares
+  one head with keyboard shortcuts and a help sheet.
+- The Journal week view keeps its arrows in place, folds empty days and steps with the arrow keys.
+- Decisions in the app (approving an AI plan, an automation or a group of suggestions, and revoking a connection)
+  are proven by a signed ticket that works once and lasts 15 minutes.
+- Owner exports and backups carry the new records: automations, journal photos, priorities, ready conversations and
+  Communications.
+
+### Fixed
+
+- Approving an AI plan in the app no longer fails with "You do not have permission" when Claude Desktop runs Sidekick
+  over stdio (#53).
+- A repeating task keeps its due time of day when it is reopened from completion, and the repeat preview shows the next
+  occurrence with its time.
+- Shopping: a bare number after a one-word item is read as its amount, and sent text leaves the add field at once.
+- Contacts: Esc never discards edits without asking, the Save row no longer hides the focused field, and a contact's
+  email link has the right label.
+- The weekday and day row in Start and in the day brief follow the app language.
+- Work agenda: each row is led by the date that groups it, and move-all also moves reached follow-ups.
+- Backups never overlap, and journal photos keep their time through a backup.
+
 ## [0.2.1] - 2026-11-22
 
 ### Added
