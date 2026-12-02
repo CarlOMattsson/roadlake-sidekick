@@ -274,7 +274,12 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     "save_communication_items": ToolScopes(
         ("communications:write",), optional=_COMMUNICATION_LINK_READS
     ),
-    "save_communication_draft": ToolScopes(("communications:write",)),
+    **_tools(
+        ToolScopes(("communications:write",)),
+        "save_communication_draft",
+        "set_communication_context",
+        "record_communication_review",
+    ),
     "list_recent_changes": ToolScopes(optional=_sorted(CHANGE_SCOPES)),
     "search": ToolScopes(any_of=_sorted(SEARCH_SCOPE.values())),
     "recall_memory": ToolScopes(any_of=_sorted(MEMORY_READ_SCOPE.values())),

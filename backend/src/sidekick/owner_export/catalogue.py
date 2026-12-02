@@ -27,6 +27,7 @@ from sidekick.shared.persistence.models import (
     AutomationSuggestionRow,
     CommunicationDraftRow,
     CommunicationItemRow,
+    CommunicationReviewRow,
     ContactAliasRow,
     ContactRow,
     ContactTagRow,
@@ -68,7 +69,26 @@ from sidekick.shared.persistence.models import (
 from sidekick.shopping.persistence.rows import ShoppingItemRow, ShoppingListRow, ShoppingStatusRow
 
 EXPORT_FORMAT = "sidekick.owner-export"
-EXPORT_FORMAT_VERSION = 13
+EXPORT_FORMAT_VERSION = 14
+# Format 13 (written at migration 125) has none of what migration 127 added: a matter's six source
+# columns (where it lives, the pointer to it, when and in which review it was last checked, how it
+# ended) and the `communication_reviews` collection. Such an export is still read: its matters
+# restore as manual ones with no source, and the missing collection as empty. The temporary source
+# text (`communication_source_context`) is never exported, in any format.
+FORMAT_WITHOUT_COMMUNICATION_SOURCES = 13
+COLLECTIONS_ADDED_IN_FORMAT_14: frozenset[str] = frozenset({"communication_reviews"})
+COLUMNS_ADDED_IN_FORMAT_14: dict[str, frozenset[str]] = {
+    "communication_items": frozenset(
+        {
+            "source_kind",
+            "account_label",
+            "source_reference_id",
+            "last_checked_at",
+            "review_id",
+            "resolution",
+        }
+    )
+}
 # Format 12 (written at migrations 123 and 124) has no communication collections, which migration
 # 125 added: the matters the owner follows and their reply drafts. Such an export is still read:
 # the collections are simply absent and restore as empty. A matter that is in the trash is part of
@@ -186,6 +206,9 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     ("125_communications", False),
     # Widens the provider list of external references (Slack, Microsoft): no table or column.
     ("126_external_reference_slack_microsoft", True),
+    # Adds a matter's source columns and the review collection, which are exported (format 14). It
+    # also adds the temporary source text, which is never exported.
+    ("127_communications_sources", False),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -222,10 +245,14 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # export at migration 116, 117 or 124 (the photo collection came with format 10), a format 10
 # export at migration 124 (the build that first wrote photos), a format 11 export at migration
 # 121 or 124 (the repetition collections came with it), a format 12 export at migration 123 or 124
-# (the ready conversations came with it) and a format 13 export at migration 125 (the heads from the
-# last format-changing migration on).
+# (the ready conversations came with it), a format 13 export at migration 125 (the communication
+# matters came with it) and a format 14 export at migration 127 (the heads from the last
+# format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
+    FORMAT_WITHOUT_COMMUNICATION_SOURCES: frozenset(
+        {"125_communications", "126_external_reference_slack_microsoft"}
+    ),
     FORMAT_WITHOUT_COMMUNICATIONS: frozenset(
         {"123_ready_conversations", "124_journal_attachment_details"}
     ),
@@ -319,8 +346,10 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
     ExportSource("review_cards", ReviewCardRow),
     ExportSource("review_log", ReviewLogRow),
     ExportSource("ready_conversations", ReadyConversationRow),
-    # A matter links to a contact, a project and a task, and a draft to its matter, so a restore
-    # writes the matters after those records and the drafts after the matters.
+    # A matter links to a contact, a project, a task, an external reference and a review, and a
+    # draft to its matter, so a restore writes the matters after those records and the drafts after
+    # the matters. The review (what Claude looked at, never message text) comes before the matters.
+    ExportSource("communication_reviews", CommunicationReviewRow),
     ExportSource("communication_items", CommunicationItemRow),
     ExportSource("communication_drafts", CommunicationDraftRow),
     # The forgotten-statement salt is not exported yet, and neither are the statements it keys
@@ -344,23 +373,29 @@ EXCLUDED_COLLECTIONS: tuple[str, ...] = (
     # written before migration 108 do not list them (see `excluded_collections_for`).
     "memory_forgotten_facts",
     "memory_forgotten_units",
+    # The one table that may hold text read in another service (ADR-015, section 2): UNLOGGED, gone
+    # within 24 hours, never exported. It must never become an `ExportSource`.
+    "communication_source_context",
 )
-EXCLUDED_ADDED_AT_HEAD = "108_memory_forgotten_facts"
-_EXCLUDED_ADDED_AT_HEAD_NAMES: frozenset[str] = frozenset(
-    {"memory_forgotten_facts", "memory_forgotten_units"}
-)
+# The names added to the exclusion catalogue after the first release, by the migration that added
+# them. A document lists the names added at or before its own head.
+EXCLUDED_ADDED_AT_HEAD: dict[str, frozenset[str]] = {
+    "108_memory_forgotten_facts": frozenset({"memory_forgotten_facts", "memory_forgotten_units"}),
+    "127_communications_sources": frozenset({"communication_source_context"}),
+}
 
 
 def excluded_collections_for(schema_head: object) -> list[str]:
-    """The exclusion catalogue a document stamped with `schema_head` lists: the current one from
-    the migration that added names to it onward, the one before it for any earlier head."""
+    """The exclusion catalogue a document stamped with `schema_head` lists: the names added by a
+    migration after its head are left out; a head that is not in the chain lists none of them."""
 
     heads = [migration for migration, _ in SCHEMA_CHAIN]
-    if schema_head in heads and heads.index(str(schema_head)) >= heads.index(
-        EXCLUDED_ADDED_AT_HEAD
-    ):
-        return list(EXCLUDED_COLLECTIONS)
-    return [name for name in EXCLUDED_COLLECTIONS if name not in _EXCLUDED_ADDED_AT_HEAD_NAMES]
+    position = heads.index(str(schema_head)) if schema_head in heads else -1
+    later: set[str] = set()
+    for migration, names in EXCLUDED_ADDED_AT_HEAD.items():
+        if heads.index(migration) > position:
+            later |= names
+    return [name for name in EXCLUDED_COLLECTIONS if name not in later]
 
 
 SOURCES_BY_NAME = {source.name: source for source in EXPORT_SOURCES}

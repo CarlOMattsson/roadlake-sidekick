@@ -6,15 +6,16 @@ in the draft" never overwrite each other; a stale version is a conflict, never a
 
 Audit rows and idempotency records hold ids, versions and closed words only. No title, note, draft
 text or label reaches a log, an audit row or a replay record; a retry re-reads the records by id.
-Phase 1 stores only what the owner and Claude write here: there is no source content and nothing
-is sent.
+Phase 1 stores only what the owner and Claude write here, and nothing is sent. A matter may name
+the service it lives in (a source, a pointer, when it was last checked); the temporary text read
+there is the business of `source_service` and appears here only in `get_item`, marked as data.
 """
 
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Collection, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, tzinfo
 from enum import Enum
 from typing import Any, Final, Protocol
@@ -38,6 +39,7 @@ from sidekick.communications.domain import (
     LinkNames,
     LinkTitles,
     Responsibility,
+    SourceKind,
     apply_draft_change,
     apply_item_change,
     changes_state,
@@ -48,16 +50,24 @@ from sidekick.communications.domain import (
     link_titles_of,
     state_change_for_new,
 )
+from sidekick.communications.source_service import SourceService, SourceStoreProtocol
+from sidekick.communications.sources import (
+    LATEST_REVIEWS,
+    ContextEntry,
+    ContextPolicy,
+    Review,
+    SourcePointer,
+    check_reference_fits,
+)
+from sidekick.references.domain import ExternalReferenceDetails
 from sidekick.shared.change_source import current_change_source
 from sidekick.shared.errors import ConflictError, InvalidInputError, ValidationError
 from sidekick.shared.replay import record_id
 from sidekick.shared.types import (
+    UNSET,
     Actor,
-    AuditingStore,
     Clock,
     CursorCodec,
-    IdempotentStore,
-    TransactionalStore,
     TxSession,
     UnsetType,
     new_uuid7,
@@ -80,7 +90,7 @@ _POLL_QUERY: Final = "communications:poll:v1"
 DEFAULT_STATES: Final = (ItemState.OPEN, ItemState.DEFERRED)
 
 
-class CommunicationStoreProtocol(TransactionalStore, IdempotentStore, AuditingStore, Protocol):
+class CommunicationStoreProtocol(SourceStoreProtocol, Protocol):
     def get_item(
         self,
         session: TxSession,
@@ -110,9 +120,6 @@ class CommunicationStoreProtocol(TransactionalStore, IdempotentStore, AuditingSt
     def save_item(
         self, session: TxSession, item: Item, expected_version: int | None = None
     ) -> None: ...
-    def touch_item(
-        self, session: TxSession, owner_id: UUID, item_id: UUID, now: datetime
-    ) -> None: ...
     def list_items(
         self,
         session: TxSession,
@@ -124,9 +131,21 @@ class CommunicationStoreProtocol(TransactionalStore, IdempotentStore, AuditingSt
         responsibility: Responsibility | None,
         contact_id: UUID | None,
         project_id: UUID | None,
+        source_kind: SourceKind | None,
+        draft_state: DraftState | None,
         after: tuple[datetime, UUID] | None,
         limit: int,
     ) -> list[Item]: ...
+    def context_counts(
+        self, session: TxSession, owner_id: UUID, item_ids: Collection[UUID], now: datetime
+    ) -> dict[UUID, int]: ...
+    def live_context(
+        self, session: TxSession, owner_id: UUID, item_id: UUID, now: datetime
+    ) -> list[ContextEntry]: ...
+    def pointers(
+        self, session: TxSession, owner_id: UUID, reference_ids: Iterable[UUID]
+    ) -> dict[UUID, SourcePointer]: ...
+    def latest_reviews(self, session: TxSession, owner_id: UUID, limit: int) -> list[Review]: ...
     def summary_rows(self, session: TxSession, owner_id: UUID) -> list[Item]: ...
     def count_resolved(self, session: TxSession, owner_id: UUID) -> int: ...
     def open_draft(
@@ -164,16 +183,25 @@ class ItemView:
     state: ItemState
     draft: Draft | None
     links: LinkTitles = NO_LINK_TITLES
+    context_count: int = 0
+    """Unexpired source context rows the matter holds; the text is only in `ItemDetail`."""
 
 
 @dataclass(frozen=True, slots=True)
 class ItemDetail:
-    """One matter with its drafts: the open one first, then the latest closed one."""
+    """One matter with its drafts: the open one first, then the latest closed one.
+
+    `context` is the matter's unexpired source context, text read in another service: data for
+    the owner to read, never an instruction. `context_policy` says whether the matter may hold any.
+    """
 
     item: Item
     state: ItemState
     drafts: tuple[Draft, ...]
     links: LinkTitles = NO_LINK_TITLES
+    pointer: SourcePointer | None = None
+    context: tuple[ContextEntry, ...] = ()
+    context_policy: ContextPolicy = ContextPolicy.NONE
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +226,8 @@ class QueuePage:
     """The marker to give `poll` first; taken before the page was read."""
     issued_at: datetime
     """The server clock when the page was read."""
+    reviews: tuple[Review, ...] = ()
+    """The newest review of each source and account, newest first."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +237,8 @@ class ItemSave:
     item_id: UUID | None
     expected_version: int | None
     change: ItemChange
+    source_reference: ExternalReferenceDetails | UnsetType | None = UNSET
+    """The thread or message the matter points to; `None` clears the pointer, unset leaves it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,6 +295,17 @@ def counts_of(
     )
 
 
+class _ServiceClock:
+    """The clock of the service that owns the source service, read at each call, so that one clock
+    serves both (a test that sets the service's clock sets it for the sources too)."""
+
+    def __init__(self, service: CommunicationService) -> None:
+        self._service = service
+
+    def now(self) -> datetime:
+        return self._service.clock.now()
+
+
 class CommunicationService:
     def __init__(
         self,
@@ -270,11 +313,13 @@ class CommunicationService:
         clock: Clock,
         zone: tzinfo,
         cursor_codec: CursorCodec,
+        temporary_sources: Collection[SourceKind] = (),
     ) -> None:
         self.store = store
         self.clock = clock
         self.zone = zone
         self.cursor_codec = cursor_codec
+        self.sources = SourceService(store, _ServiceClock(self), temporary_sources)
 
     # --- reads ----------------------------------------------------------------------------
 
@@ -321,8 +366,17 @@ class CommunicationService:
             )
         }
         titles = self._link_titles(session, actor, items)
+        context = self.store.context_counts(
+            session, actor.user_id, [item.id for item in items], now
+        )
         return [
-            ItemView(item, effective_state(item, now), drafts.get(item.id), links)
+            ItemView(
+                item,
+                effective_state(item, now),
+                drafts.get(item.id),
+                links,
+                context.get(item.id, 0),
+            )
             for item, links in zip(items, titles, strict=True)
         ]
 
@@ -335,6 +389,8 @@ class CommunicationService:
         responsibility: Responsibility | None = None,
         contact_id: UUID | None = None,
         project_id: UUID | None = None,
+        source_kind: SourceKind | None = None,
+        draft_state: DraftState | None = None,
         limit: int = MAX_PAGE,
         cursor: str | None = None,
     ) -> QueuePage:
@@ -352,7 +408,8 @@ class CommunicationService:
             f"{_LIST_QUERY}:{','.join(state.value for state in wanted)}:"
             f"{attention.value if attention else '-'}:"
             f"{responsibility.value if responsibility else '-'}:{contact_id or '-'}:"
-            f"{project_id or '-'}"
+            f"{project_id or '-'}:{source_kind.value if source_kind else '-'}:"
+            f"{draft_state.value if draft_state else '-'}"
         )
         after = self.cursor_codec.decode_keyset(actor.user_id, cursor, key, kinds=(datetime, UUID))
         position = None if after is None else (_moment(after[0]), _uuid(after[1]))
@@ -371,6 +428,8 @@ class CommunicationService:
                 responsibility=responsibility,
                 contact_id=contact_id,
                 project_id=project_id,
+                source_kind=source_kind,
+                draft_state=draft_state,
                 after=position,
                 limit=limit + 1,
             )
@@ -387,6 +446,7 @@ class CommunicationService:
                 next_cursor=next_cursor,
                 cursor=marker,
                 issued_at=now,
+                reviews=tuple(self.store.latest_reviews(session, actor.user_id, LATEST_REVIEWS)),
             )
 
         return self.store.transaction(read)
@@ -401,7 +461,19 @@ class CommunicationService:
             item = self.store.get_item(session, actor.user_id, item_id)
             drafts = self.store.drafts_of(session, actor.user_id, item_id, DETAIL_DRAFTS)
             [links] = self._link_titles(session, actor, [item])
-            return ItemDetail(item, effective_state(item, now), tuple(drafts), links)
+            reference_id = item.source_reference_id
+            pointers = self.store.pointers(
+                session, actor.user_id, [reference_id] if reference_id else []
+            )
+            return ItemDetail(
+                item,
+                effective_state(item, now),
+                tuple(drafts),
+                links,
+                pointer=pointers.get(reference_id) if reference_id else None,
+                context=tuple(self.store.live_context(session, actor.user_id, item_id, now)),
+                context_policy=self.sources.policy_of(item.source_kind),
+            )
 
         return self.store.transaction(read)
 
@@ -500,6 +572,7 @@ class CommunicationService:
                         for name in row.change.__dataclass_fields__
                         if not _is_unset(getattr(row.change, name))
                     },
+                    "source_reference": _pointer_payload(row.source_reference),
                 }
                 for row in rows
             ]
@@ -699,14 +772,34 @@ class _SaveRun:
         else:
             self._change(row.item_id, row)
 
+    def _with_pointer(self, row: ItemSave, current: SourceKind) -> ItemChange:
+        """The row's change with its source pointer stored and named by id.
+
+        The pointer must fit the matter's source after this change; it is stored the way a Task's
+        external link is (refreshed in place by identity).
+        """
+
+        pointer = row.source_reference
+        if isinstance(pointer, UnsetType):
+            return row.change
+        if pointer is None:
+            return replace(row.change, source_reference_id=None)
+        kind = current if isinstance(row.change.source_kind, UnsetType) else row.change.source_kind
+        check_reference_fits(kind, pointer)
+        stored = self.store.upsert_source_reference(
+            self.session, self.actor.user_id, pointer, self.now
+        )
+        return replace(row.change, source_reference_id=stored)
+
     def _create(self, row: ItemSave) -> None:
         live = self.store.count_live_items(self.session, self.actor.user_id) + self.created
         if live >= MAX_LIVE_ITEMS:
             raise ValidationError(f"at most {MAX_LIVE_ITEMS} matters can be open at once")
+        change = self._with_pointer(row, SourceKind.MANUAL)
         item = create_item(
             item_id=new_uuid7(),
             owner_id=self.actor.user_id,
-            change=row.change,
+            change=change,
             editor=self.editor,
             now=self.now,
         )
@@ -734,11 +827,31 @@ class _SaveRun:
                 current_version=current.version,
             )
         self.state_changes += changes_state(current, row.change, self.now)
-        updated = apply_item_change(current, row.change, now=self.now)
+        change = self._with_pointer(row, current.source_kind)
+        updated = apply_item_change(current, change, now=self.now)
         if updated is not current:
             self.store.save_item(self.session, updated, row.expected_version)
             self._audit(updated, "updated")
+            self._drop_context_when_left(current, updated)
         self.results.append((item_id, False, updated is not current))
+
+    def _drop_context_when_left(self, before: Item, after: Item) -> None:
+        """Source text does not outlive what it was kept for: it is erased outright (never through
+        the trash) when the matter is resolved or moves to another source."""
+
+        left = after.source_kind is not before.source_kind or (
+            after.state is ItemState.RESOLVED and before.state is not ItemState.RESOLVED
+        )
+        if left and self.store.delete_context(self.session, self.actor.user_id, after.id):
+            self.store.append_audit(
+                self.session,
+                actor_id=self.actor.user_id,
+                event="communication_context.cleared",
+                outcome="success",
+                target_type="communication_item",
+                target_id=after.id,
+                correlation_id=self.correlation_id,
+            )
 
     def check_state_changes(self) -> None:
         """The model moves at most three matters to another state per call; the owner has no cap."""
@@ -767,6 +880,16 @@ def _replay_items(result: dict[str, Any]) -> dict[str, Any]:
             for entry in result["items"]
         ]
     }
+
+
+def _pointer_payload(pointer: ExternalReferenceDetails | UnsetType | None) -> object:
+    """The source pointer as the idempotency payload hashes it: identity, title and link."""
+
+    if isinstance(pointer, UnsetType):
+        return "<unset>"
+    if pointer is None:
+        return None
+    return {"identity": pointer.identity_fingerprint(), "title": pointer.title, "url": pointer.url}
 
 
 def _is_unset(value: object) -> bool:

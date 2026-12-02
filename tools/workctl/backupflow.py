@@ -202,7 +202,20 @@ class Backup:
         if not _create_private(part):
             return False
         dump = Stage(
-            stack.compose_argv(["exec", "-T", "postgres", "pg_dump", "-U", "postgres", "-d", "sidekick", "--no-owner"]),
+            stack.compose_argv(
+                [
+                    "exec",
+                    "-T",
+                    "postgres",
+                    "pg_dump",
+                    "-U",
+                    "postgres",
+                    "-d",
+                    "sidekick",
+                    "--no-owner",
+                    "--exclude-table-data=sidekick.communication_source_context",
+                ]
+            ),
             stack.compose_env(),
         )
         if not self._encrypt_into(dump, part):

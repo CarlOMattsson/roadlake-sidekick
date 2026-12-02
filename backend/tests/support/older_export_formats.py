@@ -1,4 +1,4 @@
-"""An owner export as an earlier format (4 to 12) wrote it, built from a current one."""
+"""An owner export as an earlier format (4 to 13) wrote it, built from a current one."""
 
 from __future__ import annotations
 
@@ -13,11 +13,14 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_11,
     COLLECTIONS_ADDED_IN_FORMAT_12,
     COLLECTIONS_ADDED_IN_FORMAT_13,
+    COLLECTIONS_ADDED_IN_FORMAT_14,
     COLUMNS_ADDED_IN_FORMAT_7,
     COLUMNS_ADDED_IN_FORMAT_8,
+    COLUMNS_ADDED_IN_FORMAT_14,
     FORMAT_WITH_RETIRED_COLLECTIONS,
     FORMAT_WITHOUT_AI_STEPS,
     FORMAT_WITHOUT_AUTOMATIONS,
+    FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
     FORMAT_WITHOUT_PHOTOS,
     FORMAT_WITHOUT_READY_CONVERSATIONS,
@@ -73,12 +76,25 @@ def _without_columns(
     }
 
 
+def _format_13_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what format 14 added: the matters' source columns and the reviews."""
+
+    return _without_columns(
+        {
+            name: rows
+            for name, rows in document["collections"].items()
+            if name not in COLLECTIONS_ADDED_IN_FORMAT_14
+        },
+        COLUMNS_ADDED_IN_FORMAT_14,
+    )
+
+
 def _format_12_collections(document: Mapping[str, Any]) -> dict[str, Any]:
     """The collections without what format 13 added: the communication matters and drafts."""
 
     return {
         name: rows
-        for name, rows in document["collections"].items()
+        for name, rows in _format_13_collections(document).items()
         if name not in COLLECTIONS_ADDED_IN_FORMAT_13
     }
 
@@ -148,6 +164,15 @@ def _without_tag_links(document: Mapping[str, Any]) -> dict[str, Any]:
         for name, rows in _format_6_collections(document).items()
         if name not in COLLECTIONS_ADDED_IN_FORMAT_6
     }
+
+
+def as_format_13(document: Mapping[str, Any], head: str = "125_communications") -> dict[str, Any]:
+    """The document without the source columns of matters and the reviews of format 14, stamped
+    with `head` and sealed again."""
+
+    return _resealed(
+        document, FORMAT_WITHOUT_COMMUNICATION_SOURCES, head, _format_13_collections(document)
+    )
 
 
 def as_format_12(document: Mapping[str, Any], head: str = HEAD_124) -> dict[str, Any]:

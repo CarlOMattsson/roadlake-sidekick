@@ -59,6 +59,7 @@ Replaced decisions (D-036, D-051, D-056, D-085, D-086) are in the [archive](arch
 | D-097 | [The server runs approved AI steps](#d-097---the-server-runs-approved-ai-steps) |
 | D-098 | [Automations, suggestions and journal photos](#d-098---automations-suggestions-and-journal-photos) |
 | D-099 | [Communications: the host sends, the owner approves](#d-099---communications-the-host-sends-the-owner-approves) |
+| D-100 | [Priorities: one board, three tiers](#d-100---priorities-one-board-three-tiers) |
 
 ### D-004 - One set of use cases for HTTP and MCP
 
@@ -445,3 +446,14 @@ Only the owner approves a reply, one draft at a time, in the app, with a decisio
 was shown (text, account, recipients, subject and reply target); the approval lasts at most 24 hours and any change
 clears it. Sending needs the opt-in scope `communications:deliver`, allows one live attempt per draft, records `sent`,
 `failed` or `unknown` with how it is known, and never resends on its own. Automations never get a send effect.
+
+### D-100 - Priorities: one board, three tiers
+
+Status: Accepted (2026-12-01), design by Fable; phase 1 is being built. Stays inside
+[ADR-006](adr/ADR-006-persistence-and-idempotent-writes.md),
+[ADR-007](adr/ADR-007-authentication-credentials-and-scopes.md), ADR-008 and ADR-009, so no new ADR is needed.
+Each owner has one priority board with three tiers, `top`, `important` and `not_now`, and at most three rows in each. A
+row is a short text with at most one link to a Domain, Project, Process or Contact. History is kept as validity
+periods, so a changed or removed row closes its period and the board can be read as it stood on any day. The board
+steers the assistant through a compact data block that travels with the reads Claude already makes and through a
+derived tie-break tier on linked records. A task's own priority is never rewritten.

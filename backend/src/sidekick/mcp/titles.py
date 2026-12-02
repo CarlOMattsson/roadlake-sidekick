@@ -121,6 +121,14 @@ TOOL_TITLES: dict[str, LocalizedText] = {
         "en": "Save communication matters",
     },
     "save_communication_draft": {"sv": "Spara svarsutkast", "en": "Save reply draft"},
+    "set_communication_context": {
+        "sv": "Spara källutdrag tillfälligt",
+        "en": "Keep source excerpt temporarily",
+    },
+    "record_communication_review": {
+        "sv": "Registrera genomgång av källa",
+        "en": "Record source review",
+    },
     "poll_communications": {"sv": "Uppdatera kommunikation", "en": "Refresh communications"},
     "list_recent_changes": {"sv": "Senaste ändringar", "en": "Recent changes"},
     "reschedule_tasks": {"sv": "Flytta uppgifter", "en": "Reschedule tasks"},

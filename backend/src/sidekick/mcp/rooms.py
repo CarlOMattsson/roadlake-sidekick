@@ -178,6 +178,8 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
         "get_communication_item",
         "save_communication_items",
         "save_communication_draft",
+        "set_communication_context",
+        "record_communication_review",
         "poll_communications",
     ),
     "control": (

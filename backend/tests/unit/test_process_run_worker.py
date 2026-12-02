@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from sidekick.communications.retention import PurgeCounts
 from sidekick.shared.cli_errors import EXIT_FAILED
 from sidekick.shared.db_timeouts import DatabaseTimeouts
 from sidekick.work import worker as process_run_worker
@@ -51,6 +52,10 @@ def _process_runs(monkeypatch: pytest.MonkeyPatch) -> FakeProcessRuns:
     monkeypatch.setattr(process_run_worker, "create_session_factory", lambda _url, **_kw: object())
     monkeypatch.setattr(process_run_worker, "StoreBase", lambda _factory: object())
     monkeypatch.setattr(process_run_worker, "prune_idempotency_records", lambda _store: 0)
+    monkeypatch.setattr(process_run_worker, "SqlCommunicationStore", lambda _factory: object())
+    monkeypatch.setattr(
+        process_run_worker, "purge_communications", lambda _store: PurgeCounts(0, 0)
+    )
     monkeypatch.setattr(process_run_worker, "WorkerHeartbeat", FakeHeartbeat)
     monkeypatch.setattr(process_run_worker, "configure_worker_logging", lambda: None)
     monkeypatch.setattr(sys, "argv", ["sidekick-automation-worker", "--once"])
@@ -63,6 +68,16 @@ def test_once_returns_true_when_the_iteration_succeeds(process_runs: FakeProcess
 
 def test_once_returns_false_when_the_iteration_fails(process_runs: FakeProcessRuns) -> None:
     process_runs.fail = True
+    assert asyncio.run(process_run_worker.run_worker(once=True)) is False
+
+
+def test_once_returns_false_when_the_communications_purge_fails(
+    process_runs: FakeProcessRuns, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failing_purge(_store: object) -> PurgeCounts:
+        raise RuntimeError(f"database said {SECRET}")
+
+    monkeypatch.setattr(process_run_worker, "purge_communications", failing_purge)
     assert asyncio.run(process_run_worker.run_worker(once=True)) is False
 
 

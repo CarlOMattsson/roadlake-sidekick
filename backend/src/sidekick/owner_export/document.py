@@ -20,14 +20,17 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_11,
     COLLECTIONS_ADDED_IN_FORMAT_12,
     COLLECTIONS_ADDED_IN_FORMAT_13,
+    COLLECTIONS_ADDED_IN_FORMAT_14,
     COLUMNS_ADDED_IN_FORMAT_7,
     COLUMNS_ADDED_IN_FORMAT_8,
+    COLUMNS_ADDED_IN_FORMAT_14,
     EXCLUDED_COLLECTIONS,
     EXPORT_FORMAT,
     EXPORT_FORMAT_VERSION,
     FORMAT_WITH_RETIRED_COLLECTIONS,
     FORMAT_WITHOUT_AI_STEPS,
     FORMAT_WITHOUT_AUTOMATIONS,
+    FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
     FORMAT_WITHOUT_PHOTOS,
     FORMAT_WITHOUT_READY_CONVERSATIONS,
@@ -226,6 +229,8 @@ def _collections_not_yet(format_version: int) -> frozenset[str]:
         missing |= COLLECTIONS_ADDED_IN_FORMAT_12
     if format_version <= FORMAT_WITHOUT_COMMUNICATIONS:
         missing |= COLLECTIONS_ADDED_IN_FORMAT_13
+    if format_version <= FORMAT_WITHOUT_COMMUNICATION_SOURCES:
+        missing |= COLLECTIONS_ADDED_IN_FORMAT_14
     return frozenset(missing)
 
 
@@ -237,6 +242,8 @@ def _columns_not_yet(format_version: int) -> dict[str, frozenset[str]]:
         added_since.append(COLUMNS_ADDED_IN_FORMAT_7)
     if format_version <= FORMAT_WITHOUT_AI_STEPS:
         added_since.append(COLUMNS_ADDED_IN_FORMAT_8)
+    if format_version <= FORMAT_WITHOUT_COMMUNICATION_SOURCES:
+        added_since.append(COLUMNS_ADDED_IN_FORMAT_14)
     merged: dict[str, frozenset[str]] = {}
     for columns in added_since:
         for name, fields in columns.items():

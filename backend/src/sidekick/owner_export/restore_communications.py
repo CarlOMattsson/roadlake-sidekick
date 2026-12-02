@@ -1,8 +1,9 @@
 """What a restore does with communication matters and their drafts.
 
-A matter links to a contact, a project and a task, all optional. The database clears such a link
-when the record it names is erased, so a link whose record is not in the export is cleared on
-restore too (the matter stays) instead of blocking the whole restore. A draft must name a matter
+A matter links to a contact, a project and a task, and points at the external reference of its
+source and at the review that last checked it, all optional. The database clears such a link when
+the record it names is erased, so a link whose record is not in the export is cleared on restore
+too (the matter stays) instead of blocking the whole restore. A draft must name a matter
 that is in the export. The table allows one open draft per matter; a document with two would be
 refused by the database in the middle of the restore, so it is refused with the plan instead. The
 refusal names the row position, never content.
@@ -23,6 +24,8 @@ CLEARABLE_LINKS: dict[str, str] = {
     "contact_id": "contacts",
     "project_id": "projects",
     "task_id": "tasks",
+    "source_reference_id": "external_references",
+    "review_id": "communication_reviews",
 }
 
 

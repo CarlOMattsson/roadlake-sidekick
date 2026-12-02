@@ -89,6 +89,7 @@ GROUPS: tuple[Group, ...] = (
         names=(
             "owner_timezone",
             "enabled_rooms",
+            "communications_context",
             "webhooks_enabled",
             "update_reminder_days",
             "neutral_copy",

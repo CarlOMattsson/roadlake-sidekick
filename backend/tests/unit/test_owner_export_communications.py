@@ -1,6 +1,7 @@
-"""Communication matters and drafts in the owner export (from format 13): the collections, the ids
-a restore rewrites, the links that are cleared when their record is not in the export, the refusal
-of two open drafts for one matter, and the older formats that have none."""
+"""Communication matters and drafts in the owner export (from format 13) and the source columns and
+reviews of format 14: the collections, the ids a restore rewrites, the links that are cleared when
+their record is not in the export, the refusal of two open drafts for one matter, the older formats
+that have none, and the temporary source text, which is never exported."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -10,23 +11,37 @@ import pytest
 
 from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_13,
+    COLLECTIONS_ADDED_IN_FORMAT_14,
+    COLUMNS_ADDED_IN_FORMAT_14,
+    EXCLUDED_COLLECTIONS,
     EXPORT_FORMAT_VERSION,
     EXPORT_SOURCES,
+    FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
     SOURCES_BY_NAME,
+    TABLE_TO_SOURCE,
     ExportRefused,
+    excluded_collections_for,
     source_fields,
 )
 from sidekick.owner_export.document import build_export_document, export_checksum, verify_export
 from sidekick.owner_export.restore_plan import build_restore_plan, verify_restorable
 from sidekick.owner_export.restore_remap import remapped_restore_rows, restore_source_order
-from tests.support.older_export_formats import as_format_9, as_format_11, as_format_12
+from sidekick.shared.persistence.models import CommunicationSourceContextRow
+from tests.support.older_export_formats import (
+    as_format_9,
+    as_format_11,
+    as_format_12,
+    as_format_13,
+)
 
 OWNER_ID = UUID("00000000-0000-7000-8000-000000000001")
 TARGET_ID = UUID("00000000-0000-7000-8000-0000000000aa")
 CONTACT_ID = UUID("00000000-0000-7000-8000-000000000011")
 PROJECT_ID = UUID("00000000-0000-7000-8000-000000000012")
 TASK_ID = UUID("00000000-0000-7000-8000-000000000013")
+REFERENCE_ID = UUID("00000000-0000-7000-8000-000000000014")
+REVIEW_ID = UUID("00000000-0000-7000-8000-000000000061")
 ITEM_ID = UUID("00000000-0000-7000-8000-000000000041")
 DRAFT_ID = UUID("00000000-0000-7000-8000-000000000051")
 STAMP = "2026-12-01T09:00:00+00:00"
@@ -62,8 +77,41 @@ def _item(**overrides: object) -> dict[str, object]:
         "updated_at": STAMP,
         "changed_at": STAMP,
         "trashed_at": None,
+        "source_kind": "manual",
+        "account_label": None,
+        "source_reference_id": None,
+        "last_checked_at": None,
+        "review_id": None,
+        "resolution": None,
         **overrides,
     }
+
+
+def _review(**overrides: object) -> dict[str, object]:
+    return {
+        "id": str(REVIEW_ID),
+        "owner_id": str(OWNER_ID),
+        "source_kind": "slack",
+        "account_label": "Slack work",
+        "started_at": STAMP,
+        "window_from": "2026-11-24T09:00:00+00:00",
+        "window_to": STAMP,
+        "scope_note": "Direct messages and two channels",
+        "not_accessed_note": "One private channel was out of reach",
+        "item_count": 3,
+        **overrides,
+    }
+
+
+def _sourced_item(**overrides: object) -> dict[str, object]:
+    return _item(
+        source_kind="slack",
+        account_label="Slack work",
+        source_reference_id=str(REFERENCE_ID),
+        last_checked_at=STAMP,
+        review_id=str(REVIEW_ID),
+        **overrides,
+    )
 
 
 def _draft(**overrides: object) -> dict[str, object]:
@@ -104,7 +152,7 @@ def _document(
 
 
 def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
-    assert EXPORT_FORMAT_VERSION == 13
+    assert EXPORT_FORMAT_VERSION == 14
     assert {"communication_items", "communication_drafts"} == COLLECTIONS_ADDED_IN_FORMAT_13
     assert FORMAT_WITHOUT_COMMUNICATIONS == 12
     names = [source.name for source in EXPORT_SOURCES]
@@ -112,7 +160,7 @@ def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
 
     document = _document()
 
-    assert document["format_version"] == 13
+    assert document["format_version"] == 14
     counts = verify_export(document).collection_counts
     assert (counts["communication_items"], counts["communication_drafts"]) == (1, 1)
     verify_restorable(document)
@@ -229,16 +277,19 @@ def test_a_closed_draft_may_sit_beside_the_open_one() -> None:
 
 def test_the_formats_before_have_no_matters_and_restore_without_them() -> None:
     for older, version in (
+        (as_format_13(_document()), 13),
         (as_format_12(_document()), 12),
         (as_format_11(_document()), 11),
         (as_format_9(_document()), 9),
     ):
         assert older["format_version"] == version
-        assert not COLLECTIONS_ADDED_IN_FORMAT_13 & set(older["collections"])
+        assert not COLLECTIONS_ADDED_IN_FORMAT_14 & set(older["collections"])
         verify_export(older)
         assert build_restore_plan(older, TARGET_ID).status == "ready"
         rows = remapped_restore_rows(older, TARGET_ID)
-        assert all(rows[name] == [] for name in COLLECTIONS_ADDED_IN_FORMAT_13)
+        assert rows["communication_reviews"] == []
+        if version <= 12:
+            assert all(rows[name] == [] for name in COLLECTIONS_ADDED_IN_FORMAT_13)
 
 
 @pytest.mark.parametrize("head", ["123_ready_conversations", "124_journal_attachment_details"])
@@ -282,3 +333,144 @@ def test_a_row_of_another_owner_is_refused(name: str) -> None:
 def test_the_catalogue_lists_both_tables_by_name() -> None:
     assert SOURCES_BY_NAME["communication_items"].row_type.__table__.name == "communication_items"
     assert SOURCES_BY_NAME["communication_drafts"].row_type.__table__.name == "communication_drafts"
+
+
+def test_the_source_columns_and_the_review_collection_are_what_format_14_added() -> None:
+    names = [source.name for source in EXPORT_SOURCES]
+    assert FORMAT_WITHOUT_COMMUNICATION_SOURCES == 13
+    assert {"communication_reviews"} == COLLECTIONS_ADDED_IN_FORMAT_14
+    assert {
+        "communication_items": {
+            "source_kind",
+            "account_label",
+            "source_reference_id",
+            "last_checked_at",
+            "review_id",
+            "resolution",
+        }
+    } == COLUMNS_ADDED_IN_FORMAT_14
+    added = COLUMNS_ADDED_IN_FORMAT_14["communication_items"]
+    assert set(source_fields(SOURCES_BY_NAME["communication_items"])) >= added
+    # A matter points at its review and at its reference, so both are written first.
+    assert names.index("external_references") < names.index("communication_items")
+    assert names.index("communication_reviews") < names.index("communication_items")
+
+
+def test_a_format_13_export_is_read_with_its_matters_as_manual_ones_and_no_reviews() -> None:
+    older = as_format_13(_document(items=[_sourced_item()], communication_reviews=[_review()]))
+
+    assert older["format_version"] == 13
+    assert "communication_reviews" not in older["collections"]
+    assert "source_kind" not in older["collections"]["communication_items"][0]
+    verify_export(older)
+    plan = build_restore_plan(older, TARGET_ID)
+    rows = remapped_restore_rows(older, TARGET_ID)
+
+    assert plan.status == "ready", plan.unresolved_references
+    assert "source_kind" not in rows["communication_items"][0]
+    assert rows["communication_reviews"] == []
+
+
+def test_a_format_13_export_is_read_only_at_its_own_head() -> None:
+    verify_export(as_format_13(_document(), "125_communications"))
+    with pytest.raises(ExportRefused, match="unsupported schema head"):
+        verify_export(as_format_13(_document(), "127_communications_sources"))
+
+
+def test_a_current_export_must_carry_every_source_column_of_a_matter() -> None:
+    document = _document()
+    del document["collections"]["communication_items"][0]["review_id"]
+
+    with pytest.raises(ExportRefused, match="unexpected row shape"):
+        verify_export(_reseal(document))
+
+
+def test_the_pointer_and_the_review_of_a_matter_follow_the_restored_records() -> None:
+    document = _document(
+        items=[_sourced_item()],
+        communication_reviews=[_review()],
+        external_references=[_blank("external_references", REFERENCE_ID)],
+    )
+
+    plan = build_restore_plan(document, TARGET_ID)
+    rows = remapped_restore_rows(document, TARGET_ID)
+
+    assert plan.status == "ready", plan.unresolved_references
+    assert not any("cleared" in warning for warning in plan.warnings)
+    [item] = rows["communication_items"]
+    [review] = rows["communication_reviews"]
+    [reference] = rows["external_references"]
+    assert item["source_reference_id"] == reference["id"] != REFERENCE_ID
+    assert item["review_id"] == review["id"] != REVIEW_ID
+    assert review["owner_id"] == TARGET_ID
+    assert (item["source_kind"], item["account_label"]) == ("slack", "Slack work")
+    assert (review["scope_note"], review["item_count"]) == ("Direct messages and two channels", 3)
+    order = [source.name for source in restore_source_order(document["collections"])]
+    assert order.index("communication_reviews") < order.index("communication_items")
+    assert order.index("external_references") < order.index("communication_items")
+    verify_restorable(document)
+
+
+def test_a_pointer_or_review_that_is_not_in_the_export_is_cleared_and_counted_not_blocking() -> (
+    None
+):
+    document = _document(items=[_sourced_item(task_id=str(TASK_ID))])
+
+    plan = build_restore_plan(document, TARGET_ID)
+    [item] = remapped_restore_rows(document, TARGET_ID)["communication_items"]
+
+    assert plan.status == "ready", plan.unresolved_references
+    assert (item["source_reference_id"], item["review_id"], item["task_id"]) == (None, None, None)
+    # The matter keeps where it lives and when it was checked; only the pointer and review go.
+    assert (item["source_kind"], item["account_label"]) == ("slack", "Slack work")
+    assert item["last_checked_at"] == datetime.fromisoformat(STAMP)
+    assert any(warning.startswith("3 link(s)") for warning in plan.warnings)
+    assert "Slack work" not in str(plan.as_dict())
+    verify_restorable(document)
+
+
+def test_the_plan_counts_the_reviews_and_holds_none_of_their_notes() -> None:
+    plan = build_restore_plan(_document(communication_reviews=[_review()]), TARGET_ID)
+
+    counts = {c.name: c.row_count for c in plan.collections}
+    assert counts["communication_reviews"] == 1
+    assert "Direct messages" not in str(plan.as_dict())
+    assert "out of reach" not in str(plan.as_dict())
+
+
+def test_a_review_of_another_owner_is_refused() -> None:
+    document = _document(communication_reviews=[_review()])
+    document["collections"]["communication_reviews"][0]["owner_id"] = str(TARGET_ID)
+
+    with pytest.raises(ExportRefused, match="crosses the owner boundary"):
+        verify_export(_reseal(document))
+
+
+def test_the_temporary_source_text_is_excluded_and_never_a_source() -> None:
+    table = CommunicationSourceContextRow.__table__.name
+    assert table == "communication_source_context"
+    assert table in EXCLUDED_COLLECTIONS
+    assert table not in SOURCES_BY_NAME
+    assert table not in TABLE_TO_SOURCE
+    assert CommunicationSourceContextRow not in {s.row_type for s in EXPORT_SOURCES}
+    assert table in _document()["excluded"]
+
+
+_ADDED_LATER = {"memory_forgotten_facts", "memory_forgotten_units", "communication_source_context"}
+
+
+def test_a_document_lists_the_exclusions_that_existed_at_its_head() -> None:
+    assert "communication_source_context" in excluded_collections_for("127_communications_sources")
+    for head in (
+        "125_communications",
+        "124_journal_attachment_details",
+        "108_memory_forgotten_facts",
+    ):
+        assert "communication_source_context" not in excluded_collections_for(head)
+    assert "memory_forgotten_facts" in excluded_collections_for("125_communications")
+    assert "memory_forgotten_facts" not in excluded_collections_for(
+        "107_contact_and_journal_entry_tags"
+    )
+    assert excluded_collections_for("not-a-head") == [
+        name for name in EXCLUDED_COLLECTIONS if name not in _ADDED_LATER
+    ]

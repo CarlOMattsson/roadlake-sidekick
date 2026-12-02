@@ -44,6 +44,7 @@ READY = "123_ready_conversations"
 ATTACHMENT_DETAILS = "124_journal_attachment_details"
 COMMUNICATIONS = "125_communications"
 REFERENCE_PROVIDERS = "126_external_reference_slack_microsoft"
+COMMUNICATION_SOURCES = "127_communications_sources"
 
 
 # The catalogue facts a migration can change, each as sorted text rows. Deparsed definitions

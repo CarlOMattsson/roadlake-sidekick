@@ -22,6 +22,7 @@ from sidekick.automations.effect_applier import ServiceEffectApplier
 from sidekick.automations.persistence import SqlAutomationStore
 from sidekick.automations.report_store import SqlReportStore
 from sidekick.communications.application import CommunicationService
+from sidekick.communications.domain import SourceKind
 from sidekick.communications.persistence import SqlCommunicationStore
 from sidekick.communications.start_counts_store import CommunicationStartCounter
 from sidekick.companion.persistence import CompanionDeviceStore
@@ -376,6 +377,7 @@ def _create_communications(
         SystemClock(),
         settings.owner_zone,
         cursor_codec,
+        frozenset(SourceKind(name) for name in settings.communications_context_sources),
     )
 
 

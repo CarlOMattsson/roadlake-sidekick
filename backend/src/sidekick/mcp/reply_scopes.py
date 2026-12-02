@@ -145,6 +145,10 @@ RECEIPT_ONLY_WRITES: Final[frozenset[str]] = frozenset(
         "unlink_external_reference_from_task",
         "reorder_work_board_column",  # task ids and versions
         "exclude_from_memory",
+        # A context write answers with ids and an expiry time, a review with an id and a count:
+        # never the text of either.
+        "set_communication_context",
+        "record_communication_review",
         # The trash tools leave out the label unless the caller holds the kind's read scope
         # (`sidekick.structured.trash.trash_item_record`): a receipt of id, version and time.
         "move_to_trash",

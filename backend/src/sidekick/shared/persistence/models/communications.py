@@ -1,8 +1,12 @@
 """Mappings for the Communications room: the matters the owner follows, and the reply being drafted.
 
-The application role can read, insert, update and delete both tables (migration 125): a matter is
-trashed first and erased only from the trash, and its draft follows it. `title`, `note`, `body` and
-`destination_label` are the owner's and Claude's own text; nothing here is logged.
+The application role can read, insert, update and delete the tables (migrations 125 and 127): a
+matter is trashed first and erased only from the trash, and its draft follows it. `title`, `note`,
+`body` and `destination_label` are the owner's and Claude's own text; nothing here is logged.
+
+`CommunicationSourceContextRow` is the one table that may hold text read in another service. It is
+UNLOGGED (migration 127), never exported and never read into memory; every row expires within 24
+hours. Nothing but the Communications use cases may read or write it.
 """
 
 from datetime import date, datetime
@@ -67,6 +71,46 @@ class CommunicationItemRow(Base):
             name="ck_communication_items_resolved",
         ),
         CheckConstraint("version >= 1", name="ck_communication_items_version"),
+        ForeignKeyConstraint(
+            ["source_reference_id", "owner_id"],
+            [f"{SCHEMA}.external_references.id", f"{SCHEMA}.external_references.owner_id"],
+            name="fk_communication_items_source_reference_owner",
+            ondelete="SET NULL (source_reference_id)",
+        ),
+        ForeignKeyConstraint(
+            ["review_id", "owner_id"],
+            [f"{SCHEMA}.communication_reviews.id", f"{SCHEMA}.communication_reviews.owner_id"],
+            name="fk_communication_items_review_owner",
+            ondelete="SET NULL (review_id)",
+        ),
+        CheckConstraint(
+            "account_label IS NULL OR (char_length(account_label) BETWEEN 1 AND 60 "
+            "AND length(btrim(account_label)) > 0)",
+            name="ck_communication_items_account_label",
+        ),
+        CheckConstraint(
+            "source_kind <> 'manual' OR (account_label IS NULL AND source_reference_id IS NULL)",
+            name="ck_communication_items_manual_source",
+        ),
+        CheckConstraint(
+            "resolution IS NULL OR state = 'resolved'", name="ck_communication_items_resolution"
+        ),
+        Index(
+            "ix_communication_items_source",
+            "owner_id",
+            "source_kind",
+            postgresql_where=text("trashed_at IS NULL AND source_kind <> 'manual'"),
+        ),
+        Index(
+            "ix_communication_items_source_reference",
+            "source_reference_id",
+            postgresql_where=text("source_reference_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_communication_items_review",
+            "review_id",
+            postgresql_where=text("review_id IS NOT NULL"),
+        ),
         Index("ix_communication_items_owner_changed", "owner_id", "changed_at", "id"),
         Index(
             "ix_communication_items_owner_state",
@@ -121,6 +165,14 @@ class CommunicationItemRow(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     trashed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    source_kind: Mapped[str] = mapped_column(
+        String(12), default="manual", server_default=text("'manual'")
+    )
+    account_label: Mapped[str | None] = mapped_column(String(60))
+    source_reference_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    resolution: Mapped[str | None] = mapped_column(String(16))
 
 
 class CommunicationDraftRow(Base):
@@ -163,3 +215,91 @@ class CommunicationDraftRow(Base):
     version: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CommunicationReviewRow(Base):
+    """What Claude looked at in one source: the window, what was searched and what was out of reach.
+
+    Counts and short notes in Claude's own words; never message text. Erased after 90 days.
+    """
+
+    __tablename__ = "communication_reviews"
+    __table_args__ = (
+        UniqueConstraint("id", "owner_id", name="uq_communication_reviews_id_owner"),
+        CheckConstraint("source_kind <> 'manual'", name="ck_communication_reviews_source"),
+        CheckConstraint(
+            "account_label IS NULL OR (char_length(account_label) BETWEEN 1 AND 60 "
+            "AND length(btrim(account_label)) > 0)",
+            name="ck_communication_reviews_account",
+        ),
+        CheckConstraint("window_from <= window_to", name="ck_communication_reviews_window"),
+        CheckConstraint(
+            "(scope_note IS NULL OR char_length(scope_note) BETWEEN 1 AND 300) "
+            "AND (not_accessed_note IS NULL OR char_length(not_accessed_note) BETWEEN 1 AND 300)",
+            name="ck_communication_reviews_notes",
+        ),
+        CheckConstraint("item_count >= 0", name="ck_communication_reviews_count"),
+        Index("ix_communication_reviews_owner_source", "owner_id", "source_kind", "started_at"),
+        Index("ix_communication_reviews_started", "started_at"),
+        {"schema": SCHEMA},
+    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"))
+    source_kind: Mapped[str] = mapped_column(String(12))
+    account_label: Mapped[str | None] = mapped_column(String(60))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    window_from: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    window_to: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    scope_note: Mapped[str | None] = mapped_column(String(300))
+    not_accessed_note: Mapped[str | None] = mapped_column(String(300))
+    item_count: Mapped[int] = mapped_column(Integer)
+
+
+class CommunicationSourceContextRow(Base):
+    """Text Claude read in another service, kept next to a matter for at most 24 hours.
+
+    The table is UNLOGGED: its content never reaches the write-ahead log. `expires_at` is set by
+    the server and the table refuses a row that lives longer than a day. Never exported, never read
+    into memory, never copied to an event, an audit row or an idempotency record.
+    """
+
+    __tablename__ = "communication_source_context"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["item_id", "owner_id"],
+            [f"{SCHEMA}.communication_items.id", f"{SCHEMA}.communication_items.owner_id"],
+            name="fk_communication_source_context_item_owner",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["source_reference_id", "owner_id"],
+            [f"{SCHEMA}.external_references.id", f"{SCHEMA}.external_references.owner_id"],
+            name="fk_communication_source_context_reference_owner",
+            ondelete="SET NULL (source_reference_id)",
+        ),
+        CheckConstraint(
+            "kind IN ('summary', 'excerpt')", name="ck_communication_source_context_kind"
+        ),
+        CheckConstraint(
+            "char_length(content) BETWEEN 1 AND 4000",
+            name="ck_communication_source_context_content",
+        ),
+        CheckConstraint("source_kind <> 'manual'", name="ck_communication_source_context_source"),
+        CheckConstraint(
+            "expires_at > created_at AND expires_at <= created_at + interval '24 hours'",
+            name="ck_communication_source_context_expiry",
+        ),
+        Index("ix_communication_source_context_item", "owner_id", "item_id", "expires_at"),
+        Index("ix_communication_source_context_expires", "expires_at"),
+        {"schema": SCHEMA, "prefixes": ["UNLOGGED"]},
+    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"))
+    item_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True))
+    kind: Mapped[str] = mapped_column(String(8))
+    content: Mapped[str] = mapped_column(String(4000))
+    source_kind: Mapped[str] = mapped_column(String(12))
+    source_reference_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -23,6 +23,7 @@ function row(over: Partial<ItemRow> = {}): ItemRow {
   return {
     id: "m1",
     title: "Svara om offerten",
+    account_label: null,
     has_note: false,
     attention: "needs_reply",
     responsibility: "me",
@@ -36,6 +37,10 @@ function row(over: Partial<ItemRow> = {}): ItemRow {
     project_title: null,
     task_id: null,
     task_title: null,
+    last_checked_at: null,
+    resolution: null,
+    source_kind: "manual",
+    context_count: 0,
     created_by: "assistant",
     version: 1,
     changed_at: "2026-12-01T09:00:00Z",

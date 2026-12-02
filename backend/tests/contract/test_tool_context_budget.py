@@ -102,7 +102,10 @@ CHARS_PER_TOKEN = 3.5
 # 2026-12-01: raised to 31 100 for the four model-visible Communications tools
 # (`get_communications`, `get_communication_item`, `save_communication_items`,
 # `save_communication_draft`; the poll is app-only); measured ~31 050, rounded up.
-TOKEN_BUDGET = 31_100
+# 2026-12-01: raised to 32 700 for Communications phase 2a (source fields on every matter row, the
+# source pointer and context in the detail, reviews in the queue, and the two new tools
+# `set_communication_context` and `record_communication_review`); measured ~32 570, rounded up.
+TOKEN_BUDGET = 32_700
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -162,7 +165,10 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # 2026-12-01: raised to 302 000 for the Communications links, the Dagbok Kommunikation fold and
 # `current_version` on the conflict answers of the Communications tools (the observed version a
 # retry needs); measured 301 642 for the 102 model-visible tools, rounded up.
-OUTPUT_SCHEMA_CHAR_CAP = 302_000
+# 2026-12-01: raised to 308 500 for the source fields on every matter row, the source pointer,
+# context and reviews in the detail and the queue, and the output of the two new Communications
+# tools, on top of the links above; measured 308 369 for the 104 model-visible tools, rounded up.
+OUTPUT_SCHEMA_CHAR_CAP = 308_500
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

@@ -20,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.api.app import Container
+from sidekick.communications.domain import SourceKind
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.types import Actor
@@ -85,6 +86,9 @@ TOOL_PARAM_KIND: dict[tuple[str, str], str] = {
     ("save_communication_items", "item_id"): "matter",
     ("save_communication_draft", "item_id"): "matter",
     ("save_communication_draft", "draft_id"): "reply_draft",
+    ("set_communication_context", "item_id"): "matter",
+    ("set_communication_context", "context_id"): "context",
+    ("record_communication_review", "item_ids"): "gmail_matter",
 }
 # A bare `id` or `record_id` takes its kind from a sibling `kind`, else from the nearest
 # `*_ids` ancestor, else from the tool.
@@ -115,6 +119,7 @@ VERSIONED = frozenset(
         "view",
         "reference",
         "matter",
+        "gmail_matter",
         "reply_draft",
     }
 )
@@ -275,6 +280,44 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
                     "save_communication_items", {"items": [{"changes": {"title": label("matter")}}]}
                 )
                 item = created["items"][0]["item"]
+            elif kind == "gmail_matter":
+                created = await call(
+                    "save_communication_items",
+                    {
+                        "items": [
+                            {
+                                "changes": {
+                                    "title": label("gmail matter"),
+                                    "source_kind": "gmail",
+                                    "account_label": label("account"),
+                                    "source_reference": {
+                                        "provider": "google_gmail",
+                                        "kind": "mail",
+                                        "account_ref": f"{marker}@example.test",
+                                        "external_id": f"{marker}-thread-{next(counter)}",
+                                        "title": label("thread"),
+                                    },
+                                }
+                            }
+                        ]
+                    },
+                )
+                item = created["items"][0]["item"]
+            elif kind == "context":
+                # Context is kept only for a source the instance switches temporary content on
+                # for, so the owner's Gmail matter gets one row while the switch is on.
+                matter = await make("gmail_matter")
+                sources = container.communications.sources
+                before = sources.temporary_sources
+                sources.temporary_sources = frozenset({SourceKind.GMAIL})
+                try:
+                    written = await call(
+                        "set_communication_context",
+                        {"item_id": matter.id, "text": label("context text")},
+                    )
+                finally:
+                    sources.temporary_sources = before
+                return Record(written["context_id"], None)
             elif kind == "reply_draft":
                 matter = await make("matter")
                 created = await call(
@@ -296,6 +339,8 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
             "item",
             "matter",
             "reply_draft",
+            "gmail_matter",
+            "context",
         ):
             seed.records[kind] = await make(kind)
         seed.records["photo"] = await make("photo")

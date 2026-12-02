@@ -245,7 +245,18 @@ class Selfhost:
 
     def backup(self, step: Step) -> None:
         self.backups.mkdir(parents=True, exist_ok=True)
-        pg_dump = ["exec", "-T", "postgres", "pg_dump", "-U", "postgres", "-d", "sidekick", "-Fc"]
+        pg_dump = [
+            "exec",
+            "-T",
+            "postgres",
+            "pg_dump",
+            "-U",
+            "postgres",
+            "-d",
+            "sidekick",
+            "-Fc",
+            "--exclude-table-data=sidekick.communication_source_context",
+        ]
         dump = step.read_bytes(self.compose(*pg_dump))
         (self.backups / "sidekick.dump.enc").write_bytes(self.crypto(step, "encrypt", dump))
         # The guide's archive: Hindsight stopped for the copy, the volume tarred by a one-off container of its image.

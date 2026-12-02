@@ -29,6 +29,7 @@ from fastmcp import Client
 from sqlalchemy import text
 
 from sidekick.api.app import create_container
+from sidekick.communications.domain import SourceKind
 from sidekick.mcp import correlation
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
@@ -1026,16 +1027,53 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
             },
         )
 
-        # Communications: a matter and its reply draft.
+        # Communications: a Gmail matter (context is kept only where the instance allows it), its
+        # reply draft, one context row and a review of the source.
+        container.communications.sources.temporary_sources = frozenset({SourceKind.GMAIL})
         matter = (
             await call(
                 "save_communication_items",
                 {
                     "idempotency_key": key + "commitems",
-                    "items": [{"changes": {"title": "Reply to the supplier"}}],
+                    "items": [
+                        {
+                            "changes": {
+                                "title": "Reply to the supplier",
+                                "source_kind": "gmail",
+                                "account_label": "Gmail private",
+                                "source_reference": {
+                                    "provider": "google_gmail",
+                                    "kind": "mail",
+                                    "account_ref": "owner@example.test",
+                                    "external_id": "thread-1",
+                                    "title": "Supplier thread",
+                                },
+                            }
+                        }
+                    ],
                 },
             )
         )["items"][0]["item"]
+        await call(
+            "set_communication_context",
+            {
+                "idempotency_key": key + "commcontext",
+                "item_id": matter["id"],
+                "text": "The supplier asks for an answer before Friday.",
+            },
+        )
+        await call(
+            "record_communication_review",
+            {
+                "idempotency_key": key + "commreview",
+                "source_kind": "gmail",
+                "account_label": "Gmail private",
+                "window_from": "2026-12-01T08:00:00+01:00",
+                "window_to": "2026-12-01T12:00:00+01:00",
+                "scope_note": "Looked at the inbox",
+                "item_ids": [matter["id"]],
+            },
+        )
         await call(
             "save_communication_draft",
             {

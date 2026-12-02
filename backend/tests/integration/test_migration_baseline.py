@@ -35,6 +35,7 @@ from tests.support.migration_baseline import (
     ATTACHMENT_DETAILS,
     AUTOMATIONS,
     BASELINE,
+    COMMUNICATION_SOURCES,
     COMMUNICATIONS,
     CONTACT_SLACK,
     DROP_AUTOMATION,
@@ -126,6 +127,8 @@ APP_PRIVILEGES = {
     "automations": "SIU",
     "communication_drafts": "SIUD",
     "communication_items": "SIUD",
+    "communication_reviews": "SID",
+    "communication_source_context": "SIUD",
     "companion_pairings": "SIU",
     "contact_aliases": "SIUD",
     "contact_tags": "SIUD",
@@ -221,6 +224,7 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         ATTACHMENT_DETAILS,
         COMMUNICATIONS,
         REFERENCE_PROVIDERS,
+        COMMUNICATION_SOURCES,
     }
     engine = create_engine(_admin_url())
     try:
@@ -438,7 +442,8 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "ALTER TABLE sidekick.external_references "
         "ADD CONSTRAINT external_references_provider_check CHECK (provider IN "
         "('google_gmail', 'google_calendar', 'google_drive', 'other')); "
-        "DROP TABLE sidekick.communication_drafts, sidekick.communication_items; "
+        "DROP TABLE sidekick.communication_drafts, sidekick.communication_items, "
+        "sidekick.communication_reviews, sidekick.communication_source_context; "
         "DROP TABLE sidekick.journal_attachments; "
         "DROP TABLE sidekick.ready_conversation_days, sidekick.ready_conversations; "
         "DROP TABLE sidekick.review_log, sidekick.review_cards, sidekick.review_settings; "
@@ -479,6 +484,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         ATTACHMENT_DETAILS,
         COMMUNICATIONS,
         REFERENCE_PROVIDERS,
+        COMMUNICATION_SOURCES,
     }
     engine = create_engine(_admin_url())
     try:
@@ -513,6 +519,7 @@ def _stamp(ids: list[str]) -> None:
         ATTACHMENT_DETAILS,
         COMMUNICATIONS,
         REFERENCE_PROVIDERS,
+        COMMUNICATION_SOURCES,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

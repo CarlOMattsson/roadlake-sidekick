@@ -41,6 +41,7 @@ function row(overrides: Partial<ItemRow> = {}): ItemRow {
   return {
     id: uuid(1),
     title: "Offer for Anna",
+    account_label: null,
     attention: "needs_reply",
     responsibility: "me",
     state: "open",
@@ -53,9 +54,13 @@ function row(overrides: Partial<ItemRow> = {}): ItemRow {
     draft: null,
     follow_up_on: null,
     has_note: false,
+    last_checked_at: null,
     project_id: null,
     project_title: null,
+    resolution: null,
     resolved_at: null,
+    source_kind: "manual",
+    context_count: 0,
     task_id: null,
     task_title: null,
     version: 1,
@@ -182,6 +187,7 @@ describe("queueOf and withPage", () => {
     next_cursor: "page-2",
     poll_cursor: "poll-1",
     issued_at: "2026-12-01T10:00:00Z",
+    reviews: [],
   };
 
   it("sorts the first page and takes both cursors", () => {
@@ -207,6 +213,7 @@ describe("queueOf and withPage", () => {
       next_cursor: null,
       poll_cursor: "poll-ignored",
       issued_at: "2026-12-01T10:05:00Z",
+      reviews: [],
     };
     const more = withPage(held, page);
     expect(ids(more.items)).toEqual([uuid(3), uuid(2), uuid(1)]);

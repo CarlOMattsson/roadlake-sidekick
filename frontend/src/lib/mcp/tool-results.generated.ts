@@ -206,6 +206,7 @@ export type ToolResults = {
       version: number;
     }>;
     item: {
+      account_label: string | null;
       attention:
         | "needs_reply"
         | "needs_decision"
@@ -215,6 +216,17 @@ export type ToolResults = {
       changed_at: string;
       contact_id: string | null;
       contact_name: string | null;
+      context: Array<{
+        expires_at: string;
+        id: string;
+        kind: "summary" | "excerpt";
+        observed_at: string;
+        source_kind:
+          "manual" | "slack" | "gmail" | "outlook" | "teams" | "other";
+        text: string;
+      }>;
+      context_count: number;
+      context_policy: "reference_only" | "temporary" | "none";
       created_at: string;
       created_by: "owner" | "assistant";
       deferred_until: string | null;
@@ -222,11 +234,21 @@ export type ToolResults = {
       follow_up_on: string | null;
       has_note: boolean;
       id: string;
+      last_checked_at: string | null;
       note: string | null;
       project_id: string | null;
       project_title: string | null;
+      resolution:
+        "answered" | "no_reply_needed" | "handed_over" | "other" | null;
       resolved_at: string | null;
       responsibility: "me" | "other" | "shared" | "unknown";
+      source_kind: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other";
+      source_reference: {
+        kind: string;
+        provider: string;
+        title: string;
+        url: string | null;
+      } | null;
       state: "open" | "deferred" | "resolved";
       task_id: string | null;
       task_title: string | null;
@@ -240,6 +262,17 @@ export type ToolResults = {
     items: Array<ItemRowRecord>;
     next_cursor: string | null;
     poll_cursor: string;
+    reviews: Array<{
+      account_label: string | null;
+      id: string;
+      item_count: number;
+      not_accessed_note: string | null;
+      scope_note: string | null;
+      source_kind: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other";
+      started_at: string;
+      window_from: string;
+      window_to: string;
+    }>;
   };
   get_contact_context: {
     contact: ContactRecord;
@@ -1113,6 +1146,10 @@ export type ToolResults = {
     run: RunRecord;
     suggestions: Array<IndexedIdRecord>;
   };
+  record_communication_review: {
+    item_count: number;
+    review_id: string;
+  };
   reject_journal_draft: JournalDraftStatusResult;
   remove_contact_alias: ContactResult;
   reorder_step_actions: ActionPageOutput;
@@ -1235,6 +1272,13 @@ export type ToolResults = {
     } | null;
   };
   set_ai_plan: AiPlanOutput;
+  set_communication_context: {
+    action: "added" | "replaced" | "cleared";
+    cleared: number;
+    context_id: string | null;
+    expires_at: string | null;
+    item_id: string;
+  };
   set_daily_journal_summary: JournalSummaryResult;
   set_license_key: {
     accepted: boolean;
@@ -1765,9 +1809,12 @@ export type ToolInputs = {
       | null;
     contact_id?: string | null;
     cursor?: string | null;
+    draft_state?: "editing" | "ready_for_review" | "cancelled" | null;
     limit?: number;
     project_id?: string | null;
     responsibility?: "me" | "other" | "shared" | "unknown" | null;
+    source_kind?:
+      "manual" | "slack" | "gmail" | "outlook" | "teams" | "other" | null;
     states?: Array<"open" | "deferred" | "resolved"> | null;
   };
   get_contact_context: {
@@ -2109,6 +2156,16 @@ export type ToolInputs = {
       output_tokens?: number;
     } | null;
   };
+  record_communication_review: {
+    account_label?: string | null;
+    idempotency_key: string;
+    item_ids?: Array<string> | null;
+    not_accessed_note?: string | null;
+    scope_note?: string | null;
+    source_kind: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other";
+    window_from: string;
+    window_to: string;
+  };
   reject_journal_draft: {
     draft_id: string;
     expected_version: number;
@@ -2310,6 +2367,7 @@ export type ToolInputs = {
     idempotency_key: string;
     items: Array<{
       changes: {
+        account_label?: string | null;
         attention?:
           | "needs_reply"
           | "needs_decision"
@@ -2322,13 +2380,39 @@ export type ToolInputs = {
         follow_up_on?: string | null;
         note?: string | null;
         project_id?: string | null;
+        resolution?:
+          "answered" | "no_reply_needed" | "handed_over" | "other" | null;
         responsibility?: "me" | "other" | "shared" | "unknown" | null;
+        source_kind?:
+          "manual" | "slack" | "gmail" | "outlook" | "teams" | "other" | null;
+        source_reference?: {
+          account_ref: string;
+          external_id: string;
+          instance_ref?: string | null;
+          kind: "mail" | "calendar_event" | "document";
+          provider:
+            | "google_gmail"
+            | "google_calendar"
+            | "google_drive"
+            | "slack"
+            | "microsoft"
+            | "other";
+          title: string;
+          url?: string | null;
+        } | null;
         state?: "open" | "deferred" | "resolved" | null;
         task_id?: string | null;
         title?: string | null;
       };
       clear?: Array<
-        "note" | "follow_up_on" | "contact_id" | "project_id" | "task_id"
+        | "note"
+        | "follow_up_on"
+        | "contact_id"
+        | "project_id"
+        | "task_id"
+        | "account_label"
+        | "source_reference"
+        | "resolution"
       > | null;
       expected_version?: number | null;
       item_id?: string | null;
@@ -2409,6 +2493,29 @@ export type ToolInputs = {
     }>;
     task_id: string;
     task_version: number;
+  };
+  set_communication_context: {
+    context_id?: string | null;
+    idempotency_key: string;
+    item_id: string;
+    kind?: "summary" | "excerpt";
+    observed_at?: string | null;
+    reference?: {
+      account_ref: string;
+      external_id: string;
+      instance_ref?: string | null;
+      kind: "mail" | "calendar_event" | "document";
+      provider:
+        | "google_gmail"
+        | "google_calendar"
+        | "google_drive"
+        | "slack"
+        | "microsoft"
+        | "other";
+      title: string;
+      url?: string | null;
+    } | null;
+    text?: string | null;
   };
   set_daily_journal_summary: {
     expected_entry_fingerprint: string;
@@ -3240,11 +3347,13 @@ export type ItemRecord = {
 };
 
 export type ItemRowRecord = {
+  account_label: string | null;
   attention:
     "needs_reply" | "needs_decision" | "needs_follow_up" | "fyi" | "unknown";
   changed_at: string;
   contact_id: string | null;
   contact_name: string | null;
+  context_count: number;
   created_at: string;
   created_by: "owner" | "assistant";
   deferred_until: string | null;
@@ -3252,10 +3361,13 @@ export type ItemRowRecord = {
   follow_up_on: string | null;
   has_note: boolean;
   id: string;
+  last_checked_at: string | null;
   project_id: string | null;
   project_title: string | null;
+  resolution: "answered" | "no_reply_needed" | "handed_over" | "other" | null;
   resolved_at: string | null;
   responsibility: "me" | "other" | "shared" | "unknown";
+  source_kind: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other";
   state: "open" | "deferred" | "resolved";
   task_id: string | null;
   task_title: string | null;

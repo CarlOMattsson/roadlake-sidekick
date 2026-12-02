@@ -25,10 +25,21 @@ export const ids = {
 
 const digest = (n: number) => n.toString(16).padStart(64, "0");
 
-/** A calendar day `days` from the day the test runs (YYYY-MM-DD), so overdue and ahead stay what they say. */
-export function dayFrom(days: number): string {
-  const at = new Date();
-  at.setUTCHours(12, 0, 0, 0);
+/** The app's default owner zone: the fixtures declare none, so the app counts its days there. */
+const OWNER_ZONE = "Europe/Stockholm";
+
+/**
+ * A calendar day `days` from the owner's today (YYYY-MM-DD), so overdue and ahead stay what they say.
+ * "Today" is the Europe/Stockholm day, as in the app, not the UTC day: shortly after local midnight the two differ.
+ */
+export function dayFrom(days: number, now: Date = new Date()): string {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: OWNER_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  const at = new Date(`${today}T12:00:00Z`);
   at.setUTCDate(at.getUTCDate() + days);
   return at.toISOString().slice(0, 10);
 }

@@ -11,6 +11,8 @@ import sys
 import time
 from uuid import uuid4
 
+from sidekick.communications.persistence import SqlCommunicationStore
+from sidekick.communications.retention import PURGE_SECONDS, PurgeCounts, purge
 from sidekick.composition import create_container
 from sidekick.shared.cli_errors import EXIT_FAILED, run_guarded
 from sidekick.shared.config import get_settings
@@ -24,6 +26,12 @@ from sidekick.shared.worker_health import WorkerHeartbeat
 LOGGER = logging.getLogger("sidekick.work.worker")
 POLL_SECONDS = 30
 IDEMPOTENCY_PRUNE_SECONDS = 3600
+
+
+def purge_communications(store: SqlCommunicationStore) -> PurgeCounts:
+    """Erase expired Communications source context and old reviews; returns the counts."""
+
+    return purge(store, utc_now)
 
 
 def prune_idempotency_records(store: StoreBase) -> int:
@@ -47,6 +55,10 @@ async def run_worker(*, once: bool = False) -> bool:
         create_session_factory(settings.database_url, timeouts=settings.database_timeouts)
     )
     next_prune = time.monotonic()
+    next_purge = time.monotonic()
+    communications_store = SqlCommunicationStore(
+        create_session_factory(settings.database_url, timeouts=settings.database_timeouts)
+    )
     heartbeat = WorkerHeartbeat("automation")
     while True:
         heartbeat.beat(POLL_SECONDS)
@@ -68,6 +80,28 @@ async def run_worker(*, once: bool = False) -> bool:
                     )
                 else:
                     log_failure(LOGGER, "idempotency prune failed", error)
+        if time.monotonic() >= next_purge:
+            next_purge = time.monotonic() + PURGE_SECONDS
+            try:
+                counts = purge_communications(communications_store)
+                if counts.context_rows or counts.reviews:
+                    # Counts only: never a row, a title or text.
+                    LOGGER.info(
+                        "communications purged",
+                        extra={
+                            "communications_context_purged": counts.context_rows,
+                            "communications_reviews_purged": counts.reviews,
+                        },
+                    )
+            except Exception as error:
+                succeeded = False
+                if (reason := database_timeout_reason(error)) is not None:
+                    LOGGER.warning(
+                        "database timeout; retrying next cycle",
+                        extra={"db_timeout": reason, "worker_step": "communications_purge"},
+                    )
+                else:
+                    log_failure(LOGGER, "communications purge failed", error)
         try:
             container.process_runs.recover_stalled_outbox()
             process_runs_created = container.process_runs.run_due(worker_id)

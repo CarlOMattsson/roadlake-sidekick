@@ -84,6 +84,14 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
         "The group changed or is no longer all high-confidence, so none of it was approved. "
         "Read the groups again with list_suggestions."
     ),
+    "context_reference_only": (
+        "This source is kept as a reference only. Write your own words in the matter's note and "
+        "title instead; the owner can switch on temporary context for Gmail or Outlook."
+    ),
+    "context_full": (
+        "The matter already holds five context rows. Replace one with its context_id, or clear "
+        "one, then write again."
+    ),
     "ai_budget_reached": (
         "The spending cap of the task or of the month is reached, so the step was not run."
     ),

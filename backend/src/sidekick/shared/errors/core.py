@@ -30,6 +30,8 @@ SidekickErrorReason = Literal[
     "suggestion_undo_refused",
     "suggestion_group_refused",
     "app_only",
+    "context_reference_only",
+    "context_full",
 ]
 
 

@@ -26,7 +26,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from sidekick.references.domain import ExternalReferenceDetails
 from sidekick.shared.errors import NotFoundError
-from sidekick.shared.persistence.models import SCHEMA, Base, TaskRow
+from sidekick.shared.persistence.models import SCHEMA, Base, CommunicationItemRow, TaskRow
 from sidekick.shared.persistence.stores.base import StoreBase
 from sidekick.shared.persistence.stores.keyset import rows_after
 from sidekick.shared.types import KeyValue, new_uuid7
@@ -233,7 +233,10 @@ class ExternalReferenceStore(StoreBase):
 
     @staticmethod
     def count_for_reference(session: Session, owner: UUID, reference_id: UUID) -> int:
-        return (
+        """Holders of the pointer: Tasks that link it and Communications matters that name it as
+        their source. A pointer is deleted only when nobody holds it."""
+
+        tasks = (
             session.scalar(
                 select(func.count())
                 .select_from(TaskExternalReferenceRow)
@@ -244,6 +247,18 @@ class ExternalReferenceStore(StoreBase):
             )
             or 0
         )
+        matters = (
+            session.scalar(
+                select(func.count())
+                .select_from(CommunicationItemRow)
+                .where(
+                    CommunicationItemRow.owner_id == owner,
+                    CommunicationItemRow.source_reference_id == reference_id,
+                )
+            )
+            or 0
+        )
+        return tasks + matters
 
     @staticmethod
     def delete_relation(session: Session, owner: UUID, task_id: UUID, reference_id: UUID) -> None:

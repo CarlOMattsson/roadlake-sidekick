@@ -142,13 +142,13 @@ def _document(**cards: object) -> dict[str, Any]:
 
 
 def test_the_export_carries_the_three_repetition_collections_that_format_11_added() -> None:
-    assert EXPORT_FORMAT_VERSION == 13
+    assert EXPORT_FORMAT_VERSION == 14
     assert {"review_settings", "review_cards", "review_log"} == COLLECTIONS_ADDED_IN_FORMAT_11
     assert set(SOURCES_BY_NAME) >= COLLECTIONS_ADDED_IN_FORMAT_11
 
     document = _document()
 
-    assert document["format_version"] == 13
+    assert document["format_version"] == 14
     assert verify_export(document).collection_counts["review_cards"] == 1
     verify_restorable(document)
 
@@ -240,7 +240,7 @@ def test_the_formats_before_have_no_repetition_collections_and_restore_without_t
         assert build_restore_plan(older, TARGET_ID).status == "ready"
         rows = remapped_restore_rows(older, TARGET_ID)
         assert all(rows[name] == [] for name in COLLECTIONS_ADDED_IN_FORMAT_11)
-    assert EXPORT_FORMAT_VERSION == 13
+    assert EXPORT_FORMAT_VERSION == 14
 
 
 @pytest.mark.parametrize("name", sorted(COLLECTIONS_ADDED_IN_FORMAT_11))

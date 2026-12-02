@@ -18,6 +18,7 @@ from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from sidekick.communications.context_store import ContextStore
 from sidekick.communications.domain import (
     MAX_LIVE_ITEMS,
     Attention,
@@ -27,7 +28,9 @@ from sidekick.communications.domain import (
     Item,
     ItemState,
     LinkNames,
+    Resolution,
     Responsibility,
+    SourceKind,
 )
 from sidekick.shared.errors import ConflictError, NotFoundError
 from sidekick.shared.observability import TelemetryPort
@@ -50,6 +53,7 @@ _LINK_CONSTRAINTS = frozenset(
         "fk_communication_items_contact_owner",
         "fk_communication_items_project_owner",
         "fk_communication_items_task_owner",
+        "fk_communication_items_source_reference_owner",
     }
 )
 
@@ -90,6 +94,16 @@ def item_from_row(row: CommunicationItemRow) -> Item:
         updated_at=row.updated_at,
         changed_at=row.changed_at,
         trashed_at=row.trashed_at,
+        source_kind=_mode(SourceKind, row.source_kind, SourceKind.OTHER, row.id),
+        account_label=row.account_label,
+        source_reference_id=row.source_reference_id,
+        last_checked_at=row.last_checked_at,
+        review_id=row.review_id,
+        resolution=(
+            None
+            if row.resolution is None
+            else _mode(Resolution, row.resolution, Resolution.OTHER, row.id)
+        ),
     )
 
 
@@ -124,6 +138,12 @@ def _apply_item(row: CommunicationItemRow, item: Item) -> None:
     row.version = item.version
     row.updated_at = item.updated_at
     row.changed_at = item.changed_at
+    row.source_kind = item.source_kind.value
+    row.account_label = item.account_label
+    row.source_reference_id = item.source_reference_id
+    row.last_checked_at = item.last_checked_at
+    row.review_id = item.review_id
+    row.resolution = None if item.resolution is None else item.resolution.value
 
 
 def _apply_draft(row: CommunicationDraftRow, draft: Draft) -> None:
@@ -167,9 +187,10 @@ def _state_clause(states: Collection[ItemState], now: datetime) -> ColumnElement
     return or_(*clauses)
 
 
-class CommunicationStore:
-    """Matters and drafts. The operations are static and owner-filtered; `SqlCommunicationStore`
-    adds the transaction boundary, idempotency and audit of `StoreBase`."""
+class CommunicationStore(ContextStore):
+    """Matters and drafts, with the source context and reviews of `ContextStore`. The operations
+    are static and owner-filtered; `SqlCommunicationStore` adds the transaction boundary,
+    idempotency and audit of `StoreBase`."""
 
     @staticmethod
     def get_item(
@@ -354,6 +375,8 @@ class CommunicationStore:
         responsibility: Responsibility | None,
         contact_id: UUID | None,
         project_id: UUID | None,
+        source_kind: SourceKind | None,
+        draft_state: DraftState | None,
         after: tuple[datetime, UUID] | None,
         limit: int,
     ) -> list[Item]:
@@ -372,6 +395,19 @@ class CommunicationStore:
             statement = statement.where(CommunicationItemRow.contact_id == contact_id)
         if project_id is not None:
             statement = statement.where(CommunicationItemRow.project_id == project_id)
+        if source_kind is not None:
+            statement = statement.where(CommunicationItemRow.source_kind == source_kind.value)
+        if draft_state is not None:
+            statement = statement.where(
+                select(CommunicationDraftRow.id)
+                .where(
+                    CommunicationDraftRow.item_id == CommunicationItemRow.id,
+                    CommunicationDraftRow.owner_id == CommunicationItemRow.owner_id,
+                    CommunicationDraftRow.closed_at.is_(None),
+                    CommunicationDraftRow.state == draft_state.value,
+                )
+                .exists()
+            )
         if after is not None:
             changed_at, item_id = after
             statement = statement.where(

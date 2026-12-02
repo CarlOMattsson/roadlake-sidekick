@@ -62,13 +62,13 @@ def _document(**changes: object) -> dict[str, Any]:
 
 
 def test_the_export_carries_the_conversations_of_format_12_and_not_their_day_marks() -> None:
-    assert EXPORT_FORMAT_VERSION == 13
+    assert EXPORT_FORMAT_VERSION == 14
     assert {"ready_conversations"} == COLLECTIONS_ADDED_IN_FORMAT_12
     assert "ready_conversation_days" not in SOURCES_BY_NAME
 
     document = _document()
 
-    assert document["format_version"] == 13
+    assert document["format_version"] == 14
     assert verify_export(document).collection_counts["ready_conversations"] == 1
     verify_restorable(document)
 

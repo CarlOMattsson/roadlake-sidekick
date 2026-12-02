@@ -142,9 +142,7 @@ const cardQueue = {
       title: "Påminn om underlaget till budgeten",
       attention: "needs_follow_up",
       // Two days ago, so the card says «2 dagar försenad».
-      follow_up_on: new Date(Date.now() - 2 * 86_400_000)
-        .toISOString()
-        .slice(0, 10),
+      follow_up_on: dayFrom(-2),
       contact_name: "Bo Berg",
       project_title: "Budget 2027",
     }),

@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select, true
+from sqlalchemy import and_, delete, func, or_, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -28,6 +28,7 @@ from sidekick.shared.persistence.models import (
     ActionRow,
     AuditEventRow,
     CommunicationItemRow,
+    CommunicationSourceContextRow,
     ContactAliasRow,
     ContactRow,
     DomainRow,
@@ -327,6 +328,14 @@ class LifecycleStore(StoreBase):
         if hasattr(row, "changed_at"):
             # A communication matter's poll reads `changed_at`: the room sees it leave and return.
             row.changed_at = now
+        if trashed and kind is RecordKind.COMMUNICATION_ITEM:
+            # Source text is never kept in the trash: it is erased outright (ADR-015).
+            session.execute(
+                delete(CommunicationSourceContextRow).where(
+                    CommunicationSourceContextRow.owner_id == owner_id,
+                    CommunicationSourceContextRow.item_id == record_id,
+                )
+            )
         session.flush()
         return LifecycleStore._trash_item(kind, row)
 

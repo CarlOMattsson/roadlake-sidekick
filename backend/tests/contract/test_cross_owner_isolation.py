@@ -145,6 +145,8 @@ EXTRA_ARGUMENTS: dict[str, dict[str, Any]] = {
     "list_assistant_activity": {"aggregate_type": "task"},
     # The app's mark is sent (origin_for), so a revoke that reached another owner's token would run.
     "revoke_connection": {"kind": "personal_token"},
+    # A review names a source, and the matters it checks must belong to that source.
+    "record_communication_review": {"source_kind": "gmail"},
 }
 
 

@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, field_validator
 
 from sidekick.shared.build_info import UpdateReminder, update_reminder
+from sidekick.shared.communications_context import parse_context_sources
 from sidekick.shared.config.base import SettingsGroup
 from sidekick.shared.rooms import DEFAULT_ENABLED_ROOMS, Room, parse_enabled_rooms
 
@@ -33,6 +34,12 @@ class InstanceSettings(SettingsGroup):
         description="Comma-separated rooms shown: work, start, journal, shopping, contacts, "
         "communications, control. Work and Start are always on. Communications is off unless "
         "named.",
+    )
+    communications_context: str = Field(
+        default="",
+        description="Comma-separated mail sources (gmail, outlook) for which Communications may "
+        "keep a short temporary excerpt next to a matter, for at most 24 hours. Blank: every "
+        "source is a reference only. Slack and the others cannot be switched on.",
     )
     webhooks_enabled: bool = Field(
         default=False,
@@ -67,6 +74,16 @@ class InstanceSettings(SettingsGroup):
     def validate_enabled_rooms(cls, value: str) -> str:
         parse_enabled_rooms(value)
         return value
+
+    @field_validator("communications_context")
+    @classmethod
+    def validate_communications_context(cls, value: str) -> str:
+        parse_context_sources(value)
+        return value
+
+    @property
+    def communications_context_sources(self) -> frozenset[str]:
+        return parse_context_sources(self.communications_context)
 
     @property
     def enabled_room_set(self) -> frozenset[Room]:

@@ -808,7 +808,7 @@ echo "update.sh: 4/7 encrypted owner backup and database snapshot, with every wr
 compose run --rm -T --no-deps backup sidekick-backup-worker --once || fail_apply "owner-backup"
 snapshot_name="$(workctl snapshot-name)" || fail_apply "snapshot-name"
 snapshot_tmp="$STATE_DIR/snapshots/$snapshot_name.partial"
-if ! { compose exec -T postgres pg_dump -U postgres -d sidekick -Fc | crypto_run encrypt; } >"$snapshot_tmp"; then
+if ! { compose exec -T postgres pg_dump -U postgres -d sidekick -Fc --exclude-table-data=sidekick.communication_source_context | crypto_run encrypt; } >"$snapshot_tmp"; then
   fail_apply "snapshot" # removes the partial file
 fi
 [ -s "$snapshot_tmp" ] || fail_apply "snapshot-empty"

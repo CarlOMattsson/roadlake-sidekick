@@ -184,5 +184,16 @@ used; that rule belongs to the owner and is not enforced in code.
 
 Phase 1: `backend/src/sidekick/communications/` (`DIGEST_VERSION = "v1"`, the caps of 10 per call and 3 model state changes),
 `migrations/125_communications.py`, `docs/reference/mcp/communications.md`, the reserved scope name in `docs/reference/scopes.md`, and
-the ticket in `backend/src/sidekick/mcp/decision_ticket.py`. Phases 2a and 2b are planned; this section is completed with their paths,
-including the leak test over every place in section 2 and the negative approval tests, when they exist.
+the ticket in `backend/src/sidekick/mcp/decision_ticket.py`.
+
+Phase 2a (sources, no sending): `migrations/127_communications_sources.py` (the source columns, `communication_reviews`, and
+the UNLOGGED `communication_source_context` with its 24-hour CHECK), `backend/src/sidekick/communications/sources.py` (the
+closed policy per source), `context_store.py`, `source_service.py` and `retention.py` (the purge the worker runs every five
+minutes), `backend/src/sidekick/shared/communications_context.py` (`SIDEKICK_COMMUNICATIONS_CONTEXT`), the tools
+`set_communication_context` and `record_communication_review` in `backend/src/sidekick/mcp/communication_tools.py`, the
+leak test `backend/tests/integration/test_communications_context_leaks.py` over every place in section 2, and the migration,
+retention and tool tests beside it. The export format is 14 and never carries the context table. The dump exclusion (`--exclude-table-data`, because `pg_dump` reads
+an UNLOGGED table like any other) is in the local backup script, `deploy/selfhost/update.sh`, `tools/workctl/backupflow.py` and
+`tools/workctl/drillselfhost.py`, and `backend/tests/policy/test_dump_excludes_source_context.py` fails when any `pg_dump` call in
+`tools/` or `deploy/` lacks it. Reviews are granted without UPDATE: a review is written once. Phase 2b (sending) is planned;
+this section is completed with its paths and the negative approval tests when they exist.

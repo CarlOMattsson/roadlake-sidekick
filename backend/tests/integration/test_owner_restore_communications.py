@@ -1,15 +1,17 @@
 """Communication matters and their drafts survive an export and a restore into another owner: the
-links to a contact, a project and a task follow the restored records, a trashed matter stays
-trashed, and a link to a record that is not in the export comes back empty. A restore of a format 12
-export leaves the target with none."""
+links to a contact, a project and a task follow the restored records, so do a matter's source
+pointer and its review, a trashed matter stays trashed, and a link to a record that is not in the
+export comes back empty. A restore of a format 12 export leaves the target with none, and the
+temporary source text is never in the export."""
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.api.app import Container, create_container
@@ -18,9 +20,11 @@ from sidekick.owner_export.document import export_checksum
 from sidekick.owner_export.export import OwnerExportService
 from sidekick.owner_export.restore import OwnerRestoreService
 from sidekick.owner_export.restore_plan import build_restore_plan
+from sidekick.references.persistence import ExternalReferenceRow
 from sidekick.shared.persistence.models import (
     CommunicationDraftRow,
     CommunicationItemRow,
+    CommunicationReviewRow,
     ContactRow,
     ProjectRow,
     TaskRow,
@@ -28,8 +32,9 @@ from sidekick.shared.persistence.models import (
 from sidekick.shared.persistence.stores.base import StoreBase
 from sidekick.shared.types import Actor
 from tests.db import database_factory
+from tests.support.automation_rows import Sql, insert_row
 from tests.support.communication_rows import insert_draft, insert_item
-from tests.support.older_export_formats import as_format_12
+from tests.support.older_export_formats import as_format_12, as_format_13
 from tests.support.settings import make_settings
 
 SCOPES = frozenset(
@@ -47,6 +52,8 @@ LINKED = "Answer the landlord"
 TRASHED = "Chase the invoice"
 PLAIN = "Ask about the parcel"
 BODY = "Thanks, I will pay on Friday."
+SCOPE = "Direct messages and two channels"
+SENTINEL = "SOURCE-TEXT-SENTINEL-7f3a9c"
 CHANGED = datetime(2026, 11, 29, 8, 30, tzinfo=UTC)
 TRASH_STAMP = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
 
@@ -59,6 +66,8 @@ class Env:
     contact: UUID
     project: UUID
     task: UUID
+    reference: UUID
+    review: UUID
 
     @property
     def store(self) -> StoreBase:
@@ -99,6 +108,29 @@ class Env:
 
         return self.store.transaction(read)
 
+    def reviews(self, owner: UUID) -> list[CommunicationReviewRow]:
+        def read(session: Session) -> list[CommunicationReviewRow]:
+            rows = list(
+                session.scalars(
+                    select(CommunicationReviewRow).where(CommunicationReviewRow.owner_id == owner)
+                ).all()
+            )
+            session.expunge_all()
+            return rows
+
+        return self.store.transaction(read)
+
+    def context_rows(self, owner: UUID) -> int:
+        return self.store.transaction(
+            lambda s: s.execute(
+                text(
+                    "SELECT count(*) FROM sidekick.communication_source_context "
+                    "WHERE owner_id = :owner"
+                ),
+                {"owner": owner},
+            ).scalar_one()
+        )
+
     def target_ids(self, row_type: Any) -> UUID:
         return self.store.transaction(
             lambda s: s.scalars(select(row_type.id).where(row_type.owner_id == self.target)).one()
@@ -125,13 +157,53 @@ def env() -> Env:
         actor, title="Pay deposit", project_id=project, idempotency_key=f"k-{uuid4()}"
     ).id
 
+    reference, review = uuid4(), uuid4()
+
     def seed(session: Session) -> None:
         connection = session.connection()
         who = str(owner)
+        insert_row(
+            connection,
+            "external_references",
+            {
+                "id": str(reference),
+                "owner_id": who,
+                "kind": "mail",
+                "provider": "google_gmail",
+                "account_ref": "work",
+                "external_id": "thread-1",
+                "title": "Deposit thread",
+                "snapshot_at": Sql("now()"),
+                "source": "claude_connector",
+                "version": 1,
+                "created_at": Sql("now()"),
+                "updated_at": Sql("now()"),
+            },
+        )
+        insert_row(
+            connection,
+            "communication_reviews",
+            {
+                "id": str(review),
+                "owner_id": who,
+                "source_kind": "gmail",
+                "account_label": "Gmail work",
+                "started_at": CHANGED,
+                "window_from": datetime(2026, 11, 22, 8, 0, tzinfo=UTC),
+                "window_to": CHANGED,
+                "scope_note": SCOPE,
+                "item_count": 4,
+            },
+        )
         linked = insert_item(
             connection,
             who,
             title=LINKED,
+            source_kind="gmail",
+            account_label="Gmail work",
+            source_reference_id=str(reference),
+            last_checked_at=CHANGED,
+            review_id=str(review),
             note="Waiting on figures.",
             attention="owner",
             responsibility="owner",
@@ -145,10 +217,33 @@ def env() -> Env:
         insert_draft(connection, who, linked, destination_label="Email", version=3)
         trashed = insert_item(connection, who, title=TRASHED, trashed_at=TRASH_STAMP)
         insert_draft(connection, who, trashed)
-        insert_item(connection, who, title=PLAIN, state="resolved", resolved_at=CHANGED)
+        insert_item(
+            connection,
+            who,
+            title=PLAIN,
+            state="resolved",
+            resolved_at=CHANGED,
+            resolution="answered",
+        )
+        # The temporary source text sits in an unlogged table and is never exported.
+        insert_row(
+            connection,
+            "communication_source_context",
+            {
+                "id": str(uuid4()),
+                "owner_id": who,
+                "item_id": linked,
+                "kind": "excerpt",
+                "content": SENTINEL,
+                "source_kind": "gmail",
+                "observed_at": Sql("now()"),
+                "created_at": Sql("now()"),
+                "expires_at": Sql("now() + interval '1 hour'"),
+            },
+        )
 
     StoreBase(factory).transaction(seed)
-    return Env(factory, owner, target, contact, project, task)
+    return Env(factory, owner, target, contact, project, task, reference, review)
 
 
 @pytest.mark.integration
@@ -175,6 +270,7 @@ def test_a_restore_carries_each_matter_and_its_draft_with_the_links_remapped(env
     )
     assert restored[PLAIN].state == "resolved"
     assert restored[PLAIN].resolved_at == CHANGED
+    assert restored[PLAIN].resolution == "answered"
     # The source is as it was.
     assert len(env.items(env.owner)) == 3
 
@@ -225,3 +321,82 @@ def test_a_format_12_export_restores_and_leaves_the_target_without_matters(env: 
     assert env.items(env.target) == {}
     assert env.drafts(env.target) == []
     assert len(env.items(env.owner)) == 3
+
+
+@pytest.mark.integration
+def test_the_source_pointer_and_the_review_of_a_matter_follow_the_restored_records(
+    env: Env,
+) -> None:
+    document = env.export()
+    counts = document["manifest"]["collection_counts"]
+    assert (counts["communication_reviews"], counts["external_references"]) == (1, 1)
+
+    env.restore(document)
+
+    restored = env.items(env.target)[LINKED]
+    [review] = env.reviews(env.target)
+    assert restored.source_reference_id == env.target_ids(ExternalReferenceRow) != env.reference
+    assert restored.review_id == review.id != env.review
+    assert (restored.source_kind, restored.account_label) == ("gmail", "Gmail work")
+    assert restored.last_checked_at == CHANGED
+    assert review.owner_id == env.target
+    assert (review.source_kind, review.scope_note, review.item_count) == ("gmail", SCOPE, 4)
+    assert review.window_to == CHANGED
+    # A matter without a source is a manual one.
+    assert env.items(env.target)[TRASHED].source_kind == "manual"
+    assert env.items(env.target)[TRASHED].review_id is None
+    assert len(env.reviews(env.owner)) == 1
+
+
+@pytest.mark.integration
+def test_a_pointer_or_review_that_is_not_in_the_export_comes_back_empty_and_keeps_the_source(
+    env: Env,
+) -> None:
+    document = env.export()
+    document["collections"]["communication_reviews"] = []
+    document["collections"]["external_references"] = []
+    document["manifest"] = {
+        "collection_counts": {
+            **document["manifest"]["collection_counts"],
+            "communication_reviews": 0,
+            "external_references": 0,
+        }
+    }
+    document["manifest"]["sha256"] = export_checksum(document)
+
+    plan = build_restore_plan(document, env.target)
+    assert plan.status == "ready", plan.unresolved_references
+    assert any(warning.startswith("2 link(s)") for warning in plan.warnings)
+    env.restore(document)
+
+    restored = env.items(env.target)[LINKED]
+    assert (restored.source_reference_id, restored.review_id) == (None, None)
+    assert (restored.source_kind, restored.account_label) == ("gmail", "Gmail work")
+    assert env.reviews(env.target) == []
+
+
+@pytest.mark.integration
+def test_the_temporary_source_text_is_never_in_the_export_document(env: Env) -> None:
+    assert env.context_rows(env.owner) == 1
+
+    document = env.export()
+
+    assert SENTINEL not in json.dumps(document, ensure_ascii=False)
+    assert "communication_source_context" not in document["collections"]
+    assert "communication_source_context" in document["excluded"]
+    env.restore(document)
+    assert env.context_rows(env.target) == 0
+
+
+@pytest.mark.integration
+def test_a_format_13_export_restores_its_matters_as_manual_ones_without_reviews(env: Env) -> None:
+    env.restore(as_format_13(env.export()))
+
+    restored = env.items(env.target)
+    assert set(restored) == {LINKED, TRASHED, PLAIN}
+    assert {row.source_kind for row in restored.values()} == {"manual"}
+    assert all(
+        row.review_id is None and row.source_reference_id is None for row in restored.values()
+    )
+    assert env.reviews(env.target) == []
+    assert restored[LINKED].contact_id == env.target_ids(ContactRow)

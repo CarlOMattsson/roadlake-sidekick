@@ -31,6 +31,7 @@ MAX_TITLE_CHARS: Final = 120
 MAX_NOTE_CHARS: Final = 4000
 MAX_BODY_CHARS: Final = 10_000
 MAX_DESTINATION_CHARS: Final = 120
+MAX_ACCOUNT_LABEL_CHARS: Final = 60
 MAX_ITEMS_PER_CALL: Final = 10
 """Matters one `save_communication_items` call may create or change."""
 MAX_MODEL_STATE_CHANGES: Final = 3
@@ -68,6 +69,26 @@ class ItemState(StrEnum):
     RESOLVED = "resolved"
 
 
+class SourceKind(StrEnum):
+    """Where a matter lives. `manual` is a matter with no source; the others name a service."""
+
+    MANUAL = "manual"
+    SLACK = "slack"
+    GMAIL = "gmail"
+    OUTLOOK = "outlook"
+    TEAMS = "teams"
+    OTHER = "other"
+
+
+class Resolution(StrEnum):
+    """How a resolved matter ended."""
+
+    ANSWERED = "answered"
+    NO_REPLY_NEEDED = "no_reply_needed"
+    HANDED_OVER = "handed_over"
+    OTHER = "other"
+
+
 class DraftState(StrEnum):
     """The states a draft can be given in phase 1; later phases add the states after review."""
 
@@ -103,6 +124,12 @@ class Item:
     updated_at: datetime
     changed_at: datetime
     trashed_at: datetime | None = None
+    source_kind: SourceKind = SourceKind.MANUAL
+    account_label: str | None = None
+    source_reference_id: UUID | None = None
+    last_checked_at: datetime | None = None
+    review_id: UUID | None = None
+    resolution: Resolution | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +194,10 @@ class ItemChange:
     contact_id: UUID | UnsetType | None = UNSET
     project_id: UUID | UnsetType | None = UNSET
     task_id: UUID | UnsetType | None = UNSET
+    source_kind: SourceKind | UnsetType = UNSET
+    account_label: str | UnsetType | None = UNSET
+    source_reference_id: UUID | UnsetType | None = UNSET
+    resolution: Resolution | UnsetType | None = UNSET
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +262,19 @@ def clean_note(value: str | None) -> str | None:
     if len(note) > MAX_NOTE_CHARS:
         raise ValidationError(f"note must be at most {MAX_NOTE_CHARS} characters")
     return note
+
+
+def clean_account_label(value: str | None) -> str | None:
+    """The short name of the account a matter lives in ("Slack work"); empty means none."""
+
+    if value is None:
+        return None
+    label = " ".join(value.split())
+    if not label:
+        return None
+    if len(label) > MAX_ACCOUNT_LABEL_CHARS:
+        raise ValidationError(f"account label must be at most {MAX_ACCOUNT_LABEL_CHARS} characters")
+    return label
 
 
 def clean_label(value: str | None) -> str | None:
@@ -311,6 +355,8 @@ def apply_item_change(current: Item, change: ItemChange, *, now: datetime) -> It
         if not isinstance(value, UnsetType):
             updates[link] = value
     updates.update(_state_updates(current, change, now))
+    updates.update(_source_updates(current, change))
+    updates.update(_resolution_updates(current, change, updates))
     changed = {name: value for name, value in updates.items() if getattr(current, name) != value}
     if not changed:
         return current
@@ -334,6 +380,42 @@ def _state_updates(current: Item, change: ItemChange, now: datetime) -> dict[str
         raise ValidationError("deferred_until goes with state deferred only")
     resolved_at = (current.resolved_at or now) if state is ItemState.RESOLVED else None
     return {"state": state, "deferred_until": None, "resolved_at": resolved_at}
+
+
+def _source_updates(current: Item, change: ItemChange) -> dict[str, object]:
+    """The source fields after `change`. A matter with no source (`manual`) has no label and no
+    pointer: changing to `manual` clears both; naming either for a `manual` matter is refused."""
+
+    kind = current.source_kind if isinstance(change.source_kind, UnsetType) else change.source_kind
+    updates: dict[str, object] = {}
+    if not isinstance(change.source_kind, UnsetType):
+        updates["source_kind"] = kind
+    if not isinstance(change.account_label, UnsetType):
+        updates["account_label"] = clean_account_label(change.account_label)
+    if not isinstance(change.source_reference_id, UnsetType):
+        updates["source_reference_id"] = change.source_reference_id
+    if kind is SourceKind.MANUAL:
+        if updates.get("account_label") or updates.get("source_reference_id"):
+            raise ValidationError("a matter with no source has no account label and no pointer")
+        if not isinstance(change.source_kind, UnsetType):
+            updates["account_label"] = None
+            updates["source_reference_id"] = None
+    return updates
+
+
+def _resolution_updates(
+    current: Item, change: ItemChange, updates: dict[str, object]
+) -> dict[str, object]:
+    """How the matter ended: only a resolved matter has a resolution, and reopening clears it."""
+
+    state = updates.get("state", current.state)
+    if state is not ItemState.RESOLVED:
+        if not isinstance(change.resolution, UnsetType) and change.resolution is not None:
+            raise ValidationError("a resolution goes with state resolved only")
+        return {"resolution": None}
+    if isinstance(change.resolution, UnsetType):
+        return {}
+    return {"resolution": change.resolution}
 
 
 def changes_state(current: Item, change: ItemChange, now: datetime) -> bool:
