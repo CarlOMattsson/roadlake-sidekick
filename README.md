@@ -29,14 +29,15 @@ Roadlake Sidekick is a personal assistant you run on your own server: you ask Cl
 
 [Svenska](README.sv.md) · [Documentation](docs/README.md) · [Quickstart](QUICKSTART.md) · [License](LICENSE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Decisions](docs/decisions/log.md)
 
-> **Status: version 0.2.1.** The signed container image and the signed APK are attached to the
+> **Status: version 0.3.0, released 2026-12-02.** The signed container image and the signed APK are attached to the
 > [latest release](https://github.com/CarlOMattsson/roadlake-sidekick/releases/latest); how to verify them is in
 > [Verifying a release](docs/maintainers/release.md#verifying-a-release). It is in daily use with Claude, with the
-> Android app on a real phone and on Linux; macOS has not been tried yet. The `main` branch has moved on since 0.2.1:
-> the Start room, suggestions from automations and journal photos are in the code and ship with the next release.
+> Android app on a real phone and on Linux; macOS has not been tried yet. 0.3.0 has one one-way database migration:
+> the updater takes a backup first and stops before it unless you allow it. The [changelog](CHANGELOG.md) has the
+> upgrade notes.
 
-Sidekick brings work and tasks, journal, shopping and contacts together in one self-hosted, MCP-first system for one
-person. You talk to it through Claude, and interactive MCP Apps rooms open inside the conversation when you want to
+Sidekick brings work and tasks, journal, shopping, contacts and the conversations waiting on you together in one
+self-hosted, MCP-first system for one person. You talk to it through Claude, and interactive MCP Apps rooms open inside the conversation when you want to
 work with the result. A companion Android app uses the same records on your server.
 
 Sidekick is **AI-first**: many changes are made by asking Claude rather than through a form for every field.
@@ -47,19 +48,19 @@ your own PostgreSQL database.
 
 | Area | Capabilities |
 | --- | --- |
-| **Start** | The first room: what needs attention now (`get_start`), today's tasks to tick off with undo, an inbox of suggestions and your automations. Safe suggestions are approved in groups of at most three, the rest wait under a review heading with the independent check's verdict, and every approval leaves a receipt with undo. |
-| **Work** | Agenda, status board, domains, processes, projects, tasks, steps and their actions; dates and times, priorities, tags, estimates, waiting-on and follow-ups, and repeating work (chosen weekdays, every other week, the last weekday of the month). Review cards in Claude go through many tasks one at a time. |
-| **Journal** | Several entries per day, manual writing and editing, entries and summaries written by Claude, tags, linked context, a day view and a Monday-to-Sunday week view, and photos on an entry or a day with their time, place and camera. |
+| **Start** | The first room: what needs attention now (`get_start`), today's tasks to tick off with undo, your priorities, an inbox of suggestions and your automations. Safe suggestions are approved in groups of at most three, the rest wait under a review heading with the independent check's verdict, and every approval leaves a receipt with undo. |
+| **Work** | Agenda, status board, domains, processes, projects, tasks, steps and their actions; dates and times, priorities, tags, estimates, waiting-on and follow-ups, and repeating work (chosen weekdays, every other week, the last weekday of the month, or a fixed calendar). A task can link to a mail, calendar event or document that Claude found through its own connectors in Gmail, Google Calendar and Drive, Slack, or Microsoft (Outlook and Teams); Sidekick keeps the link, not the content. Review cards in Claude go through many tasks one at a time. |
+| **Journal** | Several entries per day, manual writing and editing, entries and summaries written by Claude, tags, linked context, a day view and a Monday-to-Sunday week view, photos on an entry or a day with their time, place and camera, and the Communications matters that moved that day. |
 | **Contacts** | People, organisations, roles, contact channels, relationship notes and tags, linked to tasks, projects and journal entries; who you are waiting on and when they were last in the journal. |
-| **Shopping** | Lists, quantities with + and −, store groups, moving an item to another list, purchase ticks and undo, gift recipients from your contacts. |
-| **Communications** | New, and off by default: one place for the conversations that need something from you. Claude reads your mail and chat through its own connectors, records what needs a reply, a decision or a follow-up, and drafts answers you edit beside it. Each matter links to the people, projects and tasks it concerns, and shows up in the journal on the days it moved. Sidekick itself never fetches or sends messages. |
-| **Priorities** | A short board for what matters most: three tiers, Top, Important and Not now, with at most three entries each. Revise it whenever things change. The assistant uses it to judge what comes first, and in the agenda and the review queue it breaks ties between your tasks. |
+| **Shopping** | Lists, quantities with + and −, store groups, moving an item to another list, purchase ticks and undo, gift recipients from your contacts. Adding something you have bought before puts it back on the list. |
+| **Communications** | Off by default: add `communications` to `SIDEKICK_ENABLED_ROOMS` ([configuration](docs/reference/configuration.md)). One place for the conversations that need something from you. Claude reads your mail and chat through its own connectors, records what needs a reply, a decision or a follow-up, and drafts answers you edit beside it. The queue is grouped by whose move it is, and each matter links to the people, projects and tasks it concerns. In hosts that support MCP Apps app tools, Claude can also open a matter, select matters, switch tab and open the next draft; see [App Tools](#app-tools-claude-inside-the-room). Sidekick itself never fetches or sends messages. |
+| **Priorities** | A short board in the Start room for what matters most: three tiers, Top, Important and Not now, with at most three entries each. Revise it whenever things change. The assistant uses it to judge what comes first, and in the agenda and the review queue it breaks ties between your tasks. |
 | **AI steps** | Hand a task to AI: Claude drafts a plan of steps for you and for AI, you approve it in the app, and the AI steps run within money caps and a limit of attempts, with each result for you to accept or redo. |
 | **Automations** | Recurring AI work that only proposes: you approve each automation's spec, its runs record suggestions, and nothing changes until you decide. Applying cleared suggestions without a click is off by default and needs a separate confirmation. |
 | **Ready conversations** | Standing prompts, such as a morning review, that Claude can offer on a schedule; an instruction you did not write yourself is shown as unverified text. |
-| **Control** | Trash and restore, recent changes, and controls for Sidekick's memory. Permanent deletion is not a public tool. |
+| **Control** | Trash and restore, recent changes, the connections that can reach Sidekick (revoked after a confirmation), and controls for Sidekick's memory. Permanent deletion is not a public tool. |
 | **Memory** | Optional Hindsight memory derived from your records, with per-source switches, pause and per-record exclusion. |
-| **Android** | Pairing, Work, Journal and Shopping rooms (check off, add and edit tasks, write the journal, keep lists), a trash with undo, a Today widget, and reminders over UnifiedPush through your own hardened ntfy server, with ntfy.sh as a fallback. |
+| **Android** | Pairing, Start, Work, Journal and Shopping rooms (check off, add and edit tasks, write the journal and add photos, keep lists, review suggestions), a trash with undo, a Today widget, and reminders over UnifiedPush through your own hardened ntfy server, with ntfy.sh as a fallback. |
 
 On a wide screen the room strip names each room; on a phone the open room shows its icon and name, and the others an
 icon only.
@@ -92,7 +93,7 @@ Changes are kept as history, so a past day in the journal can show what mattered
 Claude works through a curated set of MCP tools, so you ask in plain language and it picks the tool. The core tools per room (all of them are in the [MCP tool reference](docs/reference/mcp/index.md)):
 
 - **Start and overview:** `get_start` opens the Start room, `get_today_brief` for what matters today, `search` across your records, `list_recent_changes` for what changed.
-- **Work:** `get_work_agenda` and `get_work_board`, `list_tasks`, `create_task` and `update_task`, plus steps, projects and processes.
+- **Work:** `get_work_agenda` and `get_work_board`, `list_tasks`, `create_task` and `update_task`, plus steps, projects and processes, and `link_external_reference_to_task` for a mail, event or document.
 - **Journal:** `write_journal_entry`, `get_journal_day` and `list_journal_entries`, and `set_daily_journal_summary` for a day's summary.
 - **Contacts:** `list_contacts`, `create_contact` and `get_contact_context`, with links to tasks and projects.
 - **Communications:** `get_communications` and `get_communication_item`, `save_communication_items` to record or update matters, and `save_communication_draft` for a reply draft.
@@ -100,11 +101,20 @@ Claude works through a curated set of MCP tools, so you ask in plain language an
 - **Shopping:** `get_shopping_list`, `add_shopping_items` and `set_shopping_items_purchased`.
 - **AI steps:** `set_ai_plan` and `get_ai_plan`, `start_ai_step` and `review_ai_step_result`.
 - **Automations and suggestions:** `save_automation` drafts one, `start_automation_run` and `record_automation_results` run it, `list_suggestions` and `decide_suggestions` (at most three at a time, when you ask) handle what it found, and `undo_suggestion` takes an approval back.
-- **Control and memory:** `move_to_trash` and `restore_from_trash`, and `recall_memory` when the optional memory is on.
+- **Control and memory:** `move_to_trash` and `restore_from_trash`, `list_connections`, and `recall_memory` when the optional memory is on.
 
 Some decisions are yours alone: approving an AI plan, an automation or a group of safe suggestions happens in the room,
 not through a tool Claude can call. The app proves the decision to the server with a signed, single-use ticket that is valid
 for 15 minutes.
+
+### App Tools: Claude inside the room
+
+In hosts that support MCP Apps app tools (currently Claude on the web and Claude Desktop, in preview), the
+Communications room gives Claude a few tools of its own while the room is open. Claude can see what is open, open a
+matter or the next draft, select matters and switch tab. They only change what the room shows: they cannot write,
+approve or send, and each is something you could do by hand. A host without the feature never calls them and the room
+works the same. They are on by default; set `SIDEKICK_MCP_APP_TOOLS=false` to turn them off. See
+[MCP Apps](docs/explanation/architecture/mcp-apps.md#app-tools).
 
 ## What it looks like
 

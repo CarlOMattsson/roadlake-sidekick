@@ -29,13 +29,15 @@ Roadlake Sidekick är en personlig assistent som du kör på din egen server: du
 
 [English](README.md) · [Dokumentation](docs/README.sv.md) · [Snabbstart](QUICKSTART.sv.md) · [Licens](LICENSE.md) · [Bidra](CONTRIBUTING.sv.md) · [Säkerhet](SECURITY.sv.md) · [Beslut](docs/decisions/log.md)
 
-> **Status: version 0.2.1.** Den signerade containerimagen och den signerade APK:n ligger som bilagor
+> **Status: version 0.3.0, släppt 2026-12-02.** Den signerade containerimagen och den signerade APK:n ligger som bilagor
 > i [senaste releasen](https://github.com/CarlOMattsson/roadlake-sidekick/releases/latest); hur du verifierar dem står i
 > [Verifiera en release](docs/maintainers/release.sv.md#verifiera-en-release). Den används dagligen med Claude, med
-> Android-appen på en riktig telefon och på Linux; macOS är ännu inte provat. Grenen `main` har gått vidare sedan 0.2.1:
-> rummet Start, förslag från automationer och dagboksfoton finns i koden och kommer med nästa release.
+> Android-appen på en riktig telefon och på Linux; macOS är ännu inte provat. 0.3.0 har en enkelriktad
+> databasmigrering: uppdateraren tar först en säkerhetskopia och stannar före den om du inte tillåter den.
+> [Ändringsloggen](CHANGELOG.md) (på engelska) har uppgraderingsanvisningarna.
 
-Sidekick samlar arbete och uppgifter, dagbok, inköp och kontakter i ett självhostat, MCP-först system för en person.
+Sidekick samlar arbete och uppgifter, dagbok, inköp, kontakter och de samtal som väntar på dig i ett självhostat,
+MCP-först system för en person.
 Du pratar med det via Claude, och interaktiva MCP-appar (rum) öppnas i samtalet när du vill arbeta med resultatet.
 En Android-app använder samma poster på din server.
 
@@ -47,19 +49,19 @@ PostgreSQL-databas.
 
 | Område | Funktioner |
 | --- | --- |
-| **Start** | Det första rummet: det som behöver uppmärksamhet nu (`get_start`), dagens uppgifter att bocka av med Ångra, en inkorg med förslag och dina automationer. Säkra förslag godkänns i grupper om högst tre, resten väntar under en rubrik för granskning med den oberoende kontrollens utslag, och varje godkännande lämnar ett kvitto med Ångra. |
-| **Arbete** | Agenda, statustavla, domäner, processer, projekt, uppgifter, steg och deras åtgärder; datum och klockslag, prioritet, taggar, uppskattning, väntar-på och uppföljning, och återkommande arbete (valda veckodagar, varannan vecka, sista vardagen i månaden). Granskningskort i Claude går igenom många uppgifter en i taget. |
-| **Dagbok** | Flera anteckningar per dag, egen skrivning och redigering, anteckningar och sammanfattningar skrivna av Claude, taggar, länkad kontext, en dagvy och en veckovy måndag till söndag, och foton på en anteckning eller en dag med tid, plats och kamera. |
+| **Start** | Det första rummet: det som behöver uppmärksamhet nu (`get_start`), dagens uppgifter att bocka av med Ångra, dina prioriteringar, en inkorg med förslag och dina automationer. Säkra förslag godkänns i grupper om högst tre, resten väntar under en rubrik för granskning med den oberoende kontrollens utslag, och varje godkännande lämnar ett kvitto med Ångra. |
+| **Arbete** | Agenda, statustavla, domäner, processer, projekt, uppgifter, steg och deras åtgärder; datum och klockslag, prioritet, taggar, uppskattning, väntar-på och uppföljning, och återkommande arbete (valda veckodagar, varannan vecka, sista vardagen i månaden, eller en fast kalender). En uppgift kan länkas till ett mejl, en kalenderhändelse eller ett dokument som Claude hittat via sina egna kopplingar i Gmail, Google Kalender och Drive, Slack eller Microsoft (Outlook och Teams); Sidekick sparar länken, inte innehållet. Granskningskort i Claude går igenom många uppgifter en i taget. |
+| **Dagbok** | Flera anteckningar per dag, egen skrivning och redigering, anteckningar och sammanfattningar skrivna av Claude, taggar, länkad kontext, en dagvy och en veckovy måndag till söndag, foton på en anteckning eller en dag med tid, plats och kamera, och de ärenden i Kommunikation som rört sig den dagen. |
 | **Kontakter** | Personer, organisationer, roller, kontaktvägar, relationsanteckningar och taggar, länkade till uppgifter, projekt och dagboksanteckningar; vem du väntar på och när personen senast fanns i dagboken. |
-| **Inköp** | Listor, mängder med + och −, butiksgrupper, flytt av en vara till en annan lista, avprickning och ångra, presentmottagare bland dina kontakter. |
-| **Kommunikation** | Nytt, och avstängt som förval: ett ställe för samtalen som väntar på dig. Claude läser din e-post och chatt via sina egna kopplingar, noterar vad som behöver svar, beslut eller uppföljning och skriver utkast som du redigerar bredvid. Varje ärende kopplas till personerna, projekten och uppgifterna det gäller och syns i dagboken de dagar det rört sig. Sidekick hämtar eller skickar aldrig meddelanden själv. |
-| **Prioriteringar** | En kort tavla över vad som väger tyngst: tre nivåer, Viktigast, Viktigt och Inte nu, med högst tre poster i varje. Du ändrar den när något förändras. Assistenten använder den för att bedöma vad som kommer först, och i agendan och granskningskön i Arbete bryter den lika lägen mellan dina uppgifter. |
+| **Inköp** | Listor, mängder med + och −, butiksgrupper, flytt av en vara till en annan lista, avprickning och ångra, presentmottagare bland dina kontakter. Lägger du till något du har köpt förut hamnar det tillbaka på listan. |
+| **Kommunikation** | Avstängt som förval: lägg till `communications` i `SIDEKICK_ENABLED_ROOMS` ([konfiguration](docs/reference/configuration.md), på engelska). Ett ställe för samtalen som väntar på dig. Claude läser din e-post och chatt via sina egna kopplingar, noterar vad som behöver svar, beslut eller uppföljning och skriver utkast som du redigerar bredvid. Kön är grupperad efter vems tur det är, och varje ärende kopplas till personerna, projekten och uppgifterna det gäller. I värdar som stöder appverktyg i MCP-appar kan Claude också öppna ett ärende, markera ärenden, byta flik och öppna nästa utkast; se [Appverktyg](#appverktyg-claude-i-rummet). Sidekick hämtar eller skickar aldrig meddelanden själv. |
+| **Prioriteringar** | En kort tavla i rummet Start över vad som väger tyngst: tre nivåer, Viktigast, Viktigt och Inte nu, med högst tre poster i varje. Du ändrar den när något förändras. Assistenten använder den för att bedöma vad som kommer först, och i agendan och granskningskön i Arbete bryter den lika lägen mellan dina uppgifter. |
 | **AI-steg** | Lämna en uppgift till AI: Claude gör en plan med steg för dig och för AI, du godkänner den i appen, och AI-stegen körs inom kostnadstak och ett begränsat antal försök, med varje resultat för dig att godta eller göra om. |
 | **Automationer** | Återkommande AI-arbete som bara föreslår: du godkänner varje automations specifikation, dess körningar sparar förslag, och inget ändras förrän du har bestämt dig. Att tillämpa förslag som kontrollen har släppt igenom utan klick är avslaget som förval och kräver en separat bekräftelse. |
 | **Färdiga samtal** | Stående uppmaningar, till exempel en morgongenomgång, som Claude kan erbjuda enligt ett schema; en instruktion du inte själv har skrivit visas som overifierad text. |
-| **Kontroll** | Papperskorg och återställning, senaste ändringar och kontroller för Sidekicks minne. Permanent radering är inget publikt verktyg. |
+| **Kontroll** | Papperskorg och återställning, senaste ändringar, de anslutningar som kan nå Sidekick (återkallas efter en bekräftelse) och kontroller för Sidekicks minne. Permanent radering är inget publikt verktyg. |
 | **Minne** | Valfritt Hindsight-minne härlett från dina poster, med omkopplare per källa, paus och undantag per post. |
-| **Android** | Parkoppling, rummen Arbete, Dagbok och Inköp (bocka av, lägga till och ändra uppgifter, skriva dagbok, sköta listor), en papperskorg med ångra, en Idag-widget och påminnelser via UnifiedPush genom din egen härdade ntfy-server, med ntfy.sh som reserv. |
+| **Android** | Parkoppling, rummen Start, Arbete, Dagbok och Inköp (bocka av, lägga till och ändra uppgifter, skriva dagbok och lägga till foton, sköta listor, ta ställning till förslag), en papperskorg med ångra, en Idag-widget och påminnelser via UnifiedPush genom din egen härdade ntfy-server, med ntfy.sh som reserv. |
 
 På en bred skärm visar rumsremsan varje rums namn; på en telefon visar det öppna rummet ikon och namn, och de andra
 bara en ikon.
@@ -91,7 +93,7 @@ Assistenten ser en kompakt vy av tavlan i rummet Start och kan läsa den när de
 Claude arbetar genom en kurerad uppsättning MCP-verktyg, så du frågar på vanlig svenska och Claude väljer verktyget. Kärnverktygen per rum (alla finns i [MCP-verktygsreferensen](docs/reference/mcp/index.md), på engelska):
 
 - **Start och överblick:** `get_start` öppnar rummet Start, `get_today_brief` för det som är viktigt idag, `search` över dina poster, `list_recent_changes` för vad som ändrats.
-- **Arbete:** `get_work_agenda` och `get_work_board`, `list_tasks`, `create_task` och `update_task`, samt steg, projekt och processer.
+- **Arbete:** `get_work_agenda` och `get_work_board`, `list_tasks`, `create_task` och `update_task`, samt steg, projekt och processer, och `link_external_reference_to_task` för ett mejl, en händelse eller ett dokument.
 - **Dagbok:** `write_journal_entry`, `get_journal_day` och `list_journal_entries`, och `set_daily_journal_summary` för dagens sammanfattning.
 - **Kontakter:** `list_contacts`, `create_contact` och `get_contact_context`, med länkar till uppgifter och projekt.
 - **Kommunikation:** `get_communications` och `get_communication_item`, `save_communication_items` för att notera eller ändra ärenden och `save_communication_draft` för ett svarsutkast.
@@ -99,11 +101,20 @@ Claude arbetar genom en kurerad uppsättning MCP-verktyg, så du frågar på van
 - **Inköp:** `get_shopping_list`, `add_shopping_items` och `set_shopping_items_purchased`.
 - **AI-steg:** `set_ai_plan` och `get_ai_plan`, `start_ai_step` och `review_ai_step_result`.
 - **Automationer och förslag:** `save_automation` gör ett utkast, `start_automation_run` och `record_automation_results` kör det, `list_suggestions` och `decide_suggestions` (högst tre åt gången, när du ber om det) tar hand om det som hittades, och `undo_suggestion` tar tillbaka ett godkännande.
-- **Kontroll och minne:** `move_to_trash` och `restore_from_trash`, och `recall_memory` när det valfria minnet är på.
+- **Kontroll och minne:** `move_to_trash` och `restore_from_trash`, `list_connections` och `recall_memory` när det valfria minnet är på.
 
 Vissa beslut är bara dina: att godkänna en AI-plan, en automation eller en grupp säkra förslag görs i rummet, inte
 genom ett verktyg som Claude kan anropa. Appen visar servern att beslutet är ditt med en signerad engångsbiljett som
 gäller i 15 minuter.
+
+### Appverktyg: Claude i rummet
+
+I värdar som stöder appverktyg (app tools) i MCP-appar, för närvarande Claude på webben och i Claude Desktop, som
+förhandsvisning, ger rummet Kommunikation Claude några egna verktyg medan rummet är öppet. Claude kan se vad som är
+öppet, öppna ett ärende eller nästa utkast, markera ärenden och byta flik. De ändrar bara vad rummet visar: de kan
+inte skriva, godkänna eller skicka, och var och en är något du kunde göra för hand. En värd utan funktionen anropar
+dem aldrig, och rummet fungerar likadant. De är på som förval; sätt `SIDEKICK_MCP_APP_TOOLS=false` för att stänga av
+dem. Se [MCP-appar](docs/explanation/architecture/mcp-apps.md#app-tools) (på engelska).
 
 ## Så ser det ut
 
