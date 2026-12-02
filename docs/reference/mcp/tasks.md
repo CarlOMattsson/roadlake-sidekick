@@ -10,7 +10,7 @@ Use this for a bounded, paged list of tasks, optionally filtered by project_id, 
 
 Access: read
 
-Scopes: requires `projects:read`, `tasks:read`.
+Scopes: requires `projects:read`, `tasks:read`; some arguments or parts of the answer also use `priorities:read`.
 
 Returns: `TaskPageOutput` with `tasks` (array of TaskListRecord), `next_cursor` (string or null).
 
@@ -193,7 +193,7 @@ Use this when the user wants to go through or clean up many tasks at once.
 
 Access: read
 
-Scopes: requires `tasks:read`; some arguments or parts of the answer also use `projects:read`.
+Scopes: requires `tasks:read`; some arguments or parts of the answer also use `priorities:read`, `projects:read`.
 
 Returns: `ReviewQueueOutput` with `bucket_counts` (object), `remaining_total` (integer), `scope` (string), `tasks` (array of ReviewQueueRecord), `next_cursor` (string or null).
 
@@ -257,7 +257,7 @@ Use this for one bounded page of dated Work records, grouped as overdue, today, 
 
 Access: read
 
-Scopes: requires `tasks:read`.
+Scopes: requires `tasks:read`; some arguments or parts of the answer also use `priorities:read`.
 
 Returns: `WorkItemPageOutput` with `items` (array of WorkItemRecord), `filters` (Filters), `next_cursor` (string or null).
 

@@ -8,6 +8,7 @@ from typing import Protocol
 from uuid import UUID
 
 from sidekick.contacts.domain.contact import Contact
+from sidekick.priorities.domain import Tier
 from sidekick.projects.domain import Project
 from sidekick.shared.types import (
     AuditingStore,
@@ -117,6 +118,9 @@ class TaskStore(TransactionalStore, IdempotentStore, AuditingStore, Protocol):
     def list_review_candidates(
         self, session: TxSession, owner_id: UUID, *, reviewed_before: datetime, limit: int
     ) -> list[ReviewCandidate]: ...
+    def priority_tiers(
+        self, session: TxSession, owner_id: UUID, task_ids: Iterable[UUID]
+    ) -> dict[UUID, Tier]: ...
     def task_step_counts(
         self, session: TxSession, owner_id: UUID, *, task_id: UUID
     ) -> dict[str, int]: ...

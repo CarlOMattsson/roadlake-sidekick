@@ -214,6 +214,33 @@ av Google och `other`. Ingen tabell, kolumn, rad eller behörighet ändras; vilk
 som passar varje leverantör finns kvar i applikationen. En återställning av migreringen återinför det smalare villkoret
 och misslyckas så länge det finns en referens med någon av de nya leverantörerna, så de tas bort eller ändras först.
 
+## Migrering 128: prioriteringar
+
+`128_priorities.py` är en additiv (expand) migrering. Den lägger till tre tabeller. `priority_boards` har en rad per
+ägare: tavlans version, så att varje skrivning anger den version den läste, och när ägaren senast ändrade eller
+bekräftade den. `priorities` har en rad per period en prioritering gällde: en kort titel, en valfri anteckning och en
+valfri tolkning på en rad (vad assistenten läser in i posten), i ägarens eller Claudes egna ord, en nivå av högst,
+viktigt eller inte nu, och en plats 1 till 3 i nivån. `priority_links` håller en prioriterings länkar till ett område, ett
+projekt, en process eller en kontakt: ingen eller upp till tre. En rad gäller så länge `active_until` är tomt; att
+avsluta en prioritering (ta bort den, flytta den till en annan nivå, byta länk) stänger raden med en orsak (en stängd rad
+måste ha en) och öppnar en ny, så tabellen är också historiken.
+
+Två gränser är databasregler. Gränsen på tre per nivå: ett CHECK-villkor håller platsen till 1 till 3 och ett
+uteslutningsvillkor, `uq_priorities_active_slot`, tillåter en gällande rad per ägare, nivå och plats. Det är
+uppskjutbart (initialt omedelbart) och kontrolleras vid slutet av varje sats, så en sats kan byta plats på två rader;
+en omsortering i flera satser skjuter först upp det med `SET CONSTRAINTS`. Gränsen på tre länkar per prioritering:
+`priority_links` har primärnyckeln `(priority_id, position)` med `position` 1 till 3, så en fjärde länk saknar ledig
+plats. Varje länkrad pekar på exakt en post (ett CHECK-villkor över de fyra kolumnerna `domain_id`, `project_id`,
+`process_id` och `contact_id`) och har en `status` som är `unverified` (föreslagen av assistenten, ett antagande) eller
+`verified` (bekräftad av ägaren); bara statusen ändras efter att raden skrivits.
+
+Varje länk är en sammansatt främmande nyckel med ägaren, både till prioriteringen och till posten, så en prioritering kan
+inte peka på en annan ägares post. De främmande nycklarna kaskaderar: när en länkad post raderas försvinner bara den
+länkraden och prioriteringen finns kvar som fri text; prioriteringarna och deras länkar försvinner med ägarens konto.
+Applikationsrollen får läsa, infoga och uppdatera alla tre tabellerna men inte radera: en prioritering avslutas, den
+raderas aldrig. En återställning av migreringen tar bort de tre tabellerna, vilket bara förlorar de prioriteringar som
+skrivits efter migreringen. Texten i en prioritering är ägarens egen och loggas, granskas och läses aldrig in i minnet.
+
 ## Ändra schemat: det incheckade fingeravtrycket
 
 `backend/tests/fixtures/baseline-catalogue.json` är schemats fingeravtryck: efter `yoyo apply` på en tom databas de

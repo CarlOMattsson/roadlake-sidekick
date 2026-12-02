@@ -43,6 +43,7 @@ from tests.support.migration_baseline import (
     JOURNAL_ATTACHMENTS,
     MIGRATIONS_PATH,
     OLD_NAME,
+    PRIORITIES,
     READY,
     REFERENCE_PROVIDERS,
     REVIEW,
@@ -157,6 +158,9 @@ APP_PRIVILEGES = {
     "memory_sources": "SIUD",
     "memory_usage_daily": "SIU",
     "personal_access_tokens": "SIUD",
+    "priorities": "SIU",
+    "priority_boards": "SIU",
+    "priority_links": "SIU",
     "process_run_outbox": "SIUD",
     "process_run_templates": "SIUD",
     "process_runs": "SIUD",
@@ -225,6 +229,7 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         COMMUNICATIONS,
         REFERENCE_PROVIDERS,
         COMMUNICATION_SOURCES,
+        PRIORITIES,
     }
     engine = create_engine(_admin_url())
     try:
@@ -442,6 +447,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "ALTER TABLE sidekick.external_references "
         "ADD CONSTRAINT external_references_provider_check CHECK (provider IN "
         "('google_gmail', 'google_calendar', 'google_drive', 'other')); "
+        "DROP TABLE sidekick.priority_links, sidekick.priorities, sidekick.priority_boards; "
         "DROP TABLE sidekick.communication_drafts, sidekick.communication_items, "
         "sidekick.communication_reviews, sidekick.communication_source_context; "
         "DROP TABLE sidekick.journal_attachments; "
@@ -485,6 +491,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         COMMUNICATIONS,
         REFERENCE_PROVIDERS,
         COMMUNICATION_SOURCES,
+        PRIORITIES,
     }
     engine = create_engine(_admin_url())
     try:
@@ -520,6 +527,7 @@ def _stamp(ids: list[str]) -> None:
         COMMUNICATIONS,
         REFERENCE_PROVIDERS,
         COMMUNICATION_SOURCES,
+        PRIORITIES,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

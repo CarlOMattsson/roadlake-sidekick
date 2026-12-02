@@ -32,6 +32,9 @@ SidekickErrorReason = Literal[
     "app_only",
     "context_reference_only",
     "context_full",
+    "tier_full",
+    "contact_not_in_not_now",
+    "link_not_found",
 ]
 
 

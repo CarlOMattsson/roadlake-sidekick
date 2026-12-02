@@ -88,6 +88,14 @@ MCP_SCOPE_DESCRIPTIONS: dict[str, str] = {
         "never sent: Sidekick sends nothing. The name communications:deliver is reserved for a "
         "later phase and is not granted."
     ),
+    "priorities:read": (
+        "Read the owner's priority board: the three tiers of three, and what mattered before. "
+        "An automation runner does not get it."
+    ),
+    "priorities:write": (
+        "Change the owner's priority board: add, reword, reorder, move and remove at most three "
+        "priorities per call, and confirm the board. An automation runner does not get it."
+    ),
     "ai:run": (
         "Start an approved AI step and report its result, for the owner's own Claude Code. "
         "It cannot approve a plan or accept a result."

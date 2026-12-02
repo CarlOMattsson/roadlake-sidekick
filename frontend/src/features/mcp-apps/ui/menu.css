@@ -54,6 +54,11 @@
 .sk-menu-item:focus-visible {
   outline-offset: -4px;
 }
+/* An entry that cannot be chosen now (a move into a full tier) reads muted; its meta line says why. */
+.sk-menu-item:disabled {
+  color: var(--sk-muted);
+  cursor: default;
+}
 /* An entry with a meta line: the name over a muted line in meta type, 6 of air above and below, so the row is 48 or
    more. The tick stays at the end, centred on both lines. */
 .sk-menu-item:has(> .sk-menu-item__body) {

@@ -111,6 +111,8 @@ TOOL_TITLES: dict[str, LocalizedText] = {
     "save_ready_conversation": {"sv": "Spara färdigt samtal", "en": "Save ready conversation"},
     "start_ready_conversation": {"sv": "Starta färdigt samtal", "en": "Start ready conversation"},
     "skip_ready_conversation": {"sv": "Hoppa över färdigt samtal", "en": "Skip ready conversation"},
+    "get_priorities": {"sv": "Visa prioriteringar", "en": "Show priorities"},
+    "set_priorities": {"sv": "Ändra prioriteringar", "en": "Change priorities"},
     "get_communications": {"sv": "Visa kommunikation", "en": "Show communications"},
     "get_communication_item": {
         "sv": "Visa kommunikationsärende",

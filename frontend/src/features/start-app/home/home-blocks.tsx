@@ -8,6 +8,7 @@ import { InsightLine } from "../../mcp-apps/ui/insight-line";
 import { Row } from "../../mcp-apps/ui/row";
 import { EmptyState, ErrorNotice } from "../../mcp-apps/ui/states";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
+import { topTitles } from "../priorities/model";
 import type { HomeLabels } from "./labels";
 import {
   automationsMeta,
@@ -41,6 +42,7 @@ export function HomeBlocks({
   onRetry,
   suggestions,
   automations,
+  priorities,
   stale,
 }: {
   start: StartHome;
@@ -52,6 +54,8 @@ export function HomeBlocks({
   onRetry: () => void;
   suggestions?: RoomTarget;
   automations?: RoomTarget;
+  /** Where the priorities card is, when the host can show it. */
+  priorities?: RoomTarget;
   stale: ReactNode;
 }) {
   const ids = useId();
@@ -93,6 +97,15 @@ export function HomeBlocks({
           ) : null}
         </div>
       ) : null}
+      {/* The part is absent without priorities:read: then Start says nothing of priorities. */}
+      {priorities && onNavigate && start.priorities ? (
+        <PrioritiesLine
+          titles={topTitles(start.priorities)}
+          t={t}
+          onOpen={() => onNavigate(priorities)}
+        />
+      ) : null}
+      {notice("priorities")}
       {quiet ? (
         <EmptyState title={t.empty}>
           {onNavigate ? (
@@ -328,6 +341,44 @@ export function OpenButton({
             <span className="start-home-open-more">{`· ${more}`}</span>
           </>
         ) : null}
+      </span>
+      <ChevronRightIcon />
+    </button>
+  );
+}
+
+/**
+ * Start's priorities line under the insight (design §6.1): "Viktigast nu: A · B · C" on one line, cut with "…", or
+ * "Säg vad som är viktigast just nu" when nothing stands under Viktigast. Either opens the priorities card.
+ */
+function PrioritiesLine({
+  titles,
+  t,
+  onOpen,
+}: {
+  titles: string[];
+  t: HomeLabels;
+  onOpen: () => void;
+}) {
+  const line = titles.join(" · ");
+  return (
+    <button
+      type="button"
+      className="start-home-priorities"
+      aria-label={line ? t.prioritiesOpen(line) : undefined}
+      onClick={onOpen}
+    >
+      <span className="start-home-priorities__text">
+        {line ? (
+          <>
+            <span className="start-home-priorities__lead">{`${t.prioritiesLead}:`}</span>{" "}
+            {line}
+          </>
+        ) : (
+          <span className="start-home-priorities__empty">
+            {t.prioritiesEmpty}
+          </span>
+        )}
       </span>
       <ChevronRightIcon />
     </button>

@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.contacts.domain.contact import Contact
 from sidekick.contacts.domain.ports import TaskContactLinker
+from sidekick.priorities.domain import Tier
+from sidekick.priorities.persistence import PriorityTierLookup
 from sidekick.projects.domain import Project, ProjectStatus
 from sidekick.projects.persistence import project_from_row, project_to_row
 from sidekick.shared.cadence import parse_cadence
@@ -464,6 +466,14 @@ class ProjectTaskStore:
             )
         ).all()
         return {row[0]: row[1] for row in rows}
+
+    @staticmethod
+    def priority_tiers(
+        session: Session, owner_id: UUID, task_ids: Iterable[UUID]
+    ) -> dict[UUID, Tier]:
+        """The tier each of the owner's Tasks takes from the priority board, in one query."""
+
+        return PriorityTierLookup.for_tasks(session, owner_id, task_ids)
 
     @staticmethod
     def list_review_candidates(

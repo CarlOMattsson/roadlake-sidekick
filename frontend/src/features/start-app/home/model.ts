@@ -9,7 +9,11 @@ import type { HomeLabels } from "./labels";
 
 type Generated = ToolResults["get_start"];
 
-/** get_start's answer: `day`, then each part only when the scopes allowed it and it had something to say. */
+/**
+ * get_start's answer: `day`, then each part only when the scopes allowed it and it had something to say. `priorities`
+ * (issue #62) is always sent with priorities:read, its tiers empty when the board is, and drawn as Start's "Viktigast
+ * nu" line; absent without the scope, and Start then says nothing of priorities.
+ */
 export type StartHome = { day: string } & Partial<Omit<Generated, "day">>;
 export type StartToday = NonNullable<Generated["today"]>;
 export type StartTodayRow = StartToday["items"][number];
@@ -45,6 +49,7 @@ const NAMED_FAILURES: readonly StartPart[] = [
   "waiting",
   "since_last",
   "communications",
+  "priorities",
 ];
 
 export function failedParts(start: StartHome): StartPart[] {

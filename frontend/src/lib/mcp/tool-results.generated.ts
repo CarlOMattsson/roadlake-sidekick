@@ -478,6 +478,14 @@ export type ToolResults = {
       retained: number;
     }>;
   };
+  get_priorities: {
+    history: Array<PriorityHistoryRecord> | null;
+    important: Array<PriorityRecord>;
+    not_now: Array<PriorityRecord>;
+    reviewed_at: string | null;
+    top: Array<PriorityRecord>;
+    version: number;
+  };
   get_process: ProcessOutput;
   get_project: {
     project: {
@@ -515,6 +523,7 @@ export type ToolResults = {
       due_at: string | null;
       follow_up_at: string | null;
       id: string;
+      priority_tier: "top" | "important" | "not_now" | null;
       project_id: string | null;
       project_title: string | null;
       reason: string;
@@ -549,6 +558,12 @@ export type ToolResults = {
     more: {
       automations_failed_today: number | null;
       contacts: number | null;
+    } | null;
+    priorities: {
+      important: Array<StartPriority>;
+      not_now: Array<StartPriority>;
+      top: Array<StartPriority>;
+      version: number;
     } | null;
     ready: {
       items: Array<{
@@ -595,7 +610,8 @@ export type ToolResults = {
         | "waiting"
         | "since_last"
         | "more"
-        | "communications";
+        | "communications"
+        | "priorities";
     }> | null;
     waiting: {
       capped: boolean;
@@ -1097,6 +1113,7 @@ export type ToolResults = {
       id: string;
       not_before: string | null;
       priority: string;
+      priority_tier: "top" | "important" | "not_now" | null;
       process_id: string | null;
       project_id: string | null;
       status: string;
@@ -1294,6 +1311,29 @@ export type ToolResults = {
       documents: number | null;
       domain: "journal" | "contacts" | "projects" | "tasks";
     }>;
+  };
+  set_priorities: {
+    applied: Array<{
+      id: string | null;
+      op:
+        | "add"
+        | "reword"
+        | "reorder"
+        | "move"
+        | "relink"
+        | "verify_link"
+        | "remove_link"
+        | "remove"
+        | "confirm";
+      succeeded_by: string | null;
+      tier: "top" | "important" | "not_now" | null;
+    }>;
+    history: Array<PriorityHistoryRecord> | null;
+    important: Array<PriorityRecord>;
+    not_now: Array<PriorityRecord>;
+    reviewed_at: string | null;
+    top: Array<PriorityRecord>;
+    version: number;
   };
   set_shopping_item_purchased: {
     evaluated_on: string;
@@ -1855,6 +1895,10 @@ export type ToolInputs = {
     source_id: string;
   };
   get_memory_status: Record<string, unknown>;
+  get_priorities: {
+    include_history?: boolean;
+    limit?: number;
+  };
   get_process: {
     process_id: string;
   };
@@ -2535,6 +2579,37 @@ export type ToolInputs = {
     paused?: boolean | null;
     projects?: boolean | null;
     tasks?: boolean | null;
+  };
+  set_priorities: {
+    changes: Array<{
+      id?: string | null;
+      interpretation?: string | null;
+      link?: {
+        id: string;
+        kind: "domain" | "project" | "process" | "contact" | "task";
+      } | null;
+      links?: Array<{
+        id: string;
+        kind: "domain" | "project" | "process" | "contact" | "task";
+      }> | null;
+      note?: string | null;
+      op:
+        | "add"
+        | "reword"
+        | "reorder"
+        | "move"
+        | "relink"
+        | "verify_link"
+        | "remove_link"
+        | "remove"
+        | "confirm";
+      position?: number | null;
+      replaces_id?: string | null;
+      tier?: "top" | "important" | "not_now" | null;
+      title?: string | null;
+    }>;
+    expected_version: number;
+    idempotency_key: string;
   };
   set_shopping_item_purchased: {
     idempotency_key: string;
@@ -3525,6 +3600,37 @@ export type PhotoLocationRecord = {
   name: string | null;
 };
 
+export type PriorityHistoryRecord = {
+  active_from: string;
+  active_until: string;
+  ended_reason: "removed" | "moved" | "relinked";
+  id: string;
+  interpretation: string | null;
+  links: Array<PriorityLinkRecord>;
+  note: string | null;
+  tier: "top" | "important" | "not_now";
+  title: string;
+  written_by: "you" | "claude";
+};
+
+export type PriorityLinkRecord = {
+  id: string;
+  kind: "domain" | "project" | "process" | "contact" | "task";
+  label: string | null;
+  status: "unverified" | "verified";
+  trashed: boolean;
+};
+
+export type PriorityRecord = {
+  active_from: string;
+  id: string;
+  interpretation: string | null;
+  links: Array<PriorityLinkRecord>;
+  note: string | null;
+  title: string;
+  written_by: "you" | "claude";
+};
+
 export type ProcessOutput = {
   process: ProcessRecord;
 };
@@ -3732,6 +3838,17 @@ export type SavedViewRecord = {
   version: number;
 };
 
+export type StartPriority = {
+  id: string;
+  links: Array<StartPriorityLink>;
+  title: string;
+};
+
+export type StartPriorityLink = {
+  kind: "domain" | "project" | "process" | "contact" | "task";
+  status: "unverified" | "verified";
+};
+
 export type StepOutput = {
   step: StepRecord;
 };
@@ -3868,6 +3985,7 @@ export type WorkItemRecord = {
   last_completed_at: string | null;
   parent_id: string | null;
   priority: string | null;
+  priority_tier: "top" | "important" | "not_now" | null;
   process_id: string | null;
   project_id: string | null;
   project_title: string | null;

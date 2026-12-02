@@ -53,6 +53,7 @@ PostgreSQL-databas.
 | **Kontakter** | Personer, organisationer, roller, kontaktvägar, relationsanteckningar och taggar, länkade till uppgifter, projekt och dagboksanteckningar; vem du väntar på och när personen senast fanns i dagboken. |
 | **Inköp** | Listor, mängder med + och −, butiksgrupper, flytt av en vara till en annan lista, avprickning och ångra, presentmottagare bland dina kontakter. |
 | **Kommunikation** | Nytt, och avstängt som förval: ett ställe för samtalen som väntar på dig. Claude läser din e-post och chatt via sina egna kopplingar, noterar vad som behöver svar, beslut eller uppföljning och skriver utkast som du redigerar bredvid. Varje ärende kopplas till personerna, projekten och uppgifterna det gäller och syns i dagboken de dagar det rört sig. Sidekick hämtar eller skickar aldrig meddelanden själv. |
+| **Prioriteringar** | En kort tavla över vad som väger tyngst: tre nivåer, Viktigast, Viktigt och Inte nu, med högst tre poster i varje. Du ändrar den när något förändras. Assistenten använder den för att bedöma vad som kommer först, och i agendan och granskningskön i Arbete bryter den lika lägen mellan dina uppgifter. |
 | **AI-steg** | Lämna en uppgift till AI: Claude gör en plan med steg för dig och för AI, du godkänner den i appen, och AI-stegen körs inom kostnadstak och ett begränsat antal försök, med varje resultat för dig att godta eller göra om. |
 | **Automationer** | Återkommande AI-arbete som bara föreslår: du godkänner varje automations specifikation, dess körningar sparar förslag, och inget ändras förrän du har bestämt dig. Att tillämpa förslag som kontrollen har släppt igenom utan klick är avslaget som förval och kräver en separat bekräftelse. |
 | **Färdiga samtal** | Stående uppmaningar, till exempel en morgongenomgång, som Claude kan erbjuda enligt ett schema; en instruktion du inte själv har skrivit visas som overifierad text. |
@@ -75,6 +76,16 @@ Det effektivaste sättet att använda Sidekick är att prata med Claude i röstl
 - Med andra connectors i Claude kan Claude dessutom gå igenom Slack, e-post och kalender för att lägga till uppgifter du missat och boka möten.
 - Prata bara när det är säkert, till exempel handsfree i bilen.
 
+## Prioriteringar
+
+När du har halkat efter och har för många olika saker för att få grepp om dem finns Prioriteringar: en kort tavla att titta på. Den har tre nivåer, **Viktigast**, **Viktigt** och **Inte nu**, med högst tre poster i varje. En post är din egen korta text, och du kan ändra tavlan när något förändras.
+
+En post kan kopplas till ett område, projekt, en process, en kontakt eller en uppgift, högst tre kopplingar. Kopplingar som assistenten föreslår är overifierade tills du bekräftar dem. En koppling blir overifierad igen om du formulerar om posten eller om det kopplade är klart eller har flyttats till papperskorgen. Assistenten kan också lägga till en rad om vad den tror att posten betyder, så att du har något att rätta.
+
+Assistenten ser en kompakt vy av tavlan i rummet Start och kan läsa den när den gör en bedömning, till exempel när den väljer prioritet för en uppgift eller bestämmer vad den frågar om i ett dagbokssamtal. Uppgifter som hör till en bekräftad prioritet får en härledd nivå. I agendan och granskningskön i Arbete avgör nivån när allt annat är lika, så när många saker har passerat sitt datum kommer det som betyder mest först. Datum väger fortfarande tyngst, tavlan skriver aldrig över en uppgifts egen prioritet, och ingenting döljs eller tystas.
+
+Ändringar sparas som historik, så en tidigare dag i dagboken kan visa vad som var viktigt då. Prioriteringar hålls borta från loggar och skickas inte till det valfria minnesverktyget.
+
 ## Vad Claude kan göra
 
 Claude arbetar genom en kurerad uppsättning MCP-verktyg, så du frågar på vanlig svenska och Claude väljer verktyget. Kärnverktygen per rum (alla finns i [MCP-verktygsreferensen](docs/reference/mcp/index.md), på engelska):
@@ -84,6 +95,7 @@ Claude arbetar genom en kurerad uppsättning MCP-verktyg, så du frågar på van
 - **Dagbok:** `write_journal_entry`, `get_journal_day` och `list_journal_entries`, och `set_daily_journal_summary` för dagens sammanfattning.
 - **Kontakter:** `list_contacts`, `create_contact` och `get_contact_context`, med länkar till uppgifter och projekt.
 - **Kommunikation:** `get_communications` och `get_communication_item`, `save_communication_items` för att notera eller ändra ärenden och `save_communication_draft` för ett svarsutkast.
+- **Prioriteringar:** `get_priorities` och `set_priorities` (högst tre ändringar per anrop).
 - **Inköp:** `get_shopping_list`, `add_shopping_items` och `set_shopping_items_purchased`.
 - **AI-steg:** `set_ai_plan` och `get_ai_plan`, `start_ai_step` och `review_ai_step_result`.
 - **Automationer och förslag:** `save_automation` gör ett utkast, `start_automation_run` och `record_automation_results` kör det, `list_suggestions` och `decide_suggestions` (högst tre åt gången, när du ber om det) tar hand om det som hittades, och `undo_suggestion` tar tillbaka ett godkännande.
@@ -107,6 +119,9 @@ Rummen på svenska, som är standardspråket, med påhittade exempeldata i en si
   <tr>
     <td align="center" valign="top"><img src="docs/images/rooms/communications-queue.png" width="200" alt="Rummet Kommunikation på en telefon: påhittade ärenden grupperade under Väntar på mig, Väntar på andra och För kännedom."><br><strong>Kommunikation</strong><br>Grupperat efter vems tur det är</td>
     <td align="center" valign="top"><img src="docs/images/rooms/communications-matter.png" width="200" alt="Ett påhittat ärende: titel, kopplad person och projekt, Claudes anteckning, ett svarsutkast och knapparna Senare och Löst."><br><strong>Kommunikation</strong><br>Ett ärende med utkast och kopplingar</td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/images/rooms/priorities-card.png" width="200" alt="Kortet Prioriteringar på svenska, ljust läge, med påhittade poster under Viktigast, Viktigt och Inte nu, och länkmärken."><br><strong>Prioriteringar</strong><br>Tre nivåer, högst tre i varje</td>
   </tr>
 </table>
 

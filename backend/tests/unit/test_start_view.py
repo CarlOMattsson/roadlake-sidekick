@@ -21,6 +21,9 @@ from sidekick.start.application.start import (
     CommunicationFacts,
     PartName,
     ReadyFacts,
+    StartPriorities,
+    StartPriority,
+    StartPriorityLink,
     StartSources,
     StartView,
     WaitingTask,
@@ -146,6 +149,19 @@ def _waiting(days: int, contact: str | None = "Erik") -> WaitingTask:
     )
 
 
+class FakePriorities:
+    def __init__(self, board: StartPriorities | None = None, error: Exception | None = None):
+        self.board_ = board or StartPriorities(version=1, top=[], important=[], not_now=[])
+        self.error = error
+        self.calls = 0
+
+    def board(self, actor: Actor) -> StartPriorities:
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return self.board_
+
+
 def _compose(
     scopes: frozenset[str] = EVERYTHING,
     *,
@@ -155,6 +171,7 @@ def _compose(
     contacts: FakeContacts | None = None,
     ready: FakeReady | None = None,
     communications: FakeCommunications | None = None,
+    priorities: FakePriorities | None = None,
     failures: list[tuple[PartName, Exception]] | None = None,
 ) -> StartView:
     sources = StartSources(
@@ -164,6 +181,7 @@ def _compose(
         contacts=contacts or FakeContacts(),
         ready=ready or FakeReady(),
         communications=communications or FakeCommunications(),
+        priorities=priorities or FakePriorities(),
     )
     sink = failures if failures is not None else []
     return compose_start(
@@ -486,4 +504,57 @@ def test_a_failing_communications_source_names_the_part_and_the_rest_stands() ->
 
     assert [item.part for item in view.unavailable] == ["communications"]
     assert failures == [("communications", error)]
+    assert dict(view.parts)["more"].contacts == 4
+
+
+def test_the_priorities_part_is_the_board_the_source_gives() -> None:
+    board = StartPriorities(
+        version=3,
+        top=[
+            StartPriority(
+                id=uuid4(),
+                title="Finish the thesis",
+                links=[StartPriorityLink(kind="project", status="verified")],
+            )
+        ],
+        important=[],
+        not_now=[],
+    )
+
+    view = _compose(frozenset({"priorities:read"}), priorities=FakePriorities(board))
+
+    assert dict(view.parts)["priorities"] == board
+
+
+def test_an_empty_board_still_sends_the_priorities_part() -> None:
+    view = _compose(frozenset({"priorities:read"}))
+
+    assert dict(view.parts)["priorities"] == StartPriorities(
+        version=1, top=[], important=[], not_now=[]
+    )
+    assert view.unavailable == []
+
+
+def test_the_priorities_part_needs_its_read_scope_and_reads_nothing_without_it() -> None:
+    source = FakePriorities(StartPriorities(version=2, top=[], important=[], not_now=[]))
+
+    view = _compose(EVERYTHING, priorities=source)
+
+    assert "priorities" not in view.parts
+    assert source.calls == 0
+
+
+def test_a_failing_priorities_source_names_the_part_and_the_rest_stands() -> None:
+    failures: list[tuple[PartName, Exception]] = []
+    error = RuntimeError("the secret")
+
+    view = _compose(
+        EVERYTHING | {"priorities:read"},
+        contacts=FakeContacts(4),
+        priorities=FakePriorities(error=error),
+        failures=failures,
+    )
+
+    assert [item.part for item in view.unavailable] == ["priorities"]
+    assert failures == [("priorities", error)]
     assert dict(view.parts)["more"].contacts == 4

@@ -22,6 +22,7 @@ from sidekick.start.application.start import (
     StartInsight,
     StartMore,
     StartParts,
+    StartPriorities,
     StartReady,
     StartSinceLast,
     StartSources,
@@ -32,6 +33,7 @@ from sidekick.start.application.start import (
 )
 from sidekick.start.sources import (
     CommunicationsCountsSource,
+    PrioritiesBoardSource,
     ReadyNowSource,
     WaitingTasksSource,
     WorkAgendaSource,
@@ -55,6 +57,7 @@ class StartOutput(OwnerDayOutput):
     since_last: StartSinceLast | None = None
     more: StartMore | None = None
     communications: StartCommunications | None = None
+    priorities: StartPriorities | None = None
     unavailable: list[PartUnavailable] | None = None
 
 
@@ -78,6 +81,7 @@ def start_structured(container: Container, actor: Actor, *, correlation_id: str)
         contacts=container.contacts,
         ready=ReadyNowSource(container.ready_conversations),
         communications=CommunicationsCountsSource(container.communication_start_counter),
+        priorities=PrioritiesBoardSource(container.priorities),
     )
 
     def note_failure(part: PartName, error: Exception) -> None:

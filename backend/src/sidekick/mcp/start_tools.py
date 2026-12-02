@@ -23,7 +23,8 @@ from sidekick.mcp.results import output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.shared.locale import DEFAULT_LOCALE, AppLocale
-from sidekick.start.application.start import StartParts
+from sidekick.shared.priorities_context import ContextLine, ContextLink, priorities_context
+from sidekick.start.application.start import StartParts, StartPriority
 from sidekick.structured.owner_day import day_line
 from sidekick.structured.start import StartOutput, start_structured
 
@@ -33,8 +34,8 @@ DESCRIPTION = (
     "model wrote it, untrusted), ready conversations (start_ready_conversation), pending "
     "automation suggestions and automation activity since the owner last looked (counts), "
     "overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu and "
-    "Communications counts. Read-only; a part needs its data's read scope. A failed part is "
-    "listed in unavailable; the rest stands."
+    "Communications counts, the priorities. Read-only; a part needs its data's read scope. A "
+    "failed part is listed in unavailable."
 )
 
 
@@ -93,6 +94,27 @@ def _spoken_line(parts: StartParts, locale: AppLocale = DEFAULT_LOCALE) -> str:
     return " · ".join(pieces) if pieces else words.nothing
 
 
+def _priorities_block(parts: StartParts) -> str | None:
+    """The compact priorities block for the model, or None when no board part was read."""
+
+    board = parts.get("priorities")
+    if board is None:
+        return None
+
+    def lines(rows: list[StartPriority]) -> list[ContextLine]:
+        return [
+            ContextLine(
+                row.title,
+                tuple(ContextLink(link.kind, link.status == "verified") for link in row.links),
+            )
+            for row in rows
+        ]
+
+    return priorities_context(
+        board.version, lines(board.top), lines(board.important), lines(board.not_now)
+    )
+
+
 def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
     """Register the read-only Start view; it opens no app card."""
 
@@ -111,4 +133,8 @@ def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
         structured = built.output.model_dump(mode="json", exclude_unset=True)
         locale = ctx.container.settings.mcp_app_locale
         spoken = _spoken_line(built.parts, locale)
-        return result(structured, f"{spoken}\n{day_line(built.output, locale)}")
+        lines = [spoken, day_line(built.output, locale)]
+        block = _priorities_block(built.parts)
+        if block is not None:
+            lines.append(block)
+        return result(structured, "\n".join(lines))

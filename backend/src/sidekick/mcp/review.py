@@ -34,7 +34,7 @@ from sidekick.mcp.text import card_row, count_phrase, spoken_date
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.shared.types import MAX_CURSOR_LENGTH
 from sidekick.structured.base import Output
-from sidekick.structured.work_records import end_of_day_due_at
+from sidekick.structured.work_records import PriorityTierName, end_of_day_due_at
 from sidekick.tasks.application.models import (
     MAX_REVIEW_DECISIONS,
     ReviewDecisionItem,
@@ -104,6 +104,7 @@ class ReviewQueueRecord(Output):
     """Needs projects:read, like domain_name."""
     domain_id: UUID | None = None
     domain_name: str | None = None
+    priority_tier: PriorityTierName | None = None
 
 
 class ReviewQueueOutput(Output):
@@ -160,6 +161,7 @@ def _record(item: ReviewQueueItem, today: date, zone: tzinfo) -> ReviewQueueReco
         project_title=item.project_title,
         domain_id=task.derived_domain_id,
         domain_name=item.domain_name,
+        priority_tier=item.priority_tier.value if item.priority_tier else None,
     )
 
 

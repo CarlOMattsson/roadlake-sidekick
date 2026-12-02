@@ -34,9 +34,10 @@ from sidekick.shared.persistence.models import (
     PersonalAccessTokenRow,
     TaskRow,
 )
-from sidekick.shared.types import MAX_CURSOR_LENGTH, utc_now
+from sidekick.shared.types import MAX_CURSOR_LENGTH, Actor, utc_now
 from tests.db import database_factory
 from tests.support.companion import (
+    OWNER_SCOPES,
     TITLE,
     FixedClock,
     bearer,
@@ -580,7 +581,9 @@ def test_another_owners_task_is_not_found_and_a_read_only_device_cannot_complete
 async def test_agenda_task_and_steps_equal_the_mcp_structured_content() -> None:
     app = companion_app()
     user_id = owner(app)
-    actor = owner_actor(user_id)
+    # The device holds no capability for the priority board, so its agenda is ordered by dates
+    # alone; MCP is read with the same scopes, or the cursors would differ by the tier key.
+    actor = Actor(user_id, OWNER_SCOPES - {"priorities:read"})
     now = utc_now()
     mcp = create_mcp_server(app.state.container, actor_provider=lambda: actor, enable_auth=False)
     async with Client(mcp) as mcp_client:

@@ -16,6 +16,7 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_12,
     COLLECTIONS_ADDED_IN_FORMAT_13,
     COLLECTIONS_ADDED_IN_FORMAT_14,
+    COLLECTIONS_ADDED_IN_FORMAT_15,
     COLUMNS_ADDED_IN_FORMAT_7,
     COLUMNS_ADDED_IN_FORMAT_8,
     EXCLUDED_COLLECTIONS,
@@ -28,6 +29,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
     FORMAT_WITHOUT_PHOTOS,
+    FORMAT_WITHOUT_PRIORITIES,
     FORMAT_WITHOUT_READY_CONVERSATIONS,
     FORMAT_WITHOUT_REVIEW,
     FORMAT_WITHOUT_TAG_LINKS,
@@ -428,11 +430,11 @@ def reseal(document: dict[str, Any]) -> dict[str, Any]:
     return document
 
 
-def test_current_export_is_format_fourteen_at_the_chain_head() -> None:
+def test_current_export_is_format_fifteen_at_the_chain_head() -> None:
     document = build_export_document(
         OWNER_ID, empty_collections(), exported_at=datetime(2026, 8, 29, 12, 0, tzinfo=UTC)
     )
-    assert document["format_version"] == EXPORT_FORMAT_VERSION == 14
+    assert document["format_version"] == EXPORT_FORMAT_VERSION == 15
     assert document["schema_head"] == SCHEMA_HEAD
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_6
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_8
@@ -442,6 +444,7 @@ def test_current_export_is_format_fourteen_at_the_chain_head() -> None:
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_12
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_13
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_14
+    assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_15
     assert "external_references" in document["collections"]
     assert "task_external_references" in document["collections"]
     assert "memory_settings" in document["collections"]
@@ -502,17 +505,20 @@ def test_the_head_is_the_newest_migration_and_each_format_keeps_its_heads() -> N
     adds the ready conversations, which format 12 exports, and migration 125 adds the communication
     matters and drafts, which format 13 exports. A format 8 export written at 115 to 124 is read, a
     format 9 export written at 116 to 124, a format 10 export at 124, a format 11 export at 121 or
-    124, a format 12 export at 123 or 124, a format 13 export at 125 and format 14 is written at 127
-    (migration 127 adds the matters' source columns and the reviews). Format 7
-    was written at 110 (no release stopped at 109) or at 111, which adds a credential table that
-    is never exported; migration 108 left the export alone, so format 6 was written at 107 or
-    108."""
+    124, a format 12 export at 123 or 124, a format 13 export at 125 or 126, a format 14 export at
+    127 and format 15 is written at 128 (migration 128 adds the priority board and its rows).
+    Format 7 was written at 110 (no release stopped at 109) or at 111, which adds a credential
+    table that is never exported; migration 108 left the export alone, so format 6 was written at
+    107 or 108."""
 
     photo_details = "124_journal_attachment_details"
     # Migration 126 widens a provider list and leaves every exported table alone, so format 13
     # is read at 125 and at 126.
-    assert SCHEMA_HEAD == "127_communications_sources"
+    assert SCHEMA_HEAD == "128_priorities"
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {SCHEMA_HEAD}
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_PRIORITIES] == {
+        "127_communications_sources"
+    }
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_COMMUNICATION_SOURCES] == {
         "125_communications",
         "126_external_reference_slack_microsoft",
@@ -793,7 +799,7 @@ def test_a_current_export_carries_the_profile_columns() -> None:
     )
 
 
-@pytest.mark.parametrize("version", [0, 1, 3, 15, "14", True, None, [14]])
+@pytest.mark.parametrize("version", [0, 1, 3, 16, "15", True, None, [15]])
 def test_a_format_version_that_the_head_never_wrote_is_refused(version: object) -> None:
     current = build_export_document(
         OWNER_ID, empty_collections(), exported_at=datetime(2026, 8, 29, 12, 0, tzinfo=UTC)

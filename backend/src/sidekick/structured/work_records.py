@@ -97,6 +97,10 @@ class RecurrenceRecord(Output):
     """What the next due date counts from: the completion, or the fixed schedule."""
 
 
+PriorityTierName = Literal["top", "important", "not_now"]
+"""The tier the owner's priority board gives a Task; read-only, derived on every read."""
+
+
 class RecurrenceInput(Output):
     # Validated by the domain's `RecurrenceRule`; no docstring, it would be sent in every schema.
 
@@ -176,6 +180,7 @@ class TaskListRecord(Output):
     version: int
     ai_possible: bool
     tags: list[str] = Field(default_factory=list)
+    priority_tier: PriorityTierName | None = None
 
 
 class ProjectDetailRecord(ProjectRecord):
@@ -273,6 +278,7 @@ class WorkItemRecord(Output):
     ai_plan_approved: bool = False
     """A Task whose AI plan the owner approved; false for every other kind."""
     tags: list[str] = Field(default_factory=list)
+    priority_tier: PriorityTierName | None = None
 
 
 class WorkItemPageOutput(Output):

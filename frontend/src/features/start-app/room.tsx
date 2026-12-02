@@ -11,6 +11,8 @@
  * - `automations`: the automations (AutomationsList), reached from the inbox's lead row and its ⋯.
  * - `automation`: one automation in full, with its runs and its approval (AutomationDetailView), beside the list in a
  *   wide frame.
+ * - `priorities`: the owner's priorities board (PrioritiesCard, issue #62), reached from the home view's "Viktigast nu"
+ *   line; inline, the same board as a card that fits one phone screen.
  *
  * Every read and write goes through `props.transport` (the host's tools/call): no credential and no request of its
  * own.
@@ -61,6 +63,10 @@ import { homeLabelsFor } from "./home/labels";
 import { isStartHome } from "./home/model";
 import { StartHomeView } from "./home/start-home";
 import { createHomeTransport } from "./home/transport";
+import { prioritiesLabelsFor } from "./priorities/labels";
+import { isPrioritiesBoard } from "./priorities/model";
+import { PrioritiesCard } from "./priorities/priorities-card";
+import { createPrioritiesTransport } from "./priorities/transport";
 
 export function StartRoom(props: RoomProps) {
   const { transport, onNavigate, mode } = props;
@@ -70,11 +76,19 @@ export function StartRoom(props: RoomProps) {
     [transport],
   );
   const home = useMemo(() => createHomeTransport(transport), [transport]);
+  const priorities = useMemo(
+    () => createPrioritiesTransport(transport),
+    [transport],
+  );
   const locale = appLocale();
   const t = suggestionLabelsFor(locale);
   const ta = automationLabelsFor(locale);
   const th = homeLabelsFor(locale);
+  const tp = prioritiesLabelsFor(locale);
   const automationsAt = automations.offered ? automationsTarget(ta) : undefined;
+  const prioritiesAt: RoomTarget | undefined = priorities.offered
+    ? { room: "start", view: "priorities", label: tp.title }
+    : undefined;
   const initial = props.initialError ? undefined : props.initial;
   const full = mode === "full";
 
@@ -111,6 +125,21 @@ export function StartRoom(props: RoomProps) {
 
   const view = props.view;
   const frameMode = full ? "full" : "inline";
+
+  if (view === "priorities")
+    return (
+      <AppFrame mode={frameMode}>
+        <PrioritiesCard
+          api={priorities}
+          t={tp}
+          mode={frameMode}
+          initial={isPrioritiesBoard(initial) ? initial : undefined}
+          refreshKey={props.refreshKey}
+          sendMessage={props.sendMessage}
+          updateModelContext={transport.updateModelContext}
+        />
+      </AppFrame>
+    );
 
   if (view === "automations")
     return (
@@ -204,6 +233,7 @@ export function StartRoom(props: RoomProps) {
           control={control}
           suggestions={{ room: "start", view: "suggestions", label: t.title }}
           automations={automationsAt}
+          priorities={prioritiesAt}
           aside={
             <SuggestionsInbox
               api={api}

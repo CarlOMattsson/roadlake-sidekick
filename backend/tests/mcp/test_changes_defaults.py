@@ -275,9 +275,20 @@ async def test_no_write_tool_publishes_a_default_for_a_changes_field() -> None:
     with_changes = {
         name for name, tool in tools.items() if "changes" in tool.parameters.get("properties", {})
     }
-    assert with_changes == set(BY_TOOL)
-    for name in with_changes:
+    # `changes` is a list of operations on the board (not one object of fields) for these tools.
+    lists_of_changes = {
+        name
+        for name in with_changes
+        if tools[name].parameters["properties"]["changes"].get("type") == "array"
+    }
+    assert lists_of_changes == {"set_priorities"}
+    assert with_changes - lists_of_changes == set(BY_TOOL)
+    for name in with_changes - lists_of_changes:
         assert _filled_in(_changes_properties(tools[name].parameters)) == {}, name
+    for name in lists_of_changes:
+        # Each change of the list is checked like the object above: it publishes no default.
+        operation = tools[name].parameters["properties"]["changes"]["items"]
+        assert _filled_in(operation["properties"]) == {}, name
 
 
 @pytest.mark.asyncio

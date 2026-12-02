@@ -41,6 +41,7 @@ from tests.mcp.harness import ActorSwitch
 from tests.support.app_origin import origin_for
 from tests.support.companion import bearer, companion_app, paired_token
 from tests.support.cross_owner_support import (
+    CHANGE_FOR_SLOT,
     JOURNAL_DATE,
     MARKER_A,
     MARKER_B,
@@ -73,6 +74,7 @@ NO_REFERENCE_TOOLS: dict[str, str] = {
     "get_journal_day": "addressed by a date inside the caller's own journal",
     "get_memory_status": "reads the caller's own memory settings and counts",
     "get_start": "assembled from the caller's own parts, no input",
+    "get_priorities": "reads the caller's own board; the history limit is a number, no ids",
     "get_today_brief": "assembled from the caller's own parts, no input",
     "get_review_queue": "pages the caller's own open Tasks (the cursor is owner-bound)",
     "get_work_agenda": "filters are text and enums; reads the caller's own work",
@@ -147,6 +149,8 @@ EXTRA_ARGUMENTS: dict[str, dict[str, Any]] = {
     "revoke_connection": {"kind": "personal_token"},
     # A review names a source, and the matters it checks must belong to that source.
     "record_communication_review": {"source_kind": "gmail"},
+    # Both owners' boards stand at version 2 after the seed: created empty, then one priority.
+    "set_priorities": {"expected_version": 2},
 }
 
 
@@ -204,6 +208,10 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
             (tool, str(foreign.path[0]) if foreign else ""), {}
         )
         arguments = shape.arguments(choice, reference, foreign, extra)
+        if foreign is not None and (
+            beside := CHANGE_FOR_SLOT.get((tool, ".".join(map(str, foreign.path))))
+        ):
+            arguments["changes"][0].update(beside(caller))
         if "idempotency_key" in arguments:
             arguments["idempotency_key"] = f"sweep-{scenarios}-{caller.name}-{os.urandom(4).hex()}"
         switch.use(caller.actor)

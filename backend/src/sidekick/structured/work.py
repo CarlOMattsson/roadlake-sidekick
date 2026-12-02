@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
+from sidekick.priorities.domain import Tier
 from sidekick.projects.application.serialization import project_public_data
 from sidekick.projects.domain import Project
 from sidekick.shared.errors import InvalidInputError
@@ -81,15 +82,18 @@ def task_record(task: Task, tags: Sequence[str]) -> TaskRecord:
     return TaskRecord.model_validate({**task_public_data(task), "tags": list(tags)})
 
 
-def task_list_record(task: Task, tags: Sequence[str]) -> TaskListRecord:
-    """A Task in the compact list shape: no description, timestamps or reminder fields."""
+def task_list_record(task: Task, tags: Sequence[str], tier: Tier | None = None) -> TaskListRecord:
+    """A Task in the compact list shape: no description, timestamps or reminder fields.
+    `tier` is the one the owner's priority board gives it, for a caller who may read the board."""
 
     row = {
         name: value
         for name, value in task_public_data(task).items()
         if name in TaskListRecord.model_fields and name != "tags"
     }
-    return TaskListRecord.model_validate({**row, "tags": list(tags)})
+    return TaskListRecord.model_validate(
+        {**row, "tags": list(tags), "priority_tier": tier.value if tier else None}
+    )
 
 
 def project_record(project: Project, tags: Sequence[str]) -> ProjectRecord:
@@ -161,10 +165,15 @@ def waiting_contact_names(
     return dict(container.contacts.waiting_contact_names(actor, wanted))
 
 
-def work_item_record(row: WorkRow, names: Mapping[UUID, str]) -> WorkItemRecord:
-    """The structured record of a Work row: the one place a row becomes plain data."""
+def work_item_record(
+    row: WorkRow, names: Mapping[UUID, str], tiers: Mapping[UUID, Tier] | None = None
+) -> WorkItemRecord:
+    """The structured record of a Work row: the one place a row becomes plain data.
+    `tiers` are the board's tiers of the page's Tasks, by id; a row without one reads null."""
 
     data = row.to_data()
+    tier = (tiers or {}).get(row.id) if row.kind == "task" else None
+    data["priority_tier"] = tier.value if tier else None
     if row.waiting_on_contact_id is not None:
         data["waiting_on_contact_name"] = names.get(row.waiting_on_contact_id)
     return WorkItemRecord.model_validate(data)
@@ -257,8 +266,11 @@ def work_agenda_structured(
         },
     )
     names = waiting_contact_names(container, actor, page.items)
+    tiers = container.priorities.tiers_for_tasks(
+        actor, [row.id for row in page.items if row.kind == "task"]
+    )
     return WorkItemPageOutput(
-        items=[work_item_record(row, names) for row in page.items],
+        items=[work_item_record(row, names, tiers) for row in page.items],
         next_cursor=page.next_cursor,
         filters=filters,
     )
@@ -567,7 +579,11 @@ def _task_page(
         ambitions=ambitions,
     )
     slugs = container.work_tags.slug_map(actor)
-    rows = [task_list_record(item, slugs.get(("task", item.id), ())) for item in page.items]
+    tiers = container.priorities.tiers_for_tasks(actor, [item.id for item in page.items])
+    rows = [
+        task_list_record(item, slugs.get(("task", item.id), ()), tiers.get(item.id))
+        for item in page.items
+    ]
     return rows, page.next_cursor
 
 

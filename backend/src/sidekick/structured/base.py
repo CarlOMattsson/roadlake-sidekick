@@ -21,7 +21,7 @@ class WithIgnoredNulls(BaseModel):
     )
 
 
-def _advertise_no_defaults(schema: dict[str, Any]) -> None:
+def advertise_no_defaults(schema: dict[str, Any]) -> None:
     """Leave `default` out of every property, so "omitted" and "explicit null" differ on the wire.
 
     A client that fills in the schema's defaults before sending would otherwise send every field
@@ -49,10 +49,10 @@ class PartialChanges(Output):
     clients fill in null for every optional property; the names are kept in `ignored_nulls` so the
     reply can say so. A field is emptied only by naming it in the tool's `clear` list (see
     `resolve`). A field named in `fixed_fields` has no empty value, so it cannot be cleared. The
-    published schema carries no defaults (see `_advertise_no_defaults`).
+    published schema carries no defaults (see `advertise_no_defaults`).
     """
 
-    model_config = ConfigDict(extra="forbid", json_schema_extra=_advertise_no_defaults)
+    model_config = ConfigDict(extra="forbid", json_schema_extra=advertise_no_defaults)
 
     fixed_fields: ClassVar[frozenset[str]] = frozenset()
     requires_change: ClassVar[bool] = True

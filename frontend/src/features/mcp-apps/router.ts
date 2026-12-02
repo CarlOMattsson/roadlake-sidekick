@@ -52,7 +52,8 @@ export const ROOT_VIEW = "root";
 /**
  * The view a room opens on. The names are the room's own; a room maps an unknown view to its root.
  * start: root (the home view, get_start), suggestions (the suggestion inbox), suggestion (one suggestion, a record), decided (the receipt card of a decision or an undo, inline only),
- *   automations (the automations), automation (one automation with its approval, a record).
+ *   automations (the automations), automation (one automation with its approval, a record), priorities (the owner's
+ *   priorities board).
  * work: agenda, board, hierarchy, task, project, process, changes (confirmation card), review (the review queue's card).
  * journal: day, entry, card (one entry as a compact card), draft, pending.
  * contacts: list, contact (with context), compact (one contact record).
@@ -83,6 +84,8 @@ export const TOOL_ROUTES: Readonly<Record<string, Route>> = {
   undo_suggestion: start("decided"),
   list_automations: start("automations"),
   get_automation: start("automation"),
+  get_priorities: start("priorities"),
+  set_priorities: start("priorities"),
   // Work
   get_work_agenda: work("agenda"),
   get_work_board: work("board"),
@@ -188,6 +191,14 @@ export function routeForShape(structured: unknown): Route | undefined {
     Array.isArray(data.items)
   )
     return communications(ROOT_VIEW);
+  // get_priorities and set_priorities without a tool name: the board's three tiers, keys no other result has.
+  if (
+    typeof data.version === "number" &&
+    Array.isArray(data.top) &&
+    Array.isArray(data.important) &&
+    Array.isArray(data.not_now)
+  )
+    return start("priorities");
   if (
     Array.isArray(data.groups) &&
     Array.isArray(data.items) &&

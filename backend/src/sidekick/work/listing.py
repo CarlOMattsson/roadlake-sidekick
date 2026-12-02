@@ -102,6 +102,10 @@ class WorkListSpec:
     # placed by hand, by their rank, ahead of the requested sort (which orders the rest, and ties
     # between equal ranks). The board lists Tasks, never their Steps or Actions.
     board_order: bool = False
+    # Tasks that dates leave equal are ordered by the tier the owner's priority board gives them
+    # (top, important, none, not now). Only the caller allowed to read the board asks for it, so
+    # the order never tells a caller without it anything about the board.
+    priority_tiers: bool = False
 
 
 type AgendaGroup = Literal["overdue", "today", "upcoming", "scheduled_later"]
@@ -135,6 +139,7 @@ class SortKey:
 
 def sort_keys(spec: WorkListSpec) -> tuple[SortKey, ...]:
     """The total order of a Work list: the group key, the sort key, then kind and id as tiebreak.
+    Dates win: with `priority_tiers`, the board's tier of a Task breaks a tie in `due_asc` only.
 
     The order is unique per record, so a cursor holding the last record's values continues the
     list exactly (keyset paging); `updated_desc` orders by the last change (`updated_at`, which
@@ -150,6 +155,8 @@ def sort_keys(spec: WorkListSpec) -> tuple[SortKey, ...]:
         keys.append(("parent_id", UUID, True, True))
     if spec.sort == "due_asc":
         keys.append(("due_at", datetime, True, False))
+        if spec.priority_tiers:
+            keys.append(("priority_tier", int, False, False))
     elif spec.sort == "not_before_asc":
         keys.append(("earliest_start", datetime, True, False))
     elif spec.sort == "estimate_asc":

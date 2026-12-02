@@ -105,7 +105,10 @@ CHARS_PER_TOKEN = 3.5
 # 2026-12-01: raised to 32 700 for Communications phase 2a (source fields on every matter row, the
 # source pointer and context in the detail, reviews in the queue, and the two new tools
 # `set_communication_context` and `record_communication_review`); measured ~32 570, rounded up.
-TOKEN_BUDGET = 32_700
+# 2026-12-01: raised to 33 600 for the Priorities tools (`get_priorities`, `set_priorities`: the
+# ranked board, its links, and up to three changes per call, about 800 tokens together) and the
+# `priorities` part of `get_start`; measured ~33 548, rounded up.
+TOKEN_BUDGET = 33_600
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -168,7 +171,16 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # 2026-12-01: raised to 308 500 for the source fields on every matter row, the source pointer,
 # context and reviews in the detail and the queue, and the output of the two new Communications
 # tools, on top of the links above; measured 308 369 for the 104 model-visible tools, rounded up.
-OUTPUT_SCHEMA_CHAR_CAP = 308_500
+# 2026-12-01: raised to 328 100 for the outputs of the Priorities tools (the board with its three
+# tiers of linked entries and its history, 8 100 and 8 900 characters) and the `priorities` part
+# of `get_start`, together 19 600 characters; measured 328 070, rounded up.
+# 2026-12-02: raised to 328 200 for the `task` link kind (a seven-character word in each of the
+# link schemas); measured 328 158, rounded up.
+# 2026-12-02: raised to 328 800 for `priority_tier` (the board's tier of a Task: top, important or
+# not_now, null without `priorities:read`) on the rows of `list_tasks`, `get_work_agenda` and
+# `get_work_board` and on the review queue's rows, 608 characters together; measured 328 766,
+# rounded up. The token budget is unchanged (no description or input changed).
+OUTPUT_SCHEMA_CHAR_CAP = 328_800
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

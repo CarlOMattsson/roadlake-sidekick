@@ -921,7 +921,8 @@
 .sidekick-journal .journal-visually-hidden,
 .sidekick-wait .sidekick-wait-line,
 .sidekick-work .work-visually-hidden,
-.sidekick-shopping .shopping-visually-hidden {
+.sidekick-shopping .shopping-visually-hidden,
+.sidekick-start .start-visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;

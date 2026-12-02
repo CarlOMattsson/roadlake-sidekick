@@ -41,7 +41,15 @@ WAITING_ROW_LIMIT = 2
 READY_ROW_LIMIT = 2
 
 PartName = Literal[
-    "insight", "ready", "suggestions", "today", "waiting", "since_last", "more", "communications"
+    "insight",
+    "ready",
+    "suggestions",
+    "today",
+    "waiting",
+    "since_last",
+    "more",
+    "communications",
+    "priorities",
 ]
 """The parts that can fail. `insight` is pure and is named for completeness."""
 
@@ -125,6 +133,28 @@ class StartCommunications(ClosedRecord):
     """Open matters whose follow-up day is today or earlier."""
 
 
+class StartPriorityLink(ClosedRecord):
+    kind: Literal["domain", "project", "process", "contact", "task"]
+    status: Literal["unverified", "verified"]
+
+
+class StartPriority(ClosedRecord):
+    """One ranked line of the owner's board: the title and the links it has, with their status."""
+
+    id: UUID
+    title: str
+    links: list[StartPriorityLink]
+
+
+class StartPriorities(ClosedRecord):
+    """The owner's priority board in short: three tiers of at most three lines, no notes."""
+
+    version: int
+    top: list[StartPriority]
+    important: list[StartPriority]
+    not_now: list[StartPriority]
+
+
 class PartUnavailable(ClosedRecord):
     part: PartName
     error: Literal["unavailable"] = "unavailable"
@@ -141,6 +171,7 @@ class StartParts(TypedDict, total=False):
     since_last: StartSinceLast
     more: StartMore
     communications: StartCommunications
+    priorities: StartPriorities
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,6 +245,12 @@ class CommunicationsSource(Protocol):
         ...
 
 
+class PrioritiesSource(Protocol):
+    def board(self, actor: Actor) -> StartPriorities:
+        """The owner's board; empty tiers when nothing is ranked."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class StartSources:
     agenda: AgendaSource
@@ -222,6 +259,7 @@ class StartSources:
     contacts: ContactsSource
     ready: ReadySource
     communications: CommunicationsSource
+    priorities: PrioritiesSource
 
 
 class _Composer:
@@ -371,6 +409,11 @@ class _Composer:
                 waiting_on_me=facts.waiting_on_me, follow_up_due=facts.follow_up_due
             )
 
+    def priorities(self) -> None:
+        board = self._attempt("priorities", lambda: self.sources.priorities.board(self.actor))
+        if board is not None:
+            self.parts["priorities"] = board
+
     def finish(self, locale: AppLocale) -> StartView:
         counts = {
             name: value
@@ -418,6 +461,8 @@ def compose_start(
         composer.contacts()
     if "communications:read" in scopes:
         composer.communications()
+    if "priorities:read" in scopes:
+        composer.priorities()
     return composer.finish(locale)
 
 

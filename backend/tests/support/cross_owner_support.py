@@ -68,6 +68,7 @@ NAME_KIND: dict[str, str] = {
     "action_id": "action",
     "alias_id": "alias",
     "view_id": "view",
+    "replaces_id": "priority",
     "reference_id": "reference",
     "connection_id": "connection",
     # The activity filter names a record of the type given next to it; the sweep uses `task`.
@@ -92,7 +93,24 @@ TOOL_PARAM_KIND: dict[tuple[str, str], str] = {
 }
 # A bare `id` or `record_id` takes its kind from a sibling `kind`, else from the nearest
 # `*_ids` ancestor, else from the tool.
-TOOL_ID_KIND: dict[str, str] = {"reorder_task_steps": "step", "reorder_step_actions": "action"}
+TOOL_ID_KIND: dict[str, str] = {
+    "reorder_task_steps": "step",
+    "reorder_step_actions": "action",
+    "set_priorities": "priority",
+}
+# The rest of the change a priority identifier sits in, so the call is well formed and a refusal
+# cannot come from the sample: an `add` takes no `id` of its own and needs a tier and a title, a
+# `verify_link` needs the priority it verifies. Merged into `changes[0]`; the value is built from
+# the caller.
+CHANGE_FOR_SLOT: dict[tuple[str, str], Callable[[OwnerSeed], dict[str, Any]]] = {
+    ("set_priorities", "changes.0.id"): lambda caller: {"op": "remove"},
+    ("set_priorities", "changes.0.replaces_id"): lambda caller: {"tier": "top", "title": "Other"},
+    ("set_priorities", "changes.0.links.0.id"): lambda caller: {"tier": "top", "title": "Other"},
+    ("set_priorities", "changes.0.link.id"): lambda caller: {
+        "op": "verify_link",
+        "id": caller.records["priority"].id,
+    },
+}
 # Not references: free text or opaque keys that merely end in `_id`.
 NOT_A_REFERENCE = frozenset({"external_id", "idempotency_key", "client_ref", "account_ref"})
 # Tools that act on a record only once it is in the trash.
@@ -121,6 +139,7 @@ VERSIONED = frozenset(
         "matter",
         "gmail_matter",
         "reply_draft",
+        "priority",
     }
 )
 # The parameters that carry the version of the record the call changes.
@@ -544,6 +563,17 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
         assert listed.structured_content is not None
         pending = listed.structured_content["items"][0]
         seed.records["suggestion"] = Record(pending["id"], pending["version"])
+        # A priority on the board; its version is the board's, which a write must name.
+        board = await client.call_tool("get_priorities", {})
+        assert board.structured_content is not None
+        saved = await call(
+            "set_priorities",
+            {
+                "expected_version": board.structured_content["version"],
+                "changes": [{"op": "add", "tier": "top", "title": label("priority")}],
+            },
+        )
+        seed.records["priority"] = Record(saved["top"][0]["id"], saved["version"])
         # A trashed record of each trashable kind.
         for kind in TRASHABLE:
             record = await make(kind)

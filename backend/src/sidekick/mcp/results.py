@@ -92,6 +92,17 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
         "The matter already holds five context rows. Replace one with its context_id, or clear "
         "one, then write again."
     ),
+    "tier_full": (
+        "That tier already holds three priorities. Ask the owner which one should give way, then "
+        "write again with replaces_id, or move or remove one first."
+    ),
+    "contact_not_in_not_now": (
+        "A person cannot be linked from the Not now tier. Link an area, project or process, or "
+        "leave the priority as free text."
+    ),
+    "link_not_found": (
+        "The linked area, project, process or contact was not found. Search for it and use its id."
+    ),
     "ai_budget_reached": (
         "The spending cap of the task or of the month is reached, so the step was not run."
     ),

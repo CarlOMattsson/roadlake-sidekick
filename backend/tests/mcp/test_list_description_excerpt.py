@@ -98,6 +98,7 @@ async def test_list_rows_are_short_and_get_returns_the_whole_description() -> No
         "version",
         "ai_possible",
         "tags",
+        "priority_tier",
     }
     assert tasks["Long"]["project_id"] == project["id"]
     assert projects[0]["description_truncated"] is True

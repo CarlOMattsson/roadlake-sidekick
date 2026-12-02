@@ -152,7 +152,7 @@ def _document(
 
 
 def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
-    assert EXPORT_FORMAT_VERSION == 14
+    assert EXPORT_FORMAT_VERSION == 15
     assert {"communication_items", "communication_drafts"} == COLLECTIONS_ADDED_IN_FORMAT_13
     assert FORMAT_WITHOUT_COMMUNICATIONS == 12
     names = [source.name for source in EXPORT_SOURCES]
@@ -160,7 +160,7 @@ def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
 
     document = _document()
 
-    assert document["format_version"] == 14
+    assert document["format_version"] == 15
     counts = verify_export(document).collection_counts
     assert (counts["communication_items"], counts["communication_drafts"]) == (1, 1)
     verify_restorable(document)

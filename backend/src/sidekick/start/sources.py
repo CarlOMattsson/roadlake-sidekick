@@ -13,6 +13,7 @@ from uuid import UUID
 from sidekick.communications.start_counts_store import CommunicationStartCounter
 from sidekick.contacts.application.service import ContactService
 from sidekick.journal.application.day import JournalDayService
+from sidekick.priorities.application import PriorityService, PriorityView
 from sidekick.shared.types import Actor
 from sidekick.shopping.application.service import ShoppingService
 from sidekick.start.application.compose import (
@@ -30,6 +31,9 @@ from sidekick.start.application.ready import ReadyConversationService
 from sidekick.start.application.start import (
     CommunicationFacts,
     ReadyFacts,
+    StartPriorities,
+    StartPriority,
+    StartPriorityLink,
     WaitingTask,
     WaitingTasks,
 )
@@ -161,6 +165,36 @@ class CommunicationsCountsSource:
         counts = self._counter.counts(actor, now=now, today=today)
         return CommunicationFacts(
             waiting_on_me=counts.waiting_on_me, follow_up_due=counts.follow_up_due
+        )
+
+
+class PrioritiesBoardSource:
+    """The owner's priority board as the Start view's part reads it; needs `priorities:read`."""
+
+    def __init__(self, priorities: PriorityService) -> None:
+        self._priorities = priorities
+
+    def board(self, actor: Actor) -> StartPriorities:
+        view = self._priorities.get_board(actor)
+
+        def lines(rows: tuple[PriorityView, ...]) -> list[StartPriority]:
+            return [
+                StartPriority(
+                    id=row.priority.id,
+                    title=row.priority.title,
+                    links=[
+                        StartPriorityLink(kind=link.kind.value, status=link.status)
+                        for link in row.links
+                    ],
+                )
+                for row in rows
+            ]
+
+        return StartPriorities(
+            version=view.version,
+            top=lines(view.top),
+            important=lines(view.important),
+            not_now=lines(view.not_now),
         )
 
 

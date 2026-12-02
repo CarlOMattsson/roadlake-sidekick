@@ -156,6 +156,10 @@ EXPECTED_TOOLS = {
     "create_tasks",
     "get_today_brief",
     "get_start",
+    "get_priorities",
+    "set_priorities",
+    "set_communication_context",
+    "record_communication_review",
     "list_ready_conversations",
     "save_ready_conversation",
     "start_ready_conversation",
@@ -164,8 +168,6 @@ EXPECTED_TOOLS = {
     "get_communication_item",
     "save_communication_items",
     "save_communication_draft",
-    "set_communication_context",
-    "record_communication_review",
     "poll_communications",
 }
 
@@ -263,7 +265,12 @@ async def test_server_instructions_name_the_work_card_and_stay_short() -> None:
     assert len(instructions.split("\n")) <= 30
     # 2026-11-22: 2 400 to 2 450 for the row that sends a walk-through of many tasks to
     # `get_review_queue` (about 65 characters; an out-of-date undo line was shortened to pay part).
-    assert len(instructions) <= 2450
+    # 2026-12-01: 2 450 to 2 650 for the Priorities row (when to read the ranked list; top means
+    # high, not now means low, never raise a not-now item); measured 2 649, rounded up.
+    # 2026-12-02: 2 650 to 2 730 for the sentence that tells what `priority_tier` on a task row is
+    # (the board's tier; raise top first); measured 2 721, rounded up.
+    assert "get_priorities" in instructions
+    assert len(instructions) <= 2730
 
 
 @pytest.mark.asyncio

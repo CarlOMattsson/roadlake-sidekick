@@ -46,7 +46,10 @@ const apps = {
 // 2026-12-01: 332 KiB to 340 KiB for the Communications matter view (property chips, the response row, link rows,
 // the shared link sheet with "Ny uppgift", the ⋯ with title edit, trash and Ångra), merged with the queue's rework
 // (measured 344 034 bytes, 336.0 KiB).
-const GZIP_BUDGET_BYTES = 340 * 1024;
+// 2026-12-01: 340 KiB to 344 KiB for the priorities card and Start's "Viktigast nu" line (issue #62, the card and
+// the line: three tiers with add, edit, reorder, move, remove, the conflict view, Tidigare and the links to confirm, in both languages; +7 210
+// bytes over the 344 297 of the branch it was built on; measured 351 889 bytes, 343.6 KiB, with the generated types).
+const GZIP_BUDGET_BYTES = 344 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

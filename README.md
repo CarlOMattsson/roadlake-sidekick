@@ -53,6 +53,7 @@ your own PostgreSQL database.
 | **Contacts** | People, organisations, roles, contact channels, relationship notes and tags, linked to tasks, projects and journal entries; who you are waiting on and when they were last in the journal. |
 | **Shopping** | Lists, quantities with + and −, store groups, moving an item to another list, purchase ticks and undo, gift recipients from your contacts. |
 | **Communications** | New, and off by default: one place for the conversations that need something from you. Claude reads your mail and chat through its own connectors, records what needs a reply, a decision or a follow-up, and drafts answers you edit beside it. Each matter links to the people, projects and tasks it concerns, and shows up in the journal on the days it moved. Sidekick itself never fetches or sends messages. |
+| **Priorities** | A short board for what matters most: three tiers, Top, Important and Not now, with at most three entries each. Revise it whenever things change. The assistant uses it to judge what comes first, and in the agenda and the review queue it breaks ties between your tasks. |
 | **AI steps** | Hand a task to AI: Claude drafts a plan of steps for you and for AI, you approve it in the app, and the AI steps run within money caps and a limit of attempts, with each result for you to accept or redo. |
 | **Automations** | Recurring AI work that only proposes: you approve each automation's spec, its runs record suggestions, and nothing changes until you decide. Applying cleared suggestions without a click is off by default and needs a separate confirmation. |
 | **Ready conversations** | Standing prompts, such as a morning review, that Claude can offer on a schedule; an instruction you did not write yourself is shown as unverified text. |
@@ -76,6 +77,16 @@ The most effective way to use Sidekick is a conversation with Claude in voice mo
 - With other connectors in Claude, it can also go through Slack, email and your calendar to add tasks you missed and book meetings.
 - Only talk when it is safe, for example hands-free in the car.
 
+## Priorities
+
+When you are behind and have too many different things to get a grip on, Priorities gives you one short board to look at. It has three tiers, **Top**, **Important** and **Not now**, with at most three entries in each. An entry is your own short text, and you can revise the board whenever things change.
+
+An entry can be linked to an area, project, process, contact or task, up to three links. Links the assistant proposes start as *unverified* until you confirm them. A link goes back to unverified if you reword the entry, or if the linked thing is finished or trashed. The assistant can also add a one-line reading of what it thinks an entry means, so there is something for you to correct.
+
+The assistant sees a compact view of the board in the Start room and can read it whenever it makes a judgement call, such as choosing the priority of a task or deciding what to ask about in a journal conversation. Tasks that belong to a confirmed priority carry a derived tier. In the agenda and the review queue in Work, that tier breaks ties, so when many things are overdue, what matters most comes first. Dates still win, the board never rewrites a task's own priority, and nothing is hidden or muted.
+
+Changes are kept as history, so a past day in the journal can show what mattered then. Priorities stay out of logs and are not sent to the optional memory provider.
+
 ## What Claude can do
 
 Claude works through a curated set of MCP tools, so you ask in plain language and it picks the tool. The core tools per room (all of them are in the [MCP tool reference](docs/reference/mcp/index.md)):
@@ -85,6 +96,7 @@ Claude works through a curated set of MCP tools, so you ask in plain language an
 - **Journal:** `write_journal_entry`, `get_journal_day` and `list_journal_entries`, and `set_daily_journal_summary` for a day's summary.
 - **Contacts:** `list_contacts`, `create_contact` and `get_contact_context`, with links to tasks and projects.
 - **Communications:** `get_communications` and `get_communication_item`, `save_communication_items` to record or update matters, and `save_communication_draft` for a reply draft.
+- **Priorities:** `get_priorities` and `set_priorities` (at most three changes per call).
 - **Shopping:** `get_shopping_list`, `add_shopping_items` and `set_shopping_items_purchased`.
 - **AI steps:** `set_ai_plan` and `get_ai_plan`, `start_ai_step` and `review_ai_step_result`.
 - **Automations and suggestions:** `save_automation` drafts one, `start_automation_run` and `record_automation_results` run it, `list_suggestions` and `decide_suggestions` (at most three at a time, when you ask) handle what it found, and `undo_suggestion` takes an approval back.
@@ -108,6 +120,9 @@ The rooms in Swedish, the default language, with fictitious sample data in a sim
   <tr>
     <td align="center" valign="top"><img src="docs/images/rooms/communications-queue.png" width="200" alt="Communications room on a phone: fictitious matters grouped under Waiting on me, Waiting on others and For information."><br><strong>Communications</strong><br>Grouped by whose move it is</td>
     <td align="center" valign="top"><img src="docs/images/rooms/communications-matter.png" width="200" alt="One fictitious matter: its title, a linked person and project, Claude's note, a reply draft and the Later and Resolved buttons."><br><strong>Communications</strong><br>A matter with its draft and links</td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/images/rooms/priorities-card.png" width="200" alt="Priorities card in Swedish, light mode, with fictitious entries under Viktigast, Viktigt and Inte nu, and link badges."><br><strong>Priorities</strong><br>Three tiers, at most three each</td>
   </tr>
 </table>
 

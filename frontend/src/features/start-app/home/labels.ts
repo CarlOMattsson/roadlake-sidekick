@@ -11,7 +11,8 @@ type Part =
   | "waiting"
   | "since_last"
   | "more"
-  | "communications";
+  | "communications"
+  | "priorities";
 
 const homeEn = {
   dateLocale: "en-GB",
@@ -78,6 +79,11 @@ const homeEn = {
     count === 1 ? "1 new suggestion" : `${count} new suggestions`,
   decided: (count: number) => `${count} answered`,
   empty: "Nothing is waiting for you right now.",
+  /** The one line under the insight: "Most important now: A · B · C", or the way to set them. */
+  prioritiesLead: "Most important now",
+  prioritiesEmpty: "Say what matters most right now",
+  prioritiesOpen: (titles: string) =>
+    `Most important now: ${titles}. Open Priorities`,
   /** A part the server could not read; the rest of the page stands. */
   unavailable: {
     insight: "Couldn’t refresh the insight",
@@ -88,6 +94,7 @@ const homeEn = {
     since_last: "Couldn’t refresh the automations",
     more: "Couldn’t refresh the counts",
     communications: "Couldn’t refresh Communications",
+    priorities: "Couldn’t refresh Priorities",
   } satisfies Record<Part, string>,
 };
 
@@ -141,6 +148,9 @@ const homeSv: HomeLabels = {
   created: (count) => (count === 1 ? "1 nytt förslag" : `${count} nya förslag`),
   decided: (count) => `${count} besvarade`,
   empty: "Inget som väntar på dig just nu.",
+  prioritiesLead: "Viktigast nu",
+  prioritiesEmpty: "Säg vad som är viktigast just nu",
+  prioritiesOpen: (titles) => `Viktigast nu: ${titles}. Öppna Prioriteringar`,
   unavailable: {
     insight: "Kunde inte uppdatera insikten",
     ready: "Kunde inte uppdatera de färdiga samtalen",
@@ -150,6 +160,7 @@ const homeSv: HomeLabels = {
     since_last: "Kunde inte uppdatera automationerna",
     more: "Kunde inte uppdatera siffrorna",
     communications: "Kunde inte uppdatera Kommunikation",
+    priorities: "Kunde inte uppdatera Prioriteringar",
   },
 };
 

@@ -8,13 +8,13 @@ from dataclasses import dataclass
 from typing import Any, cast
 from uuid import UUID
 
+from sidekick.owner_export import restore_priorities
 from sidekick.owner_export.catalogue import EXPORT_SOURCES, ExportRefused, ExportSource
 from sidekick.owner_export.document import ExportVerification, canonical_json, verify_export
 from sidekick.owner_export.restore_automations import require_valid_references, restore_warnings
 from sidekick.owner_export.restore_communications import (
     cleared_link_count,
     cleared_link_warning,
-    is_clearable_link,
     require_one_open_draft_per_matter,
 )
 from sidekick.owner_export.restore_remap import (
@@ -23,6 +23,7 @@ from sidekick.owner_export.restore_remap import (
     document_collections,
     foreign_key_targets,
     historical_reference_source,
+    is_clearable_reference,
     remap_user_reference,
     remapped_restore_rows,
     restore_identity_map,
@@ -120,7 +121,7 @@ class _ReferenceResolver:
         if field in user_reference_fields(self.source):
             return self._user_reference_resolves(field, old_value)
         targets = foreign_key_targets(self.source).get(field)
-        if field == "id":
+        if field == "id" or restore_priorities.is_successor_field(self.source.name, field):
             targets = frozenset({self.source.name})
         elif not targets and historical_reference_source(row, field) is not None:
             return True  # a stable id, never a blocker
@@ -130,8 +131,9 @@ class _ReferenceResolver:
         mapped = [self.identity_map.get((target, old_value)) for target in targets]
         if any(item is not None for item in mapped) or "users" in targets:
             return True
-        # A link of a matter to a record that is not in the export is cleared, not a blocker.
-        return None if is_clearable_link(self.source.name, field) else False
+        # A link of a matter, or of a priority, to a record that is not in the export is cleared
+        # (a priority link row is dropped), not a blocker.
+        return None if is_clearable_reference(self.source.name, field) else False
 
     def _user_reference_resolves(self, field: str, old_value: UUID) -> bool:
         try:
@@ -292,6 +294,11 @@ def build_restore_plan(
     require_one_open_draft_per_matter(
         cast(list[Mapping[str, Any]], collections["communication_drafts"])
     )
+    restore_priorities.require_consistent_priorities(
+        cast(list[Mapping[str, Any]], collections["priority_boards"]),
+        cast(list[Mapping[str, Any]], collections["priorities"]),
+        cast(list[Mapping[str, Any]], collections["priority_links"]),
+    )
     identity_map = restore_identity_map(document, target_owner_id)
     unresolved: list[str] = []
     collection_plans = tuple(
@@ -329,6 +336,11 @@ def build_restore_plan(
                 cleared_link_count(
                     cast(list[Mapping[str, Any]], collections["communication_items"]),
                     identity_map,
+                )
+            ),
+            *restore_priorities.dropped_link_warning(
+                restore_priorities.dropped_link_count(
+                    cast(list[Mapping[str, Any]], collections["priority_links"]), identity_map
                 )
             ),
             *restore_warnings(

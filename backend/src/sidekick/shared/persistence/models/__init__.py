@@ -78,6 +78,7 @@ from .memory import (
     MemorySourceRow,
     MemoryUsageDailyRow,
 )
+from .priorities import PriorityBoardRow, PriorityLinkRow, PriorityRow
 from .ready import ReadyConversationDayRow, ReadyConversationRow
 from .review import ReviewCardRow, ReviewLogRow, ReviewSettingsRow
 from .tasks import (
@@ -169,6 +170,9 @@ __all__ = [
     "MemoryUsageDailyRow",
     "PersonalAccessTokenRow",
     "PrimaryKeyConstraint",
+    "PriorityBoardRow",
+    "PriorityLinkRow",
+    "PriorityRow",
     "ProcessRow",
     "ProcessRunOutboxRow",
     "ProcessRunRow",

@@ -1,0 +1,391 @@
+/* The priorities card (priorities-card.tsx, tier-section.tsx). The card shell, buttons, menus, the create field, the
+   fold and the receipt bar are the family's; this file places them. The inline card keeps nine entries on one phone
+   screen (at most 560 high with its frame): a 44 head, three tiers of an 18 heading over 44 rows, 8 between. */
+
+.sidekick-start .prio-board {
+  display: grid;
+  gap: var(--sk-s2);
+  min-width: 0;
+}
+/* The full view: a reading column, so a row's ⋯ stays near its title on a wide screen. */
+.sidekick-start.start-priorities--full .prio-board {
+  gap: var(--sk-s3);
+  max-width: 40rem;
+}
+
+/* The head: the title over when the owner last looked, ⋯ on the content edge. */
+.sidekick-start .prio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+  min-height: var(--sk-tap);
+}
+.sidekick-start .prio-head__text {
+  display: grid;
+  min-width: 0;
+}
+.sidekick-start .prio-head__title {
+  margin: 0;
+  font-size: var(--sk-type-card-size);
+  font-weight: var(--sk-type-card-weight);
+  line-height: var(--sk-type-card-line);
+  color: var(--sk-fg);
+}
+.sidekick-start.start-priorities--full .prio-head__title {
+  font: var(--sk-type-title);
+}
+.sidekick-start .prio-head__title:focus:not(:focus-visible) {
+  outline: none;
+}
+.sidekick-start .prio-head__meta {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidekick-start .prio-more {
+  flex: none;
+  margin-inline-end: calc(var(--sk-s2) * -1 - 2px);
+}
+.sidekick-start .prio-more::after {
+  inset-inline-end: 0;
+}
+
+/* The tiers: an 18 heading (the label type at 600, the full tier's "3 av 3" muted), the rows right under it. */
+.sidekick-start .prio-tiers {
+  display: grid;
+  gap: var(--sk-s2);
+  min-width: 0;
+}
+.sidekick-start.start-priorities--full .prio-tiers {
+  gap: var(--sk-s4);
+}
+.sidekick-start .prio-tier {
+  display: grid;
+  min-width: 0;
+}
+.sidekick-start .prio-tier__head {
+  margin: 0;
+  font: var(--sk-type-label);
+  font-weight: var(--sk-weight-semibold);
+  color: var(--sk-fg);
+}
+/* The full view has room for the section type, the same as the Tidigare fold under the tiers. */
+.sidekick-start.start-priorities--full .prio-tier__head {
+  font: var(--sk-type-section);
+}
+.sidekick-start .prio-tier__count {
+  color: var(--sk-muted);
+  font-weight: var(--sk-weight-normal);
+}
+.sidekick-start .prio-tier__hint,
+.sidekick-start .prio-tier__error {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-start .prio-tier__error {
+  color: var(--sk-danger-fg);
+}
+
+.sidekick-start .prio-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+/* An entry: its place in a 24 column, the title (the edit target) on one line, the link's kind, ⋯ on the edge. */
+.sidekick-start .prio-row {
+  display: grid;
+  grid-template-columns: var(--sk-icon) minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--sk-s2);
+  min-height: var(--sk-tap);
+  min-width: 0;
+}
+.sidekick-start .prio-row[aria-busy="true"] {
+  opacity: 0.6;
+}
+/* Fixed columns, so ⋯ stands on one edge whether a row has a link or not. */
+.sidekick-start .prio-row > .prio-row__num {
+  grid-column: 1;
+}
+.sidekick-start .prio-row > .prio-row__body {
+  grid-column: 2;
+}
+.sidekick-start .prio-row > .prio-row__chip {
+  grid-column: 3;
+}
+.sidekick-start .prio-row > .prio-row__more {
+  grid-column: 4;
+}
+.sidekick-start .prio-row__num {
+  font: var(--sk-type-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--sk-muted);
+  text-align: center;
+}
+.sidekick-start .prio-row__body {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--sk-tap);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sk-radius);
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  text-align: start;
+}
+.sidekick-start button.prio-row__body {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sidekick-start .prio-row__text {
+  display: grid;
+  min-width: 0;
+}
+.sidekick-start .prio-row__title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The full view has room: a long title wraps and the note stands under it, in the row's own 6 of air. */
+.sidekick-start.start-priorities--full .prio-row__body {
+  padding-block: var(--sk-row-pad);
+}
+.sidekick-start.start-priorities--full .prio-row__title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sidekick-start .prio-row__note {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  overflow-wrap: anywhere;
+}
+/* Claude's reading of the entry, under the title and the note in the full view. */
+.sidekick-start .prio-row__reading {
+  font: var(--sk-type-meta);
+  font-style: italic;
+  color: var(--sk-muted);
+  overflow-wrap: anywhere;
+}
+/* The inline row's chip: a small caption tag drawn 22 high, its target the row's 44. An assumption is dashed (not yet
+   true), a confirmed link solid. */
+.sidekick-start .prio-row__chip {
+  position: relative;
+  margin: 0;
+  padding: 0 var(--sk-s1);
+  border: var(--sk-hairline) solid var(--sk-line);
+  border-radius: var(--sk-radius);
+  background: none;
+  font: var(--sk-type-caption);
+  color: var(--sk-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sidekick-start .prio-row__chip::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--sk-tap) - 100%) / -2) calc(var(--sk-s1) * -1);
+}
+.sidekick-start .prio-row__chip[data-assumed="true"] {
+  border-style: dashed;
+  border-color: var(--sk-border);
+  color: var(--sk-fg);
+}
+.sidekick-start .prio-row__chip[aria-expanded="true"] {
+  background: var(--sk-hover, transparent);
+}
+
+/* What the entry is read as, under its row across the columns from the title's edge: the reading, then the links. */
+.sidekick-start .prio-row > .prio-detail {
+  grid-column: 2 / -1;
+}
+.sidekick-start .prio-detail {
+  display: grid;
+  gap: var(--sk-s1);
+  min-width: 0;
+  padding-block-end: var(--sk-s1);
+}
+.sidekick-start .prio-detail__reading {
+  margin: 0;
+  font: var(--sk-type-meta);
+  font-style: italic;
+  color: var(--sk-muted);
+  overflow-wrap: anywhere;
+}
+.sidekick-start .prio-links {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.sidekick-start .prio-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sk-s2);
+  min-height: var(--sk-tap);
+  min-width: 0;
+}
+.sidekick-start .prio-link__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-fg);
+  overflow-wrap: anywhere;
+}
+.sidekick-start .prio-link__kind {
+  color: var(--sk-muted);
+}
+.sidekick-start .prio-link__assumed {
+  color: var(--sk-muted);
+  font-style: italic;
+}
+.sidekick-start .prio-link__verify {
+  flex: none;
+}
+.sidekick-start .prio-link__remove {
+  flex: none;
+  margin-inline-end: calc(var(--sk-s2) * -1 - 2px);
+}
+.sidekick-start .prio-link__remove::after {
+  inset-inline-end: 0;
+}
+.sidekick-start .prio-row__more {
+  margin-inline-end: calc(var(--sk-s2) * -1 - 2px);
+}
+.sidekick-start .prio-row__more::after {
+  inset-inline-end: 0;
+}
+
+/* "+ Lägg till": the family's action row at the rows' 44, its + in the place column, the text on the titles' edge. */
+.sidekick-start .prio-row--add {
+  display: block;
+}
+.sidekick-start .prio-add.sk-action-row {
+  min-height: var(--sk-tap);
+  color: var(--sk-muted);
+  font-weight: var(--sk-weight-normal);
+}
+.sidekick-start .prio-add.sk-action-row > svg {
+  width: var(--sk-icon);
+  height: var(--sk-icon);
+  margin-inline-end: var(--sk-s2);
+}
+.sidekick-start .prio-row--add .sk-createfield {
+  padding-block: var(--sk-s1);
+}
+
+/* The row's ⋯ on a phone opens its panel under the row, across the whole row. */
+.sidekick-start .prio-row > .prio-menu {
+  grid-column: 1 / -1;
+}
+.sidekick-start .prio-menu__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+}
+.sidekick-start .prio-menu__name {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--sk-type-label);
+  font-weight: var(--sk-weight-semibold);
+  color: var(--sk-fg);
+}
+
+/* Editing in place: the title, "Vad det betyder", then Spara and Avbryt. */
+.sidekick-start .prio-row--edit {
+  display: block;
+  padding-block: var(--sk-s1) var(--sk-s2);
+}
+.sidekick-start .prio-edit {
+  display: grid;
+  gap: var(--sk-s1);
+  min-width: 0;
+}
+.sidekick-start .prio-edit__label {
+  margin-top: var(--sk-s1);
+  font: var(--sk-type-label);
+  color: var(--sk-muted);
+}
+.sidekick-start .prio-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--sk-tap);
+  margin: 0;
+  padding: var(--sk-s2) var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+  font: var(--sk-type-body);
+}
+.sidekick-start .prio-input::placeholder {
+  color: var(--sk-muted);
+  opacity: 1;
+}
+.sidekick-start .prio-input--note {
+  resize: vertical;
+}
+.sidekick-start .prio-edit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s2);
+  margin-top: var(--sk-s1);
+}
+
+/* The full view's foot: Stämmer fortfarande, then the Tidigare fold across the width. */
+.sidekick-start .prio-foot {
+  display: grid;
+  justify-items: start;
+  gap: var(--sk-s2);
+}
+.sidekick-start .prio-foot > .sk-fold,
+.sidekick-start .prio-board > .sk-fold {
+  width: 100%;
+}
+
+/* Tidigare: the ended entries with their tier and period, "Lägg tillbaka" at the end. */
+.sidekick-start .prio-history {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.sidekick-start .prio-history__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+  min-height: var(--sk-tap);
+}
+.sidekick-start .prio-history__text {
+  display: grid;
+  min-width: 0;
+}
+.sidekick-start .prio-history__title {
+  font: var(--sk-type-row);
+  color: var(--sk-fg);
+  overflow-wrap: anywhere;
+}
+.sidekick-start .prio-history__meta,
+.sidekick-start .prio-history__empty {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}

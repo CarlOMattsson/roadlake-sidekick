@@ -69,6 +69,9 @@ SAFE_LOG_FIELDS = frozenset(
         # name of the closed vocabulary (a class name). Never the stored value or any message text.
         "communication_row_id",
         "communication_mode",
+        # A priority row whose stored tier names no known value: the row's own id. Never the title,
+        # the note or the stored value.
+        "priority_row_id",
         # Webhook entrance (`/webhooks/v1/`): the fixed operation name, a closed error code and the
         # token's own record id. Never a token, its label, a payload value, a title or a list name.
         "webhook_operation",

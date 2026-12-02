@@ -34,6 +34,8 @@ from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
 
+from sidekick.priorities.domain import tier_sort_rank
+from sidekick.priorities.persistence import task_tier_rank
 from sidekick.projects.persistence import project_from_row
 from sidekick.shared.persistence.models import (
     ActionRow,
@@ -88,6 +90,7 @@ class _Cols(NamedTuple):
     waiting: Any
     board_rank: Any
     follow_up: Any
+    tier: Any
 
     def labelled(self) -> list[ColumnElement[Any]]:
         names = self._fields
@@ -169,6 +172,7 @@ def _domain_branch(owner_id: UUID, include_archived: bool) -> _Branch:
         false(),
         _typed_null(Integer),
         _typed_null(_TIMESTAMP),
+        _typed_null(Integer),
     )
     where = [
         DomainRow.owner_id == owner_id,
@@ -196,6 +200,7 @@ def _process_branch(owner_id: UUID, include_archived: bool) -> _Branch:
         false(),
         _typed_null(Integer),
         _typed_null(_TIMESTAMP),
+        _typed_null(Integer),
     )
     where = [
         ProcessRow.owner_id == owner_id,
@@ -237,6 +242,7 @@ def _project_branch(owner_id: UUID, include_archived: bool, zone: str) -> _Branc
         false(),
         _typed_null(Integer),
         _typed_null(_TIMESTAMP),
+        _typed_null(Integer),
     )
     where = [
         ProjectRow.owner_id == owner_id,
@@ -246,7 +252,9 @@ def _project_branch(owner_id: UUID, include_archived: bool, zone: str) -> _Branc
     return _Branch(cols, ProjectRow, _no_join, where)
 
 
-def _task_branch(owner_id: UUID, include_archived: bool, project_id: UUID | None) -> _Branch:
+def _task_branch(
+    owner_id: UUID, include_archived: bool, project_id: UUID | None, tiers: bool
+) -> _Branch:
     archived = TaskRow.archived_at.is_not(None)
     waiting = and_(TaskRow.waiting_since.is_not(None), TaskRow.status != "completed")
     cols = _Cols(
@@ -267,6 +275,8 @@ def _task_branch(owner_id: UUID, include_archived: bool, project_id: UUID | None
         case((archived, None), else_=TaskRow.board_rank),
         # A follow-up counts only while the Task waits; the agenda dates the Task by it too.
         case((waiting, TaskRow.follow_up_at), else_=None),
+        # The tier the board gives the Task, read only when the list is ordered by it.
+        task_tier_rank() if tiers else _typed_null(Integer),
     )
     where = [
         TaskRow.owner_id == owner_id,
@@ -297,6 +307,7 @@ def _step_branch(owner_id: UUID, include_archived: bool) -> _Branch:
         false(),
         _typed_null(Integer),
         _typed_null(_TIMESTAMP),
+        _typed_null(Integer),
     )
     where = [
         StepRow.owner_id == owner_id,
@@ -333,6 +344,7 @@ def _action_branch(owner_id: UUID, include_archived: bool) -> _Branch:
         false(),
         _typed_null(Integer),
         _typed_null(_TIMESTAMP),
+        _typed_null(Integer),
     )
     where = [
         ActionRow.owner_id == owner_id,
@@ -441,6 +453,9 @@ def _expression(source: Any, name: str) -> Any:
         return collate(getattr(source.c, name), "C")
     if name == "title":
         return collate(text_key(_casefold(source.c.title)), "C")
+    if name == "priority_tier":
+        # A record the board does not reach stands between the tiers and `not_now`.
+        return func.coalesce(source.c.tier, tier_sort_rank(None))
     if name == "priority":
         return case(
             *((source.c.priority == label, rank) for label, rank in _PRIORITY_RANK.items()),
@@ -509,7 +524,9 @@ def _selection(owner_id: UUID, spec: WorkListSpec, kinds: tuple[str, ...]) -> An
         "domain": lambda: _domain_branch(owner_id, include_archived),
         "process": lambda: _process_branch(owner_id, include_archived),
         "project": lambda: _project_branch(owner_id, include_archived, spec.owner_zone),
-        "task": lambda: _task_branch(owner_id, include_archived, spec.project_id),
+        "task": lambda: _task_branch(
+            owner_id, include_archived, spec.project_id, spec.priority_tiers
+        ),
         "step": lambda: _step_branch(owner_id, include_archived),
         "action": lambda: _action_branch(owner_id, include_archived),
     }

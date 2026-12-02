@@ -36,6 +36,7 @@ function task(n: number, bucket = "overdue", extra: object = {}) {
     due_at: "2026-10-28T22:59:00Z",
     follow_up_at: null,
     project_id: null,
+    priority_tier: null,
     project_title: null,
     domain_id: null,
     domain_name: null,

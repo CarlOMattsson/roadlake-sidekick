@@ -2,8 +2,10 @@
 
 The queue is derived on every read, never stored: an open Task is in it while it has not been
 reviewed in the last `REVIEW_INTERVAL`, and its bucket comes from `review_finding`. Pages follow a
-keyset over (bucket rank, Domain, Project, due date, id), so a Task that leaves the queue while
-the owner pages (reviewed, completed, archived) moves nothing else.
+keyset over (bucket rank, priority tier, Domain, Project, due date, id), so a Task that leaves the
+queue while the owner pages (reviewed, completed, archived) moves nothing else. The tier is the
+one the owner's priority board gives the Task (top, important, none, not now) and orders only
+inside a bucket; a caller without `priorities:read` sees every Task at the same tier.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from datetime import datetime
 from typing import Literal, cast
 from uuid import UUID
 
+from sidekick.priorities.domain import Tier, tier_sort_rank
 from sidekick.shared.types import Actor, KeyValue, TxSession, paginate, validate_limit
 from sidekick.tasks.application.service import TaskService
 from sidekick.tasks.domain import Task
@@ -33,8 +36,10 @@ MAX_REVIEW_PAGE = 25
 MAX_REVIEW_CANDIDATES = 2000
 """Most open Tasks one read considers; far above what a person reviews, it bounds the read."""
 
-_POSITION_KINDS = (int, UUID, UUID, datetime, UUID)
-_POSITION_NULLABLE = (False, True, True, True, False)
+PRIORITIES_READ = "priorities:read"
+
+_POSITION_KINDS = (int, int, UUID, UUID, datetime, UUID)
+_POSITION_NULLABLE = (False, False, True, True, True, False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +50,8 @@ class ReviewQueueItem:
     finding: ReviewFinding
     project_title: str | None
     domain_name: str | None
+    priority_tier: Tier | None = None
+    """The tier the board gives the Task; None when it has none or the caller may not read it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,17 +64,26 @@ class ReviewQueuePage:
     """How many of `remaining_total` are in each bucket; buckets with none are left out."""
 
 
-def _position(task: Task, finding: ReviewFinding) -> tuple[KeyValue, ...]:
-    return (finding.rank, task.derived_domain_id, task.project_id, task.due_at, task.id)
+def _position(task: Task, finding: ReviewFinding, tiers: dict[UUID, Tier]) -> tuple[KeyValue, ...]:
+    return (
+        finding.rank,
+        tier_sort_rank(tiers.get(task.id)),
+        task.derived_domain_id,
+        task.project_id,
+        task.due_at,
+        task.id,
+    )
 
 
 def _order(position: tuple[KeyValue, ...]) -> tuple[object, ...]:
-    """A sortable form of a position: within a bucket, grouped by Domain then Project (Tasks
-    without one last), then the earliest due date first (undated last), then the id."""
+    """A sortable form of a position: within a bucket, the priority tier first (top, important,
+    none, not now), then grouped by Domain then Project (Tasks without one last), then the
+    earliest due date first (undated last), then the id."""
 
-    rank, domain_id, project_id, due_at, task_id = position
+    rank, tier_rank, domain_id, project_id, due_at, task_id = position
     return (
         rank,
+        tier_rank,
         domain_id is None,
         str(domain_id or ""),
         project_id is None,
@@ -96,7 +112,7 @@ class TaskReviewService:
 
         actor.require("tasks:read")
         validate_limit(limit, maximum=MAX_REVIEW_PAGE)
-        query_key = f"review-queue:v1:scope={scope}"  # gitleaks:allow
+        query_key = f"review-queue:v2:scope={scope}"  # gitleaks:allow
         after = self.cursor_codec.decode_keyset(
             actor.user_id,
             cursor,
@@ -117,6 +133,11 @@ class TaskReviewService:
             tasks = self.tasks.with_derived_domains(
                 session, actor, [candidate.task for candidate in candidates]
             )
+            tiers = (
+                self.store.priority_tiers(session, actor.user_id, [task.id for task in tasks])
+                if PRIORITIES_READ in actor.scopes
+                else {}
+            )
             findings = [
                 review_finding(
                     task,
@@ -132,20 +153,22 @@ class TaskReviewService:
                     for task, finding in zip(tasks, findings, strict=True)
                     if scope == "all" or finding.bucket is not ReviewBucket.OTHER
                 ),
-                key=lambda pair: _order(_position(*pair)),
+                key=lambda pair: _order(_position(*pair, tiers)),
             )
             start = _order(after) if after is not None else None
-            rest = [pair for pair in queue if start is None or _order(_position(*pair)) > start]
+            rest = [
+                pair for pair in queue if start is None or _order(_position(*pair, tiers)) > start
+            ]
             page, next_cursor = paginate(
                 rest,
                 limit,
                 lambda last: self.cursor_codec.encode_keyset(
-                    actor.user_id, _position(*last), query_key
+                    actor.user_id, _position(*last, tiers), query_key
                 ),
             )
             counts = Counter(finding.bucket for _, finding in queue)
             return ReviewQueuePage(
-                items=tuple(self._named(session, actor, page)),
+                items=tuple(self._named(session, actor, page, tiers)),
                 next_cursor=next_cursor,
                 remaining_total=len(queue),
                 bucket_counts={bucket: counts[bucket] for bucket in BUCKET_ORDER if counts[bucket]},
@@ -154,7 +177,11 @@ class TaskReviewService:
         return self.store.transaction(read)
 
     def _named(
-        self, session: TxSession, actor: Actor, pairs: list[tuple[Task, ReviewFinding]]
+        self,
+        session: TxSession,
+        actor: Actor,
+        pairs: list[tuple[Task, ReviewFinding]],
+        tiers: dict[UUID, Tier],
     ) -> list[ReviewQueueItem]:
         """The pairs as queue items, with Project titles and Domain names for `projects:read`."""
 
@@ -173,6 +200,7 @@ class TaskReviewService:
                 finding=finding,
                 project_title=titles.get(task.project_id) if task.project_id else None,
                 domain_name=(names.get(task.derived_domain_id) if task.derived_domain_id else None),
+                priority_tier=tiers.get(task.id),
             )
             for task, finding in pairs
         ]

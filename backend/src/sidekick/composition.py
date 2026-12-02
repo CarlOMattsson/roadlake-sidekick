@@ -56,6 +56,8 @@ from sidekick.memory.application.store import MemoryStore
 from sidekick.memory.factory import build_provider as build_memory_provider
 from sidekick.memory.infrastructure.store import SqlAlchemyMemoryStore
 from sidekick.memory.ports import MemoryProvider
+from sidekick.priorities.application import PriorityService
+from sidekick.priorities.persistence import SqlPriorityStore
 from sidekick.projects.application import ProjectService
 from sidekick.references.persistence import ExternalReferenceStore
 from sidekick.references.service import ExternalReferenceService
@@ -161,6 +163,8 @@ class Container:
     communications: CommunicationService
     # The two counts the Start view shows about it (numbers only, never a title or a name).
     communication_start_counter: CommunicationStartCounter
+    # The owner's priority board: three tiers of three, with its history (phase 1 of issue #62).
+    priorities: PriorityService
     # The Android companion's services (ADR-005): pairing and device tokens, push endpoints, and
     # the reminders the phone fetches. The companion routes reach them only through here.
     companion_devices: CompanionDeviceService
@@ -381,6 +385,12 @@ def _create_communications(
     )
 
 
+def _create_priorities(factory: SessionFactory, telemetry: TelemetryPort) -> PriorityService:
+    """The owner's priority board: three tiers of three, with its history."""
+
+    return PriorityService(SqlPriorityStore(factory, telemetry), SystemClock(), telemetry)
+
+
 def _create_ready_service(
     factory: SessionFactory,
     settings: Settings,
@@ -590,6 +600,7 @@ def create_container(
         ),
         communications=_create_communications(factory, settings, resolved_telemetry, cursor_codec),
         communication_start_counter=CommunicationStartCounter(factory, resolved_telemetry),
+        priorities=_create_priorities(factory, resolved_telemetry),
         companion_devices=companion_devices,
         push_subscriptions=PushSubscriptionService.from_settings(
             SqlPushSubscriptionStore(factory), settings

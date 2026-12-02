@@ -47,6 +47,9 @@ from sidekick.shared.persistence.models import (
     JournalSourceRow,
     JournalSummaryProposalRow,
     MemorySettingsRow,
+    PriorityBoardRow,
+    PriorityLinkRow,
+    PriorityRow,
     ProcessRow,
     ProcessRunRow,
     ProcessRunTemplateRow,
@@ -69,7 +72,15 @@ from sidekick.shared.persistence.models import (
 from sidekick.shopping.persistence.rows import ShoppingItemRow, ShoppingListRow, ShoppingStatusRow
 
 EXPORT_FORMAT = "sidekick.owner-export"
-EXPORT_FORMAT_VERSION = 14
+EXPORT_FORMAT_VERSION = 15
+# Format 14 (written at migration 127) has no priority collections, which migration 128 added: the
+# board's version row, every priority the owner has had (the ones in force and the closed ones that
+# are the history) and the links of those priorities to records. Such an export is still read: the
+# collections are simply absent and restore as empty.
+FORMAT_WITHOUT_PRIORITIES = 14
+COLLECTIONS_ADDED_IN_FORMAT_15: frozenset[str] = frozenset(
+    {"priority_boards", "priorities", "priority_links"}
+)
 # Format 13 (written at migration 125) has none of what migration 127 added: a matter's six source
 # columns (where it lives, the pointer to it, when and in which review it was last checked, how it
 # ended) and the `communication_reviews` collection. Such an export is still read: its matters
@@ -209,6 +220,8 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     # Adds a matter's source columns and the review collection, which are exported (format 14). It
     # also adds the temporary source text, which is never exported.
     ("127_communications_sources", False),
+    # Adds the priority board and its rows (in force and history), which are exported (format 15).
+    ("128_priorities", False),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -246,10 +259,11 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # export at migration 124 (the build that first wrote photos), a format 11 export at migration
 # 121 or 124 (the repetition collections came with it), a format 12 export at migration 123 or 124
 # (the ready conversations came with it), a format 13 export at migration 125 (the communication
-# matters came with it) and a format 14 export at migration 127 (the heads from the last
-# format-changing migration on).
+# matters came with it), a format 14 export at migration 127 (the matters' sources came with it)
+# and a format 15 export at migration 128 (the heads from the last format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
+    FORMAT_WITHOUT_PRIORITIES: frozenset({"127_communications_sources"}),
     FORMAT_WITHOUT_COMMUNICATION_SOURCES: frozenset(
         {"125_communications", "126_external_reference_slack_microsoft"}
     ),
@@ -352,6 +366,13 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
     ExportSource("communication_reviews", CommunicationReviewRow),
     ExportSource("communication_items", CommunicationItemRow),
     ExportSource("communication_drafts", CommunicationDraftRow),
+    # The board's version row comes first: every priority names it. A priority links to an area, a
+    # project, a process or a contact through rows of `priority_links`, so a restore writes the
+    # links after both the priorities and those records. Closed priorities (the history) and their
+    # links are exported with the ones in force.
+    ExportSource("priority_boards", PriorityBoardRow),
+    ExportSource("priorities", PriorityRow),
+    ExportSource("priority_links", PriorityLinkRow),
     # The forgotten-statement salt is not exported yet, and neither are the statements it keys
     # (`memory_forgotten_facts`). An export written now therefore restores without them.
     ExportSource("memory_settings", MemorySettingsRow, redacted_fields=frozenset({"forget_salt"})),

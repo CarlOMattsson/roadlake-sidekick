@@ -1083,6 +1083,17 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
             },
         )
 
+        # Priorities: the board is read for its version, then one priority is added.
+        board = (await client.call_tool("get_priorities", {})).structured_content or {}
+        await call(
+            "set_priorities",
+            {
+                "idempotency_key": key + "prioset",
+                "expected_version": board["version"],
+                "changes": [{"op": "add", "tier": "top", "title": "Health first"}],
+            },
+        )
+
         # Licence and memory settings. The test instance has no licence public key, so the key is
         # refused and the refusal is audited (closed reason, no key text) under the request's id.
         await call("set_license_key", {"key": "not-a-real-licence-key"})

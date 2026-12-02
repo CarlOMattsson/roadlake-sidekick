@@ -43,6 +43,7 @@ export function StartHomeView({
   control,
   suggestions,
   automations,
+  priorities,
   aside,
 }: {
   api: HomeTransport;
@@ -57,6 +58,8 @@ export function StartHomeView({
   suggestions?: RoomTarget;
   /** Where the automations are, when the host can show them. */
   automations?: RoomTarget;
+  /** Where the priorities card is, when the host can show it. */
+  priorities?: RoomTarget;
   /** What stands beside the page in a wide frame: the suggestion inbox. */
   aside?: ReactNode;
 }) {
@@ -155,6 +158,7 @@ export function StartHomeView({
         onRetry={home.reload}
         suggestions={besideInbox ? undefined : suggestions}
         automations={automations}
+        priorities={priorities}
         stale={
           read.stale ? (
             <ErrorNotice

@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 from uuid import UUID, uuid5
 
+from sidekick.owner_export import restore_communications, restore_priorities
 from sidekick.owner_export.catalogue import (
     EXPORT_SOURCES,
     SOURCES_BY_NAME,
@@ -16,7 +17,6 @@ from sidekick.owner_export.catalogue import (
 )
 from sidekick.owner_export.persistence import coerce_restore_value, is_derived_column
 from sidekick.owner_export.restore_automations import apply_restore_rules as apply_automation_rules
-from sidekick.owner_export.restore_communications import is_clearable_link
 
 _RESTORE_NAMESPACE = UUID("8db7a0e3-4f84-5c6a-9f7d-3e40ab69d4b8")
 POLYMORPHIC_SOURCE_NAMES = {
@@ -43,6 +43,14 @@ POLYMORPHIC_SOURCE_NAMES = {
 # source id into the target owner. It must not block a restore, or a long-lived instance could
 # never be backed up.
 # Real foreign keys stay strict: they are resolved only through the catalogue.
+
+
+def is_clearable_reference(source_name: str, field: str) -> bool:
+    """True for a link that is set to NULL, not refused, when its record is not restored."""
+
+    return restore_communications.is_clearable_link(
+        source_name, field
+    ) or restore_priorities.is_clearable_link(source_name, field)
 
 
 def _referenced_tables(column: Any) -> set[str]:
@@ -223,7 +231,8 @@ def _remap_restore_value(
     if field in user_reference_fields(source):
         return remap_user_reference(source, field, old_value, source_owner_id, target_owner_id)
     targets = foreign_key_targets(source).get(field)
-    if field == "id":
+    if field == "id" or restore_priorities.is_successor_field(source.name, field):
+        # A priority's `succeeded_by` has no foreign key but names another priority of the owner.
         targets = frozenset({source.name})
     elif not targets:
         historical_source = historical_reference_source(row, field)
@@ -237,7 +246,7 @@ def _remap_restore_value(
         mapped = identity_map.get((target, old_value))
         if mapped is not None:
             return mapped
-    if is_clearable_link(source.name, field):
+    if is_clearable_reference(source.name, field):
         # The record is not in the export: the link is cleared, as the database does on erase.
         return None
     raise ExportRefused(f"unresolved restore reference {source.name}.{field}")
@@ -265,6 +274,10 @@ def _apply_restore_rules(remapped: dict[str, list[dict[str, Any]]], target_owner
         if run.get("state") in ACTIVE_AI_RUN_STATES:
             run["state"] = "cancelled"
             run["lease_until"] = None
+    # A priority link whose record was not restored has no record left: its row is not written.
+    remapped["priority_links"] = restore_priorities.without_cleared_links(
+        remapped["priority_links"]
+    )
     apply_automation_rules(remapped, lambda old_id, name: restore_id(old_id, target_owner_id, name))
 
 

@@ -99,6 +99,10 @@ def server_instructions(enabled: Collection[str]) -> str:
             "'Gå igenom/städa uppgifter': get_review_queue, follow its guide.",
             "Several tasks (whiteboard, list): one create_tasks call, max 20; over 10, "
             "preview, then ask.",
+            "Priorities (get_priorities): read before you set a task's priority or pick what to "
+            "raise or ask about. Top means high, not now means low, never urgent. Never raise "
+            "not-now items yourself; change the list only when asked. A task row's "
+            "priority_tier is the board's tier for it: raise top first.",
             "Destructive actions need explicit user confirmation.",
         )
     )

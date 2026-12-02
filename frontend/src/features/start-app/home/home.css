@@ -108,3 +108,44 @@
 .sidekick-start.start-home-aside {
   min-width: 0;
 }
+
+/* "Viktigast nu: A · B · C" under the insight: one 44 line cut with "…", the lead muted, › on the content edge; the
+   empty "Säg vad som är viktigast just nu" in the text colour as the way in. The whole line opens the card. */
+.sidekick-start .start-home-priorities {
+  display: flex;
+  align-items: center;
+  gap: var(--sk-s2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--sk-tap);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sk-radius);
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sidekick-start .start-home-priorities__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sidekick-start .start-home-priorities__lead {
+  color: var(--sk-muted);
+}
+.sidekick-start .start-home-priorities__empty {
+  font-weight: var(--sk-weight-medium);
+}
+/* The › in a row's size, on the same edge as the rows' own. */
+.sidekick-start .start-home-priorities > svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--sk-muted);
+}

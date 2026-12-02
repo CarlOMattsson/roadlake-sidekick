@@ -51,11 +51,14 @@ def _tools(scopes: ToolScopes, *names: str) -> dict[str, ToolScopes]:
 
 _JOURNAL_RELATED_READS: Final = ("contacts:read", "projects:read", "tasks:read")
 _COMMUNICATION_LINK_READS: Final = _JOURNAL_RELATED_READS
+_PRIORITY_LINK_READS: Final = ("contacts:read", "projects:read", "tasks:read")
 
 # What each tool needs for itself. A write tool's reply scope is added by `_with_reply_scope`.
 _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     # Work: Tasks. Their reply and listing name the Project, so `projects:read` comes with them.
-    **_tools(ToolScopes(("projects:read", "tasks:read")), "list_tasks", "get_task"),
+    "get_task": ToolScopes(("projects:read", "tasks:read")),
+    # The Task rows carry the board's tier for a session that may read the board.
+    "list_tasks": ToolScopes(("projects:read", "tasks:read"), optional=("priorities:read",)),
     "create_task": ToolScopes(("projects:read", "tasks:write"), optional=("contacts:write",)),
     **_tools(
         ToolScopes(("projects:read", "tasks:write")), "create_tasks", "update_task", "complete_task"
@@ -68,11 +71,11 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         "reorder_work_board_column",
     ),
     # The queue names each Task's Project and Domain only for a session that may read them.
-    "get_review_queue": ToolScopes(("tasks:read",), optional=("projects:read",)),
+    "get_review_queue": ToolScopes(("tasks:read",), optional=("priorities:read", "projects:read")),
+    "get_work_agenda": ToolScopes(("tasks:read",), optional=("priorities:read",)),
     **_tools(
         ToolScopes(("tasks:read",)),
         "get_work_board",
-        "get_work_agenda",
         "list_task_steps",
         "list_step_actions",
         "list_task_external_references",
@@ -249,6 +252,7 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
             "automation:read",
             "communications:read",
             "contacts:read",
+            "priorities:read",
             "projects:read",
             "start:read",
             "tasks:read",
@@ -280,6 +284,10 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         "set_communication_context",
         "record_communication_review",
     ),
+    # Priorities: the owner's board. The reads and the write also name the linked area, project,
+    # process, contact or task, each only with the read scope of its room.
+    "get_priorities": ToolScopes(("priorities:read",), optional=_PRIORITY_LINK_READS),
+    "set_priorities": ToolScopes(("priorities:write",), optional=_PRIORITY_LINK_READS),
     "list_recent_changes": ToolScopes(optional=_sorted(CHANGE_SCOPES)),
     "search": ToolScopes(any_of=_sorted(SEARCH_SCOPE.values())),
     "recall_memory": ToolScopes(any_of=_sorted(MEMORY_READ_SCOPE.values())),

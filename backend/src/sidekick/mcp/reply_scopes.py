@@ -99,6 +99,8 @@ WRITE_REPLY_READ_SCOPES: Final[Mapping[str, str]] = {
     **dict.fromkeys(
         ("save_communication_items", "save_communication_draft"), "communications:read"
     ),
+    # Priorities: the reply carries the board, so the write tool needs the read scope.
+    "set_priorities": "priorities:read",
     **dict.fromkeys(
         (
             "create_contact",

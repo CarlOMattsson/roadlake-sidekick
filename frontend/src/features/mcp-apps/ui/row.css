@@ -180,7 +180,8 @@ button.sk-row-open {
     .sidekick-journal,
     .sidekick-shopping,
     .sidekick-communications,
-    .sidekick-control
+    .sidekick-control,
+    .sidekick-start
   )
   .sk-fold {
   display: flex;
@@ -241,7 +242,8 @@ h3 > .sk-fold:has(.sk-fold-meta) {
     .sidekick-journal,
     .sidekick-shopping,
     .sidekick-communications,
-    .sidekick-control
+    .sidekick-control,
+    .sidekick-start
   )
   .sk-action-row {
   display: flex;
@@ -272,7 +274,8 @@ h3 > .sk-fold:has(.sk-fold-meta) {
     .sidekick-journal,
     .sidekick-shopping,
     .sidekick-communications,
-    .sidekick-control
+    .sidekick-control,
+    .sidekick-start
   )
   .sk-action-row:active:not(:disabled) {
   background: var(--sk-surface);

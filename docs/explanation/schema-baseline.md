@@ -211,6 +211,33 @@ beside the Google ones and `other`. No table, column, row or grant changes; the 
 fit each provider stay in the application. Rolling it back restores the narrower constraint, and it fails while a
 reference with one of the new providers exists, so those are removed or changed first.
 
+## Migration 128: priorities
+
+`128_priorities.py` is an additive (expand) migration. It adds three tables. `priority_boards` has one row per owner: the
+version of the whole board, so every write names the version it read, and when the owner last changed or confirmed it.
+`priorities` has one row per period a priority was in force: a short title, an optional note and an optional one-line
+interpretation (what the assistant reads the entry as), in the owner's or Claude's own words, a tier of top, important
+or not now, and a position of 1 to 3 in the tier. `priority_links` holds the links of a priority to an area, project,
+process or contact: none, or up to three. A row is in force while `active_until` is empty; ending a priority (removing
+it, moving it to another tier, relinking it) closes the row with a reason (a closed row must have one) and opens a new
+one, so the table is also the history.
+
+Two limits are database rules. The limit of three per tier: a CHECK holds the position to 1 to 3 and an exclusion
+constraint, `uq_priorities_active_slot`, allows one in-force row per owner, tier and position. It is deferrable
+(initially immediate) and is checked at the end of each statement, so one statement may swap two positions; a reorder in
+several statements defers it first with `SET CONSTRAINTS`. The limit of three links per priority: `priority_links` has
+the primary key `(priority_id, position)` with `position` 1 to 3, so a fourth link has no free position. Each link row
+names exactly one record (a CHECK on the four columns `domain_id`, `project_id`, `process_id` and `contact_id`) and has a
+`status` of `unverified` (proposed by the assistant, an assumption) or `verified` (confirmed by the owner); only the
+status changes after the row is written.
+
+Every link is a composite foreign key with the owner, to the priority and to the record, so a priority cannot point at
+another owner's record. The foreign keys cascade: when a linked record is erased, only that link row goes and the
+priority stays as free text; the priorities and their links leave with the owner's account. The application role may
+read, insert and update all three tables and may not delete: a priority is ended, never erased. Rolling the migration
+back drops the three tables, which loses only the priorities written after it. The text of a priority is the owner's
+own and is never logged, audited or read into memory.
+
 ## Changing the schema: the checked-in fingerprint
 
 `backend/tests/fixtures/baseline-catalogue.json` is the schema fingerprint: after `yoyo apply` on an empty database,

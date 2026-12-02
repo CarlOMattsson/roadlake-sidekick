@@ -1,4 +1,4 @@
-"""An owner export as an earlier format (4 to 13) wrote it, built from a current one."""
+"""An owner export as an earlier format (4 to 14) wrote it, built from a current one."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_12,
     COLLECTIONS_ADDED_IN_FORMAT_13,
     COLLECTIONS_ADDED_IN_FORMAT_14,
+    COLLECTIONS_ADDED_IN_FORMAT_15,
     COLUMNS_ADDED_IN_FORMAT_7,
     COLUMNS_ADDED_IN_FORMAT_8,
     COLUMNS_ADDED_IN_FORMAT_14,
@@ -23,6 +24,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
     FORMAT_WITHOUT_PHOTOS,
+    FORMAT_WITHOUT_PRIORITIES,
     FORMAT_WITHOUT_READY_CONVERSATIONS,
     FORMAT_WITHOUT_REVIEW,
     FORMAT_WITHOUT_TAG_LINKS,
@@ -76,13 +78,23 @@ def _without_columns(
     }
 
 
+def _format_14_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what format 15 added: the priority board and the priorities."""
+
+    return {
+        name: rows
+        for name, rows in document["collections"].items()
+        if name not in COLLECTIONS_ADDED_IN_FORMAT_15
+    }
+
+
 def _format_13_collections(document: Mapping[str, Any]) -> dict[str, Any]:
     """The collections without what format 14 added: the matters' source columns and the reviews."""
 
     return _without_columns(
         {
             name: rows
-            for name, rows in document["collections"].items()
+            for name, rows in _format_14_collections(document).items()
             if name not in COLLECTIONS_ADDED_IN_FORMAT_14
         },
         COLUMNS_ADDED_IN_FORMAT_14,
@@ -164,6 +176,15 @@ def _without_tag_links(document: Mapping[str, Any]) -> dict[str, Any]:
         for name, rows in _format_6_collections(document).items()
         if name not in COLLECTIONS_ADDED_IN_FORMAT_6
     }
+
+
+def as_format_14(
+    document: Mapping[str, Any], head: str = "127_communications_sources"
+) -> dict[str, Any]:
+    """The document without the priority collections of format 15, stamped with `head` and sealed
+    again."""
+
+    return _resealed(document, FORMAT_WITHOUT_PRIORITIES, head, _format_14_collections(document))
 
 
 def as_format_13(document: Mapping[str, Any], head: str = "125_communications") -> dict[str, Any]:

@@ -104,6 +104,8 @@ class WorkListService:
             # Own cursor prefix: the agenda's offsets count its filtered list, not the Work list's.
             key_prefix="agenda:v1:",
             agenda=self._agenda_spec(query, now),
+            # The board breaks ties between equal due dates, for the caller who may read it.
+            priority_tiers="priorities:read" in actor.scopes and query.sort == "due_asc",
         )
 
     def work_today_page(self, actor: Actor, *, limit: int, cursor: str | None = None) -> WorkToday:
@@ -182,6 +184,7 @@ class WorkListService:
         agenda: AgendaSpec | None,
         *,
         board_order: bool = False,
+        priority_tiers: bool = False,
     ) -> WorkListSpec:
         tags, _ = query.normalized_tags()
         return WorkListSpec(
@@ -206,6 +209,7 @@ class WorkListService:
             agenda=agenda,
             owner_zone=getattr(self.owner_timezone, "key", "UTC"),
             board_order=board_order,
+            priority_tiers=priority_tiers,
         )
 
     def work_list_page(self, actor: Actor, query: WorkQuery) -> Page[WorkRow]:
@@ -222,6 +226,7 @@ class WorkListService:
         key_prefix: str,
         agenda: AgendaSpec | None,
         board_order: bool = False,
+        priority_tiers: bool = False,
     ) -> Page[WorkRow]:
         """Filter and sort the owner's whole list in the database, then read one page of it.
 
@@ -232,7 +237,9 @@ class WorkListService:
 
         query.validate()
         actor.require("tasks:read")
-        spec = self._work_spec(query, now, agenda, board_order=board_order)
+        spec = self._work_spec(
+            query, now, agenda, board_order=board_order, priority_tiers=priority_tiers
+        )
         after = self._page_position(actor, query, spec, key_prefix=key_prefix)
 
         def read(

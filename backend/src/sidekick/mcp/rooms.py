@@ -124,6 +124,8 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
         "save_ready_conversation",
         "start_ready_conversation",
         "skip_ready_conversation",
+        "get_priorities",
+        "set_priorities",
     ),
     "journal": (
         "list_journal_entries",
