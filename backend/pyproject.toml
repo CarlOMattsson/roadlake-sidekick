@@ -6,7 +6,7 @@ license = { text = "Roadlake Sidekick Source Available License" }
 requires-python = ">=3.13,<3.14"
 dependencies = [
   # The AI Step server runner's model adapter (work/infrastructure/anthropic_model.py) is the only importer.
-  "anthropic==2.10.0",
+  "anthropic==2.14.0",
   "anyio==4.16.0",
   "fastapi==0.165.0",
   # Pinned exactly and kept out of Dependabot (.github/dependabot.yml): fastmcp carries
@@ -15,13 +15,13 @@ dependencies = [
   # Two HTTP clients on purpose: fastmcp-slim 4.1.6 builds its OAuth token verifier on httpx2
   # (mcp/auth.py and mcp/oauth.py hand it an httpx2.AsyncClient), so that import cannot move to
   # httpx; the push sender and the Hindsight adapter use httpx.
-  "httpx==0.28.1",
+  "httpx==0.29.0",
   "httpx2==2.16.2",
   "jsonschema==4.26.0",
   "mcp==2.3.0",
   "cryptography==50.0.2",
   # The review scheduler (review/domain/scheduling.py) is the only importer; never install the optimizer extra.
-  "fsrs==6.3.3",
+  "fsrs==6.3.4",
   "opentelemetry-api==1.45.2",
   "opentelemetry-sdk==1.45.2",
   "psycopg[binary]==3.3.9",
@@ -31,7 +31,7 @@ dependencies = [
   "python-json-logger==4.2.0",
   "sqlalchemy==2.1.9",
   "starlette==1.10.0",
-  "uvicorn==0.54.0",
+  "uvicorn==0.55.0",
   "yoyo-migrations==9.0.0",
 ]
 
@@ -42,15 +42,15 @@ Issues = "https://github.com/CarlOMattsson/roadlake-sidekick/issues"
 
 [dependency-groups]
 dev = [
-  "hypothesis==6.170.15",
+  "hypothesis==6.170.26",
   "pre-commit==4.7.0",
   "pyright==1.1.414",
   "pytest==9.2.0",
   "pytest-asyncio==1.5.0",
   "pytest-cov==7.1.0",
   "pytest-xdist==3.8.0",
-  "pyyaml==6.0.3",
-  "ruff==0.17.5",
+  "pyyaml==6.0.4",
+  "ruff==0.17.6",
 ]
 
 [project.scripts]
