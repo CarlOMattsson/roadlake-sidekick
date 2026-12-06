@@ -22,6 +22,7 @@ Sidekick 0.1.0 är den första versionen och körs dagligen på Linux. macOS är
 
 - [Uppdatera](update.sv.md): hämta ny kod och kör migreringarna, från källkod eller till en signerad avbild.
 - [Backup och återställning](backup-and-restore.sv.md): ta krypterade backuper, förvara nyckeln på annat håll och läs tillbaka.
+- [Ha en kopia av backuperna utanför servern](offsite-backup.sv.md): skicka de krypterade backuperna till Google Drive, S3, Backblaze B2 eller en NAS, kontrollera att de är färska och återställ från dem.
 - [Resursgränser och hemligheter per container](limits-and-secrets.sv.md): ändra minnes- och processgränserna och se vilka inställningar varje container får.
 - [Töm papperskorgen](empty-trash.sv.md): radera för gott det som ligger i papperskorgen, med ett kommando.
 - [Flytta data mellan installationer](move-data.sv.md): ta med dina poster till en ny server eller en tom databas.

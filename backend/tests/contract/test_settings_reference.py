@@ -19,6 +19,7 @@ REFERENCE_FILE = ROOT / "docs" / "reference" / "configuration.md"
 
 # `SIDEKICK_*` keys that appear in the example env files but are deliberately not `Settings`
 # fields. Each is read by something other than the backend settings class.
+_OFFSITE = "deploy/selfhost/offsite.py, from offsite.env (not selfhost.env)"
 NOT_SETTINGS_SIDEKICK_KEYS = {
     "SIDEKICK_SEED_LOGIN": "read by `python -m tools.seed` from its own file (.env.seed)",
     "SIDEKICK_SEED_DISPLAY_NAME": "read by `python -m tools.seed` from its own file (.env.seed)",
@@ -34,6 +35,12 @@ NOT_SETTINGS_SIDEKICK_KEYS = {
     "SIDEKICK_WORK_INSTANCE_LABEL": "tools/work.sh and deploy/work/compose.yaml",
     "SIDEKICK_WORK_LOCALE": "tools/work.sh and deploy/work/compose.yaml",
     "SIDEKICK_WORK_MEMORY": "tools/work.sh",
+    "SIDEKICK_OFFSITE_TARGET": _OFFSITE,
+    "SIDEKICK_OFFSITE_KEEP_DAILY": _OFFSITE,
+    "SIDEKICK_OFFSITE_KEEP_WEEKLY": _OFFSITE,
+    "SIDEKICK_OFFSITE_KEEP_MONTHLY": _OFFSITE,
+    "SIDEKICK_OFFSITE_MAX_AGE_HOURS": _OFFSITE,
+    "SIDEKICK_OFFSITE_RCLONE": _OFFSITE,
     "SIDEKICK_WORK_TIMEZONE": "tools/work.sh and deploy/work/compose.yaml",
     "SIDEKICK_WORK_PORT": "tools/work.sh and deploy/work/compose.yaml",
     "SIDEKICK_WORK_CA_BUNDLE": "tools/work.sh and deploy/work/compose.yaml",

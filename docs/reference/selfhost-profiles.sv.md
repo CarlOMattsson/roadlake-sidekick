@@ -37,6 +37,7 @@ Bastacken behöver ingen profil. Lägg profilerna på samma kommandorad som `doc
 | `postgres-init.sh` | Skapar databasrollerna vid första starten av en tom volym. |
 | `update.sh` | Uppdaterar till en signerad, digest-låst image, med en krypterad ögonblicksbild först. Se [Uppdatera](../operate/update.sv.md). Kontrollen av ledigt utrymme och rensningen av ögonblicksbilder körs från `tools/workctl` i samma utcheckning (`python3`). |
 | `restore.sh` | Återställer en ägare, med fotofilerna, från en krypterad backup eller en vanlig export. Se [Backup och återställning](../operate/backup-and-restore.sv.md). |
+| `offsite.sh`, `offsite.py`, `offsite.env.example` | Den valfria kopian utanför servern av de krypterade backuperna, till rclone eller en mapp, med gallring, en färskhetskontroll och `restore.sh --from-offsite`. Kräver värdens `python3` (3.9 eller nyare, bara standardbiblioteket). Se [Ha en kopia av backuperna utanför servern](../operate/offsite-backup.sv.md). |
 | `restore-ownership.sql` | Ger varje objekt tillbaka sin ägare efter att en vanlig SQL-dump har återställts. |
 | `snapshot_crypto.py` | Krypterar och dekrypterar de databasögonblicksbilder som `update.sh` tar. |
 | `update_policy.py` | Besluten i `update.sh` (versioner, migreringsklass, återställning, återupptagning). Kräver värdens `python3` (3.9 eller nyare, bara standardbiblioteket). |

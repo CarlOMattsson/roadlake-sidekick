@@ -39,6 +39,7 @@ from sidekick.automations.domain.grouping import AutoApplyRefusal
 from sidekick.automations.domain.runs import (
     DEFAULT_CHECK_LEASE,
     DEFAULT_CHECK_RELEASE_AFTER,
+    SUGGESTION_LIFETIME,
     AutomationRun,
     CredentialKind,
     RunOutcome,
@@ -79,7 +80,9 @@ from tests.support.ai_steps import admin_rows
 from tests.support.automations import parsed_task, suggestion
 from tests.support.settings import make_settings
 
-NOW = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
+# Not a fixed date: the auto-apply service the worker builds reads the real clock, so a fixed
+# NOW would age past the suggestion lifetime and the cards would expire unapplied.
+NOW = datetime.now(UTC).replace(second=0, microsecond=0)
 CANARY = "CANARY-31d8e2"
 WORKER = "host:1:test"
 OWNER_TEXT = (CANARY, f"title {CANARY}", f"purpose {CANARY}", f"label {CANARY}")
@@ -222,6 +225,7 @@ class World:
                 owner_id=owner_id,
                 automation_id=automation.id,
                 run_id=run.id,
+                expires_at=NOW + SUGGESTION_LIFETIME,
                 dedupe_fingerprint=uuid4().hex + uuid4().hex,
                 datapoint_ids=(point.id,),
                 state=SuggestionState.CHECKING,
@@ -302,7 +306,7 @@ def _checking_run(automation: Automation, **changes: Any) -> AutomationRun:
         run_id=new_uuid7(),
         owner_id=automation.owner_id,
         automation_id=automation.id,
-        occurrence_key="d:2026-11-22",
+        occurrence_key=f"d:{NOW:%Y-%m-%d}",
         attempt=1,
         runner=RunRunner.CLAUDE,
         spec_digest=automation.spec_digest,

@@ -42,15 +42,28 @@ die() {
   exit 1
 }
 
+media_stage=""
+rewritten="" # the temporary copy of selfhost.env that mark_neutral_copy writes, next to it
+offsite_stage="" # the folder --from-offsite fetched the backup (and its photo files) into
+# Runs on every exit, normal or not (a failed step, die, a signal), so no temporary file is left behind.
+cleanup() {
+  [ -z "$media_stage" ] || rm -rf -- "$media_stage"
+  [ -z "$rewritten" ] || rm -f -- "$rewritten"
+  [ -z "$offsite_stage" ] || rm -rf -- "$offsite_stage"
+}
+trap cleanup EXIT
+
 usage() {
   cat >&2 <<'EOF'
-usage: restore.sh [-p NAME] [-f FILE]... --backup FILE --target-owner UUID [--source-owner UUID] [--media-dir DIR] [--neutral] [--apply]
+usage: restore.sh [-p NAME] [-f FILE]... (--backup FILE | --from-offsite NAME) --target-owner UUID [--source-owner UUID] [--media-dir DIR] [--neutral] [--apply]
 
   -p, --project-name NAME  compose project name (default: compose's own, or COMPOSE_PROJECT_NAME)
   -f, --compose-file FILE  compose file, repeatable, used instead of the default compose.yaml
                          (give compose.yaml first when adding an override file)
   --backup FILE          an encrypted .skbackup file (for example copied from the backups directory),
                          a plain owner export .json, or an export folder (export.json and media/)
+  --from-offsite NAME    instead of --backup: fetch this backup file (and the photo files) from the off-site target
+                         first (SIDEKICK_OFFSITE_TARGET in offsite.env; list the names with ./offsite.sh list)
   --media-dir DIR        the photo files: the media/ folder of the backups directory, or of an export
                          (default: media/ next to the backup file or inside the export folder, if it exists)
   --target-owner UUID    existing, empty owner (create it first with sidekick-admin create-user)
@@ -63,6 +76,7 @@ EOF
 }
 
 backup=""
+from_offsite=""
 target_owner=""
 source_owner=""
 media_dir=""
@@ -83,6 +97,11 @@ while [ $# -gt 0 ]; do
     --backup)
       [ $# -ge 2 ] || usage
       backup="$2"
+      shift 2
+      ;;
+    --from-offsite)
+      [ $# -ge 2 ] || usage
+      from_offsite="$2"
       shift 2
       ;;
     --target-owner)
@@ -118,8 +137,17 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-[ -n "$backup" ] || usage
+[ -n "$backup" ] || [ -n "$from_offsite" ] || usage
+[ -z "$backup" ] || [ -z "$from_offsite" ] || die "use either --backup or --from-offsite, not both"
 [ -n "$target_owner" ] || usage
+if [ -n "$from_offsite" ]; then
+  # Only the encrypted backup and its encrypted photo files come back; offsite.py refuses any other name.
+  offsite_stage="$(mktemp -d)"
+  echo "restore.sh: fetching the backup from the off-site target" >&2
+  python3 -I "$SCRIPT_DIR/offsite.py" --env-file "$SCRIPT_DIR/offsite.env" fetch "$from_offsite" --dest "$offsite_stage" --media >&2 ||
+    die "could not fetch the backup from the off-site target (is it set? see offsite.env.example)"
+  backup="$offsite_stage/$from_offsite"
+fi
 input_file="$backup"
 if [ -d "$backup" ]; then
   input_file="$backup/export.json"
@@ -146,14 +174,6 @@ backup_abs="$(cd -- "$(dirname -- "$input_file")" && pwd)/$(basename -- "$input_
 
 # The photo files are staged in a private temporary folder, readable by the container user, and mounted read-only.
 media_args=()
-media_stage=""
-rewritten="" # the temporary copy of selfhost.env that mark_neutral_copy writes, next to it
-# Runs on every exit, normal or not (a failed step, die, a signal), so no temporary file is left behind.
-cleanup() {
-  [ -z "$media_stage" ] || rm -rf -- "$media_stage"
-  [ -z "$rewritten" ] || rm -f -- "$rewritten"
-}
-trap cleanup EXIT
 if [ -n "$media_dir" ]; then
   media_stage="$(mktemp -d)"
   cp -R -- "$media_dir" "$media_stage/media"

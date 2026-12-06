@@ -31,6 +31,8 @@ Kopiera dem från maskinen:
 mkdir -p backups && docker compose --env-file selfhost.env --profile backup cp backup:/var/lib/sidekick/backups/. ./backups/
 ```
 
+Vill du skicka kopian från maskinen automatiskt, till Google Drive, S3, Backblaze B2 eller en NAS, med gallring och en färskhetskontroll, se [Ha en kopia av backuperna utanför servern](offsite-backup.sv.md).
+
 **Dagbokens foton.** Filen `.skbackup` innehåller fotona som rader (plats, kamera, text), inte själva filerna. Filerna
 ligger i volymen `media`, som `api` och arbetarna monterar och som backuptjänsten monterar skrivskyddad. Varje backup
 kopierar dem, en krypterad fil per foto, till `media/` bredvid backupfilerna (`/var/lib/sidekick/backups/media`). Bara

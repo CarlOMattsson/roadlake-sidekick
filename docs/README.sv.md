@@ -44,6 +44,7 @@ Ny här? Börja med en av de här:
 | [Bygg, installera och para ihop Android](operate/pair-android.sv.md) | Installera den signerade APK:n från en release eller bygg appen ur källkoden, och koppla telefonen med en engångskod. |
 | [Uppdatera](operate/update.sv.md) | Uppdatera från källkoden eller till en signerad image. |
 | [Backup och återställning](operate/backup-and-restore.sv.md) | Krypterade backuper och att läsa tillbaka dem. |
+| [Backuper utanför servern](operate/offsite-backup.sv.md) | Skicka de krypterade backuperna till Google Drive, S3, B2 eller en NAS och återställ därifrån. |
 | [Slå på minnet](operate/memory.sv.md) | Profilen `memory`: ingenting härleds eller skickas förrän du slår på den. |
 | [Kör AI-steg](operate/ai-steps.sv.md) | Låt din egen Claude Code, eller din server med din egen Anthropic-nyckel, köra AI-stegen i en godkänd uppgift. |
 | [Påminnelser via ntfy](operate/push-reminders.sv.md) | Väckningar utan innehåll till telefonen, som själv hämtar det som ska visas. |

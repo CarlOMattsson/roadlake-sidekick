@@ -44,6 +44,7 @@ New here? Start with one of these:
 | [Build, install and pair Android](operate/pair-android.md) | Install the signed APK from a release or build the app from source, and connect the phone with a one-time code. |
 | [Update](operate/update.md) | Update from source or to a signed image. |
 | [Backup and restore](operate/backup-and-restore.md) | Encrypted backups and reading them back. |
+| [Off-site copy of backups](operate/offsite-backup.md) | Send the encrypted backups to Google Drive, S3, B2 or a NAS, and restore from there. |
 | [Turn on memory](operate/memory.md) | The `memory` profile: nothing is derived or sent until you turn it on. |
 | [Run AI steps](operate/ai-steps.md) | Let your own Claude Code, or your server with your own Anthropic key, run the AI steps of an approved task. |
 | [Push reminders through ntfy](operate/push-reminders.md) | Wake-ups with no content to the phone, which fetches what to show by itself. |

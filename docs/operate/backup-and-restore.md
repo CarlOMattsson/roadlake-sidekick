@@ -31,6 +31,8 @@ them off the machine:
 mkdir -p backups && docker compose --env-file selfhost.env --profile backup cp backup:/var/lib/sidekick/backups/. ./backups/
 ```
 
+To send the copy off the machine automatically, to Google Drive, S3, Backblaze B2 or a NAS, with retention and a freshness check, see [Keep an off-site copy of your backups](offsite-backup.md).
+
 **Journal photos.** The `.skbackup` file holds the rows of the photos (place, camera, text), not their files. The files
 are in the `media` volume, which the `api` and the workers mount and the backup service mounts read-only. Each backup
 copies them, one encrypted file each, into `media/` beside the backup files (`/var/lib/sidekick/backups/media`). Only the

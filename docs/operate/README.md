@@ -22,6 +22,7 @@ Sidekick 0.1.0 is the first version and runs on Linux in daily use. macOS has no
 
 - [Update](update.md): fetch new code and run the migrations, from source or to a signed image.
 - [Backup and restore](backup-and-restore.md): take encrypted backups, keep the key somewhere else and read them back.
+- [Keep an off-site copy of your backups](offsite-backup.md): send the encrypted backups to Google Drive, S3, Backblaze B2 or a NAS, check they are fresh and restore from them.
 - [Resource limits and secrets per container](limits-and-secrets.md): change the memory and process limits and see which settings each container receives.
 - [Empty the trash](empty-trash.md): delete what is in the trash for good, with one command.
 - [Move data between installations](move-data.md): bring your records to a new server or an empty database.
