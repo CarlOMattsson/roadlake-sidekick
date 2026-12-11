@@ -25,6 +25,9 @@ MAX_VALUE_CHARS = 4_000
 Value = str | bool | Sequence[str]
 
 _KEY_LINE = re.compile(r"([A-Za-z_][A-Za-z0-9_-]{0,63}):(?:[ \t]+(.*))?")
+_PROPERTY_SHAPE = re.compile(r"[^\s#:-][^:]{0,100}:(?:\s.*)?|\s.*|-(?:\s.*)?|#.*", re.DOTALL)
+"""What a line between the fences may look like: `key: value`, a list entry or continuation, a
+comment, or nothing. A line of prose is not front matter."""
 _SHA_LINE = re.compile(rb'(?m)^sidekick_sha: "([0-9a-f]{64})"\n')
 _DOUBLE_QUOTED = re.compile(r'("(?:[^"\\]|\\.)*")(?:[ \t]+#.*)?')
 _SINGLE_QUOTED = re.compile(r"'((?:[^']|'')*)'(?:[ \t]+#.*)?")
@@ -84,7 +87,11 @@ def intact_sha(content: bytes) -> str | None:
 
 
 def split(text: str) -> tuple[list[str], str]:
-    """The front matter lines and the text below. Without a closed block, no lines and all text."""
+    """The front matter lines and the text below.
+
+    Without a closed block, no lines and all text: a file whose block is not closed, or has a line
+    of prose in it before the next `---`, is not read for properties, and none of it is lost.
+    """
 
     lines = text.split("\n")
     if lines[0].rstrip() != FENCE:
@@ -92,6 +99,8 @@ def split(text: str) -> tuple[list[str], str]:
     for index in range(1, min(len(lines), MAX_FRONT_MATTER_LINES + 2)):
         if lines[index].rstrip() in (FENCE, "..."):
             return lines[1:index], "\n".join(lines[index + 1 :])
+        if lines[index].strip() and _PROPERTY_SHAPE.fullmatch(lines[index].rstrip()) is None:
+            break
     return [], text
 
 

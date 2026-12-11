@@ -1,6 +1,6 @@
 """Domains, saved views, Processes, Process runs and the run outbox."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime, timedelta
 from typing import cast
 from uuid import UUID
@@ -242,8 +242,14 @@ class WorkStructureStore:
             )
 
     @staticmethod
-    def claim_due_process(session: Session, now: datetime) -> Process | None:
-        """Claim one due active Process while keeping the owner transaction locked."""
+    def claim_due_process(
+        session: Session, now: datetime, exclude: Collection[UUID] = ()
+    ) -> Process | None:
+        """Claim one due active Process while keeping the owner transaction locked.
+
+        `exclude` holds Processes this pass already gave up on, so one that keeps failing cannot
+        be claimed again before the others.
+        """
 
         row = session.scalar(
             select(ProcessRow)
@@ -253,6 +259,7 @@ class WorkStructureStore:
                 ProcessRow.next_expected_run_at.is_not(None),
                 ProcessRow.next_expected_run_at <= now,
                 ProcessRow.trashed_at.is_(None),
+                ProcessRow.id.not_in(exclude),
             )
             .order_by(ProcessRow.next_expected_run_at.asc(), ProcessRow.id.asc())
             .with_for_update(skip_locked=True)
@@ -334,6 +341,37 @@ class WorkStructureStore:
             row.worker_id = None
             row.claimed_at = None
             row.last_error = "stalled_recovered"
+        return len(rows)
+
+    @staticmethod
+    def skip_stale_process_run_outbox(
+        session: Session,
+        *,
+        owner_id: UUID,
+        process_id: UUID,
+        before: datetime,
+    ) -> int:
+        """Retire undelivered intents for periods the worker passed over; keep them as history.
+
+        Only rows still queued or processing move, to `failed` with the reason
+        `skipped_overdue`, so a later reader sees a skipped period rather than a pending one.
+        """
+
+        rows = session.scalars(
+            select(ProcessRunOutboxRow)
+            .where(
+                ProcessRunOutboxRow.owner_id == owner_id,
+                ProcessRunOutboxRow.process_id == process_id,
+                ProcessRunOutboxRow.scheduled_for < before,
+                ProcessRunOutboxRow.status.in_(("queued", "processing")),
+            )
+            .with_for_update()
+        ).all()
+        for row in rows:
+            row.status = "failed"
+            row.worker_id = None
+            row.claimed_at = None
+            row.last_error = "skipped_overdue"
         return len(rows)
 
     @staticmethod

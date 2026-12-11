@@ -1,7 +1,7 @@
 """Pure Process-run entities and the bounded Task template."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
@@ -194,6 +194,40 @@ def reconcile_process_schedule(
         missed_run_count=min(missed_count, MAX_PROCESS_RUNS),
         missed_run_count_is_bounded=bounded,
         latest_scheduled_for=latest_scheduled_for,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class DueRunPlan:
+    """What the worker does with a due Process: one run, and the periods it passes over."""
+
+    scheduled_for: datetime
+    skipped_count: int
+    first_skipped: datetime | None
+    last_skipped: datetime | None
+
+    @property
+    def skipped(self) -> bool:
+        return self.skipped_count > 0
+
+
+def plan_due_run(marker: datetime, interval: timedelta, *, now: datetime) -> DueRunPlan:
+    """One run for the latest due period; earlier missed periods are counted, not created.
+
+    The marker is a due period (`marker <= now`). A Process that was only one period late runs
+    that period, as always. A longer outage must not become a burst of Tasks the day the worker
+    starts, so the worker runs the most recent due period and reports the rest as skipped. The
+    interval is a fixed `timedelta`, so the arithmetic is exact across daylight saving changes.
+    """
+
+    if marker > now:
+        raise ValidationError("a Process run is planned only for a due period")
+    elapsed = (now - marker) // interval
+    return DueRunPlan(
+        scheduled_for=marker + elapsed * interval,
+        skipped_count=elapsed,
+        first_skipped=marker if elapsed else None,
+        last_skipped=marker + (elapsed - 1) * interval if elapsed else None,
     )
 
 

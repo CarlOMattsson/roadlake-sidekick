@@ -20,6 +20,13 @@ All notable changes to Roadlake Sidekick are listed here. The format follows
   it with `sidekick-companion approve`. The new `watch` preset reads today's tasks and the shopping list, ticks them off and
   moves a task to another day, and does nothing else. The watch app itself is not released yet.
 
+### Changed
+
+- The automation worker no longer catches up one task per missed period. A scheduled process that missed several
+  periods (the worker was down, or this is its first start on a server that has run for weeks) gets one task, for the
+  latest due period, and its schedule moves to the next future period. The skipped periods are listed in the activity
+  history with their number. A single missed period still creates its task as before.
+
 ### Fixed
 
 - The example Caddyfile now forwards every route the Android app calls. The Start view, the suggestion inbox and reading a

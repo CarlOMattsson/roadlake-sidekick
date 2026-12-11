@@ -28,9 +28,10 @@ class LibraryVaultExport:
         actor.require(READ_SCOPE)
         owner_id = actor.user_id
         self.library.read(actor, lambda _session: None)  # refuses while the library is off
-        files = VaultRenderer(self.vault.read_library(owner_id)).files(
-            partial(self.vault.read_bodies, owner_id)
+        renderer = VaultRenderer(
+            self.vault.read_library(owner_id), self.vault.read_manifest(owner_id)
         )
+        files = renderer.files(partial(self.vault.read_bodies, owner_id))
         archive = vault_zip(files)
         if len(archive) > MAX_EXPORT_BYTES:
             raise LibraryRefusedError("export_too_large")

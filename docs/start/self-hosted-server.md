@@ -110,6 +110,11 @@ The base stack also starts `automation-worker` (no profile needed): it runs sche
 process run into tasks every 30 seconds. Without it a scheduled process never runs. It reaches PostgreSQL only (no
 published port, no route to the internet) and needs no settings of its own. `update.sh` stops and restarts it with the API.
 
+If the worker has been down for several periods (or never ran on this server), it does not catch up with one task per
+missed period. It creates one task for the latest due period and moves the schedule to the next future one. The
+periods it passed over are listed in the activity history as "Missed periods skipped", with their number. The first
+start on a server that has been running without the worker therefore creates at most one task per scheduled process.
+
 **Home machine with Tailscale Funnel.** The `tailscale` profile starts a Tailscale container that joins your tailnet and
 publishes the API at `https://<hostname>.<tailnet>.ts.net` through Funnel: no router, firewall or DNS change, and no Caddy
 (do not combine it with `vps`). Decide the name before step 1, because it goes into the configuration:

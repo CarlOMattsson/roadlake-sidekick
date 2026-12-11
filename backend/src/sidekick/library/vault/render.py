@@ -11,7 +11,8 @@ links are added afterwards, and only from file names that the naming rules accep
 import io
 import re
 import zipfile
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from datetime import datetime
 from itertools import batched
 from uuid import UUID
 
@@ -21,7 +22,7 @@ from sidekick.library.domain.markdown_safety import (
     MarkdownRefusedError,
     neutralise,
 )
-from sidekick.library.domain.naming import parse_source_url, title_key
+from sidekick.library.domain.naming import is_vault_filename, parse_source_url, title_key
 from sidekick.library.vault.front_matter import Value, compose, one_line
 from sidekick.library.vault.records import (
     GUIDE_FILE,
@@ -29,9 +30,11 @@ from sidekick.library.vault.records import (
     ROOT_DIRECTORY,
     SOURCES_DIRECTORY,
     WIKI_DIRECTORY,
+    ManifestEntry,
     ReadBodies,
     ReadingState,
     VaultFile,
+    VaultFileState,
     VaultItem,
     VaultLibrary,
     VaultPage,
@@ -54,20 +57,71 @@ _CODE_SPAN_OR_LINK = re.compile(
 )
 _LINK_SYNTAX = re.compile(r"[\[\]|`\\]")
 """What may not stand in the shown text of a link: it would end the link or start a code span."""
+_OWN_HEADING = re.compile(r"\n*[ ]{0,3}# \S")
+"""A body that opens with a first-level heading of its own: Sidekick then writes no second one."""
+_KIND_DIRECTORIES = {
+    VaultRecordKind.ITEM: SOURCES_DIRECTORY,
+    VaultRecordKind.PAGE: WIKI_DIRECTORY,
+}
+
+
+def kept_file_names(manifest: Mapping[str, ManifestEntry]) -> dict[UUID, str]:
+    """The file name that each record was first written under, from the manifest.
+
+    A file name is decided once. A page that is renamed keeps the name of its file, so the links
+    that the owner has written to it go on working; only a record whose file is gone from the
+    manifest (removed, or never written) gets a name from its present slug.
+    """
+
+    found: dict[UUID, tuple[tuple[bool, datetime, str], str]] = {}
+    for path, entry in manifest.items():
+        directory = _KIND_DIRECTORIES.get(entry.kind)
+        parent, _, name = path.rpartition("/")
+        if (
+            directory is None
+            or entry.record_id is None
+            or parent != directory
+            or not is_vault_filename(name)
+            or name[-11:-3] != entry.record_id.hex[-8:]
+        ):
+            continue
+        rank = (entry.state is VaultFileState.ORPHAN, entry.written_at, path)
+        known = found.get(entry.record_id)
+        if known is None or rank < known[0]:
+            found[entry.record_id] = (rank, name)
+    return {record_id: name for record_id, (_, name) in found.items()}
 
 
 class VaultRenderer:
     """Renders one library. Build a new one when the library has changed."""
 
-    def __init__(self, library: VaultLibrary) -> None:
+    def __init__(
+        self, library: VaultLibrary, manifest: Mapping[str, ManifestEntry] | None = None
+    ) -> None:
         self._library = library
+        self._names = kept_file_names(manifest or {})
         self._words = WORDS[library.settings.locale]
         self._pages = {page.id: page for page in library.pages}
         self._pages_by_title = {title_key(page.title): page for page in library.pages}
+        self._items_by_title: dict[str, VaultItem | None] = {}
+        for item in library.items:
+            key = title_key(item.title)
+            self._items_by_title[key] = None if key in self._items_by_title else item
         self._sources: dict[UUID, list[VaultItem]] = {}
         for item in library.items:
             for topic in item.topic_ids:
                 self._sources.setdefault(topic, []).append(item)
+
+    def _name(self, record: VaultItem | VaultPage) -> str:
+        """The file name of a record: the one it was written under, else from its slug."""
+
+        return self._names.get(record.id) or record.file_name
+
+    def _link(self, record: VaultItem | VaultPage) -> str:
+        """A link by file name alone: it is unique and works wherever the vault is opened."""
+
+        title = " ".join(_LINK_SYNTAX.sub(" ", _inline(record.title).replace("\\", "")).split())
+        return f"[[{self._name(record)[:-3]}|{title or record.slug}]]"
 
     def files(self, read_bodies: ReadBodies) -> Iterator[VaultFile]:
         """Every file of the folder, the index last so that it never names a file before it exists.
@@ -96,7 +150,7 @@ class VaultRenderer:
         if url is not None:
             blocks.append(f"[{url[1]}]({url[0]})")
         if topics:
-            blocks.append(f"{words.topics}: " + ", ".join(_link(topic) for topic in topics))
+            blocks.append(f"{words.topics}: " + ", ".join(self._link(topic) for topic in topics))
         if item.summary and item.summary.strip():
             blocks += [f"## {words.summary}", self._safe(item.summary, MarkdownKind.SOURCE)]
         if not item.processed:
@@ -109,24 +163,26 @@ class VaultRenderer:
             ("sidekick_id", str(item.id)),
             ("sidekick_kind", VaultRecordKind.ITEM.value),
             ("title", item.title),
-            ("source_url", url[0] if url is not None else ""),
+            *([("source_url", url[0])] if url is not None else []),
             ("saved", item.saved.isoformat()),
             ("reading_state", item.reading_state.value),
             ("read_next", item.read_next),
-            ("topics", [_link(topic) for topic in topics]),
+            ("topics", [self._link(topic) for topic in topics]),
         ]
-        path = f"{SOURCES_DIRECTORY}/{item.file_name}"
+        path = f"{SOURCES_DIRECTORY}/{self._name(item)}"
         return _file(path, VaultRecordKind.ITEM, item.id, fields, blocks)
 
     # --- one wiki page ---------------------------------------------------------------------------
 
     def _page(self, page: VaultPage, body: str) -> VaultFile:
-        blocks = [f"# {_inline(page.title)}"]
-        if body.strip():
-            blocks.append(self._resolve_links(self._safe(body, MarkdownKind.PAGE)))
+        text = self._resolve_links(self._safe(body, MarkdownKind.PAGE)) if body.strip() else ""
+        # A body that opens with its own title shows that one, and Sidekick adds none.
+        blocks = [] if _OWN_HEADING.match(text) else [f"# {_inline(page.title)}"]
+        if text:
+            blocks.append(text)
         sources = self._sources.get(page.id, [])
         if sources:
-            lines = [f"- {_link(item)}" for item in sources[:MAX_LISTED_SOURCES]]
+            lines = [f"- {self._link(item)}" for item in sources[:MAX_LISTED_SOURCES]]
             if len(sources) > MAX_LISTED_SOURCES:
                 lines.append(self._more(len(sources) - MAX_LISTED_SOURCES))
             blocks += [f"## {self._words.sources}", "\n".join(lines)]
@@ -136,7 +192,7 @@ class VaultRenderer:
             ("title", page.title),
             ("saved", page.saved.isoformat()),
         ]
-        path = f"{WIKI_DIRECTORY}/{page.file_name}"
+        path = f"{WIKI_DIRECTORY}/{self._name(page)}"
         return _file(path, VaultRecordKind.PAGE, page.id, fields, blocks)
 
     def _resolve_links(self, text: str) -> str:
@@ -167,12 +223,13 @@ class VaultRenderer:
                 if inner is None:
                     return found.group()
                 target, _, alias = inner.partition("|")
-                page = self._pages_by_title.get(title_key(target.split("#", 1)[0]))
-                if page is None or remaining <= 0:
+                key = title_key(target.split("#", 1)[0])
+                linked = self._pages_by_title.get(key) or self._items_by_title.get(key)
+                if linked is None or remaining <= 0:
                     return f"\\[\\[{inner}\\]\\]"
                 remaining -= 1
                 shown = alias.strip() or target.strip()
-                return f"[[{page.file_name[:-3]}{'\\|' if in_table else '|'}{shown}]]"
+                return f"[[{self._name(linked)[:-3]}{'\\|' if in_table else '|'}{shown}]]"
 
             lines.append(_CODE_SPAN_OR_LINK.sub(replace, line))
         return "\n".join(lines)
@@ -201,7 +258,7 @@ class VaultRenderer:
         for heading, records in sections:
             lines: list[str] = []
             for position, record in enumerate(records):
-                line = f"- {_link(record)}"
+                line = f"- {self._link(record)}"
                 budget -= len(line.encode()) + 1
                 if budget < 0:
                     lines.append(self._more(len(records) - position))
@@ -258,13 +315,6 @@ def _inline(text: str) -> str:
     """A title inside a line of Markdown. The leading word keeps it from starting a block."""
 
     return neutralise(f"x {one_line(text)}")[2:].strip()
-
-
-def _link(record: VaultItem | VaultPage) -> str:
-    """A link by file name alone: it is unique, and works wherever the owner opened the vault."""
-
-    title = " ".join(_LINK_SYNTAX.sub(" ", _inline(record.title).replace("\\", "")).split())
-    return f"[[{record.file_name[:-3]}|{title or record.slug}]]"
 
 
 def _safe_url(raw: str | None) -> tuple[str, str] | None:

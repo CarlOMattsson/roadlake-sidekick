@@ -1,6 +1,6 @@
 """Process recurrence keeps one Task instance per scheduled period."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -90,8 +90,15 @@ class FakeStore:
         assert self.process.owner_id == owner_id and self.process.id == process_id
         return self.process
 
-    def claim_due_process(self, _session: Any, now: datetime) -> Process | None:
-        if self.process.next_expected_run_at is None or self.process.next_expected_run_at > now:
+    def claim_due_process(
+        self, _session: Any, now: datetime, exclude: Collection[UUID] = ()
+    ) -> Process | None:
+        if (
+            self.process.id in exclude
+            or self.process.status is not ProcessStatus.ACTIVE
+            or self.process.next_expected_run_at is None
+            or self.process.next_expected_run_at > now
+        ):
             return None
         return self.process
 
@@ -207,6 +214,23 @@ class FakeStore:
                 last_error=None,
             ),
         )
+
+    def skip_stale_process_run_outbox(
+        self, _session: Any, *, owner_id: UUID, process_id: UUID, before: datetime
+    ) -> int:
+        stale = [
+            key
+            for key, row in self.outbox.items()
+            if key[0] == process_id
+            and key[1] < before
+            and row.owner_id == owner_id
+            and row.status in {"queued", "processing"}
+        ]
+        for key in stale:
+            self.outbox[key] = replace(
+                self.outbox[key], status="failed", last_error="skipped_overdue"
+            )
+        return len(stale)
 
     def save_process(
         self, _session: Any, process: Process, expected_version: int | None = None
@@ -346,26 +370,152 @@ def test_run_clones_steps_and_actions_with_relative_dates() -> None:
     ]
 
 
-def test_worker_recovers_only_a_bounded_number_of_missed_periods() -> None:
+def overdue_store(
+    days: int, cadence: Cadence = Cadence.WEEKLY, status: ProcessStatus = ProcessStatus.ACTIVE
+) -> FakeStore:
     process = make_process()
     store = FakeStore(process, make_template(process))
     store.process = process.update(
         now=NOW,
-        next_expected_run_at=NOW - timedelta(days=21),
+        cadence=cadence,
+        status=status,
+        next_expected_run_at=NOW - timedelta(days=days),
     )
+    return store
+
+
+def test_worker_creates_one_task_for_the_latest_due_period_after_a_long_outage() -> None:
+    store = overdue_store(21)
+    tasks = FakeTaskService()
+    ledger = FakeActivityLedger()
+    service = ProcessRunService(store, tasks, FixedClock(), ledger)  # type: ignore[arg-type]
+
+    recovered = service.run_due("worker-1", max_runs=3)
+
+    assert [run.scheduled_for for run in recovered] == [NOW]
+    assert len(tasks.created) == 1
+    assert tasks.created[0]["not_before"] == NOW
+    assert store.process.next_expected_run_at == NOW + timedelta(days=7)
+    assert service.run_due("worker-1", max_runs=3) == []
+    assert len(tasks.created) == 1
+
+
+def test_a_long_outage_of_a_daily_process_is_one_task_not_forty() -> None:
+    store = overdue_store(40, Cadence.DAILY)
     tasks = FakeTaskService()
     service = ProcessRunService(store, tasks, FixedClock())
 
     recovered = service.run_due("worker-1", max_runs=3)
 
-    assert len(recovered) == 3
-    assert [run.scheduled_for for run in recovered] == [
+    assert len(recovered) == 1 and len(tasks.created) == 1
+    assert recovered[0].scheduled_for == NOW
+    assert store.process.next_expected_run_at == NOW + timedelta(days=1)
+
+
+def test_skipped_periods_stay_visible_with_their_count_and_range() -> None:
+    store = overdue_store(21)
+    ledger = FakeActivityLedger()
+    service = ProcessRunService(store, FakeTaskService(), FixedClock(), ledger)  # type: ignore[arg-type]
+
+    service.run_due("worker-1")
+
+    assert [event["event_type"] for event in ledger.events] == [
+        "process.run_materialized",
+        "process.runs_skipped",
+    ]
+    skipped = ledger.events[1]
+    assert skipped["aggregate_type"] == "process_run"
+    assert skipped["aggregate_version"] == 2
+    assert skipped["actor_type"] == "worker"
+    assert skipped["after_values"]["skipped_count"] == 3
+    assert skipped["after_values"]["first_skipped"] == NOW - timedelta(days=21)
+    assert skipped["after_values"]["last_skipped"] == NOW - timedelta(days=7)
+    assert "process.runs_skipped" in store.audits
+
+
+def test_a_single_missed_period_behaves_as_before() -> None:
+    store = overdue_store(3)
+    tasks = FakeTaskService()
+    ledger = FakeActivityLedger()
+    service = ProcessRunService(store, tasks, FixedClock(), ledger)  # type: ignore[arg-type]
+
+    recovered = service.run_due("worker-1")
+
+    assert [run.scheduled_for for run in recovered] == [NOW - timedelta(days=3)]
+    assert store.process.next_expected_run_at == NOW + timedelta(days=4)
+    assert [event["event_type"] for event in ledger.events] == ["process.run_materialized"]
+    assert "process.runs_skipped" not in store.audits
+
+
+def test_outbox_rows_queued_for_skipped_periods_are_retired_not_left_pending() -> None:
+    store = overdue_store(21)
+    process = store.process
+    for days in (21, 14):
+        key = (process.id, NOW - timedelta(days=days))
+        store.enqueue_process_run_outbox(
+            None, owner_id=process.owner_id, process_id=process.id, scheduled_for=key[1], now=NOW
+        )
+    service = ProcessRunService(store, FakeTaskService(), FixedClock())
+
+    service.run_due("worker-1")
+
+    statuses = {when: row.status for (_, when), row in store.outbox.items()}
+    assert statuses[NOW - timedelta(days=21)] == "failed"
+    assert statuses[NOW - timedelta(days=14)] == "failed"
+    assert statuses[NOW] == "delivered"
+    assert statuses[NOW + timedelta(days=7)] == "queued"
+    assert store.outbox[(process.id, NOW - timedelta(days=21))].last_error == "skipped_overdue"
+
+
+def test_a_second_worker_does_not_create_a_second_task() -> None:
+    store = overdue_store(21)
+    tasks = FakeTaskService()
+    first = ProcessRunService(store, tasks, FixedClock())
+    second = ProcessRunService(store, tasks, FixedClock())
+
+    assert len(first.run_due("worker-1")) == 1
+    assert second.run_due("worker-2") == []
+    assert len(tasks.created) == 1
+
+
+def test_a_paused_process_is_left_alone_until_resumed() -> None:
+    store = overdue_store(21, status=ProcessStatus.PAUSED)
+    tasks = FakeTaskService()
+    service = ProcessRunService(store, tasks, FixedClock())
+
+    assert service.run_due("worker-1") == []
+    assert tasks.created == []
+    assert store.process.next_expected_run_at == NOW - timedelta(days=21)
+
+    store.process = store.process.update(now=NOW, status=ProcessStatus.ACTIVE)
+
+    assert len(service.run_due("worker-1")) == 1
+    assert len(tasks.created) == 1
+
+
+def test_the_owner_catch_up_still_creates_each_period_while_the_schedule_is_overdue() -> None:
+    store = overdue_store(21)
+    service = ProcessRunService(store, FakeTaskService(), FixedClock())
+    actor = Actor(store.process.owner_id, frozenset({"projects:read", "projects:write"}))
+
+    created = service.reconcile(actor, store.process.id, max_runs=10, idempotency_key="catch-up-1")
+
+    assert [run.scheduled_for for run in created] == [
         NOW - timedelta(days=21),
         NOW - timedelta(days=14),
         NOW - timedelta(days=7),
+        NOW,
     ]
-    assert store.process.next_expected_run_at == NOW
-    assert len(service.run_due("worker-1", max_runs=3)) == 1
+
+
+def test_the_owner_catch_up_has_nothing_to_do_once_the_worker_has_skipped_ahead() -> None:
+    store = overdue_store(21)
+    service = ProcessRunService(store, FakeTaskService(), FixedClock())
+    actor = Actor(store.process.owner_id, frozenset({"projects:read", "projects:write"}))
+    service.run_due("worker-1")
+
+    assert service.reconcile(actor, store.process.id, max_runs=10, idempotency_key="after") == []
+    assert service.reconciliation(actor, store.process.id).state is ProcessRunScheduleState.ON_TRACK
 
 
 def test_reconciliation_explains_and_catches_up_a_bounded_backlog() -> None:

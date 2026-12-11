@@ -37,8 +37,9 @@ Den här mappen skrivs av Sidekick. Den är en kopia av ditt bibliotek, inte ori
 - **Index.md**: allt i biblioteket, med det du vill läsa härnäst överst.
 - **Sources**: en fil per sparad källa.
 - **Wiki**: sidor som Claude skriver utifrån källorna.
-- **Inbox**: lägg nya klipp här, till exempel från Obsidian Web Clipper. Sidekick sparar dem i \
-biblioteket och flyttar filen till **Inbox/Imported**. Ingen fil raderas.
+- **Inbox**: lägg nya klipp här, till exempel från Obsidian Web Clipper. När en fil har varit \
+oförändrad en stund sparar Sidekick den i biblioteket och flyttar den till **Inbox/Imported**. \
+Ingen fil raderas.
 
 ## Om du ändrar en fil
 
@@ -47,7 +48,7 @@ egenskap. Filen slutar då att uppdateras. Vill du ha Sidekicks version igen rad
 så skrivs den på nytt. Vill du ta bort en källa gör du det i Sidekick.
 
 Skriv gärna egna anteckningar i egna filer, i eller utanför mappen. Sidekick rör dem inte. \
-Länka till en källa eller en sida med dess filnamn, som aldrig ändras.
+Länka till en källa eller en sida med dess filnamn: filen behåller namnet när titeln ändras.
 
 ## Så skrivs wikisidorna
 
@@ -70,8 +71,9 @@ This folder is written by Sidekick. It is a copy of your library, not the origin
 - **Index.md**: everything in the library, with what you want to read next at the top.
 - **Sources**: one file per saved source.
 - **Wiki**: pages that Claude writes from the sources.
-- **Inbox**: put new clips here, for example from Obsidian Web Clipper. Sidekick saves them in \
-the library and moves the file to **Inbox/Imported**. No file is deleted.
+- **Inbox**: put new clips here, for example from Obsidian Web Clipper. Once a file has \
+been unchanged for a while, Sidekick saves it in the library and moves it to \
+**Inbox/Imported**. No file is deleted.
 
 ## If you change a file
 
@@ -80,7 +82,8 @@ property. The file then stops being updated. To get Sidekick's version back, del
 and it is written again. To remove a source, do it in Sidekick.
 
 Write your own notes in files of your own, in this folder or outside it. Sidekick does not \
-touch them. Link to a source or a page by its file name, which never changes.
+touch them. Link to a source or a page by its file name: the file keeps its name when the title \
+changes.
 
 ## How the wiki pages are written
 

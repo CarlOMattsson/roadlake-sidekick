@@ -5,6 +5,11 @@ address) and the rest is kept as plain text, which Sidekick never renders: Claud
 owner asks, and what Claude keeps goes through `neutralise`. Nothing in a clip is run, followed or
 fetched.
 
+A file is taken only when it has settled: it has not changed for a minute, and its size, times and
+identity were the same at the last pass as they are now. A file that grows between two passes, or
+that is replaced, starts again. Once it is moved the writer, if it still holds the file open, would
+write into the archived copy, so Sidekick waits rather than takes a file that is half written.
+
 A saved file is moved to `Inbox/Imported`, never deleted. It is moved after the capture is stored,
 so a crash in between repeats the capture, which the store answers with `already_saved`. A refused
 file stays where it is and is counted by category, without its name.
@@ -47,7 +52,7 @@ class InboxResult:
     created: int = 0
     already_saved: int = 0
     waiting: int = 0
-    """Files that are too new, changed while they were read, or are over the limit of a pass."""
+    """Files too new, not yet seen twice, changed while read, or over the limit of a pass."""
     limit_reached: bool = False
     refused: Counter[InboxRefusal] = field(default_factory=Counter[InboxRefusal])
 
@@ -56,11 +61,14 @@ class InboxImporter:
     """Imports clips, remembering between passes which files it has already refused.
 
     The memory saves reading the same broken file every half minute, and keeps refused files from
-    using up the number of files that a pass may read. A file that changes is judged again.
+    using up the number of files that a pass may read. A file that changes is judged again. It also
+    holds what every file looked like at the last pass, to tell a file that has settled from one
+    that is still being written. It is lost at a restart, which only delays a file by one pass.
     """
 
     def __init__(self) -> None:
         self._refused: dict[str, tuple[Signature, InboxRefusal]] = {}
+        self._seen: dict[str, Signature] = {}
 
     def run(
         self, inbox: Directory, imported: Directory, capture: Capture, now: float
@@ -76,14 +84,21 @@ class InboxImporter:
         ]
         candidates.sort(key=lambda candidate: (candidate[1].st_ctime_ns, candidate[0]))
         known, self._refused = self._refused, {}
+        before, self._seen = self._seen, {}
         left = MAX_FILES_PER_PASS
         for name, info in candidates:
+            self._seen[name] = signature(info)
             refusal = _refused_unread(info)
             if refusal is None and name in known and known[name][0] == signature(info):
                 refusal = known[name][1]
             if refusal is not None:
                 self._refuse(result, name, signature(info), refusal)
-            elif left <= 0 or result.limit_reached or now - info.st_ctime < QUIET_SECONDS:
+            elif (
+                left <= 0
+                or result.limit_reached
+                or now - info.st_ctime < QUIET_SECONDS
+                or before.get(name) != signature(info)
+            ):
                 # The change time, unlike the modification time, cannot be set by a sync tool.
                 result.waiting += 1
             else:

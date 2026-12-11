@@ -46,6 +46,8 @@ def _world(tmp_path: Path) -> World:
 def test_a_pass_mirrors_and_imports_and_saves_the_manifest(world: World) -> None:
     world.clip("a.md", b"text")
     assert world.vault_pass.run() is None
+    assert not world.store.clips  # a clip is taken at the second pass, once it has settled
+    assert world.vault_pass.run() is None
     assert len(world.store.clips) == 1
     assert len(world.store.manifest) == 4
     assert (world.folder / "Index.md").exists()
@@ -74,6 +76,28 @@ def test_a_change_waits_until_the_library_has_been_still(world: World) -> None:
     world.now += timedelta(seconds=31)
     world.vault_pass.run()
     assert (world.folder / "Sources" / "source-2-00000002.md").exists()
+
+
+def test_a_renamed_page_keeps_its_file_and_nothing_is_written_again(world: World) -> None:
+    world.vault_pass.run()
+    path = world.folder / "Wiki" / "page-101-00000065.md"
+    before = path.stat()
+    world.now += timedelta(minutes=2)
+    world.store.change(VaultLibrary(items=(item(1),), pages=(page(101, slug="new", title="New"),)))
+    world.vault_pass.run()
+    assert not (world.folder / "Wiki" / "new-00000065.md").exists()
+    assert 'title: "New"' in path.read_text()
+    assert sorted(world.store.manifest) == [
+        "Guide.md",
+        "Index.md",
+        "Sources/source-1-00000001.md",
+        "Wiki/page-101-00000065.md",
+    ]
+    assert path.stat().st_ino != before.st_ino  # replaced once, for the new title
+    again = path.stat()
+    world.store.change(world.store.library)
+    world.vault_pass.run()
+    assert (path.stat().st_ino, path.stat().st_mtime_ns) == (again.st_ino, again.st_mtime_ns)
 
 
 def test_nothing_happens_for_an_owner_who_has_not_turned_it_on(world: World) -> None:
@@ -144,13 +168,17 @@ def test_the_worker_shows_progress_during_a_long_pass(world: World) -> None:
 def test_the_logs_hold_counts_and_codes_only(
     world: World, caplog: pytest.LogCaptureFixture
 ) -> None:
-    world.store.library = VaultLibrary(
-        items=(item(1, title=CANARY, slug=CANARY, source_url=f"https://{CANARY}.example/"),),
-        pages=(page(101, title=CANARY),),
-    )
-    world.store.bodies = {item(1).id: CANARY}
     world.clip(f"{CANARY}.md", f"---\ntitle: {CANARY}\n---\n{CANARY}".encode())
     world.clip(f"{CANARY}-broken.md", f"{CANARY}".encode() + b"\xff")
+    world.vault_pass.run()  # the clips are seen once; they are taken at the next pass
+    caplog.clear()
+    world.store.bodies = {item(1).id: CANARY}
+    world.store.change(
+        VaultLibrary(
+            items=(item(1, title=CANARY, slug=CANARY, source_url=f"https://{CANARY}.example/"),),
+            pages=(page(101, title=CANARY),),
+        )
+    )
     with caplog.at_level(logging.DEBUG):
         world.vault_pass.run()
     records = [record for record in caplog.records if record.name.startswith("sidekick.library")]

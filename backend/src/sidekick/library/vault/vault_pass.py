@@ -144,8 +144,8 @@ class VaultPass:
             return self._store.read_bodies(progress.owner_id, kind, record_ids)
 
         # The mark was read first, so a change made from here on is seen by the next pass.
-        renderer = VaultRenderer(self._store.read_library(progress.owner_id))
         manifest = self._store.read_manifest(progress.owner_id)
+        renderer = VaultRenderer(self._store.read_library(progress.owner_id), manifest)
         result = mirror(folder, renderer.files(read_bodies), manifest, now)
         self._store.replace_manifest(progress.owner_id, result.entries)
         progress.mirrored = None if result.deferred else mark

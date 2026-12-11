@@ -52,6 +52,11 @@ En rad med `library vault not used` innehåller något av de här orden:
 | `missing` | Mappen finns inte. Skapa den som din egen användare. |
 | `not_owned` | Mappen tillhör en annan användare än den i `SELFHOST_LIBRARY_VAULT_USER`. Docker skapar en saknad mapp som `root`: ta bort den tomma mappen och skapa den själv. |
 | `world_writable` | Alla får skriva i mappen. Kör `chmod o-w` på den. |
+| `not_absolute` | Sökvägen är inte absolut, eller har `..` i sig. Ange hela sökvägen, till exempel `/home/du/Obsidian/Vault`. |
+| `not_a_directory` | Sökvägen, eller något i den, är en fil och inte en mapp. |
+| `root_directory` | Sökvägen är `/`, diskens rot, eller ingenting alls. Ange valvets egen mapp. |
+| `home_directory` | Sökvägen är din hemmapp. Ange valvets egen mapp inuti den. |
+| `bad_record` | En post i databasen har ett namn som inte kan vara ett filnamn, vilket bara en handredigerad databas kan ha. Öppna ett ärende; resten av mappen skrivs inte förrän det är rättat. |
 | `symlink` | Något i `Sidekick`, `Sources` eller `Wiki`, eller utan Docker en del av sökvägen, är en symbolisk länk. Ta bort den eller ange den riktiga sökvägen. |
 | `io_error` | Disken är full, eller så får arbetaren inte läsa eller skriva i mappen. |
 | `several_owners` | Två personer på samma server har slagit på mappen. Den kan bara tillhöra en. |
@@ -62,7 +67,7 @@ Utan Docker sätter du `SIDEKICK_LIBRARY_VAULT_DIR` till valvets absoluta sökv�
 
 1. Installera [Obsidian Web Clipper](https://obsidian.md/clipper) i webbläsaren.
 2. Öppna inställningarna, välj din mall och sätt anteckningens plats till `Sidekick/Inbox`. Behåll egenskaperna `title` och `source`: Sidekick läser de två och struntar i resten.
-3. Klipp en sida. Sidekick tar filen när den har varit oförändrad i en minut, sparar sidan som en obearbetad källa och flyttar filen till `Sidekick/Inbox/Imported`.
+3. Klipp en sida. Sidekick tar filen när den har satt sig: den har inte ändrats på en minut, och dess storlek och tider är desamma vid två varv i rad (arbetaren tittar var 30:e sekund). Sedan sparas sidan som en obearbetad källa och filen flyttas till `Sidekick/Inbox/Imported`. En fil som fortfarande växer får vänta. Kan ditt synkverktyg pausa mer än en minut mitt i en fil: låt det skriva till ett namn som inte slutar på `.md` och döpa om filen när den är hel, för en fil som flyttas medan verktyget håller den öppen får resten av sin text bara i `Imported`.
 4. Be Claude bearbeta biblioteket när du vill att källan ska rensas, sammanfattas och kopplas till ämnen.
 
 Samma klipp sparas en gång, hur många gånger det än hamnar i inkorgen. Sidekick öppnar aldrig adressen själv, och inget klipp raderas.
@@ -73,7 +78,7 @@ En fil som inte går att spara ligger kvar i inkorgen, och loggen räknar varfö
 
 Sidekick skriver aldrig över en fil som du har ändrat, och tar aldrig bort den, inte ens om du bara har ändrat en egenskap. Filen slutar då att uppdateras. Vill du ha Sidekicks version igen raderar du filen: den skrivs på nytt inom en kvart. Vill du ta bort en källa lägger du den i papperskorgen i Sidekick, så försvinner den orörda filen.
 
-Dina egna anteckningar är trygga var som helst i valvet, och du kan länka till bibliotekets filer: deras namn ändras aldrig. Det du ändrar i Obsidian läses inte tillbaka till Sidekick.
+Dina egna anteckningar är trygga var som helst i valvet, och du kan länka till bibliotekets filer: en fil behåller det namn den först skrevs med, också när du döper om sidan eller källan i Sidekick (titeln i filen ändras, filnamnet inte). Bara en fil som du raderar, och vars post sedan tas bort och återställs, kan få ett nytt namn. Det du ändrar i Obsidian läses inte tillbaka till Sidekick.
 
 ## Synka till telefonen
 

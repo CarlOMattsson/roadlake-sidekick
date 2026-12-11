@@ -4,6 +4,7 @@ import io
 import re
 import zipfile
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -14,8 +15,10 @@ from sidekick.library.domain.naming import is_vault_filename
 from sidekick.library.vault.front_matter import intact_sha, split
 from sidekick.library.vault.records import (
     MAX_FILE_BYTES,
+    ManifestEntry,
     ReadingState,
     VaultFile,
+    VaultFileState,
     VaultLibrary,
     VaultRecordKind,
     VaultSettings,
@@ -27,13 +30,17 @@ SOURCE = "Sources/source-1-00000001.md"
 PAGE = "Wiki/page-101-00000065.md"
 
 
-def render(library: VaultLibrary, bodies: Mapping[UUID, str] | None = None) -> dict[str, VaultFile]:
+def render(
+    library: VaultLibrary,
+    bodies: Mapping[UUID, str] | None = None,
+    manifest: Mapping[str, ManifestEntry] | None = None,
+) -> dict[str, VaultFile]:
     known = bodies or {}
 
     def read(_kind: VaultRecordKind, ids: Sequence[UUID]) -> Mapping[UUID, str]:
         return {found: known[found] for found in ids if found in known}
 
-    files = list(VaultRenderer(library).files(read))
+    files = list(VaultRenderer(library, manifest).files(read))
     assert len({file.path for file in files}) == len(files)
     return {file.path: file for file in files}
 
@@ -201,3 +208,71 @@ def test_the_zip_holds_the_same_files_and_is_reproducible() -> None:
         assert {name: archive.read(name) for name in archive.namelist()} == {
             f"Sidekick/{path}": file.content for path, file in files.items()
         }
+
+
+# --- names that stay, one heading, no empty address, links to sources -----------------------------
+
+
+def written(
+    path: str, kind: VaultRecordKind, number: int, state: VaultFileState = VaultFileState.OK
+) -> dict[str, ManifestEntry]:
+    when = datetime(2026, 12, 1, tzinfo=UTC)
+    return {path: ManifestEntry(path, kind, record_id(number), "0" * 64, when, state)}
+
+
+def test_a_renamed_page_keeps_the_file_name_it_was_written_under() -> None:
+    old = "Wiki/old-name-00000065.md"
+    manifest = written(old, VaultRecordKind.PAGE, 101)
+    library = VaultLibrary(
+        items=(item(1, topic_ids=(record_id(101),)),),
+        pages=(page(101, slug="new-name", title="New"),),
+    )
+    files = render(library, {record_id(101): "Self: [[New]]"}, manifest)
+    assert "Wiki/new-name-00000065.md" not in files and old in files
+    assert "[[old-name-00000065|New]]" in body(files[old])
+    assert "[[old-name-00000065|New]]" in body(files["Index.md"])
+    assert properties(files[SOURCE])["topics"] == ["[[old-name-00000065|New]]"]
+    assert properties(files[old])["title"] == "New"
+
+
+def test_a_kept_name_must_fit_the_record_and_the_place() -> None:
+    wrong = {
+        **written("Wiki/old-00000099.md", VaultRecordKind.PAGE, 101),  # the id's end differs
+        **written("Sources/old-00000065.md", VaultRecordKind.PAGE, 101),  # the wrong folder
+        **written("Wiki/Not A Name.md", VaultRecordKind.PAGE, 101),
+    }
+    library = VaultLibrary(pages=(page(101, slug="new-name"),))
+    assert "Wiki/new-name-00000065.md" in render(library, manifest=wrong)
+
+
+def test_a_kept_name_is_the_live_one_and_not_a_left_over() -> None:
+    manifest = {
+        **written("Wiki/first-00000065.md", VaultRecordKind.PAGE, 101, VaultFileState.ORPHAN),
+        **written("Wiki/second-00000065.md", VaultRecordKind.PAGE, 101),
+    }
+    assert "Wiki/second-00000065.md" in render(VaultLibrary(pages=(page(101),)), manifest=manifest)
+
+
+def test_a_page_with_its_own_title_heading_gets_one_heading() -> None:
+    library = VaultLibrary(pages=(page(101, title="Sömn"),))
+    shown = body(render(library, {record_id(101): "# Sömn och vila\n\nText"})[PAGE])
+    assert [line for line in shown.split("\n") if line.startswith("# ")] == ["# Sömn och vila"]
+    plain = body(render(library, {record_id(101): "Text\n\n## Part"})[PAGE])
+    assert plain.startswith("\n# Sömn\n")
+
+
+def test_a_source_without_an_address_has_no_address_property() -> None:
+    files = render(VaultLibrary(items=(item(1), item(2, source_url="https://example.com/a"))))
+    assert "source_url" not in properties(files[SOURCE])
+    other = properties(files["Sources/source-2-00000002.md"])
+    assert other["source_url"] == "https://example.com/a"
+
+
+def test_a_link_to_a_source_title_resolves_when_the_title_is_unique() -> None:
+    library = VaultLibrary(
+        items=(item(1, title="Why we sleep"), item(2, title="Twice"), item(3, title="twice")),
+        pages=(page(101, title="Sömn"),),
+    )
+    shown = body(render(library, {record_id(101): "See [[Why we sleep]], [[Twice]]."})[PAGE])
+    assert "[[source-1-00000001|Why we sleep]]" in shown
+    assert "\\[\\[Twice\\]\\]" in shown

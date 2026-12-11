@@ -121,6 +121,8 @@ SAFE_LOG_FIELDS = frozenset(
         "error_category",
         "category",
         "process_run_count",
+        # A Process the worker could not run: its own id, never its name or template text.
+        "process_id",
         # Retention job for idempotency replay records: a count, never a key or a result.
         "idempotency_pruned_count",
         # Communications retention job: how many expired context rows and old reviews one run

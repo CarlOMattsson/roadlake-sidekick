@@ -52,8 +52,12 @@ class Inbox:
     def capture(self, clip: InboxClip) -> CaptureOutcome:
         return self.store.capture(OWNER, clip, "correlation")
 
-    def run(self, later: float = 120) -> InboxResult:
+    def run(self, later: float = 120, *, settled: bool = True) -> InboxResult:
+        """One pass. By default the files were seen at a pass just before: they have settled."""
+
         with VaultFolder.open(self.vault) as folder:
+            if settled:
+                self.importer.run(folder.inbox, folder.imported, self.capture, time.time())
             return self.importer.run(
                 folder.inbox, folder.imported, self.capture, time.time() + later
             )
@@ -111,6 +115,20 @@ def test_front_matter_is_never_evaluated(line: str) -> None:
     clip = clip_of(f"---\n{line}\nsource: https://example.com/a\n---\ntext")
     assert clip.title == "file name"
     assert clip.url == "https://example.com/a"
+
+
+def test_an_unclosed_block_is_kept_as_text_and_none_of_it_is_read() -> None:
+    content = "---\ntitle: Real\nsource: https://example.com/a\n\nBody text"
+    clip = clip_of(content)
+    assert (clip.title, clip.url) == ("file name", None)
+    assert clip.text == content
+
+
+def test_a_line_of_prose_before_the_closing_line_means_the_block_was_never_closed() -> None:
+    content = "---\ntitle: Real\n\nSome prose here.\n---\nmore text"
+    clip = clip_of(content)
+    assert clip.title == "file name"
+    assert clip.text == content
 
 
 def test_invisible_characters_are_removed_and_line_breaks_unified() -> None:
@@ -176,6 +194,15 @@ def test_a_file_that_is_still_being_written_waits(inbox: Inbox) -> None:
     assert inbox.run(later=30).waiting == 1
     assert path.exists() and not inbox.store.clips
     assert inbox.run().created == 1
+
+
+def test_a_file_is_taken_only_when_it_is_the_same_at_two_passes(inbox: Inbox) -> None:
+    path = inbox.put("a.md", "first part")
+    assert inbox.run(settled=False).waiting == 1  # seen once
+    path.write_text("first part and the rest")  # it grew between the passes
+    assert inbox.run(settled=False).waiting == 1 and not inbox.store.clips
+    assert inbox.run(settled=False).created == 1
+    assert [clip.text for clip in inbox.store.clips.values()] == ["first part and the rest"]
 
 
 def test_links_pipes_and_hard_links_are_refused_without_being_read(

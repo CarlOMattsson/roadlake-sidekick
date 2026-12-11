@@ -113,6 +113,11 @@ förfallen processkörning till uppgifter var 30:e sekund. Utan den körs en sch
 PostgreSQL (ingen publicerad port, ingen väg ut till internet) och behöver inga egna inställningar. `update.sh`
 stoppar och startar om den tillsammans med API:et.
 
+Har arbetaren legat nere i flera perioder (eller aldrig körts på servern) tar den inte igen dem med en uppgift per
+missad period. Den skapar en uppgift för den senast förfallna perioden och flyttar schemat till nästa framtida. De
+perioder den hoppade över syns i aktivitetshistoriken som "Missed periods skipped", med antal. Första starten på en
+server som gått utan arbetaren ger alltså högst en uppgift per schemalagd process.
+
 **Hemdator med Tailscale Funnel.** Profilen `tailscale` startar en Tailscale-container som går med i ditt tailnet och
 publicerar API:et på `https://<värdnamn>.<tailnet>.ts.net` genom Funnel: ingen ändring av router, brandvägg eller DNS och
 ingen Caddy (kombinera den inte med `vps`). Bestäm namnet före steg 1, eftersom det går in i konfigurationen:

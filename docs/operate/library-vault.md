@@ -52,6 +52,11 @@ A line with `library vault not used` holds one of these words:
 | `missing` | The folder does not exist. Create it as your own user. |
 | `not_owned` | The folder belongs to another user than the one in `SELFHOST_LIBRARY_VAULT_USER`. Docker creates a missing folder as `root`: remove that empty folder and create it yourself. |
 | `world_writable` | Everyone may write in the folder. Run `chmod o-w` on it. |
+| `not_absolute` | The path is not absolute, or has `..` in it. Give the whole path, such as `/home/you/Obsidian/Vault`. |
+| `not_a_directory` | The path, or a folder in it, is a file and not a folder. |
+| `root_directory` | The path is `/`, the root of the disk, or nothing at all. Give the vault's own folder. |
+| `home_directory` | The path is your home folder. Give the vault's own folder inside it. |
+| `bad_record` | A record in the database has a name that cannot be a file name, which only a hand-edited database can have. Open an issue; the rest of the folder is not written until it is repaired. |
 | `symlink` | Something in `Sidekick`, `Sources` or `Wiki`, or without Docker a part of the path, is a symbolic link. Remove it or use the real path. |
 | `io_error` | The disk is full, or the worker may not read or write in the folder. |
 | `several_owners` | Two people on the same server have turned the folder on. It can serve only one. |
@@ -62,7 +67,7 @@ Without Docker, set `SIDEKICK_LIBRARY_VAULT_DIR` to the absolute path of the vau
 
 1. Install [Obsidian Web Clipper](https://obsidian.md/clipper) in your browser.
 2. Open its settings, choose your template and set the note location to `Sidekick/Inbox`. Keep the properties `title` and `source`: Sidekick reads those two and ignores the rest.
-3. Clip a page. Sidekick takes the file once it has been unchanged for a minute, saves the page as an unprocessed source and moves the file to `Sidekick/Inbox/Imported`.
+3. Clip a page. Sidekick takes the file once it has settled: it has not been changed for a minute, and its size and times are the same at two passes in a row (the worker looks every 30 seconds). It then saves the page as an unprocessed source and moves the file to `Sidekick/Inbox/Imported`. A file that is still growing waits. If your sync tool can pause for more than a minute in the middle of a file, let it write to a name that does not end in `.md` and rename it when it is whole, because a file that is moved while the tool still holds it open would get the rest of its text in `Imported` only.
 4. Ask Claude to process the library when you want the source cleaned up, summarised and linked to topics.
 
 The same clip is saved once, however many times it lands in the inbox. Sidekick never opens the address itself, and no clip is ever deleted.
@@ -73,7 +78,7 @@ A file that cannot be saved stays in the inbox, and the log counts why: `not_reg
 
 Sidekick never writes over a file that you have changed, and never removes it, not even if you only changed a property. The file then stops being updated. To get Sidekick's version back, delete the file: it is written again within a quarter of an hour. To remove a source, move it to the trash in Sidekick, and the unchanged file disappears.
 
-Your own notes are safe anywhere in the vault, and you can link to the library's files: their names never change. Changes you make in Obsidian are not read back into Sidekick.
+Your own notes are safe anywhere in the vault, and you can link to the library's files: a file keeps the name it was first written under, also when you rename the page or source in Sidekick (the title inside the file changes, the file name does not). Only a file that you delete, and whose record is then removed and brought back, can get a new name. Changes you make in Obsidian are not read back into Sidekick.
 
 ## Sync to your phone
 

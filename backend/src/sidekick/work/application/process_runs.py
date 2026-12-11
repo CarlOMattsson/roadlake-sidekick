@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import logging
+from collections.abc import Collection, Sequence
 from datetime import datetime, timedelta
 from typing import Protocol, TypeVar
 from uuid import UUID
 
 from sidekick.activity.domain import ActivityCategory
 from sidekick.shared.errors import ConflictError, ValidationError
+from sidekick.shared.observability import log_failure
 from sidekick.shared.replay import ids_result, items_replay_record, record_id
 from sidekick.shared.types import (
     Actor,
@@ -24,6 +26,7 @@ from sidekick.work.domain import (
     MAX_PROCESS_RUNS,
     Action,
     ActionStatus,
+    DueRunPlan,
     Process,
     ProcessRun,
     ProcessRunActionTemplate,
@@ -32,17 +35,22 @@ from sidekick.work.domain import (
     ProcessRunTemplate,
     ProcessStatus,
     Step,
+    plan_due_run,
     reconcile_process_schedule,
 )
 from sidekick.work.domain.run_ports import RunActivityRecorder, RunTaskCreator
 
 T = TypeVar("T")
 
+LOGGER = logging.getLogger("sidekick.work.process_runs")
+
 
 class ProcessRunStore(TransactionalStore, IdempotentStore, AuditingStore, Protocol):
     def get_process(self, session: TxSession, owner_id: UUID, process_id: UUID) -> Process: ...
 
-    def claim_due_process(self, session: TxSession, now: datetime) -> Process | None: ...
+    def claim_due_process(
+        self, session: TxSession, now: datetime, exclude: Collection[UUID] = ()
+    ) -> Process | None: ...
 
     def get_process_run_template(
         self, session: TxSession, owner_id: UUID, process_id: UUID
@@ -99,6 +107,10 @@ class ProcessRunStore(TransactionalStore, IdempotentStore, AuditingStore, Protoc
         now: datetime,
     ) -> None: ...
 
+    def skip_stale_process_run_outbox(
+        self, session: TxSession, *, owner_id: UUID, process_id: UUID, before: datetime
+    ) -> int: ...
+
 
 class ProcessRunService:
     """Owns recurrence scheduling and its history-preserving materialization."""
@@ -130,52 +142,112 @@ class ProcessRunService:
         return self.store.transaction(operation)
 
     def run_due(self, worker_id: str, *, max_runs: int = 3) -> list[ProcessRun]:
-        """Materialize a bounded backlog so downtime does not silently lose periods."""
+        """Create at most one Task per due Process: the latest due period.
+
+        A Process that missed several periods (the worker was down, or never started) gets one
+        Task for the most recent period; the earlier ones are recorded as skipped, with their
+        count, and the schedule moves to the next future period. `max_runs` bounds how many
+        Processes one call serves.
+
+        Each Process runs in its own transaction. One that fails (a broken template, say) is
+        rolled back and logged by id and error class, and the pass goes on to the others; it is
+        tried again in the next pass.
+        """
 
         if not worker_id.strip():
             raise ValidationError("worker id is required")
         if not 1 <= max_runs <= MAX_PROCESS_RUNS:
             raise ValidationError("process run recovery bound must be between 1 and 100")
 
-        def operation(session: TxSession) -> list[ProcessRun]:
-            results: list[ProcessRun] = []
-            for _ in range(max_runs):
-                process = self.store.claim_due_process(session, self.clock.now())
-                if process is None or process.next_expected_run_at is None:
-                    break
-                outbox = self.store.claim_process_run_outbox(
-                    session,
-                    owner_id=process.owner_id,
-                    process_id=process.id,
-                    scheduled_for=process.next_expected_run_at,
-                    worker_id=worker_id,
-                    now=self.clock.now(),
-                )
-                if outbox is None:
-                    break
-                run = self._materialize(
-                    session,
-                    process,
-                    process.next_expected_run_at,
-                    "worker",
-                    None,
-                    outbox_id=outbox.id,
-                    outbox_worker_id=worker_id,
-                    advance_schedule=True,
-                )
-                updated = self.store.get_process(session, process.owner_id, process.id)
-                if updated.cadence is not None and updated.next_expected_run_at is not None:
-                    self.store.enqueue_process_run_outbox(
-                        session,
-                        owner_id=updated.owner_id,
-                        process_id=updated.id,
-                        scheduled_for=updated.next_expected_run_at,
-                        now=self.clock.now(),
+        results: list[ProcessRun] = []
+        passed_over: set[UUID] = set()
+        for _ in range(MAX_PROCESS_RUNS):
+            if len(results) >= max_runs:
+                break
+            claimed: list[UUID] = []
+            try:
+                run = self.store.transaction(
+                    lambda session, claimed=claimed: self._run_one_due(
+                        session, worker_id, frozenset(passed_over), claimed
                     )
-                results.append(run)
-            return results
+                )
+            except Exception as error:
+                if not claimed:
+                    # Nothing claimed: the store itself failed, so there is no Process to leave out.
+                    raise
+                passed_over.add(claimed[0])
+                log_failure(
+                    LOGGER,
+                    "process run failed; the other due processes go on",
+                    error,
+                    process_id=str(claimed[0]),
+                )
+                continue
+            if run is None:
+                if claimed:
+                    passed_over.add(claimed[0])
+                    continue
+                break
+            results.append(run)
+        return results
 
-        return self.store.transaction(operation)
+    def _run_one_due(
+        self,
+        session: TxSession,
+        worker_id: str,
+        passed_over: Collection[UUID],
+        claimed: list[UUID],
+    ) -> ProcessRun | None:
+        """Claim and run the oldest due Process; `claimed` receives its id before any work."""
+
+        process = self.store.claim_due_process(session, self.clock.now(), passed_over)
+        if process is None:
+            return None
+        claimed.append(process.id)
+        if process.cadence is None or process.next_expected_run_at is None:
+            return None
+        plan = plan_due_run(
+            process.next_expected_run_at, process.cadence.interval, now=self.clock.now()
+        )
+        if plan.skipped:
+            self.store.skip_stale_process_run_outbox(
+                session,
+                owner_id=process.owner_id,
+                process_id=process.id,
+                before=plan.scheduled_for,
+            )
+        outbox = self.store.claim_process_run_outbox(
+            session,
+            owner_id=process.owner_id,
+            process_id=process.id,
+            scheduled_for=plan.scheduled_for,
+            worker_id=worker_id,
+            now=self.clock.now(),
+        )
+        if outbox is None:
+            # Another worker holds this period's intent; leave the Process to it.
+            return None
+        run = self._materialize(
+            session,
+            process,
+            plan.scheduled_for,
+            "worker",
+            None,
+            outbox_id=outbox.id,
+            outbox_worker_id=worker_id,
+            advance_schedule=True,
+            skipped=plan if plan.skipped else None,
+        )
+        updated = self.store.get_process(session, process.owner_id, process.id)
+        if updated.cadence is not None and updated.next_expected_run_at is not None:
+            self.store.enqueue_process_run_outbox(
+                session,
+                owner_id=updated.owner_id,
+                process_id=updated.id,
+                scheduled_for=updated.next_expected_run_at,
+                now=self.clock.now(),
+            )
+        return run
 
     def recover_stalled_outbox(self) -> int:
         """Return abandoned Process-run intents to the queued state."""
@@ -275,6 +347,7 @@ class ProcessRunService:
         outbox_id: UUID | None = None,
         outbox_worker_id: str | None = None,
         advance_schedule: bool = False,
+        skipped: DueRunPlan | None = None,
     ) -> ProcessRun:
         template = self._template_for(session, process)
         worker_actor = Actor(process.owner_id, frozenset({"tasks:write", "projects:read"}))
@@ -334,6 +407,8 @@ class ProcessRunService:
             correlation_id=correlation_id,
         )
         self._record_run_activity(session, process, run, actor_type, actor_id, correlation_id, now)
+        if skipped is not None:
+            self._record_skipped_periods(session, process, run, skipped, correlation_id, now)
         if outbox_id is not None:
             if outbox_worker_id is None:
                 raise ValidationError("process run outbox worker is required")
@@ -457,6 +532,54 @@ class ProcessRunService:
             target_type="action",
             target_id=action.id,
             correlation_id=correlation_id,
+        )
+
+    def _record_skipped_periods(
+        self,
+        session: TxSession,
+        process: Process,
+        run: ProcessRun,
+        plan: DueRunPlan,
+        correlation_id: str | None,
+        now: datetime,
+    ) -> None:
+        """Keep the periods the worker passed over visible: an audit row and an activity entry."""
+
+        self.store.append_audit(
+            session,
+            actor_id=process.owner_id,
+            event="process.runs_skipped",
+            outcome="success",
+            target_type="process_run",
+            target_id=run.id,
+            correlation_id=correlation_id,
+        )
+        if self.activity_ledger is None:
+            return
+        self.activity_ledger.append(
+            session,
+            owner_id=process.owner_id,
+            aggregate_type="process_run",
+            aggregate_id=run.id,
+            # Version 1 is the run's own materialization event.
+            aggregate_version=2,
+            event_type="process.runs_skipped",
+            actor_type="worker",
+            actor_id=None,
+            operation="skip_process_runs",
+            category=ActivityCategory.TASK_MAINTENANCE,
+            summary=f"Missed periods skipped ({plan.skipped_count}): {process.name}",
+            after_values={
+                "process_id": process.id,
+                "task_id": run.task_id,
+                "skipped_count": plan.skipped_count,
+                "first_skipped": plan.first_skipped,
+                "last_skipped": plan.last_skipped,
+                "scheduled_for": run.scheduled_for,
+            },
+            evidence={"run_id": run.id},
+            correlation_id=correlation_id,
+            occurred_at=now,
         )
 
     def _record_run_activity(

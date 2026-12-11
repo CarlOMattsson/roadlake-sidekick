@@ -244,6 +244,8 @@ def test_a_whole_pass_writes_the_folder_and_the_manifest(world: World, tmp_path:
     inbox.write_text(f"---\ntitle: Clipped\nsource: {URL}\n---\nText")
     later = VaultPass(vault, world.store, clock=lambda: datetime.now(UTC) + timedelta(minutes=2))
     assert later.run() is None
+    assert inbox.exists()  # seen once; a clip is taken when it is the same at the next pass
+    assert later.run() is None
     assert not inbox.exists()
     assert (vault / "Sidekick" / path).read_text() == "mine"
     manifest = world.store.read_manifest(world.owner)
