@@ -189,6 +189,9 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
         "set_communication_context",
         "record_communication_review",
         "poll_communications",
+        "decide_communication_draft",
+        "begin_communication_delivery",
+        "record_communication_delivery",
     ),
     # Library (opt-in room): the saved sources, the wiki Claude keeps, and the chosen facts.
     "library": (

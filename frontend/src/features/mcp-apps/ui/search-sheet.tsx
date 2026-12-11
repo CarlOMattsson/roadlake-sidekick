@@ -165,6 +165,7 @@ export function SearchSheet<T extends { id: string }>({
   inputRef,
   onClose,
   renderHit,
+  groupOf,
   before,
   empty,
   footer,
@@ -194,6 +195,8 @@ export function SearchSheet<T extends { id: string }>({
   onClose: () => void;
   /** The content of one hit's list item (the sheet draws the item). */
   renderHit: (hit: T) => ReactNode;
+  /** The heading a hit stands under, when the hits are of several kinds; hits of one kind must follow each other. */
+  groupOf?: (hit: T) => string;
   /** Under the title row, before the hits: a segment, a create row. */
   before?: ReactNode;
   /** What follows "no matches", for example a create row. */
@@ -267,11 +270,12 @@ export function SearchSheet<T extends { id: string }>({
           <ErrorNotice placement="row" locale={locale} onRetry={search.retry} />
         )}
         {phase === "ready" && results.length > 0 && (
-          <ul className="sk-search-sheet__list">
-            {results.map((hit) => (
-              <li key={hit.id}>{renderHit(hit)}</li>
-            ))}
-          </ul>
+          <Hits
+            results={results}
+            renderHit={renderHit}
+            groupOf={groupOf}
+            id={inputId}
+          />
         )}
         {phase === "ready" && results.length === 0 && (
           <>
@@ -305,4 +309,35 @@ export function SearchSheet<T extends { id: string }>({
       </div>
     </KeyScope>
   );
+}
+
+/** The hits as one list, or as one list under each heading. */
+function Hits<T extends { id: string }>({
+  results,
+  renderHit,
+  groupOf,
+  id,
+}: {
+  results: readonly T[];
+  renderHit: (hit: T) => ReactNode;
+  groupOf?: (hit: T) => string;
+  id: string;
+}) {
+  const list = (hits: readonly T[]) => (
+    <ul className="sk-search-sheet__list">
+      {hits.map((hit) => (
+        <li key={hit.id}>{renderHit(hit)}</li>
+      ))}
+    </ul>
+  );
+  if (!groupOf) return list(results);
+  const names = [...new Set(results.map(groupOf))];
+  return names.map((name, at) => (
+    <div key={name} role="group" aria-labelledby={`${id}-${at}`}>
+      <p id={`${id}-${at}`} className="sk-search-sheet__group">
+        {name}
+      </p>
+      {list(results.filter((hit) => groupOf(hit) === name))}
+    </div>
+  ));
 }

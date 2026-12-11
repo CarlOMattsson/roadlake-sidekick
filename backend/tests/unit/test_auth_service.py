@@ -279,7 +279,7 @@ AUTOMATION_SCOPES = frozenset({"automation:read", "automation:write", "automatio
 
 
 def test_automation_scopes_are_opt_in_for_personal_tokens_only() -> None:
-    assert frozenset({*AUTOMATION_SCOPES, "ai:run"}) == OPT_IN_SCOPES
+    assert frozenset({*AUTOMATION_SCOPES, "ai:run", "communications:deliver"}) == OPT_IN_SCOPES
     assert AUTOMATION_SCOPES <= ALL_SCOPES
     assert set(MCP_SCOPES) >= AUTOMATION_SCOPES
     assert not AUTOMATION_SCOPES & TOKEN_SCOPES

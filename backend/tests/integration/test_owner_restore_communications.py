@@ -33,8 +33,13 @@ from sidekick.shared.persistence.stores.base import StoreBase
 from sidekick.shared.types import Actor
 from tests.db import database_factory
 from tests.support.automation_rows import Sql, insert_row
-from tests.support.communication_rows import insert_draft, insert_item
-from tests.support.older_export_formats import as_format_12, as_format_13
+from tests.support.communication_rows import (
+    approve_draft,
+    insert_delivery,
+    insert_draft,
+    insert_item,
+)
+from tests.support.older_export_formats import as_format_12, as_format_13, as_format_16
 from tests.support.settings import make_settings
 
 SCOPES = frozenset(
@@ -400,3 +405,97 @@ def test_a_format_13_export_restores_its_matters_as_manual_ones_without_reviews(
     )
     assert env.reviews(env.target) == []
     assert restored[LINKED].contact_id == env.target_ids(ContactRow)
+
+
+def _seed_replies(env: Env) -> dict[str, str]:
+    """One reply that is approved, one under way and one sent, each on a matter of its own."""
+
+    ids: dict[str, str] = {}
+
+    def seed(session: Session) -> None:
+        connection = session.connection()
+        who = str(env.owner)
+        for state in ("approved", "delivery_pending", "sent"):
+            ids[state] = insert_draft(
+                connection,
+                who,
+                insert_item(connection, who, title=state),
+                provider="gmail",
+                recipients=Sql("""'["landlord@example.test"]'::jsonb"""),
+                reply_reference_id=str(env.reference),
+                destination_label=state,
+            )
+            approve_draft(connection, ids[state])
+            if state == "approved":
+                continue
+            attempt = insert_delivery(connection, who, ids[state])
+            connection.execute(
+                text(
+                    "UPDATE sidekick.communication_drafts SET state = 'delivery_pending' "
+                    "WHERE id = :id"
+                ),
+                {"id": ids[state]},
+            )
+            if state == "sent":
+                connection.execute(
+                    text(
+                        "UPDATE sidekick.communication_deliveries SET outcome = 'sent', "
+                        "outcome_at = now(), evidence = 'agent_reported', "
+                        "message_reference_id = :ref WHERE id = :id"
+                    ),
+                    {"id": attempt, "ref": env.reference},
+                )
+                connection.execute(
+                    text(
+                        "UPDATE sidekick.communication_drafts SET state = 'sent', "
+                        "closed_at = now() WHERE id = :id"
+                    ),
+                    {"id": ids[state]},
+                )
+
+    env.store.transaction(seed)
+    return ids
+
+
+@pytest.mark.integration
+def test_a_restore_takes_no_approval_along_and_settles_a_delivery_under_way(env: Env) -> None:
+    _seed_replies(env)
+
+    env.restore(env.export())
+
+    drafts = {draft.destination_label: draft for draft in env.drafts(env.target)}
+    assert {name: drafts[name].state for name in ("approved", "delivery_pending", "sent")} == {
+        "approved": "ready_for_review",
+        "delivery_pending": "delivery_unknown",
+        "sent": "sent",
+    }
+    assert drafts["approved"].approved_digest is None
+    assert drafts["approved"].recipients == ["landlord@example.test"]
+    reference = env.target_ids(ExternalReferenceRow)
+    assert drafts["sent"].reply_reference_id == reference != env.reference
+    attempts = env.store.transaction(
+        lambda s: {
+            (row.draft_id, row.outcome, row.message_reference_id)
+            for row in s.execute(
+                text(
+                    "SELECT draft_id, outcome, message_reference_id "
+                    "FROM sidekick.communication_deliveries WHERE owner_id = :owner"
+                ),
+                {"owner": env.target},
+            )
+        }
+    )
+    assert attempts == {
+        (drafts["delivery_pending"].id, "unknown", None),
+        (drafts["sent"].id, "sent", reference),
+    }
+
+
+@pytest.mark.integration
+def test_a_format_16_export_restores_its_drafts_without_a_destination(env: Env) -> None:
+    env.restore(as_format_16(env.export()))
+
+    drafts = env.drafts(env.target)
+    assert len(drafts) == 2
+    for draft in drafts:
+        assert (draft.provider, draft.recipients, draft.approved_at) == (None, [], None)

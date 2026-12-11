@@ -132,6 +132,15 @@ TOOL_TITLES: dict[str, LocalizedText] = {
         "en": "Record source review",
     },
     "poll_communications": {"sv": "Uppdatera kommunikation", "en": "Refresh communications"},
+    "decide_communication_draft": {"sv": "Besluta om svar", "en": "Decide on a reply"},
+    "begin_communication_delivery": {
+        "sv": "Hämta godkänt svar för att skicka",
+        "en": "Take an approved reply to send",
+    },
+    "record_communication_delivery": {
+        "sv": "Notera hur det gick att skicka",
+        "en": "Record what became of a reply",
+    },
     "save_to_library": {"sv": "Spara i biblioteket", "en": "Save to library"},
     "capture_to_library": {"sv": "Lägg i bibliotekets inkorg", "en": "Add to library inbox"},
     "process_library_capture": {"sv": "Bearbeta sparad källa", "en": "Process saved source"},

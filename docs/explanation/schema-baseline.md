@@ -279,6 +279,42 @@ requests it may read, insert and delete, and update only `approved_at` and `pair
 changed afterwards. Neither table is exported. Rolling the migration back drops the two tables; a device that is already
 paired keeps its credential.
 
+## Migration 132: communication deliveries
+
+`132_communication_deliveries.py` is an additive (expand) migration. Sidekick never sends a message: it records which
+exact reply the owner approved, and what it is told became of it. `communication_drafts` gains where the reply goes (the
+service, the account, at most 20 recipients, a subject and a pointer to the message it answers), the owner's approval (a
+digest of everything that would be sent, and when it was given) and when the text of a sent reply was purged. The new
+table `communication_deliveries` has one row per attempt to send an approved draft: the digest it was taken on, the
+client that took it, when, and the outcome of pending, sent, failed or unknown, with what the report rests on and an
+error code or a pointer to the sent message. It never holds any of the text.
+
+A partial unique index allows one attempt per draft that has not failed, so an attempt of unknown outcome blocks another
+one until someone has checked the source. Two triggers hold the rules that compare a row with what it was, also for the
+application role: a draft becomes approved only from review, an approval and everything it covers are not rewritten
+while it stands or after the reply was sent, an attempt starts only on an approval of the same digest given at most 24
+hours earlier and with a start within five minutes of the database's clock, and a sent or failed outcome is final. The
+application role may read and insert attempts and update their outcome and digest, nothing else, and may not delete one:
+an attempt leaves with its draft, its matter or the owner's account.
+
+Rolling it back drops the table, the triggers and the new columns, which loses the destinations, the approvals and the
+failed attempts; a draft past review waits for review again. The rollback refuses to run while an attempt is sent,
+unknown or pending, because it would lose the only record that a reply went out, or may have. The owner export carries
+the new columns and the attempts (format 17). A restore never brings an approval along, because two instances must not
+send on one approval, and a delivery that was under way is restored with an unknown outcome.
+
+## Migration 133: an answer that was changed
+
+`133_review_log_supersedes.py` is an additive (expand) migration. `review_log` gains `supersedes`, which names the answer
+that this one takes the place of. The owner can change the latest answer on a card, on the day it was given. The log stays
+append-only: the change is a new row, and the replaced row is kept as it was written but counts nowhere, neither in the
+card's schedule nor in the day's answers. A unique constraint lets an answer be replaced at most once, and a composite
+foreign key holds the replacement to the same card and owner. No grant changes.
+
+Rolling it back deletes the replaced rows and drops the column, so that a replaced answer does not count again beside its
+replacement. The owner export carries the column (format 18), and a restore writes a replaced answer before the one that
+replaces it.
+
 ## Changing the schema: the checked-in fingerprint
 
 `backend/tests/fixtures/baseline-catalogue.json` is the schema fingerprint: after `yoyo apply` on an empty database,

@@ -32,6 +32,9 @@ SidekickErrorReason = Literal[
     "app_only",
     "context_reference_only",
     "context_full",
+    "approval_invalid",
+    "delivery_live",
+    "matter_resolved",
     "tier_full",
     "contact_not_in_not_now",
     "link_not_found",
@@ -41,6 +44,7 @@ SidekickErrorReason = Literal[
     "library_item_processed",
     "fact_already_decided",
     "answer_too_old",
+    "answer_not_changeable",
     "review_off",
 ]
 

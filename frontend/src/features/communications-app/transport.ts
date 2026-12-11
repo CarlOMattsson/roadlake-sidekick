@@ -1,6 +1,6 @@
 /**
- * The Communications room's reads and writes (issue #61, phase 1). Every call goes through the host's tools/call; the
- * room holds no credential and no URL, and sends nothing anywhere: phase 1 has no sending at all.
+ * The Communications room's reads and writes (issue #61). Every call goes through the host's tools/call; the room holds
+ * no credential and no URL, and sends nothing anywhere: the owner approves here, and Claude sends when asked.
  *
  * The shapes are the generated tool results (contracts/mcp-tools.generated.json). How the poll behaves, which the
  * schemas do not say, is in docs/reference/mcp/communications.md.
@@ -9,6 +9,7 @@ import type {
   CountsRecord,
   DraftSummaryRecord,
   ItemRowRecord,
+  ToolInputs,
   ToolResults,
 } from "@/lib/mcp/tool-results.generated";
 import { HostToolError } from "../mcp-apps/bridge";
@@ -28,10 +29,22 @@ export type ItemRead = Omit<
   "server_now"
 > & {
   server_now?: string;
+  /**
+   * The decisions about the open draft that can be made from here: the ones this read brought a ticket for. Empty in a
+   * host that drops the tickets (transport `holdsDecision`), so the room can say so.
+   */
+  decisions?: readonly Decision[];
 };
 export type ItemDetail = ItemRead["item"];
 export type Draft = ItemRead["drafts"][number];
 export type SourceKind = ItemRow["source_kind"];
+/** The message or thread a reply answers, and one attempt to send it (what Sidekick was told, never any text). */
+export type ReplyTarget = NonNullable<Draft["reply_target"]>;
+export type Delivery = Draft["deliveries"][number];
+/** What the owner decides about one draft, in the app only (decide_communication_draft). */
+export type Decision = ToolInputs["decide_communication_draft"]["decision"];
+const DECISIONS: readonly Decision[] = ["approve", "revoke", "reopen"];
+const DECIDE_TOOL = "decide_communication_draft";
 /** A short excerpt or summary of the source: text from another service, kept at most 24 hours (use-source-text.ts). */
 export type ContextRow = ItemDetail["context"][number];
 /** What Claude looked at in one source, and when. */
@@ -172,6 +185,15 @@ export type CommunicationsTransport = {
   saveItems: (rows: ItemChangeRow[], key: string) => Promise<SavedItems>;
   saveDraft: (write: DraftWrite, key: string) => Promise<SavedDraft>;
   /**
+   * The owner's decision about the draft with this digest, the one on screen; the server refuses it when the draft has
+   * changed since. Absent where the host cannot call it.
+   */
+  decide?: (
+    draft: { id: string; digest: string },
+    decision: Decision,
+    key: string,
+  ) => Promise<DraftSummary>;
+  /**
    * Searches the owner's records of one kind by words (the `search` tool, two letters or more). Absent where the
    * host cannot call it: the room then keeps the links it shows and offers only Remove.
    */
@@ -260,11 +282,25 @@ export function reviewArgs(plan: ReviewPlan, key: string): object {
 export function createCommunicationsTransport(
   call: RoomTransport["call"],
   supportsTool?: RoomTransport["supportsTool"],
+  holdsDecision?: RoomTransport["holdsDecision"],
 ): CommunicationsTransport {
   return {
     list: (filter, cursor) =>
       call<QueueRead>("get_communications", listArgs(filter, cursor)),
-    item: (id) => call<ItemRead>("get_communication_item", { item_id: id }),
+    item: async (id) => {
+      const read = await call<ItemRead>("get_communication_item", {
+        item_id: id,
+      });
+      const open = read.drafts.find((draft) => draft.closed_at === null);
+      return {
+        ...read,
+        decisions: open
+          ? DECISIONS.filter((decision) =>
+              holdsDecision?.(DECIDE_TOOL, { draft_id: open.id, decision }),
+            )
+          : [],
+      };
+    },
     saveItems: (rows, key) =>
       call<SavedItems>("save_communication_items", {
         items: rows,
@@ -272,6 +308,17 @@ export function createCommunicationsTransport(
       }),
     saveDraft: (write, key) =>
       call<SavedDraft>("save_communication_draft", draftArgs(write, key)),
+    ...(supportsTool?.(DECIDE_TOOL) === false
+      ? {}
+      : {
+          decide: (draft, decision, key) =>
+            call<ToolResults["decide_communication_draft"]>(DECIDE_TOOL, {
+              draft_id: draft.id,
+              digest: draft.digest,
+              decision,
+              idempotency_key: key,
+            }).then((answer) => answer.draft),
+        }),
     ...(supportsTool?.("search") === false
       ? {}
       : {
@@ -365,6 +412,11 @@ export function currentVersionOf(error: unknown): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value > 0
     ? value
     : undefined;
+}
+
+/** A decision the server refused because it came without a ticket that holds: none, an old one or a used one. */
+export function isTicketRefusal(error: unknown): boolean {
+  return error instanceof HostToolError && error.reason === "app_only";
 }
 
 /** A record that went to the trash, or was never there. */

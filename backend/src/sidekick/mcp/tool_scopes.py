@@ -292,6 +292,13 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         "save_communication_draft",
         "set_communication_context",
         "record_communication_review",
+        "decide_communication_draft",
+    ),
+    # The hand-over of an approved reply and its outcome: opt-in, for the owner's own connector.
+    **_tools(
+        ToolScopes(("communications:deliver",)),
+        "begin_communication_delivery",
+        "record_communication_delivery",
     ),
     # Priorities: the owner's board. The reads and the write also name the linked area, project,
     # process, contact or task, each only with the read scope of its room.

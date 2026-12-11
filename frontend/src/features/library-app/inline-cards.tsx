@@ -18,6 +18,7 @@ import {
   itemTarget,
   originOf,
   pageTarget,
+  snippetText,
   stepOf,
   titleOf,
 } from "./model";
@@ -46,7 +47,11 @@ export function ListCard({
   const topics =
     searched || result.view !== "topics" ? [] : (result.topics ?? []);
   const isTopics = !searched && result.view === "topics";
-  const here = isTopics ? topics.length : result.items.length;
+  // The topics a search found come first, as in the room's own search, each marked with what it is.
+  const found = searched ? (result.pages ?? []).slice(0, CARD_ROWS) : [];
+  const here = isTopics
+    ? topics.length
+    : result.items.length + (searched ? (result.pages?.length ?? 0) : 0);
   const total = Math.max(result.total ?? 0, here);
   const waits = !searched && result.view === "unprocessed";
   const title =
@@ -82,11 +87,23 @@ export function ListCard({
         </ul>
       ) : here > 0 ? (
         <SourceRows
-          rows={result.items.slice(0, CARD_ROWS)}
+          rows={result.items.slice(0, CARD_ROWS - found.length)}
           t={t}
           label={title}
           onNavigate={onOpen}
-        />
+        >
+          {found.map((page) => (
+            <Row
+              key={page.id}
+              primary={page.title}
+              secondary={[t.topic, snippetText(page.snippet)]
+                .filter(Boolean)
+                .join(" · ")}
+              navigates={Boolean(onOpen)}
+              onOpen={onOpen && (() => onOpen(pageTarget(page)))}
+            />
+          ))}
+        </SourceRows>
       ) : null}
       {waits && total > 0 ? (
         <p className="sk-card__meta">{t.toProcessHint}</p>
@@ -140,7 +157,9 @@ export function ItemCard({
       title={titleOf(row)}
       aria-label={t.title}
     >
-      <p className="sk-card__meta">{meta.join(" · ")}</p>
+      {meta.length > 0 ? (
+        <p className="sk-card__meta">{meta.join(" · ")}</p>
+      ) : null}
       {row.summary ? <p className="lib-card__summary">{row.summary}</p> : null}
       {row.reading_state === "read" ? null : (
         <div className="lib-card__actions">

@@ -230,10 +230,13 @@ def test_the_same_answer_twice_writes_once(env: Env) -> None:
     env.answer_card(card_id, Grade.GOOD, NOW, key="phone-1")
     before = env.stored(card_id)
 
-    again = env.answer_card(card_id, Grade.AGAIN, NOW + timedelta(minutes=1), key="phone-1")
+    again = env.answer_card(card_id, Grade.GOOD, NOW + timedelta(minutes=1), key="phone-1")
+    other = env.answer_card(card_id, Grade.AGAIN, NOW + timedelta(minutes=1), key="phone-1")
 
     assert again.outcome is AnswerOutcome.DUPLICATE
-    assert again.card == before
+    # Another grade under the key is not the same answer: it is told apart, never taken silently.
+    assert other.outcome is AnswerOutcome.CONFLICT
+    assert again.card == other.card == before
     assert env.stored(card_id) == before
     assert len(env.entries(card_id)) == 1
 

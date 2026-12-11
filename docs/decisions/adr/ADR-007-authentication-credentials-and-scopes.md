@@ -1,6 +1,6 @@
 # ADR-007: Authenticate with purpose-separated, hashed credentials and enforce scopes in the use cases
 
-- Status: Accepted (D-090, 2026-11-11); records the delivered design, no behaviour changed. Revised 2026-11-16: the vocabulary gains the opt-in scope `ai:run` (ADR-011, D-096); the decision is unchanged. Revised 2026-11-22: `automation:read` and `automation:write` get their first meaning and the opt-in scope `automation:run` is added (ADR-013, D-098); the decision is unchanged. Amended 2026-11-28: `license:write` also allows listing and revoking connections; see "Amendment 2026-11-28" below.
+- Status: Accepted (D-090, 2026-11-11); records the delivered design, no behaviour changed. Revised 2026-11-16: the vocabulary gains the opt-in scope `ai:run` (ADR-011, D-096); the decision is unchanged. Revised 2026-11-22: `automation:read` and `automation:write` get their first meaning and the opt-in scope `automation:run` is added (ADR-013, D-098); the decision is unchanged. Revised 2026-12-11: the opt-in scope `communications:deliver` is added (ADR-015, D-099); the decision is unchanged. Amended 2026-11-28: `license:write` also allows listing and revoking connections; see "Amendment 2026-11-28" below.
 - Date: 2026-11-11
 - Owners: Sidekick application maintainers
 
@@ -50,7 +50,8 @@ rewritten at most once a minute.
   set the instance's license key. `automation:read`, `automation:write` and `ai:run` are
   opt-in: a default token never has them (`OPT_IN_SCOPES`, `TOKEN_SCOPES`). `ai:run` alone allows a client to
   start an approved AI step and report its result (ADR-011); it does not allow approving a plan or accepting a
-  result, which need `tasks:write`.
+  result, which need `tasks:write`. `communications:deliver` is opt-in as well: it alone allows a client to take the
+  text of a reply the owner approved and to record what became of it (ADR-015); it approves nothing.
 - Device scopes are a separate vocabulary (`COMPANION_SCOPES`, `companion:*`). No MCP credential can hold one and a
   device holds nothing else, so a paired phone is never handed `tasks:write` itself; the companion adapter maps each
   capability to a fixed set of operations (`backend/src/sidekick/companion/operations.py`).

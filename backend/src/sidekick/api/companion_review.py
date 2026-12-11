@@ -13,9 +13,14 @@ its structured content (`sidekick.structured.review`):
 - `GET  /companion/v1/review/cards/{card_id}` = both sides of one card, for the owner's phone only
 - `POST /companion/v1/review/answers`         = one to 50 answers, `{"answers": [{"card_id",
   "grade": "again" | "good", "reviewed_at" (with a time zone), "client_review_id" (8-64
-  characters), "duration_ms"}]}`; the answer on `{"outcomes": [...], "review": {...}}`, one outcome
-  for each answer in the order sent: `ok`, `duplicate` (a success: that answer was written
-  before), `card_gone` or `too_old`. One answer that cannot be written never stops the others
+  characters), "duration_ms", "corrects"}]}`; the answer on `{"outcomes": [...], "review": {...}}`,
+  one outcome for each answer in the order sent: `ok`, `duplicate` (a success: that answer was
+  written before), `card_gone`, `too_old`, `conflict` (that key came with another answer before) or
+  `not_changeable`. One answer that cannot be written never stops the others
+
+The owner may change the latest answer on a card, on the day it was given: `corrects` is its id,
+which `review.last_answer` names, and `reviewed_at` the moment of the change. The new answer takes
+the place of the old one; any other answer is `not_changeable`.
 
 An answer carries its own key, `client_review_id`, so a phone that was offline and sends the same
 answers again writes nothing twice; the route needs no `Idempotency-Key`. Another owner's card is
@@ -78,6 +83,7 @@ class AnswerItem(_Body):
         str, Field(min_length=MIN_CLIENT_ID_CHARS, max_length=MAX_CLIENT_ID_CHARS)
     ]
     duration_ms: Annotated[int, Field(ge=0, le=MAX_DURATION_MS)] | None = None
+    corrects: UUID | None = None
 
 
 class AnswersBody(_Body):
@@ -129,6 +135,7 @@ def add_review_routes(router: CompanionRouter, rooms: Collection[str]) -> None:
                 reviewed_at=item.reviewed_at,
                 client_review_id=item.client_review_id,
                 duration_ms=item.duration_ms,
+                corrects=item.corrects,
             )
             for item in body.answers
         ]

@@ -5,6 +5,10 @@ import {
   connectionsEn,
   connectionsSv,
 } from "@/features/control-app/connections-labels";
+import { roomOfKind } from "@/features/control-app/kind-room";
+import { openTargetOf } from "@/features/control-app/open-target";
+import { declareEnabledRooms } from "@/features/mcp-apps/enabled-rooms";
+import { readRepoFile } from "@tests/helpers/source-files";
 import {
   actionName,
   controlEn,
@@ -312,5 +316,46 @@ describe("Connections labels", () => {
     expect(connectionsEn.capabilitiesLabel(6, "Pixel 8")).toBe(
       "6 permissions for Pixel 8",
     );
+  });
+});
+
+describe("the kinds the trash may hold", () => {
+  /** Every kind `list_trash` can be asked for, out of the server's own contract. */
+  const tools = JSON.parse(
+    readRepoFile("contracts/mcp-tools.generated.json"),
+  ) as { name: string }[];
+  const enums: string[][] = [];
+  JSON.stringify(
+    tools.find((tool) => tool.name === "list_trash"),
+    (key, value: unknown) => {
+      if (key === "enum") enums.push(value as string[]);
+      return value;
+    },
+  );
+  const kinds = enums.find((values) => values.includes("task")) ?? [];
+
+  it("includes the library's", () => {
+    expect(kinds).toEqual(
+      expect.arrayContaining(["library_item", "library_page"]),
+    );
+  });
+
+  it.each(kinds)("%s has a word in both languages, and a room", (kind) => {
+    expect(controlSv.kinds[kind]).toBeTruthy();
+    expect(controlEn.kinds[kind]).toBeTruthy();
+    expect(roomOfKind(kind)).toBeDefined();
+  });
+
+  it("opens a restored source only where the Library is on", () => {
+    const source = { kind: "library_item", id: "s1", label: "Sömn" };
+    expect(openTargetOf(source)).toBeUndefined();
+    declareEnabledRooms(["work", "library"]);
+    expect(openTargetOf(source)).toEqual({
+      room: "library",
+      view: "item",
+      id: "s1",
+      label: "Sömn",
+    });
+    declareEnabledRooms(undefined);
   });
 });

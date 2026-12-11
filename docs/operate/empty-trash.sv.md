@@ -26,7 +26,8 @@ borttagning skrivs i granskningsloggen som en borttagning i appen. Det är säke
 [säkerhetskopia](backup-and-restore.sv.md) först om du kan vilja ha tillbaka posterna.
 
 Vad som tas bort och vad som blir kvar. Kommandot raderar själva posten med de kopplingar och etiketter som hänger på
-den, och köar, när minnet är på, borttagning av dess minneskopia. Det skriver inte om historiken. Aktivitetsflödet och ändringsloggen är
+den, och köar, när minnet är på, borttagning av dess minneskopia. En källa i biblioteket tar med sig sina faktakort och
+alla svar du har gett på dem; räkningen utan `--yes` säger det när en källa ligger i papperskorgen. Det skriver inte om historiken. Aktivitetsflödet och ändringsloggen är
 append-only: de behåller den titel eller det namn som skrevs vid varje ändring, och för uppgifter också beskrivning och
 fältvärden, även när posten är borta. Granskningsloggen behåller en rad med posttyp och id, utan text. En dagbokspost tas
 aldrig bort för gott, och inte heller dess källa: källor är oföränderliga och kan inte läggas i papperskorgen, och

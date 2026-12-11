@@ -1,4 +1,5 @@
 import type { AppLocale } from "../mcp-apps/app-locale";
+import { approvalEn, approvalSv } from "./approval-labels";
 import { matterViewEn, matterViewSv } from "./matter-labels";
 import { sourceEn, sourceSv } from "./source-labels";
 import type { Turn } from "./queue-state";
@@ -11,7 +12,7 @@ import type {
 
 /**
  * The Communications room's words. English is the type, Swedish the default (the app's own language setting); the
- * type keeps the two sets identical (locale parity). No word promises sending: phase 1 sends nothing.
+ * type keeps the two sets identical (locale parity). No word promises that Sidekick sends: it never does.
  */
 export const communicationsEn = {
   title: "Communications",
@@ -63,10 +64,17 @@ export const communicationsEn = {
   draftShort: {
     editing: "draft",
     ready_for_review: "draft to review",
+    approved: "draft approved",
+    delivery_pending: "being sent",
+    sent: "reply sent",
+    failed: "not sent",
+    delivery_unknown: "check if sent",
     cancelled: "draft discarded",
   } satisfies Record<DraftState, string>,
   showAll: (n: number) => `Show all ${n}`,
   loadMore: "Show more",
+  moreFailed: "Could not load more.",
+  listFailed: "Could not load the list.",
   emptyOpen: "Nothing waiting.",
   emptyOther: "Nothing here.",
   emptyHint:
@@ -136,6 +144,7 @@ export const communicationsEn = {
   /** The source, its temporary text and the coverage line: source-labels.ts. */
   source: sourceEn,
   itemGone: "This matter is no longer here. It may be in the trash.",
+  toList: "To the list",
   itemChanged: "Claude changed this matter",
   itemChangedBody:
     "Your note is still here and not saved. Save it again to keep it.",
@@ -146,6 +155,11 @@ export const communicationsEn = {
   draftStates: {
     editing: "Being written",
     ready_for_review: "Ready to review",
+    approved: "Approved",
+    delivery_pending: "Being sent",
+    sent: "Sent",
+    failed: "Not sent",
+    delivery_unknown: "Unclear if it was sent",
     cancelled: "Discarded",
   } satisfies Record<DraftState, string>,
   noDraft: "No draft.",
@@ -164,7 +178,7 @@ export const communicationsEn = {
   /** The draft's back row, its ⋯, its form on the card and the line under its heading (design 2.5). */
   draftBack: "Matter",
   draftMore: "More for the draft",
-  draftForms: { draft: "Draft", ready: "Ready to review" },
+  draftForms: { draft: "Draft" },
   draftTo: (label: string) => `To ${label}`,
   draftNoRecipient: "No recipient yet",
   draftNoText: "No text yet.",
@@ -176,7 +190,10 @@ export const communicationsEn = {
     assistant: (time: string) => `Claude wrote last at ${time}`,
     owner: (time: string) => `You wrote last at ${time}`,
   },
-  draftNoSending: "Nothing is sent from here. Ask Claude to send the text.",
+  draftNoSending:
+    "Nothing is sent from here. You approve the text when it is ready, and Claude sends it when you ask.",
+  /** Approving the reply and what became of it: approval-labels.ts. */
+  approval: approvalEn,
   conflictTitle: "Claude changed the draft",
   conflictBody: "Nothing is overwritten. Choose which text counts.",
   yourText: "Your text · not saved",
@@ -305,10 +322,17 @@ export const communicationsSv: CommunicationsLabels = {
   draftShort: {
     editing: "utkast",
     ready_for_review: "utkast att granska",
+    approved: "utkast godkänt",
+    delivery_pending: "skickas",
+    sent: "svar skickat",
+    failed: "inte skickat",
+    delivery_unknown: "kolla om skickat",
     cancelled: "utkast kastat",
   },
   showAll: (n) => `Visa alla ${n}`,
   loadMore: "Visa fler",
+  moreFailed: "Det gick inte att hämta fler.",
+  listFailed: "Det gick inte att hämta listan.",
   emptyOpen: "Inget väntar.",
   emptyOther: "Inget här.",
   emptyHint:
@@ -373,6 +397,7 @@ export const communicationsSv: CommunicationsLabels = {
   matterView: matterViewSv,
   source: sourceSv,
   itemGone: "Ärendet finns inte längre här. Det kan ligga i papperskorgen.",
+  toList: "Till listan",
   itemChanged: "Claude har ändrat ärendet",
   itemChangedBody:
     "Din anteckning finns kvar men är inte sparad. Spara igen för att behålla den.",
@@ -382,6 +407,11 @@ export const communicationsSv: CommunicationsLabels = {
   draftStates: {
     editing: "Skrivs",
     ready_for_review: "Klart att granska",
+    approved: "Godkänt",
+    delivery_pending: "Skickas",
+    sent: "Skickat",
+    failed: "Inte skickat",
+    delivery_unknown: "Oklart om det skickades",
     cancelled: "Kastat",
   },
   noDraft: "Inget utkast.",
@@ -399,7 +429,7 @@ export const communicationsSv: CommunicationsLabels = {
   discardNo: "Behåll",
   draftBack: "Ärendet",
   draftMore: "Fler val för utkastet",
-  draftForms: { draft: "Utkast", ready: "Klart att granska" },
+  draftForms: { draft: "Utkast" },
   draftTo: (label: string) => `Till ${label}`,
   draftNoRecipient: "Ingen mottagare än",
   draftNoText: "Ingen text än.",
@@ -411,7 +441,9 @@ export const communicationsSv: CommunicationsLabels = {
     assistant: (time: string) => `Claude skrev senast ${time}`,
     owner: (time: string) => `Du skrev senast ${time}`,
   },
-  draftNoSending: "Inget skickas härifrån. Be Claude skicka texten.",
+  draftNoSending:
+    "Inget skickas härifrån. Du godkänner texten när den är klar, och Claude skickar när du ber om det.",
+  approval: approvalSv,
   conflictTitle: "Claude har ändrat utkastet",
   conflictBody: "Inget är överskrivet. Välj vilken text som gäller.",
   yourText: "Din text · inte sparad",

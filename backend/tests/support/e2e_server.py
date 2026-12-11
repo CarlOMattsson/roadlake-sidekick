@@ -6,7 +6,9 @@ Run it from `backend/` with the test database environment loaded (`tools/test-db
 
 It migrates and empties the test database, creates one user with a personal token, serves the full
 application (the MCP endpoint at `/mcp/`) with uvicorn on a free loopback port, and prints one JSON
-line `{"url": ..., "token": ...}` once the server accepts requests. The process runs until it is
+line `{"url": ..., "token": ..., "rooms": [...]}` once the server accepts requests. Every room is on
+unless `SIDEKICK_ENABLED_ROOMS` names others; `rooms` is what the server shows, for a host that
+declares them in the app document as the server's own resource does. The process runs until it is
 stopped. Only the guarded test database is touched, and the token exists for this run only.
 """
 
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import socket
 import sys
 
@@ -21,6 +24,7 @@ import uvicorn
 
 from sidekick.api.app import create_app
 from sidekick.shared.auth import MCP_SCOPES
+from sidekick.shared.rooms import ordered
 from tests.db import database_factory
 from tests.support.settings import make_settings
 
@@ -28,7 +32,10 @@ LOOPBACK = "127.0.0.1"
 
 
 async def serve() -> None:
-    app = create_app(make_settings(), database_factory())
+    settings = make_settings()
+    if rooms := os.environ.get("SIDEKICK_ENABLED_ROOMS"):
+        settings = settings.model_copy(update={"enabled_rooms": rooms})
+    app = create_app(settings, database_factory())
     auth = app.state.container.auth
     user_id = auth.provision_user("e2e-owner", "E2E Owner")
     token = auth.create_personal_token(user_id, "e2e", scopes=frozenset(MCP_SCOPES))
@@ -41,7 +48,12 @@ async def serve() -> None:
         if started.done():
             await started
         await asyncio.sleep(0.05)
-    print(json.dumps({"url": f"http://{LOOPBACK}:{port}", "token": token}), flush=True)
+    announcement = {
+        "url": f"http://{LOOPBACK}:{port}",
+        "token": token,
+        "rooms": list(ordered(settings.enabled_room_set)),
+    }
+    print(json.dumps(announcement), flush=True)
     await started
 
 

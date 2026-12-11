@@ -9,7 +9,7 @@ import { useRoomShortcuts } from "../mcp-apps/ui/shortcut-registry";
 import { EmptyState } from "../mcp-apps/ui/states";
 import { TagFilter } from "../mcp-apps/ui/tags";
 import { CaptureField } from "./capture-field";
-import type { LibraryItemResult, LibraryRow } from "./contract";
+import type { LibraryItemResult, SourceHit, TopicHit } from "./contract";
 import { HomeHead, type LibraryTab } from "./home-head";
 import type { LibraryLabels } from "./labels";
 import {
@@ -17,6 +17,7 @@ import {
   itemTarget,
   pageTarget,
   rowMeta,
+  snippetText,
   titleOf,
   without,
 } from "./model";
@@ -375,7 +376,9 @@ function Waiting({
   );
 }
 
-/** Search over the whole library, at the window's foot; a hit opens its source. */
+type Hit = { id: string } & ({ topic: TopicHit } | { source: SourceHit });
+
+/** Search over the whole library, at the window's foot: the topics that match, then the sources. A hit opens its record. */
 function LibrarySearchSheet({
   api,
   t,
@@ -388,12 +391,18 @@ function LibrarySearchSheet({
   onClose: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const search = useSheetSearch<LibraryRow>((query) =>
-    api.search(query).then(({ items }) => ({ items, next_cursor: null })),
+  const search = useSheetSearch<Hit>((query) =>
+    api.search(query).then(({ items, pages }) => ({
+      items: [
+        ...(pages ?? []).map((topic) => ({ id: topic.id, topic })),
+        ...items.map((source) => ({ id: source.id, source })),
+      ],
+      next_cursor: null,
+    })),
   );
   useEffect(() => input.current?.focus(), []);
   return (
-    <SearchSheet<LibraryRow>
+    <SearchSheet<Hit>
       title={t.search}
       words={{
         close: t.close,
@@ -408,19 +417,44 @@ function LibrarySearchSheet({
       busy={false}
       inputRef={input}
       onClose={onClose}
-      renderHit={(row) => (
-        <button
-          type="button"
-          className="sk-search-sheet__row"
-          disabled={!onNavigate}
-          onClick={() => onNavigate?.(itemTarget(row))}
-        >
-          <span className="sk-search-sheet__name">
-            {titleOf(row)}
-            <span className="sk-search-sheet__meta">{rowMeta(row, t)}</span>
-          </span>
-        </button>
-      )}
+      groupOf={(hit) => ("topic" in hit ? t.topics : t.sources)}
+      renderHit={(hit) => {
+        const [target, title, meta, snippet] =
+          "topic" in hit
+            ? [
+                pageTarget(hit.topic),
+                hit.topic.title,
+                undefined,
+                hit.topic.snippet,
+              ]
+            : [
+                itemTarget(hit.source),
+                titleOf(hit.source),
+                rowMeta(hit.source, t),
+                hit.source.snippet,
+              ];
+        const words = snippetText(snippet);
+        return (
+          <button
+            type="button"
+            className="sk-search-sheet__row"
+            disabled={!onNavigate}
+            onClick={() => onNavigate?.(target)}
+          >
+            <span className="sk-search-sheet__name">
+              {title}
+              {meta ? (
+                <span className="sk-search-sheet__meta">{meta}</span>
+              ) : null}
+              {words ? (
+                <span className="sk-search-sheet__meta lib-snippet">
+                  {words}
+                </span>
+              ) : null}
+            </span>
+          </button>
+        );
+      }}
     />
   );
 }

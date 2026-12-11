@@ -25,6 +25,7 @@ import {
   openSimulatedApp,
   readBuiltApp,
   waitForAppInitialized,
+  withEnabledRooms,
   type AppLocale,
 } from "./mcp-host-fixture";
 
@@ -107,6 +108,7 @@ export const rows = {
     title: "Anteckningar från föreläsningen om glömska",
     url: null,
     source_domain: null,
+    captured_via: "companion",
     read_next: false,
     reading_state: "read",
     memorised: true,
@@ -131,6 +133,7 @@ export const rows = {
     title: "Tre råd om att läsa långa texter på skärm",
     url: null,
     source_domain: null,
+    captured_via: "app",
     summary: null,
     read_next: false,
     topics: [],
@@ -319,8 +322,22 @@ export const review = {
 
 export const search: LibrarySearch = {
   query: "sömn",
-  items: [rows.sleep, rows.note],
-  total: 2,
+  items: [
+    {
+      ...rows.sleep,
+      snippet:
+        "Sömnen sorterar När du **sover** går hjärnan igenom dagen. Det som hör ihop med något du redan kan befästs.",
+    },
+    rows.note,
+  ],
+  pages: [
+    {
+      ...learning,
+      snippet:
+        "## Det som hjälper Att ta fram svaret själv, och att sova på saken. Se [[Värmepumpar i äldre hus|en annan sida]].",
+    },
+  ],
+  total: 3,
 };
 
 export const ok = (structuredContent: unknown) => ({ structuredContent });
@@ -389,10 +406,15 @@ export const libraryReplies = (
 
 /** The built app with the Library declared on, as the backend declares SIDEKICK_ENABLED_ROOMS. */
 export function libraryApp(locale: AppLocale = "sv"): string {
-  return readBuiltApp("sidekick", locale).replace(
-    "<head>",
-    '<head><meta name="sidekick-rooms" content="work,start,journal,shopping,contacts,library,control">',
-  );
+  return withEnabledRooms(readBuiltApp("sidekick", locale), [
+    "work",
+    "start",
+    "journal",
+    "shopping",
+    "contacts",
+    "library",
+    "control",
+  ]);
 }
 
 /** Opens the app on the result of `tool`, as Claude does after the call. */

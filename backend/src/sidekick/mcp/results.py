@@ -93,6 +93,18 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
         "The matter already holds five context rows. Replace one with its context_id, or clear "
         "one, then write again."
     ),
+    "approval_invalid": (
+        "The owner's approval does not hold: there is none, it is older than 24 hours, or the "
+        "draft is not the one that was approved. Send nothing; ask the owner to approve it in the "
+        "app."
+    ),
+    "delivery_live": (
+        "An earlier attempt to send this draft is not known to have failed. Send nothing; check "
+        "the source and report that attempt with record_communication_delivery."
+    ),
+    "matter_resolved": (
+        "The matter is resolved, so no reply to it is approved or sent. The owner reopens it first."
+    ),
     "tier_full": (
         "That tier already holds three priorities. Ask the owner which one should give way, then "
         "write again with replaces_id, or move or remove one first."
@@ -118,6 +130,9 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
     "library_item_processed": ("That source already has a text. Read it with get_library_item."),
     "fact_already_decided": "That fact was already accepted or rejected. List the facts again.",
     "answer_too_old": "An answer is accepted for at most 30 days.",
+    "answer_not_changeable": (
+        "Only the latest answer on a card can be changed, and only on the day it was given."
+    ),
     "review_off": (
         "Ask the owner whether to turn it on, then call update_review_settings with enabled true."
     ),

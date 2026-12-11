@@ -34,9 +34,11 @@ from sidekick.review.domain.cards import (
 from sidekick.review.domain.scheduling import Grade
 from sidekick.shared.types import UNSET
 from sidekick.structured.review import (
+    AnswerOutput,
     CardStateOutput,
     ReviewCardOutput,
     ReviewOutput,
+    answer_output,
     card_output,
     card_state_output,
     review_output,
@@ -49,7 +51,10 @@ GET_DESCRIPTION = (
     "answers in the app. Refused with review_off until the owner turns repetition on."
 )
 CARD_DESCRIPTION = "The app's own read of both sides of one card."
-ANSWER_DESCRIPTION = "The owner's answer to one card, given in the app."
+ANSWER_DESCRIPTION = (
+    "The owner's answer to one card, given in the app. With corrects, the answer_id of the latest "
+    "answer on that card, it takes that answer's place; only on the same day."
+)
 SETTINGS_DESCRIPTION = (
     "Change the owner's repetition: enabled (off keeps every card), include_library, new_per_day "
     "(0-50), max_reviews_per_day (10-1000), push_enabled and push_local_time (HH:MM, one reminder "
@@ -109,7 +114,7 @@ def _register_app_only(mcp: FastMCP, ctx: ToolContext) -> None:
     @mcp.tool(
         name="answer_review",
         description=ANSWER_DESCRIPTION,
-        output_schema=output_schema(ReviewOutput),
+        output_schema=output_schema(AnswerOutput),
         annotations=WRITE,
         app=AppConfig(visibility=["app"]),
         meta={REQUIRES_APP_META: True},
@@ -121,8 +126,9 @@ def _register_app_only(mcp: FastMCP, ctx: ToolContext) -> None:
         reviewed_at: AwareDatetime,
         idempotency_key: IdempotencyKey,
         duration_ms: Annotated[int | None, Field(ge=0, le=MAX_DURATION_MS)] = None,
+        corrects: UUID | None = None,
     ) -> ToolResult:
-        overview = ctx.container.review.answer(
+        answered = ctx.container.review.answer(
             ctx.actor_provider(),
             AnswerInput(
                 card_id=card_id,
@@ -130,10 +136,11 @@ def _register_app_only(mcp: FastMCP, ctx: ToolContext) -> None:
                 reviewed_at=reviewed_at,
                 client_review_id=client_id_of(idempotency_key),
                 duration_ms=duration_ms,
+                corrects=corrects,
             ),
             AnswerChannel.APP,
         )
-        output = review_output(overview)
+        output = answer_output(answered)
         return card_result(output.model_dump(mode="json"), _counts(output))
 
 

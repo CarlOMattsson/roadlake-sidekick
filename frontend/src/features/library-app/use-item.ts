@@ -60,13 +60,24 @@ export type ItemState = {
   /** Reads the source again in place. */
   reload: () => void;
   replace: (item: LibraryRow) => void;
-  /** The text read so far; undefined when the source has none. */
+  /** The text read so far, or what was captured when Claude has not tidied it; undefined when there is none. */
   text: string | undefined;
   /** More of the text waits on the server; `more` says how the last ask for it went. */
   hasMore: boolean;
   more: "idle" | "busy" | "failed";
   readOn: () => void;
 };
+
+/** The part of the text a result carries: the tidied text, or else the capture. */
+function partOf(
+  result: LibraryItemResult | undefined,
+): { text: string; next: number | null } | undefined {
+  if (result?.body)
+    return { text: result.body.markdown, next: result.body.next_offset };
+  if (result?.capture)
+    return { text: result.capture.text, next: result.capture.next_offset };
+  return undefined;
+}
 
 export function useItem(
   api: LibraryTransport,
@@ -75,7 +86,7 @@ export function useItem(
   initial?: LibraryItemResult,
 ): ItemState {
   // A result without the text (a save's answer, Claude's read of the summary) is read again for it.
-  const whole = initial?.body ? initial : undefined;
+  const whole = partOf(initial) ? initial : undefined;
   const [tick, setTick] = useState(0);
   const read = useCallback(() => api.item(id), [api, id]);
   const [state, retry, replaceResult] = useRead(
@@ -84,7 +95,7 @@ export function useItem(
     whole,
   );
   const value = state.phase === "ready" ? state.value : undefined;
-  const body = value?.body ?? undefined;
+  const body = partOf(value);
   // The parts after the first belong to the text they followed: a source whose text changed starts over.
   const [tail, setTail] = useState<{
     of: string;
@@ -92,18 +103,19 @@ export function useItem(
     next: number | null;
   }>();
   const [more, setMore] = useState<ItemState["more"]>("idle");
-  const after = body && tail?.of === body.markdown ? tail : undefined;
-  const next = after ? after.next : (body?.next_offset ?? null);
+  const after = body && tail?.of === body.text ? tail : undefined;
+  const next = after ? after.next : (body?.next ?? null);
 
   function readOn() {
     if (!body || next === null || more === "busy") return;
     setMore("busy");
     api.item(id, next).then(
-      (part) => {
+      (result) => {
+        const part = partOf(result);
         setTail({
-          of: body.markdown,
-          text: (after?.text ?? "") + (part.body?.markdown ?? ""),
-          next: part.body?.next_offset ?? null,
+          of: body.text,
+          text: (after?.text ?? "") + (part?.text ?? ""),
+          next: part?.next ?? null,
         });
         setMore("idle");
       },
@@ -116,7 +128,7 @@ export function useItem(
     retry,
     reload: () => setTick((count) => count + 1),
     replace: (item) => value && replaceResult({ ...value, item }),
-    text: body && body.markdown + (after?.text ?? ""),
+    text: body && body.text + (after?.text ?? ""),
     hasMore: next !== null,
     more,
     readOn,

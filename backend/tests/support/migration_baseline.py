@@ -49,6 +49,8 @@ PRIORITIES = "128_priorities"
 LIBRARY = "129_library"
 PUSH_REVIEW = "130_push_review_reminders"
 PAIRING_REQUESTS = "131_companion_pairing_requests"
+COMMUNICATION_DELIVERIES = "132_communication_deliveries"
+REVIEW_SUPERSEDES = "133_review_log_supersedes"
 
 
 # The catalogue facts a migration can change, each as sorted text rows. Deparsed definitions

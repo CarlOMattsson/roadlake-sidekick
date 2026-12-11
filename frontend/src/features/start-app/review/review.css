@@ -6,18 +6,54 @@
   gap: var(--sk-s4);
 }
 /* Title, count and card share the card's own column (ui/flip-card.css: 30rem, centred). */
-.sidekick-start .start-review__title,
+.sidekick-start .start-review__head,
 .sidekick-start .start-review__progress {
   box-sizing: border-box;
   width: 100%;
   max-width: 30rem;
   margin: 0 auto;
 }
+/* The card's ⋯ stands at the end of the title, its glyph on the column's edge and level with the title. Its box starts
+   where the row does, clear of the room strip above, and ends 8 into the gap under the row. Its phone panel takes a line
+   of its own. */
+.sidekick-start .start-review__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.sidekick-start .start-review__head > .sk-iconbtn {
+  margin-block-end: calc(-1 * var(--sk-s2));
+  margin-inline-end: calc((var(--sk-icon) - var(--sk-tap)) / 2);
+}
+.sidekick-start .start-review__head > .sk-menu-panel {
+  flex: 0 0 100%;
+}
 .sidekick-start .start-review__title {
+  margin: var(--sk-s2) 0 0;
   font: var(--sk-type-title);
   color: var(--sk-fg);
+}
+.sidekick-start .start-review__last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: var(--sk-s2);
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
 }
 .sidekick-start .start-review__wait {
   display: grid;
   gap: var(--sk-s3);
+}
+
+/* Large text (>= 150 % on a phone): the card keeps its column and its open link takes the lines it needs. */
+@container sk-frame (max-width: 17.25rem) {
+  .start-review-inline .sk-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .start-review-inline .sk-open-link {
+    white-space: normal;
+  }
 }

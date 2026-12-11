@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CycleIcon, FolderIcon } from "../mcp-apps/ui/icons";
+import { CycleIcon, FolderIcon, OpenBookIcon } from "../mcp-apps/ui/icons";
 
 /** The glyph of a record kind, drawn small beside a table row's title; the kind's name is its accessible name. */
 function glyphOf(kind: string): ReactNode {
@@ -38,6 +38,9 @@ function glyphOf(kind: string): ReactNode {
           <path d="M9 9h6M9 13h6" />
         </Outline>
       );
+    case "library_item":
+    case "library_page":
+      return <OpenBookIcon />;
     case "shopping_item":
     case "shopping_list":
       return (

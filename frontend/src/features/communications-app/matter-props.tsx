@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 
+import { buttonClass } from "../mcp-apps/ui/button";
 import { ChipChoices } from "../mcp-apps/ui/chip-choices";
 import { DueText } from "../mcp-apps/ui/due-text";
 import { ClockIcon } from "../mcp-apps/ui/icons";
@@ -207,12 +208,15 @@ export function MatterAnswers({
   item,
   labels,
   busy,
+  draftWaits = false,
   write,
   onAnswered,
 }: {
   item: ItemDetail;
   labels: CommunicationsLabels;
   busy: boolean;
+  /** A reply waits for the owner or is on its way: its own answer is then the screen's one primary. */
+  draftWaits?: boolean;
   write: Write;
   onAnswered: (changes: ItemChanges) => void;
 }) {
@@ -259,7 +263,10 @@ export function MatterAnswers({
       />
       <button
         type="button"
-        className="sk-btn sk-btn--primary sk-btn--compact comm-resolve"
+        className={buttonClass(
+          draftWaits ? "secondary" : "primary",
+          "sk-btn--compact comm-resolve",
+        )}
         disabled={busy}
         onClick={() => void answer({ state: "resolved" })}
       >

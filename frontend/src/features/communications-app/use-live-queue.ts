@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createPoller, type Poller } from "./poller";
+import { momentNow, serverClock, useServerAlarm } from "./server-clock";
 import { checkedSince } from "./sources";
 import {
   applyPoll,
+  nextStateEnd,
+  openingQueue,
   pollHadNews,
   queueOf,
+  sameFilter,
+  withEnded,
   withPage,
   withRows,
   type PollOutcome,
@@ -30,6 +35,10 @@ export type LiveQueue = {
   busy: boolean;
   /** The poll has failed PAUSED_AFTER times in a row. */
   paused: boolean;
+  /** What the owner asked for and did not get: a further page, or the whole list (another tab). */
+  unread: "more" | "list" | undefined;
+  /** Asks for it again. */
+  retry: () => void;
   setFilter: (filter: QueueFilter) => void;
   loadMore: () => void;
   /** Reads the queue again in place (Try again, a resync). */
@@ -41,6 +50,9 @@ export type LiveQueue = {
   /** The owner typed or chose: keep the fast pace. */
   touch: () => void;
 };
+
+/** The read that failed: a further page, or the list of a filter. */
+type Unread = "more" | { filter: QueueFilter };
 
 /** Whether a document is shown (not a background tab). */
 function documentShown(): boolean {
@@ -71,11 +83,19 @@ export function useLiveQueue({
     cause?: unknown;
   }>(() =>
     initial
-      ? { phase: "ready", queue: queueOf(initial, DEFAULT_FILTER) }
+      ? { phase: "ready", queue: openingQueue(initial) }
       : { phase: "reading" },
   );
+  // The server's time, which the drafts in the rows are timed by. A card can be drawn again from an old answer,
+  // so a device that says it is later than the answer is believed: an approval then at most reads as ended too early.
+  const [clock, setClock] = useState(() => {
+    const now = momentNow();
+    const told = serverClock(initial?.issued_at, now);
+    return told && { ...told, server: Math.max(told.server, now.wall) };
+  });
   const [busy, setBusy] = useState(false);
   const [failures, setFailures] = useState(0);
+  const [unread, setUnread] = useState<Unread | undefined>();
   // The queue as it is now, set at once with every change: a poll and a write that answer between two renders each
   // build on the other's result, never on a queue a render has not drawn yet.
   const queueRef = useRef(state.queue);
@@ -86,6 +106,8 @@ export function useLiveQueue({
   const filterRef = useRef<QueueFilter>(state.queue?.filter ?? DEFAULT_FILTER);
   // Bumped by every read of a whole queue: a poll or page that started before it answers for a queue no longer shown.
   const generation = useRef(0);
+  // The owner asked for a further page and has not got it yet.
+  const paging = useRef(false);
   const onPollRef = useRef(onPoll);
   useEffect(() => {
     onPollRef.current = onPoll;
@@ -95,24 +117,55 @@ export function useLiveQueue({
     apiRef.current = api;
   });
 
-  /** Reads a whole queue; every state change happens in the answer, so an effect may call it. */
+  /**
+   * Reads a whole queue; every state change happens in the answer, so an effect may call it. Read again, the same filter
+   * is read as far as it is shown, and one page further where the owner had just asked for more: a refresh takes no
+   * rows away and swallows no tap.
+   */
   const fetchQueue = useCallback(
     (filter: QueueFilter) => {
       const asked = ++generation.current;
       filterRef.current = filter;
-      apiRef.current.list(filter).then(
-        (answer) => {
-          if (asked !== generation.current) return;
-          setBusy(false);
-          show(queueOf(answer, filter));
-        },
-        (cause: unknown) => {
-          if (asked !== generation.current) return;
-          setBusy(false);
-          // Rows already shown stay; only a first read that failed shows the notice.
-          setState((prev) => (prev.queue ? prev : { phase: "failed", cause }));
-        },
-      );
+      const sent = momentNow();
+      const wanted = () => {
+        const held = queueRef.current;
+        return held && sameFilter(held.filter, filter)
+          ? held.items.length + (paging.current ? 1 : 0)
+          : 0;
+      };
+      const run = async () => {
+        const answer = await apiRef.current.list(filter);
+        let queue = queueOf(answer, filter);
+        let cut = false;
+        while (
+          asked === generation.current &&
+          queue.rest &&
+          queue.items.length < wanted()
+        ) {
+          const page = await apiRef.current
+            .list(filter, queue.rest.cursor)
+            .catch(() => undefined);
+          cut = page === undefined;
+          if (!page) break;
+          queue = withPage(queue, page);
+        }
+        if (asked !== generation.current) return;
+        paging.current = false;
+        setBusy(false);
+        setUnread(cut ? "more" : undefined);
+        setClock(serverClock(answer.issued_at, sent));
+        show(queue);
+      };
+      run().catch((cause: unknown) => {
+        if (asked !== generation.current) return;
+        paging.current = false;
+        setBusy(false);
+        const held = queueRef.current;
+        if (!held) return setState({ phase: "failed", cause });
+        // The rows shown stay, and so does their filter; what could not be read is said over them.
+        filterRef.current = held.filter;
+        setUnread({ filter });
+      });
     },
     [show],
   );
@@ -143,6 +196,14 @@ export function useLiveQueue({
       () => undefined,
     );
   }, [show]);
+
+  const draftEnd = nextStateEnd(state.queue);
+  useServerAlarm(clock, draftEnd, () => {
+    const held = queueRef.current;
+    if (!held || !draftEnd) return;
+    show(withEnded(held, draftEnd));
+    if (active) fetchQueue(filterRef.current);
+  });
 
   const poller = useRef<Poller | null>(null);
   const tick = useCallback(async (): Promise<"news" | "calm"> => {
@@ -206,20 +267,37 @@ export function useLiveQueue({
     [read],
   );
   const loadMore = useCallback(() => {
-    const held = queueRef.current;
-    if (!held?.nextCursor) return;
+    const first = queueRef.current;
+    if (!first?.rest || paging.current) return;
     const asked = generation.current;
+    paging.current = true;
     setBusy(true);
-    apiRef.current.list(held.filter, held.nextCursor).then(
-      (answer) => {
-        setBusy(false);
+    const run = async () => {
+      let held = first;
+      // A page read from the filter's start may hold only what is shown: the owner asked for more than that.
+      while (held.rest && held.items.length <= first.items.length) {
+        const page = await apiRef.current.list(held.filter, held.rest.cursor);
         const current = queueRef.current;
+        // A read of the whole queue began meanwhile: it reads the further page too.
         if (asked !== generation.current || !current) return;
-        show(withPage(current, answer));
-      },
-      () => setBusy(false),
-    );
+        held = withPage(current, page);
+        show(held);
+      }
+      paging.current = false;
+      setBusy(false);
+      setUnread(undefined);
+    };
+    run().catch(() => {
+      if (asked !== generation.current) return;
+      paging.current = false;
+      setBusy(false);
+      setUnread("more");
+    });
   }, [show]);
+  const retry = useCallback(() => {
+    if (unread === "more") loadMore();
+    else if (unread) read(unread.filter);
+  }, [loadMore, read, unread]);
   const reload = useCallback(() => {
     setFailures(0);
     read(filterRef.current);
@@ -240,6 +318,8 @@ export function useLiveQueue({
     cause: state.cause,
     busy,
     paused: failures >= PAUSED_AFTER,
+    unread: unread && (unread === "more" ? "more" : "list"),
+    retry,
     setFilter,
     loadMore,
     reload,

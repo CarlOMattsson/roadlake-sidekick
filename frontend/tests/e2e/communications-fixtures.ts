@@ -51,7 +51,12 @@ export function draftSummary(overrides: Record<string, unknown> = {}) {
     version: 1,
     state: "editing",
     last_edited_by: "assistant",
-    destination: { label: "Projektgruppen, e-post" },
+    destination: {
+      label: "Projektgruppen, e-post",
+      provider: null,
+      account_label: null,
+    },
+    approval_expires_at: null,
     digest: digest(1),
     body_length: 40,
     closed_at: null,
@@ -220,7 +225,18 @@ export function itemRead(
     drafts:
       draft === null
         ? []
-        : [{ ...draftSummary(draft), body: draftBody, ...draft }],
+        : [
+            {
+              ...draftSummary(draft),
+              body: draftBody,
+              recipients: [],
+              subject: null,
+              reply_target: null,
+              body_erased_at: null,
+              deliveries: [],
+              ...draft,
+            },
+          ],
   };
 }
 
@@ -234,6 +250,22 @@ export const calmPoll = (cursor = "cursor-1") => ({
 });
 
 export const ok = (structuredContent: unknown) => ({ structuredContent });
+
+/** An answer with the one-shot tickets of the owner's decisions about draft A, as the server hands them out in `_meta`. */
+export const okWithTickets = (
+  structuredContent: unknown,
+  decisions: readonly string[],
+) => ({
+  structuredContent,
+  _meta: {
+    "com.roadlake.sidekick/decisionTickets": Object.fromEntries(
+      decisions.map((decision) => [
+        `decide_communication_draft.${decision}:${ids.draftA}`,
+        `ticket-${decision}`,
+      ]),
+    ),
+  },
+});
 
 /** The built app with Communications declared on, as the backend declares SIDEKICK_ENABLED_ROOMS. */
 export function communicationsApp(locale: AppLocale = "sv"): string {

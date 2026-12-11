@@ -386,8 +386,8 @@ services:
     # environment as api, but only the settings it reads (see x-sidekick-env-common). It writes to the database (it
     # creates the tasks), so update.sh stops and restarts it with api (WORKERS there) and tools/work.sh pauses it during
     # a backup. Beyond the common set it builds the same container as api: the memory settings (the memory provider), the
-    # push flag (task changes queue a wake push), the license key and the media directory (the photo service is
-    # wired in the container; the worker stores and reads no photo).
+    # push flag (task changes queue a wake push), the Communications sources, the license key and the media directory
+    # (the photo service is wired in the container; the worker stores and reads no photo).
     #
     # It also mirrors the reading library to an Obsidian folder when SELFHOST_LIBRARY_VAULT_DIR in selfhost.env names one
     # (docs/operate/library-vault.md). Only this service mounts the folder. Without the variable the setting is empty, which
@@ -403,6 +403,8 @@ services:
       SIDEKICK_ENVIRONMENT: production
       SIDEKICK_PUSH_ENABLED:
       SIDEKICK_PUSH_WAKE_MIN_INTERVAL_SECONDS:
+      # Which mail sources keep the text of a sent reply: without it the worker would erase what api was told to keep.
+      SIDEKICK_COMMUNICATIONS_CONTEXT:
       SIDEKICK_LICENSE_PUBLIC_KEY:
       SIDEKICK_MEDIA_DIRECTORY: /var/lib/sidekick/media
       SIDEKICK_LIBRARY_VAULT_DIR: ${SELFHOST_LIBRARY_VAULT_DIR:+/var/lib/sidekick-vault}

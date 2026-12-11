@@ -7,16 +7,19 @@ import "./back-header.css";
 
 /**
  * The ⋯ of a detail view with a short menu: in the shell's Back row where there is one, else in a row of its own at the
- * view's end edge. Put it first in the view, so the phone's panel opens right under the row. Choosing an entry closes
- * the menu first.
+ * view's end edge. Put it first in the view, so the phone's panel opens right under the row. `inPlace` draws the bare ⋯
+ * where it stands instead: at the end of a title row the caller draws, for a view whose one narrow column would be far
+ * from a wide Back row's end. Choosing an entry closes the menu first.
  */
 export function BackMenu({
   label,
   items,
+  inPlace = false,
 }: {
   /** The ⋯'s accessible name ("Fler val för källan"). */
   label: string;
   items: readonly { label: string; danger?: boolean; onChoose: () => void }[];
+  inPlace?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -38,7 +41,9 @@ export function BackMenu({
   );
   return (
     <>
-      {inBack ? (
+      {inPlace ? (
+        tool
+      ) : inBack ? (
         <BackHeaderActions>{tool}</BackHeaderActions>
       ) : (
         <div className="sk-back-header__actions">{tool}</div>

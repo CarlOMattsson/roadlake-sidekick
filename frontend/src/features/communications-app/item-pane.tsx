@@ -53,12 +53,15 @@ export function ItemPane({
   open,
   api,
   onBack,
+  onClose,
+  trashedElsewhere,
   onNavigate,
   onOpenLink,
   sendMessage,
   narrow,
   onWritten,
   draft,
+  draftWaits,
   children,
 }: {
   labels: CommunicationsLabels;
@@ -71,6 +74,10 @@ export function ItemPane({
   >;
   /** The phone's way back to the queue; absent beside the queue. */
   onBack?: () => void;
+  /** Leaves the matter, at every width. */
+  onClose: () => void;
+  /** The queue has heard that the matter is in the trash: then a matter that cannot be read is there. */
+  trashedElsewhere: boolean;
   onNavigate?: (target: RoomTarget) => void;
   /** Opens the source through the host; resolves false when the host would not. */
   onOpenLink?: (url: string) => Promise<boolean>;
@@ -80,6 +87,8 @@ export function ItemPane({
   onWritten: () => void;
   /** The draft's card (one column), between the note and the chips. */
   draft?: ReactNode;
+  /** A reply waits for the owner or is on its way. */
+  draftWaits?: boolean;
   /** The draft under the matter (two panes). */
   children?: ReactNode;
 }) {
@@ -280,7 +289,15 @@ export function ItemPane({
     return (
       <div className="comm-item">
         {head}
-        <MessageBox severity="info" title={labels.itemGone} />
+        <MessageBox
+          severity="info"
+          title={trashedElsewhere ? m.trashed : labels.itemGone}
+          action={{ label: labels.toList, onClick: onClose }}
+        >
+          {trashedElsewhere && roomEnabled("control")
+            ? m.trashedWhere(controlEntry(appLocale()).label)
+            : null}
+        </MessageBox>
       </div>
     );
   if (open.phase === "failed")
@@ -468,6 +485,7 @@ export function ItemPane({
         item={item}
         labels={labels}
         busy={busy}
+        draftWaits={draftWaits}
         write={write}
         onAnswered={(changes) => {
           const back = item.state;

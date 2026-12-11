@@ -14,7 +14,10 @@ export type TableLabels = {
     action: string;
   };
   /** The room each kind of record lives in, as the shell names it. */
-  rooms: Record<"work" | "journal" | "contacts" | "shopping", string>;
+  rooms: Record<
+    "work" | "journal" | "contacts" | "shopping" | "communications" | "library",
+    string
+  >;
 };
 
 export const tableEn: TableLabels = {
@@ -32,6 +35,8 @@ export const tableEn: TableLabels = {
     journal: "Journal",
     contacts: "Contacts",
     shopping: "Shopping",
+    communications: "Communications",
+    library: "Library",
   },
 };
 
@@ -50,5 +55,7 @@ export const tableSv: TableLabels = {
     journal: "Dagbok",
     contacts: "Kontakter",
     shopping: "Inköp",
+    communications: "Kommunikation",
+    library: "Bibliotek",
   },
 };

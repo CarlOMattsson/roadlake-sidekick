@@ -2,9 +2,11 @@
 
 Every statement names the owner, and a row of another owner answers as not found, so no id reveals
 whether a row exists. The log is written once and never changed or deleted: the application role
-has no UPDATE or DELETE on `review_log`, and this store has no operation that would try. A card's
-schedule is a cache of folding its log; `record_answer` extends it when the answer is the newest
-and folds the whole log otherwise, with the card row locked. Nothing here logs a card or a name.
+has no UPDATE or DELETE on `review_log`, and this store has no operation that would try. An answer
+the owner changed is replaced by a new row that names it (`supersedes`); every read and count here
+leaves the replaced row out. A card's schedule is a cache of folding its log; `record_answer`
+extends it when the answer is the newest and folds the whole log otherwise, with the card row
+locked. Nothing here logs a card or a name.
 """
 
 from collections import defaultdict
@@ -14,15 +16,16 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from sidekick.review.domain.cards import (
     Answer,
     AnswerOutcome,
     AnswerResult,
     CardSource,
+    Correction,
     FoldReport,
     ReviewCard,
     ReviewSettings,
@@ -56,7 +59,6 @@ MAX_LIST_ROWS = 25_000
 _CONTACT_UNIQUE = "uq_review_cards_contact"
 _FACT_UNIQUE = "uq_review_cards_library_fact"
 _SOURCE_FKS = {"fk_review_cards_contact_owner", "fk_review_cards_library_fact_owner"}
-_LOG_UNIQUE = "uq_review_log_card_client_review"
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +70,14 @@ class FactFace:
     item_id: UUID | None
     source_title: str | None
     source_url: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class LatestAnswer:
+    """The answer the owner may still change, and the card it was given on."""
+
+    answer_id: UUID
+    card_id: UUID
 
 
 def _settings_from_row(row: ReviewSettingsRow) -> ReviewSettings:
@@ -175,13 +185,25 @@ def _card_row_for_source(
     )
 
 
-def _log_entries(session: Session, owner_id: UUID, card_id: UUID) -> list[LogEntry]:
-    rows = session.scalars(
+def _stands() -> ColumnElement[bool]:
+    """Whether a log row still counts: no later row replaced it."""
+
+    later = aliased(ReviewLogRow)
+    return ~select(later.id).where(later.supersedes == ReviewLogRow.id).exists()
+
+
+def _standing_rows(session: Session, owner_id: UUID, card_id: UUID) -> Sequence[ReviewLogRow]:
+    """The answers of a card that count, in fold order."""
+
+    return session.scalars(
         select(ReviewLogRow)
-        .where(ReviewLogRow.owner_id == owner_id, ReviewLogRow.card_id == card_id)
+        .where(ReviewLogRow.owner_id == owner_id, ReviewLogRow.card_id == card_id, _stands())
         .order_by(ReviewLogRow.reviewed_at, ReviewLogRow.id)
-    )
-    return [_entry_from_row(row) for row in rows]
+    ).all()
+
+
+def _log_entries(session: Session, owner_id: UUID, card_id: UUID) -> list[LogEntry]:
+    return [_entry_from_row(row) for row in _standing_rows(session, owner_id, card_id)]
 
 
 def _log_row(owner_id: UUID, card_id: UUID, answer: Answer) -> ReviewLogRow:
@@ -199,18 +221,43 @@ def _log_row(owner_id: UUID, card_id: UUID, answer: Answer) -> ReviewLogRow:
     )
 
 
-def _write_answer(session: Session, owner_id: UUID, card_id: UUID, answer: Answer) -> bool:
-    """Write the log row; False when this card already holds an answer with the same key."""
+def _replayed(
+    session: Session, owner_id: UUID, card_id: UUID, answer: Answer
+) -> AnswerOutcome | None:
+    """What the card's log says about the answer's key: None when it is new, else the same answer
+    again, or another answer under a key that is taken. The caller holds the card's lock, so no
+    answer with the key can come in between."""
 
-    try:
-        with session.begin_nested():
-            session.add(_log_row(owner_id, card_id, answer))
-            session.flush()
-    except IntegrityError as error:
-        if _constraint(error) == _LOG_UNIQUE:
-            return False
-        raise
-    return True
+    held = session.scalar(
+        select(ReviewLogRow).where(
+            ReviewLogRow.owner_id == owner_id,
+            ReviewLogRow.card_id == card_id,
+            ReviewLogRow.client_review_id == answer.client_review_id,
+        )
+    )
+    if held is None:
+        return None
+    corrects = None if answer.corrects is None else answer.corrects.answer_id
+    same = held.rating == int(answer.grade) and held.supersedes == corrects
+    return AnswerOutcome.DUPLICATE if same else AnswerOutcome.CONFLICT
+
+
+def _replacement_row(
+    session: Session, owner_id: UUID, card_id: UUID, answer: Answer, correction: Correction
+) -> ReviewLogRow | None:
+    """The row that takes the place of the answer `correction` names, or None when that answer may
+    no longer be changed. It keeps the moment of the answer it replaces and how long that took."""
+
+    standing = _standing_rows(session, owner_id, card_id)
+    if not standing or not correction.applies_to(_entry_from_row(standing[-1])):
+        return None
+    latest = standing[-1]
+    row = _log_row(owner_id, card_id, answer)
+    row.supersedes = latest.id
+    row.reviewed_at = latest.reviewed_at
+    row.clock_adjusted = latest.clock_adjusted
+    row.duration_ms = latest.duration_ms
+    return row
 
 
 def _scheduled_state(
@@ -402,7 +449,7 @@ class ReviewStore:
 
     @staticmethod
     def log_entries(session: Session, owner_id: UUID, card_id: UUID) -> list[LogEntry]:
-        """The answers of a card in fold order: by `(reviewed_at, id)`."""
+        """The answers of a card that count, in fold order: by `(reviewed_at, id)`."""
 
         ReviewStore.get_card(session, owner_id, card_id)
         return _log_entries(session, owner_id, card_id)
@@ -410,7 +457,7 @@ class ReviewStore:
     @staticmethod
     def count_answers(session: Session, owner_id: UUID, since: datetime, until: datetime) -> int:
         """How many answers fall in `[since, until)`: the day's answers when the bounds are the
-        owner's day."""
+        owner's day. An answer that was changed counts once."""
 
         return (
             session.scalar(
@@ -420,10 +467,33 @@ class ReviewStore:
                     ReviewLogRow.owner_id == owner_id,
                     ReviewLogRow.reviewed_at >= since,
                     ReviewLogRow.reviewed_at < until,
+                    _stands(),
                 )
             )
             or 0
         )
+
+    @staticmethod
+    def latest_answer(
+        session: Session, owner_id: UUID, since: datetime, until: datetime
+    ) -> LatestAnswer | None:
+        """The owner's latest answer in `[since, until)`, unless its card has left the review."""
+
+        row = session.execute(
+            select(ReviewLogRow.id, ReviewLogRow.card_id, ReviewCardRow.retired_at)
+            .join(ReviewCardRow, ReviewCardRow.id == ReviewLogRow.card_id)
+            .where(
+                ReviewLogRow.owner_id == owner_id,
+                ReviewLogRow.reviewed_at >= since,
+                ReviewLogRow.reviewed_at < until,
+                _stands(),
+            )
+            .order_by(ReviewLogRow.reviewed_at.desc(), ReviewLogRow.id.desc())
+            .limit(1)
+        ).one_or_none()
+        if row is None or row.retired_at is not None:
+            return None
+        return LatestAnswer(answer_id=row.id, card_id=row.card_id)
 
     @staticmethod
     def count_introduced(session: Session, owner_id: UUID, day: date) -> int:
@@ -450,13 +520,26 @@ class ReviewStore:
         """Append the answer and bring the card's schedule up to date, in this transaction.
 
         The card row is locked first. An answer whose key the card already holds writes nothing and
-        answers `duplicate`. The caller has applied the clock rules to `reviewed_at`.
+        answers `duplicate`, or `conflict` when the key came with another answer. One that corrects
+        the card's latest answer takes its place, and the card is folded again without the replaced
+        one. The caller has applied the clock rules to `reviewed_at`.
         """
 
         row = _locked_card_row(session, owner_id, card_id)
-        if not _write_answer(session, owner_id, card_id, answer):
-            return AnswerResult(AnswerOutcome.DUPLICATE, card_from_row(row))
-        state = _scheduled_state(session, card_from_row(row), answer.entry, config)
+        replayed = _replayed(session, owner_id, card_id, answer)
+        if replayed is not None:
+            return AnswerResult(replayed, card_from_row(row))
+        if answer.corrects is None:
+            session.add(_log_row(owner_id, card_id, answer))
+            session.flush()
+            state = _scheduled_state(session, card_from_row(row), answer.entry, config)
+        else:
+            replacement = _replacement_row(session, owner_id, card_id, answer, answer.corrects)
+            if replacement is None:
+                return AnswerResult(AnswerOutcome.NOT_CHANGEABLE, card_from_row(row))
+            session.add(replacement)
+            session.flush()
+            state = fold(_log_entries(session, owner_id, card_id), config)
         _apply_state(row, state)
         row.scheduler_version = config.scheduler_version
         if row.introduced_on is None:
@@ -506,7 +589,9 @@ class SqlReviewStore(ReviewStore, StoreBase):
 
 def _owner_entries(session: Session, owner_id: UUID) -> Mapping[UUID, Sequence[LogEntry]]:
     entries: defaultdict[UUID, list[LogEntry]] = defaultdict(list)
-    for row in session.scalars(select(ReviewLogRow).where(ReviewLogRow.owner_id == owner_id)):
+    for row in session.scalars(
+        select(ReviewLogRow).where(ReviewLogRow.owner_id == owner_id, _stands())
+    ):
         entries[row.card_id].append(_entry_from_row(row))
     return entries
 
@@ -554,6 +639,7 @@ def _after_failed_card_insert(
 __all__ = [
     "MAX_LIST_ROWS",
     "FactFace",
+    "LatestAnswer",
     "ReviewStore",
     "SqlReviewStore",
     "card_from_row",

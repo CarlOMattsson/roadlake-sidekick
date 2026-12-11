@@ -1,14 +1,18 @@
 import { HostToolError } from "../../mcp-apps/bridge";
 import type { RoomTransport } from "../../mcp-apps/room-types";
 import { toolOffered } from "../../mcp-apps/tool-support";
-import type { Grade, ReviewCard, ReviewCounts } from "./model";
+import type { AnsweredCounts, Grade, ReviewCard, ReviewCounts } from "./model";
 
-/** One answer: the grade, when it was given and how long the card was shown. */
+/**
+ * One answer: the grade, when it was given and how long the card was shown. With `corrects`, the id of the latest
+ * answer on the card, it takes that answer's place.
+ */
 export type Answer = {
   cardId: string;
   grade: Grade;
   reviewedAt: string;
-  durationMs: number;
+  durationMs?: number;
+  corrects?: string;
 };
 
 /**
@@ -19,7 +23,7 @@ export type ReviewTransport = {
   offered: boolean;
   read: () => Promise<ReviewCounts>;
   card: (cardId: string) => Promise<ReviewCard>;
-  answer: (answer: Answer, key: string) => Promise<ReviewCounts>;
+  answer: (answer: Answer, key: string) => Promise<AnsweredCounts>;
   suspend?: (
     cardId: string,
     suspended: boolean,
@@ -45,12 +49,13 @@ export function createReviewTransport(
       toolOffered(transport, "answer_review"),
     read: () => call<ReviewCounts>("get_review", {}),
     card: (cardId) => call<ReviewCard>("get_review_card", { card_id: cardId }),
-    answer: ({ cardId, grade, reviewedAt, durationMs }, key) =>
-      call<ReviewCounts>("answer_review", {
+    answer: ({ cardId, grade, reviewedAt, durationMs, corrects }, key) =>
+      call<AnsweredCounts>("answer_review", {
         card_id: cardId,
         grade,
         reviewed_at: reviewedAt,
         duration_ms: durationMs,
+        corrects,
         idempotency_key: key,
       }),
     ...(toolOffered(transport, "suspend_review_card")
@@ -85,6 +90,18 @@ export function createReviewTransport(
 /** The owner has the review switched off: the tools answer this instead of no cards. */
 export function isReviewOff(error: unknown): boolean {
   return error instanceof HostToolError && error.code === "review_off";
+}
+
+/**
+ * The server will never take this answer: its card is gone, the review is off, or the answer it would change is
+ * settled (another day, or answered since on another device). Nothing was written.
+ */
+export function isRefusedAnswer(error: unknown): boolean {
+  return (
+    isReviewOff(error) ||
+    (error instanceof HostToolError &&
+      (error.code === "not_found" || error.code === "conflict"))
+  );
 }
 
 /** The facts were decided already (an old card in the conversation, another device). */

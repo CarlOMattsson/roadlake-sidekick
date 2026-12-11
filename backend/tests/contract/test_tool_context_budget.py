@@ -112,7 +112,12 @@ CHARS_PER_TOKEN = 3.5
 # (about 260 tokens each: 4 833 characters of descriptions and 8 996 of inputs) and the line about
 # cards to repeat in `get_start`; measured 37 531, rounded up. The Library room is opt-in, so a
 # host of an instance without it pays for the three repetition tools only.
-TOKEN_BUDGET = 37_600
+# 2026-12-11: raised to 39 000 for the approval and delivery of a reply (#61, phase 2b): the two
+# model-visible tools `begin_communication_delivery` and `record_communication_delivery` and the
+# destination of `save_communication_draft` (service, account, recipients, subject and the message
+# answered); measured 38 993, rounded up. `decide_communication_draft` is app-only, and the
+# Communications room is opt-in.
+TOKEN_BUDGET = 39_000
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -198,7 +203,10 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # them) and the `review` part of `get_start`; measured 369 861 with `server_now`, rounded up.
 # 2026-12-11: raised to 371 200 for the review fixes: `untrusted` on the save, update and fact
 # replies, `skipped` on a proposal and `untrusted_label` on a trash row; measured 371 188.
-OUTPUT_SCHEMA_CHAR_CAP = 371_200
+# 2026-12-11: raised to 387 100 for phase 2b of Communications: the eight states of a draft, when an
+# approval ends, the destination, recipients and attempts in the detail, and the outputs of the two
+# delivery tools; measured 387 038, rounded up.
+OUTPUT_SCHEMA_CHAR_CAP = 387_100
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

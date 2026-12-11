@@ -35,6 +35,7 @@ from tests.support.migration_baseline import (
     ATTACHMENT_DETAILS,
     AUTOMATIONS,
     BASELINE,
+    COMMUNICATION_DELIVERIES,
     COMMUNICATION_SOURCES,
     COMMUNICATIONS,
     CONTACT_SLACK,
@@ -50,6 +51,7 @@ from tests.support.migration_baseline import (
     READY,
     REFERENCE_PROVIDERS,
     REVIEW,
+    REVIEW_SUPERSEDES,
     TAG_LINKS,
     TASK_AMBITION,
     TASK_REVIEW,
@@ -129,6 +131,7 @@ APP_PRIVILEGES = {
     "automation_runs": "SIU",
     "automation_suggestions": "SIU",
     "automations": "SIU",
+    "communication_deliveries": "SI",
     "communication_drafts": "SIUD",
     "communication_items": "SIUD",
     "communication_reviews": "SID",
@@ -245,6 +248,8 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         LIBRARY,
         PUSH_REVIEW,
         PAIRING_REQUESTS,
+        COMMUNICATION_DELIVERIES,
+        REVIEW_SUPERSEDES,
     }
     engine = create_engine(_admin_url())
     try:
@@ -464,8 +469,11 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "('google_gmail', 'google_calendar', 'google_drive', 'other')); "
         "DROP TABLE sidekick.companion_pairing_requests, sidekick.companion_pairing_window; "
         "DROP TABLE sidekick.priority_links, sidekick.priorities, sidekick.priority_boards; "
-        "DROP TABLE sidekick.communication_drafts, sidekick.communication_items, "
+        "DROP TABLE sidekick.communication_deliveries, sidekick.communication_drafts, "
+        "sidekick.communication_items, "
         "sidekick.communication_reviews, sidekick.communication_source_context; "
+        "DROP FUNCTION sidekick.guard_communication_approval(); "
+        "DROP FUNCTION sidekick.guard_communication_delivery(); "
         "DROP TABLE sidekick.journal_attachments; "
         "DROP TABLE sidekick.ready_conversation_days, sidekick.ready_conversations; "
         "DROP TABLE sidekick.review_log, sidekick.review_cards, sidekick.review_settings; "
@@ -523,6 +531,8 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         LIBRARY,
         PUSH_REVIEW,
         PAIRING_REQUESTS,
+        COMMUNICATION_DELIVERIES,
+        REVIEW_SUPERSEDES,
     }
     engine = create_engine(_admin_url())
     try:
@@ -562,6 +572,8 @@ def _stamp(ids: list[str]) -> None:
         LIBRARY,
         PUSH_REVIEW,
         PAIRING_REQUESTS,
+        COMMUNICATION_DELIVERIES,
+        REVIEW_SUPERSEDES,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

@@ -14,6 +14,7 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_15,
     EXPORT_FORMAT_VERSION,
     EXPORT_SOURCES,
+    FORMAT_WITHOUT_DELIVERIES,
     FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PRIORITIES,
     SCHEMA_HEAD,
@@ -152,7 +153,7 @@ def _document(
 
 
 def test_the_export_carries_the_board_the_priorities_and_the_links_of_format_15() -> None:
-    assert EXPORT_FORMAT_VERSION == 16
+    assert EXPORT_FORMAT_VERSION == 18
     assert {"priority_boards", "priorities", "priority_links"} == COLLECTIONS_ADDED_IN_FORMAT_15
     assert FORMAT_WITHOUT_PRIORITIES == 14
     names = [source.name for source in EXPORT_SOURCES]
@@ -162,7 +163,7 @@ def test_the_export_carries_the_board_the_priorities_and_the_links_of_format_15(
 
     document = _document(links=[_link()], domains=[_blank("domains", DOMAIN_ID)])
 
-    assert document["format_version"] == 16
+    assert document["format_version"] == 18
     counts = verify_export(document).collection_counts
     assert (counts["priority_boards"], counts["priorities"], counts["priority_links"]) == (1, 1, 1)
     verify_restorable(document)
@@ -189,12 +190,13 @@ def test_a_priority_row_has_no_link_columns_and_carries_the_interpretation() -> 
 
 
 def test_the_head_and_the_heads_each_format_keeps() -> None:
-    assert SCHEMA_HEAD == "131_companion_pairing_requests"
+    assert SCHEMA_HEAD == "133_review_log_supersedes"
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {SCHEMA_HEAD}
     # Migration 131 adds the pairing window and its requests, which are never exported.
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_DELIVERIES] == {
         "129_library",
         "130_push_review_reminders",
-        SCHEMA_HEAD,
+        "131_companion_pairing_requests",
     }
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_LIBRARY] == {"128_priorities"}
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_PRIORITIES] == {

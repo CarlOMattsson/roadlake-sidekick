@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
+from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from tests.support.automation_rows import Sql, insert_row
@@ -42,6 +43,44 @@ def insert_draft(connection: Connection, owner_id: str, item_id: str, **override
         **overrides,
     }
     insert_row(connection, "communication_drafts", values)
+    return str(values["id"])
+
+
+DIGEST = "a" * 64
+
+
+def approve_draft(
+    connection: Connection, draft_id: str, digest: str = DIGEST, *, age: str = "0 seconds"
+) -> None:
+    """Take a draft through review to an approval given `age` ago, as the guard of the table
+    demands."""
+
+    connection.execute(
+        text("UPDATE sidekick.communication_drafts SET state = 'ready_for_review' WHERE id = :id"),
+        {"id": draft_id},
+    )
+    connection.execute(
+        text(
+            "UPDATE sidekick.communication_drafts SET state = 'approved', "
+            "approved_digest = :digest, approved_at = now() - CAST(:age AS interval) WHERE id = :id"
+        ),
+        {"id": draft_id, "digest": digest, "age": age},
+    )
+
+
+def insert_delivery(connection: Connection, owner_id: str, draft_id: str, **overrides: Any) -> str:
+    """An attempt under way; a pending one needs an approved draft (`approve_draft`)."""
+
+    values: dict[str, Any] = {
+        "id": str(uuid4()),
+        "owner_id": owner_id,
+        "draft_id": draft_id,
+        "digest": DIGEST,
+        "client_id": "client-1",
+        "started_at": Sql("now()"),
+        **overrides,
+    }
+    insert_row(connection, "communication_deliveries", values)
     return str(values["id"])
 
 

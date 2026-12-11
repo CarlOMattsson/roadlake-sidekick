@@ -12,19 +12,31 @@ A matter and its draft have separate versions. Changing the draft never raises t
 
 The modes are plain strings in storage; the closed lists here are the one place that says which
 values exist, so a later phase adds values without a database type change.
+
+A draft moves through the states of `DRAFT_TRANSITIONS` and no others, and only the performer each
+action names may take it there: the owner alone approves and reopens, the assistant alone begins a
+delivery and reports it, the worker alone gives up waiting. What an approval is bound to and what an
+attempt may become is in `delivery`. Sidekick itself never sends anything (ADR-015).
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Final, Literal
 from uuid import UUID
 
-from sidekick.shared.errors import ConflictError, ValidationError
+from sidekick.shared.errors import (
+    ConflictError,
+    FieldValidationError,
+    PermissionDeniedError,
+    ValidationError,
+)
 from sidekick.shared.types import UNSET, UnsetType
 
 MAX_TITLE_CHARS: Final = 120
@@ -32,6 +44,10 @@ MAX_NOTE_CHARS: Final = 4000
 MAX_BODY_CHARS: Final = 10_000
 MAX_DESTINATION_CHARS: Final = 120
 MAX_ACCOUNT_LABEL_CHARS: Final = 60
+MAX_RECIPIENTS: Final = 20
+MAX_RECIPIENT_CHARS: Final = 320
+"""A display name with an address; the address alone may be 254 characters."""
+MAX_SUBJECT_CHARS: Final = 200
 MAX_ITEMS_PER_CALL: Final = 10
 """Matters one `save_communication_items` call may create or change."""
 MAX_MODEL_STATE_CHANGES: Final = 3
@@ -39,13 +55,18 @@ MAX_MODEL_STATE_CHANGES: Final = 3
 MAX_LIVE_ITEMS: Final = 1000
 """Matters one owner may hold that are not resolved and not in the trash."""
 MAX_CLOSED_DRAFTS: Final = 20
-"""Cancelled drafts kept per matter; older ones are deleted when a new draft is opened."""
+"""Cancelled drafts kept per matter; older ones are deleted when a new draft is opened. A draft
+that was sent, or that a delivery was ever attempted for, is never one of them."""
 DETAIL_DRAFTS: Final = 2
 """Drafts `get_communication_item` returns: the open one and the latest closed one."""
 DIGEST_VERSION: Final = "v1"
+"""The digest of a draft that names no service to send through."""
+DESTINATION_DIGEST_VERSION: Final = "v2"
 
 Editor = Literal["owner", "assistant"]
 """Who made a change: the owner in the app, or the assistant (Claude) through a tool."""
+Performer = Literal["owner", "assistant", "worker"]
+"""Who takes a draft from one state to the next; the worker only gives up on a silent attempt."""
 
 
 class Attention(StrEnum):
@@ -80,6 +101,10 @@ class SourceKind(StrEnum):
     OTHER = "other"
 
 
+SUBJECT_SERVICES: Final = frozenset({SourceKind.GMAIL, SourceKind.OUTLOOK, SourceKind.OTHER})
+"""The services whose replies may carry a subject; `other` may be another e-mail service."""
+
+
 class Resolution(StrEnum):
     """How a resolved matter ended."""
 
@@ -90,11 +115,101 @@ class Resolution(StrEnum):
 
 
 class DraftState(StrEnum):
-    """The states a draft can be given in phase 1; later phases add the states after review."""
+    """Where a draft stands, from the first words to an honest outcome."""
 
     EDITING = "editing"
     READY_FOR_REVIEW = "ready_for_review"
+    APPROVED = "approved"
+    DELIVERY_PENDING = "delivery_pending"
+    SENT = "sent"
+    FAILED = "failed"
+    DELIVERY_UNKNOWN = "delivery_unknown"
     CANCELLED = "cancelled"
+
+
+class DraftAction(StrEnum):
+    """What can happen to a draft. `DRAFT_PERFORMERS` says who may do it and `DRAFT_TRANSITIONS`
+    from which states."""
+
+    EDIT = "edit"
+    SUBMIT = "submit"
+    CANCEL = "cancel"
+    APPROVE = "approve"
+    REVOKE = "revoke"
+    BEGIN = "begin"
+    REPORT_SENT = "report_sent"
+    REPORT_FAILED = "report_failed"
+    REPORT_UNKNOWN = "report_unknown"
+    TIME_OUT = "time_out"
+    REOPEN = "reopen"
+
+
+_EITHER: Final[frozenset[Performer]] = frozenset({"owner", "assistant"})
+_OWNER: Final[frozenset[Performer]] = frozenset({"owner"})
+_ASSISTANT: Final[frozenset[Performer]] = frozenset({"assistant"})
+_WORKER: Final[frozenset[Performer]] = frozenset({"worker"})
+
+DRAFT_PERFORMERS: Final[Mapping[DraftAction, frozenset[Performer]]] = {
+    DraftAction.EDIT: _EITHER,
+    DraftAction.SUBMIT: _EITHER,
+    DraftAction.CANCEL: _EITHER,
+    DraftAction.APPROVE: _OWNER,
+    DraftAction.REVOKE: _OWNER,
+    DraftAction.BEGIN: _ASSISTANT,
+    DraftAction.REPORT_SENT: _ASSISTANT,
+    DraftAction.REPORT_FAILED: _ASSISTANT,
+    DraftAction.REPORT_UNKNOWN: _ASSISTANT,
+    DraftAction.TIME_OUT: _WORKER,
+    DraftAction.REOPEN: _OWNER,
+}
+
+# Every transition there is; a pair that is not here is refused. `sent` and `cancelled` lead
+# nowhere, and nothing but `begin` leads to `delivery_pending`, so nothing is ever sent again
+# without a new approval by the owner.
+DRAFT_TRANSITIONS: Final[Mapping[tuple[DraftState, DraftAction], DraftState]] = {
+    (DraftState.EDITING, DraftAction.EDIT): DraftState.EDITING,
+    (DraftState.EDITING, DraftAction.SUBMIT): DraftState.READY_FOR_REVIEW,
+    (DraftState.EDITING, DraftAction.CANCEL): DraftState.CANCELLED,
+    (DraftState.READY_FOR_REVIEW, DraftAction.EDIT): DraftState.EDITING,
+    (DraftState.READY_FOR_REVIEW, DraftAction.SUBMIT): DraftState.READY_FOR_REVIEW,
+    (DraftState.READY_FOR_REVIEW, DraftAction.CANCEL): DraftState.CANCELLED,
+    (DraftState.READY_FOR_REVIEW, DraftAction.APPROVE): DraftState.APPROVED,
+    (DraftState.APPROVED, DraftAction.EDIT): DraftState.EDITING,
+    (DraftState.APPROVED, DraftAction.SUBMIT): DraftState.READY_FOR_REVIEW,
+    (DraftState.APPROVED, DraftAction.CANCEL): DraftState.CANCELLED,
+    (DraftState.APPROVED, DraftAction.REVOKE): DraftState.READY_FOR_REVIEW,
+    (DraftState.APPROVED, DraftAction.BEGIN): DraftState.DELIVERY_PENDING,
+    (DraftState.DELIVERY_PENDING, DraftAction.REPORT_SENT): DraftState.SENT,
+    (DraftState.DELIVERY_PENDING, DraftAction.REPORT_FAILED): DraftState.FAILED,
+    (DraftState.DELIVERY_PENDING, DraftAction.REPORT_UNKNOWN): DraftState.DELIVERY_UNKNOWN,
+    (DraftState.DELIVERY_PENDING, DraftAction.TIME_OUT): DraftState.DELIVERY_UNKNOWN,
+    (DraftState.DELIVERY_UNKNOWN, DraftAction.REPORT_SENT): DraftState.SENT,
+    (DraftState.DELIVERY_UNKNOWN, DraftAction.REPORT_FAILED): DraftState.FAILED,
+    (DraftState.DELIVERY_UNKNOWN, DraftAction.REOPEN): DraftState.EDITING,
+    (DraftState.FAILED, DraftAction.CANCEL): DraftState.CANCELLED,
+    (DraftState.FAILED, DraftAction.REOPEN): DraftState.EDITING,
+}
+
+UNAPPROVED_STATES: Final = frozenset(
+    {DraftState.EDITING, DraftState.READY_FOR_REVIEW, DraftState.CANCELLED}
+)
+"""The states in which a draft holds no approval at all; entering one clears what it held."""
+
+
+def check_performer(action: DraftAction, by: Performer) -> None:
+    if by not in DRAFT_PERFORMERS[action]:
+        raise PermissionDeniedError(f"the {by} may not take the step {action.value} for a draft")
+
+
+def next_draft_state(state: DraftState, action: DraftAction, by: Performer) -> DraftState:
+    """The state `action` takes a draft to. Refused when `by` may not do it, whatever the state,
+    and when a draft in `state` has no such step."""
+
+    check_performer(action, by)
+    following = DRAFT_TRANSITIONS.get((state, action))
+    if following is None:
+        raise ConflictError(f"a draft that is {state.value} cannot take the step {action.value}")
+    return following
 
 
 def editor_of(source: str | None) -> Editor:
@@ -166,7 +281,40 @@ def link_titles_of(item: Item, names: LinkNames) -> LinkTitles:
 
 
 @dataclass(frozen=True, slots=True)
+class ReplyTarget:
+    """The thread or message a reply answers, as the pointer names it right now.
+
+    A pointer row is refreshed in place, so what it points at can change under the same
+    `reference_id`. The digest therefore covers the other six fields and never the id.
+    """
+
+    reference_id: UUID
+    kind: str
+    provider: str
+    account_ref: str
+    external_id: str
+    instance_ref: str | None
+    url: str | None
+
+    @property
+    def covered(self) -> tuple[str | None, ...]:
+        """What an approval covers of it, in the order the digest takes it."""
+
+        return (
+            self.kind,
+            self.provider,
+            self.account_ref,
+            self.external_id,
+            self.instance_ref,
+            self.url,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Draft:
+    """A reply. `approved_digest` and `approved_at` are written by the owner's approval only and
+    mean nothing on their own: `delivery.approval_is_valid` is the one test of an approval."""
+
     id: UUID
     owner_id: UUID
     item_id: UUID
@@ -178,6 +326,15 @@ class Draft:
     version: int
     created_at: datetime
     updated_at: datetime
+    provider: SourceKind | None = None
+    """The service the reply goes through; without one there is no other destination field."""
+    account_label: str | None = None
+    recipients: tuple[str, ...] = ()
+    subject: str | None = None
+    reply_target: ReplyTarget | None = None
+    approved_digest: str | None = None
+    approved_at: datetime | None = None
+    body_purged_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +362,11 @@ class DraftChange:
     body: str | UnsetType = UNSET
     destination_label: str | UnsetType | None = UNSET
     state: DraftState | UnsetType = UNSET
+    provider: SourceKind | UnsetType | None = UNSET
+    account_label: str | UnsetType | None = UNSET
+    recipients: tuple[str, ...] | UnsetType = UNSET
+    subject: str | UnsetType | None = UNSET
+    reply_target: ReplyTarget | UnsetType | None = UNSET
 
 
 def digest(body: str, destination_label: str | None) -> str:
@@ -214,14 +376,38 @@ def digest(body: str, destination_label: str | None) -> str:
     hexadecimal characters; it changes when the text or the destination does, and only then.
     """
 
-    canonical = json.dumps(
-        [DIGEST_VERSION, body, destination_label], ensure_ascii=False, separators=(",", ":")
-    )
+    return _canonical_digest([DIGEST_VERSION, body, destination_label])
+
+
+def _canonical_digest(value: list[object]) -> str:
+    canonical = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
 def draft_digest(draft: Draft) -> str:
-    return digest(draft.body, draft.destination_label)
+    """The digest of everything that would be sent, computed from the draft as it is now.
+
+    A draft that names a service has version `v2`: sha256 over canonical JSON of
+    `["v2", body, provider, account_label, recipients, subject, reply_target]`, where
+    `recipients` keeps the order the room shows and `reply_target` is `null` or the list
+    `[kind, provider, account_ref, external_id, instance_ref, url]`. One without a service keeps
+    `v1`. An approval is bound to this value, so its composition changes only with a new version.
+    """
+
+    if draft.provider is None:
+        return digest(draft.body, draft.destination_label)
+    target = draft.reply_target
+    return _canonical_digest(
+        [
+            DESTINATION_DIGEST_VERSION,
+            draft.body,
+            draft.provider.value,
+            draft.account_label,
+            list(draft.recipients),
+            draft.subject,
+            None if target is None else list(target.covered),
+        ]
+    )
 
 
 def state_as_of(state: ItemState, deferred_until: datetime | None, now: datetime) -> ItemState:
@@ -274,6 +460,7 @@ def clean_account_label(value: str | None) -> str | None:
         return None
     if len(label) > MAX_ACCOUNT_LABEL_CHARS:
         raise ValidationError(f"account label must be at most {MAX_ACCOUNT_LABEL_CHARS} characters")
+    _check_seen("account_label", label, _EMOJI_STYLE)
     return label
 
 
@@ -287,7 +474,110 @@ def clean_label(value: str | None) -> str | None:
         raise ValidationError(
             f"destination label must be at most {MAX_DESTINATION_CHARS} characters"
         )
+    _check_seen("label", label, _EMOJI_STYLE)
     return label
+
+
+_EMOJI_STYLE: Final = frozenset("\ufe0e\ufe0f")
+"""The variation selectors that show a symbol as text or as an emoji; allowed where text is."""
+_JOINERS: Final = _EMOJI_STYLE | frozenset("\u200c\u200d")
+"""Zero-width characters that emoji and some scripts need; allowed in a subject and
+the text."""
+_BODY_ALLOWED: Final = _JOINERS | frozenset("\n\t")
+MAX_NAMED_CHARACTERS: Final = 3
+"""Hidden characters a refusal names."""
+_BLANK: Final = frozenset(
+    "\u034f\u115f\u1160\u17b4\u17b5\u2065\u2800\u3164\uffa0"
+    + "".join(
+        map(
+            chr,
+            (
+                *range(0x180B, 0x1810),
+                *range(0xFE00, 0xFE10),
+                *range(0xFFF0, 0xFFF9),
+                *range(0xE0000, 0xE1000),
+            ),
+        )
+    )
+)
+"""Characters that show nothing although Unicode does not file them as controls: the Hangul
+fillers, the empty braille cell, the variation selectors, and the code points it sets aside to be
+ignored, with the whole block of the tag characters."""
+
+
+def _hidden_in(value: str, allowed: frozenset[str]) -> tuple[str, ...]:
+    """The control, zero-width, blank and direction-changing characters of a text, each once, in
+    the order they come: the owner cannot see them, so what the room shows would not be what is
+    sent."""
+
+    return tuple(dict.fromkeys(c for c in value if _is_hidden(c) and c not in allowed))
+
+
+def _is_hidden(character: str) -> bool:
+    return character in _BLANK or unicodedata.category(character) in {"Cc", "Cf"}
+
+
+def _refuse_hidden(field: str, hidden: tuple[str, ...]) -> None:
+    """Refuse a field with hidden characters, naming them: nobody can look for what does not show.
+
+    The row reaches the caller (`FieldValidationError`), so it holds the names of the characters
+    and nothing else of the text.
+    """
+
+    if hidden:
+        names = ", ".join(
+            f"U+{ord(c):04X} {unicodedata.name(c, 'CONTROL CHARACTER')}"
+            for c in hidden[:MAX_NAMED_CHARACTERS]
+        )
+        raise FieldValidationError([f"{field}: remove the invisible characters {names}"])
+
+
+def _check_seen(field: str, value: str, allowed: frozenset[str] = frozenset()) -> None:
+    _refuse_hidden(field, _hidden_in(value, allowed))
+
+
+def hidden_in_body(body: str) -> tuple[str, ...]:
+    """The characters of a reply's text its owner cannot see, each once, in the order they come.
+
+    Line breaks (also as Windows writes them), tabs, and what emoji and some scripts are joined
+    with are part of ordinary text. Everything else that shows nothing, or turns the direction the
+    text is read in, would be sent without the owner having seen it.
+    """
+
+    return _hidden_in(body.replace("\r\n", "\n"), _BODY_ALLOWED)
+
+
+def check_body(body: str) -> None:
+    """Refuse a text its owner cannot see all of."""
+
+    _refuse_hidden("body", hidden_in_body(body))
+
+
+def clean_recipients(values: tuple[str, ...]) -> tuple[str, ...]:
+    """The recipients in the order given, each one visible line: a name, an address or both."""
+
+    if len(values) > MAX_RECIPIENTS:
+        raise ValidationError(f"a reply has at most {MAX_RECIPIENTS} recipients")
+    cleaned = tuple(" ".join(value.split()) for value in values)
+    for recipient in cleaned:
+        if not recipient:
+            raise ValidationError("a recipient must not be blank")
+        if len(recipient) > MAX_RECIPIENT_CHARS:
+            raise ValidationError(f"a recipient must be at most {MAX_RECIPIENT_CHARS} characters")
+        _check_seen("recipients", recipient)
+    return cleaned
+
+
+def clean_subject(value: str | None) -> str | None:
+    if value is None:
+        return None
+    subject = " ".join(value.split())
+    if not subject:
+        return None
+    if len(subject) > MAX_SUBJECT_CHARS:
+        raise ValidationError(f"subject must be at most {MAX_SUBJECT_CHARS} characters")
+    _check_seen("subject", subject, _JOINERS)
+    return subject
 
 
 def create_item(
@@ -463,30 +753,43 @@ def create_draft(
     return replace(changed, version=1)
 
 
+_REQUESTED: Final[Mapping[DraftState, DraftAction]] = {
+    DraftState.EDITING: DraftAction.EDIT,
+    DraftState.READY_FOR_REVIEW: DraftAction.SUBMIT,
+    DraftState.CANCELLED: DraftAction.CANCEL,
+}
+"""The states a change may ask for. Every later state is reached by its own step only."""
+
+
 def apply_draft_change(
     current: Draft, change: DraftChange, *, editor: Editor, now: datetime
 ) -> Draft:
     """The draft after `change`; `current` when nothing differs.
 
-    Changing the text or the destination takes a draft that was ready for review back to editing,
-    unless the same call sets the state. A cancelled draft is closed and cannot change.
+    Changing the text or the destination takes a draft that was ready for review, or approved, back
+    to editing, unless the same call sets the state. A draft that leaves `approved` this way loses
+    its approval. A draft with a delivery under way, of unknown outcome or failed cannot be changed
+    (the owner reopens it first), and one that is closed never can.
     """
 
     if current.closed_at is not None:
         raise ConflictError("the draft is closed", reason="stale_version")
-    updates: dict[str, object] = {}
-    if not isinstance(change.body, UnsetType):
-        if len(change.body) > MAX_BODY_CHARS:
-            raise ValidationError(f"body must be at most {MAX_BODY_CHARS} characters")
-        updates["body"] = change.body
-    if not isinstance(change.destination_label, UnsetType):
-        updates["destination_label"] = clean_label(change.destination_label)
-    text_changed = any(getattr(current, name) != value for name, value in updates.items())
+    updates = _draft_content_updates(current, change)
+    state = current.state
+    if any(getattr(current, name) != value for name, value in updates.items()):
+        state = next_draft_state(state, DraftAction.EDIT, editor)
     if not isinstance(change.state, UnsetType):
-        updates["state"] = change.state
-    elif text_changed and current.state is DraftState.READY_FOR_REVIEW:
-        updates["state"] = DraftState.EDITING
-    if updates.get("state") is DraftState.CANCELLED:
+        action = _REQUESTED.get(change.state)
+        if action is None:
+            raise ValidationError("a draft is approved and delivered by steps of their own")
+        if action is DraftAction.SUBMIT and "body" not in updates:
+            check_body(current.body)  # a text written before this rule
+        state = next_draft_state(state, action, editor)
+    updates["state"] = state
+    if state in UNAPPROVED_STATES:
+        updates["approved_digest"] = None
+        updates["approved_at"] = None
+    if state is DraftState.CANCELLED:
         updates["closed_at"] = now
     changed = {name: value for name, value in updates.items() if getattr(current, name) != value}
     if not changed:
@@ -494,3 +797,52 @@ def apply_draft_change(
     return replace(
         current, **changed, last_edited_by=editor, version=current.version + 1, updated_at=now
     )
+
+
+def _draft_content_updates(current: Draft, change: DraftChange) -> dict[str, object]:
+    """What the change says about the text and where it goes, each value cleaned."""
+
+    updates: dict[str, object] = {}
+    if not isinstance(change.body, UnsetType):
+        if len(change.body) > MAX_BODY_CHARS:
+            raise ValidationError(f"body must be at most {MAX_BODY_CHARS} characters")
+        check_body(change.body)
+        updates["body"] = change.body
+    if not isinstance(change.destination_label, UnsetType):
+        updates["destination_label"] = clean_label(change.destination_label)
+    updates.update(_destination_updates(current, change))
+    return updates
+
+
+def _destination_updates(current: Draft, change: DraftChange) -> dict[str, object]:
+    """The service, account, recipients, subject and reply target after `change`.
+
+    All of them belong to one service: naming another (or none) clears what the old one had, unless
+    the same change names it anew, so a reply never keeps the recipients of a service it left.
+    """
+
+    provider = current.provider if isinstance(change.provider, UnsetType) else change.provider
+    if provider is SourceKind.MANUAL:
+        raise ValidationError("a reply goes through a service; manual is not one")
+    updates: dict[str, object] = {}
+    if provider is not current.provider:
+        updates = {
+            "provider": provider,
+            "account_label": None,
+            "recipients": (),
+            "subject": None,
+            "reply_target": None,
+        }
+    if not isinstance(change.account_label, UnsetType):
+        updates["account_label"] = clean_account_label(change.account_label)
+    if not isinstance(change.recipients, UnsetType):
+        updates["recipients"] = clean_recipients(change.recipients)
+    if not isinstance(change.subject, UnsetType):
+        updates["subject"] = clean_subject(change.subject)
+    if not isinstance(change.reply_target, UnsetType):
+        updates["reply_target"] = change.reply_target
+    if provider is None and any(value for name, value in updates.items() if name != "provider"):
+        raise ValidationError("name the service the reply goes through")
+    if provider not in SUBJECT_SERVICES and updates.get("subject"):
+        raise ValidationError("only an e-mail has a subject")
+    return updates

@@ -14,6 +14,7 @@ from sidekick.owner_export.catalogue import (
     EXCLUDED_COLLECTIONS,
     EXPORT_FORMAT_VERSION,
     EXPORT_SOURCES,
+    FORMAT_WITHOUT_DELIVERIES,
     FORMAT_WITHOUT_LIBRARY,
     SCHEMA_CHAIN,
     SOURCES_BY_NAME,
@@ -28,7 +29,12 @@ from sidekick.owner_export.restore_remap import (
     restore_id,
     restore_source_order,
 )
-from tests.support.older_export_formats import as_format_9, as_format_14, as_format_15
+from tests.support.older_export_formats import (
+    as_format_9,
+    as_format_14,
+    as_format_15,
+    as_format_16,
+)
 
 OWNER_ID = UUID("00000000-0000-7000-8000-000000000001")
 TARGET_ID = UUID("00000000-0000-7000-8000-0000000000aa")
@@ -199,7 +205,7 @@ def _document(**collections: list[dict[str, object]]) -> dict[str, Any]:
 
 
 def test_the_export_carries_the_six_library_collections_of_format_16() -> None:
-    assert EXPORT_FORMAT_VERSION == 16
+    assert EXPORT_FORMAT_VERSION == 18
     assert FORMAT_WITHOUT_LIBRARY == 15
     assert {
         "library_settings",
@@ -214,7 +220,7 @@ def test_the_export_carries_the_six_library_collections_of_format_16() -> None:
 
     document = _document()
 
-    assert document["format_version"] == 16
+    assert document["format_version"] == 18
     counts = verify_export(document).collection_counts
     assert [counts[name] for name in sorted(COLLECTIONS_ADDED_IN_FORMAT_16)] == [1] * 6
     verify_restorable(document)
@@ -237,7 +243,7 @@ def test_the_heads_each_format_keeps_around_the_library() -> None:
     heads = [migration for migration, _ in SCHEMA_CHAIN]
     assert dict(SCHEMA_CHAIN)["129_library"] is False
     assert heads.index("129_library") < heads.index("130_push_review_reminders")
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_DELIVERIES] == {
         "129_library",
         "130_push_review_reminders",
         "131_companion_pairing_requests",
@@ -512,6 +518,7 @@ def test_the_formats_before_have_no_library_and_restore_without_it() -> None:
 
 def test_a_format_15_export_is_read_only_at_its_own_head() -> None:
     verify_export(as_format_15(_document(), "128_priorities"))
+    verify_export(as_format_16(_document(), "129_library"))
     with pytest.raises(ExportRefused, match="unsupported schema head"):
         verify_export(as_format_15(_document(), "129_library"))
 

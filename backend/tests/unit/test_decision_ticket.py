@@ -14,6 +14,7 @@ from sidekick.mcp.decision_ticket import (
     TICKET_LIFETIME_SECONDS,
     DecisionTickets,
     SpentTicket,
+    TicketBinding,
     TicketEntry,
     TicketRefusal,
     binding_of,
@@ -243,7 +244,17 @@ def test_ticket_key_joins_action_and_object_with_a_colon() -> None:
 
 
 def test_binding_of_reads_the_object_and_digest_argument_names() -> None:
-    assert binding_of(ticket_binding("task_id", "digest")) == ("task_id", "digest")
+    assert binding_of(ticket_binding("task_id", "digest")) == TicketBinding("task_id", "digest")
+
+
+def test_a_binding_with_an_action_names_the_decision_and_refuses_a_call_without_one() -> None:
+    binding = binding_of(ticket_binding("draft_id", "digest", "decision"))
+    assert binding == TicketBinding("draft_id", "digest", "decision")
+    call: dict[str, object] = {"draft_id": "d", "digest": "x"}
+    assert binding.entry("decide", call) is None
+    assert binding.entry("decide", {**call, "decision": "approve"}) == TicketEntry(
+        "decide.approve", "d", "x"
+    )
 
 
 @pytest.mark.parametrize(

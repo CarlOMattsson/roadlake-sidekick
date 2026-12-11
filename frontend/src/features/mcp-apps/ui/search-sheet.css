@@ -98,6 +98,13 @@
   padding: 0;
   list-style: none;
 }
+/* The kind of the hits under it, where a sheet finds several: the section heading's type at the meta size. */
+.sk-search-sheet__group {
+  margin: 0;
+  padding-block: var(--sk-s2) 0;
+  font: var(--sk-type-label-strong);
+  color: var(--sk-muted);
+}
 .sk-search-sheet__row {
   display: flex;
   align-items: center;

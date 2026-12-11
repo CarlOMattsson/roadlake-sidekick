@@ -283,6 +283,44 @@ förfrågningarna får den läsa, lägga till och radera, och ändra bara `appro
 skickat kan inte ändras efteråt. Ingen av tabellerna exporteras. En återställning av migreringen tar bort de två
 tabellerna; en enhet som redan är kopplad behåller sin inloggning.
 
+## Migrering 132: leveranser av svar
+
+`132_communication_deliveries.py` är en additiv (expand) migrering. Sidekick skickar aldrig något meddelande: det sparar
+exakt vilket svar ägaren godkände och vad det får veta om hur det gick. `communication_drafts` får uppgifter om vart
+svaret ska (tjänsten, kontot, högst 20 mottagare, ett ämne och en pekare till meddelandet det besvarar), ägarens
+godkännande (en kontrollsumma av allt som skulle skickas och när godkännandet gavs) och när texten i ett skickat svar
+rensades. Den nya tabellen `communication_deliveries` har en rad per försök att skicka ett godkänt utkast: kontrollsumman
+det gjordes på, klienten som tog det, när, och utfallet väntar, skickat, misslyckat eller okänt, med vad rapporten
+bygger på och en felkod eller en pekare till det skickade meddelandet. Den innehåller aldrig något av texten.
+
+Ett partiellt unikt index tillåter ett försök per utkast som inte har misslyckats, så ett försök med okänt utfall
+blockerar nästa tills någon har kontrollerat källan. Två triggers håller de regler som jämför en rad med hur den var,
+också för applikationsrollen: ett utkast blir godkänt bara från granskning, ett godkännande och allt det omfattar skrivs
+inte om medan det gäller eller efter att svaret skickats, ett försök startar bara på ett godkännande av samma
+kontrollsumma som är högst 24 timmar gammalt och med en starttid inom fem minuter från databasens klocka, och utfallen
+skickat och misslyckat är slutgiltiga. Applikationsrollen får läsa och lägga till försök och uppdatera deras utfall och
+kontrollsumma, inget annat, och får inte radera något: ett försök försvinner med sitt utkast, sitt ärende eller ägarens
+konto.
+
+En återställning av migreringen tar bort tabellen, triggrarna och de nya kolumnerna, vilket förlorar mottagarna,
+godkännandena och de misslyckade försöken; ett utkast efter granskningen väntar på granskning igen. Återställningen
+vägrar köra medan något försök är skickat, okänt eller väntar, eftersom den enda uppgiften om att ett svar gått iväg,
+eller kan ha gjort det, då skulle försvinna. Ägarexporten innehåller de nya kolumnerna och försöken (format 17). En
+återläsning tar aldrig med ett godkännande, eftersom två instanser inte får skicka på samma godkännande, och en leverans
+som pågick återläses med okänt utfall.
+
+## Migrering 133: ett svar som ändrats
+
+`133_review_log_supersedes.py` är en additiv (expand) migrering. `review_log` får `supersedes`, som pekar ut svaret som
+det här svaret ersätter. Ägaren kan ändra det senaste svaret på ett kort, samma dag som det gavs. Loggen får fortfarande
+bara nya rader: ändringen är en ny rad, och den ersatta raden ligger kvar som den skrevs men räknas ingenstans, varken i
+kortets schema eller i dagens svar. Ett unikt villkor gör att ett svar ersätts högst en gång, och en sammansatt främmande
+nyckel håller ersättningen till samma kort och ägare. Inga behörigheter ändras.
+
+En återställning av migreringen raderar de ersatta raderna och tar bort kolumnen, så att ett ersatt svar inte räknas igen
+bredvid sin ersättning. Ägarexporten innehåller kolumnen (format 18), och en återläsning skriver ett ersatt svar före det
+som ersätter det.
+
 ## Ändra schemat: det incheckade fingeravtrycket
 
 `backend/tests/fixtures/baseline-catalogue.json` är schemats fingeravtryck: efter `yoyo apply` på en tom databas de

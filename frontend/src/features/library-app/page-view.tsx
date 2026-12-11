@@ -61,6 +61,7 @@ export function PageView({
         <section className="lib-text" aria-label={t.text}>
           <Markdown
             text={page.body_markdown}
+            title={page.title}
             onOpenLink={onOpenLink}
             wiki={{
               pages: links ?? [],

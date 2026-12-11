@@ -20,9 +20,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.api.app import Container
+from sidekick.communications.delivery_service import Decision
 from sidekick.communications.domain import SourceKind
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
+from sidekick.shared.change_source import change_source
 from sidekick.shared.types import Actor
 from tests.support import photo_files
 from tests.support.app_origin import origin_for
@@ -96,6 +98,9 @@ TOOL_PARAM_KIND: dict[tuple[str, str], str] = {
     ("save_communication_items", "item_id"): "matter",
     ("save_communication_draft", "item_id"): "matter",
     ("save_communication_draft", "draft_id"): "reply_draft",
+    ("decide_communication_draft", "draft_id"): "reply_draft",
+    ("begin_communication_delivery", "draft_id"): "reply_draft",
+    ("record_communication_delivery", "delivery_id"): "delivery",
     ("set_communication_context", "item_id"): "matter",
     ("set_communication_context", "context_id"): "context",
     ("record_communication_review", "item_ids"): "gmail_matter",
@@ -394,6 +399,40 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
                 finally:
                     sources.temporary_sources = before
                 return Record(written["context_id"], None)
+            elif kind == "delivery":
+                # An approved reply with an attempt under way. The owner's tap is made at the use
+                # case, as the app would; the tool takes it only with a ticket.
+                matter = await make("matter")
+                created = await call(
+                    "save_communication_draft",
+                    {
+                        "item_id": matter.id,
+                        "body": label("reply on its way"),
+                        "destination": {
+                            "provider": "gmail",
+                            "recipients": [f"{marker}-recipient@example.test"],
+                        },
+                        "state": "ready_for_review",
+                    },
+                )
+                reply = created["draft"]
+                with change_source("you"):
+                    container.communications.delivery.decide(
+                        seed_actor,
+                        draft_id=UUID(reply["id"]),
+                        digest=reply["digest"],
+                        decision=Decision.APPROVE,
+                        idempotency_key=f"seed-approve-{reply['id']}",
+                    )
+                begun = await call(
+                    "begin_communication_delivery",
+                    {
+                        "draft_id": reply["id"],
+                        "digest": reply["digest"],
+                        "source_checked": True,
+                    },
+                )
+                return Record(begun["delivery"]["id"], None)
             elif kind == "reply_draft":
                 matter = await make("matter")
                 created = await call(
@@ -417,6 +456,7 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
             "reply_draft",
             "gmail_matter",
             "context",
+            "delivery",
         ):
             seed.records[kind] = await make(kind)
         seed.records["photo"] = await make("photo")

@@ -15,6 +15,7 @@ from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.types import Actor
 from tests.support import photo_files
 from tests.support.app_origin import origin_for
+from tests.support.decision_tickets import with_ticket
 
 # A photo that passes the format gate, so a refusal comes from the target and not from the bytes.
 PHOTO_ARGUMENTS: dict[str, Any] = {
@@ -67,6 +68,7 @@ async def _call_every_tool(container: Container, actor: Actor) -> dict[str, Call
         for tool in await client.list_tools():
             arguments = _sample(tool.inputSchema, tool.inputSchema, top=True)
             arguments |= EXTRA_ARGUMENTS.get(tool.name, {})
+            arguments = with_ticket(server, actor, tool.name, tool.meta, arguments)
             results[tool.name] = await client.call_tool(
                 tool.name, arguments, meta=origin_for(tool.name), raise_on_error=False
             )

@@ -1,4 +1,4 @@
-/* The Communications room (issue #61, phase 1). Host tokens first, through the family's --sk-* (tokens.css), so the
+/* The Communications room (issue #61). Host tokens first, through the family's --sk-* (tokens.css), so the
    host's light or dark theme decides. One column on a phone, two panes from 600 px, three from 1000 px: the room
    measures itself (use-room-width.ts) and writes data-layout on its root, which these rules read. Controls are at least
    44 px; the inline card never scrolls inside itself. */
@@ -501,7 +501,15 @@
   color: var(--sk-muted);
 }
 .sidekick-communications .comm-draft__meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   margin-block-start: calc(var(--sk-s3) * -1 + var(--sk-s1));
+}
+.sidekick-communications .comm-draft__meta > svg {
+  flex: none;
+  margin-block-start: calc((var(--sk-type-meta-line) - 16px) / 2);
+  color: var(--sk-fg);
 }
 /* The question before a discard: on the surface, under the heading where ⋯ opened it. */
 .sidekick-communications .comm-draft > .comm-ask {
@@ -525,6 +533,10 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--sk-s2);
+}
+/* A decision about what is sent is drawn as tall as the other full controls, not as a compact one. */
+.sidekick-communications .comm-draft__actions > .sk-btn--compact {
+  min-height: var(--sk-tap);
 }
 .sidekick-communications .comm-draft__note {
   margin-block-start: calc(var(--sk-s3) * -1 + var(--sk-s1));
@@ -618,8 +630,8 @@
   font-weight: var(--sk-weight-semibold);
   color: var(--sk-fg);
 }
-/* Phase 2's forms (ADR-015), reserved: approved is the family's chosen (fill and a 2 px outline), uncertain amber with
-   ⚠ (never red: red means an error, late or delete). No draft is in them today. */
+/* Approved is the family's chosen (fill and a 2 px outline); uncertain is amber with ⚠ and not sent has the error's
+   line (red means an error, late or delete, so what is not known is never red). */
 .sidekick-communications .comm-paper[data-form="approved"] {
   background: var(--sk-selected-bg);
   box-shadow: inset 0 0 0 2px var(--sk-selected-line);
@@ -638,6 +650,102 @@
     svg
   ) {
   color: var(--sk-warning-fg);
+}
+/* The muted tone is too weak on the chosen fill in the dark. */
+.sidekick-communications
+  .comm-paper[data-form="approved"]
+  :is(.comm-paper__kick, .comm-paper__foot, .comm-letter__id, dt) {
+  color: var(--sk-fg);
+}
+.sidekick-communications button.comm-paper[data-form="failed"] {
+  box-shadow: inset 0 0 0 var(--sk-hairline) var(--sk-danger-line);
+}
+
+/* ---- The reply as it goes (ADR-015 §3): where it goes, a hairline, the whole text ---- */
+.sidekick-communications .comm-letter {
+  display: grid;
+  gap: var(--sk-s3);
+  min-width: 0;
+}
+.sidekick-communications .comm-letter__head {
+  display: grid;
+  gap: var(--sk-s1);
+  margin: 0;
+  font: var(--sk-type-meta);
+}
+.sidekick-communications .comm-letter > .comm-letter__head {
+  padding-block-end: var(--sk-s3);
+  border-block-end: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-communications
+  .comm-letter[data-form="approved"]
+  > .comm-letter__head {
+  border-color: var(--sk-border);
+}
+/* The names share a column as wide as the longest of them; at large text the value moves under its name. */
+.sidekick-communications .comm-letter__fact {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sk-s2);
+  min-width: 0;
+}
+.sidekick-communications .comm-letter__fact > dt {
+  flex: none;
+  min-width: 3.375rem;
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-letter__fact > dd {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sidekick-communications .comm-letter__id {
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-letter__body {
+  font: var(--sk-type-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* A link out: underlined words and the glyph for leaving. Its target reaches past it to a whole one, and the rows stay
+   as close as the others. */
+.sidekick-communications .comm-out {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  justify-self: start;
+  position: relative;
+  gap: var(--sk-s1);
+  color: var(--sk-fg);
+  font: var(--sk-type-meta);
+  text-decoration: none;
+}
+.sidekick-communications .comm-out > span {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.sidekick-communications .comm-out > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.sidekick-communications .comm-out::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  height: max(100%, var(--sk-tap));
+  transform: translateY(-50%);
+}
+/* What did not go stands in the shared message box, not in the family's denser box for an alert on a row. */
+.sidekick-communications .comm-draft > .sk-message--error {
+  margin: 0;
+  padding: var(--sk-s3);
+  border-radius: var(--sk-radius-card);
+  font: var(--sk-type-body);
 }
 /* Under the matter (two panes) the draft starts after a hairline, as a section of its own. */
 .sidekick-communications .comm-item > .comm-draft {

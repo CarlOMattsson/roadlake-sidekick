@@ -27,6 +27,7 @@ from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.types import Actor
 from tests.db import _cleanup_factory_for, database_factory
 from tests.support.app_origin import origin_for
+from tests.support.decision_tickets import with_ticket
 from tests.support.mcp_scope_gate import (
     ALL_SCOPES,
     EXTRA_ARGUMENTS,
@@ -234,6 +235,7 @@ async def test_no_tool_commits_a_write_and_then_answers_forbidden_when_one_scope
             for tool in await client.list_tools():
                 arguments = _sample(tool.inputSchema, tool.inputSchema, top=True)
                 arguments |= EXTRA_ARGUMENTS.get(tool.name, {})
+                arguments = with_ticket(server, actor, tool.name, tool.meta, arguments)
                 before = _digests(admin)
                 result = await client.call_tool(
                     tool.name, arguments, meta=origin_for(tool.name), raise_on_error=False

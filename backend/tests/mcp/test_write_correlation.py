@@ -31,6 +31,7 @@ from sqlalchemy import text
 from sidekick.api.app import create_container
 from sidekick.communications.domain import SourceKind
 from sidekick.mcp import correlation
+from sidekick.mcp.decision_ticket import DECISION_TICKETS_META
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.types import Actor
@@ -95,6 +96,8 @@ REPLAYED: tuple[str, ...] = (
     "propose_review_facts",
     "suspend_review_card",
     "trash_review_fact",
+    "begin_communication_delivery",
+    "record_communication_delivery",
 )
 
 #: Write tools the scenario does not exercise yet. Only shrinks; remove a name when it is covered.
@@ -1095,6 +1098,41 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
                 "idempotency_key": key + "commdraft",
                 "item_id": matter["id"],
                 "body": "Thank you, we accept.",
+                "destination": {"provider": "gmail", "recipients": ["supplier@example.test"]},
+                "state": "ready_for_review",
+            },
+        )
+        # The owner approves it in the app, with the ticket the app got when it read the matter;
+        # Claude takes the one attempt and records what became of it.
+        shown = await client.call_tool("get_communication_item", {"item_id": matter["id"]})
+        reply = (shown.structured_content or {})["drafts"][0]
+        tickets = (shown.meta or {})[DECISION_TICKETS_META]
+        await call(
+            "decide_communication_draft",
+            {
+                "idempotency_key": key + "commdecide",
+                "draft_id": reply["id"],
+                "digest": reply["digest"],
+                "decision": "approve",
+                "decision_ticket": tickets[f"decide_communication_draft.approve:{reply['id']}"],
+            },
+        )
+        begun = await call(
+            "begin_communication_delivery",
+            {
+                "idempotency_key": key + "commbegin",
+                "draft_id": reply["id"],
+                "digest": reply["digest"],
+                "source_checked": True,
+            },
+        )
+        await call(
+            "record_communication_delivery",
+            {
+                "idempotency_key": key + "commrecord",
+                "delivery_id": begun["delivery"]["id"],
+                "outcome": "sent",
+                "evidence": "agent_reported",
             },
         )
 

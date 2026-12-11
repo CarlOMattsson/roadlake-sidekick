@@ -9,7 +9,9 @@ from sidekick.mcp.journal_photo_tools import JOURNAL_PHOTO_TOOL_NAMES
 
 APP_ORIGIN: dict[str, str] = {APP_ORIGIN_META: "app"}
 
-OWNER_DECISIONS = frozenset({"approve_ai_plan", "run_ai_plan", "approve_automation"})
+OWNER_DECISIONS = frozenset(
+    {"approve_ai_plan", "run_ai_plan", "approve_automation", "decide_communication_draft"}
+)
 
 AUTOMATION_REPORT_APP_TOOLS = frozenset(
     {"mark_automation_report_seen", "export_automation_report_html"}

@@ -42,6 +42,7 @@ from .automations import (
 )
 from .base import RETAINED_UNMAPPED_TABLES, SCHEMA, Base
 from .communications import (
+    CommunicationDeliveryRow,
     CommunicationDraftRow,
     CommunicationItemRow,
     CommunicationReviewRow,
@@ -145,6 +146,7 @@ __all__ = [
     "Boolean",
     "CheckConstraint",
     "ClassVar",
+    "CommunicationDeliveryRow",
     "CommunicationDraftRow",
     "CommunicationItemRow",
     "CommunicationReviewRow",

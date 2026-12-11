@@ -5,10 +5,11 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, delete, func, or_, select, true
+from sqlalchemy import and_, delete, func, or_, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from sidekick.communications.domain import DraftState
 from sidekick.journal.persistence.photos import JournalPhotoStore
 from sidekick.library.facts_store import FactStore
 from sidekick.lifecycle.domain import (
@@ -28,6 +29,7 @@ from sidekick.shared.locale import DEFAULT_LOCALE, AppLocale, LocalizedText, loc
 from sidekick.shared.persistence.models import (
     ActionRow,
     AuditEventRow,
+    CommunicationDraftRow,
     CommunicationItemRow,
     CommunicationSourceContextRow,
     ContactAliasRow,
@@ -339,6 +341,22 @@ class LifecycleStore(StoreBase):
                 delete(CommunicationSourceContextRow).where(
                     CommunicationSourceContextRow.owner_id == owner_id,
                     CommunicationSourceContextRow.item_id == record_id,
+                )
+            )
+            # An approval does not wait in the trash: a matter that comes back asks for a new one.
+            session.execute(
+                update(CommunicationDraftRow)
+                .where(
+                    CommunicationDraftRow.owner_id == owner_id,
+                    CommunicationDraftRow.item_id == record_id,
+                    CommunicationDraftRow.state == DraftState.APPROVED.value,
+                )
+                .values(
+                    state=DraftState.READY_FOR_REVIEW.value,
+                    approved_digest=None,
+                    approved_at=None,
+                    version=CommunicationDraftRow.version + 1,
+                    updated_at=now,
                 )
             )
         LifecycleStore._flush_transition(session, kind)

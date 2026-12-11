@@ -1,7 +1,7 @@
 """The values of repetition refuse what the tables refuse, so a bad value never reaches them."""
 
 from dataclasses import replace
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from uuid import uuid4
 
 import pytest
@@ -10,11 +10,12 @@ from sidekick.review.domain.cards import (
     Answer,
     AnswerChannel,
     CardSource,
+    Correction,
     FoldReport,
     default_settings,
     new_card,
 )
-from sidekick.review.domain.scheduling import NEW_CARD, Grade, ReviewConfig
+from sidekick.review.domain.scheduling import NEW_CARD, Grade, LogEntry, ReviewConfig
 
 NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
 OWNER = uuid4()
@@ -142,3 +143,16 @@ def test_an_answer_duration_is_bounded(duration: int) -> None:
 def test_a_fold_report_is_consistent_only_without_mismatches() -> None:
     assert FoldReport(checked=3, mismatched=0, stale=1).consistent
     assert not FoldReport(checked=3, mismatched=1, stale=0).consistent
+
+
+def test_only_the_latest_answer_of_the_same_day_can_be_changed() -> None:
+    since = datetime(2026, 11, 22, 23, 0, tzinfo=UTC)
+    until = since + timedelta(days=1)
+    latest = LogEntry(uuid4(), Grade.GOOD, since)
+    correction = Correction(latest.entry_id, since=since, until=until)
+
+    assert correction.applies_to(latest)
+    assert correction.applies_to(replace(latest, reviewed_at=until - timedelta(microseconds=1)))
+    assert not correction.applies_to(replace(latest, reviewed_at=until))
+    assert not correction.applies_to(replace(latest, reviewed_at=since - timedelta(microseconds=1)))
+    assert not correction.applies_to(replace(latest, entry_id=uuid4()))

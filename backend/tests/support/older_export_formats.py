@@ -1,4 +1,4 @@
-"""An owner export as an earlier format (4 to 15) wrote it, built from a current one."""
+"""An owner export as an earlier format (4 to 17) wrote it, built from a current one."""
 
 from __future__ import annotations
 
@@ -16,14 +16,19 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_14,
     COLLECTIONS_ADDED_IN_FORMAT_15,
     COLLECTIONS_ADDED_IN_FORMAT_16,
+    COLLECTIONS_ADDED_IN_FORMAT_17,
     COLUMNS_ADDED_IN_FORMAT_7,
     COLUMNS_ADDED_IN_FORMAT_8,
     COLUMNS_ADDED_IN_FORMAT_14,
+    COLUMNS_ADDED_IN_FORMAT_17,
+    COLUMNS_ADDED_IN_FORMAT_18,
     FORMAT_WITH_RETIRED_COLLECTIONS,
     FORMAT_WITHOUT_AI_STEPS,
     FORMAT_WITHOUT_AUTOMATIONS,
+    FORMAT_WITHOUT_CHANGED_ANSWERS,
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
+    FORMAT_WITHOUT_DELIVERIES,
     FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PHOTOS,
     FORMAT_WITHOUT_PRIORITIES,
@@ -80,12 +85,33 @@ def _without_columns(
     }
 
 
+def _format_17_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what format 18 added: the answer that a changed answer replaces."""
+
+    return _without_columns(document["collections"], COLUMNS_ADDED_IN_FORMAT_18)
+
+
+def _format_16_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what format 17 added: where a reply goes, its approval and the
+    attempts to send it."""
+
+    return _without_columns(
+        {
+            name: rows
+            for name, rows in _format_17_collections(document).items()
+            if name not in COLLECTIONS_ADDED_IN_FORMAT_17
+        },
+        COLUMNS_ADDED_IN_FORMAT_17,
+    )
+
+
 def _format_15_collections(document: Mapping[str, Any]) -> dict[str, Any]:
-    """The collections without what format 16 added: the reading library."""
+    """The collections without what formats 16 and 17 added: the reading library, and where a reply
+    goes, its approval and the attempts to send it."""
 
     return {
         name: rows
-        for name, rows in document["collections"].items()
+        for name, rows in _format_16_collections(document).items()
         if name not in COLLECTIONS_ADDED_IN_FORMAT_16
     }
 
@@ -190,9 +216,28 @@ def _without_tag_links(document: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def as_format_15(document: Mapping[str, Any], head: str = "128_priorities") -> dict[str, Any]:
-    """The document without the library collections of format 16, stamped with `head` and sealed
+def as_format_17(
+    document: Mapping[str, Any], head: str = "132_communication_deliveries"
+) -> dict[str, Any]:
+    """The document without the replaced answers of format 18, stamped with `head` and sealed
     again."""
+
+    return _resealed(
+        document, FORMAT_WITHOUT_CHANGED_ANSWERS, head, _format_17_collections(document)
+    )
+
+
+def as_format_16(
+    document: Mapping[str, Any], head: str = "131_companion_pairing_requests"
+) -> dict[str, Any]:
+    """The document without the deliveries of format 17, stamped with `head` and sealed again."""
+
+    return _resealed(document, FORMAT_WITHOUT_DELIVERIES, head, _format_16_collections(document))
+
+
+def as_format_15(document: Mapping[str, Any], head: str = "128_priorities") -> dict[str, Any]:
+    """The document without the library collections of format 16 and the deliveries of format 17,
+    stamped with `head` and sealed again."""
 
     return _resealed(document, FORMAT_WITHOUT_LIBRARY, head, _format_15_collections(document))
 

@@ -24,6 +24,7 @@ from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.types import Actor
 from tests.db import _cleanup_factory_for, database_factory
 from tests.support.app_origin import origin_for
+from tests.support.decision_tickets import with_ticket
 from tests.support.mcp_scope_gate import (
     ALL_SCOPES,
     EXTRA_ARGUMENTS,
@@ -168,12 +169,14 @@ async def test_each_classified_tool_is_refused_without_its_read_scope_and_writes
     refused: dict[str, str | None] = {}
     for scope in sorted(set(WRITE_REPLY_READ_SCOPES.values())):
         actor = Actor(owner, ALL_SCOPES - {scope})
-        async with Client(_server(container, owner, actor.scopes)) as client:
+        server = _server(container, owner, actor.scopes)
+        async with Client(server) as client:
             for tool in await client.list_tools():
                 if WRITE_REPLY_READ_SCOPES.get(tool.name) != scope:
                     continue
                 arguments = _sample(tool.inputSchema, tool.inputSchema, top=True)
                 arguments |= EXTRA_ARGUMENTS.get(tool.name, {})
+                arguments = with_ticket(server, actor, tool.name, tool.meta, arguments)
                 before = _digests(admin)
                 result = await client.call_tool(
                     tool.name, arguments, meta=origin_for(tool.name), raise_on_error=False

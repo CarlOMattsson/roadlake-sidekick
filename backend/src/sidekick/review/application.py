@@ -5,6 +5,8 @@ it came from, so a fact card is served only to an actor who also holds `library:
 contact's face is not served at all while contacts have no photos.
 
 Only `answer` and `answer_batch` move a schedule, and only the owner's app and phone reach them.
+There the owner can also change the latest answer on a card, on the day it was given: the new answer
+takes the place of the old one, as if it had been given from the start.
 Nothing here logs or audits a question, an answer or which card it was about beyond its id.
 """
 
@@ -25,13 +27,19 @@ from sidekick.review.domain.cards import (
     Answer,
     AnswerChannel,
     CardSource,
+    Correction,
     ReviewCard,
     ReviewSettings,
     default_settings,
 )
 from sidekick.review.domain.scheduling import Grade, Phase, select_day, start_of_next_day
-from sidekick.review.persistence import FactFace, SqlReviewStore
-from sidekick.shared.errors import NotFoundError, ValidationError
+from sidekick.review.persistence import FactFace, LatestAnswer, SqlReviewStore
+from sidekick.shared.errors import (
+    ConflictError,
+    IdempotencyKeyReusedError,
+    NotFoundError,
+    ValidationError,
+)
 from sidekick.shared.observability import NoopTelemetryAdapter, TelemetryPort
 from sidekick.shared.owner_day import day_start
 from sidekick.shared.types import UNSET, Actor, Clock, TxSession, UnsetType, new_uuid7
@@ -44,6 +52,10 @@ MAX_BATCH: Final = 50
 MAX_CLIENT_ID_CHARS: Final = 64
 CLOCK_AHEAD: Final = timedelta(minutes=5)
 OLDEST_ANSWER: Final = timedelta(days=30)
+CHANGE_GRACE: Final = timedelta(hours=2)
+"""How long after midnight, by the server's clock, a change made the evening before may arrive. Long
+enough for a phone that lost its connection; after it the day is closed whatever moment a request
+gives, so its counts and schedules stay as they are."""
 
 
 class ReviewOffError(ValidationError):
@@ -57,12 +69,16 @@ class ReviewOffError(ValidationError):
 
 
 class BatchOutcome(StrEnum):
-    """What became of one answer. A duplicate is a success: the answer was there already."""
+    """What became of one answer. A duplicate is a success: the answer was there already. Under
+    `conflict` its key came with another answer before, and under `not_changeable` the answer it
+    corrects is no longer the latest on its card, or not of the same day."""
 
     OK = "ok"
     DUPLICATE = "duplicate"
     TOO_OLD = "too_old"
     CARD_GONE = "card_gone"
+    CONFLICT = "conflict"
+    NOT_CHANGEABLE = "not_changeable"
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,11 +114,16 @@ class CardFace:
 
 @dataclass(frozen=True, slots=True)
 class AnswerInput:
+    """One answer. With `corrects`, the id of the answer it changes, `reviewed_at` is the moment of
+    the change; the new answer counts at the moment of the one it replaces. The server's clock
+    bounds the day that can still be changed, see `CHANGE_GRACE`."""
+
     card_id: UUID
     grade: Grade
     reviewed_at: datetime
     client_review_id: str
     duration_ms: int | None = None
+    corrects: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +131,8 @@ class AnsweredBatch:
     outcomes: tuple[BatchOutcome, ...]
     """One for each answer, in the order they were sent."""
     overview: ReviewOverview
+    latest: LatestAnswer | None
+    """The owner's latest answer of the day, which may still be changed."""
 
 
 def client_id_of(key: str) -> str:
@@ -212,8 +235,9 @@ class ReviewService:
 
     # --- answering ------------------------------------------------------------------------
 
-    def answer(self, actor: Actor, answer: AnswerInput, channel: AnswerChannel) -> ReviewOverview:
-        """Grade one card. The same key again writes nothing and answers the same."""
+    def answer(self, actor: Actor, answer: AnswerInput, channel: AnswerChannel) -> AnsweredBatch:
+        """Grade one card, or change its latest answer. The same answer under the same key again
+        writes nothing and answers the same; another answer under that key is a conflict."""
 
         batch = self.answer_batch(actor, [answer], channel)
         outcome = batch.outcomes[0]
@@ -221,7 +245,11 @@ class ReviewService:
             raise NotFoundError("card not found")
         if outcome is BatchOutcome.TOO_OLD:
             raise ValidationError("the answer is too old", reason="answer_too_old")
-        return batch.overview
+        if outcome is BatchOutcome.CONFLICT:
+            raise IdempotencyKeyReusedError
+        if outcome is BatchOutcome.NOT_CHANGEABLE:
+            raise ConflictError("the answer is settled", reason="answer_not_changeable")
+        return batch
 
     def answer_batch(
         self, actor: Actor, answers: Sequence[AnswerInput], channel: AnswerChannel
@@ -269,6 +297,9 @@ class ReviewService:
             return AnsweredBatch(
                 tuple(outcomes[index] for index in range(len(answers))),
                 self._overview(session, actor),
+                self.store.latest_answer(
+                    session, owner_id, day_start(now, self.zone), start_of_next_day(now, self.zone)
+                ),
             )
 
         return self.store.transaction(operation)
@@ -293,6 +324,18 @@ class ReviewService:
             introduced_on=reviewed_at.astimezone(self.zone).date(),
             duration_ms=given.duration_ms,
             clock_adjusted=reviewed_at != given.reviewed_at,
+            corrects=(
+                None
+                if given.corrects is None
+                else Correction(
+                    given.corrects,
+                    since=max(
+                        day_start(reviewed_at, self.zone),
+                        day_start(now.astimezone(UTC) - CHANGE_GRACE, self.zone),
+                    ),
+                    until=start_of_next_day(reviewed_at, self.zone),
+                )
+            ),
         )
 
     # --- the owner's choices --------------------------------------------------------------

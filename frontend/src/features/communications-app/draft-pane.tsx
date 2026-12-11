@@ -1,113 +1,28 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { copyTime } from "../mcp-apps/app-timezone";
 import { BackHeader } from "../mcp-apps/ui/back-header";
 import { ChevronRightIcon, MoreIcon } from "../mcp-apps/ui/icons";
 import { Menu, MenuItem, menuButtonKeys } from "../mcp-apps/ui/menu";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { DraftDiff } from "./draft-diff";
+import { LetterHead } from "./draft-letter";
 import {
-  draftForm,
-  saveLine,
-  type DraftForm,
-  type ServerDraft,
-} from "./draft-state";
+  DraftNotices,
+  DraftReview,
+  type DraftSurroundings,
+} from "./draft-review";
+import { draftForm, isLocked, saveLine, type ServerDraft } from "./draft-state";
+import { DraftStatus, writtenAt } from "./draft-status";
+import { hiddenIn, removalOf, withoutHidden } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
 import type { DraftEditorApi } from "./use-draft-editor";
-
-/** When the draft was written, in the owner's clock: the time today, else the short date and the time. */
-function writtenAt(draft: ServerDraft, labels: CommunicationsLabels): string {
-  const at = Date.parse(draft.updatedAt);
-  return Number.isNaN(at) ? "" : copyTime(at, labels.dateLocale);
-}
-
-/** "Claude wrote 09:12" on the card, "Claude wrote last at 09:12" under the heading; the time left out when unknown. */
-function whoWrote(
-  draft: ServerDraft,
-  labels: CommunicationsLabels,
-  words: CommunicationsLabels["wrote"],
-): string {
-  const time = writtenAt(draft, labels);
-  const said = words[draft.lastEditedBy](time);
-  return time ? said : said.trimEnd();
-}
-
-function TickGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="m3 8.5 3.25 3.25L13 5" />
-    </svg>
-  );
-}
-
-function LockGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <rect x="3" y="7" width="10" height="7" rx="1.5" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
-    </svg>
-  );
-}
-
-function WarnGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M8 2.5 14.5 13.5h-13Z" />
-      <path d="M8 6.5v3M8 11.5v.01" />
-    </svg>
-  );
-}
-
-/**
- * The glyph before the card's state (design 2.6). A draft has none; ready to review has the tick. The last three are
- * phase 2's (send approval, ADR-015): reserved, and no draft is in them today.
- */
-const FORM_GLYPH: Record<DraftForm, (() => ReactNode) | null> = {
-  draft: null,
-  ready: TickGlyph,
-  approved: LockGlyph,
-  sent: TickGlyph,
-  uncertain: WarnGlyph,
-};
 
 /**
  * The reply draft as a card in the matter (design 2.5, one column): the surface that tells the text that can leave
  * Sidekick from the text about the matter. The recipient always stands over the text, the text in three lines, and the
- * foot says its state and who wrote last ("**Ready to review** · Claude wrote 09:12 ›"). The whole card opens the
- * draft; it has no button of its own.
+ * foot says its state and who wrote last ("**Ready to review** · Claude wrote 09:12 ›"), or how long an approval holds
+ * and what became of the reply. The whole card opens the draft; it has no button of its own, so nothing is approved on
+ * three lines of a text.
  */
 export function DraftCard({
   labels,
@@ -118,17 +33,19 @@ export function DraftCard({
   draft: ServerDraft;
   onOpen: () => void;
 }) {
-  const form = draftForm(draft.state);
-  const Glyph = FORM_GLYPH[form];
-  const recipient = draft.label.trim();
-  // Only today's forms have words; phase 2's come with the data that names them.
-  const word =
-    form === "draft" || form === "ready" ? labels.draftForms[form] : null;
+  const [first, ...others] = draft.recipients;
+  // The name is enough on the card: the address stands in full where the reply is approved.
+  const name = first?.replace(/(?<=\S)\s*<[^<>]*>$/, "");
+  const recipient = name
+    ? `${name}${others.length > 0 ? ` +${others.length}` : ""}`
+    : draft.provider === null
+      ? draft.label.trim()
+      : "";
   return (
     <button
       type="button"
       className="comm-paper comm-draft-card"
-      data-form={form}
+      data-form={draftForm(draft.state)}
       onClick={onOpen}
     >
       <span className="comm-hidden">{labels.draft}: </span>
@@ -137,18 +54,21 @@ export function DraftCard({
           recipient ? "comm-paper__kick" : "comm-paper__kick comm-paper__none"
         }
       >
-        {recipient ? labels.draftTo(recipient) : labels.draftNoRecipient}
+        {recipient
+          ? labels.draftTo(recipient)
+          : draft.replyTarget
+            ? labels.approval.toThread
+            : labels.draftNoRecipient}
       </span>
       <span className="comm-paper__body comm-paper__body--clamp">
-        {draft.body.trim() ? draft.body : labels.draftNoText}
+        {draft.erased
+          ? labels.approval.textErased
+          : draft.body.trim()
+            ? draft.body
+            : labels.draftNoText}
       </span>
       <span className="comm-paper__foot">
-        {Glyph ? <Glyph /> : null}
-        <span className="comm-paper__state">
-          {word ? <strong>{word}</strong> : null}
-          {word ? " · " : null}
-          {whoWrote(draft, labels, labels.wrote)}
-        </span>
+        <DraftStatus draft={draft} labels={labels} words={labels.wrote} />
         <ChevronRightIcon />
       </span>
     </button>
@@ -157,9 +77,10 @@ export function DraftCard({
 
 /**
  * The reply draft of the open matter (design 2.5): where it goes and its text, saved by itself a moment after typing
- * stops, and the line under the text that says so. It is never sent from here (phase 1 has no sending). "Ready to
- * review" is a state Claude sets; the owner's own choices are tertiary ("Mark as ready", "Keep writing"), so the
- * matter's Resolved stays the one primary on the screen. Discarding is in ⋯, with the question it always had.
+ * stops, and the line under the text that says so. It is never sent from here. "Ready to review" is a state Claude sets
+ * or the owner ("Mark as ready", tertiary); from then on the text is read, not written, and the owner decides about it
+ * (draft-review.tsx) until they keep writing. Discarding is in ⋯, with the question it always had, while the server
+ * still takes it.
  *
  * When Claude changed the draft while the owner had unsaved text, both texts stand at once: the owner's, still
  * editable, with "Keep mine", and Claude's with the difference marked in it and "Take Claude's". The text on screen is
@@ -168,13 +89,17 @@ export function DraftCard({
 export function DraftPane({
   labels,
   draft,
+  sent,
   onBack,
+  ...around
 }: {
   labels: CommunicationsLabels;
   draft: DraftEditorApi;
+  /** The reply that was sent, shown while the matter has no open draft after it. */
+  sent?: ServerDraft | null;
   /** The phone's way back to the matter: the draft fills the screen, under a Back row. */
   onBack?: () => void;
-}) {
+} & DraftSurroundings) {
   const id = useId();
   const editor = draft.editor;
   const [started, setStarted] = useState(false);
@@ -196,33 +121,74 @@ export function DraftPane({
     if (asking) keepButton.current?.focus();
   }, [asking]);
 
-  const server = editor.server;
-  const has = server !== null || editor.dirty || started;
-  const form = server ? draftForm(server.state) : "draft";
+  const open = editor.server;
+  // Once the draft is there, what was started has become it: when it is sent, the sent reply is shown.
+  if (open && started) setStarted(false);
+  const has = open !== null || editor.dirty || started;
+  // What is on screen: the open draft, or what was sent when nothing has been started after it.
+  const server = open ?? (has ? null : (sent ?? null));
+  const reviewed =
+    server !== null &&
+    !conflicted &&
+    !editor.dirty &&
+    draftForm(server.state) !== "draft"
+      ? server
+      : null;
   const line = saveLine(editor);
+  const hidden = hiddenIn(editor.body);
+  const removal = removalOf(editor.body);
   // During a conflict the recipient field shows only when the two recipients differ: the choice is about the text.
   const sameRecipient =
     conflict !== null && conflict.label.trim() === editor.label.trim();
+  // The reply went on its way while the owner wrote: their text has nowhere to be saved any more.
+  const locked = conflict !== null && isLocked(conflict.state);
 
-  const more =
-    server !== null ? (
-      <button
-        ref={moreButton}
-        type="button"
-        className="sk-iconbtn"
-        aria-label={labels.draftMore}
-        aria-expanded={menuOpen}
-        aria-controls={menuOpen ? `${id}-menu` : undefined}
-        onClick={() => setMenuOpen(!menuOpen)}
-        onKeyDown={menuButtonKeys(menuOpen, setMenuOpen)}
-      >
-        <MoreIcon />
-      </button>
-    ) : null;
+  // When the state on screen changes under the owner's hand the control they used is gone: the focus goes to the text
+  // when they chose to write, else to the line that says where the draft stands now.
+  const status = useRef<HTMLParagraphElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const inside = useRef(false);
+  const writing = useRef(false);
+  const shown = server?.state;
+  useEffect(() => {
+    if (section.current?.contains(document.activeElement)) return;
+    if (!inside.current && !writing.current) return;
+    const target = writing.current ? bodyField.current : status.current;
+    writing.current = false;
+    target?.focus();
+  }, [shown, reviewed]);
+
+  const discardable =
+    open !== null && (!isLocked(open.state) || open.state === "failed");
+  const more = discardable ? (
+    <button
+      ref={moreButton}
+      type="button"
+      className="sk-iconbtn"
+      aria-label={labels.draftMore}
+      aria-expanded={menuOpen}
+      aria-controls={menuOpen ? `${id}-menu` : undefined}
+      onClick={() => setMenuOpen(!menuOpen)}
+      onKeyDown={menuButtonKeys(menuOpen, setMenuOpen)}
+    >
+      <MoreIcon />
+    </button>
+  ) : null;
 
   return (
     <section
+      ref={section}
       className="comm-draft"
+      onFocus={() => {
+        inside.current = true;
+      }}
+      onBlur={({ currentTarget, target }) => {
+        // Looked at once the view has been drawn again: a control that was removed did not give the focus away.
+        setTimeout(() => {
+          if (target.isConnected)
+            inside.current = currentTarget.contains(document.activeElement);
+        });
+      }}
       aria-labelledby={onBack ? undefined : `${id}-head`}
       aria-label={onBack ? labels.draft : undefined}
     >
@@ -242,8 +208,17 @@ export function DraftPane({
         </div>
       )}
       {server && !conflict ? (
-        <p className="comm-draft__meta">
-          {`${labels.draftForms[form === "ready" ? "ready" : "draft"]} · ${whoWrote(server, labels, labels.wroteLast)}`}
+        <p
+          className="comm-draft__meta"
+          ref={status}
+          tabIndex={-1}
+          role="status"
+        >
+          <DraftStatus
+            draft={server}
+            labels={labels}
+            words={labels.wroteLast}
+          />
         </p>
       ) : null}
       {menuOpen ? (
@@ -292,7 +267,27 @@ export function DraftPane({
           </div>
         </div>
       ) : null}
-      {!has ? (
+      {server && !conflict ? (
+        <DraftNotices
+          {...around}
+          labels={labels}
+          draft={draft}
+          server={server}
+        />
+      ) : null}
+      {reviewed ? (
+        <DraftReview
+          {...around}
+          labels={labels}
+          draft={draft}
+          server={reviewed}
+          onWrite={() => {
+            writing.current = true;
+            if (open) draft.save("editing");
+            else setStarted(true);
+          }}
+        />
+      ) : !has ? (
         <div className="comm-draft__none">
           <p className="comm-hint">{labels.noDraft}</p>
           <button
@@ -307,8 +302,13 @@ export function DraftPane({
         <>
           {/* Each part keeps its place in both forms, so the text field the owner types in is never remounted. */}
           {conflict ? (
-            <MessageBox severity="warning" title={labels.conflictTitle}>
-              {labels.conflictBody}
+            <MessageBox
+              severity="warning"
+              title={
+                locked ? labels.approval.lockedTitle : labels.conflictTitle
+              }
+            >
+              {locked ? labels.approval.lockedBody : labels.conflictBody}
             </MessageBox>
           ) : null}
           {conflict ? (
@@ -316,7 +316,15 @@ export function DraftPane({
               {labels.yourText}
             </p>
           ) : null}
-          {sameRecipient ? null : (
+          {sameRecipient ? null : open?.provider ? (
+            // Once a service is named the reply goes to its recipients, not to a label: Claude changes them.
+            <LetterHead
+              draft={open}
+              item={around.item}
+              labels={labels}
+              onOpenLink={around.onOpenLink}
+            />
+          ) : (
             <label className="comm-field" htmlFor={`${id}-to`}>
               <span className="comm-field__label">{labels.destination}</span>
               <input
@@ -354,7 +362,27 @@ export function DraftPane({
               onBlur={() => draft.save()}
             />
           </label>
-          {line === "failed" ? (
+          {hidden.length > 0 && !locked ? (
+            <MessageBox
+              severity="warning"
+              title={labels.approval.hidden}
+              action={{
+                label: labels.approval.removeHidden,
+                onClick: () => {
+                  bodyField.current?.focus();
+                  draft.type({ body: withoutHidden(editor.body) });
+                },
+              }}
+            >
+              {[
+                labels.approval.hiddenWrite(hidden.join(", ")),
+                removal.turns ? labels.approval.removalTurns : "",
+                removal.breaks ? labels.approval.removalBreaks : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            </MessageBox>
+          ) : line === "failed" ? (
             <p className="comm-row-error comm-draft__save" role="alert">
               {labels.saveFailed}{" "}
               <button
@@ -376,7 +404,7 @@ export function DraftPane({
                     : ""}
             </p>
           )}
-          {conflict ? (
+          {locked ? null : conflict ? (
             <div className="comm-draft__choice">
               <button
                 type="button"
@@ -388,25 +416,18 @@ export function DraftPane({
             </div>
           ) : (
             <div className="comm-draft__actions">
-              {form === "ready" ? (
-                <button
-                  type="button"
-                  className="sk-btn sk-btn--quiet sk-btn--compact"
-                  disabled={editor.saving}
-                  onClick={() => draft.save("editing")}
-                >
-                  {labels.backToEditing}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="sk-btn sk-btn--quiet sk-btn--compact"
-                  disabled={editor.saving || editor.body.trim() === ""}
-                  onClick={() => draft.save("ready_for_review")}
-                >
-                  {labels.markReady}
-                </button>
-              )}
+              <button
+                type="button"
+                className="sk-btn sk-btn--quiet sk-btn--compact"
+                disabled={
+                  editor.saving ||
+                  editor.body.trim() === "" ||
+                  hidden.length > 0
+                }
+                onClick={() => draft.save("ready_for_review")}
+              >
+                {labels.markReady}
+              </button>
             </div>
           )}
           {conflict ? (

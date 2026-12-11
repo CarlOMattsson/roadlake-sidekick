@@ -32,6 +32,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Annotated, Final, cast
+from uuid import UUID
 
 from fastmcp.server.dependencies import get_access_token
 from pydantic import Field
@@ -45,11 +46,19 @@ DECISION_TICKETS_META: Final = "com.roadlake.sidekick/decisionTickets"
 """The result `_meta` key that carries the tickets: `{"<action>:<object id>": "<ticket>"}`."""
 
 DECISION_TICKET_BINDING_META: Final = "com.roadlake.sidekick/decisionTicketBinding"
-"""The tool meta that names the two arguments a ticket is bound to (`object` and `digest`).
+"""The tool meta that names the arguments a ticket is bound to (`object`, `digest` and, for a tool
+with several decisions, `action`).
 
 A tool that carries it accepts a ticket in `decision_ticket` as proof of the app instead of the
 request's origin mark. A tool without it (the photo tools, which no app card calls) still needs the
 origin mark.
+"""
+
+TICKET_REQUIRED_META: Final = "com.roadlake.sidekick/decisionTicketRequired"
+"""The tool meta that makes a ticket the only proof: the request's origin mark is not accepted.
+
+The owner's approval of a reply carries it. What it opens cannot be undone, so the mark, which holds
+nothing about what the owner was shown, is never enough.
 """
 
 TICKET_ARGUMENT: Final = "decision_ticket"
@@ -102,23 +111,64 @@ def ticket_key(entry: TicketEntry) -> str:
     return f"{entry.action}:{entry.object_id}"
 
 
-def binding_of(tool_meta: Mapping[str, object] | None) -> tuple[str, str] | None:
-    """The argument names (object id, digest) a tool's tickets are bound to, if it takes tickets."""
+@dataclass(frozen=True, slots=True)
+class TicketBinding:
+    """The arguments a tool's tickets are bound to. `action_arg` is for a tool with more than one
+    decision: a ticket then holds for the decision it was given for and no other."""
+
+    object_arg: str
+    digest_arg: str
+    action_arg: str | None = None
+
+    def entry(self, tool: str, arguments: Mapping[str, object]) -> TicketEntry | None:
+        """What the call asks a ticket for, or None when it does not name all of it."""
+
+        object_id, digest = arguments.get(self.object_arg), arguments.get(self.digest_arg)
+        if not isinstance(object_id, str | UUID) or not isinstance(digest, str):
+            return None
+        if self.action_arg is None:
+            return TicketEntry(tool, str(object_id), digest)
+        decision = arguments.get(self.action_arg)
+        if not isinstance(decision, str):
+            return None
+        return TicketEntry(decision_action(tool, decision), str(object_id), digest)
+
+
+def decision_action(tool: str, decision: str) -> str:
+    """The action of one decision of a tool that has several, for example `<tool>.approve`."""
+
+    return f"{tool}.{decision}"
+
+
+def ticket_required(tool_meta: Mapping[str, object] | None) -> bool:
+    return (tool_meta or {}).get(TICKET_REQUIRED_META) is True
+
+
+def binding_of(tool_meta: Mapping[str, object] | None) -> TicketBinding | None:
+    """The arguments a tool's tickets are bound to, if it takes tickets."""
 
     declared = (tool_meta or {}).get(DECISION_TICKET_BINDING_META)
     if not isinstance(declared, dict):
         return None
     names = cast("dict[str, object]", declared)
     object_arg, digest_arg = names.get("object"), names.get("digest")
+    action_arg = names.get("action")
     if isinstance(object_arg, str) and isinstance(digest_arg, str):
-        return object_arg, digest_arg
+        return TicketBinding(
+            object_arg, digest_arg, action_arg if isinstance(action_arg, str) else None
+        )
     return None
 
 
-def ticket_binding(object_arg: str, digest_arg: str) -> dict[str, dict[str, str]]:
-    """The tool meta that makes a tool take tickets bound to those two of its arguments."""
+def ticket_binding(
+    object_arg: str, digest_arg: str, action_arg: str | None = None
+) -> dict[str, dict[str, str]]:
+    """The tool meta that makes a tool take tickets bound to those of its arguments."""
 
-    return {DECISION_TICKET_BINDING_META: {"object": object_arg, "digest": digest_arg}}
+    named = {"object": object_arg, "digest": digest_arg}
+    if action_arg is not None:
+        named["action"] = action_arg
+    return {DECISION_TICKET_BINDING_META: named}
 
 
 def request_client_id() -> str:

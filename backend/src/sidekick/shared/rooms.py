@@ -50,7 +50,9 @@ ROOM_SCOPES: Final[dict[Room, frozenset[str]]] = {
     "journal": frozenset({"journal:read", "journal:write"}),
     "shopping": frozenset({"shopping:read", "shopping:write"}),
     "contacts": frozenset({"contacts:read", "contacts:write"}),
-    "communications": frozenset({"communications:read", "communications:write"}),
+    "communications": frozenset(
+        {"communications:read", "communications:write", "communications:deliver"}
+    ),
     "library": frozenset({"library:read", "library:write"}),
 }
 

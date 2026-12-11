@@ -14,6 +14,7 @@ import {
   communicationsEn,
   communicationsSv,
 } from "@/features/communications-app/labels";
+import { NO_DESTINATION } from "./draft-fixtures";
 import type { DraftEditorApi } from "@/features/communications-app/use-draft-editor";
 
 // The draft's parts in jsdom (design 2.5): the card, the editor, the conflict and the ⋯. Synthetic text, no personal data.
@@ -21,6 +22,9 @@ import type { DraftEditorApi } from "@/features/communications-app/use-draft-edi
 afterEach(cleanup);
 
 const sv = communicationsSv;
+
+/** Past the time a tap must wait after the state on screen changed. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 650));
 
 function server(overrides: Partial<ServerDraft> = {}): ServerDraft {
   return {
@@ -32,15 +36,21 @@ function server(overrides: Partial<ServerDraft> = {}): ServerDraft {
     updatedAt: new Date().toISOString(),
     body: "Hej! Tack för offerten. Vi återkommer efter mötet på torsdag.",
     label: "Projektgruppen, e-post",
+    ...NO_DESTINATION,
     ...overrides,
   };
 }
+
+/** The line under the heading that says where the draft stands. */
+const standing = () =>
+  document.querySelector(".comm-draft__meta")?.textContent ?? "";
 
 function api(editor: DraftEditor): DraftEditorApi {
   return {
     editor,
     type: vi.fn(),
     save: vi.fn(),
+    decide: vi.fn(),
     keepMine: vi.fn(),
     takeTheirs: vi.fn(),
     summary: vi.fn(),
@@ -97,9 +107,11 @@ describe("the draft editor", () => {
     await userEvent.click(ready);
     expect(draft.save).toHaveBeenCalledWith("ready_for_review");
     expect(screen.getByText("Sparat")).toBeTruthy();
-    expect(screen.getByText(/^Utkast · Claude skrev senast/)).toBeTruthy();
+    expect(standing()).toMatch(/^Utkast · Claude skrev senast/);
     expect(
-      screen.getByText("Inget skickas härifrån. Be Claude skicka texten."),
+      screen.getByText(
+        "Inget skickas härifrån. Du godkänner texten när den är klar, och Claude skickar när du ber om det.",
+      ),
     ).toBeTruthy();
     // The recipient field stands over the text.
     const to = screen.getByLabelText("Till");
@@ -112,7 +124,10 @@ describe("the draft editor", () => {
   it("offers Keep writing once the draft is ready to review", async () => {
     const draft = api(editorFrom(server({ state: "ready_for_review" })));
     render(<DraftPane labels={sv} draft={draft} />);
-    expect(screen.getByText(/^Klart att granska · /)).toBeTruthy();
+    expect(standing()).toMatch(/^Klart att granska · /);
+    // The text is read now, not written.
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await settle();
     await userEvent.click(
       screen.getByRole("button", { name: "Fortsätt skriva" }),
     );

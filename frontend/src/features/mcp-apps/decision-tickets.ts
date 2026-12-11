@@ -5,19 +5,20 @@ const DECISION_TICKETS_META_KEY = "com.roadlake.sidekick/decisionTickets";
 const MAX_TICKETS_PER_RESULT = 200;
 const MAX_TICKET_LENGTH = 160;
 
+type DecisionTool = {
+  objectArg: string;
+  /** The argument that names which of the tool's decisions is made; each has a ticket of its own. */
+  decisionArg?: string;
+  refresh?: { tool: string; args: (id: unknown) => object };
+};
+
 /**
  * The owner-decision tools that take a decision ticket: the argument naming the object the ticket is
  * bound to, and the read tool that hands out fresh tickets when the ticket was missing, spent or expired.
+ * Without `refresh` the refusal goes to the room: it reads the record again and compares it with what the
+ * owner saw before it asks once more.
  */
-export const DECISION_TOOLS: Readonly<
-  Record<
-    string,
-    {
-      objectArg: string;
-      refresh: { tool: string; args: (id: unknown) => object };
-    }
-  >
-> = {
+const DECISION_TOOLS: Readonly<Record<string, DecisionTool>> = {
   approve_ai_plan: {
     objectArg: "task_id",
     refresh: { tool: "get_ai_plan", args: (id) => ({ task_id: id }) },
@@ -48,7 +49,29 @@ export const DECISION_TOOLS: Readonly<
     objectArg: "connection_id",
     refresh: { tool: "list_connections", args: () => ({}) },
   },
+  decide_communication_draft: {
+    objectArg: "draft_id",
+    decisionArg: "decision",
+  },
 };
+
+/** What the bridge must know of `name` when it is an owner-decision tool; undefined for every other tool. */
+export function decisionTool(name: string): DecisionTool | undefined {
+  return Object.hasOwn(DECISION_TOOLS, name) ? DECISION_TOOLS[name] : undefined;
+}
+
+/** The key the server hands a call's ticket out under: "<tool>:<object id>", or "<tool>.<decision>:<object id>". */
+export function ticketKeyOf(
+  name: string,
+  tool: DecisionTool,
+  args: object,
+): string {
+  const given = args as Record<string, unknown>;
+  const action = tool.decisionArg
+    ? `${name}.${String(given[tool.decisionArg])}`
+    : name;
+  return `${action}:${String(given[tool.objectArg])}`;
+}
 
 /**
  * Reads the decision tickets from a result's `_meta`. Defensive: only a plain object of string values

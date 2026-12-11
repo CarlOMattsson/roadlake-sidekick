@@ -2,8 +2,9 @@
 
 The application role can read, insert and update `review_settings`, do all four on `review_cards`,
 and only read and insert `review_log` (migration 121): a log row is written once and never changed
-or deleted, and leaves only with its card or its owner, through the foreign keys. A card holds no
-copy of what it asks about; nothing here is logged.
+or deleted, and leaves only with its card or its owner, through the foreign keys. An answer the
+owner changed stays as it was written, and the row that replaces it names it (migration 133). A card
+holds no copy of what it asks about; nothing here is logged.
 """
 
 from datetime import date, datetime, time
@@ -176,7 +177,8 @@ class ReviewLogRow(Base):
     """One answer; the authority every schedule is folded from. Written once, never changed.
 
     `reviewed_at` is the owner's answer time (the client's clock, clamped by the application) and
-    `received_at` the server's. `client_review_id` makes a replayed answer a no-op.
+    `received_at` the server's. `client_review_id` makes a replayed answer a no-op. `supersedes`
+    names the answer of the same card that this one replaces; a replaced answer counts nowhere.
     """
 
     __tablename__ = "review_log"
@@ -187,8 +189,20 @@ class ReviewLogRow(Base):
             name="fk_review_log_card_owner",
             ondelete="CASCADE",
         ),
+        ForeignKeyConstraint(
+            ["supersedes", "card_id", "owner_id"],
+            [
+                f"{SCHEMA}.review_log.id",
+                f"{SCHEMA}.review_log.card_id",
+                f"{SCHEMA}.review_log.owner_id",
+            ],
+            name="fk_review_log_supersedes_card_owner",
+        ),
+        UniqueConstraint("id", "card_id", "owner_id", name="uq_review_log_id_card_owner"),
+        UniqueConstraint("supersedes", name="uq_review_log_supersedes"),
         UniqueConstraint("card_id", "client_review_id", name="uq_review_log_card_client_review"),
         CheckConstraint("rating BETWEEN 1 AND 4", name="ck_review_log_rating"),
+        CheckConstraint("supersedes <> id", name="ck_review_log_supersedes"),
         CheckConstraint("channel IN ('app', 'companion')", name="ck_review_log_channel"),
         CheckConstraint(
             "duration_ms IS NULL OR duration_ms BETWEEN 0 AND 600000", name="ck_review_log_duration"
@@ -212,3 +226,4 @@ class ReviewLogRow(Base):
     clock_adjusted: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false")
     )
+    supersedes: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))

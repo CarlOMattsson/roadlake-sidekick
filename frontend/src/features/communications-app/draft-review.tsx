@@ -1,0 +1,403 @@
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+
+import { buttonClass } from "../mcp-apps/ui/button";
+import { MessageBox } from "../mcp-apps/ui/message-box";
+import { DraftLetter, OutLink } from "./draft-letter";
+import { draftForm, missingFor, type ServerDraft } from "./draft-state";
+import { hiddenIn } from "./hidden-text";
+import type { CommunicationsLabels } from "./labels";
+import type { Decision, ItemDetail } from "./transport";
+import { useAskClaude } from "./use-ask-claude";
+import type { DraftEditorApi } from "./use-draft-editor";
+
+/**
+ * A tap this soon after the text or the state on screen changed was aimed at what stood there before, or is the second
+ * half of a double tap: it decides nothing.
+ */
+const SETTLE_MS = 600;
+
+/** What the draft needs of the view around it. */
+export type DraftSurroundings = {
+  item?: ItemDetail;
+  /** The last try to read the matter again failed: nothing is approved on a copy that may be old. */
+  behind?: boolean;
+  onReload?: () => void;
+  onOpenLink?: (url: string) => Promise<boolean>;
+  sendMessage?: (text: string) => Promise<boolean>;
+};
+
+/** Whether `what` has stood unchanged long enough for a tap to be about it. */
+function useSettled(what: string): () => boolean {
+  const since = useRef(0);
+  useLayoutEffect(() => {
+    since.current = performance.now();
+  }, [what]);
+  return () => performance.now() - since.current >= SETTLE_MS;
+}
+
+/**
+ * What the owner must know before the text is read: that the copy may be old, that it is not the one they were about to
+ * approve or had approved, or that an earlier attempt stands in the way.
+ */
+export function DraftNotices({
+  labels,
+  draft,
+  server,
+  behind = false,
+  onReload,
+}: {
+  labels: CommunicationsLabels;
+  draft: DraftEditorApi;
+  server: ServerDraft;
+} & DraftSurroundings) {
+  const t = labels.approval;
+  const { notice, refused } = draft.editor;
+  const form = draftForm(server.state);
+  if (behind)
+    return (
+      <MessageBox
+        severity="warning"
+        title={refused ? t.unsure : t.behind}
+        action={
+          onReload ? { label: labels.retry, onClick: onReload } : undefined
+        }
+      >
+        {t.behindBody}
+      </MessageBox>
+    );
+  if (notice)
+    return (
+      <MessageBox severity="warning" title={t[notice]}>
+        {t[`${notice}Body`]}
+      </MessageBox>
+    );
+  if (!["draft", "ready", "approved"].includes(form)) return null;
+  const outcomes = server.deliveries.map((one) => one.outcome);
+  if (outcomes.includes("sent"))
+    return (
+      <MessageBox severity="warning" title={t.earlierSentTitle}>
+        {t.earlierSentBody}
+      </MessageBox>
+    );
+  if (outcomes.includes("unknown") || outcomes.includes("pending"))
+    return (
+      <MessageBox severity="warning" title={t.earlierTitle}>
+        {t.earlierBody(t.services[server.provider ?? "other"])}
+      </MessageBox>
+    );
+  const hidden = form === "ready" ? hiddenIn(server.body) : [];
+  if (hidden.length > 0)
+    return (
+      <MessageBox severity="warning" title={t.hidden}>
+        {t.hiddenReview(hidden.join(", "))}
+      </MessageBox>
+    );
+  return null;
+}
+
+/** A reply that goes anywhere but to the matter's own thread, said over the letter until it is on its way. */
+function ThreadWarning({
+  labels,
+  server,
+  item,
+}: {
+  labels: CommunicationsLabels;
+  server: ServerDraft;
+  item?: ItemDetail;
+}) {
+  const t = labels.approval;
+  if (!server.replyTarget || server.replyTarget.is_matter_thread) return null;
+  if (!["ready", "approved"].includes(draftForm(server.state))) return null;
+  return (
+    <MessageBox
+      severity="warning"
+      title={item?.source_reference ? t.otherThreadTitle : t.noThreadTitle}
+    >
+      {t.otherThreadBody}
+    </MessageBox>
+  );
+}
+
+/** What became of an attempt that did not end in a sent reply. */
+function Outcome({
+  labels,
+  server,
+}: {
+  labels: CommunicationsLabels;
+  server: ServerDraft;
+}) {
+  const t = labels.approval;
+  const service = t.services[server.provider ?? "other"];
+  const form = draftForm(server.state);
+  if (form === "uncertain")
+    return (
+      <MessageBox severity="warning" title={t.uncertainTitle}>
+        {t.uncertainBody(service)}
+      </MessageBox>
+    );
+  if (form !== "failed") return null;
+  const why = server.deliveries[0]?.error_code ?? "other";
+  return (
+    // The owner's own no is no error.
+    <MessageBox
+      severity={why === "declined_by_user" ? "info" : "error"}
+      title={t.failedTitle}
+    >
+      {t.failedWhy[why](service)}
+    </MessageBox>
+  );
+}
+
+/** A button that decides: held with aria-disabled while it cannot, so the focus stays on it. */
+function DecideButton({
+  variant,
+  held,
+  busy,
+  onPress,
+  children,
+}: {
+  variant: "primary" | "secondary" | "quiet";
+  held: boolean;
+  busy: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={buttonClass(variant, "sk-btn--compact")}
+      aria-disabled={held || undefined}
+      aria-busy={busy || undefined}
+      onClick={() => {
+        if (!held) onPress();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The sentence under the text and the owner's choices, for the state the draft is in. */
+function ReviewFoot({
+  labels,
+  draft,
+  server,
+  item,
+  behind = false,
+  onOpenLink,
+  sendMessage,
+  onWrite,
+}: {
+  labels: CommunicationsLabels;
+  draft: DraftEditorApi;
+  server: ServerDraft;
+  /** Back to writing: this draft, or a new one after the one that was sent. */
+  onWrite: () => void;
+} & DraftSurroundings) {
+  const t = labels.approval;
+  const { saving, failed, deciding, stale, refused } = draft.editor;
+  const form = draftForm(server.state);
+  const service = t.services[server.provider ?? "other"];
+  const settled = useSettled(`${server.digest}/${server.state}`);
+  const question = useAskClaude(sendMessage);
+  const asked = question.state === "asked";
+  const held = saving || deciding !== null || stale || behind;
+  // Until the read of this copy has come, it is not known what can be decided: the button waits instead of vanishing.
+  const can = (decision: Decision) =>
+    server.decisions?.includes(decision) ?? true;
+
+  const decide = (
+    decision: Decision,
+    variant: "primary" | "secondary",
+    word: string,
+    doing: string,
+  ) => (
+    <DecideButton
+      key={decision}
+      variant={variant}
+      held={held}
+      busy={deciding === decision}
+      onPress={() => {
+        if (settled()) draft.decide(decision);
+      }}
+    >
+      {deciding === decision ? doing : word}
+    </DecideButton>
+  );
+  const ask = (
+    variant: "primary" | "secondary",
+    word: string,
+    text: string,
+  ) => {
+    const { ask: put } = question;
+    return put && !asked ? (
+      <DecideButton
+        key="ask"
+        variant={variant}
+        held={question.state === "asking"}
+        busy={question.state === "asking"}
+        onPress={() => {
+          if (settled()) put(text);
+        }}
+      >
+        {word}
+      </DecideButton>
+    ) : null;
+  };
+  const write = (
+    <DecideButton
+      key="write"
+      variant="quiet"
+      held={saving || deciding !== null}
+      busy={saving}
+      onPress={() => {
+        if (settled()) onWrite();
+      }}
+    >
+      {labels.backToEditing}
+    </DecideButton>
+  );
+
+  let hint: string | null = null;
+  let actions: ReactNode[] = [];
+  switch (form) {
+    case "ready": {
+      const missing = missingFor(server);
+      actions = [write];
+      if (item?.state === "resolved") hint = t.resolved;
+      else if (missing.length > 0) {
+        const names = missing.map((one) => t.missingNames[one]);
+        hint = `${t.missingTitle}. ${t.missing(
+          new Intl.ListFormat(labels.dateLocale).format(names),
+        )}`;
+        actions.push(ask("secondary", t.askFill, t.askFillText));
+      } else if (hiddenIn(server.body).length > 0) {
+        // Why is said over the text, where the owner would look for it.
+        actions.push(ask("primary", t.askRewrite, t.askRewriteText));
+      } else if (!can("approve")) hint = t.notHere;
+      else {
+        hint = t.approveHint(service);
+        actions.push(decide("approve", "primary", t.approve, t.approving));
+      }
+      break;
+    }
+    case "approved":
+      hint = t.sendHint(service);
+      actions = [
+        // Taking an approval back needs no proof of who asks: without one it goes as a plain change of the draft.
+        can("revoke") ? (
+          decide("revoke", "secondary", t.revoke, t.revoking)
+        ) : (
+          <DecideButton
+            key="revoke"
+            variant="secondary"
+            held={held}
+            busy={saving}
+            onPress={() => {
+              if (settled()) draft.save("ready_for_review");
+            }}
+          >
+            {t.revoke}
+          </DecideButton>
+        ),
+        ask("primary", t.askSend, t.askSendText),
+      ];
+      break;
+    case "sending":
+      hint = t.sendingHint(service);
+      break;
+    case "uncertain":
+      actions = [
+        can("reopen")
+          ? decide("reopen", "secondary", t.reopen, t.reopening)
+          : null,
+        ask("primary", t.askCheck, t.askCheckText),
+      ];
+      break;
+    case "failed":
+      hint = can("reopen") ? t.reopenHint : t.notHere;
+      actions = [
+        can("reopen")
+          ? decide("reopen", "primary", t.reopen, t.reopening)
+          : null,
+      ];
+      break;
+    case "sent": {
+      const url = server.deliveries[0]?.message?.url;
+      actions = [
+        url ? (
+          <OutLink key="open" url={url} labels={labels} onOpenLink={onOpenLink}>
+            {t.openSent}
+          </OutLink>
+        ) : null,
+        <button
+          key="new"
+          type="button"
+          className="sk-btn sk-btn--quiet sk-btn--compact"
+          onClick={onWrite}
+        >
+          {labels.writeDraft}
+        </button>,
+      ];
+      break;
+    }
+    case "draft":
+      break;
+  }
+  if (asked) hint = t.asked;
+  return (
+    <>
+      {hint ? (
+        <p className="comm-hint" role={asked ? "status" : undefined}>
+          {hint}
+        </p>
+      ) : null}
+      {failed && !saving ? (
+        <p className="comm-row-error" role="alert">
+          {labels.saveFailed}
+        </p>
+      ) : null}
+      {refused && !held ? (
+        <p className="comm-row-error" role="alert">
+          {t[`${refused}Failed`]}
+        </p>
+      ) : null}
+      {question.state === "failed" ? (
+        <p className="comm-row-error" role="alert">
+          {t.askFailed}
+        </p>
+      ) : null}
+      <div className="comm-draft__actions">{actions}</div>
+    </>
+  );
+}
+
+/**
+ * A draft that is no longer being written (ADR-015 §3, §4): the reply exactly as it would go, where it stands, and the
+ * owner's decision after it. The owner approves, takes it back, or opens it again; nothing is sent from here.
+ */
+export function DraftReview({
+  onWrite,
+  ...around
+}: {
+  labels: CommunicationsLabels;
+  draft: DraftEditorApi;
+  server: ServerDraft;
+  onWrite: () => void;
+} & DraftSurroundings) {
+  const { labels, server, item, onOpenLink } = around;
+  return (
+    <>
+      <Outcome labels={labels} server={server} />
+      <ThreadWarning labels={labels} server={server} item={item} />
+      <DraftLetter
+        draft={server}
+        item={item}
+        labels={labels}
+        onOpenLink={onOpenLink}
+      />
+      {/* A question that was asked, and the time a tap must wait, belong to one state. */}
+      <ReviewFoot key={server.state} {...around} onWrite={onWrite} />
+    </>
+  );
+}

@@ -6,7 +6,7 @@
  */
 import "./ui/tokens.css";
 import "./ui/family.css";
-import { createRoot } from "react-dom/client";
+import { createAppRoot } from "./app-root";
 import { APP_VERSION } from "./app-version";
 import { createHostBridge, type HostContext } from "./bridge";
 import { AwaitingResult } from "./awaiting";
@@ -27,7 +27,7 @@ import { dirtyDomains } from "./dirty-domains";
 import { StartupError } from "./ui/error-boundary";
 
 const bridge = createHostBridge({ name: "Sidekick", version: APP_VERSION });
-const root = createRoot(document.getElementById("root")!);
+const root = createAppRoot(document.getElementById("root")!);
 const locale = appLocale();
 applyAppLocale(locale);
 

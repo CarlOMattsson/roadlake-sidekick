@@ -10,8 +10,8 @@ import {
   type ItemRead,
   type ItemRow,
 } from "./transport";
+import { momentNow, serverClock, type ServerClock } from "./server-clock";
 import {
-  momentNow,
   useSourceText,
   withoutSourceText,
   type SourceText,
@@ -30,6 +30,10 @@ export type OpenItem = {
   dropSourceText: () => void;
   /** Lets go of it through `erase`, the same way; rejects when `erase` does, and the matter is then read again. */
   eraseSourceText: (erase: () => Promise<void>) => Promise<void>;
+  /** The server's time as the latest read told it: what the owner's approval is counted from (server-clock.ts). */
+  clock: ServerClock | undefined;
+  /** The last try to read the matter again failed: what is shown may be older than what the server holds. */
+  behind: boolean;
   cause?: unknown;
   /** Reads the matter again in place (a poll said it changed, Try again). */
   reload: () => void;
@@ -57,6 +61,8 @@ export function useOpenItem(
     id?: string;
     phase: OpenItem["phase"];
     read?: ItemRead;
+    clock?: ServerClock;
+    behind?: boolean;
     cause?: unknown;
   }>({ id, phase: "reading" });
   const asked = useRef(0);
@@ -83,6 +89,7 @@ export function useOpenItem(
             id: target,
             phase: "ready",
             read: withoutSourceText(read),
+            clock: serverClock(read.server_now, sent),
           });
         },
         (cause: unknown) => {
@@ -91,9 +98,9 @@ export function useOpenItem(
           if (isGone(cause)) drop();
           setState((prev) =>
             isGone(cause)
-              ? { id: target, phase: "gone" }
+              ? { id: target, phase: "gone", clock: prev.clock }
               : keep && prev.read
-                ? prev
+                ? { ...prev, behind: true }
                 : { id: target, phase: "failed", cause },
           );
         },
@@ -200,6 +207,8 @@ export function useOpenItem(
     sourceText,
     dropSourceText,
     eraseSourceText,
+    clock: state.clock,
+    behind: state.behind === true,
     cause: state.cause,
     reload,
     write,

@@ -149,7 +149,7 @@ async def test_the_room_and_its_tools_are_absent_unless_the_instance_names_it() 
 
 @pytest.mark.asyncio
 @pytest.mark.integration
-async def test_only_the_poll_is_marked_app_only_for_the_host() -> None:
+async def test_only_the_poll_and_the_owners_decision_are_app_only_for_the_host() -> None:
     world = _world()
     async with world.server.client(world.claude) as client:
         listed = {tool.name: tool for tool in await client.list_tools()}
@@ -161,6 +161,7 @@ async def test_only_the_poll_is_marked_app_only_for_the_host() -> None:
         or name == "save_communication_items"
     }
     assert visibility.pop("poll_communications") == ["app"]
+    assert visibility.pop("decide_communication_draft") == ["app"]
     assert all("app" not in value for value in visibility.values())
 
 
@@ -362,7 +363,7 @@ async def test_a_draft_has_its_own_version_and_never_raises_the_matters() -> Non
         "editing",
         "assistant",
     )
-    assert created["destination"] == {"label": LABEL}
+    assert created["destination"] == {"label": LABEL, "provider": None, "account_label": None}
     assert len(created["digest"]) == 64 and created["body_length"] == len(BODY)
 
     detail = await _ok(world, world.claude, "get_communication_item", item_id=item["id"])
@@ -435,6 +436,35 @@ async def test_a_draft_that_exists_is_changed_only_at_its_version_and_text_reset
         body="Second",
     )
     assert edited["draft"]["state"] == "editing"
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_refused_hidden_character_is_named_to_the_model_and_the_text_is_not() -> None:
+    world = _world()
+    [item] = await _create(world, {"title": TITLE})
+
+    async def refusal(**fields: Any) -> str:
+        refused = await _call(
+            world, world.claude, "save_communication_draft", item_id=item["id"], **fields
+        )
+        assert _code(refused) == "validation_error"
+        return " ".join(block.text for block in refused.content if block.type == "text")
+
+    body = await refusal(body="I will pay\u200b 100\u202e kr")
+    assert "body: remove the invisible characters" in body
+    assert "U+200B ZERO WIDTH SPACE, U+202E RIGHT-TO-LEFT OVERRIDE" in body
+    assert "pay" not in body and "\u200b" not in body and "\u202e" not in body
+
+    to = {"provider": "gmail", "recipients": ["anna\u200b@example.test"]}
+    recipients = await refusal(body="Hi", destination=to)
+    assert "recipients: remove the invisible characters U+200B ZERO WIDTH SPACE" in recipients
+    assert "anna" not in recipients
+    subject = await refusal(
+        body="Hi", destination={**to, "recipients": ["a@example.test"], "subject": "Fee\u2060"}
+    )
+    assert "subject: remove the invisible characters U+2060 WORD JOINER" in subject
+    assert "Fee" not in subject
 
 
 @pytest.mark.asyncio

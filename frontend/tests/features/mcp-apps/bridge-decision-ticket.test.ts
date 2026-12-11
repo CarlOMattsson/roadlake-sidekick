@@ -387,3 +387,53 @@ describe("decision ticket refresh on app_only", () => {
     expect(toolCalls()).toHaveLength(1);
   });
 });
+
+describe("decide_communication_draft: a ticket for each decision", () => {
+  const args = (decision: string, draft_id = "d1") => ({
+    draft_id,
+    digest: "a",
+    decision,
+    idempotency_key: "k",
+  });
+
+  it("sends the ticket of the very decision and draft, once", async () => {
+    const bridge = await startBridge();
+    toolResultNotification(
+      ticketMeta({
+        "decide_communication_draft.approve:d1": "ticket-approve",
+        "decide_communication_draft.revoke:d1": "ticket-revoke",
+      }),
+    );
+
+    await bridge.call("decide_communication_draft", args("approve", "d2"));
+    await bridge.call("decide_communication_draft", args("reopen"));
+    await bridge.call("decide_communication_draft", args("revoke"));
+    await bridge.call("decide_communication_draft", args("revoke"));
+
+    expect(
+      toolCalls().map((call) => call.params?.arguments?.decision_ticket),
+    ).toEqual([undefined, undefined, "ticket-revoke", undefined]);
+  });
+
+  it("says whether a decision can be made, without the ticket itself", async () => {
+    const bridge = await startBridge();
+    toolResultNotification(
+      ticketMeta({ "decide_communication_draft.approve:d1": "ticket" }),
+    );
+    const holds = (decision: string, id?: string) =>
+      bridge.holdsDecision("decide_communication_draft", args(decision, id));
+    expect(holds("approve")).toBe(true);
+    expect(holds("revoke")).toBe(false);
+    expect(holds("approve", "d2")).toBe(false);
+    expect(bridge.holdsDecision("toString", {})).toBe(false);
+  });
+
+  it("gives the refusal to the room instead of reading and deciding again by itself", async () => {
+    const bridge = await startBridge();
+    answers = [errorAnswer("forbidden", "app_only")];
+    await expect(
+      bridge.call("decide_communication_draft", args("approve")),
+    ).rejects.toMatchObject({ reason: "app_only" });
+    expect(toolCalls()).toHaveLength(1);
+  });
+});

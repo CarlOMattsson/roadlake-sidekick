@@ -25,7 +25,8 @@ counts and record types, never titles or text, and each removal is written to th
 Running it again is safe. Take a [backup](backup-and-restore.md) first if you might want the records back.
 
 What is removed and what is not. The command deletes the record itself with the links and tags that hang on it, and, when
-memory is on, queues the removal of its memory copy. It does not rewrite history. The activity feed and the change ledger are append-only:
+memory is on, queues the removal of its memory copy. A library source takes its fact cards with it, and every answer you
+have given to them; the dry run says so when a source is in the trash. It does not rewrite history. The activity feed and the change ledger are append-only:
 they keep the title or name recorded at each change, and for Tasks also the description and field values, even after the
 record is gone. The audit log keeps one line with the record type and id, no text. A Journal entry is never removed
 for good, and neither is its source: sources are immutable and cannot be moved to the trash, and the entry stays

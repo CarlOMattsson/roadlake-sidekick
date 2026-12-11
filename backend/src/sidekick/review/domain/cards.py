@@ -45,10 +45,14 @@ class AnswerChannel(StrEnum):
 
 
 class AnswerOutcome(StrEnum):
-    """What recording an answer did: it was written, or the same answer had been written before."""
+    """What recording an answer did. `OK` wrote it, and `DUPLICATE` found the same answer written
+    before. The others wrote nothing: `CONFLICT` is a key that came with another answer before, and
+    `NOT_CHANGEABLE` a change of an answer that is not the card's latest, or not of the same day."""
 
     OK = "ok"
     DUPLICATE = "duplicate"
+    CONFLICT = "conflict"
+    NOT_CHANGEABLE = "not_changeable"
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,10 +187,29 @@ def new_card(
 
 
 @dataclass(frozen=True, slots=True)
+class Correction:
+    """The owner changes the answer `answer_id`, on the day `[since, until)`. The caller leaves the
+    span empty for a day that is over by the server's clock."""
+
+    answer_id: UUID
+    since: datetime
+    until: datetime
+
+    def applies_to(self, latest: LogEntry) -> bool:
+        """Whether `latest`, the last answer on the card that counts, is the one to change and was
+        given on the day of the change. An older answer has answers built on it, and the count of
+        an earlier day is settled."""
+
+        return latest.entry_id == self.answer_id and self.since <= latest.reviewed_at < self.until
+
+
+@dataclass(frozen=True, slots=True)
 class Answer:
     """One answer to write. `reviewed_at` is the owner's moment, already clamped by the caller;
     `client_review_id` is what makes a replay a no-op; `introduced_on` is the owner-zone day of the
-    answer, kept on the card by its first answer."""
+    answer, kept on the card by its first answer. One with `corrects` takes the place of an earlier
+    answer, its moment included, so the schedule is what it would have been had the owner given this
+    grade from the start."""
 
     entry_id: UUID
     grade: Grade
@@ -197,6 +220,7 @@ class Answer:
     introduced_on: date
     duration_ms: int | None = None
     clock_adjusted: bool = False
+    corrects: Correction | None = None
 
     def __post_init__(self) -> None:
         if not 1 <= len(self.client_review_id) <= 64:

@@ -59,6 +59,19 @@
             "title": "Client Review Id",
             "type": "string"
           },
+          "corrects": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Corrects"
+          },
           "duration_ms": {
             "anyOf": [
               {

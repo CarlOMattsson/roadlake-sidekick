@@ -18,6 +18,7 @@ import {
   type AppToolResult,
 } from "@/features/mcp-apps/app-tools";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
+import { NO_DETAILS } from "./draft-fixtures";
 
 // The Communications room in jsdom (one column) with a simulated host that lists the room's App Tools and calls
 // them. It is not a real Claude host: it shows what the room does with the calls, not what a host sends.
@@ -51,7 +52,8 @@ function draftOf(itemId: string, state = "editing") {
     version: 1,
     state,
     last_edited_by: "assistant",
-    destination: { label: "Anna, e-post" },
+    destination: { label: "Anna, e-post", provider: null, account_label: null },
+    approval_expires_at: null,
     digest: "a".repeat(64),
     body_length: 10,
     closed_at: null,
@@ -118,7 +120,9 @@ function setup(mode: "full" | "inline" = "full") {
         );
         return Promise.resolve({
           item: { ...found, note: null },
-          drafts: found?.draft ? [{ ...found.draft, body: "Hej" }] : [],
+          drafts: found?.draft
+            ? [{ ...found.draft, ...NO_DETAILS, body: "Hej" }]
+            : [],
         }) as Promise<never>;
       }
       if (name === "get_communications")

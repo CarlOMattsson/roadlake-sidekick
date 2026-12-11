@@ -1,7 +1,8 @@
 """The closed records of repetition, shared by the MCP tools and the companion API.
 
 `ReviewOutput` holds counts and an opaque card id, so it is safe for a model to see. The text of a
-card is only in `ReviewCardOutput`, which only the owner's app and phone read.
+card is only in `ReviewCardOutput`, and the answer that may be changed only in the reply to an
+answer; only the owner's app and phone read those.
 """
 
 from __future__ import annotations
@@ -51,6 +52,19 @@ class ReviewOutput(Output):
     settings: ReviewSettingsRecord
 
 
+class LastAnswerRecord(Output):
+    answer_id: UUID
+    card_id: UUID
+
+
+class AnswerOutput(ReviewOutput):
+    """The day after one answer, and the answer the owner may still change."""
+
+    last_answer: LastAnswerRecord | None = Field(
+        default=None, description="The latest answer of the day; send its answer_id as corrects."
+    )
+
+
 class CardFrontRecord(Output):
     text: str
 
@@ -82,8 +96,8 @@ class CardStateOutput(Output):
 class AnsweredOutput(Output):
     """What became of each answer, in the order they were sent, and the day after them."""
 
-    outcomes: list[Literal["ok", "duplicate", "too_old", "card_gone"]]
-    review: ReviewOutput
+    outcomes: list[Literal["ok", "duplicate", "too_old", "card_gone", "conflict", "not_changeable"]]
+    review: AnswerOutput
 
 
 def review_output(overview: ReviewOverview) -> ReviewOutput:
@@ -132,8 +146,20 @@ def card_state_output(card: ReviewCard) -> CardStateOutput:
     )
 
 
+def answer_output(batch: AnsweredBatch) -> AnswerOutput:
+    latest = batch.latest
+    return AnswerOutput(
+        **dict(review_output(batch.overview)),
+        last_answer=(
+            None
+            if latest is None
+            else LastAnswerRecord(answer_id=latest.answer_id, card_id=latest.card_id)
+        ),
+    )
+
+
 def answered_output(batch: AnsweredBatch) -> AnsweredOutput:
     return AnsweredOutput(
         outcomes=[outcome.value for outcome in batch.outcomes],
-        review=review_output(batch.overview),
+        review=answer_output(batch),
     )

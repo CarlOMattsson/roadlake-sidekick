@@ -84,9 +84,13 @@ MCP_SCOPE_DESCRIPTIONS: dict[str, str] = {
         "The room is off unless SIDEKICK_ENABLED_ROOMS names it."
     ),
     "communications:write": (
-        "Create and change communication matters and write their reply drafts. A draft is "
-        "never sent: Sidekick sends nothing. The name communications:deliver is reserved for a "
-        "later phase and is not granted."
+        "Create and change communication matters and write their reply drafts. Approving a draft "
+        "needs the owner in the app as well, and this scope sends nothing."
+    ),
+    "communications:deliver": (
+        "Take the exact text of a reply the owner approved in the app, once, and record what "
+        "became of it. Sidekick sends nothing; the client does, with its own connector. Give it to "
+        "your own interactive connector only, never to a routine or a coding agent."
     ),
     "priorities:read": (
         "Read the owner's priority board: the three tiers of three, and what mattered before. "

@@ -145,7 +145,7 @@ Time zone, rooms, webhooks, update reminder, neutral test copy and build informa
 | --- | --- | --- | --- | --- |
 | `SIDEKICK_OWNER_TIMEZONE` | string | `Europe/Stockholm` | no | IANA time zone of the owner; the agenda's and journal's days count in it. |
 | `SIDEKICK_ENABLED_ROOMS` | string | `work,start,journal,shopping,contacts,control` | no | Comma-separated rooms shown: work, start, journal, shopping, contacts, communications, library, control. Work and Start are always on. Communications and Library are off unless named. |
-| `SIDEKICK_COMMUNICATIONS_CONTEXT` | string | empty | no | Comma-separated mail sources (gmail, outlook) for which Communications may keep a short temporary excerpt next to a matter, for at most 24 hours. Blank: every source is a reference only. Slack and the others cannot be switched on. |
+| `SIDEKICK_COMMUNICATIONS_CONTEXT` | string | empty | no | Comma-separated mail sources (gmail, outlook) for which Communications may keep a short temporary excerpt next to a matter, for at most 24 hours, and keeps the text of a reply that was sent. Blank: every source is a reference only, and the text of a sent reply is erased after 24 hours. Slack and the others cannot be switched on. |
 | `SIDEKICK_WEBHOOKS_ENABLED` | boolean | `false` | no | Registers the token-protected webhook entrance `/webhooks/v1/` for home and phone automation (Home Assistant, Tasker). |
 | `SIDEKICK_UPDATE_REMINDER_DAYS` | integer (min 0, max 3,650) | `14` | no | Days after which a calm update note shows, judged by code age (0 = off). |
 | `SIDEKICK_BUILD_INFO_FILE` | string | empty | no | Path of the build-info JSON that tells the age of the running code. |

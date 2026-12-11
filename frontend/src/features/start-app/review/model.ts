@@ -7,11 +7,20 @@
 /** The card to show next: its id and what it asks about. */
 export type NextCard = { card_id: string; kind: "contact" | "fact" };
 
-/** How far the day has come: cards left, cards answered today, and the next one (null when none is left). */
+/**
+ * How far the day has come: cards left, cards answered today, those that come back within the day, and the next one
+ * (null when none is up).
+ */
 export type ReviewCounts = {
   due: number;
   done_today: number;
+  later_today?: number;
   next: NextCard | null;
+};
+
+/** The counts after an answer, and the latest answer of the day, which can still be changed. */
+export type AnsweredCounts = ReviewCounts & {
+  last_answer?: { answer_id: string; card_id: string } | null;
 };
 
 /** One card: a fact's question, or a contact's photo with its name on the back. */

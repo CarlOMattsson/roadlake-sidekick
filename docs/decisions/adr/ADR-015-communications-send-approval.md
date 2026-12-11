@@ -1,8 +1,9 @@
 # ADR-015: Communications: host-mediated sources, temporary source context and owner-approved delivery
 
-- Status: Accepted (D-099, 2026-12-01). Phase 1 (matters and reply drafts, no sources, no sending) is delivered; phases 2a (sources)
-  and 2b (approval and delivery) are built on this record. It does not change ADR-013. ADR-007 gains the opt-in scope
-  `communications:deliver` when phase 2b delivers it. Approval on the phone waits for an amendment to ADR-005.
+- Status: Accepted (D-099, 2026-12-01). Phase 1 (matters and reply drafts, no sources, no sending) is delivered;
+  phases 2a (sources) and 2b (approval and delivery) are built on this record; the tools of 2b are in place
+  (2026-12-11), their room and worker are not yet. It does not change ADR-013. ADR-007 gained the opt-in scope
+  `communications:deliver` with those tools. Approval on the phone waits for an amendment to ADR-005.
 - Date: 2026-12-01
 - Owners: Sidekick application maintainers
 
@@ -84,11 +85,14 @@ What constrains the design:
 - One draft per call. There is no group approval, no batch send and no model-decided path (D-057). Unlike suggestions in ADR-013, no
   model tool can approve, at any count, and there is no auto policy; adding either needs a new record. In voice mode the owner still taps
   in the app.
-- An approval is valid only while all of these hold: the draft is `approved`, `approved_digest` equals the digest of the current row,
-  and at most 24 hours have passed since `approved_at`. This is checked as a computed condition wherever an approval is relied on, not
-  only through state transitions. Any change to a field the digest covers clears the approval and returns the draft to `editing`. An
-  expired approval is shown as `ready_for_review` again.
+- An approval is valid only while all of these hold: the draft is `approved`, `approved_digest` equals the digest of the current row, and
+  at most 24 hours have passed since `approved_at`. This is checked as a computed condition wherever an approval is relied on, not only
+  through state transitions. A text with a character the owner cannot see (zero-width, direction-changing, tag or control characters,
+  apart from line breaks, tabs, joiners and emoji selectors) is refused when it is written and when it is approved. Any change to a field
+  the digest covers clears the approval and returns the draft to `editing`. An expired approval is shown as `ready_for_review` again.
 - The room shows, before the tap, the exact body, provider, account label, every recipient in full, the subject and the reply target.
+  The server says whether the reply target is the matter's own thread (`is_matter_thread`): only when every field the digest covers is
+  the same as in the matter's pointer, since nobody checks that a link fits its id. Any other target is shown with a warning and in full.
   Text from the model and from sources is rendered as text, links go through `openLink`. Deterministic warnings (for example a link in
   the body, or a recipient that matches none of the linked contact's addresses) may be shown; they are signals, never the control.
 - In a host that drops `_meta`, the room shows that approval needs a host that supports it instead of a button that cannot work.
@@ -109,7 +113,8 @@ What constrains the design:
 - `record_communication_delivery` is idempotent on the attempt id and takes `sent`, `failed` or `unknown`, an evidence level
   (`agent_reported` or `source_verified`), a pointer to the sent message and a closed error code (`declined_by_user`,
   `connector_unavailable`, `provider_error`, `timeout`, `other`). `sent` and `cancelled` are final. An attempt with no outcome after
-  10 minutes becomes `delivery_unknown` (the worker sets it).
+  10 minutes becomes `delivery_unknown` (the worker sets it; reads show it from that moment, and the owner's `reopen` writes it down
+  first when the worker has not).
 - There is no automatic resend. From `delivery_unknown` the only way on is to check the source and report `sent` or `failed`. A
   `failed` or `delivery_unknown` draft returns to `editing` only by the owner's `reopen` in the app, and then needs a new approval. If
   Claude finds new incoming messages before it begins, it takes no attempt and returns the draft to `ready_for_review`.
@@ -146,10 +151,14 @@ used; that rule belongs to the owner and is not enforced in code.
   MCP Apps specification (2026-01-26) describes `_meta` as "not intended for model context" as guidance, not as a requirement. A client
   that exposes `_meta` to a model or a script holding the owner's token can produce a valid approval. The control there is the
   credential.
+- That a ticket tells two sessions of the same kind apart. It is bound to the owner and to the kind of connection (the OAuth
+  connector, a personal token, or a local stdio process), not to one personal token among several. A stdio session holds every scope
+  of the rooms that are on, `communications:deliver` included, because whoever starts the process already holds the database
+  credentials; do not start it for a routine or a coding agent on an instance where the room is on.
 - That source text never reaches durable fields. A title, note or draft written from a source, or text the owner copies into a task or
   the journal, follows that record's rules, including memory.
-- That no copy outlives 24 hours anywhere: dumps taken outside the scripts, file-system copies, deleted rows until `VACUUM` reclaims
-  them, the host's own conversation history, and the payload hash of a context write in the idempotency record (an unkeyed fingerprint
+- That no copy outlives 24 hours anywhere: dumps taken outside the scripts, file-system copies, deleted rows until `VACUUM` reclaims them,
+  the host's own conversation history, and the payload hash of a context or draft write in the idempotency record (an unkeyed fingerprint
   that can confirm a guessed text but not recover one, pruned with the record after 30 days).
 
 ## Alternatives rejected
@@ -195,5 +204,17 @@ leak test `backend/tests/integration/test_communications_context_leaks.py` over 
 retention and tool tests beside it. The export format is 14 and never carries the context table. The dump exclusion (`--exclude-table-data`, because `pg_dump` reads
 an UNLOGGED table like any other) is in the local backup script, `deploy/selfhost/update.sh`, `tools/workctl/backupflow.py` and
 `tools/workctl/drillselfhost.py`, and `backend/tests/policy/test_dump_excludes_source_context.py` fails when any `pg_dump` call in
-`tools/` or `deploy/` lacks it. Reviews are granted without UPDATE: a review is written once. Phase 2b (sending) is planned;
-this section is completed with its paths and the negative approval tests when they exist.
+`tools/` or `deploy/` lacks it. Reviews are granted without UPDATE: a review is written once.
+
+Phase 2b (approval and delivery; Sidekick still sends nothing): `migrations/132_communication_deliveries.py` (the destination,
+approval and attempt columns, the one-live-attempt index and the two guards),
+`backend/src/sidekick/communications/delivery.py` (the approval condition, the attempt and its outcomes),
+`delivery_store.py` and `delivery_service.py` (the three use cases), the tools in
+`backend/src/sidekick/mcp/communication_delivery_tools.py`, and the tickets in `communication_decisions.py` beside it. The ticket's
+action is the decision (`decide_communication_draft.approve`, `.revoke`, `.reopen`), and the tool carries
+`com.roadlake.sidekick/decisionTicketRequired`: unlike the other decisions reserved to the owner, the app's origin mark is not accepted in place of
+a ticket. The negative tests are in `backend/tests/mcp/test_communication_delivery_tools.py`: no ticket, the mark alone, a guessed,
+changed, used or borrowed ticket, a replay, a text changed after it was shown, a lapsed approval, a closed matter, another client,
+and no text, recipient or digest in logs, audit rows or replay records. The worker (`retention.py`, every five minutes) writes a
+silent attempt down as unknown and purges a sent text. A read and a late report treat a silent attempt as unknown without it; the
+text of a sent reply stays until a worker runs. The room's approval view is in `frontend/src/features/communications-app/`.

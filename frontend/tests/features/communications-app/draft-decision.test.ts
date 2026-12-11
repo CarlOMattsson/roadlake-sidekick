@@ -1,0 +1,328 @@
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type {
+  CommunicationsTransport,
+  Decision,
+  Draft,
+  DraftSummary,
+  ItemRead,
+} from "@/features/communications-app/transport";
+import { useDraftEditor } from "@/features/communications-app/use-draft-editor";
+import { useOpenItem } from "@/features/communications-app/use-open-item";
+import { HostToolError } from "@/features/mcp-apps/bridge";
+import { delivery, draftRecord, summaryOf } from "./draft-fixtures";
+
+// The owner's decision about a reply (ADR-015 §3), from the tap to what the room shows: one at a time, for the digest on
+// screen, under a key of its own, and never shown as made before the draft itself says so. The server is a fake that
+// holds one draft; synthetic text.
+
+const ITEM = "019f1000-0000-7000-8000-00000000c001";
+const ALL: readonly Decision[] = ["approve", "revoke", "reopen"];
+const NOW = "2026-12-11T09:00:00Z";
+const approved = {
+  state: "approved",
+  version: 4,
+  approval_expires_at: "2026-12-12T09:00:00Z",
+} as const;
+const after = (minutes: number) =>
+  new Date(Date.parse(NOW) + minutes * 60_000).toISOString();
+
+type Decide = (
+  draft: { id: string; digest: string },
+  decision: Decision,
+  key: string,
+) => Promise<DraftSummary>;
+
+/** A server holding `server.draft`, and the room's two hooks on it. */
+function open(first: Draft, decide: Decide) {
+  const server = {
+    draft: first,
+    now: NOW,
+    decisions: ALL as readonly Decision[] | undefined,
+    offline: false,
+  };
+  const reads = vi.fn();
+  const decided = vi.fn(decide);
+  const api = {
+    item: () => {
+      reads();
+      return server.offline
+        ? Promise.reject(new Error("offline"))
+        : Promise.resolve({
+            item: { id: ITEM, context: [] },
+            server_now: server.now,
+            drafts: [server.draft],
+            decisions: server.decisions,
+          } as unknown as ItemRead);
+    },
+    decide: decided,
+    saveDraft: vi.fn(() => Promise.reject(new Error("unused"))),
+  } as unknown as CommunicationsTransport;
+  const view = renderHook(() => {
+    const matter = useOpenItem(api, ITEM, () => undefined);
+    const draft = useDraftEditor({
+      api,
+      itemId: ITEM,
+      read: matter.read,
+      clock: matter.clock,
+      reload: matter.reload,
+      onSaved: () => undefined,
+    });
+    return { matter, draft };
+  });
+  const editor = () => view.result.current.draft.editor;
+  return {
+    server,
+    reads,
+    decided,
+    editor,
+    behind: () => view.result.current.matter.behind,
+    reload: () => act(() => view.result.current.matter.reload()),
+    tap: (decision: Decision = "approve") =>
+      act(() => view.result.current.draft.decide(decision)),
+    ready: () => waitFor(() => expect(editor().server).not.toBeNull()),
+    /** The decision has been answered and the matter read again after it. */
+    settled: () =>
+      waitFor(() => {
+        expect(editor().deciding).toBeNull();
+        expect(editor().stale).toBe(false);
+      }),
+  };
+}
+
+const refusal = (code: string, reason?: string, version?: number) =>
+  Promise.reject(new HostToolError(code, reason, version));
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(NOW) });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("a decision about the reply", () => {
+  it("approves the digest on screen and shows it as approved when the draft says so", async () => {
+    const room = open(draftRecord(), () => {
+      room.server.draft = draftRecord(approved);
+      return Promise.resolve(summaryOf(room.server.draft));
+    });
+    await room.ready();
+    room.tap();
+    expect(room.editor().deciding).toBe("approve");
+    expect(room.editor().server?.state).toBe("ready_for_review");
+    await room.settled();
+    expect(room.decided).toHaveBeenCalledTimes(1);
+    expect(room.decided.mock.calls[0]?.slice(0, 2)).toMatchObject([
+      { id: draftRecord().id, digest: draftRecord().digest },
+      "approve",
+    ]);
+    expect(room.editor()).toMatchObject({ refused: null, notice: null });
+    expect(room.editor().server?.state).toBe("approved");
+  });
+
+  it.each([
+    ["approve", {}],
+    ["revoke", approved],
+    ["reopen", { state: "failed", version: 6 }],
+  ] as const)(
+    "does not show %s as made when the answer's draft is not in that state",
+    async (decision, held) => {
+      // An answer is no proof: the draft it carries is what counts.
+      const draft = draftRecord(held);
+      const room = open(draft, () => Promise.resolve(summaryOf(draft)));
+      await room.ready();
+      room.tap(decision);
+      await room.settled();
+      expect(room.editor().server?.state).toBe(draft.state);
+      expect(room.editor().refused).toBe(decision);
+    },
+  );
+
+  it("gives every tap a key of its own, also for the same decision about the same text", async () => {
+    const room = open(draftRecord(), () => refusal("internal"));
+    await room.ready();
+    room.tap();
+    await room.settled();
+    room.tap();
+    await room.settled();
+    const keys = room.decided.mock.calls.map((call) => call[2]);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("makes one decision of a double tap", async () => {
+    const room = open(draftRecord(), () => new Promise(() => undefined));
+    await room.ready();
+    room.tap();
+    room.tap();
+    expect(room.decided).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the matter after a lost answer, which says whether the approval was saved", async () => {
+    const room = open(draftRecord(), () => {
+      room.server.draft = draftRecord(approved);
+      return Promise.reject(new Error("the answer was lost"));
+    });
+    await room.ready();
+    room.tap();
+    await room.settled();
+    expect(room.editor().server?.state).toBe("approved");
+    expect(room.editor().refused).toBeNull();
+  });
+
+  it("keeps the old copy from being decided on when the matter cannot be read after a lost answer", async () => {
+    const room = open(draftRecord(), () => {
+      room.server.offline = true;
+      return Promise.reject(new Error("offline"));
+    });
+    await room.ready();
+    room.tap();
+    await waitFor(() => expect(room.behind()).toBe(true));
+    expect(room.editor()).toMatchObject({ refused: "approve", stale: true });
+    room.tap();
+    expect(room.decided).toHaveBeenCalledTimes(1);
+
+    room.server.offline = false;
+    room.reload();
+    await room.settled();
+    expect(room.behind()).toBe(false);
+    expect(room.editor().refused).toBe("approve");
+  });
+
+  it("shows the new text and asks for a new tap when the draft changed in between", async () => {
+    const changed = draftRecord({
+      version: 4,
+      digest: "b".repeat(64),
+      body: "En helt annan text.",
+    });
+    const room = open(draftRecord(), () => {
+      room.server.draft = changed;
+      return refusal("conflict", undefined, 4);
+    });
+    await room.ready();
+    room.tap();
+    await room.settled();
+    expect(room.decided).toHaveBeenCalledTimes(1);
+    expect(room.editor()).toMatchObject({
+      body: "En helt annan text.",
+      notice: "changed",
+    });
+    expect(room.editor().server?.state).toBe("ready_for_review");
+  });
+
+  it.each([
+    [
+      "approve",
+      {},
+      { state: "delivery_pending", version: 5, updated_at: NOW },
+      null,
+    ],
+    ["approve", {}, { state: "ready_for_review", version: 5 }, null],
+    ["revoke", approved, { state: "editing", version: 6 }, null],
+    ["reopen", { state: "failed", version: 6 }, { version: 8 }, null],
+    ["approve", {}, {}, "approve"],
+  ] as const)(
+    "reads the matter again when %s is refused because the draft has moved on",
+    async (decision, held, now, refused) => {
+      const room = open(draftRecord(held), () => {
+        room.server.draft = draftRecord({ ...held, ...now });
+        return refusal("conflict", "stale_version", room.server.draft.version);
+      });
+      await room.ready();
+      room.tap(decision);
+      await room.settled();
+      expect(room.decided).toHaveBeenCalledTimes(1);
+      expect(room.reads).toHaveBeenCalledTimes(2);
+      expect(room.editor().server).toMatchObject({
+        state: room.server.draft.state,
+        version: room.server.draft.version,
+      });
+      // Another version says by itself how it went; the same one is said not to be decided.
+      expect(room.editor().refused).toBe(refused);
+    },
+  );
+
+  it("asks once more with a fresh proof when the old one had run out and the text is the same", async () => {
+    let asked = 0;
+    const room = open(draftRecord(), () => {
+      asked += 1;
+      if (asked === 1) return refusal("forbidden", "app_only");
+      room.server.draft = draftRecord(approved);
+      return Promise.resolve(summaryOf(room.server.draft));
+    });
+    await room.ready();
+    room.tap();
+    await room.settled();
+    expect(asked).toBe(2);
+    expect(room.editor().server?.state).toBe("approved");
+  });
+
+  it("does not ask again when the text is another than the owner saw", async () => {
+    const room = open(draftRecord(), () => {
+      room.server.draft = draftRecord({
+        version: 4,
+        digest: "b".repeat(64),
+        body: "Ny text",
+      });
+      return refusal("forbidden", "app_only");
+    });
+    await room.ready();
+    room.tap();
+    await room.settled();
+    expect(room.decided).toHaveBeenCalledTimes(1);
+    expect(room.editor().notice).toBe("changed");
+  });
+});
+
+describe("what ends by itself, on the server's time", () => {
+  it("takes the approval away after its 24 hours though this device's clock is a week behind", async () => {
+    vi.setSystemTime(new Date("2026-12-04T09:00:00Z"));
+    const room = open(
+      draftRecord({ ...approved, approval_expires_at: after(5) }),
+      () => refusal("internal"),
+    );
+    await room.ready();
+    room.server.draft = draftRecord({ version: 4 });
+    room.server.now = after(5);
+    await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
+    expect(room.editor().server?.state).toBe("approved");
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    await room.settled();
+    expect(room.editor().server?.state).toBe("ready_for_review");
+    expect(room.editor().notice).toBe("lapsed");
+  });
+
+  it("reads the matter again when an attempt has gone ten minutes without a report", async () => {
+    const waiting = draftRecord({
+      state: "delivery_pending",
+      version: 5,
+      updated_at: NOW,
+      deliveries: [delivery({ started_at: NOW })],
+    });
+    const room = open(waiting, () => refusal("internal"));
+    await room.ready();
+    expect(room.reads).toHaveBeenCalledTimes(1);
+    room.server.draft = {
+      ...waiting,
+      state: "delivery_unknown",
+      deliveries: [
+        delivery({
+          started_at: NOW,
+          outcome: "unknown",
+          outcome_at: after(10),
+          error_code: "timeout",
+        }),
+      ],
+    };
+    room.server.now = after(10);
+    await act(() => vi.advanceTimersByTimeAsync(9 * 60_000));
+    expect(room.editor().server?.state).toBe("delivery_pending");
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    await room.settled();
+    expect(room.reads).toHaveBeenCalledTimes(2);
+    expect(room.editor().server?.state).toBe("delivery_unknown");
+    expect(room.editor().server?.decisions).toContain("reopen");
+  });
+});

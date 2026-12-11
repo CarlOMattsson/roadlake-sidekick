@@ -8,7 +8,7 @@
 import { ownerDateFormat } from "../mcp-apps/app-timezone";
 import { workDate } from "../mcp-apps/ui/due";
 import { webAddress } from "../library-app/markdown-inline";
-import type { ItemDetail, ItemRow, Review, SourceKind } from "./transport";
+import type { ItemRow, Review, SourceKind } from "./transport";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,11 +28,11 @@ export function momentText(
 }
 
 /**
- * The link of a matter's pointer, when it may be opened: an https address. The server has already held it to its
+ * The link of a pointer (a matter's, or the message a reply answers), when it may be opened: an https address. The server has already held it to its
  * provider's own hosts (references/domain.py); anything else here is no link at all.
  */
 export function sourceUrl(
-  reference: ItemDetail["source_reference"] | undefined,
+  reference: { url: string | null } | null | undefined,
 ): URL | null {
   const address = reference?.url ? webAddress(reference.url) : undefined;
   return address?.startsWith("https:") ? new URL(address) : null;

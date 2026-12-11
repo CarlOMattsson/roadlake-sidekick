@@ -5,14 +5,16 @@
  * `version` or `changed_at` differs from the one held, a draft only when its `version` or `digest` does. `removed` takes
  * matters out (the trash), and `resync` says the room must read the queue again (more changed than one poll carries).
  */
-import type {
-  Counts,
-  DraftSummary,
-  ItemRow,
-  PollRead,
-  QueueFilter,
-  QueueRead,
-  Review,
+import {
+  DEFAULT_FILTER,
+  type Counts,
+  type DraftState,
+  type DraftSummary,
+  type ItemRow,
+  type PollRead,
+  type QueueFilter,
+  type QueueRead,
+  type Review,
 } from "./transport";
 
 export type Queue = {
@@ -21,8 +23,12 @@ export type Queue = {
   counts: Counts;
   /** Where the next poll starts (get_communications' `poll_cursor`, then each poll's `cursor`). */
   pollCursor: string;
-  /** More rows of the same filter (get_communications' `next_cursor`). */
-  nextCursor: string | null;
+  /**
+   * Where the rest of the filter is read, or null when all of it is held. The server takes a cursor only with the
+   * arguments it was given for, so it is one of a read with this very filter; without one the filter is read from its
+   * start.
+   */
+  rest: { cursor?: string } | null;
   filter: QueueFilter;
   /** The latest review of each source: what the room covers. */
   reviews: readonly Review[];
@@ -46,13 +52,30 @@ export function queueOf(read: QueueRead, filter: QueueFilter): Queue {
     items: sortRows(read.items),
     counts: read.counts,
     pollCursor: read.poll_cursor,
-    nextCursor: read.next_cursor,
+    rest: restOf(read),
     filter,
     reviews: read.reviews,
   };
 }
 
-/** A further page of the same filter: rows not held yet are added, the cursors move on. */
+function restOf(read: QueueRead): Queue["rest"] {
+  return read.next_cursor ? { cursor: read.next_cursor } : null;
+}
+
+/**
+ * The open matters of the answer that opened the room. Claude asked for it, with arguments the room is not told: it may
+ * hold later matters too, or only some of the open ones, and its cursor is no use to the room. The server's own count
+ * says whether open matters are missing.
+ */
+export function openingQueue(read: QueueRead): Queue {
+  const items = read.items.filter((row) => inFilter(row, DEFAULT_FILTER));
+  return {
+    ...queueOf({ ...read, items }, DEFAULT_FILTER),
+    rest: items.length < read.counts.open_total ? {} : null,
+  };
+}
+
+/** A further page of the same filter: rows not held yet are added, the cursor moves on. */
 export function withPage(queue: Queue, read: QueueRead): Queue {
   const held = new Set(queue.items.map((row) => row.id));
   return {
@@ -62,7 +85,7 @@ export function withPage(queue: Queue, read: QueueRead): Queue {
       ...read.items.filter((row) => !held.has(row.id)),
     ]),
     counts: read.counts,
-    nextCursor: read.next_cursor,
+    rest: restOf(read),
   };
 }
 
@@ -84,6 +107,14 @@ export function inFilter(row: ItemRow, filter: QueueFilter): boolean {
     (filter.attention === undefined || row.attention === filter.attention) &&
     (filter.responsibility === undefined ||
       row.responsibility === filter.responsibility)
+  );
+}
+
+export function sameFilter(a: QueueFilter, b: QueueFilter): boolean {
+  return (
+    a.attention === b.attention &&
+    a.responsibility === b.responsibility &&
+    a.states.join() === b.states.join()
   );
 }
 
@@ -135,6 +166,65 @@ function withDraft(row: ItemRow, draft: DraftSummary): ItemRow {
   if (draft.closed_at !== null || draft.state === "cancelled")
     return held && held.id !== draft.id ? row : { ...row, draft: null };
   return { ...row, draft };
+}
+
+/** How long an attempt may go without a report: its outcome is then unknown (the server's own limit, ADR-015 §4). */
+const ATTEMPT_MS = 10 * 60_000;
+
+/**
+ * When a draft's state ends by itself on the server's clock (ISO), or null: an approval after a day, an attempt nobody
+ * reported on after ten minutes (a draft is moved when its attempt starts and not changed while that one waits). No
+ * poll says so, since nothing is written when it happens.
+ */
+export function stateEnd(
+  state: DraftState,
+  approvalEndsAt: string | null,
+  updatedAt: string,
+): string | null {
+  if (state === "approved") return approvalEndsAt;
+  const started = Date.parse(updatedAt);
+  return state === "delivery_pending" && !Number.isNaN(started)
+    ? new Date(started + ATTEMPT_MS).toISOString()
+    : null;
+}
+
+/** What the server reads the draft as from then on. */
+export function stateAfter(state: DraftState): DraftState {
+  if (state === "approved") return "ready_for_review";
+  return state === "delivery_pending" ? "delivery_unknown" : state;
+}
+
+function rowEnd({ draft }: ItemRow): string | null {
+  return (
+    draft &&
+    stateEnd(draft.state, draft.approval_expires_at ?? null, draft.updated_at)
+  );
+}
+
+/** When the next of the rows' drafts changes state by itself, or null. */
+export function nextStateEnd(queue: Queue | undefined): string | null {
+  const ends = (queue?.items ?? []).flatMap((row) => rowEnd(row) ?? []);
+  return ends.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+}
+
+/** The rows as the server reads them once it is `end`. */
+export function withEnded(queue: Queue, end: string): Queue {
+  return {
+    ...queue,
+    items: queue.items.map((row) => {
+      const ends = rowEnd(row);
+      return row.draft && ends && Date.parse(ends) <= Date.parse(end)
+        ? {
+            ...row,
+            draft: {
+              ...row.draft,
+              state: stateAfter(row.draft.state),
+              approval_expires_at: null,
+            },
+          }
+        : row;
+    }),
+  };
 }
 
 export function applyPoll(queue: Queue, poll: PollRead): PollOutcome {

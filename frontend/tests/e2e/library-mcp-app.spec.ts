@@ -178,9 +178,7 @@ test("a memorised source with its cards, and one that waits for Claude", async (
   expect(await calls(page, "trash_review_fact")).toHaveLength(1);
 });
 
-test("a source Claude has not tidied shows no captured text", async ({
-  page,
-}) => {
+test("a saved link Claude has not read has no text yet", async ({ page }) => {
   const { app } = await openLibrary(page, {
     width: 390,
     tool: "get_library_item",
@@ -253,8 +251,71 @@ test("search lies at the window's foot and opens a hit", async ({ page }) => {
       name: /^Anteckningar från/,
     }),
   ).toBeVisible();
+  await expect(
+    app
+      .getByRole("group", { name: "Ämnen", exact: true })
+      .getByText(/^Det som hjälper Att ta fram/),
+  ).toBeVisible();
   await shot(page, app, "search-390-light");
   await sound(page, app);
+});
+
+test("the parts keep names of their own when a card opens the full view", async ({
+  page,
+}) => {
+  const { app } = await openLibrary(page, {
+    width: 390,
+    displayMode: "inline",
+    tool: "get_library_page",
+    result: wikiPage,
+  });
+  await app.getByRole("button", { name: "Öppna sidan" }).click();
+  await expect(app.getByRole("region", { name: /^Källor/ })).toBeVisible();
+  const repeated = await app.locator("body").evaluate(() => {
+    const ids = [...document.querySelectorAll("[id]")].map((node) => node.id);
+    return ids.filter((id, at) => ids.indexOf(id) !== at);
+  });
+  expect(repeated).toEqual([]);
+});
+
+test("at 200 % text the reading steps and the rows' lines are whole", async ({
+  page,
+}) => {
+  const { app } = await openLibrary(page, { width: 195 });
+  await expect(app.getByText("Inklistrad text · sparad")).toBeVisible();
+  const cut = (selector: string) =>
+    app
+      .locator(selector)
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((node) => node.scrollWidth > node.clientWidth + 1)
+          .map((node) => node.textContent),
+      );
+  expect(await cut(".sk-row-secondary")).toEqual([]);
+  await app.getByRole("button", { name: /^Varför sömnen/ }).click();
+  const steps = app.getByRole("group", { name: "Hur långt du har kommit" });
+  await expect(steps).toBeVisible();
+  const widths = await steps
+    .getByRole("button")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().width)),
+    );
+  expect(new Set(widths).size).toBe(1);
+  // A button's touch target reaches past its box, so its words are measured, not its scroll width.
+  const spilled = await app.locator(".sk-btn").evaluateAll((nodes) =>
+    nodes
+      .filter((node) => {
+        const words = document.createRange();
+        words.selectNodeContents(node);
+        const box = node.getBoundingClientRect();
+        return (
+          words.getBoundingClientRect().right > box.right ||
+          box.right > window.innerWidth
+        );
+      })
+      .map((node) => node.textContent),
+  );
+  expect(spilled).toEqual([]);
 });
 
 test("an empty library says how it is filled, in both languages", async ({
@@ -321,6 +382,8 @@ for (const width of [320, 390])
       already_saved: false,
     });
     await saved.getByRole("button", { name: "Läs härnäst" }).click();
+    // The call goes through the host after the click has returned.
+    await expect.poll(() => calls(page, "update_library_item")).toHaveLength(1);
     const [call] = await calls(page, "update_library_item");
     expect(call!.arguments).toMatchObject({ changes: { read_next: true } });
     await card("hits", "search_library", {
@@ -396,6 +459,45 @@ for (const theme of ["light", "dark"] as const)
     ]);
   });
 
+for (const locale of ["sv", "en"] as const)
+  test(`a slip on the card before is changed with one press (${locale})`, async ({
+    page,
+  }) => {
+    const last_answer = {
+      answer_id: cards.contact.card_id,
+      card_id: cards.fact.card_id,
+    };
+    const words =
+      locale === "sv"
+        ? ["Visa svaret", "Kunde", "Ändra till Igen", "Förra svaret: Igen"]
+        : [
+            "Show the answer",
+            "Got it",
+            "Change to Again",
+            "Last answer: Again",
+          ];
+    const { app } = await openLibrary(page, {
+      width: 390,
+      locale,
+      tool: "get_review",
+      result: review.first,
+      replies: { answer_review: ok({ ...review.second, last_answer }) },
+    });
+    await app.getByRole("button", { name: words[0] }).click();
+    await app.getByRole("button", { name: words[1], exact: true }).click();
+    await expect(app.getByRole("img")).toBeVisible();
+    await shot(page, app, `review-change-390-${locale}`);
+    await sound(page, app);
+    await app.getByRole("button", { name: words[2] }).click();
+    await expect(app.getByText(words[3]!)).toBeVisible();
+    const [, change] = await calls(page, "answer_review");
+    expect(change!.arguments).toMatchObject({
+      card_id: cards.fact.card_id,
+      grade: "again",
+      corrects: last_answer.answer_id,
+    });
+  });
+
 test("an answer that fails keeps its card and its key", async ({ page }) => {
   const { app } = await openLibrary(page, {
     width: 390,
@@ -410,7 +512,12 @@ test("an answer that fails keeps its card and its key", async ({ page }) => {
   await expect(
     app.getByText("Svaret sparades inte. Försök igen."),
   ).toBeVisible();
-  await app.getByRole("button", { name: "Kunde" }).click();
+  // The answer may have arrived: another grade would be a second answer, so the grades are held.
+  await app
+    .getByRole("button", { name: "Igen", exact: true })
+    .click({ force: true });
+  expect(await calls(page, "answer_review")).toHaveLength(1);
+  await app.getByRole("button", { name: "Försök igen" }).click();
   await expect(app.getByText("Klart för idag")).toBeVisible();
   const [first, second] = await calls(page, "answer_review");
   expect(second!.arguments?.idempotency_key).toBe(

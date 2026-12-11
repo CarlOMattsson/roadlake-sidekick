@@ -79,8 +79,13 @@ function Room(props: RoomProps) {
       createCommunicationsTransport(
         props.transport.call,
         props.transport.supportsTool,
+        props.transport.holdsDecision,
       ),
-    [props.transport.call, props.transport.supportsTool],
+    [
+      props.transport.call,
+      props.transport.supportsTool,
+      props.transport.holdsDecision,
+    ],
   );
   const review = useReviewOffer(api, labels, full && active);
   const [errorShown, setErrorShown] = useState(props.initialError === true);

@@ -7,14 +7,22 @@
  *
  * The draft has its own version (saving it does not raise the matter's), and `digest` names its text and destination:
  * a summary from a poll carries no text, so a summary that is news makes the room read the matter again (`stale`).
+ *
+ * An approval (ADR-015) is given to the digest on screen, so after every decision, refused or not, the matter is read
+ * again, and nothing more is decided on a copy that is known to be old.
  */
-import { draftIsNews } from "./queue-state";
+import { hiddenIn } from "./hidden-text";
+import { draftIsNews, stateAfter } from "./queue-state";
 import type {
+  Decision,
+  Delivery,
   Draft,
   DraftState,
   DraftSummary,
   DraftText,
   DraftWrite,
+  ReplyTarget,
+  SourceKind,
 } from "./transport";
 
 /** A draft with its text, as get_communication_item gives it (or as a save left it). */
@@ -27,18 +35,65 @@ export type ServerDraft = {
   /** When the draft was last written (ISO): the time in "Claude skrev 09:12". */
   updatedAt: string;
   body: string;
+  /** Where it goes in the writer's words. No part of what is approved: the fields below are. */
   label: string;
+  /** The service it is sent through; null until someone names it, and the rest is then empty. */
+  provider: SourceKind | null;
+  account: string | null;
+  recipients: readonly string[];
+  subject: string | null;
+  replyTarget: ReplyTarget | null;
+  /** The attempts to send it, newest first. */
+  deliveries: readonly Delivery[];
+  /** When the owner's approval ends, on the server's clock; null unless it holds. */
+  approvalEndsAt: string | null;
+  /** The text of a sent reply was erased after a day. */
+  erased: boolean;
+  /** What can be decided from here, as the read of this very copy said; absent until that read has come. */
+  decisions?: readonly Decision[];
 };
 
-/**
- * The forms the draft's card takes (design 2.5, 2.6). Phase 1 has the first two. The last three belong to phase 2's
- * send approval (ADR-015) and are reserved: no draft today is in them, so nothing renders them yet.
- */
-export type DraftForm = "draft" | "ready" | "approved" | "sent" | "uncertain";
+/** The forms the draft's card takes (design 2.5, 2.6): written, to approve, and what became of it. */
+export type DraftForm =
+  "draft" | "ready" | "approved" | "sending" | "sent" | "failed" | "uncertain";
 
-/** The card's form for a draft state of today. */
+const FORMS: Record<DraftState, DraftForm> = {
+  editing: "draft",
+  ready_for_review: "ready",
+  approved: "approved",
+  delivery_pending: "sending",
+  sent: "sent",
+  failed: "failed",
+  delivery_unknown: "uncertain",
+  cancelled: "draft",
+};
+
 export function draftForm(state: DraftState): DraftForm {
-  return state === "ready_for_review" ? "ready" : "draft";
+  return FORMS[state];
+}
+
+/** The server refuses a change of the text in these states: it may be on its way, or the owner reopens it first. */
+export function isLocked(state: DraftState): boolean {
+  return !["editing", "ready_for_review", "approved"].includes(state);
+}
+
+/** Where each decision of the owner's leaves the draft. */
+const DECIDED: Record<Decision, DraftState> = {
+  approve: "approved",
+  revoke: "ready_for_review",
+  reopen: "editing",
+};
+
+/** What an approval still lacks: text, the service to send through, or somewhere to go. */
+export type Missing = "text" | "service" | "recipient";
+
+export function missingFor(draft: ServerDraft): Missing[] {
+  const missing: Missing[] = [];
+  if (draft.body.trim() === "") missing.push("text");
+  if (draft.provider === null) missing.push("service");
+  if (draft.recipients.length === 0 && draft.replyTarget === null)
+    missing.push("recipient");
+  return missing;
 }
 
 /** What the line under the text says about saving: nothing during a conflict (nothing failed, a choice waits). */
@@ -71,6 +126,15 @@ export type DraftEditor = {
    * once. Absent when the refusal named none.
    */
   atLeast?: number;
+  /** The owner's decision that is on its way. */
+  deciding: Decision | null;
+  /** The decision that did not go through, or whose answer was lost; the matter is read again to tell. */
+  refused: Decision | null;
+  /**
+   * Why what the owner was about to approve, or had approved, is no longer that: another text or destination
+   * (`changed`, or `withdrawn` when it took an approval with it), or 24 hours have passed (`lapsed`).
+   */
+  notice: "changed" | "withdrawn" | "lapsed" | null;
 };
 
 export type DraftAction =
@@ -81,6 +145,10 @@ export type DraftAction =
   | { type: "saveFailed" }
   | { type: "saveStale"; currentVersion?: number }
   | { type: "summary"; summary: DraftSummary | null }
+  | { type: "decideStarted"; decision: Decision }
+  | { type: "decided"; summary: DraftSummary }
+  | { type: "decideFailed"; currentVersion?: number }
+  | { type: "ended" }
   | { type: "keepMine" }
   | { type: "takeTheirs" };
 
@@ -93,22 +161,54 @@ export const EMPTY_EDITOR: DraftEditor = {
   failed: false,
   conflict: null,
   stale: false,
+  deciding: null,
+  refused: null,
+  notice: null,
 };
 
 /** The open draft of a matter's drafts (newest first), with its text. A closed draft is not the one being written. */
-export function openDraft(drafts: readonly Draft[]): ServerDraft | null {
+export function openDraft(
+  drafts: readonly Draft[],
+  decisions?: readonly Decision[],
+): ServerDraft | null {
   const draft = drafts.find(
     (one) => one.closed_at === null && one.state !== "cancelled",
   );
-  return draft ? serverDraft(draft, draft.body) : null;
+  return draft ? { ...wholeDraft(draft), decisions } : null;
 }
 
+/** The reply that was sent, when the matter has no open draft after it. */
+export function sentDraft(drafts: readonly Draft[]): ServerDraft | null {
+  const [last] = drafts;
+  return last?.state === "sent" ? wholeDraft(last) : null;
+}
+
+function wholeDraft(draft: Draft): ServerDraft {
+  return {
+    ...serverDraft(draft, draft.body),
+    recipients: draft.recipients,
+    subject: draft.subject,
+    replyTarget: draft.reply_target,
+    deliveries: draft.deliveries,
+    erased: draft.body_erased_at !== null,
+  };
+}
+
+/** A draft from its summary and the text held. What a summary leaves out stays as `held` had it: a write of the
+ *  owner's does not touch it. */
 function serverDraft(
   summary: DraftSummary,
   body: string,
   label?: string,
+  held?: ServerDraft | null,
 ): ServerDraft {
+  const same = held?.id === summary.id ? held : null;
   return {
+    recipients: same?.recipients ?? [],
+    subject: same?.subject ?? null,
+    replyTarget: same?.replyTarget ?? null,
+    deliveries: same?.deliveries ?? [],
+    erased: same?.erased ?? false,
     id: summary.id,
     version: summary.version,
     digest: summary.digest,
@@ -117,6 +217,9 @@ function serverDraft(
     updatedAt: summary.updated_at,
     body,
     label: label ?? summary.destination.label ?? "",
+    provider: summary.destination.provider,
+    account: summary.destination.account_label,
+    approvalEndsAt: summary.approval_expires_at,
   };
 }
 
@@ -133,6 +236,19 @@ function sameText(
   return a.body === b.body && a.label.trim() === b.label.trim();
 }
 
+/** What a fresh read says of the copy the owner was looking at (see DraftEditor.notice). */
+function noticeAfter(
+  { server: held, notice }: DraftEditor,
+  draft: ServerDraft | null,
+): DraftEditor["notice"] {
+  if (!held || draft?.id !== held.id || isLocked(draft.state)) return null;
+  if (draft.digest !== held.digest) {
+    if (held.state === "approved") return "withdrawn";
+    return held.state === "ready_for_review" ? "changed" : notice;
+  }
+  return draft.state === "approved" ? null : notice;
+}
+
 export function draftReducer(
   state: DraftEditor,
   action: DraftAction,
@@ -141,7 +257,7 @@ export function draftReducer(
     case "loaded": {
       const draft = action.draft;
       // A save is out: its answer decides; the read is taken again after it.
-      if (state.saving) return { ...state, stale: true };
+      if (state.saving || state.deciding) return { ...state, stale: true };
       if (
         state.atLeast !== undefined &&
         draft !== null &&
@@ -151,7 +267,15 @@ export function draftReducer(
         // The server said the draft is further on than this copy: read again, once.
         return { ...state, stale: true, atLeast: undefined };
       if (state.atLeast !== undefined) state = { ...state, atLeast: undefined };
-      if (!state.dirty) return { ...editorFrom(draft), failed: state.failed };
+      if (!state.dirty)
+        return {
+          ...editorFrom(draft),
+          failed: state.failed,
+          notice: noticeAfter(state, draft),
+          // Another version says by itself how it went.
+          refused:
+            draft?.version === state.server?.version ? state.refused : null,
+        };
       if (draft === null)
         // The draft was closed while the owner wrote: the text stays and the next save starts a new draft.
         return { ...state, server: null, stale: false };
@@ -181,13 +305,25 @@ export function draftReducer(
         label,
         dirty: !sameText({ body, label }, base),
         failed: false,
+        notice: null,
       };
     }
     case "saveStarted":
-      return { ...state, saving: true, failed: false };
+      return {
+        ...state,
+        saving: true,
+        failed: false,
+        refused: null,
+        notice: null,
+      };
     case "saved": {
       const sent = action.sent ?? state.server ?? { body: "", label: "" };
-      const server = serverDraft(action.summary, sent.body, sent.label);
+      const server = serverDraft(
+        action.summary,
+        sent.body,
+        sent.label,
+        state.server,
+      );
       const closed =
         action.summary.state === "cancelled" ||
         action.summary.closed_at !== null;
@@ -197,8 +333,63 @@ export function draftReducer(
         server,
         saving: false,
         dirty: !sameText(state, server),
+        // Approving needs what only a read brings: the whole destination and the proof of the decision.
+        ...(server.state === "ready_for_review"
+          ? { stale: true, atLeast: server.version }
+          : {}),
       };
     }
+    case "decideStarted":
+      return {
+        ...state,
+        deciding: action.decision,
+        refused: null,
+        notice: null,
+      };
+    case "decided":
+      return {
+        ...state,
+        server: serverDraft(
+          action.summary,
+          state.body,
+          state.label,
+          state.server,
+        ),
+        deciding: null,
+        // Only the draft's own state says that it was decided, never that an answer came.
+        refused:
+          state.deciding && DECIDED[state.deciding] !== action.summary.state
+            ? state.deciding
+            : null,
+        stale: true,
+        atLeast: action.summary.version,
+      };
+    case "decideFailed":
+      return {
+        ...state,
+        deciding: null,
+        refused: state.deciding,
+        stale: true,
+        ...(action.currentVersion !== undefined
+          ? { atLeast: action.currentVersion }
+          : {}),
+      };
+    case "ended":
+      // The state ran out by itself: shown at once, and the matter is read again for what can be decided now.
+      return state.server &&
+        stateAfter(state.server.state) !== state.server.state
+        ? {
+            ...state,
+            server: {
+              ...state.server,
+              state: stateAfter(state.server.state),
+              approvalEndsAt: null,
+              decisions: undefined,
+            },
+            notice: state.server.state === "approved" ? "lapsed" : null,
+            stale: true,
+          }
+        : state;
     case "saveFailed":
       return { ...state, saving: false, failed: true };
     case "saveStale":
@@ -213,7 +404,7 @@ export function draftReducer(
       };
     case "summary": {
       const summary = action.summary;
-      if (state.saving) return state;
+      if (state.saving || state.deciding) return state;
       if (summary === null)
         return state.server === null ? state : { ...state, stale: true };
       if (state.server && summary.id === state.server.id) {
@@ -250,9 +441,14 @@ export function saveWrite(
   };
 }
 
-/** Whether the debounced save may run now. */
+/** Whether the debounced save may run now. The server refuses hidden characters: the owner takes them out first. */
 export function shouldAutosave(state: DraftEditor): boolean {
   return (
-    state.dirty && !state.saving && state.conflict === null && !state.stale
+    state.dirty &&
+    !state.saving &&
+    state.conflict === null &&
+    !state.stale &&
+    !(state.server && isLocked(state.server.state)) &&
+    hiddenIn(state.body).length === 0
   );
 }

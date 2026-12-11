@@ -34,6 +34,8 @@ export type LibraryRow = {
   reading_minutes: number | null;
   /** `unprocessed`: captured as it came, and Claude has not cleaned it yet. */
   processing: "unprocessed" | "processed";
+  /** Who brought it in: pasted in the app, shared from the phone, read from the Obsidian vault, or saved by Claude. */
+  captured_via?: "claude" | "app" | "companion" | "vault";
   created_at: string;
   version: number;
 };
@@ -59,19 +61,30 @@ export type LibraryList = {
   total?: number | null;
 };
 
-/** search_library: at most ten hits, with the query they answer. */
+/** The words around a match: a piece of the text as it was written, Markdown and all (model.ts snippetText). */
+type Matched = { snippet?: string | null };
+export type SourceHit = LibraryRow & Matched;
+export type TopicHit = TopicRef & Matched;
+
+/** search_library: the sources and the wiki pages that match the query, at most ten in all; `total` counts both. */
 export type LibrarySearch = {
   query: string;
-  items: LibraryRow[];
+  items: SourceHit[];
+  pages?: TopicHit[] | null;
   total?: number | null;
 };
 
 /** A part of a source's text; `next_offset` reads on. */
 export type LibraryBody = { markdown: string; next_offset: number | null };
 
+/** A part of what was captured, of a source Claude has not tidied: never Markdown to render, only its own characters. */
+export type LibraryCapture = { text: string; next_offset: number | null };
+
 export type LibraryItemResult = {
   item: LibraryRow & { body_truncated?: boolean };
   body?: LibraryBody | null;
+  /** In place of `body` while the source waits for Claude; null when only its link was saved. */
+  capture?: LibraryCapture | null;
   /** The answer of a save: the source was already there. */
   already_saved?: boolean;
 };

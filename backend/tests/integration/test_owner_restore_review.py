@@ -21,7 +21,9 @@ from sidekick.owner_export.restore_plan import build_restore_plan
 from sidekick.review.domain.cards import (
     Answer,
     AnswerChannel,
+    AnswerOutcome,
     CardSource,
+    Correction,
     default_settings,
 )
 from sidekick.review.domain.scheduling import Grade, ReviewConfig, fold
@@ -144,7 +146,7 @@ def test_an_export_carries_the_settings_the_card_and_every_answer(env: Env) -> N
         "review_cards": 1,
         "review_log": 4,
     }
-    assert document["format_version"] == 16
+    assert document["format_version"] == 18
     settings = document["collections"]["review_settings"][0]
     assert (settings["push_local_time"], settings["desired_retention"]) == ("07:30:00", "0.85")
 
@@ -278,3 +280,44 @@ def test_the_contact_name_is_in_the_export_only_through_the_contact_and_never_in
     assert "Anna" not in str(plan.as_dict())
     assert "Anna" not in repr(result)
     assert "Anna" not in str(document["collections"]["review_cards"])
+
+
+@pytest.mark.integration
+def test_a_changed_answer_survives_two_restores_and_the_replaced_one_counts_nowhere(
+    env: Env,
+) -> None:
+    def change(session: Session, grade: Grade) -> None:
+        latest = ReviewStore.log_entries(session, env.owner, env.card)[-1]
+        since = latest.reviewed_at - timedelta(hours=1)
+        answer = replace(
+            _answer(grade, latest.reviewed_at, f"change-{grade}"),
+            corrects=Correction(latest.entry_id, since=since, until=since + timedelta(days=1)),
+        )
+        written = ReviewStore.record_answer(session, env.owner, env.card, answer, CONFIG, NOW)
+        assert written.outcome is AnswerOutcome.OK
+
+    env.store.transaction(lambda s: change(s, Grade.AGAIN))
+    env.store.transaction(lambda s: change(s, Grade.HARD))
+    source = env.store.transaction(lambda s: ReviewStore.get_card(s, env.owner, env.card))
+    third = env.container.auth.provision_user("review-restore-third", "Third")
+
+    first = env.restore(env.export(), refold=True)
+    # The restored ids are no longer in the order the answers were given.
+    again = env.export(env.target)
+    second = OwnerRestoreService(env.store).restore(
+        again,
+        target_owner_id=third,
+        expected_plan_checksum=build_restore_plan(again, third).plan_checksum,
+        refold=True,
+    )
+
+    assert again["manifest"]["collection_counts"]["review_log"] == 6
+    for result, owner in ((first, env.target), (second, third)):
+        assert result.refold is not None
+        assert (result.refold.checked, result.refold.mismatched) == (1, 0)
+        [card] = env.store.transaction(lambda s, who=owner: ReviewStore.list_cards(s, who))
+        assert card.state == source.state
+        counted = env.store.transaction(
+            lambda s, who=owner: ReviewStore.count_answers(s, who, NOW, NOW + timedelta(days=2))
+        )
+        assert counted == 4

@@ -78,7 +78,7 @@ function queue(items: ItemRow[], over: Partial<Queue["counts"]> = {}): Queue {
     },
     reviews: [],
     pollCursor: "c0",
-    nextCursor: null,
+    rest: null,
     filter: { states: ["open"] },
   };
 }

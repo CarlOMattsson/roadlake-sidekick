@@ -4,7 +4,8 @@ import {
   currentVersionField,
 } from "@/features/mcp-apps/error-fields";
 import {
-  DECISION_TOOLS,
+  decisionTool,
+  ticketKeyOf,
   ticketsFromMeta,
 } from "@/features/mcp-apps/decision-tickets";
 import { applyHostStyle } from "@/features/mcp-apps/host-style";
@@ -161,6 +162,12 @@ export type HostBridge = {
   initialize: () => Promise<HostContext>;
   /** tools/call through the host. Resolves structuredContent or rejects with HostToolError. */
   call: <T>(name: string, args: object) => Promise<T>;
+  /**
+   * Whether the bridge holds the ticket that a decision reserved to the owner needs. False right after the read that should have
+   * brought it means the host drops a result's `_meta`: the room then says so instead of drawing a button that cannot
+   * work. Only the answer leaves the bridge, never the ticket.
+   */
+  holdsDecision: (name: string, args: object) => boolean;
   /**
    * ui/request-display-mode. Resolves the mode the host actually set, which may differ from
    * the requested one; the caller must handle that. Rejects on a host error or unknown mode.
@@ -463,28 +470,37 @@ export function createHostBridge(app: {
     },
     async call<T>(name: string, args: object): Promise<T> {
       await ready;
-      const decision = Object.hasOwn(DECISION_TOOLS, name)
-        ? DECISION_TOOLS[name]
-        : undefined;
+      const decision = decisionTool(name);
       if (decision === undefined) return callTool<T>(name, args);
-      const objectId = (args as Record<string, unknown>)[decision.objectArg];
-      const ticketKey = `${name}:${String(objectId)}`;
+      const ticketKey = ticketKeyOf(name, decision, args);
       try {
         return await callTool<T>(name, args, ticketKey);
       } catch (error) {
         // The ticket was missing, spent or expired: fetch fresh ones once and decide once more.
-        if (!(error instanceof HostToolError) || error.reason !== "app_only")
+        const { refresh, objectArg } = decision;
+        if (
+          !refresh ||
+          !(error instanceof HostToolError) ||
+          error.reason !== "app_only"
+        )
           throw error;
         try {
           await callTool(
-            decision.refresh.tool,
-            decision.refresh.args(objectId),
+            refresh.tool,
+            refresh.args((args as Record<string, unknown>)[objectArg]),
           );
         } catch {
           throw error;
         }
         return callTool<T>(name, args, ticketKey);
       }
+    },
+    holdsDecision(name, args) {
+      const decision = decisionTool(name);
+      return (
+        decision !== undefined &&
+        decisionTickets.has(ticketKeyOf(name, decision, args))
+      );
     },
     async requestDisplayMode(mode) {
       await ready;

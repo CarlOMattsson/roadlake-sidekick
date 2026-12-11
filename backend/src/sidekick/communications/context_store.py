@@ -357,7 +357,14 @@ class ContextStore:
         )
         return {
             row.id: SourcePointer(
-                id=row.id, provider=row.provider, kind=row.kind, title=row.title, url=row.url
+                id=row.id,
+                provider=row.provider,
+                kind=row.kind,
+                title=row.title,
+                url=row.url,
+                account_ref=row.account_ref,
+                external_id=row.external_id,
+                instance_ref=row.instance_ref,
             )
             for row in rows
         }

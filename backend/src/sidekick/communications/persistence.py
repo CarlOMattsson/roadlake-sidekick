@@ -3,8 +3,11 @@
 Every statement names the owner, and a row of another owner answers as not found, so no id reveals
 whether a row exists. A matter in the trash is invisible here unless a read asks for it by name
 (`include_trashed`); the trash itself is the lifecycle's. A draft follows its matter and is erased
-with it by the foreign key. `title`, `note`, `body` and `destination_label` are text the owner and
-Claude write; nothing here logs them.
+with it by the foreign key. `title`, `note`, `body`, `destination_label`, `recipients` and
+`subject` are text the owner and Claude write; nothing here logs them.
+
+A draft is always read together with the pointer it answers (`Draft.reply_target`), because the
+digest an approval is bound to covers what that pointer names now.
 """
 
 import logging
@@ -14,11 +17,17 @@ from enum import StrEnum
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, delete, exists, func, not_, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.communications.context_store import ContextStore
+from sidekick.communications.delivery import (
+    ATTEMPT_TIMEOUT,
+    SENT_TEXT_TTL,
+    approval_is_valid,
+)
+from sidekick.communications.delivery_store import DeliveryStore
 from sidekick.communications.domain import (
     MAX_LIVE_ITEMS,
     Attention,
@@ -28,15 +37,18 @@ from sidekick.communications.domain import (
     Item,
     ItemState,
     LinkNames,
+    ReplyTarget,
     Resolution,
     Responsibility,
     SourceKind,
 )
 from sidekick.priorities.domain import Tier
 from sidekick.priorities.persistence import PriorityTierLookup
-from sidekick.shared.errors import ConflictError, NotFoundError
+from sidekick.references.persistence import ExternalReferenceRow
+from sidekick.shared.errors import ConflictError, NotFoundError, ValidationError
 from sidekick.shared.observability import TelemetryPort
 from sidekick.shared.persistence.models import (
+    CommunicationDeliveryRow,
     CommunicationDraftRow,
     CommunicationItemRow,
     ContactRow,
@@ -50,6 +62,8 @@ LOGGER = logging.getLogger("sidekick.communications.persistence")
 _ITEM_PRIMARY_KEY = "communication_items_pkey"
 _DRAFT_PRIMARY_KEY = "communication_drafts_pkey"
 _OPEN_DRAFT_INDEX = "uq_communication_drafts_open_item"
+_REPLY_REFERENCE = "fk_communication_drafts_reply_reference_owner"
+_APPROVAL_GUARD = "trg_communication_drafts_guard_approval"
 _LINK_CONSTRAINTS = frozenset(
     {
         "fk_communication_items_contact_owner",
@@ -109,7 +123,23 @@ def item_from_row(row: CommunicationItemRow) -> Item:
     )
 
 
-def draft_from_row(row: CommunicationDraftRow) -> Draft:
+def _reply_target(row: ExternalReferenceRow | None) -> ReplyTarget | None:
+    if row is None:
+        return None
+    return ReplyTarget(
+        reference_id=row.id,
+        kind=row.kind,
+        provider=row.provider,
+        account_ref=row.account_ref,
+        external_id=row.external_id,
+        instance_ref=row.instance_ref,
+        url=row.url,
+    )
+
+
+def draft_from_row(row: CommunicationDraftRow, target: ExternalReferenceRow | None) -> Draft:
+    """The draft with the pointer it answers, which the caller read in the same statement."""
+
     return Draft(
         id=row.id,
         owner_id=row.owner_id,
@@ -122,6 +152,41 @@ def draft_from_row(row: CommunicationDraftRow) -> Draft:
         version=row.version,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        provider=(
+            None
+            if row.provider is None
+            else _mode(SourceKind, row.provider, SourceKind.OTHER, row.id)
+        ),
+        account_label=row.account_label,
+        recipients=tuple(row.recipients),
+        subject=row.subject,
+        reply_target=_reply_target(target),
+        approved_digest=row.approved_digest,
+        approved_at=row.approved_at,
+        body_purged_at=row.body_purged_at,
+    )
+
+
+def _select_drafts() -> Select[CommunicationDraftRow, ExternalReferenceRow]:
+    """Every read of a draft starts here: the row with the pointer it answers, if it has one."""
+
+    return select(CommunicationDraftRow, ExternalReferenceRow).outerjoin(
+        ExternalReferenceRow,
+        and_(
+            ExternalReferenceRow.id == CommunicationDraftRow.reply_reference_id,
+            ExternalReferenceRow.owner_id == CommunicationDraftRow.owner_id,
+        ),
+    )
+
+
+def _locked(
+    statement: Select[CommunicationDraftRow, ExternalReferenceRow],
+) -> Select[CommunicationDraftRow, ExternalReferenceRow]:
+    """The draft rows locked and read afresh, so a decision never rests on what was read before
+    the lock was held. The pointer is not locked: it is read once, with the row."""
+
+    return statement.with_for_update(of=CommunicationDraftRow).execution_options(
+        populate_existing=True
     )
 
 
@@ -156,6 +221,14 @@ def _apply_draft(row: CommunicationDraftRow, draft: Draft) -> None:
     row.closed_at = draft.closed_at
     row.version = draft.version
     row.updated_at = draft.updated_at
+    row.provider = None if draft.provider is None else draft.provider.value
+    row.account_label = draft.account_label
+    row.recipients = list(draft.recipients)
+    row.subject = draft.subject
+    row.reply_reference_id = None if draft.reply_target is None else draft.reply_target.reference_id
+    row.approved_digest = draft.approved_digest
+    row.approved_at = draft.approved_at
+    row.body_purged_at = draft.body_purged_at
 
 
 def _constraint_of(error: IntegrityError) -> str | None:
@@ -189,10 +262,30 @@ def _state_clause(states: Collection[ItemState], now: datetime) -> ColumnElement
     return or_(*clauses)
 
 
-class CommunicationStore(ContextStore):
-    """Matters and drafts, with the source context and reviews of `ContextStore`. The operations
-    are static and owner-filtered; `SqlCommunicationStore` adds the transaction boundary,
-    idempotency and audit of `StoreBase`."""
+def _draft_state_clause(
+    state: DraftState, lapsed: Collection[UUID], now: datetime
+) -> ColumnElement[bool]:
+    """Drafts in the state a reader sees (`effective_draft_state`), given the ids whose stored
+    approval holds no longer."""
+
+    stored = CommunicationDraftRow.state == state.value
+    if state is DraftState.READY_FOR_REVIEW:
+        return or_(stored, CommunicationDraftRow.id.in_(lapsed))
+    if state is DraftState.APPROVED:
+        return and_(stored, CommunicationDraftRow.id.not_in(lapsed))
+    overdue = CommunicationDraftRow.updated_at <= now - ATTEMPT_TIMEOUT
+    if state is DraftState.DELIVERY_PENDING:
+        return and_(stored, not_(overdue))
+    if state is DraftState.DELIVERY_UNKNOWN:
+        waiting = CommunicationDraftRow.state == DraftState.DELIVERY_PENDING.value
+        return or_(stored, and_(waiting, overdue))
+    return stored
+
+
+class CommunicationStore(ContextStore, DeliveryStore):
+    """Matters and drafts, with the source context and reviews of `ContextStore` and the attempts of
+    `DeliveryStore`. The operations are static and owner-filtered; `SqlCommunicationStore` adds the
+    transaction boundary, idempotency and audit of `StoreBase`."""
 
     @staticmethod
     def get_item(
@@ -275,7 +368,8 @@ class CommunicationStore(ContextStore):
             if name in _LINK_CONSTRAINTS:
                 # A record of another owner is a missing one, so a link cannot probe what exists.
                 raise NotFoundError("linked contact, project or task not found") from None
-            raise
+            # The driver's message quotes the failing row, the title and the note with it.
+            raise ValidationError("the matter breaks a rule of its table") from None
 
     @staticmethod
     def ensure_links(
@@ -391,7 +485,12 @@ class CommunicationStore(ContextStore):
         after: tuple[datetime, UUID] | None,
         limit: int,
     ) -> list[Item]:
-        """Matters in the given states, newest change first, after the keyset position."""
+        """Matters in the given states, newest change first, after the keyset position.
+
+        `draft_state` is the state a reader sees: an approval that no longer holds counts as ready
+        for review. A matter has at most one open draft, so a state only a closed draft can have
+        (sent, cancelled) finds the matters that have such a draft.
+        """
 
         statement = select(CommunicationItemRow).where(
             CommunicationItemRow.owner_id == owner_id,
@@ -409,13 +508,13 @@ class CommunicationStore(ContextStore):
         if source_kind is not None:
             statement = statement.where(CommunicationItemRow.source_kind == source_kind.value)
         if draft_state is not None:
+            lapsed = CommunicationStore.lapsed_approvals(session, owner_id, now)
             statement = statement.where(
                 select(CommunicationDraftRow.id)
                 .where(
                     CommunicationDraftRow.item_id == CommunicationItemRow.id,
                     CommunicationDraftRow.owner_id == CommunicationItemRow.owner_id,
-                    CommunicationDraftRow.closed_at.is_(None),
-                    CommunicationDraftRow.state == draft_state.value,
+                    _draft_state_clause(draft_state, lapsed, now),
                 )
                 .exists()
             )
@@ -471,20 +570,28 @@ class CommunicationStore(ContextStore):
     def open_draft(
         session: Session, owner_id: UUID, item_id: UUID, *, lock: bool = False
     ) -> Draft | None:
-        statement = select(CommunicationDraftRow).where(
+        statement = _select_drafts().where(
             CommunicationDraftRow.owner_id == owner_id,
             CommunicationDraftRow.item_id == item_id,
             CommunicationDraftRow.closed_at.is_(None),
         )
-        row = session.scalar(statement.with_for_update() if lock else statement)
-        return None if row is None else draft_from_row(row)
+        found = session.execute(_locked(statement) if lock else statement).tuples().one_or_none()
+        return None if found is None else draft_from_row(*found)
 
     @staticmethod
-    def get_draft(session: Session, owner_id: UUID, draft_id: UUID, *, lock: bool = False) -> Draft:
-        """A draft of a matter that is not in the trash."""
+    def get_draft(
+        session: Session,
+        owner_id: UUID,
+        draft_id: UUID,
+        *,
+        lock: bool = False,
+        include_trashed: bool = False,
+    ) -> Draft:
+        """A draft of a matter that is not in the trash. `include_trashed` is for recording what
+        became of an attempt: the reply may have been sent whatever happened to the matter."""
 
         statement = (
-            select(CommunicationDraftRow)
+            _select_drafts()
             .join(
                 CommunicationItemRow,
                 and_(
@@ -495,15 +602,14 @@ class CommunicationStore(ContextStore):
             .where(
                 CommunicationDraftRow.id == draft_id,
                 CommunicationDraftRow.owner_id == owner_id,
-                CommunicationItemRow.trashed_at.is_(None),
             )
         )
-        row = session.scalar(
-            statement.with_for_update(of=CommunicationDraftRow) if lock else statement
-        )
-        if row is None:
+        if not include_trashed:
+            statement = statement.where(CommunicationItemRow.trashed_at.is_(None))
+        found = session.execute(_locked(statement) if lock else statement).tuples().one_or_none()
+        if found is None:
             raise NotFoundError("communication draft not found")
-        return draft_from_row(row)
+        return draft_from_row(*found)
 
     @staticmethod
     def open_drafts_of(session: Session, owner_id: UUID, item_ids: Iterable[UUID]) -> list[Draft]:
@@ -512,21 +618,21 @@ class CommunicationStore(ContextStore):
         ids = list(item_ids)
         if not ids:
             return []
-        rows = session.scalars(
-            select(CommunicationDraftRow).where(
+        rows = session.execute(
+            _select_drafts().where(
                 CommunicationDraftRow.owner_id == owner_id,
                 CommunicationDraftRow.item_id.in_(ids),
                 CommunicationDraftRow.closed_at.is_(None),
             )
-        )
-        return [draft_from_row(row) for row in rows]
+        ).tuples()
+        return [draft_from_row(*found) for found in rows]
 
     @staticmethod
     def drafts_of(session: Session, owner_id: UUID, item_id: UUID, limit: int) -> list[Draft]:
         """At most `limit` drafts of a matter: the open one, then the closed, newest first."""
 
-        rows = session.scalars(
-            select(CommunicationDraftRow)
+        rows = session.execute(
+            _select_drafts()
             .where(
                 CommunicationDraftRow.owner_id == owner_id,
                 CommunicationDraftRow.item_id == item_id,
@@ -537,15 +643,16 @@ class CommunicationStore(ContextStore):
                 CommunicationDraftRow.id.desc(),
             )
             .limit(limit)
-        )
-        return [draft_from_row(row) for row in rows]
+        ).tuples()
+        return [draft_from_row(*found) for found in rows]
 
     @staticmethod
     def prune_closed_drafts(session: Session, owner_id: UUID, item_id: UUID, keep: int) -> None:
-        """Delete the oldest closed drafts of a matter beyond the `keep` newest.
+        """Delete the oldest cancelled drafts of a matter beyond the `keep` newest.
 
-        A closed draft was cancelled and superseded, so nothing refers to it; this keeps the
-        number of drafts per matter bounded.
+        A cancelled draft was superseded, so nothing refers to it; this keeps the number of drafts
+        per matter bounded. A draft that was sent, and any draft an attempt was made for, stays as
+        the record of what was done in the owner's name.
         """
 
         stale = (
@@ -553,7 +660,8 @@ class CommunicationStore(ContextStore):
             .where(
                 CommunicationDraftRow.owner_id == owner_id,
                 CommunicationDraftRow.item_id == item_id,
-                CommunicationDraftRow.closed_at.is_not(None),
+                CommunicationDraftRow.state == DraftState.CANCELLED.value,
+                ~exists().where(CommunicationDeliveryRow.draft_id == CommunicationDraftRow.id),
             )
             .order_by(CommunicationDraftRow.created_at.desc(), CommunicationDraftRow.id.desc())
             .offset(keep)
@@ -603,7 +711,48 @@ class CommunicationStore(ContextStore):
                 ) from None
             if name == _DRAFT_PRIMARY_KEY:
                 raise NotFoundError("communication draft not found") from None
-            raise
+            if name == _REPLY_REFERENCE:
+                raise NotFoundError("the message to answer was not found") from None
+            if name == _APPROVAL_GUARD:
+                raise ConflictError("the approval cannot be changed like this") from None
+            # The driver's message quotes the failing row, the text and the recipients with it.
+            raise ValidationError("the draft breaks a rule of its table") from None
+
+    @staticmethod
+    def expired_sent_texts(
+        session: Session, now: datetime, kept: Collection[SourceKind], limit: int
+    ) -> list[tuple[UUID, UUID]]:
+        """The owner and the draft of at most `limit` sent replies of any owner (the worker's job)
+        whose text is past its time, oldest first, also for a matter in the trash. A matter of a
+        source in `kept` keeps its text; a source this build does not know is not one of them."""
+
+        rows = session.execute(
+            select(CommunicationDraftRow.owner_id, CommunicationDraftRow.id)
+            .join(
+                CommunicationItemRow,
+                and_(
+                    CommunicationItemRow.id == CommunicationDraftRow.item_id,
+                    CommunicationItemRow.owner_id == CommunicationDraftRow.owner_id,
+                ),
+            )
+            .where(
+                CommunicationDraftRow.state == DraftState.SENT.value,
+                CommunicationDraftRow.body_purged_at.is_(None),
+                CommunicationDraftRow.closed_at <= now - SENT_TEXT_TTL,
+                CommunicationItemRow.source_kind.not_in([kind.value for kind in kept]),
+            )
+            .order_by(CommunicationDraftRow.closed_at, CommunicationDraftRow.id)
+            .limit(limit)
+        )
+        return [(owner_id, draft_id) for owner_id, draft_id in rows.tuples()]
+
+    @staticmethod
+    def save_purged_draft(session: Session, draft: Draft, expected_version: int) -> None:
+        """Write a sent draft without its text (`purge_sent_text`) and clear the digests of its
+        attempts with it: either would let someone confirm a guess of a short text."""
+
+        CommunicationStore.save_draft(session, draft, expected_version)
+        CommunicationStore.clear_digests(session, draft.owner_id, draft.id)
 
     @staticmethod
     def changed_since(session: Session, owner_id: UUID, since: datetime, limit: int) -> list[Item]:
@@ -626,8 +775,8 @@ class CommunicationStore(ContextStore):
     ) -> list[Draft]:
         """Drafts of live matters whose `updated_at` is after `since`, oldest change first."""
 
-        rows = session.scalars(
-            select(CommunicationDraftRow)
+        rows = session.execute(
+            _select_drafts()
             .join(
                 CommunicationItemRow,
                 and_(
@@ -642,11 +791,50 @@ class CommunicationStore(ContextStore):
             )
             .order_by(CommunicationDraftRow.updated_at, CommunicationDraftRow.id)
             .limit(limit)
-        )
-        return [draft_from_row(row) for row in rows]
+        ).tuples()
+        return [draft_from_row(*found) for found in rows]
 
     @staticmethod
-    def count_ready_drafts(session: Session, owner_id: UUID) -> int:
+    def reply_target(session: Session, owner_id: UUID, reference_id: UUID) -> ReplyTarget:
+        """What the owner's stored pointer names now: the only source of a draft's reply target."""
+
+        row = session.scalar(
+            select(ExternalReferenceRow)
+            .where(
+                ExternalReferenceRow.id == reference_id, ExternalReferenceRow.owner_id == owner_id
+            )
+            .execution_options(populate_existing=True)
+        )
+        target = _reply_target(row)
+        if target is None:
+            raise NotFoundError("the message to answer was not found")
+        return target
+
+    @staticmethod
+    def lapsed_approvals(session: Session, owner_id: UUID, now: datetime) -> list[UUID]:
+        """The drafts stored as approved whose approval holds no longer.
+
+        The digest covers the text and what the pointer names, so the one test of an approval is
+        made here and not repeated in SQL. Few drafts are approved at a time.
+        """
+
+        rows = session.execute(
+            _select_drafts().where(
+                CommunicationDraftRow.owner_id == owner_id,
+                CommunicationDraftRow.state == DraftState.APPROVED.value,
+            )
+        ).tuples()
+        return [
+            row.id
+            for row, target in rows
+            if not approval_is_valid(draft_from_row(row, target), now)
+        ]
+
+    @staticmethod
+    def count_ready_drafts(session: Session, owner_id: UUID, now: datetime) -> int:
+        """Drafts of live matters that wait for the owner, as `effective_draft_state` reads them."""
+
+        lapsed = CommunicationStore.lapsed_approvals(session, owner_id, now)
         return (
             session.scalar(
                 select(func.count())
@@ -661,7 +849,7 @@ class CommunicationStore(ContextStore):
                 .where(
                     CommunicationDraftRow.owner_id == owner_id,
                     CommunicationDraftRow.closed_at.is_(None),
-                    CommunicationDraftRow.state == DraftState.READY_FOR_REVIEW.value,
+                    _draft_state_clause(DraftState.READY_FOR_REVIEW, lapsed, now),
                     CommunicationItemRow.trashed_at.is_(None),
                 )
             )

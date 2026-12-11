@@ -8,7 +8,7 @@ import { Fold } from "../mcp-apps/ui/fold";
 import { EmptyState, ErrorNotice, SkeletonRows } from "../mcp-apps/ui/states";
 import { CoverageLine } from "./coverage-line";
 import type { CommunicationsLabels } from "./labels";
-import { groupByTurn, sortForState, type Turn } from "./queue-state";
+import { groupByTurn, sortForState, TURNS, type Turn } from "./queue-state";
 import { QueueRow } from "./queue-row";
 import { ReviewOffer } from "./review-offer";
 import { coverageOf } from "./sources";
@@ -217,7 +217,15 @@ export function QueuePane({
   ) : null;
   const notices = (
     <>
-      {live.paused ? (
+      {live.unread === "list" ? (
+        <ErrorNotice
+          locale={locale}
+          placement="refresh"
+          message={labels.listFailed}
+          retrying={live.busy}
+          onRetry={live.retry}
+        />
+      ) : live.paused ? (
         <ErrorNotice
           locale={locale}
           placement="refresh"
@@ -245,16 +253,28 @@ export function QueuePane({
     stateTab === "open" && review && !actions.choosing ? (
       <ReviewOffer labels={labels} offer={review} variant="row" />
     ) : null;
-  const loadMore = queue.nextCursor ? (
+  const loadMore = !queue.rest ? null : live.unread === "more" ? (
+    <ErrorNotice
+      locale={locale}
+      placement="row"
+      message={labels.moreFailed}
+      retrying={live.busy}
+      onRetry={live.retry}
+    />
+  ) : (
     <button
       type="button"
       className="sk-btn sk-btn--secondary comm-more"
       disabled={live.busy}
-      onClick={live.loadMore}
+      onClick={() => {
+        // The further rows land in their groups, which on a phone show the first few until asked.
+        setWholeGroups(new Set(TURNS));
+        live.loadMore();
+      }}
     >
       {labels.loadMore}
     </button>
-  ) : null;
+  );
 
   let body: ReactNode;
   if (firstUse)

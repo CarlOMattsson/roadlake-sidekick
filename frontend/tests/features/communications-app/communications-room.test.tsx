@@ -10,6 +10,7 @@ import {
 } from "@/features/communications-app/labels";
 import { modelContextLine } from "@/features/communications-app/model-context";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
+import { NO_DETAILS } from "./draft-fixtures";
 
 // The room in jsdom: one column (nothing can be measured), the full view, a fake host transport.
 
@@ -39,7 +40,8 @@ function summary(version: number, digest: string, by = "assistant") {
     version,
     state: "editing",
     last_edited_by: by,
-    destination: { label: "Anna, e-post" },
+    destination: { label: "Anna, e-post", provider: null, account_label: null },
+    approval_expires_at: null,
     digest: digest.repeat(64).slice(0, 64),
     body_length: 10,
     closed_at: null,
@@ -183,7 +185,7 @@ describe("the Communications room", () => {
       poll_communications: () => pollAnswer,
       get_communication_item: () => ({
         item: { ...row(itemDraft), note: null },
-        drafts: [{ ...itemDraft, body: itemBody }],
+        drafts: [{ ...itemDraft, ...NO_DETAILS, body: itemBody }],
       }),
       // The save never lands: the owner's text stays unsaved.
       save_communication_draft: () => new Promise(() => undefined),

@@ -331,6 +331,26 @@ describe("[[links]] on a wiki page", () => {
     expect(screen.getByText(/Finns inte/)).toBeInTheDocument();
   });
 
+  it("keeps the line breaks of a text the owner pasted, and joins a page's wrapped lines", () => {
+    const text = "Rad ett\nRad två\n\nNytt stycke";
+    expect(draw(text).querySelector("br")).toBeNull();
+    const { container } = render(<Markdown text={text} breaks />);
+    expect(container.querySelectorAll("p")).toHaveLength(2);
+    expect(container.querySelector("p")!.innerHTML).toBe("Rad ett<br>Rad två");
+  });
+
+  it("leaves out a first heading that says the title again, and no other heading", () => {
+    const { container } = render(
+      <Markdown
+        title="Utspridd repetition"
+        text={"# Utspridd *Repetition*\n\nText.\n\n## Utspridd repetition"}
+        wiki={{ pages, onOpen: vi.fn() }}
+      />,
+    );
+    expect(container.textContent).toBe("Text.Utspridd repetition");
+    expect(container.querySelectorAll("h3")).toHaveLength(1);
+  });
+
   it("are words inside a link, so one press has one address", () => {
     const { container } = render(
       <Markdown

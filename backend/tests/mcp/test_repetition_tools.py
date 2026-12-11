@@ -513,3 +513,72 @@ async def test_no_title_address_question_or_answer_reaches_a_log_or_an_audit_row
     for sentinel in (*SECRETS, f"{TITLE} loose", f"{URL}/loose"):
         assert sentinel not in rendered, sentinel
         assert sentinel not in audit, sentinel
+
+
+# --- changing the latest answer -----------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_the_app_changes_the_latest_answer_by_its_id_and_the_model_never_sees_it(
+    all_logs: _Collector,
+) -> None:
+    world = make_world()
+    first, second = await _cards(world, 2)
+
+    async def answer(key: str, card_id: str, grade: str, **more: Any) -> Any:
+        return await call(
+            world,
+            "answer_review",
+            True,
+            idempotency_key=key,
+            card_id=card_id,
+            grade=grade,
+            reviewed_at=_now(),
+            **more,
+        )
+
+    slip = (await answer("answer-key-0001", first, "again")).structured_content
+    assert slip is not None and slip["last_answer"]["card_id"] == first
+    corrects = slip["last_answer"]["answer_id"]
+    change = {"card_id": first, "grade": "good", "corrects": corrects}
+    changed = (await answer("change-key-0001", **change)).structured_content
+    replay = (await answer("change-key-0001", **change)).structured_content
+    assert changed is not None and changed == replay
+    assert (changed["done_today"], changed["later_today"]) == (1, 0)
+    assert changed["last_answer"]["answer_id"] != corrects
+    assert (await ok(world, "get_start"))["review"] == {"due": 1, "done_today": 1}
+
+    settled = refusal(await answer("change-key-0002", **change))
+    assert (settled["code"], settled["reason"]) == ("conflict", "answer_not_changeable")
+    reused = refusal(await answer("answer-key-0001", first, "good"))
+    assert reused["code"] == "conflict" and reused.get("reason") is None
+    # Only the app gets the id, and only the app can use it.
+    assert "last_answer" not in await ok(world, "get_review")
+    model = await call(
+        world,
+        "answer_review",
+        card_id=first,
+        grade="again",
+        reviewed_at=_now(),
+        corrects=changed["last_answer"]["answer_id"],
+    )
+    assert refusal(model)["code"] == "forbidden"
+    foreign = await call(
+        world,
+        "answer_review",
+        True,
+        actor=world.stranger,
+        card_id=first,
+        grade="again",
+        reviewed_at=_now(),
+        corrects=changed["last_answer"]["answer_id"],
+    )
+    assert refusal(foreign)["code"] == "not_found"
+    assert count_rows(world, "review_log") == 2
+
+    later = (await answer("answer-key-0002", second, "good")).structured_content
+    assert later is not None and later["last_answer"]["card_id"] == second
+    rendered = all_logs.rendered()
+    for secret in (*SECRETS, corrects, "change-key-0001"):
+        assert secret not in rendered

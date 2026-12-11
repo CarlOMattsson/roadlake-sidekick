@@ -52,7 +52,11 @@ def test_communications_is_on_only_when_it_is_named() -> None:
     assert {"communications", "library"} == OPT_IN_ROOMS
     assert "communications" in parse_enabled_rooms("work,communications")
     assert "communications" not in parse_enabled_rooms("work,contacts")
-    assert ROOM_SCOPES["communications"] == {"communications:read", "communications:write"}
+    assert ROOM_SCOPES["communications"] == {
+        "communications:read",
+        "communications:write",
+        "communications:deliver",
+    }
     assert disabled_scopes(parse_enabled_rooms("")) >= ROOM_SCOPES["communications"]
     assert (
         not disabled_scopes(parse_enabled_rooms("work,communications"))
@@ -103,6 +107,7 @@ def test_a_room_that_is_off_loses_exactly_its_own_scopes() -> None:
     assert disabled_scopes({"work", "journal", "shopping", "contacts", "control"}) == {
         "communications:read",
         "communications:write",
+        "communications:deliver",
         "library:read",
         "library:write",
     }
@@ -112,6 +117,7 @@ def test_a_room_that_is_off_loses_exactly_its_own_scopes() -> None:
     assert disabled_scopes({"work", "journal"}) == {
         "communications:read",
         "communications:write",
+        "communications:deliver",
         "library:read",
         "library:write",
         "shopping:read",

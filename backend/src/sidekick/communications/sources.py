@@ -25,7 +25,7 @@ from enum import StrEnum
 from typing import Final
 from uuid import UUID
 
-from sidekick.communications.domain import SourceKind
+from sidekick.communications.domain import ReplyTarget, SourceKind
 from sidekick.references.domain import ExternalReferenceDetails
 from sidekick.shared.communications_context import TEMPORARY_CAPABLE
 from sidekick.shared.errors import ValidationError
@@ -123,13 +123,29 @@ class Review:
 
 @dataclass(frozen=True, slots=True)
 class SourcePointer:
-    """The pointer of a matter as the room shows it: provider, kind, a short title and a link."""
+    """The pointer of a matter: what the room shows of it, and what tells it from any other."""
 
     id: UUID
     provider: str
     kind: str
     title: str
     url: str | None
+    account_ref: str
+    external_id: str
+    instance_ref: str | None
+
+    def is_target(self, target: ReplyTarget) -> bool:
+        """Whether a reply to `target` answers this very message: all that an approval covers is
+        the same. The link alone proves nothing, since nobody checks that it fits the id."""
+
+        return target.covered == (
+            self.kind,
+            self.provider,
+            self.account_ref,
+            self.external_id,
+            self.instance_ref,
+            self.url,
+        )
 
 
 def expires_at(now: datetime) -> datetime:

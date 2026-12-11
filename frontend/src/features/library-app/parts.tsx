@@ -23,15 +23,19 @@ export function SourceRows({
   t,
   label,
   onNavigate,
+  children,
 }: {
   rows: readonly LibraryRow[];
   t: LibraryLabels;
   /** Names the list where no heading does. */
   label?: string;
   onNavigate?: (target: RoomTarget) => void;
+  /** Rows of another kind before the sources. */
+  children?: ReactNode;
 }) {
   return (
     <ul className="lib-rows" aria-label={label}>
+      {children}
       {rows.map((row) => (
         <Row
           key={row.id}

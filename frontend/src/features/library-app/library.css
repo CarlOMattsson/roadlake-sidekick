@@ -184,6 +184,19 @@
   padding-block-start: var(--sk-s5);
   border-block-start: var(--sk-hairline) solid var(--sk-line);
 }
+.sidekick-library .lib-raw-head {
+  display: grid;
+  justify-items: start;
+}
+/* A text Claude has not tidied: its own characters and line breaks, in the same type and measure. */
+.sidekick-library .lib-raw {
+  width: 100%;
+  max-width: var(--sk-read-measure);
+  margin: 0;
+  font: var(--sk-type-read);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .lib-md {
   width: 100%;
   max-width: var(--sk-read-measure);
@@ -302,4 +315,41 @@
 }
 .sidekick-library .lib-card__actions {
   display: flex;
+}
+
+/* The words around a match, under a hit: two lines at most. */
+.lib-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Large text (>= 150 % on a phone; 17.25rem is 412 px at 150 %): the reading steps stand under each other at full width,
+   a row's line takes up to three lines before it ends in an ellipsis, and the words of a button or of the card's open
+   link take the lines they need. */
+@container sk-frame (max-width: 17.25rem) {
+  .sidekick-library .lib-step .sk-segmented {
+    flex-direction: column;
+  }
+  .sidekick-library .lib-step .sk-segmented__option {
+    flex: none;
+  }
+  .sidekick-library .sk-row-secondary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    white-space: normal;
+  }
+  .sidekick-library .sk-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidekick-library .sk-open-link {
+    white-space: normal;
+  }
+  .sidekick-library .sk-btn--compact {
+    max-width: 100%;
+    padding-block: var(--sk-s1);
+    white-space: normal;
+  }
 }

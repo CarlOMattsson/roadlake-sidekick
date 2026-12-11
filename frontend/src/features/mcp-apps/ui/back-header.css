@@ -87,6 +87,8 @@
    margin, so ⋯ has its centre on x = width − 28 (384 at 412), the same line as the room heads. The doubled class
    overrides the detail views' older reset (contacts.css). */
 .sk-back-header__actions {
+  /* In a view's own grid, where the shell draws no Back row (back-menu.tsx). */
+  justify-self: end;
   flex: none;
   display: flex;
   align-items: center;
@@ -94,7 +96,8 @@
   min-width: 0;
 }
 .sk-back-header .sk-back-header__actions.sk-back-header__actions {
-  margin-inline-end: calc((var(--sk-icon) - var(--sk-tap)) / 2);
+  /* At most the 10 there is: at large text the target grows but the side margin does not. */
+  margin-inline-end: max(-10px, calc((var(--sk-icon) - var(--sk-tap)) / 2));
 }
 
 /* The slot the view on top fills (BackHeaderActions) lays its buttons out as items of the action row. */

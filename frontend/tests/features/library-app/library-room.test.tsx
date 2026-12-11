@@ -8,8 +8,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LIBRARY_LABELS } from "@/features/library-app/labels";
-import { titleOf } from "@/features/library-app/model";
+import {
+  LIBRARY_LABELS,
+  libraryLabelsFor,
+} from "@/features/library-app/labels";
+import { rowMeta, snippetText, titleOf } from "@/features/library-app/model";
 import { LibraryRoom } from "@/features/library-app/room";
 import { captureOf } from "@/features/library-app/transport";
 import { HostToolError } from "@/features/mcp-apps/bridge";
@@ -22,6 +25,7 @@ import {
   list,
   lists,
   page,
+  row,
   rows,
   search,
 } from "../../e2e/library-fixtures";
@@ -396,6 +400,138 @@ describe("a source", () => {
     );
     item("captured");
     expect(await screen.findByText("Inte bearbetad än")).toBeInTheDocument();
+  });
+});
+
+describe("a text Claude has not tidied", () => {
+  const captured = (text: string, next_offset: number | null = null) => ({
+    ...itemResult(rows.pastedText),
+    capture: { text, first_line: 1, next_offset },
+  });
+
+  it("is read as it was pasted, marked, and never as markup", () => {
+    const pasted = "# Zoner\n  - zon 1\n**<b>driften</b>**";
+    item("pastedText", {}, { initial: captured(pasted) });
+    const text = screen.getByRole("region", { name: "Text" });
+    expect(text.querySelector(".lib-raw")!.textContent).toBe(pasted);
+    expect(text.querySelector("h3, li, b, strong")).toBeNull();
+    expect(screen.getByText(/^Obearbetad text/)).toBeInTheDocument();
+    expect(screen.queryByText("Inte bearbetad än")).toBeNull();
+  });
+
+  it("is fetched when the result that opened the source left it out, and read on", async () => {
+    const { of } = item("pastedText", {
+      get_library_item: (args) =>
+        args.body_offset ? captured("Rad två") : captured("Rad ett\n", 8),
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Läs vidare" }),
+    );
+    await waitFor(() =>
+      expect(document.querySelector(".lib-raw")!.textContent).toBe(
+        "Rad ett\nRad två",
+      ),
+    );
+    expect(of("get_library_item").at(-1)!.args).toMatchObject({
+      body_offset: 8,
+    });
+  });
+});
+
+describe("where a source comes from", () => {
+  const t = libraryLabelsFor("sv");
+  const ownText = { url: null, source_domain: null } as const;
+
+  it("is its site, how the owner's text came in, or nothing when it is not known", () => {
+    expect(rowMeta(row({ captured_via: "claude" }), t)).toBe(
+      "example.com · 6 min",
+    );
+    expect(rowMeta(row({ ...ownText, captured_via: "app" }), t)).toBe(
+      "Inklistrad text · 6 min",
+    );
+    expect(rowMeta(row({ ...ownText, captured_via: "companion" }), t)).toBe(
+      "Delad text · 6 min",
+    );
+    expect(rowMeta(row({ ...ownText, captured_via: "vault" }), t)).toBe(
+      "Från Obsidian · 6 min",
+    );
+    // A book Claude saved has no address: that does not make it a pasted text.
+    expect(rowMeta(row({ ...ownText, captured_via: "claude" }), t)).toBe(
+      "6 min",
+    );
+  });
+
+  it("gives way to the day it was saved when there is nothing else to say", () => {
+    expect(
+      rowMeta(
+        row({ ...ownText, captured_via: "claude", reading_minutes: null }),
+        t,
+      ),
+    ).toBe("sparad 9 dec");
+  });
+});
+
+describe("the words around a match", () => {
+  it("shows no half of a [[link]] that the piece was cut in", () => {
+    expect(snippetText("innan [[Sömn]] och [[Utspridd rep")).toBe(
+      "innan Sömn och Utspridd rep",
+    );
+    expect(snippetText("tition|att sprida]] hjälper [[Minne|minn")).toBe(
+      "att sprida hjälper minn",
+    );
+  });
+});
+
+describe("a search", () => {
+  const found = {
+    ...search,
+    items: [{ ...rows.sleep, snippet: "Sömnen **befäster** &lt;fakta&gt;" }],
+    pages: [
+      {
+        id: libraryIds.topicLearning,
+        title: "Inlärning",
+        snippet: "## Sov på det Se [[Minne|minnet]] och sömnen.",
+      },
+    ],
+    total: 2,
+  };
+
+  it("lists the topics apart from the sources, each with the words that matched", async () => {
+    const { onNavigate } = setup({ search_library: () => found });
+    await section("Läs härnäst");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Sök i biblioteket" }),
+    );
+    await userEvent.type(screen.getByRole("searchbox"), "sömn");
+    const topics = await screen.findByRole("group", { name: "Ämnen" });
+    const sources = screen.getByRole("group", { name: "Källor" });
+    expect(
+      within(topics).getByText("Sov på det Se minnet och sömnen."),
+    ).toBeInTheDocument();
+    expect(
+      within(sources).getByText("Sömnen befäster <fakta>"),
+    ).toBeInTheDocument();
+    expect(within(sources).queryByText("Inlärning")).toBeNull();
+    await userEvent.click(
+      within(topics).getByRole("button", { name: /^Inlärning/ }),
+    );
+    expect(onNavigate).toHaveBeenCalledWith(
+      expect.objectContaining({ view: "page", id: libraryIds.topicLearning }),
+    );
+  });
+
+  it("has no empty group when only topics match, inline neither", () => {
+    setup(
+      {},
+      {
+        mode: "inline",
+        view: "list",
+        initial: { ...found, items: [], total: 1 },
+      },
+    );
+    expect(screen.getByText("1 träff för ”sömn”")).toBeInTheDocument();
+    expect(screen.getByText("Inlärning")).toBeInTheDocument();
+    expect(screen.getByText(/^Ämne · Sov på det/)).toBeInTheDocument();
   });
 });
 

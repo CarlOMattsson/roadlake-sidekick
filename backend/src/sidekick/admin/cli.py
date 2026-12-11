@@ -22,6 +22,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sidekick import composition
+from sidekick.lifecycle import RecordKind
 from sidekick.shared.auth import OPT_IN_SCOPES, TOKEN_SCOPES
 from sidekick.shared.cli_errors import run_guarded
 from sidekick.shared.config import Settings, get_admin_settings
@@ -194,6 +195,9 @@ def run_empty_trash(settings: Settings, *, remove: bool, older_than_days: int | 
     elif not remove:
         print(f"Dry run: nothing was deleted. {sum(result.matched.values())} in the trash:")
         print_counts(result.matched)
+        if result.matched.get(RecordKind.LIBRARY_ITEM):
+            # The database removes them with the source, and they have no count of their own.
+            print("A library source takes its fact cards with it, and every answer given to them.")
         print("Run again with --yes to delete them permanently.")
     else:
         print(f"Permanently removed {sum(result.removed.values())} record(s):")

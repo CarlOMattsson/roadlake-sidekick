@@ -95,9 +95,17 @@ WRITE_REPLY_READ_SCOPES: Final[Mapping[str, str]] = {
         ("save_ready_conversation", "start_ready_conversation", "skip_ready_conversation"),
         "start:read",
     ),
-    # Communications: the reply carries the matter, so the write tools need the room's read scope.
+    # Communications: the reply carries the matter, the draft or the approved text, so the write
+    # tools need the room's read scope.
     **dict.fromkeys(
-        ("save_communication_items", "save_communication_draft"), "communications:read"
+        (
+            "save_communication_items",
+            "save_communication_draft",
+            "decide_communication_draft",
+            "begin_communication_delivery",
+            "record_communication_delivery",
+        ),
+        "communications:read",
     ),
     # Priorities: the reply carries the board, so the write tool needs the read scope.
     "set_priorities": "priorities:read",

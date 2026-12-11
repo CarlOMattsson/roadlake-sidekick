@@ -48,7 +48,9 @@ class FakeHeartbeat:
 @pytest.fixture(name="process_runs")
 def _process_runs(monkeypatch: pytest.MonkeyPatch) -> FakeProcessRuns:
     runs = FakeProcessRuns()
-    container = SimpleNamespace(process_runs=runs)
+    sources = SimpleNamespace(policy_of=lambda _source: None)
+    communications = SimpleNamespace(sources=sources)
+    container = SimpleNamespace(process_runs=runs, communications=communications)
     settings = SimpleNamespace(
         database_url="postgresql+psycopg://unused", database_timeouts=DatabaseTimeouts()
     )
@@ -61,6 +63,8 @@ def _process_runs(monkeypatch: pytest.MonkeyPatch) -> FakeProcessRuns:
     monkeypatch.setattr(
         process_run_worker, "purge_communications", lambda _store: PurgeCounts(0, 0)
     )
+    monkeypatch.setattr(process_run_worker, "settle_silent_attempts", lambda *_args: 0)
+    monkeypatch.setattr(process_run_worker, "purge_sent_texts", lambda *_args: 0)
     monkeypatch.setattr(process_run_worker, "build_vault_pass", lambda _container: None)
     monkeypatch.setattr(process_run_worker, "WorkerHeartbeat", FakeHeartbeat)
     monkeypatch.setattr(process_run_worker, "configure_worker_logging", lambda: None)
@@ -77,14 +81,33 @@ def test_once_returns_false_when_the_iteration_fails(process_runs: FakeProcessRu
     assert asyncio.run(process_run_worker.run_worker(once=True)) is False
 
 
-def test_once_returns_false_when_the_communications_purge_fails(
-    process_runs: FakeProcessRuns, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def failing_purge(_store: object) -> PurgeCounts:
-        raise RuntimeError(f"database said {SECRET}")
+COMMUNICATIONS_STEPS = ("purge_communications", "settle_silent_attempts", "purge_sent_texts")
 
-    monkeypatch.setattr(process_run_worker, "purge_communications", failing_purge)
+
+@pytest.mark.parametrize("failing", COMMUNICATIONS_STEPS)
+def test_a_communications_step_that_fails_is_a_failure_and_the_others_still_run(
+    process_runs: FakeProcessRuns,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failing: str,
+) -> None:
+    ran: list[str] = []
+
+    def step(name: str) -> Callable[..., object]:
+        def run(*_args: object) -> object:
+            ran.append(name)
+            if name == failing:
+                raise RuntimeError(f"database said {SECRET}")
+            return PurgeCounts(0, 0) if name == "purge_communications" else 0
+
+        return run
+
+    for name in COMMUNICATIONS_STEPS:
+        monkeypatch.setattr(process_run_worker, name, step(name))
+
     assert asyncio.run(process_run_worker.run_worker(once=True)) is False
+    assert ran == list(COMMUNICATIONS_STEPS)
+    assert SECRET not in caplog.text
 
 
 class FakeVaultPass:

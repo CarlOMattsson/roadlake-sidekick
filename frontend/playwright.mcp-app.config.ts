@@ -19,6 +19,7 @@ export default defineConfig({
     "control-mcp-app.spec.ts",
     "communications-mcp-app.spec.ts",
     "communications-sources-mcp-app.spec.ts",
+    "communications-approval-mcp-app.spec.ts",
     "library-mcp-app.spec.ts",
     "priorities-mcp-app.spec.ts",
     "one-screen-mcp-app.spec.ts",

@@ -143,7 +143,8 @@ def test_the_same_key_writes_nothing_twice() -> None:
     )
     assert world.card(cards[0]) == before and len(log_of(world, cards[0])) == 1
     assert overview(world).done_today == 2
-    assert world.container.review.answer(world.actor, answer, AnswerChannel.APP).done_today == 2
+    again = world.container.review.answer(world.actor, answer, AnswerChannel.APP)
+    assert again.overview.done_today == 2
     long_key = "k" * 200
     assert len(client_id_of(long_key)) == MAX_CLIENT_ID_CHARS and client_id_of("short") == "short"
     assert client_id_of(client_id_of(long_key)) == client_id_of(long_key)

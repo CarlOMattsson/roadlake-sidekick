@@ -10,16 +10,19 @@ const reviewEn = {
   whoIsThis: "Who is this?",
   photoAlt: "Photo of a contact",
   answerFailed: "Your answer was not saved. Try again.",
+  /** The answer before this card, and the one press that gives it the other grade. */
+  lastAnswer: (grade: string) => `Last answer: ${grade}`,
+  changeTo: (grade: string) => `Change to ${grade}`,
+  settled: "That answer can no longer be changed.",
   cardActions: "More actions for the card",
   pause: "Pause this card",
   paused: "Card paused",
   pauseFailed: "Could not pause it. Try again.",
   undo: "Undo",
   done: "Done for today",
-  doneCards: (cards: number) =>
-    cards === 1
-      ? "You went through 1 card."
-      : `You went through ${cards} cards.`,
+  /** A card comes back later the same day. */
+  doneNow: "Done for now",
+  /** The round that ended, never the day: the cards answered in it and how many the owner knew. */
   doneKnew: (cards: number, knew: number) =>
     `${cards === 1 ? "1 card" : `${cards} cards`}, you knew ${knew}.`,
   none: "Nothing to review today",
@@ -62,13 +65,16 @@ const reviewSv: ReviewViewLabels = {
   whoIsThis: "Vem är det här?",
   photoAlt: "Foto av en kontakt",
   answerFailed: "Svaret sparades inte. Försök igen.",
+  lastAnswer: (grade) => `Förra svaret: ${grade}`,
+  changeTo: (grade) => `Ändra till ${grade}`,
+  settled: "Det svaret går inte längre att ändra.",
   cardActions: "Fler val för kortet",
   pause: "Pausa kortet",
   paused: "Kortet är pausat",
   pauseFailed: "Det gick inte att pausa. Försök igen.",
   undo: "Ångra",
   done: "Klart för idag",
-  doneCards: (cards) => `Du gick igenom ${cards} kort.`,
+  doneNow: "Klart för nu",
   doneKnew: (cards, knew) => `${cards} kort, ${knew} kunde du.`,
   none: "Inget att repetera idag",
   noneHint: "Korten kommer från det du läser och från dina kontakter.",

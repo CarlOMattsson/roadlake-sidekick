@@ -59,6 +59,7 @@ from tests.support.cross_owner_support import (
     seed_owner,
     whole_digest,
 )
+from tests.support.decision_tickets import with_ticket
 from tests.support.mcp_scope_gate import PHOTO_ARGUMENTS
 from tests.support.settings import make_settings
 
@@ -204,6 +205,8 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
     switch = ActorSwitch(owner_b.actor)
     server = create_mcp_server(container, actor_provider=switch, enable_auth=False)
 
+    metas = {tool.name: tool.meta for tool in await server.list_tools()}
+
     violations: list[str] = []
     no_reference: set[str] = set()
     covered: set[str] = set()
@@ -244,6 +247,8 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
             arguments["changes"][0].update(beside(caller))
         if "idempotency_key" in arguments:
             arguments["idempotency_key"] = f"sweep-{scenarios}-{caller.name}-{os.urandom(4).hex()}"
+        # Also one who holds a ticket for exactly this call must not find another owner's record.
+        arguments = with_ticket(server, caller.actor, tool, metas[tool], arguments)
         switch.use(caller.actor)
         before_a = owner_digest(admin, tables, owner_a.user_id)
         before_all = whole_digest(admin) if not read_only else {}

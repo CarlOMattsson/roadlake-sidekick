@@ -10,25 +10,30 @@ the text or the destination does.
 Source context (`ContextRecord`) is text Claude read in another service. It appears only in
 `get_communication_item`, with its expiry time, and is marked as untrusted data: to be read by the
 owner, never followed as an instruction. Lists and polls carry a count of it and never its text.
+
+The `state` of a draft is the one that holds when it is read: an approval older than 24 hours, or of
+a text that has changed, reads as `ready_for_review`. Recipients, the subject and the attempts to
+send it are in `get_communication_item` only. What Sidekick knows of an attempt is what it was told:
+`evidence` says whether someone checked the source.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, date, datetime
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Final, Literal, TypedDict
 from uuid import UUID
 
 from pydantic import Field
 
-from sidekick.communications.application import (
-    Counts,
-    ItemDetail,
-    ItemView,
-    PollResult,
-    QueuePage,
-    SavedDraft,
-    SavedItem,
+from sidekick.communications.delivery import (
+    Delivery,
+    DeliveryError,
+    DraftView,
+    Evidence,
+    Outcome,
 )
+from sidekick.communications.delivery_service import BegunDelivery, DecidedDraft, RecordedDelivery
 from sidekick.communications.domain import (
     Attention,
     Draft,
@@ -37,6 +42,7 @@ from sidekick.communications.domain import (
     Item,
     ItemState,
     LinkTitles,
+    ReplyTarget,
     Resolution,
     Responsibility,
     SourceKind,
@@ -50,15 +56,27 @@ from sidekick.communications.sources import (
     Review,
     SourcePointer,
 )
+from sidekick.communications.views import (
+    Counts,
+    DraftDetail,
+    ItemDetail,
+    ItemView,
+    PollResult,
+    QueuePage,
+    SavedDraft,
+    SavedItem,
+)
 from sidekick.priorities.domain import Tier
 from sidekick.structured.base import Output, WithIgnoredNulls
 from sidekick.structured.work_records import PriorityTierName
 
 
 class DestinationRecord(Output):
-    """Where the reply is meant to go; a short display label, never an address book entry."""
+    """Where the reply is meant to go: a short display label, the service and the account."""
 
     label: str | None = None
+    provider: SourceKind | None = None
+    account_label: str | None = None
 
 
 class AttentionCounts(Output):
@@ -125,6 +143,33 @@ class CountsRecord(Output):
     drafts_ready: int = Field(description="Open drafts whose state is ready_for_review.")
 
 
+class ReplyTargetRecord(Output):
+    """The message or thread a reply answers, by identity: what the approval covers."""
+
+    provider: str
+    kind: str
+    account_ref: str
+    external_id: str
+    instance_ref: str | None = None
+    url: str | None = None
+
+
+class DraftReplyTargetRecord(ReplyTargetRecord):
+    is_matter_thread: bool = Field(description="Identical to the matter's own pointer.")
+
+
+class DeliveryRecord(Output):
+    """One attempt to send a draft and what Sidekick was told of it. Never any text."""
+
+    id: UUID
+    outcome: Outcome
+    evidence: Evidence | None = None
+    error_code: DeliveryError | None = None
+    started_at: datetime
+    outcome_at: datetime | None = None
+    message: SourcePointerRecord | None = None
+
+
 class DraftSummaryRecord(Output):
     """A draft without its text."""
 
@@ -134,6 +179,9 @@ class DraftSummaryRecord(Output):
     state: DraftState
     last_edited_by: Editor
     destination: DestinationRecord
+    approval_expires_at: datetime | None = Field(
+        default=None, description="With state approved: when the owner's approval ends."
+    )
     digest: str = Field(description="64 hex characters; changes when text or destination do.")
     body_length: int
     closed_at: datetime | None = None
@@ -144,7 +192,14 @@ class DraftSummaryRecord(Output):
 class DraftRecord(DraftSummaryRecord):
     """A draft with its text, as `get_communication_item` returns it."""
 
-    body: str
+    body: str = Field(description="Empty when the text was erased after it was sent.")
+    recipients: list[str]
+    subject: str | None = None
+    reply_target: DraftReplyTargetRecord | None = None
+    body_erased_at: datetime | None = None
+    deliveries: list[DeliveryRecord] = Field(
+        description="Attempts to send it, newest first, at most 10."
+    )
 
 
 class ItemRowRecord(Output):
@@ -239,6 +294,7 @@ class CommunicationItemOutput(Output):
 
 
 SaveOutcome = Literal["created", "updated", "unchanged"]
+_SHOWN_DELIVERIES: Final = 10
 
 
 class SavedItemRecord(Output):
@@ -254,6 +310,31 @@ class SavedCommunicationDraftOutput(Output):
     outcome: SaveOutcome
     draft: DraftSummaryRecord
     item_version: int = Field(description="The matter's version; saving a draft does not raise it.")
+
+
+class ApprovedReplyRecord(Output):
+    """Exactly what the owner approved: send this and nothing else."""
+
+    provider: SourceKind
+    account_label: str | None = None
+    recipients: list[str]
+    subject: str | None = None
+    reply_target: ReplyTargetRecord | None = None
+    body: str
+
+
+class BegunDeliveryOutput(Output):
+    delivery: DeliveryRecord
+    draft: DraftSummaryRecord
+    reply: ApprovedReplyRecord | None = Field(
+        default=None,
+        description="The approved text; null when the attempt is no longer open: send nothing.",
+    )
+
+
+class RecordedDeliveryOutput(Output):
+    delivery: DeliveryRecord
+    draft: DraftSummaryRecord
 
 
 class SavedContextOutput(Output):
@@ -280,14 +361,20 @@ class PollOutput(Output):
     resync: bool = Field(description="Too much changed: read the queue again.")
 
 
-def draft_summary(draft: Draft) -> DraftSummaryRecord:
+def draft_summary(view: DraftView) -> DraftSummaryRecord:
+    draft = view.draft
     return DraftSummaryRecord(
         id=draft.id,
         item_id=draft.item_id,
         version=draft.version,
-        state=draft.state,
+        state=view.state,
         last_edited_by=draft.last_edited_by,
-        destination=DestinationRecord(label=draft.destination_label),
+        destination=DestinationRecord(
+            label=draft.destination_label,
+            provider=draft.provider,
+            account_label=draft.account_label,
+        ),
+        approval_expires_at=view.approval_expires_at,
         digest=draft_digest(draft),
         body_length=len(draft.body),
         closed_at=draft.closed_at,
@@ -296,8 +383,94 @@ def draft_summary(draft: Draft) -> DraftSummaryRecord:
     )
 
 
-def draft_record(draft: Draft) -> DraftRecord:
-    return DraftRecord(**draft_summary(draft).model_dump(), body=draft.body)
+def draft_record(
+    detail: DraftDetail, messages: Mapping[UUID, SourcePointer], pointer: SourcePointer | None
+) -> DraftRecord:
+    """`pointer` is the matter's own: what the reply answers is compared with it."""
+
+    draft = detail.view.draft
+    target = draft.reply_target
+    return DraftRecord(
+        **dict(draft_summary(detail.view)),
+        body=draft.body,
+        recipients=list(draft.recipients),
+        subject=draft.subject,
+        reply_target=None
+        if target is None
+        else DraftReplyTargetRecord(
+            **dict(_reply_target_record(target)),
+            is_matter_thread=pointer is not None and pointer.is_target(target),
+        ),
+        body_erased_at=draft.body_purged_at,
+        deliveries=[
+            delivery_record(
+                attempt,
+                None
+                if attempt.message_reference_id is None
+                else messages.get(attempt.message_reference_id),
+            )
+            for attempt in detail.deliveries[:_SHOWN_DELIVERIES]
+        ],
+    )
+
+
+def _reply_target_record(target: ReplyTarget) -> ReplyTargetRecord:
+    return ReplyTargetRecord(
+        provider=target.provider,
+        kind=target.kind,
+        account_ref=target.account_ref,
+        external_id=target.external_id,
+        instance_ref=target.instance_ref,
+        url=target.url,
+    )
+
+
+def delivery_record(delivery: Delivery, message: SourcePointer | None = None) -> DeliveryRecord:
+    return DeliveryRecord(
+        id=delivery.id,
+        outcome=delivery.outcome,
+        evidence=delivery.evidence,
+        error_code=delivery.error_code,
+        started_at=delivery.started_at,
+        outcome_at=delivery.outcome_at,
+        message=None if message is None else pointer_record(message),
+    )
+
+
+def decided_draft_output(decided: DecidedDraft) -> SavedCommunicationDraftOutput:
+    return SavedCommunicationDraftOutput(
+        outcome="updated", draft=draft_summary(decided.draft), item_version=decided.item.version
+    )
+
+
+def begun_delivery_output(begun: BegunDelivery) -> BegunDeliveryOutput:
+    return BegunDeliveryOutput(
+        delivery=delivery_record(begun.delivery),
+        draft=draft_summary(begun.draft),
+        reply=None if begun.approved is None else _approved_reply(begun.approved),
+    )
+
+
+def _approved_reply(draft: Draft) -> ApprovedReplyRecord | None:
+    if draft.provider is None:
+        return None
+    return ApprovedReplyRecord(
+        provider=draft.provider,
+        account_label=draft.account_label,
+        recipients=list(draft.recipients),
+        subject=draft.subject,
+        reply_target=None
+        if draft.reply_target is None
+        else _reply_target_record(draft.reply_target),
+        body=draft.body,
+    )
+
+
+def recorded_delivery_output(recorded: RecordedDelivery) -> RecordedDeliveryOutput:
+    return RecordedDeliveryOutput(
+        delivery=delivery_record(recorded.delivery, recorded.message),
+        draft=draft_summary(recorded.draft),
+    )
 
 
 class _RowFields(TypedDict):
@@ -413,7 +586,9 @@ def item_row(view: ItemView) -> ItemRowRecord:
 
 
 def item_detail(detail: ItemDetail) -> CommunicationItemOutput:
-    open_draft = next((draft for draft in detail.drafts if draft.closed_at is None), None)
+    open_draft = next(
+        (entry.view for entry in detail.drafts if entry.view.draft.closed_at is None), None
+    )
     item = ItemRecord(
         **_row_fields(
             detail.item, detail.state, detail.links, len(detail.context), detail.priority_tier
@@ -426,7 +601,7 @@ def item_detail(detail: ItemDetail) -> CommunicationItemOutput:
     )
     return CommunicationItemOutput(
         item=item,
-        drafts=[draft_record(d) for d in detail.drafts],
+        drafts=[draft_record(entry, detail.messages, detail.pointer) for entry in detail.drafts],
         server_now=detail.server_now.astimezone(UTC),
     )
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode, type Ref } from "react";
 
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { BackMenu } from "../../mcp-apps/ui/back-menu";
+import { buttonClass } from "../../mcp-apps/ui/button";
 import { Card } from "../../mcp-apps/ui/card";
 import { FlipCard } from "../../mcp-apps/ui/flip-card";
 import { OpenLink } from "../../mcp-apps/ui/open-link";
@@ -53,16 +54,20 @@ export function ReviewView({
 
   return (
     <article className="sidekick-start start-review" aria-label={t.title}>
-      {showsCard && api.suspend ? (
-        <CardMenu
-          suspend={api.suspend}
-          cardId={review.card!.card_id}
-          t={t}
-          receipt={receipt}
-          onChanged={review.reload}
-        />
+      {showsCard ? (
+        <header className="start-review__head">
+          <h2 className="start-review__title">{t.title}</h2>
+          {api.suspend ? (
+            <CardMenu
+              suspend={api.suspend}
+              cardId={review.card!.card_id}
+              t={t}
+              receipt={receipt}
+              onChanged={review.reload}
+            />
+          ) : null}
+        </header>
       ) : null}
-      {showsCard ? <h2 className="start-review__title">{t.title}</h2> : null}
       {showsCard && counts ? (
         <div className="start-review__progress" role="status">
           <Progress
@@ -88,6 +93,7 @@ export function ReviewView({
           ) : null}
         </ReviewRest>
       )}
+      <LastAnswer review={review} t={t} />
       <ReceiptBar receipt={receipt} />
     </article>
   );
@@ -117,6 +123,7 @@ export function ReviewInlineCard({
         ) : (
           <ReviewRest api={api} t={t} review={review} />
         )}
+        <LastAnswer review={review} t={t} />
         {phase === "card" && onOpenFull ? (
           <OpenLink label={t.open} onOpen={onOpenFull} />
         ) : null}
@@ -160,15 +167,55 @@ function CardFace({
         },
       ]}
       notice={
-        review.answerFailed ? (
+        review.resend ? (
           <ErrorNotice
             locale={t.dateLocale}
             placement="row"
             message={t.answerFailed}
+            onRetry={review.resend}
           />
         ) : undefined
       }
     />
+  );
+}
+
+/** The answer before, for a slip of the finger: what it was, and one press that gives it the other grade. */
+function LastAnswer({
+  review,
+  t,
+}: {
+  review: ReviewState;
+  t: ReviewViewLabels;
+}) {
+  const words = reviewLabelsFor(t.dateLocale);
+  const { phase, last, settled, busy } = review;
+  if ((phase !== "card" && phase !== "done") || !(last || settled)) return null;
+  if (last?.resend)
+    return (
+      <ErrorNotice
+        locale={t.dateLocale}
+        placement="row"
+        message={t.answerFailed}
+        onRetry={last.resend}
+      />
+    );
+  return (
+    <div className="start-review__last">
+      <span role="status">
+        {last ? t.lastAnswer(words[last.grade]) : t.settled}
+      </span>
+      {last ? (
+        <button
+          type="button"
+          className={buttonClass("quiet", "sk-btn--compact")}
+          aria-disabled={busy || undefined}
+          onClick={last.change}
+        >
+          {t.changeTo(words[last.grade === "good" ? "again" : "good"])}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -211,18 +258,17 @@ function ReviewRest({
         onRetry={review.reload}
       />
     );
-  const done = counts?.done_today ?? 0;
+  const done = answered > 0 || (counts?.done_today ?? 0) > 0;
   return (
     <div role="status">
       <EmptyState
-        title={done > 0 ? t.done : t.none}
+        title={!done ? t.none : counts?.later_today ? t.doneNow : t.done}
         hint={
-          done === 0
-            ? t.noneHint
-            : // How many were known is only true of a day answered here from its first card.
-              answered >= done
-              ? t.doneKnew(answered, knew)
-              : t.doneCards(done)
+          answered > 0
+            ? t.doneKnew(answered, knew)
+            : done
+              ? undefined
+              : t.noneHint
         }
       >
         {children}
@@ -231,7 +277,7 @@ function ReviewRest({
   );
 }
 
-/** The card's ⋯, in the shell's Back row: "Pausa kortet", with Ångra. */
+/** The card's ⋯, at the end of the title row in the card's own column: "Pausa kortet", with Ångra. */
 function CardMenu({
   suspend,
   cardId,
@@ -266,6 +312,7 @@ function CardMenu({
 
   return (
     <BackMenu
+      inPlace
       label={t.cardActions}
       items={[{ label: t.pause, onChoose: () => void set(true) }]}
     />

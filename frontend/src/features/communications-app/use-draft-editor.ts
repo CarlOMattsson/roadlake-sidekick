@@ -10,10 +10,14 @@ import {
   shouldAutosave,
   type DraftEditor,
 } from "./draft-state";
+import { stateEnd } from "./queue-state";
+import { useServerAlarm, type ServerClock } from "./server-clock";
 import {
   currentVersionOf,
   isStale,
+  isTicketRefusal,
   type CommunicationsTransport,
+  type Decision,
   type DraftState,
   type DraftSummary,
   type ItemRead,
@@ -29,31 +33,68 @@ export type DraftEditorApi = {
   save: (nextState?: DraftState) => void;
   keepMine: () => void;
   takeTheirs: () => void;
+  /** The owner's decision about the draft on screen. Does nothing while another is on its way or the copy is old. */
+  decide: (decision: Decision) => void;
   /** A summary from a poll or the queue row: news makes the matter read again. */
   summary: (summary: DraftSummary | null) => void;
 };
+
+/**
+ * The decision, with a new proof when the one held was too old (a ticket lasts 15 minutes) or already used: the matter
+ * is read again, and the same decision is asked for once more only when the draft still is the very one the owner saw.
+ */
+async function decideOnce(
+  api: CommunicationsTransport,
+  itemId: string,
+  seen: { id: string; digest: string },
+  decision: Decision,
+  key: string,
+): Promise<DraftSummary> {
+  const { decide } = api;
+  if (!decide) throw new Error("No decision from here");
+  try {
+    return await decide(seen, decision, key);
+  } catch (error) {
+    if (!isTicketRefusal(error)) throw error;
+    const read = await api.item(itemId);
+    const now = openDraft(read.drafts);
+    if (
+      now?.id !== seen.id ||
+      now.digest !== seen.digest ||
+      !read.decisions?.includes(decision)
+    )
+      throw error;
+    return decide(seen, decision, key);
+  }
+}
 
 /**
  * The reply draft of the open matter, saved by itself a moment after the owner stops typing (save_communication_draft
  * at the draft's version). `read` is the matter as last read: a new read is offered to the editor, which takes it when
  * clean and turns it into a conflict when the owner has unsaved text. A save the server refuses as stale, and a summary
  * that is news, make the matter read again through `reload`.
+ *
+ * The owner's decisions go the same way: one at a time, for the digest on screen, and the matter is read again after
+ * each, whatever the answer was. An approval, and the wait for a report of an attempt, end on the server's time
+ * (`clock`), which no poll reports.
  */
 export function useDraftEditor({
   api,
   itemId,
   read,
+  clock,
   reload,
   onSaved,
 }: {
   api: CommunicationsTransport;
   itemId: string | undefined;
   read: ItemRead | undefined;
+  clock: ServerClock | undefined;
   reload: () => void;
   onSaved: () => void;
 }): DraftEditorApi {
   const [editor, dispatch] = useReducer(draftReducer, read, (first) =>
-    editorFrom(first ? openDraft(first.drafts) : null),
+    editorFrom(first ? openDraft(first.drafts, first.decisions) : null),
   );
   const editorRef = useRef(editor);
   useEffect(() => {
@@ -69,14 +110,17 @@ export function useDraftEditor({
   // A new read of the matter: offered to the editor, which decides (see draft-state.ts).
   useEffect(() => {
     if (read && read.item.id === itemId)
-      dispatch({ type: "loaded", draft: openDraft(read.drafts) });
+      dispatch({
+        type: "loaded",
+        draft: openDraft(read.drafts, read.decisions),
+      });
   }, [read, itemId]);
 
   const save = useCallback((nextState?: DraftState) => {
     clearTimeout(timer.current);
     const current = editorRef.current;
     const { api: transport, itemId: id } = deps.current;
-    if (!id || current.saving || current.conflict) return;
+    if (!id || current.saving || current.deciding || current.conflict) return;
     if (!nextState && !current.dirty) return;
     const write = saveWrite(current, id, nextState);
     const sent = "text" in write ? write.text : undefined;
@@ -101,13 +145,53 @@ export function useDraftEditor({
     );
   }, []);
 
+  const deciding = useRef(false);
+  const decide = useCallback((decision: Decision) => {
+    const current = editorRef.current;
+    const { api: transport, itemId: id } = deps.current;
+    const { server } = current;
+    // A second tap in the same moment, or a tap on a copy that is known to be old, decides nothing.
+    if (!id || !server || deciding.current) return;
+    if (current.saving || current.dirty || current.stale || current.conflict)
+      return;
+    deciding.current = true;
+    dispatch({ type: "decideStarted", decision });
+    // A key of its own for every tap: a used one decides nothing, and is refused when the draft has moved on. After a
+    // lost answer or a refusal the matter says how it went.
+    decideOnce(transport, id, server, decision, keyFor(undefined, decision).key)
+      .then(
+        (summary) => {
+          dispatch({ type: "decided", summary });
+          deps.current.onSaved();
+        },
+        (error: unknown) => {
+          const currentVersion = currentVersionOf(error);
+          dispatch({
+            type: "decideFailed",
+            ...(currentVersion !== undefined ? { currentVersion } : {}),
+          });
+        },
+      )
+      .finally(() => {
+        deciding.current = false;
+      });
+  }, []);
+
+  const { server } = editor;
+  useServerAlarm(
+    clock,
+    server && stateEnd(server.state, server.approvalEndsAt, server.updatedAt),
+    () => dispatch({ type: "ended" }),
+  );
+
   // The debounced save, and the read again a stale editor asks for.
   useEffect(() => {
     if (shouldAutosave(editor) && !editor.failed) {
       timer.current = setTimeout(() => save(), AUTOSAVE_MS);
       return () => clearTimeout(timer.current);
     }
-    if (editor.stale && !editor.saving) deps.current.reload();
+    if (editor.stale && !editor.saving && !editor.deciding)
+      deps.current.reload();
     return undefined;
   }, [editor, save]);
 
@@ -126,6 +210,7 @@ export function useDraftEditor({
     editor,
     type: useCallback((change) => dispatch({ type: "typed", ...change }), []),
     save,
+    decide,
     keepMine: useCallback(() => dispatch({ type: "keepMine" }), []),
     takeTheirs: useCallback(() => dispatch({ type: "takeTheirs" }), []),
     summary: useCallback(

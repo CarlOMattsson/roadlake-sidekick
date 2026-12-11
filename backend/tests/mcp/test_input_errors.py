@@ -13,11 +13,14 @@ import pytest
 from fastmcp import Client
 
 from sidekick.api.app import create_container
+from sidekick.mcp.decision_ticket import ticket_required
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.types import Actor
 from tests.db import database_factory
 from tests.support.app_origin import origin_for
+from tests.support.decision_tickets import with_ticket
+from tests.support.mcp_scope_gate import _sample
 from tests.support.settings import make_settings
 
 # Not a cursor this server issued: not base64, base64 of non-JSON, base64 of JSON that is not an
@@ -111,10 +114,36 @@ async def test_a_nul_character_in_any_argument_of_any_tool_is_a_validation_error
                     where = (tool.name, name, value)
                     assert result.is_error, where
                     assert result.structured_content is not None, where
-                    assert result.structured_content["code"] == "validation_error", where
+                    # A tool that takes only a decision ticket refuses a call without one first; the
+                    # test below tries it with a ticket.
+                    refusal = "forbidden" if ticket_required(tool.meta) else "validation_error"
+                    assert result.structured_content["code"] == refusal, where
                     assert "\x00" not in str(result.content), where
                     probed += 1
         assert probed > 100
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_nul_behind_a_valid_decision_ticket_is_a_validation_error() -> None:
+    container = create_container(make_settings(), database_factory())
+    owner = container.auth.provision_user("nul-ticket-owner", "Owner")
+    actor = Actor(owner, frozenset(MCP_SCOPES))
+    server = create_mcp_server(container, actor_provider=lambda: actor, enable_auth=False)
+    async with Client(server) as client:
+        guarded = [tool for tool in await client.list_tools() if ticket_required(tool.meta)]
+        assert guarded
+        for tool in guarded:
+            call = _sample(tool.input_schema, tool.input_schema, top=True)
+            for name in call:
+                arguments = with_ticket(
+                    server, actor, tool.name, tool.meta, {**call, name: NUL_TEXT}
+                )
+                result = await client.call_tool(
+                    tool.name, arguments, meta=origin_for(tool.name), raise_on_error=False
+                )
+                assert result.structured_content is not None, (tool.name, name)
+                assert result.structured_content["code"] == "validation_error", (tool.name, name)
 
 
 @pytest.mark.asyncio

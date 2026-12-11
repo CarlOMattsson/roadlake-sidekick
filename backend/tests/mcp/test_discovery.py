@@ -171,6 +171,9 @@ EXPECTED_TOOLS = {
     "save_communication_items",
     "save_communication_draft",
     "poll_communications",
+    "decide_communication_draft",
+    "begin_communication_delivery",
+    "record_communication_delivery",
     # The Library (sources, the wiki and the owner's repetition facts) and Repetition.
     "save_to_library",
     "capture_to_library",
@@ -243,6 +246,8 @@ APP_ONLY_TOOLS = {
     # The open Communications room asks what changed every few seconds; the model reads the queue
     # through `get_communications` instead.
     "poll_communications",
+    # The owner's approval of a reply (ADR-015): no model tool can approve.
+    "decide_communication_draft",
     # The Library and Repetition calls the open app makes for the owner: a capture's text, the
     # owner's accepting of proposed facts, and a review card with its answer. The model proposes
     # facts and reads the review through the tools that are not in this set.
@@ -280,6 +285,8 @@ async def test_discovery_has_exact_names_schemas_and_annotations() -> None:
                 "undo_suggestion",
                 "set_memory_settings",
                 "revoke_connection",
+                # It spends the owner's approval and hands out a reply that cannot be unsent.
+                "begin_communication_delivery",
             }
         )
         assert tool.annotations.idempotentHint is True
@@ -489,7 +496,7 @@ async def test_automation_reads_open_the_sidekick_app_and_the_approval_stays_app
 async def test_app_only_tools_are_pinned_and_no_other_tool_is_app_only() -> None:
     server = create_mcp_server(create_container(make_settings()), enable_auth=False)
     tools = {tool.name: tool for tool in await server.list_tools()}
-    assert len(APP_ONLY_TOOLS) == 44
+    assert len(APP_ONLY_TOOLS) == 45
     assert set(EXPECTED_TOOLS) >= APP_ONLY_TOOLS
     assert app_only_tool_names() == APP_ONLY_TOOLS
     for name in APP_ONLY_TOOLS:
@@ -504,7 +511,12 @@ async def test_app_only_tools_are_pinned_and_no_other_tool_is_app_only() -> None
 async def test_approvals_and_server_run_are_app_only_owner_decisions_no_host_gates() -> None:
     server = create_mcp_server(create_container(make_settings()), enable_auth=False)
     tools = {tool.name: tool for tool in await server.list_tools()}
-    pinned_tools = ("approve_ai_plan", "run_ai_plan", "approve_automation")
+    pinned_tools = (
+        "approve_ai_plan",
+        "run_ai_plan",
+        "approve_automation",
+        "decide_communication_draft",
+    )
     for pinned in pinned_tools:
         meta = tools[pinned].meta or {}
         assert meta["ui"]["visibility"] == ["app"]

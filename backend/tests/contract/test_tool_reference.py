@@ -152,8 +152,10 @@ def test_write_tools_name_a_write_scope_and_read_tools_none() -> None:
                 assert not named_write, tool["name"]
         else:
             # `ai:run` and `automation:run` are the write scopes of the tools that run an approved
-            # AI step and of the two a routine runs an approved automation with.
-            assert named_write or {"ai:run", "automation:run"} & set(named), tool["name"]
+            # AI step and of the two a routine runs an approved automation with, and
+            # `communications:deliver` of the two that hand out an approved reply and record it.
+            opt_in = {"ai:run", "automation:run", "communications:deliver"}
+            assert named_write or opt_in & set(named), tool["name"]
 
 
 def test_a_tool_in_no_area_is_an_error() -> None:

@@ -10,6 +10,20 @@ export type Inline =
   | { kind: "link"; href: string; children: Inline[] }
   | { kind: "wiki"; title: string; label: string };
 
+/** What the parts say, without their marks. */
+export const wordsOf = (parts: readonly Inline[]): string =>
+  parts
+    .map((part) =>
+      part.kind === "text" || part.kind === "code"
+        ? part.text
+        : part.kind === "break"
+          ? " "
+          : part.kind === "wiki"
+            ? part.label
+            : wordsOf(part.children),
+    )
+    .join("");
+
 export const MAX_DEPTH = 10;
 const MAX_LABEL = 1000;
 const MAX_ADDRESS = 2048;
@@ -19,6 +33,8 @@ const MAX_TITLE = 400;
 export type MarkdownOptions = {
   /** Read `[[Title]]` and `[[Title|words]]` as links between wiki pages. */
   wiki?: boolean;
+  /** Every line break is one the writer meant (a text the owner pasted), not only one after two spaces. */
+  breaks?: boolean;
 };
 
 /** The address when it is an absolute http(s) one, as the browser reads it; anything else is undefined. */
@@ -102,7 +118,7 @@ export function parseInline(
     }
 
     if (here === "\n") {
-      const hard = plain.endsWith("  ");
+      const hard = options.breaks === true || plain.endsWith("  ");
       lines.push(plain.trimEnd(), hard ? "" : " ");
       plain = "";
       if (hard) push({ kind: "break" });

@@ -57,7 +57,12 @@ const apps = {
 // languages; measured 377 659 bytes, 368.8 KiB, against 356 532 before it.
 // 2026-12-11: 372 KiB to 376 KiB for the sources of Communications (the source row, the temporary source text with its
 // end, the coverage line; issue #61 phase 2a), in both languages.
-const GZIP_BUDGET_BYTES = 376 * 1024;
+// 2026-12-11: 376 KiB to 384 KiB for the owner's approval of a reply in Communications (the reply as it goes, the
+// decision, the states after it and the server's clock; issue #61, ADR-015), in both languages; measured 389 631
+// bytes, 380.5 KiB, against 381 400 before it.
+// 2026-12-11: 384 KiB to 387 KiB after the live trial of Communications (further pages with their own filter, what could
+// not be read said with Try again, a matter in the trash); measured 392 525 bytes, 383.3 KiB, and under 4 KiB over that.
+const GZIP_BUDGET_BYTES = 387 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

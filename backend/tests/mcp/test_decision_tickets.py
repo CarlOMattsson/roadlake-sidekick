@@ -33,6 +33,7 @@ from sidekick.mcp.decision_ticket import (
     DECISION_TICKETS_META,
     TICKET_ARGUMENT,
     TICKET_LIFETIME_SECONDS,
+    ticket_required,
 )
 from sidekick.mcp.journal_photo_tools import JOURNAL_PHOTO_TOOL_NAMES
 from sidekick.mcp.server import create_mcp_server
@@ -659,6 +660,7 @@ async def test_every_tool_with_a_ticket_binding_takes_the_ticket_and_is_an_app_o
         "approve_suggestion_group",
         "decide_review_facts",
         "revoke_connection",
+        "decide_communication_draft",
     }
     for name, tool in bound.items():
         assert TICKET_ARGUMENT in tool.parameters["properties"], name
@@ -668,6 +670,9 @@ async def test_every_tool_with_a_ticket_binding_takes_the_ticket_and_is_an_app_o
         binding = meta[DECISION_TICKET_BINDING_META]
         for argument in binding.values():
             assert argument in tool.parameters["properties"], (name, argument)
+    # A reply that was sent cannot be taken back, so its approval takes nothing but a ticket.
+    only_a_ticket = {name for name, tool in bound.items() if ticket_required(tool.meta)}
+    assert only_a_ticket == {"decide_communication_draft"}
 
 
 @pytest.mark.asyncio

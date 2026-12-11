@@ -1,29 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { momentNow, watchTime, type Moment } from "./server-clock";
 import type { ContextRow, ItemRead } from "./transport";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 /** How long a text is shown when the server does not say what time it is: the device's clock may be hours off. */
 const UNKNOWN_MS = 5 * MINUTE_MS;
-/** How often the view looks again while it holds a text: a sleep can stop the timer and send no event on waking. */
-const LOOK_MS = 15_000;
 
 /**
  * The temporary source text of the open matter. `ended`: there was text here in this view and there is none now (its
  * time came, or it was erased), which the view says in other words than when there never was any.
  */
 export type SourceText = { rows: readonly ContextRow[]; ended: boolean };
-
-/**
- * A moment on both of the device's clocks. The steady one cannot be set but may stand still while the device sleeps;
- * the wall clock runs on in sleep but can be wrong, or set back. A text goes at the first of the two to say so.
- */
-export type Moment = { wall: number; steady: number };
-export const momentNow = (): Moment => ({
-  wall: Date.now(),
-  steady: performance.now(),
-});
 
 /** A row with the moment this view drops it. */
 type Held = ContextRow & { until: Moment };
@@ -113,28 +102,10 @@ export function useSourceText() {
           ? prev
           : { ...prev, rows: left, ended: left.length === 0 && prev.told };
       });
-    let timer: ReturnType<typeof setTimeout>;
-    const wait = () => {
+    return watchTime(() => {
       const now = momentNow();
-      const next = Math.min(...rows.map((row) => msLeft(row, now)));
-      timer = setTimeout(
-        () => {
-          prune();
-          wait();
-        },
-        Math.min(LOOK_MS, Math.max(1, next)),
-      );
-    };
-    wait();
-    document.addEventListener("visibilitychange", prune);
-    window.addEventListener("pageshow", prune);
-    window.addEventListener("focus", prune);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", prune);
-      window.removeEventListener("pageshow", prune);
-      window.removeEventListener("focus", prune);
-    };
+      return Math.min(...rows.map((row) => msLeft(row, now)));
+    }, prune);
   }, [rows]);
 
   const text: SourceText = held;

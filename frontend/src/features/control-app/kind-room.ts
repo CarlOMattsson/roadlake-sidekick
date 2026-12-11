@@ -30,6 +30,11 @@ export function roomOfKind(kind: string): KindRoom | undefined {
     case "shopping_item":
     case "shopping_list":
       return "shopping";
+    case "communication_item":
+      return "communications";
+    case "library_item":
+    case "library_page":
+      return "library";
     default:
       return undefined;
   }

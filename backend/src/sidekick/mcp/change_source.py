@@ -13,7 +13,6 @@ visibility and the request's origin mark, never its arguments.
 import logging
 from collections.abc import Callable, Mapping
 from typing import Final, cast
-from uuid import UUID
 
 from fastmcp import FastMCP
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
@@ -25,10 +24,10 @@ from sidekick.mcp.decision_ticket import (
     TICKET_ARGUMENT,
     DecisionTickets,
     SpentTicket,
-    TicketEntry,
     TicketRefusal,
     binding_of,
     request_client_id,
+    ticket_required,
 )
 from sidekick.mcp.results import error_result
 from sidekick.shared.change_source import ChangeSource, change_source
@@ -158,7 +157,8 @@ class OwnerDecisionsFromTheApp(Middleware):
     the decision from and sends back as `decision_ticket` (see `decision_ticket`). For one release
     the request's origin mark, which a host may drop on its way (Claude Desktop over stdio does),
     is still accepted in its place, so nothing that works today stops working. A tool that takes no
-    ticket (a photo tool, which no app card calls) needs the origin mark as before.
+    ticket (a photo tool, which no app card calls) needs the origin mark as before. A tool with
+    `TICKET_REQUIRED_META` (the approval of a reply) takes nothing but a ticket.
     """
 
     def __init__(
@@ -179,15 +179,13 @@ class OwnerDecisionsFromTheApp(Middleware):
         ticket = arguments.get(TICKET_ARGUMENT)
         if not isinstance(ticket, str) or not ticket:
             return "decision_ticket_missing"
-        object_arg, digest_arg = binding
-        object_id, digest = arguments.get(object_arg), arguments.get(digest_arg)
-        if not isinstance(object_id, str | UUID) or not isinstance(digest, str):
+        entry = binding.entry(name, arguments)
+        if entry is None:
             return f"decision_ticket_{TicketRefusal.MISMATCH}"
         try:
             owner = str(self._actor_provider().user_id)
         except AuthenticationRequiredError:
             return "app_only"
-        entry = TicketEntry(name, str(object_id), digest)
         verdict = self._tickets.verify(ticket, entry, owner=owner, client=request_client_id())
         return verdict if isinstance(verdict, SpentTicket) else f"decision_ticket_{verdict}"
 
@@ -206,7 +204,7 @@ class OwnerDecisionsFromTheApp(Middleware):
         ui = client_ui_signal(context)
         if isinstance(proof, SpentTicket):
             return await self._decide(context, call_next, proof, marked=marked, ui=ui)
-        if marked:
+        if marked and not ticket_required(tool.meta):
             # The host kept the origin mark but no ticket holds: allowed for this release, logged.
             LOGGER.info(
                 "mcp_owner_decision",

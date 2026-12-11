@@ -39,8 +39,9 @@ class InstanceSettings(SettingsGroup):
     communications_context: str = Field(
         default="",
         description="Comma-separated mail sources (gmail, outlook) for which Communications may "
-        "keep a short temporary excerpt next to a matter, for at most 24 hours. Blank: every "
-        "source is a reference only. Slack and the others cannot be switched on.",
+        "keep a short temporary excerpt next to a matter, for at most 24 hours, and keeps the "
+        "text of a reply that was sent. Blank: every source is a reference only, and the text of "
+        "a sent reply is erased after 24 hours. Slack and the others cannot be switched on.",
     )
     webhooks_enabled: bool = Field(
         default=False,

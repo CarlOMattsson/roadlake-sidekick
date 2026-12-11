@@ -13,7 +13,10 @@ import {
   type ReviewCounts,
 } from "@/features/start-app/review/model";
 import { createReviewTransport } from "@/features/start-app/review/transport";
-import { ReviewView } from "@/features/start-app/review/review-view";
+import {
+  ReviewInlineCard,
+  ReviewView,
+} from "@/features/start-app/review/review-view";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import { cards, proposal, review } from "../../e2e/library-fixtures";
 
@@ -60,7 +63,10 @@ describe("the review", () => {
       get_review_card: cardOf,
       answer_review: answer,
     });
-    render(<ReviewView api={host.api} t={t} initial={initial} />);
+    // A result of its own for each test: the round belongs to the result that opened it.
+    render(
+      <ReviewView api={host.api} t={t} initial={initial && { ...initial }} />,
+    );
     return host;
   }
 
@@ -117,16 +123,154 @@ describe("the review", () => {
     expect(screen.getByText(cards.fact.back.title)).toBeInTheDocument();
     down = false;
     vi.setSystemTime(60_000);
-    await userEvent.click(screen.getByRole("button", { name: "Kunde" }));
+    // The first answer may have arrived: another grade would be a second answer, so only the same one goes again.
+    await userEvent.click(screen.getByRole("button", { name: "Igen" }));
+    await userEvent.keyboard("1");
+    expect(of("answer_review")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Försök igen" }));
     expect(await screen.findByText(t.done)).toBeInTheDocument();
     const [first, second] = of("answer_review");
-    // The server refuses a key that comes back with other arguments.
+    // The server keeps what the key came with first, whatever the second one says.
     expect(second!.args).toEqual(first!.args);
   });
 
-  it("is done at once when no card is left", async () => {
+  /** The counts after an answer, which can still be changed. */
+  const answered = (counts: ReviewCounts, answerId: string) => ({
+    ...counts,
+    last_answer: { answer_id: answerId, card_id: cards.fact.card_id },
+  });
+  const grade = async (name: string) => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Visa svaret" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name }));
+  };
+
+  it("changes the answer before with one press, and the card on screen stays as it was", async () => {
+    const left = [
+      answered(review.second, "a-1"),
+      answered(review.second, "a-2"),
+      answered(review.second, "a-3"),
+    ];
+    const { of } = start(() => left.shift());
+    await grade("Kunde");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Visa svaret" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ändra till Igen" }),
+    );
+    expect(await screen.findByText("Förra svaret: Igen")).toBeInTheDocument();
+    // The card that was turned is still turned, and it was not read again.
+    expect(screen.getByRole("button", { name: "Kunde" })).toBeInTheDocument();
+    expect(of("get_review_card")).toHaveLength(2);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ändra till Kunde" }),
+    );
+    expect(await screen.findByText("Förra svaret: Kunde")).toBeInTheDocument();
+    const sent = of("answer_review").map((call) => call.args);
+    expect(
+      sent.map((args) => [args.card_id, args.grade, args.corrects]),
+    ).toEqual([
+      [cards.fact.card_id, "good", undefined],
+      [cards.fact.card_id, "again", "a-1"],
+      [cards.fact.card_id, "good", "a-2"],
+    ]);
+    expect(new Set(sent.map((args) => args.idempotency_key)).size).toBe(3);
+  });
+
+  it("changes the last answer at the end too, and sends a lost change again as it was", async () => {
+    let down = false;
+    const { of } = start((args) => {
+      if (down) throw new HostToolError(undefined);
+      return answered(review.done, args.corrects ? "a-2" : "a-1");
+    });
+    await grade("Igen");
+    expect(await screen.findByText("1 kort, 0 kunde du.")).toBeInTheDocument();
+    down = true;
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ändra till Kunde" }),
+    );
+    await screen.findByRole("alert");
+    down = false;
+    await userEvent.click(screen.getByRole("button", { name: "Försök igen" }));
+    expect(await screen.findByText("1 kort, 1 kunde du.")).toBeInTheDocument();
+    const [, lost, again] = of("answer_review");
+    expect(again!.args).toEqual(lost!.args);
+  });
+
+  it("says so when the answer is settled, and offers nothing where the server names no answer", async () => {
+    const { of } = start((args) => {
+      if (args.corrects) throw new HostToolError("conflict");
+      return answered(review.second, "a-1");
+    });
+    await grade("Kunde");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Ändra till Igen" }),
+    );
+    expect(await screen.findByText(t.settled)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Ändra/ })).toBeNull();
+    // Where the review stands is read again.
+    expect(of("get_review")).toHaveLength(2);
+    cleanup();
+    start(() => review.second);
+    await grade("Kunde");
+    await screen.findByRole("img");
+    expect(screen.queryByRole("button", { name: /^Ändra/ })).toBeNull();
+  });
+
+  it("is done at once when no card is left, and counts no round that was not here", async () => {
     start(() => review.done, review.done);
     expect(await screen.findByText(t.done)).toBeInTheDocument();
+    expect(screen.queryByText(/\d/)).toBeNull();
+  });
+
+  it("ends with the round in the same words, however many were answered earlier today", async () => {
+    start(() => ({ ...review.done, done_today: 9 }), {
+      ...review.second,
+      done_today: 8,
+    });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Visa svaret" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Kunde" }));
+    expect(await screen.findByText("1 kort, 1 kunde du.")).toBeInTheDocument();
+  });
+
+  it("is done for now, not for the day, while a card comes back later", async () => {
+    start(() => ({ ...review.done, later_today: 1 }), review.second);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Visa svaret" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Igen" }));
+    expect(await screen.findByText("Klart för nu")).toBeInTheDocument();
+    expect(screen.getByText("1 kort, 0 kunde du.")).toBeInTheDocument();
+  });
+
+  it("goes on in the full view where the card in the chat was", async () => {
+    const host = fake({
+      get_review_card: cardOf,
+      answer_review: () => review.second,
+    });
+    const opened = { ...review.first };
+    const inline = render(
+      <ReviewInlineCard api={host.api} t={t} initial={opened} />,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Visa svaret" }),
+    );
+    inline.unmount();
+    const full = render(<ReviewView api={host.api} t={t} initial={opened} />);
+    expect(
+      await screen.findByRole("button", { name: "Kunde" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Kunde" }));
+    await screen.findByRole("img");
+    full.unmount();
+    // Back in the chat the card does not ask the answered one again.
+    render(<ReviewInlineCard api={host.api} t={t} initial={opened} />);
+    expect(await screen.findByRole("img")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Kunde" })).toBeNull();
   });
 
   it("says the same things in both languages", () => {

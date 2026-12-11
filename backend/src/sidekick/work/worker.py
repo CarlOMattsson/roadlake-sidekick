@@ -14,7 +14,13 @@ from functools import partial
 from uuid import uuid4
 
 from sidekick.communications.persistence import SqlCommunicationStore
-from sidekick.communications.retention import PURGE_SECONDS, PurgeCounts, purge
+from sidekick.communications.retention import (
+    PURGE_SECONDS,
+    PurgeCounts,
+    purge,
+    purge_sent_texts,
+    settle_silent_attempts,
+)
 from sidekick.composition import Container, create_container
 from sidekick.library.vault.vault_pass import VaultPass
 from sidekick.shared.cli_errors import EXIT_FAILED, run_guarded
@@ -69,6 +75,51 @@ def _succeeds(step: str, failure: str, work: Callable[[], object]) -> bool:
     return True
 
 
+def tend_communications(container: Container, store: SqlCommunicationStore) -> bool:
+    """The timed steps of Communications (`communications.retention`), each on its own, so a failure
+    in one never keeps the others from running. Logs counts only: never a row, a title or text."""
+
+    def purge_sources() -> None:
+        counts = purge_communications(store)
+        if counts.context_rows or counts.reviews:
+            LOGGER.info(
+                "communications purged",
+                extra={
+                    "communications_context_purged": counts.context_rows,
+                    "communications_reviews_purged": counts.reviews,
+                },
+            )
+
+    def settle_attempts() -> None:
+        correlation_id = str(uuid4())
+        settled = settle_silent_attempts(store, utc_now, correlation_id)
+        if settled:
+            LOGGER.info(
+                "communications attempts settled as unknown",
+                extra={
+                    "communications_attempts_settled": settled,
+                    "correlation_id": correlation_id,
+                },
+            )
+
+    def purge_sent() -> None:
+        # The policy of the container's own service: what the setting keeps is never erased here.
+        policy_of = container.communications.sources.policy_of
+        purged = purge_sent_texts(store, utc_now, policy_of)
+        if purged:
+            LOGGER.info(
+                "communications sent texts purged",
+                extra={"communications_sent_texts_purged": purged},
+            )
+
+    steps: tuple[tuple[str, str, Callable[[], None]], ...] = (
+        ("communications_purge", "communications purge failed", purge_sources),
+        ("communications_attempts", "communications attempts failed", settle_attempts),
+        ("communications_sent_texts", "communications sent text purge failed", purge_sent),
+    )
+    return all([_succeeds(step, failure, work) for step, failure, work in steps])
+
+
 async def run_worker(*, once: bool = False) -> bool:
     """Run the worker loop. With `once`, return whether the single iteration succeeded.
 
@@ -98,18 +149,6 @@ async def run_worker(*, once: bool = False) -> bool:
         if pruned:
             LOGGER.info("idempotency records pruned", extra={"idempotency_pruned_count": pruned})
 
-    def purge_sources() -> None:
-        counts = purge_communications(communications_store)
-        if counts.context_rows or counts.reviews:
-            # Counts only: never a row, a title or text.
-            LOGGER.info(
-                "communications purged",
-                extra={
-                    "communications_context_purged": counts.context_rows,
-                    "communications_reviews_purged": counts.reviews,
-                },
-            )
-
     def run_processes() -> None:
         container.process_runs.recover_stalled_outbox()
         created = container.process_runs.run_due(worker_id)
@@ -124,9 +163,7 @@ async def run_worker(*, once: bool = False) -> bool:
             succeeded &= _succeeds("idempotency_prune", "idempotency prune failed", prune)
         if time.monotonic() >= next_purge:
             next_purge = time.monotonic() + PURGE_SECONDS
-            succeeded &= _succeeds(
-                "communications_purge", "communications purge failed", purge_sources
-            )
+            succeeded &= tend_communications(container, communications_store)
         succeeded &= _succeeds("iteration", "automation worker iteration failed", run_processes)
         if vault is not None:
             run_vault = partial(vault.run, partial(heartbeat.beat, POLL_SECONDS))

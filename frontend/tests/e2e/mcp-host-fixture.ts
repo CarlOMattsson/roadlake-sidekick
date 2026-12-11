@@ -63,6 +63,17 @@ export function withAppLocale(html: string, locale: AppLocale = "sv"): string {
   );
 }
 
+/** Declares the rooms the instance shows, as the backend does from SIDEKICK_ENABLED_ROOMS (with_enabled_rooms). */
+export function withEnabledRooms(
+  html: string,
+  rooms: readonly string[],
+): string {
+  return html.replace(
+    "<head>",
+    `<head><meta name="sidekick-rooms" content="${rooms.join(",")}">`,
+  );
+}
+
 const builtAppCache = new Map<string, string>();
 
 /**

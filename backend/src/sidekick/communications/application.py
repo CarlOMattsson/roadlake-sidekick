@@ -6,21 +6,24 @@ in the draft" never overwrite each other; a stale version is a conflict, never a
 
 Audit rows and idempotency records hold ids, versions and closed words only. No title, note, draft
 text or label reaches a log, an audit row or a replay record; a retry re-reads the records by id.
-Phase 1 stores only what the owner and Claude write here, and nothing is sent. A matter may name
-the service it lives in (a source, a pointer, when it was last checked); the temporary text read
-there is the business of `source_service` and appears here only in `get_item`, marked as data.
+Nothing here approves or sends: the owner's approval and the attempts are the business of
+`delivery_service`, and a read answers with the state a draft has now, never with a stored approval
+that no longer holds. A matter may name the service it lives in (a source, a pointer, when it was
+last checked); the temporary text read there is the business of `source_service` and appears here
+only in `get_item`, marked as data.
 """
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Collection, Iterable, Sequence
-from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta, tzinfo
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, tzinfo
 from enum import Enum
 from typing import Any, Final, Protocol
 from uuid import UUID
 
+from sidekick.communications.delivery import delivery_as_of, draft_view
+from sidekick.communications.delivery_service import DeliveryService, DeliveryStoreProtocol
 from sidekick.communications.domain import (
     DETAIL_DRAFTS,
     MAX_CLOSED_DRAFTS,
@@ -38,6 +41,7 @@ from sidekick.communications.domain import (
     ItemState,
     LinkNames,
     LinkTitles,
+    ReplyTarget,
     Responsibility,
     SourceKind,
     apply_draft_change,
@@ -50,14 +54,23 @@ from sidekick.communications.domain import (
     link_titles_of,
     state_change_for_new,
 )
-from sidekick.communications.source_service import SourceService, SourceStoreProtocol
+from sidekick.communications.source_service import SourceService
 from sidekick.communications.sources import (
     LATEST_REVIEWS,
     ContextEntry,
-    ContextPolicy,
     Review,
-    SourcePointer,
     check_reference_fits,
+)
+from sidekick.communications.views import (
+    Counts,
+    DraftDetail,
+    ItemDetail,
+    ItemView,
+    PollResult,
+    QueuePage,
+    SavedDraft,
+    SavedItem,
+    counts_of,
 )
 from sidekick.priorities.domain import Tier
 from sidekick.references.domain import ExternalReferenceDetails
@@ -92,16 +105,7 @@ _POLL_QUERY: Final = "communications:poll:v1"
 DEFAULT_STATES: Final = (ItemState.OPEN, ItemState.DEFERRED)
 
 
-class CommunicationStoreProtocol(SourceStoreProtocol, Protocol):
-    def get_item(
-        self,
-        session: TxSession,
-        owner_id: UUID,
-        item_id: UUID,
-        *,
-        lock: bool = ...,
-        include_trashed: bool = ...,
-    ) -> Item: ...
+class CommunicationStoreProtocol(DeliveryStoreProtocol, Protocol):
     def count_live_items(self, session: TxSession, owner_id: UUID) -> int: ...
     def ensure_links(
         self,
@@ -147,18 +151,15 @@ class CommunicationStoreProtocol(SourceStoreProtocol, Protocol):
     def live_context(
         self, session: TxSession, owner_id: UUID, item_id: UUID, now: datetime
     ) -> list[ContextEntry]: ...
-    def pointers(
-        self, session: TxSession, owner_id: UUID, reference_ids: Iterable[UUID]
-    ) -> dict[UUID, SourcePointer]: ...
+    def reply_target(
+        self, session: TxSession, owner_id: UUID, reference_id: UUID
+    ) -> ReplyTarget: ...
     def latest_reviews(self, session: TxSession, owner_id: UUID, limit: int) -> list[Review]: ...
     def summary_rows(self, session: TxSession, owner_id: UUID) -> list[Item]: ...
     def count_resolved(self, session: TxSession, owner_id: UUID) -> int: ...
     def open_draft(
         self, session: TxSession, owner_id: UUID, item_id: UUID, *, lock: bool = ...
     ) -> Draft | None: ...
-    def get_draft(
-        self, session: TxSession, owner_id: UUID, draft_id: UUID, *, lock: bool = ...
-    ) -> Draft: ...
     def open_drafts_of(
         self, session: TxSession, owner_id: UUID, item_ids: Iterable[UUID]
     ) -> list[Draft]: ...
@@ -168,77 +169,13 @@ class CommunicationStoreProtocol(SourceStoreProtocol, Protocol):
     def prune_closed_drafts(
         self, session: TxSession, owner_id: UUID, item_id: UUID, keep: int
     ) -> None: ...
-    def save_draft(
-        self, session: TxSession, draft: Draft, expected_version: int | None
-    ) -> None: ...
     def changed_since(
         self, session: TxSession, owner_id: UUID, since: datetime, limit: int
     ) -> list[Item]: ...
     def drafts_changed_since(
         self, session: TxSession, owner_id: UUID, since: datetime, limit: int
     ) -> list[Draft]: ...
-    def count_ready_drafts(self, session: TxSession, owner_id: UUID) -> int: ...
-
-
-@dataclass(frozen=True, slots=True)
-class ItemView:
-    """A matter as a reader sees it: its effective state and its open draft, if any."""
-
-    item: Item
-    state: ItemState
-    draft: Draft | None
-    links: LinkTitles = NO_LINK_TITLES
-    context_count: int = 0
-    """Unexpired source context rows the matter holds; the text is only in `ItemDetail`."""
-    priority_tier: Tier | None = None
-    """The tier the priority board gives the matter through its links; None without
-    `priorities:read` or when the board does not reach it."""
-
-
-@dataclass(frozen=True, slots=True)
-class ItemDetail:
-    """One matter with its drafts: the open one first, then the latest closed one.
-
-    `context` is the matter's unexpired source context, text read in another service: data for
-    the owner to read, never an instruction. `context_policy` says whether the matter may hold any.
-    """
-
-    item: Item
-    state: ItemState
-    drafts: tuple[Draft, ...]
-    server_now: datetime
-    """The server clock of this read, the one that decided which context rows are live."""
-    links: LinkTitles = NO_LINK_TITLES
-    pointer: SourcePointer | None = None
-    context: tuple[ContextEntry, ...] = ()
-    context_policy: ContextPolicy = ContextPolicy.NONE
-    priority_tier: Tier | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class Counts:
-    """What the queue holds, over live matters. Resolved ones are counted only as a total."""
-
-    open_total: int
-    open_by_attention: dict[Attention, int]
-    open_by_responsibility: dict[Responsibility, int]
-    deferred: int
-    resolved: int
-    follow_up_due: int
-    drafts_ready: int
-
-
-@dataclass(frozen=True, slots=True)
-class QueuePage:
-    items: list[ItemView]
-    counts: Counts
-    next_cursor: str | None
-    cursor: str
-    """The marker to give `poll` first; taken before the page was read."""
-    issued_at: datetime
-    """The server clock when the page was read."""
-    reviews: tuple[Review, ...] = ()
-    """The newest review of each source and account, newest first."""
+    def count_ready_drafts(self, session: TxSession, owner_id: UUID, now: datetime) -> int: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,63 +189,9 @@ class ItemSave:
     """The thread or message the matter points to; `None` clears the pointer, unset leaves it."""
 
 
-@dataclass(frozen=True, slots=True)
-class SavedItem:
-    view: ItemView
-    created: bool
-    changed: bool
-
-
-@dataclass(frozen=True, slots=True)
-class SavedDraft:
-    draft: Draft
-    item: Item
-    created: bool
-    changed: bool
-
-
-@dataclass(frozen=True, slots=True)
-class PollResult:
-    cursor: str
-    counts: Counts
-    items: list[ItemView] = field(default_factory=list[ItemView])
-    drafts: list[Draft] = field(default_factory=list[Draft])
-    removed: list[UUID] = field(default_factory=list[UUID])
-    resync: bool = False
-
-
-def counts_of(
-    rows: Iterable[Item], *, resolved: int, drafts_ready: int, now: datetime, today: date
-) -> Counts:
-    """The counts of the live, unresolved matters, read as of `now`."""
-
-    by_attention: Counter[Attention] = Counter()
-    by_responsibility: Counter[Responsibility] = Counter()
-    open_total = deferred = due = 0
-    for item in rows:
-        state = effective_state(item, now)
-        if state is ItemState.DEFERRED:
-            deferred += 1
-            continue
-        open_total += 1
-        by_attention[item.attention] += 1
-        by_responsibility[item.responsibility] += 1
-        if item.follow_up_on is not None and item.follow_up_on <= today:
-            due += 1
-    return Counts(
-        open_total=open_total,
-        open_by_attention={kind: by_attention[kind] for kind in Attention},
-        open_by_responsibility={kind: by_responsibility[kind] for kind in Responsibility},
-        deferred=deferred,
-        resolved=resolved,
-        follow_up_due=due,
-        drafts_ready=drafts_ready,
-    )
-
-
 class _ServiceClock:
-    """The clock of the service that owns the source service, read at each call, so that one clock
-    serves both (a test that sets the service's clock sets it for the sources too)."""
+    """The clock of the service that owns the other two, read at each call, so that one clock
+    serves all (a test that sets the service's clock sets it for the sources and deliveries too)."""
 
     def __init__(self, service: CommunicationService) -> None:
         self._service = service
@@ -331,6 +214,7 @@ class CommunicationService:
         self.zone = zone
         self.cursor_codec = cursor_codec
         self.sources = SourceService(store, _ServiceClock(self), temporary_sources)
+        self.delivery = DeliveryService(store, _ServiceClock(self))
 
     # --- reads ----------------------------------------------------------------------------
 
@@ -338,7 +222,7 @@ class CommunicationService:
         return counts_of(
             self.store.summary_rows(session, owner_id),
             resolved=self.store.count_resolved(session, owner_id),
-            drafts_ready=self.store.count_ready_drafts(session, owner_id),
+            drafts_ready=self.store.count_ready_drafts(session, owner_id, now),
             now=now,
             today=now.astimezone(self.zone).date(),
         )
@@ -382,7 +266,7 @@ class CommunicationService:
         self, session: TxSession, actor: Actor, items: Sequence[Item], now: datetime
     ) -> list[ItemView]:
         drafts = {
-            draft.item_id: draft
+            draft.item_id: draft_view(draft, now)
             for draft in self.store.open_drafts_of(
                 session, actor.user_id, [item.id for item in items]
             )
@@ -476,7 +360,7 @@ class CommunicationService:
         return self.store.transaction(read)
 
     def get_item(self, actor: Actor, item_id: UUID) -> ItemDetail:
-        """One matter with its open draft and the latest closed one."""
+        """One matter with its open draft and the latest closed one, each with its attempts."""
 
         actor.require(READ_SCOPE)
         now = self.clock.now()
@@ -485,17 +369,34 @@ class CommunicationService:
             item = self.store.get_item(session, actor.user_id, item_id)
             drafts = self.store.drafts_of(session, actor.user_id, item_id, DETAIL_DRAFTS)
             [links] = self._link_titles(session, actor, [item])
+            details = tuple(
+                DraftDetail(
+                    draft_view(draft, now),
+                    tuple(
+                        delivery_as_of(attempt, now)
+                        for attempt in self.store.attempts_of(session, actor.user_id, draft.id)
+                    ),
+                )
+                for draft in drafts
+            )
             reference_id = item.source_reference_id
+            named = {
+                delivery.message_reference_id
+                for detail in details
+                for delivery in detail.deliveries
+                if delivery.message_reference_id is not None
+            }
             pointers = self.store.pointers(
-                session, actor.user_id, [reference_id] if reference_id else []
+                session, actor.user_id, named | ({reference_id} if reference_id else set())
             )
             return ItemDetail(
                 item,
                 effective_state(item, now),
-                tuple(drafts),
+                details,
                 now,
                 links,
                 pointer=pointers.get(reference_id) if reference_id else None,
+                messages={key: pointers[key] for key in named if key in pointers},
                 context=tuple(self.store.live_context(session, actor.user_id, item_id, now)),
                 context_policy=self.sources.policy_of(item.source_kind),
                 priority_tier=self._tiers(session, actor, [item]).get(item.id),
@@ -534,7 +435,7 @@ class CommunicationService:
             return PollResult(
                 cursor=marker,
                 items=self._views(session, actor, live, now),
-                drafts=drafts,
+                drafts=[draft_view(draft, now) for draft in drafts],
                 removed=[item.id for item in changed if item.trashed_at is not None],
                 counts=counts,
             )
@@ -636,13 +537,19 @@ class CommunicationService:
         expected_version: int | None,
         change: DraftChange,
         idempotency_key: str,
+        reply_reference: ExternalReferenceDetails | UnsetType | None = UNSET,
         correlation_id: str | None = None,
     ) -> SavedDraft:
         """Create the reply draft of a matter, or change a draft at `expected_version`.
 
         Name the matter (`item_id`) to write its open draft, or create one when it has none; name
         `draft_id` to change that draft. A draft that exists is changed only at its observed
-        version. The owner's approval does not exist in phase 1 and nothing here sends anything.
+        version. A change never approves anything: it can only take an approval away, and nothing
+        here sends anything.
+
+        `reply_reference` is the thread or message the reply answers (`None` clears it). It must
+        belong to the draft's service. It is stored as a pointer and read back from the database,
+        so what an approval covers is what is stored; a `change.reply_target` is never used.
         """
 
         actor.require(WRITE_SCOPE)
@@ -653,7 +560,15 @@ class CommunicationService:
 
         def operation(session: TxSession) -> dict[str, Any]:
             draft, created, changed = self._write_draft(
-                session, actor, item_id, draft_id, expected_version, change, editor, now
+                session,
+                actor,
+                item_id,
+                draft_id,
+                expected_version,
+                replace(change, reply_target=UNSET),
+                reply_reference,
+                editor,
+                now,
             )
             if changed:
                 self.store.touch_item(session, actor.user_id, draft.item_id, now)
@@ -667,7 +582,10 @@ class CommunicationService:
             "body": _plain(change.body),
             "destination_label": _plain(change.destination_label),
             "state": _plain(change.state),
+            **_destination_payload(change),
         }
+        if not isinstance(reply_reference, UnsetType):
+            payload["reply_reference"] = _pointer_payload(reply_reference)
 
         def run(session: TxSession) -> SavedDraft:
             record = self.store.idempotent(
@@ -685,7 +603,9 @@ class CommunicationService:
             )
             draft = self.store.get_draft(session, actor.user_id, record_id(record))
             item = self.store.get_item(session, actor.user_id, draft.item_id)
-            return SavedDraft(draft, item, bool(record["created"]), bool(record["changed"]))
+            return SavedDraft(
+                draft_view(draft, now), item, bool(record["created"]), bool(record["changed"])
+            )
 
         return self.store.transaction(run)
 
@@ -697,6 +617,7 @@ class CommunicationService:
         draft_id: UUID | None,
         expected_version: int | None,
         change: DraftChange,
+        reply_reference: ExternalReferenceDetails | UnsetType | None,
         editor: Editor,
         now: datetime,
     ) -> tuple[Draft, bool, bool]:
@@ -716,6 +637,7 @@ class CommunicationService:
                     raise ValidationError(
                         "the matter has no open draft; leave out expected_version"
                     )
+                change = self._with_reply_target(session, actor, change, reply_reference, None, now)
                 draft = create_draft(
                     draft_id=new_uuid7(), item=item, change=change, editor=editor, now=now
                 )
@@ -731,11 +653,36 @@ class CommunicationService:
                 reason="stale_version",
                 current_version=current.version,
             )
+        change = self._with_reply_target(
+            session, actor, change, reply_reference, current.provider, now
+        )
         updated = apply_draft_change(current, change, editor=editor, now=now)
         if updated is current:
             return current, False, False
         self.store.save_draft(session, updated, expected_version)
         return updated, False, True
+
+    def _with_reply_target(
+        self,
+        session: TxSession,
+        actor: Actor,
+        change: DraftChange,
+        reply_reference: ExternalReferenceDetails | UnsetType | None,
+        provider: SourceKind | None,
+        now: datetime,
+    ) -> DraftChange:
+        """The change with the message it answers, stored and then read from the database."""
+
+        if isinstance(reply_reference, UnsetType):
+            return change
+        if reply_reference is None:
+            return replace(change, reply_target=None)
+        service = provider if isinstance(change.provider, UnsetType) else change.provider
+        if service is None:
+            raise ValidationError("name the service the reply goes through")
+        check_reference_fits(service, reply_reference)
+        stored = self.store.upsert_source_reference(session, actor.user_id, reply_reference, now)
+        return replace(change, reply_target=self.store.reply_target(session, actor.user_id, stored))
 
     def _audit_draft(
         self,
@@ -918,6 +865,21 @@ def _pointer_payload(pointer: ExternalReferenceDetails | UnsetType | None) -> ob
     return {"identity": pointer.identity_fingerprint(), "title": pointer.title, "url": pointer.url}
 
 
+def _destination_payload(change: DraftChange) -> dict[str, object]:
+    """The destination fields the change names, as the idempotency payload hashes them. One that is
+    not named is left out, so a call without any hashes as it did before they existed."""
+
+    fields: dict[str, object] = {
+        "provider": change.provider,
+        "account_label": change.account_label,
+        "subject": change.subject,
+    }
+    named = {name: _plain(value) for name, value in fields.items() if not _is_unset(value)}
+    if not isinstance(change.recipients, UnsetType):
+        named["recipients"] = list(change.recipients)
+    return named
+
+
 def _is_unset(value: object) -> bool:
     return isinstance(value, UnsetType)
 
@@ -944,14 +906,4 @@ def _uuid(value: object) -> UUID:
     return value
 
 
-__all__ = [
-    "CommunicationService",
-    "Counts",
-    "ItemDetail",
-    "ItemSave",
-    "ItemView",
-    "PollResult",
-    "QueuePage",
-    "SavedDraft",
-    "SavedItem",
-]
+__all__ = ["CommunicationService", "ItemSave"]

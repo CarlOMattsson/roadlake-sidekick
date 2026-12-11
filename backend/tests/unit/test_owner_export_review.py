@@ -29,7 +29,7 @@ from sidekick.owner_export.restore_remap import (
     restore_id,
     restore_source_order,
 )
-from tests.support.older_export_formats import as_format_9, as_format_10
+from tests.support.older_export_formats import as_format_9, as_format_10, as_format_17
 
 OWNER_ID = UUID("00000000-0000-7000-8000-000000000001")
 TARGET_ID = UUID("00000000-0000-7000-8000-0000000000aa")
@@ -109,7 +109,7 @@ def _card(card_id: UUID = CARD_ID, **overrides: object) -> dict[str, object]:
     }
 
 
-def _log() -> dict[str, object]:
+def _log(**overrides: object) -> dict[str, object]:
     return {
         "id": str(LOG_ID),
         "owner_id": str(OWNER_ID),
@@ -121,6 +121,8 @@ def _log() -> dict[str, object]:
         "channel": "companion",
         "duration_ms": 1500,
         "clock_adjusted": False,
+        "supersedes": None,
+        **overrides,
     }
 
 
@@ -142,13 +144,13 @@ def _document(**cards: object) -> dict[str, Any]:
 
 
 def test_the_export_carries_the_three_repetition_collections_that_format_11_added() -> None:
-    assert EXPORT_FORMAT_VERSION == 16
+    assert EXPORT_FORMAT_VERSION == 18
     assert {"review_settings", "review_cards", "review_log"} == COLLECTIONS_ADDED_IN_FORMAT_11
     assert set(SOURCES_BY_NAME) >= COLLECTIONS_ADDED_IN_FORMAT_11
 
     document = _document()
 
-    assert document["format_version"] == 16
+    assert document["format_version"] == 18
     assert verify_export(document).collection_counts["review_cards"] == 1
     verify_restorable(document)
 
@@ -281,7 +283,7 @@ def test_the_formats_before_have_no_repetition_collections_and_restore_without_t
         assert build_restore_plan(older, TARGET_ID).status == "ready"
         rows = remapped_restore_rows(older, TARGET_ID)
         assert all(rows[name] == [] for name in COLLECTIONS_ADDED_IN_FORMAT_11)
-    assert EXPORT_FORMAT_VERSION == 16
+    assert EXPORT_FORMAT_VERSION == 18
 
 
 @pytest.mark.parametrize("name", sorted(COLLECTIONS_ADDED_IN_FORMAT_11))
@@ -330,3 +332,94 @@ def test_the_restore_command_takes_a_refold_flag_that_is_off_by_default() -> Non
 
     assert parser.parse_args(base).refold is False
     assert parser.parse_args([*base, "--refold"]).refold is True
+
+
+# --- an answer the owner changed (format 18) -------------------------------------------------
+
+SECOND_ID = UUID("00000000-0000-7000-8000-000000000026")
+THIRD_ID = UUID("00000000-0000-7000-8000-000000000027")
+
+
+def _changed(*log: dict[str, object], cards: int = 1) -> dict[str, Any]:
+    """An export whose log holds `log`, the answers of the card and, with two cards, another."""
+
+    collections = _empty()
+    collections["contacts"] = [_contact()]
+    collections["library_facts"] = [_library_fact()]
+    collections["review_cards"] = [
+        _card(),
+        _card(
+            FACT_CARD_ID, source_kind="library_fact", contact_id=None, library_fact_id=str(FACT_ID)
+        ),
+    ][:cards]
+    collections["review_log"] = list(log)
+    return build_export_document(
+        OWNER_ID, collections, exported_at=datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
+    )
+
+
+def _replacing(answer_id: UUID, replaced: UUID, **overrides: object) -> dict[str, object]:
+    return _log(
+        id=str(answer_id),
+        client_review_id=str(answer_id),
+        supersedes=str(replaced),
+        **overrides,
+    )
+
+
+def test_a_replaced_answer_is_written_before_the_one_that_replaces_it_whatever_the_order() -> None:
+    document = _changed(_replacing(THIRD_ID, SECOND_ID), _replacing(SECOND_ID, LOG_ID), _log())
+
+    verify_restorable(document)
+    rows = remapped_restore_rows(document, TARGET_ID)["review_log"]
+
+    first, second, third = (
+        restore_id(one, TARGET_ID, "review_log") for one in (LOG_ID, SECOND_ID, THIRD_ID)
+    )
+    assert [(row["id"], row["supersedes"]) for row in rows] == [
+        (first, None),
+        (second, first),
+        (third, second),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("log", "reason"),
+    [
+        (
+            [_log(), _replacing(SECOND_ID, LOG_ID), _replacing(THIRD_ID, LOG_ID)],
+            "replaced twice",
+        ),
+        ([_replacing(LOG_ID, LOG_ID)], "by itself"),
+        ([_replacing(LOG_ID, SECOND_ID), _replacing(SECOND_ID, LOG_ID)], "by itself"),
+        (
+            [_log(), _replacing(SECOND_ID, LOG_ID, card_id=str(FACT_CARD_ID))],
+            r"another card's: review_log\[1\]",
+        ),
+    ],
+)
+def test_answers_that_replace_the_wrong_one_are_refused_by_the_plan(
+    log: list[dict[str, object]], reason: str
+) -> None:
+    with pytest.raises(ExportRefused, match=reason):
+        build_restore_plan(_changed(*log, cards=2), TARGET_ID)
+
+
+def test_an_answer_that_replaces_one_outside_the_export_blocks_the_plan() -> None:
+    plan = build_restore_plan(_changed(_replacing(SECOND_ID, LOG_ID)), TARGET_ID)
+
+    assert plan.status == "blocked"
+    assert plan.unresolved_references == ("review_log[0].supersedes",)
+
+
+def test_a_format_17_export_restores_its_answers_as_ones_that_replace_nothing() -> None:
+    older = as_format_17(_document())
+
+    assert older["format_version"] == 17
+    assert "supersedes" not in older["collections"]["review_log"][0]
+    verify_restorable(older)
+    assert remapped_restore_rows(older, TARGET_ID)["review_log"][0].get("supersedes") is None
+    # Each format carries exactly its own columns.
+    with pytest.raises(ExportRefused, match="unexpected row shape"):
+        older["collections"]["review_log"][0]["supersedes"] = None
+        verify_export(_reseal(older))

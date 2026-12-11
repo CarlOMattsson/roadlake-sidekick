@@ -2,7 +2,7 @@ import { useMemo, type ElementType, type ReactNode } from "react";
 
 import type { TopicRef } from "./contract";
 import { parseMarkdown, type Block } from "./markdown";
-import { webAddress, type Inline } from "./markdown-inline";
+import { webAddress, wordsOf, type Inline } from "./markdown-inline";
 
 /**
  * A saved source's or a wiki page's text, drawn from the tree markdown.ts reads: every part is a React element of a
@@ -15,11 +15,17 @@ import { webAddress, type Inline } from "./markdown-inline";
  */
 export function Markdown({
   text,
+  title,
+  breaks,
   wiki,
   onOpenLink,
   className,
 }: {
   text: string;
+  /** The title the view already shows: a text that starts with it as a heading of its own is drawn without that one. */
+  title?: string;
+  /** The text keeps its own line breaks (`MarkdownOptions.breaks`). */
+  breaks?: boolean;
   /** A wiki page's links: the pages its `[[Title]]` lead to, and what opens one. */
   wiki?: { pages: readonly TopicRef[]; onOpen?: (page: TopicRef) => void };
   onOpenLink?: (url: string) => void;
@@ -27,8 +33,8 @@ export function Markdown({
 }) {
   const linked = wiki !== undefined;
   const blocks = useMemo(
-    () => parseMarkdown(text, { wiki: linked }),
-    [text, linked],
+    () => withoutTitle(parseMarkdown(text, { wiki: linked, breaks }), title),
+    [text, linked, breaks, title],
   );
   const pages = useMemo(
     () => new Map((wiki?.pages ?? []).map((page) => [keyOf(page.title), page])),
@@ -49,6 +55,15 @@ export function Markdown({
 /** Two titles are one page when they differ only in case or in how an accent is stored, as on the server. */
 function keyOf(title: string): string {
   return title.normalize("NFC").trim().toLowerCase();
+}
+
+function withoutTitle(blocks: Block[], title: string | undefined): Block[] {
+  const [first, ...rest] = blocks;
+  return title !== undefined &&
+    first?.kind === "heading" &&
+    keyOf(wordsOf(first.children)) === keyOf(title)
+    ? rest
+    : blocks;
 }
 
 type Draw = {

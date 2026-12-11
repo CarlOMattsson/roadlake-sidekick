@@ -153,6 +153,17 @@ def test_the_command_without_yes_prints_counts_per_kind_and_deletes_nothing(
     assert store.removed == []
 
 
+def test_the_dry_run_says_that_a_source_takes_its_cards_and_their_answers_with_it(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    line = "A library source takes its fact cards with it, and every answer given to them."
+
+    with_source = make(FakeLifecycleStore(), trashed(RecordKind.LIBRARY_ITEM, 1))
+    assert line in run_cli(monkeypatch, capsys, with_source)
+    without = make(FakeLifecycleStore(), trashed(RecordKind.TASK, 1))
+    assert line not in run_cli(monkeypatch, capsys, without)
+
+
 def test_the_command_with_yes_removes_and_reports_counts(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -208,7 +208,7 @@ def test_an_export_carries_the_library_and_not_the_vault_manifest(env: Env) -> N
     document = env.export()
 
     counts = document["manifest"]["collection_counts"]
-    assert document["format_version"] == 16
+    assert document["format_version"] == 18
     assert {name: counts[name] for name in counts if name.startswith("library_")} == {
         "library_settings": 1,
         "library_items": 3,

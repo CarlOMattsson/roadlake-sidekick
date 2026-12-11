@@ -16,6 +16,7 @@ import type {
   DraftSummary,
   DraftText,
 } from "@/features/communications-app/transport";
+import { NO_DESTINATION, NO_DETAILS } from "./draft-fixtures";
 
 // Fixtures: UUID-like ids and fixed ISO times. No personal data.
 function uuid(n: number): string {
@@ -39,6 +40,7 @@ function server(overrides: Partial<ServerDraft> = {}): ServerDraft {
     updatedAt: AT,
     body: TEXT,
     label: LABEL,
+    ...NO_DESTINATION,
     ...overrides,
   };
 }
@@ -51,7 +53,8 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
     body_length: 31,
     closed_at: null,
     created_at: AT,
-    destination: { label: LABEL },
+    approval_expires_at: null,
+    destination: { label: LABEL, provider: null, account_label: null },
     digest: "digest-2",
     last_edited_by: "owner",
     state: "editing",
@@ -71,7 +74,11 @@ function draftRecord(
   overrides: Partial<DraftSummary> & { body?: string } = {},
 ): Draft {
   const { body = "Draft body", ...rest } = overrides;
-  return { ...summary(rest), body };
+  return {
+    ...summary(rest),
+    body,
+    ...NO_DETAILS,
+  };
 }
 
 const clean = (draft: ServerDraft = server()): DraftEditor => editorFrom(draft);
@@ -421,6 +428,7 @@ describe("openDraft", () => {
       updatedAt: AT,
       body: "Open",
       label: LABEL,
+      ...NO_DESTINATION,
     });
   });
 

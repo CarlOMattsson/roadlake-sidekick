@@ -15,6 +15,8 @@ from sidekick.owner_export.restore_automations import require_valid_references, 
 from sidekick.owner_export.restore_communications import (
     cleared_link_count,
     cleared_link_warning,
+    delivery_warnings,
+    require_consistent_deliveries,
     require_one_open_draft_per_matter,
 )
 from sidekick.owner_export.restore_remap import (
@@ -31,7 +33,10 @@ from sidekick.owner_export.restore_remap import (
     user_reference_fields,
     uuid_or_none,
 )
-from sidekick.owner_export.restore_review import require_consistent_cards
+from sidekick.owner_export.restore_review import (
+    require_consistent_answers,
+    require_consistent_cards,
+)
 from sidekick.owner_export.restore_start import (
     require_consistent_provenance,
     require_readable_cadences,
@@ -291,11 +296,16 @@ def build_restore_plan(
     _require_consistent_ai_steps(cast(list[Mapping[str, Any]], collections["steps"]))
     require_valid_references(cast(list[Mapping[str, Any]], collections["automation_suggestions"]))
     require_consistent_cards(cast(list[Mapping[str, Any]], collections["review_cards"]))
+    require_consistent_answers(cast(list[dict[str, Any]], collections["review_log"]))
     ready = cast(list[Mapping[str, Any]], collections["ready_conversations"])
     require_readable_cadences(ready)
     require_consistent_provenance(ready)
     require_one_open_draft_per_matter(
         cast(list[Mapping[str, Any]], collections["communication_drafts"])
+    )
+    require_consistent_deliveries(
+        cast(list[Mapping[str, Any]], collections["communication_drafts"]),
+        cast(list[Mapping[str, Any]], collections["communication_deliveries"]),
     )
     restore_priorities.require_consistent_priorities(
         cast(list[Mapping[str, Any]], collections["priority_boards"]),
@@ -341,12 +351,8 @@ def build_restore_plan(
             "Authentication material, sessions, derived memory metadata, and operational "
             "worker state are not restorable from this export.",
             *_ai_warnings(tasks, cast(list[Mapping[str, Any]], collections["ai_step_runs"])),
-            *cleared_link_warning(
-                cleared_link_count(
-                    cast(list[Mapping[str, Any]], collections["communication_items"]),
-                    identity_map,
-                )
-            ),
+            *cleared_link_warning(cleared_link_count(collections, identity_map)),
+            *delivery_warnings(cast(list[Mapping[str, Any]], collections["communication_drafts"])),
             *restore_priorities.dropped_link_warning(
                 restore_priorities.dropped_link_count(
                     cast(list[Mapping[str, Any]], collections["priority_links"]), identity_map

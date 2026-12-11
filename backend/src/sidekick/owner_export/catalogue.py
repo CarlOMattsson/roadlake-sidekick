@@ -25,6 +25,7 @@ from sidekick.shared.persistence.models import (
     AutomationRow,
     AutomationRunRow,
     AutomationSuggestionRow,
+    CommunicationDeliveryRow,
     CommunicationDraftRow,
     CommunicationItemRow,
     CommunicationReviewRow,
@@ -78,7 +79,32 @@ from sidekick.shared.persistence.models import (
 from sidekick.shopping.persistence.rows import ShoppingItemRow, ShoppingListRow, ShoppingStatusRow
 
 EXPORT_FORMAT = "sidekick.owner-export"
-EXPORT_FORMAT_VERSION = 16
+EXPORT_FORMAT_VERSION = 18
+# Format 17 (written at migration 132) lacks `review_log.supersedes`, which migration 133 added: the
+# answer that a changed answer took the place of. Such an export is still read: its answers restore
+# as ones that replace nothing.
+FORMAT_WITHOUT_CHANGED_ANSWERS = 17
+COLUMNS_ADDED_IN_FORMAT_18: dict[str, frozenset[str]] = {"review_log": frozenset({"supersedes"})}
+# The formats up to 16 have none of what migration 132 added: where a reply goes, the owner's
+# approval of it and when its text was purged (eight columns of a draft), and the attempts to send
+# it (`communication_deliveries`). Such an export is still read: its drafts restore with no
+# destination and no approval, and the missing collection as empty.
+FORMAT_WITHOUT_DELIVERIES = 16
+COLLECTIONS_ADDED_IN_FORMAT_17: frozenset[str] = frozenset({"communication_deliveries"})
+COLUMNS_ADDED_IN_FORMAT_17: dict[str, frozenset[str]] = {
+    "communication_drafts": frozenset(
+        {
+            "provider",
+            "account_label",
+            "recipients",
+            "subject",
+            "reply_reference_id",
+            "approved_digest",
+            "approved_at",
+            "body_purged_at",
+        }
+    )
+}
 # Format 15 (written at migration 128) has no library collections, which migration 129 added: the
 # library settings, the saved sources, the wiki pages with their revisions, the links between
 # sources and pages, and the facts to remember. Such an export is still read: the collections are
@@ -252,6 +278,11 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     # The pairing window and the requests made in it are credentials in the making; like
     # `companion_pairings` they are never exported.
     ("131_companion_pairing_requests", True),
+    # Adds the destination and the approval of a reply and the attempts to send it, which are
+    # exported (format 17).
+    ("132_communication_deliveries", False),
+    # Adds the answer that a changed answer replaces, an exported column (format 18).
+    ("133_review_log_supersedes", False),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -290,10 +321,16 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # 121 or 124 (the repetition collections came with it), a format 12 export at migration 123 or 124
 # (the ready conversations came with it), a format 13 export at migration 125 (the communication
 # matters came with it), a format 14 export at migration 127 (the matters' sources came with it),
-# a format 15 export at migration 128 (the priority board came with it) and a format 16 export at
-# migration 129 or later (the heads from the last format-changing migration on).
+# a format 15 export at migration 128 (the priority board came with it), a format 16 export at
+# migration 129, 130 or 131 (the reading library came with it), a format 17 export at migration 132
+# (the attempts to send a reply came with it) and a format 18 export at migration 133 (the heads
+# from the last format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
+    FORMAT_WITHOUT_CHANGED_ANSWERS: frozenset({"132_communication_deliveries"}),
+    FORMAT_WITHOUT_DELIVERIES: frozenset(
+        {"129_library", "130_push_review_reminders", "131_companion_pairing_requests"}
+    ),
     FORMAT_WITHOUT_LIBRARY: frozenset({"128_priorities"}),
     FORMAT_WITHOUT_PRIORITIES: frozenset({"127_communications_sources"}),
     FORMAT_WITHOUT_COMMUNICATION_SOURCES: frozenset(
@@ -407,6 +444,8 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
     ExportSource("communication_reviews", CommunicationReviewRow),
     ExportSource("communication_items", CommunicationItemRow),
     ExportSource("communication_drafts", CommunicationDraftRow),
+    # An attempt to send names its draft; it holds an outcome and a digest, never any text.
+    ExportSource("communication_deliveries", CommunicationDeliveryRow),
     # The board's version row comes first: every priority names it. A priority links to an area, a
     # project, a process or a contact through rows of `priority_links`, so a restore writes the
     # links after both the priorities and those records. Closed priorities (the history) and their

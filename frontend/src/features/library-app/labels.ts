@@ -57,7 +57,12 @@ const libraryEn = {
   minutes: (count: number) => `${count} min`,
   minutesLong: (count: number) => `${count} min read`,
   savedOn: (date: string) => `saved ${date}`,
-  ownText: "Pasted text",
+  /** A text without an address, by the way it came in. */
+  ownText: {
+    app: "Pasted text",
+    companion: "Shared text",
+    vault: "From Obsidian",
+  },
   state: { added: "Added", skimmed: "Skimmed", read: "Read" },
   stateLabel: "How far you have come",
   markRead: "Mark as read",
@@ -74,6 +79,9 @@ const libraryEn = {
   changedElsewhere: "It was changed elsewhere. Here is the latest.",
   openSource: "Open the source",
   topics: "Topics",
+  /** What a search hit is, where the two kinds stand together. */
+  topic: "Topic",
+  sources: "Sources",
   text: "Text",
   readOn: "Read on",
   truncated: "Only the main part of the source was saved.",
@@ -81,6 +89,7 @@ const libraryEn = {
   unprocessedTitle: "Not tidied yet",
   unprocessedText:
     "Claude has not been through this yet. Until then there is no text to read here.",
+  rawText: "Not tidied: the text exactly as it was saved.",
   facts: "Fact cards",
   factsHeading: (count: number) => `Fact cards (${count})`,
   factsFailed: "Could not load the cards. Try again.",
@@ -203,7 +212,11 @@ const librarySv: LibraryLabels = {
   minutes: (count) => `${count} min`,
   minutesLong: (count) => `${count} min läsning`,
   savedOn: (date) => `sparad ${date}`,
-  ownText: "Inklistrad text",
+  ownText: {
+    app: "Inklistrad text",
+    companion: "Delad text",
+    vault: "Från Obsidian",
+  },
   state: { added: "Tillagd", skimmed: "Skummad", read: "Läst" },
   stateLabel: "Hur långt du har kommit",
   markRead: "Markera som läst",
@@ -220,6 +233,8 @@ const librarySv: LibraryLabels = {
   changedElsewhere: "Den ändrades någon annanstans. Här är det senaste.",
   openSource: "Öppna källan",
   topics: "Ämnen",
+  topic: "Ämne",
+  sources: "Källor",
   text: "Text",
   readOn: "Läs vidare",
   truncated: "Bara källans huvuddel sparades.",
@@ -227,6 +242,7 @@ const librarySv: LibraryLabels = {
   unprocessedTitle: "Inte bearbetad än",
   unprocessedText:
     "Claude har inte gått igenom den här än. Tills dess finns det ingen text att läsa här.",
+  rawText: "Obearbetad text, precis som den sparades.",
   facts: "Faktakort",
   factsHeading: (count) => `Faktakort (${count})`,
   factsFailed: "Det gick inte att hämta korten. Försök igen.",

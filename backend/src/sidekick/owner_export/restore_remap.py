@@ -17,6 +17,7 @@ from sidekick.owner_export.catalogue import (
 )
 from sidekick.owner_export.persistence import coerce_restore_value, is_derived_column
 from sidekick.owner_export.restore_automations import apply_restore_rules as apply_automation_rules
+from sidekick.owner_export.restore_review import in_writing_order
 
 _RESTORE_NAMESPACE = UUID("8db7a0e3-4f84-5c6a-9f7d-3e40ab69d4b8")
 POLYMORPHIC_SOURCE_NAMES = {
@@ -58,7 +59,8 @@ def _referenced_tables(column: Any) -> set[str]:
 
     A composite foreign key (a child that names its parent and, with it, the grandparent) can end
     in a column that is itself a reference and not a key; the rows it points at are the ones that
-    column points at in turn.
+    column points at in turn. A row that names another row of its own table with such a key (a
+    changed answer and the one it replaces) shares the column with it, which adds no table.
     """
 
     if column.primary_key or column.name == "owner_id":
@@ -66,6 +68,7 @@ def _referenced_tables(column: Any) -> set[str]:
     return {
         name
         for foreign_key in column.foreign_keys
+        if foreign_key.column is not column
         for name in _referenced_tables(foreign_key.column)
     }
 
@@ -281,6 +284,8 @@ def _apply_restore_rules(remapped: dict[str, list[dict[str, Any]]], target_owner
     remapped["priority_links"] = restore_priorities.without_cleared_links(
         remapped["priority_links"]
     )
+    remapped["review_log"] = in_writing_order(remapped["review_log"])
+    restore_communications.apply_restore_rules(remapped)
     apply_automation_rules(remapped, lambda old_id, name: restore_id(old_id, target_owner_id, name))
 
 

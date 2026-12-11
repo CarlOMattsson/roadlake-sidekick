@@ -26,10 +26,8 @@ import type {
   ItemRow,
   Review,
 } from "@/features/communications-app/transport";
-import {
-  momentNow,
-  useSourceText,
-} from "@/features/communications-app/use-source-text";
+import { momentNow } from "@/features/communications-app/server-clock";
+import { useSourceText } from "@/features/communications-app/use-source-text";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
 
@@ -74,13 +72,7 @@ afterEach(() => {
 });
 
 describe("the source link", () => {
-  const link = (url: string | null) =>
-    sourceUrl({
-      kind: "mail",
-      provider: "google_gmail",
-      title: "Tråd",
-      url,
-    });
+  const link = (url: string | null) => sourceUrl({ url });
   it("is an https address and nothing else", () => {
     expect(link("https://mail.google.com/x")?.hostname).toBe("mail.google.com");
     for (const url of [

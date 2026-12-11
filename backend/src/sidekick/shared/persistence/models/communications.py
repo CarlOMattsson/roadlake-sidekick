@@ -1,8 +1,11 @@
-"""Mappings for the Communications room: the matters the owner follows, and the reply being drafted.
+"""Mappings for the Communications room: the matters the owner follows, the reply being drafted and
+the attempts to send it.
 
-The application role can read, insert, update and delete the tables (migrations 125 and 127): a
-matter is trashed first and erased only from the trash, and its draft follows it. `title`, `note`,
-`body` and `destination_label` are the owner's and Claude's own text; nothing here is logged.
+The application role can read, insert, update and delete matters and drafts (migrations 125 and
+127): a matter is trashed first and erased only from the trash, and its draft follows it. `title`,
+`note`, `body`, `destination_label`, `recipients` and `subject` are the owner's and Claude's own
+text; nothing here is logged. An attempt to send (migration 132) is written once, its outcome
+alone is updated, and it leaves with its draft; triggers refuse a rewritten approval or outcome.
 
 `CommunicationSourceContextRow` is the one table that may hold text read in another service. It is
 UNLOGGED (migration 127), never exported and never read into memory; every row expires within 24
@@ -24,6 +27,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -176,10 +180,66 @@ class CommunicationItemRow(Base):
 
 
 class CommunicationDraftRow(Base):
-    """The reply being written for a matter; at most one per matter, and it follows the matter."""
+    """The reply for a matter: its text, where it goes and the owner's approval of exactly that. At
+    most one per matter is open, and it follows the matter."""
 
     __tablename__ = "communication_drafts"
     __table_args__ = (
+        UniqueConstraint("id", "owner_id", name="uq_communication_drafts_id_owner"),
+        ForeignKeyConstraint(
+            ["reply_reference_id", "owner_id"],
+            [f"{SCHEMA}.external_references.id", f"{SCHEMA}.external_references.owner_id"],
+            name="fk_communication_drafts_reply_reference_owner",
+            ondelete="SET NULL (reply_reference_id)",
+        ),
+        CheckConstraint(
+            "CASE WHEN provider IS NULL THEN account_label IS NULL AND recipients = '[]'::jsonb "
+            "AND subject IS NULL AND reply_reference_id IS NULL ELSE provider <> 'manual' END",
+            name="ck_communication_drafts_service",
+        ),
+        CheckConstraint(
+            "account_label IS NULL OR (char_length(account_label) BETWEEN 1 AND 60 "
+            "AND length(btrim(account_label)) > 0)",
+            name="ck_communication_drafts_account_label",
+        ),
+        CheckConstraint(
+            "CASE WHEN jsonb_typeof(recipients) = 'array' "
+            "THEN jsonb_array_length(recipients) <= 20 "
+            "AND NOT jsonb_path_exists(recipients, 'strict $[*] ? (@.type() <> \"string\")') "
+            "ELSE false END",
+            name="ck_communication_drafts_recipients",
+        ),
+        CheckConstraint(
+            "subject IS NULL OR (char_length(subject) BETWEEN 1 AND 200 "
+            "AND length(btrim(subject)) > 0)",
+            name="ck_communication_drafts_subject",
+        ),
+        CheckConstraint(
+            "(approved_at IS NOT NULL) = (state IN ('approved', 'delivery_pending', 'sent', "
+            "'failed', 'delivery_unknown')) AND (approved_digest IS NOT NULL) = "
+            "(approved_at IS NOT NULL AND body_purged_at IS NULL) "
+            "AND (approved_digest IS NULL OR approved_digest ~ '^[0-9a-f]{64}$')",
+            name="ck_communication_drafts_approval",
+        ),
+        CheckConstraint(
+            "CASE WHEN state = 'sent' THEN closed_at IS NOT NULL ELSE state NOT IN ('approved', "
+            "'delivery_pending', 'failed', 'delivery_unknown') OR closed_at IS NULL END",
+            name="ck_communication_drafts_delivery_open",
+        ),
+        CheckConstraint(
+            "body_purged_at IS NULL OR (state = 'sent' AND body = '')",
+            name="ck_communication_drafts_purged",
+        ),
+        Index(
+            "ix_communication_drafts_reply_reference",
+            "reply_reference_id",
+            postgresql_where=text("reply_reference_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_communication_drafts_sent_text",
+            "closed_at",
+            postgresql_where=text("state = 'sent' AND body_purged_at IS NULL"),
+        ),
         ForeignKeyConstraint(
             ["item_id", "owner_id"],
             [f"{SCHEMA}.communication_items.id", f"{SCHEMA}.communication_items.owner_id"],
@@ -215,6 +275,94 @@ class CommunicationDraftRow(Base):
     version: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    provider: Mapped[str | None] = mapped_column(String(12))
+    account_label: Mapped[str | None] = mapped_column(String(60))
+    recipients: Mapped[list[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    subject: Mapped[str | None] = mapped_column(String(200))
+    reply_reference_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    approved_digest: Mapped[str | None] = mapped_column(String(64))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    body_purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CommunicationDeliveryRow(Base):
+    """One attempt to send one approved draft, with its outcome; never any of the text."""
+
+    __tablename__ = "communication_deliveries"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["draft_id", "owner_id"],
+            [f"{SCHEMA}.communication_drafts.id", f"{SCHEMA}.communication_drafts.owner_id"],
+            name="fk_communication_deliveries_draft_owner",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["message_reference_id", "owner_id"],
+            [f"{SCHEMA}.external_references.id", f"{SCHEMA}.external_references.owner_id"],
+            name="fk_communication_deliveries_message_reference_owner",
+            ondelete="SET NULL (message_reference_id)",
+        ),
+        CheckConstraint(
+            "CASE WHEN digest IS NULL THEN outcome <> 'pending' ELSE digest ~ '^[0-9a-f]{64}$' END",
+            name="ck_communication_deliveries_digest",
+        ),
+        CheckConstraint(
+            "outcome IN ('pending', 'sent', 'failed', 'unknown')",
+            name="ck_communication_deliveries_outcome",
+        ),
+        CheckConstraint(
+            "(outcome = 'pending') = (outcome_at IS NULL)",
+            name="ck_communication_deliveries_outcome_at",
+        ),
+        CheckConstraint(
+            "CASE outcome WHEN 'pending' THEN evidence IS NULL "
+            "WHEN 'unknown' THEN evidence IS NULL OR evidence = 'agent_reported' "
+            "ELSE evidence IS NOT NULL AND evidence IN ('agent_reported', 'source_verified') END",
+            name="ck_communication_deliveries_evidence",
+        ),
+        CheckConstraint(
+            "CASE outcome WHEN 'failed' THEN error_code IS NOT NULL "
+            "WHEN 'unknown' THEN true ELSE error_code IS NULL END",
+            name="ck_communication_deliveries_error",
+        ),
+        CheckConstraint(
+            "message_reference_id IS NULL OR outcome = 'sent'",
+            name="ck_communication_deliveries_message",
+        ),
+        Index(
+            "uq_communication_deliveries_live",
+            "draft_id",
+            unique=True,
+            postgresql_where=text("outcome <> 'failed'"),
+        ),
+        Index("ix_communication_deliveries_draft", "owner_id", "draft_id", "started_at"),
+        Index(
+            "ix_communication_deliveries_pending",
+            "started_at",
+            postgresql_where=text("outcome = 'pending'"),
+        ),
+        Index(
+            "ix_communication_deliveries_message_reference",
+            "message_reference_id",
+            postgresql_where=text("message_reference_id IS NOT NULL"),
+        ),
+        {"schema": SCHEMA},
+    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"))
+    draft_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True))
+    digest: Mapped[str | None] = mapped_column(String(64))
+    client_id: Mapped[str] = mapped_column(String(500))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    outcome: Mapped[str] = mapped_column(
+        String(8), default="pending", server_default=text("'pending'")
+    )
+    outcome_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    evidence: Mapped[str | None] = mapped_column(String(16))
+    message_reference_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+    error_code: Mapped[str | None] = mapped_column(String(24))
 
 
 class CommunicationReviewRow(Base):

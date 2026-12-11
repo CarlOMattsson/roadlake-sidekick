@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomTarget } from "../mcp-apps/room-types";
 import { PlusIcon } from "../mcp-apps/ui/icons";
 import { DraftCard, DraftPane } from "./draft-pane";
+import { draftForm, sentDraft } from "./draft-state";
 import { ItemPane } from "./item-pane";
 import type { CommunicationsLabels } from "./labels";
 import type { PollOutcome } from "./queue-state";
@@ -51,7 +52,7 @@ export function OpenMatter({
   onRows: (rows: readonly ItemRow[]) => void;
   /** A write of the owner's was saved: the queue polls at once. */
   onWritten: () => void;
-  /** Back to the queue (one column only). */
+  /** Closes the matter: back to the queue. */
   onClose: () => void;
   onNavigate?: (target: RoomTarget) => void;
   /** Opens the matter's source through the host; resolves false when the host would not. */
@@ -68,10 +69,13 @@ export function OpenMatter({
     api,
     itemId: id,
     read: open.read,
+    clock: open.clock,
     reload: open.reload,
     onSaved: onWritten,
   });
   const [drafting, setDrafting] = useState((showDraft ?? 0) > 0);
+  // A poll said that the matter went to the trash, and none since that it came back.
+  const [trashed, setTrashed] = useState(false);
   // Another ask for the draft (an App Tool's) shows it again, also after the owner went back to the matter.
   const [asked, setAsked] = useState(showDraft ?? 0);
   if ((showDraft ?? 0) !== asked) {
@@ -88,7 +92,13 @@ export function OpenMatter({
   });
   useEffect(() => {
     listen((outcome) => {
+      // The host answers again: what could not be read is read now.
+      if (held.current.open.behind) {
+        held.current.open.reload();
+        return;
+      }
       if (!outcome.changed.has(id) && !outcome.removed.has(id)) return;
+      setTrashed(outcome.removed.has(id));
       const { open: now, draft: editor } = held.current;
       const row = outcome.queue.items.find((one) => one.id === id);
       const version = now.read?.item.version;
@@ -132,24 +142,37 @@ export function OpenMatter({
   useEffect(() => () => onFacts(undefined), [onFacts]);
 
   const one = layout === "one";
-  if (one && drafting)
+  // A matter that cannot be read has no draft to decide about: only where it went is said.
+  const gone = open.phase === "gone";
+  const sent = server || !open.read ? null : sentDraft(open.read.drafts);
+  const pane = (onBack?: () => void) => (
+    <DraftPane
+      labels={labels}
+      draft={draft}
+      sent={sent}
+      onBack={onBack}
+      item={item}
+      behind={open.behind}
+      onReload={open.reload}
+      onOpenLink={onOpenLink}
+      sendMessage={sendMessage}
+    />
+  );
+  if (one && drafting && !gone)
     return (
       <div className="comm-pane comm-pane--draft" data-pane="draft">
-        <DraftPane
-          labels={labels}
-          draft={draft}
-          onBack={() => setDrafting(false)}
-        />
+        {pane(() => setDrafting(false))}
       </div>
     );
 
   // One column: the draft is a card between the note and the chips (design 2.5), or the row that starts one.
+  const current = server ?? sent;
   const card =
     one && item ? (
-      server ? (
+      current ? (
         <DraftCard
           labels={labels}
-          draft={server}
+          draft={current}
           onOpen={() => setDrafting(true)}
         />
       ) : (
@@ -173,21 +196,22 @@ export function OpenMatter({
           open={open}
           api={api}
           onBack={one ? onClose : undefined}
+          onClose={onClose}
+          trashedElsewhere={trashed}
           onNavigate={onNavigate}
           onOpenLink={onOpenLink}
           sendMessage={sendMessage}
           narrow={one}
           onWritten={onWritten}
           draft={card}
+          draftWaits={server !== null && draftForm(server.state) !== "draft"}
         >
-          {layout === "two" ? (
-            <DraftPane labels={labels} draft={draft} />
-          ) : null}
+          {layout === "two" && !gone ? pane() : null}
         </ItemPane>
       </div>
       {layout === "three" ? (
         <div className="comm-pane comm-pane--draft" data-pane="draft">
-          {item ? <DraftPane labels={labels} draft={draft} /> : null}
+          {item && !gone ? pane() : null}
         </div>
       ) : null}
     </>

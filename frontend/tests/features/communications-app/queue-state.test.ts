@@ -8,12 +8,14 @@ import {
   applyPoll,
   groupByTurn,
   inFilter,
+  nextStateEnd,
   pollHadNews,
   queueOf,
   shownOrder,
   sortForState,
   sortRows,
   turnOf,
+  withEnded,
   withPage,
   withRows,
   type PollOutcome,
@@ -76,7 +78,12 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
     body_length: 12,
     closed_at: null,
     created_at: at(0),
-    destination: { label: "Anna, e-mail" },
+    approval_expires_at: null,
+    destination: {
+      label: "Anna, e-mail",
+      provider: null,
+      account_label: null,
+    },
     digest: "digest-1",
     last_edited_by: "assistant",
     state: "editing",
@@ -124,7 +131,7 @@ function queue(items: ItemRow[], filter: QueueFilter = OPEN): Queue {
     counts: counts(items.length),
     reviews: [],
     pollCursor: "cursor-1",
-    nextCursor: null,
+    rest: null,
     filter,
   };
 }
@@ -197,7 +204,7 @@ describe("queueOf and withPage", () => {
     const held = queueOf(read, OPEN);
     expect(ids(held.items)).toEqual([uuid(2), uuid(1)]);
     expect(held.pollCursor).toBe("poll-1");
-    expect(held.nextCursor).toBe("page-2");
+    expect(held.rest).toEqual({ cursor: "page-2" });
     expect(held.filter).toBe(OPEN);
   });
 
@@ -224,7 +231,7 @@ describe("queueOf and withPage", () => {
     expect(more.items.find((one) => one.id === uuid(1))?.title).toBe(
       "Offer for Anna",
     );
-    expect(more.nextCursor).toBe(null);
+    expect(more.rest).toBeNull();
     expect(more.counts.open_total).toBe(3);
     expect(more.pollCursor).toBe("poll-1");
   });
@@ -398,6 +405,44 @@ describe("applyPoll", () => {
       }),
     );
     expect(out.queue.items[0]?.draft?.id).toBe(uuid(101));
+  });
+});
+
+describe("drafts whose state ends by itself", () => {
+  const held = queue([
+    row({
+      id: uuid(1),
+      draft: summary({
+        state: "approved",
+        approval_expires_at: at(40),
+        updated_at: at(0),
+      }),
+    }),
+    row({
+      id: uuid(2),
+      draft: summary({
+        id: uuid(102),
+        state: "delivery_pending",
+        updated_at: at(5),
+      }),
+    }),
+    row({ id: uuid(3), draft: summary({ id: uuid(103) }) }),
+  ]);
+  const states = (one: Queue) =>
+    Object.fromEntries(one.items.map(({ id, draft }) => [id, draft?.state]));
+
+  it("ends an attempt after ten minutes and an approval at its own time, the nearest first", () => {
+    expect(nextStateEnd(held)).toBe(at(15));
+    const first = withEnded(held, at(15));
+    expect(states(first)).toEqual({
+      [uuid(1)]: "approved",
+      [uuid(2)]: "delivery_unknown",
+      [uuid(3)]: "editing",
+    });
+    expect(nextStateEnd(first)).toBe(at(40));
+    const second = withEnded(first, at(40));
+    expect(states(second)[uuid(1)]).toBe("ready_for_review");
+    expect(nextStateEnd(second)).toBeNull();
   });
 });
 

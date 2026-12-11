@@ -29,7 +29,19 @@ export type ToolResults = {
     open_count: number | null;
     put_back_count: number;
   };
-  answer_review: ReviewOutput;
+  answer_review: {
+    done_today: number;
+    due: number;
+    last_answer: {
+      answer_id: string;
+      card_id: string;
+    } | null;
+    later_today: number;
+    new_available: number;
+    next: NextCardRecord | null;
+    next_at: string | null;
+    settings: ReviewSettingsRecord;
+  };
   approve_ai_plan: AiPlanOutput;
   approve_automation: AutomationOutput;
   approve_suggestion_group: DecisionsOutput;
@@ -37,6 +49,25 @@ export type ToolResults = {
   archive_saved_work_view: SavedViewOutput;
   archive_step_action: ActionOutput;
   archive_task_step: StepOutput;
+  begin_communication_delivery: {
+    delivery: DeliveryRecord;
+    draft: DraftSummaryRecord;
+    reply: {
+      account_label: string | null;
+      body: string;
+      provider: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other";
+      recipients: Array<string>;
+      reply_target: {
+        account_ref: string;
+        external_id: string;
+        instance_ref: string | null;
+        kind: string;
+        provider: string;
+        url: string | null;
+      } | null;
+      subject: string | null;
+    } | null;
+  };
   cancel_ai_step_run: AiRunOutput;
   capture_to_library: SavedLibraryItemOutput;
   complete_step_action: ActionOutput;
@@ -123,6 +154,7 @@ export type ToolResults = {
       waiting_since: string | null;
     }>;
   };
+  decide_communication_draft: SavedCommunicationDraftOutput;
   decide_review_facts: FactsOutput;
   decide_suggestions: DecisionsOutput;
   exclude_from_memory: {
@@ -202,16 +234,38 @@ export type ToolResults = {
   };
   get_communication_item: {
     drafts: Array<{
+      approval_expires_at: string | null;
       body: string;
+      body_erased_at: string | null;
       body_length: number;
       closed_at: string | null;
       created_at: string;
+      deliveries: Array<DeliveryRecord>;
       destination: DestinationRecord;
       digest: string;
       id: string;
       item_id: string;
       last_edited_by: "owner" | "assistant";
-      state: "editing" | "ready_for_review" | "cancelled";
+      recipients: Array<string>;
+      reply_target: {
+        account_ref: string;
+        external_id: string;
+        instance_ref: string | null;
+        is_matter_thread: boolean;
+        kind: string;
+        provider: string;
+        url: string | null;
+      } | null;
+      state:
+        | "editing"
+        | "ready_for_review"
+        | "approved"
+        | "delivery_pending"
+        | "sent"
+        | "failed"
+        | "delivery_unknown"
+        | "cancelled";
+      subject: string | null;
       updated_at: string;
       version: number;
     }>;
@@ -254,12 +308,7 @@ export type ToolResults = {
       resolved_at: string | null;
       responsibility: "me" | "other" | "shared" | "unknown";
       source_kind: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other";
-      source_reference: {
-        kind: string;
-        provider: string;
-        title: string;
-        url: string | null;
-      } | null;
+      source_reference: SourcePointerRecord | null;
       state: "open" | "deferred" | "resolved";
       task_id: string | null;
       task_title: string | null;
@@ -1267,6 +1316,10 @@ export type ToolResults = {
     run: RunRecord;
     suggestions: Array<IndexedIdRecord>;
   };
+  record_communication_delivery: {
+    delivery: DeliveryRecord;
+    draft: DraftSummaryRecord;
+  };
   record_communication_review: {
     item_count: number;
     review_id: string;
@@ -1337,11 +1390,7 @@ export type ToolResults = {
     automation: AutomationRecord;
     ignored_nulls: Array<string>;
   };
-  save_communication_draft: {
-    draft: DraftSummaryRecord;
-    item_version: number;
-    outcome: "created" | "updated" | "unchanged";
-  };
+  save_communication_draft: SavedCommunicationDraftOutput;
   save_communication_items: {
     ignored_nulls: Array<string>;
     items: Array<{
@@ -1704,6 +1753,7 @@ export type ToolInputs = {
   };
   answer_review: {
     card_id: string;
+    corrects?: string | null;
     duration_ms?: number | null;
     grade: "again" | "good";
     idempotency_key: string;
@@ -1749,6 +1799,12 @@ export type ToolInputs = {
     idempotency_key: string;
     step_id: string;
     version: number;
+  };
+  begin_communication_delivery: {
+    digest: string;
+    draft_id: string;
+    idempotency_key: string;
+    source_checked: true;
   };
   cancel_ai_step_run: {
     idempotency_key: string;
@@ -1925,6 +1981,13 @@ export type ToolInputs = {
       title: string;
     }>;
   };
+  decide_communication_draft: {
+    decision: "approve" | "revoke" | "reopen";
+    decision_ticket?: string | null;
+    digest: string;
+    draft_id: string;
+    idempotency_key: string;
+  };
   decide_review_facts: {
     accepted_ids?: Array<string> | null;
     decision_ticket?: string | null;
@@ -2029,7 +2092,16 @@ export type ToolInputs = {
       | null;
     contact_id?: string | null;
     cursor?: string | null;
-    draft_state?: "editing" | "ready_for_review" | "cancelled" | null;
+    draft_state?:
+      | "editing"
+      | "ready_for_review"
+      | "approved"
+      | "delivery_pending"
+      | "sent"
+      | "failed"
+      | "delivery_unknown"
+      | "cancelled"
+      | null;
     limit?: number;
     project_id?: string | null;
     responsibility?: "me" | "other" | "shared" | "unknown" | null;
@@ -2435,6 +2507,34 @@ export type ToolInputs = {
       output_tokens?: number;
     } | null;
   };
+  record_communication_delivery: {
+    delivery_id: string;
+    error_code?:
+      | "declined_by_user"
+      | "connector_unavailable"
+      | "provider_error"
+      | "timeout"
+      | "other"
+      | null;
+    evidence: "agent_reported" | "source_verified";
+    idempotency_key: string;
+    message?: {
+      account_ref: string;
+      external_id: string;
+      instance_ref?: string | null;
+      kind: "mail" | "calendar_event" | "document";
+      provider:
+        | "google_gmail"
+        | "google_calendar"
+        | "google_drive"
+        | "slack"
+        | "microsoft"
+        | "other";
+      title: string;
+      url?: string | null;
+    } | null;
+    outcome: "sent" | "failed" | "unknown";
+  };
   record_communication_review: {
     account_label?: string | null;
     idempotency_key: string;
@@ -2636,7 +2736,27 @@ export type ToolInputs = {
   save_communication_draft: {
     body?: string | null;
     destination?: {
+      account_label?: string | null;
+      clear?: Array<"provider" | "reply_reference"> | null;
       label?: string | null;
+      provider?: "slack" | "gmail" | "outlook" | "teams" | "other" | null;
+      recipients?: Array<string> | null;
+      reply_reference?: {
+        account_ref: string;
+        external_id: string;
+        instance_ref?: string | null;
+        kind: "mail" | "calendar_event" | "document";
+        provider:
+          | "google_gmail"
+          | "google_calendar"
+          | "google_drive"
+          | "slack"
+          | "microsoft"
+          | "other";
+        title: string;
+        url?: string | null;
+      } | null;
+      subject?: string | null;
     } | null;
     draft_id?: string | null;
     expected_version?: number | null;
@@ -3640,8 +3760,26 @@ export type DecisionsOutput = {
   items: Array<DecisionResult>;
 };
 
+export type DeliveryRecord = {
+  error_code:
+    | "declined_by_user"
+    | "connector_unavailable"
+    | "provider_error"
+    | "timeout"
+    | "other"
+    | null;
+  evidence: "agent_reported" | "source_verified" | null;
+  id: string;
+  message: SourcePointerRecord | null;
+  outcome: "pending" | "sent" | "failed" | "unknown";
+  outcome_at: string | null;
+  started_at: string;
+};
+
 export type DestinationRecord = {
+  account_label: string | null;
   label: string | null;
+  provider: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other" | null;
 };
 
 export type DomainOutput = {
@@ -3672,6 +3810,7 @@ export type DomainRecord = {
 };
 
 export type DraftSummaryRecord = {
+  approval_expires_at: string | null;
   body_length: number;
   closed_at: string | null;
   created_at: string;
@@ -3680,7 +3819,15 @@ export type DraftSummaryRecord = {
   id: string;
   item_id: string;
   last_edited_by: "owner" | "assistant";
-  state: "editing" | "ready_for_review" | "cancelled";
+  state:
+    | "editing"
+    | "ready_for_review"
+    | "approved"
+    | "delivery_pending"
+    | "sent"
+    | "failed"
+    | "delivery_unknown"
+    | "cancelled";
   updated_at: string;
   version: number;
 };
@@ -4209,6 +4356,12 @@ export type RunRecord = {
   version: number;
 };
 
+export type SavedCommunicationDraftOutput = {
+  draft: DraftSummaryRecord;
+  item_version: number;
+  outcome: "created" | "updated" | "unchanged";
+};
+
 export type SavedLibraryItemOutput = {
   already_saved: boolean;
   item: LibraryItemRecord;
@@ -4246,6 +4399,13 @@ export type SavedViewRecord = {
   id: string;
   name: string;
   version: number;
+};
+
+export type SourcePointerRecord = {
+  kind: string;
+  provider: string;
+  title: string;
+  url: string | null;
 };
 
 export type StartPriority = {

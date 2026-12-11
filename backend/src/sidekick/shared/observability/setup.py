@@ -125,10 +125,13 @@ SAFE_LOG_FIELDS = frozenset(
         "process_id",
         # Retention job for idempotency replay records: a count, never a key or a result.
         "idempotency_pruned_count",
-        # Communications retention job: how many expired context rows and old reviews one run
-        # erased. Counts only, never a row or its text.
+        # Communications retention job: how many expired context rows, old reviews and texts of sent
+        # replies one run erased, and how many silent attempts it settled as unknown. Counts only,
+        # never a row or its text.
         "communications_context_purged",
         "communications_reviews_purged",
+        "communications_attempts_settled",
+        "communications_sent_texts_purged",
         # Encrypted local backup worker: counts and a random per-run id (uuid4 hex), never a path,
         # a key or an owner.
         "backup_run_id",

@@ -13,6 +13,7 @@ import type { CommunicationsLabels } from "./labels";
 import { sourceName } from "./source-labels";
 import { momentText, sourceUrl } from "./sources";
 import type { ContextRow, ItemDetail, SourceKind } from "./transport";
+import { useAskClaude } from "./use-ask-claude";
 import { useClipped } from "./use-clipped";
 import type { SourceText } from "./use-source-text";
 
@@ -178,29 +179,24 @@ function NoSourceText({
   sendMessage?: (text: string) => Promise<boolean>;
 }) {
   const t = labels.source;
-  const [sent, setSent] = useState<"asking" | "asked" | "failed">();
+  const question = useAskClaude(sendMessage);
   if (resolved) return <p className="comm-hint">{t.resolved}</p>;
   return (
     <>
       <p className="comm-hint">{ended ? t.ended : t.none}</p>
-      {sent === "asked" ? (
+      {question.state === "asked" ? (
         <p className="comm-hint">{t.asked}</p>
-      ) : sendMessage ? (
+      ) : question.ask ? (
         <button
           type="button"
           className="sk-btn sk-btn--quiet sk-btn--compact comm-temporary__ask"
-          disabled={sent === "asking"}
-          onClick={() => {
-            setSent("asking");
-            void sendMessage(t.askText).then((ok) =>
-              setSent(ok ? "asked" : "failed"),
-            );
-          }}
+          disabled={question.state === "asking"}
+          onClick={() => question.ask?.(t.askText)}
         >
           {t.ask}
         </button>
       ) : null}
-      {sent === "failed" ? (
+      {question.state === "failed" ? (
         <p className="comm-row-error">{t.askFailed}</p>
       ) : null}
     </>

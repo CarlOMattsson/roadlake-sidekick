@@ -251,6 +251,46 @@ def test_a_batch_holds_one_to_fifty_answers_of_a_known_shape() -> None:
     assert count_rows(app, "review_log") == 50
 
 
+@pytest.mark.integration
+def test_the_latest_answer_is_changed_by_its_id_and_an_earlier_one_or_a_reused_key_is_not() -> None:
+    app, user_id, card = started()
+    card_id = card["card_id"]
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id, scopes=REVIEWER)
+        slip = send(client, token, answer(card_id, "review-key-0001", grade="again")).json()
+        assert slip["review"]["later_today"] == 1
+        last = slip["review"]["last_answer"]
+        assert last["card_id"] == card_id
+        change = answer(card_id, "change-key-0001", corrects=last["answer_id"])
+        changed = send(client, token, change).json()
+        assert changed["outcomes"] == ["ok"]
+        assert (changed["review"]["done_today"], changed["review"]["later_today"]) == (1, 0)
+
+        # Each has its own outcome, and the batch goes on after one that cannot be written.
+        mixed = send(
+            client,
+            token,
+            change,
+            answer(card_id, "review-key-0001", grade="good"),
+            answer(card_id, "change-key-0002", corrects=last["answer_id"]),
+            answer(card_id, "change-key-0003", corrects=str(uuid4())),
+            answer(card_id, "review-key-0002"),
+        )
+        assert mixed.status_code == 200, mixed.text
+        assert mixed.json()["outcomes"] == [
+            "duplicate",
+            "conflict",
+            "not_changeable",
+            "not_changeable",
+            "ok",
+        ]
+        assert mixed.json()["review"]["done_today"] == 2
+        malformed = send(client, token, {**change, "corrects": "inte-ett-id"})
+        assert_problem(malformed, 422, "validation_error")
+        assert "last_answer" not in client.get(f"{COMPANION}/review", headers=bearer(token)).json()
+    assert count_rows(app, "review_log") == 3
+
+
 # --- the owner's switches, the room and the logs ------------------------------------------------
 
 

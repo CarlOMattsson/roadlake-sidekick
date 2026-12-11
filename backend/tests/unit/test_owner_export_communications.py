@@ -33,6 +33,7 @@ from tests.support.older_export_formats import (
     as_format_11,
     as_format_12,
     as_format_13,
+    as_format_16,
 )
 
 OWNER_ID = UUID("00000000-0000-7000-8000-000000000001")
@@ -42,6 +43,8 @@ PROJECT_ID = UUID("00000000-0000-7000-8000-000000000012")
 TASK_ID = UUID("00000000-0000-7000-8000-000000000013")
 REFERENCE_ID = UUID("00000000-0000-7000-8000-000000000014")
 REVIEW_ID = UUID("00000000-0000-7000-8000-000000000061")
+DELIVERY_ID = UUID("00000000-0000-7000-8000-000000000071")
+DIGEST = "a" * 64
 ITEM_ID = UUID("00000000-0000-7000-8000-000000000041")
 DRAFT_ID = UUID("00000000-0000-7000-8000-000000000051")
 STAMP = "2026-12-01T09:00:00+00:00"
@@ -127,6 +130,42 @@ def _draft(**overrides: object) -> dict[str, object]:
         "version": 2,
         "created_at": STAMP,
         "updated_at": STAMP,
+        "provider": None,
+        "account_label": None,
+        "recipients": [],
+        "subject": None,
+        "reply_reference_id": None,
+        "approved_digest": None,
+        "approved_at": None,
+        "body_purged_at": None,
+        **overrides,
+    }
+
+
+def _approved_draft(state: str, **overrides: object) -> dict[str, object]:
+    return _draft(
+        state=state,
+        provider="gmail",
+        recipients=["landlord@example.test"],
+        approved_digest=DIGEST,
+        approved_at=STAMP,
+        **overrides,
+    )
+
+
+def _delivery(**overrides: object) -> dict[str, object]:
+    return {
+        "id": str(DELIVERY_ID),
+        "owner_id": str(OWNER_ID),
+        "draft_id": str(DRAFT_ID),
+        "digest": DIGEST,
+        "client_id": "client-1",
+        "started_at": STAMP,
+        "outcome": "pending",
+        "outcome_at": None,
+        "evidence": None,
+        "message_reference_id": None,
+        "error_code": None,
         **overrides,
     }
 
@@ -152,7 +191,7 @@ def _document(
 
 
 def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
-    assert EXPORT_FORMAT_VERSION == 16
+    assert EXPORT_FORMAT_VERSION == 18
     assert {"communication_items", "communication_drafts"} == COLLECTIONS_ADDED_IN_FORMAT_13
     assert FORMAT_WITHOUT_COMMUNICATIONS == 12
     names = [source.name for source in EXPORT_SOURCES]
@@ -160,7 +199,7 @@ def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
 
     document = _document()
 
-    assert document["format_version"] == 16
+    assert document["format_version"] == 18
     counts = verify_export(document).collection_counts
     assert (counts["communication_items"], counts["communication_drafts"]) == (1, 1)
     verify_restorable(document)
@@ -479,3 +518,159 @@ def test_a_document_lists_the_exclusions_that_existed_at_its_head() -> None:
     assert excluded_collections_for("not-a-head") == [
         name for name in EXCLUDED_COLLECTIONS if name not in _ADDED_LATER
     ]
+
+
+# --- the destination, the approval and the attempts (format 17) -----------------------------
+
+
+def test_a_format_16_export_is_read_without_destinations_approvals_or_attempts() -> None:
+    older = as_format_16(_document())
+
+    assert "communication_deliveries" not in older["collections"]
+    assert "recipients" not in older["collections"]["communication_drafts"][0]
+    verify_export(older)
+    assert build_restore_plan(older, TARGET_ID).status == "ready"
+    rows = remapped_restore_rows(older, TARGET_ID)
+    assert rows["communication_deliveries"] == []
+    assert rows["communication_drafts"][0]["state"] == "editing"
+
+
+def test_a_current_export_must_carry_the_attempts() -> None:
+    document = _document()
+    del document["collections"]["communication_deliveries"]
+    del document["manifest"]["collection_counts"]["communication_deliveries"]
+
+    with pytest.raises(ExportRefused, match="collection catalogue does not match"):
+        verify_export(_reseal(document))
+
+
+def test_an_approval_is_never_restored() -> None:
+    """Two instances must not send on one approval."""
+
+    document = _document(drafts=[_approved_draft("approved")])
+
+    plan = build_restore_plan(document, TARGET_ID)
+    [draft] = remapped_restore_rows(document, TARGET_ID)["communication_drafts"]
+
+    assert plan.status == "ready"
+    assert "1 approved reply draft(s) are not restored as approved" in str(plan.as_dict())
+    assert (draft["state"], draft["approved_digest"], draft["approved_at"]) == (
+        "ready_for_review",
+        None,
+        None,
+    )
+    assert draft["recipients"] == ["landlord@example.test"]
+
+
+def test_a_delivery_that_was_under_way_is_restored_with_an_unknown_outcome() -> None:
+    document = _document(
+        drafts=[_approved_draft("delivery_pending")], communication_deliveries=[_delivery()]
+    )
+
+    plan = build_restore_plan(document, TARGET_ID)
+    rows = remapped_restore_rows(document, TARGET_ID)
+
+    assert plan.status == "ready"
+    assert "1 reply draft(s) that were being sent" in str(plan.as_dict())
+    [draft], [attempt] = rows["communication_drafts"], rows["communication_deliveries"]
+    assert (draft["state"], draft["approved_digest"]) == ("delivery_unknown", DIGEST)
+    assert (attempt["outcome"], attempt["error_code"]) == ("unknown", "timeout")
+    assert attempt["outcome_at"] == datetime(2026, 12, 1, 9, 10, tzinfo=UTC)
+    assert attempt["draft_id"] == draft["id"] != DRAFT_ID
+    assert attempt["owner_id"] == TARGET_ID
+
+
+def test_a_sent_reply_keeps_its_outcome_and_the_pointers_follow_their_references() -> None:
+    document = _document(
+        drafts=[
+            _approved_draft("sent", closed_at=STAMP, reply_reference_id=str(REFERENCE_ID)),
+        ],
+        communication_deliveries=[
+            _delivery(
+                outcome="sent",
+                outcome_at=STAMP,
+                evidence="source_verified",
+                message_reference_id=str(REFERENCE_ID),
+            )
+        ],
+        external_references=[_blank("external_references", REFERENCE_ID)],
+    )
+
+    assert build_restore_plan(document, TARGET_ID).status == "ready"
+    rows = remapped_restore_rows(document, TARGET_ID)
+
+    [reference] = rows["external_references"]
+    [draft], [attempt] = rows["communication_drafts"], rows["communication_deliveries"]
+    assert draft["state"] == "sent"
+    assert (attempt["outcome"], attempt["evidence"]) == ("sent", "source_verified")
+    assert draft["reply_reference_id"] == attempt["message_reference_id"] == reference["id"]
+
+
+def test_a_pointer_of_a_draft_or_an_attempt_that_is_not_in_the_export_is_cleared() -> None:
+    document = _document(
+        drafts=[_approved_draft("sent", closed_at=STAMP, reply_reference_id=str(REFERENCE_ID))],
+        communication_deliveries=[
+            _delivery(
+                outcome="sent",
+                outcome_at=STAMP,
+                evidence="agent_reported",
+                message_reference_id=str(REFERENCE_ID),
+            )
+        ],
+    )
+
+    plan = build_restore_plan(document, TARGET_ID)
+    rows = remapped_restore_rows(document, TARGET_ID)
+
+    assert plan.status == "ready"
+    assert "2 link(s) from a communication matter" in str(plan.as_dict())
+    assert rows["communication_drafts"][0]["reply_reference_id"] is None
+    assert rows["communication_deliveries"][0]["message_reference_id"] is None
+
+
+def test_an_attempt_without_its_draft_blocks_the_plan() -> None:
+    document = _document(drafts=[], communication_deliveries=[_delivery()])
+
+    assert build_restore_plan(document, TARGET_ID).status != "ready"
+
+
+@pytest.mark.parametrize(
+    ("drafts", "deliveries", "position"),
+    [
+        ([_draft(state="approved")], [], "communication_drafts[0]"),
+        ([_approved_draft("editing")], [], "communication_drafts[0]"),
+        ([_approved_draft("sent")], [_delivery(outcome="sent")], "communication_deliveries[0]"),
+        ([_approved_draft("sent")], [_delivery(outcome="lost")], "communication_deliveries[0]"),
+        (
+            [_approved_draft("delivery_pending")],
+            [
+                _delivery(outcome="unknown", outcome_at=STAMP),
+                _delivery(id="00000000-0000-7000-8000-000000000072"),
+            ],
+            "communication_deliveries[1]",
+        ),
+    ],
+    ids=["no approval", "approval in editing", "no outcome time", "unknown word", "two live"],
+)
+def test_inconsistent_deliveries_are_refused_by_position_and_never_by_content(
+    drafts: list[dict[str, object]], deliveries: list[dict[str, object]], position: str
+) -> None:
+    document = _document(drafts=drafts, communication_deliveries=deliveries)
+
+    with pytest.raises(ExportRefused) as refused:
+        build_restore_plan(document, TARGET_ID)
+
+    assert position in str(refused.value)
+    for secret in (BODY, DIGEST, "landlord@example.test"):
+        assert secret not in str(refused.value)
+
+
+def test_the_plan_holds_no_recipient_and_no_digest() -> None:
+    document = _document(
+        drafts=[_approved_draft("delivery_pending")], communication_deliveries=[_delivery()]
+    )
+
+    shown = str(build_restore_plan(document, TARGET_ID).as_dict())
+
+    for secret in (BODY, "landlord@example.test"):
+        assert secret not in shown

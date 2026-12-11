@@ -83,6 +83,15 @@ def test_every_worker_gets_what_production_requires_to_start(services: dict[str,
         assert required <= _bare_names(services[name]), name
 
 
+def test_the_worker_that_erases_sent_replies_knows_which_sources_keep_them(
+    services: dict[str, dict],
+) -> None:
+    """Without the name the worker would take every source for reference only, and erase the text of
+    sent replies that the API was told to keep."""
+
+    assert "SIDEKICK_COMMUNICATIONS_CONTEXT" in _bare_names(services["automation-worker"])
+
+
 def test_no_worker_holds_the_oauth_settings(services: dict[str, dict]) -> None:
     for name in EVERY_WORKER:
         leaked = {n for n in _bare_names(services[name]) if n.startswith("SIDEKICK_MCP_OAUTH_")}

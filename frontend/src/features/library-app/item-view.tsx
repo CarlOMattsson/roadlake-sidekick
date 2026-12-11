@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import { BackMenu } from "../mcp-apps/ui/back-menu";
@@ -30,7 +30,7 @@ import { useItem, useItemChange, type ItemState } from "./use-item";
  * One source to read (the room's `item` view; the detail beside the list in a wide frame): its title and where it comes
  * from, what it says in short, the reading step and "Läs härnäst" with one tap each, the text through the safe Markdown
  * renderer, then its topics and fact cards. "Memorerad" is a line that tells what the cards have led to; nothing sets
- * it. A source Claude has not tidied has no text here: what was captured is not shown as if it were safe.
+ * it. What was captured of a source Claude has not tidied is shown as its own characters, marked as such, never rendered.
  */
 export function ItemView({
   api,
@@ -91,6 +91,14 @@ export function ItemView({
     row.reading_minutes ? t.minutesLong(row.reading_minutes) : undefined,
     t.savedOn(dayText(row.created_at, t)),
   ].filter(Boolean);
+  const askProcess = (
+    <AskClaude
+      label={t.askProcess}
+      phrase={t.askProcessPhrase}
+      t={t}
+      sendMessage={sendMessage}
+    />
+  );
   return (
     <article className="lib-item">
       {api.trash ? (
@@ -159,19 +167,16 @@ export function ItemView({
           />
         ) : null}
       </div>
-      {waits ? (
+      {waits && !state.text?.trim() ? (
         <EmptyState title={t.unprocessedTitle} hint={t.unprocessedText}>
-          <AskClaude
-            label={t.askProcess}
-            phrase={t.askProcessPhrase}
-            t={t}
-            sendMessage={sendMessage}
-          />
+          {askProcess}
         </EmptyState>
       ) : (
         <ItemText
           t={t}
           state={state}
+          raw={waits ? askProcess : undefined}
+          ownText={!row.url}
           truncated={read.value.item.body_truncated === true}
           onOpenLink={onOpenLink}
           onRead={
@@ -215,12 +220,18 @@ export function ItemView({
 function ItemText({
   t,
   state,
+  raw,
+  ownText,
   truncated,
   onOpenLink,
   onRead,
 }: {
   t: LibraryLabels;
   state: ItemState;
+  /** The text is as it was captured: what can be done about that, and the text then stands as its own characters. */
+  raw?: ReactNode;
+  /** The owner's own text, not a page's: its line breaks are the writer's. */
+  ownText: boolean;
   truncated: boolean;
   onOpenLink?: (url: string) => void;
   onRead?: () => void;
@@ -228,7 +239,17 @@ function ItemText({
   if (!state.text?.trim()) return <p className="lib-note">{t.noText}</p>;
   return (
     <section className="lib-text" aria-label={t.text}>
-      <Markdown text={state.text} onOpenLink={onOpenLink} />
+      {raw ? (
+        <>
+          <div className="lib-raw-head">
+            <p className="lib-note">{t.rawText}</p>
+            {raw}
+          </div>
+          <p className="lib-raw">{state.text}</p>
+        </>
+      ) : (
+        <Markdown text={state.text} breaks={ownText} onOpenLink={onOpenLink} />
+      )}
       {state.hasMore ? (
         state.more === "failed" ? (
           <ErrorNotice
