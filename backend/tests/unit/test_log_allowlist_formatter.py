@@ -3,6 +3,7 @@
 import io
 import json
 import logging
+import sys
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ import sidekick
 from sidekick.shared.observability import (
     SAFE_LOG_FIELDS,
     AllowlistJsonFormatter,
+    WorkerLineFormatter,
     configure_worker_logging,
 )
 
@@ -131,3 +133,59 @@ def test_worker_entry_points_use_the_safe_logging_setup(module: str) -> None:
     source = (Path(sidekick.__file__).parent / module).read_text(encoding="utf-8")
     assert "basicConfig" not in source
     assert "configure_worker_logging()" in source
+
+
+# --- The worker's text line shows the reviewed fields -------------------------------------------
+
+
+def _worker_line(logger_name: str, message: str, **extra: object) -> str:
+    record = logging.LogRecord(logger_name, logging.ERROR, __file__, 1, message, None, None)
+    for key, value in extra.items():
+        setattr(record, key, value)
+    return WorkerLineFormatter("%(levelname)s %(message)s").format(record)
+
+
+def test_the_worker_line_shows_allowlisted_fields_and_nothing_else() -> None:
+    line = _worker_line(
+        "sidekick.memory.worker",
+        "memory lifecycle task failed",
+        worker_step="memory bank check",
+        error_type="RuntimeError",
+        owner_email=PERSONAL,
+        title=PERSONAL,
+    )
+    assert line == (
+        'ERROR memory lifecycle task failed error_type="RuntimeError" '
+        'worker_step="memory bank check"'
+    )
+
+
+def test_the_worker_line_cannot_be_split_by_a_value_with_a_line_break() -> None:
+    line = _worker_line("sidekick.test", "event", error_type="Bad\nERROR forged line")
+    assert len(line.splitlines()) == 1
+
+
+def test_the_worker_line_adds_nothing_to_a_record_without_fields() -> None:
+    assert _worker_line("sidekick.test", "event") == "ERROR event"
+
+
+def test_the_worker_line_adds_no_fields_to_a_third_party_record() -> None:
+    assert _worker_line("somelibrary", "event", error_type="Leak") == "ERROR event"
+
+
+def test_the_worker_line_survives_a_value_json_cannot_hold() -> None:
+    mixed_keys = {1: "a", "b": 2}  # sort_keys raises TypeError on mixed key types
+    line = _worker_line("sidekick.test", "event", hit_counts=mixed_keys, error_type="Kind")
+    assert line == 'ERROR event error_type="Kind" hit_counts=<unserializable>'
+
+
+def test_the_worker_line_keeps_the_fields_on_the_first_line_with_an_exception() -> None:
+    record = logging.LogRecord("sidekick.test", logging.ERROR, __file__, 1, "failed", None, None)
+    try:
+        raise ValueError(PERSONAL)
+    except ValueError:
+        record.exc_info = sys.exc_info()
+    record.worker_step = "step"
+    line = WorkerLineFormatter("%(levelname)s %(message)s").format(record)
+    assert line.splitlines()[0] == 'ERROR failed worker_step="step"'
+    _assert_only_exception_type(line)

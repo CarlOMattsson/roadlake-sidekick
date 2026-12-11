@@ -97,6 +97,7 @@ from .memory import (
 )
 from .priorities import PriorityBoardRow, PriorityLinkRow, PriorityRow
 from .ready import ReadyConversationDayRow, ReadyConversationRow
+from .references import ExternalReferenceRow, TaskExternalReferenceRow
 from .review import ReviewCardRow, ReviewLogRow, ReviewSettingsRow
 from .tasks import (
     ActionRow,
@@ -166,6 +167,7 @@ __all__ = [
     "DomainEventRow",
     "DomainRow",
     "DomainTagRow",
+    "ExternalReferenceRow",
     "ForeignKey",
     "ForeignKeyConstraint",
     "IdempotencyRow",
@@ -221,6 +223,7 @@ __all__ = [
     "StepRow",
     "String",
     "TaskContactRow",
+    "TaskExternalReferenceRow",
     "TaskRow",
     "TaskStatusHistoryRow",
     "TaskTagRow",

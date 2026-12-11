@@ -1,5 +1,6 @@
 """Minimal local OpenTelemetry providers and JSON logging with explicit allowlists."""
 
+import json
 import logging
 import os
 import sys
@@ -28,7 +29,7 @@ from .port import NoopTelemetryAdapter, OpenTelemetryAdapter, TelemetryPort
 from .propagation import TRACEPARENT_ONLY
 from .sdk_internals import span_rewrite_problem
 from .span_allowlist import SpanAllowlistProcessor
-from .third_party_logs import exception_class, install_safe_record_factory
+from .third_party_logs import exception_class, install_safe_record_factory, is_sidekick_logger
 
 SAFE_LOG_FIELDS = frozenset(
     {
@@ -283,6 +284,42 @@ class ExceptionTypeOnlyFormatter(logging.Formatter):
         return ""
 
 
+def _json_value(value: object) -> str:
+    """One field value as JSON on one line; a value JSON cannot hold (mixed key types) is
+    `<unserializable>`, so the line itself is never lost."""
+
+    try:
+        return json.dumps(value, default=str, sort_keys=True)
+    except (TypeError, ValueError):
+        return "<unserializable>"
+
+
+class WorkerLineFormatter(ExceptionTypeOnlyFormatter):
+    """The worker's plain-text line, with the reviewed `extra` fields of a Sidekick record.
+
+    A text format string cannot show `extra` fields, so a worker's `worker_step` and `error_type`
+    never reached its output. This appends only the fields named in `SAFE_LOG_FIELDS`, as
+    `name=<json value>` sorted by name, to the first line (before any exception class line). The
+    JSON encoding quotes a string and escapes a line break, so a value cannot forge a second
+    line. Records from outside `sidekick` get nothing appended: their content is already reduced
+    to a fixed label (`install_safe_record_factory`).
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        line = super().format(record)
+        if not is_sidekick_logger(record.name):
+            return line
+        fields = " ".join(
+            f"{name}={_json_value(value)}"
+            for name, value in sorted(record.__dict__.items())
+            if name in SAFE_LOG_FIELDS
+        )
+        if not fields:
+            return line
+        first, separator, rest = line.partition("\n")
+        return f"{first} {fields}{separator}{rest}"
+
+
 def _log_warning(
     message: Warning | str,
     category: type[Warning],
@@ -388,7 +425,7 @@ def configure_worker_logging() -> None:
     install_safe_record_factory()
     silence_http_client_loggers()
     handler = logging.StreamHandler()
-    handler.setFormatter(ExceptionTypeOnlyFormatter("%(asctime)s %(levelname)s %(message)s"))
+    handler.setFormatter(WorkerLineFormatter("%(asctime)s %(levelname)s %(message)s"))
     logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
     capture_warnings_safely()
 
