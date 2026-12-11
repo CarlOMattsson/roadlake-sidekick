@@ -1,1 +1,1 @@
-"""The knowledge library: saved sources, wiki pages, questions and the levels of knowing."""
+"""The reading library: saved sources, wiki pages and the facts the owner chose to remember."""

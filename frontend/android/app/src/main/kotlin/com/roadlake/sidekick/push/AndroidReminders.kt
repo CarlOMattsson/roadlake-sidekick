@@ -35,6 +35,17 @@ internal class AndroidReminderTexts(context: Context) : ReminderTexts {
 
     override fun test(): String = localized.getString(R.string.reminder_test)
 
+    override fun action(action: ReminderAction): String = localized.getString(
+        when (action) {
+            ReminderAction.COMPLETE -> R.string.reminder_action_complete
+            ReminderAction.TOMORROW -> R.string.reminder_action_tomorrow
+        },
+    )
+
+    fun refusedTitle(): String = localized.getString(R.string.reminder_refused_title)
+
+    fun refusedText(): String = localized.getString(R.string.reminder_refused_text)
+
     override fun publicTitle(count: Int): String = localized.resources.getQuantityString(R.plurals.reminder_public_title, count, count)
 }
 
@@ -62,6 +73,31 @@ internal class AndroidReminderDisplay(private val context: Context) : ReminderDi
         }
     }
 
+    override fun cancel(reminderId: String) {
+        val id = ReminderNotice.notificationIdOf(reminderId)
+        val manager = NotificationManagerCompat.from(context)
+        manager.cancel(id)
+        // The group's own notification does not go by itself when the app takes down the last one under it.
+        if (ReminderGrouping.summaryCount(activeIds() - id, ReminderNotice.GROUP_ID) == 0) manager.cancel(ReminderNotice.GROUP_ID)
+    }
+
+    // permitted() checks POST_NOTIFICATIONS; lint cannot see through the helper.
+    @SuppressLint("MissingPermission")
+    override fun showRefused(taskId: String) {
+        if (!permitted()) return
+        PushChannels.create(context)
+        val texts = AndroidReminderTexts(context)
+        val id = ReminderNotice.notificationIdOf("refused-$taskId")
+        val notification = base(texts.publicTitle(1))
+            .setContentTitle(texts.refusedTitle())
+            .setContentText(texts.refusedText())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texts.refusedText()))
+            .setContentIntent(open(id, DeepLinks.task(context, taskId)))
+            .setGroup(GROUP)
+            .build()
+        NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
     override fun cancelAll() {
         val manager = NotificationManagerCompat.from(context)
         activeIds().forEach { manager.cancel(it) }
@@ -82,6 +118,11 @@ internal class AndroidReminderDisplay(private val context: Context) : ReminderDi
         .setContentText(notice.text)
         .setContentIntent(open(notice.notificationId, DeepLinks.view(context, notice.deepLink)))
         .setGroup(GROUP)
+        .apply {
+            notice.buttons.forEach { addAction(0, it.label, ReminderActionReceiver.pendingIntent(context, it.command)) }
+        }
+        // The same reminder is one thing to dismiss on the phone and on the watch.
+        .extend(NotificationCompat.WearableExtender().setDismissalId(notice.id))
         .build()
 
     private fun buildGroup(publicTitle: String): Notification = base(publicTitle)

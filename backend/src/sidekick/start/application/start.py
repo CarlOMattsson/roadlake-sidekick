@@ -51,6 +51,7 @@ PartName = Literal[
     "more",
     "communications",
     "priorities",
+    "review",
 ]
 """The parts that can fail. `insight` is pure and is named for completeness."""
 
@@ -180,6 +181,14 @@ def priorities_block(board: StartPriorities) -> str | None:
     )
 
 
+class StartReview(ClosedRecord):
+    """The day's repetition: counts only, never a card's text. Left out while it is off."""
+
+    due: int
+    """Cards left to answer now, new ones too."""
+    done_today: int
+
+
 class PartUnavailable(ClosedRecord):
     part: PartName
     error: Literal["unavailable"] = "unavailable"
@@ -197,6 +206,7 @@ class StartParts(TypedDict, total=False):
     more: StartMore
     communications: StartCommunications
     priorities: StartPriorities
+    review: StartReview
 
 
 @dataclass(frozen=True, slots=True)
@@ -293,6 +303,12 @@ class PrioritiesSource(Protocol):
         ...
 
 
+class ReviewSource(Protocol):
+    def review_counts(self, actor: Actor) -> StartReview | None:
+        """The day's counts; `None` while the owner has repetition off."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class StartSources:
     agenda: AgendaSource
@@ -302,6 +318,7 @@ class StartSources:
     ready: ReadySource
     communications: CommunicationsSource
     priorities: PrioritiesSource
+    review: ReviewSource
 
 
 class _Composer:
@@ -489,6 +506,11 @@ class _Composer:
                 quiet_top_priorities=upkeep.quiet_top,
             )
 
+    def review(self) -> None:
+        counts = self._attempt("review", lambda: self.sources.review.review_counts(self.actor))
+        if counts is not None and (counts.due or counts.done_today):
+            self.parts["review"] = counts
+
     def finish(self, locale: AppLocale) -> StartView:
         counts = {
             name: value
@@ -538,6 +560,8 @@ def compose_start(
         composer.communications()
     if "priorities:read" in scopes:
         composer.priorities()
+    if "review:read" in scopes:
+        composer.review()
     return composer.finish(locale)
 
 

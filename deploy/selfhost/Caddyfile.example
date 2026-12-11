@@ -113,7 +113,7 @@
 	# The shopping and journal rooms (sidekick.api.companion_rooms): the same exact allowlist as COMPANION_ROUTES.
 	@companion_rooms_get {
 		method GET
-		path_regexp ^/companion/v1/(shopping/lists(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|journal/entries(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|journal/sources/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|journal/days/[0-9]{4}-[0-9]{2}-[0-9]{2})$
+		path_regexp ^/companion/v1/(shopping/lists(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|journal/entries(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|journal/photos/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|journal/sources/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|journal/days/[0-9]{4}-[0-9]{2}-[0-9]{2})$
 	}
 	@companion_rooms_post {
 		method POST
@@ -126,7 +126,7 @@
 	}
 	@companion_post {
 		method POST
-		path_regexp ^/companion/v1/(pair|device/renew|push/test|reminders/ack|tasks/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(complete|reopen))$
+		path_regexp ^/companion/v1/(pair|pair/requests|pair/requests/status|device/renew|push/test|reminders/ack|tasks/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(complete|reopen|reschedule))$
 	}
 	# Work beyond the agenda, kept apart from the lists above: the hierarchy, a Project (with its
 	# tasks), a Domain, a Process, and the tick of a Step.
@@ -151,6 +151,29 @@
 	@companion_post_trash {
 		method POST
 		path_regexp ^/companion/v1/(tasks/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(trash|untrash|erase)|journal/entries/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(trash|untrash)|shopping/items/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(trash|untrash)|trash/empty)$
+	}
+	# The reading library and the day's repetition (api/companion_library.py, api/companion_review.py).
+	@companion_get_library {
+		method GET
+		path_regexp ^/companion/v1/(library|library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|review|review/cards/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
+	}
+	# A page or text saved from the phone: at most 200 000 characters of text in a JSON body.
+	@companion_library_capture {
+		method POST
+		path /companion/v1/library/captures
+	}
+	@companion_post_library {
+		method POST
+		path_regexp ^/companion/v1/(library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/state|review/answers)$
+	}
+	# The Start view and the inbox of suggestions from automations (api/companion_start.py).
+	@companion_get_start {
+		method GET
+		path_regexp ^/companion/v1/(start|suggestions(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)$
+	}
+	@companion_post_suggestions {
+		method POST
+		path_regexp ^/companion/v1/suggestions/(decisions|group-approvals|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/undo)$
 	}
 	@companion_put {
 		method PUT
@@ -196,6 +219,34 @@
 		}
 		reverse_proxy api:8000
 	}
+	handle @companion_get_library {
+		reverse_proxy api:8000
+	}
+	handle @companion_library_capture {
+		# At most 200 000 characters of text (800 000 bytes of UTF-8) and the JSON around it; the api
+		# caps this one path at 1 MiB.
+		request_body {
+			max_size 1MiB
+		}
+		reverse_proxy api:8000
+	}
+	handle @companion_post_library {
+		# {"version", "reading_state", "read_next"} or up to 50 answers; the api caps them at 4 KiB and 64 KiB.
+		request_body {
+			max_size 64KiB
+		}
+		reverse_proxy api:8000
+	}
+	handle @companion_get_start {
+		reverse_proxy api:8000
+	}
+	handle @companion_post_suggestions {
+		# Bodies here are a few suggestion ids, versions and a digest; the api caps them at 4 KiB.
+		request_body {
+			max_size 4KiB
+		}
+		reverse_proxy api:8000
+	}
 	handle @companion_rooms_get {
 		reverse_proxy api:8000
 	}
@@ -217,7 +268,7 @@
 		reverse_proxy api:8000
 	}
 	handle @companion_post {
-		# Bodies here are tiny ({"version"}, a pairing secret or up to 50 reminder ids); the api also
+		# Bodies here are tiny ({"version"}, a day, a pairing secret or up to 50 reminder ids); the api also
 		# caps them at 4 KiB.
 		request_body {
 			max_size 4KB

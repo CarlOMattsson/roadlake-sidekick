@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -24,6 +24,7 @@ const KINDS: readonly {
   { kind: "update_project", label: "updateProject" },
   { kind: "write_journal_entry", label: "writeJournal" },
   { kind: "update_journal_entry", label: "updateJournal" },
+  { kind: "capture_to_library", label: "captureLibrary" },
 ];
 
 const LOCALES = [
@@ -243,6 +244,69 @@ describe("a record write that could not be sent", () => {
       ),
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: /Kopiera texten/ })).toBeNull();
+  });
+});
+
+describe("a save to the library that waits for the network", () => {
+  function waiting(title = TITLE) {
+    const native = fakeNative(() => ok({}));
+    native.records.set("capture-key-0001", {
+      generation: 0,
+      kind: "capture_to_library",
+      idempotencyKey: "capture-key-0001",
+      body: { url: "https://example.org/a", title },
+    });
+    return native;
+  }
+
+  it.each(LOCALES)(
+    "is told with its title, without actions, until it is sent ($locale)",
+    async ({ locale, labels }) => {
+      const native = waiting();
+      render(<QueueNotice native={native} locale={locale} refreshKey={0} />);
+
+      expect(await screen.findByText(labels.waiting)).toBeVisible();
+      expect(
+        screen.getByText(`${labels.captureLibrary}: ${TITLE}.`),
+      ).toBeVisible();
+      expect(screen.queryByRole("button")).toBeNull();
+      expect(screen.queryByText(labels.failed)).toBeNull();
+
+      native.runOutbox();
+      await waitFor(() =>
+        expect(screen.queryByText(labels.waiting)).toBeNull(),
+      );
+    },
+  );
+
+  it("is not told for a write of a room that waits (the rooms draw those)", async () => {
+    const native = fakeNative(() => ok({}));
+    native.records.set("task-key-0001", {
+      generation: 0,
+      kind: "create_task",
+      idempotencyKey: "task-key-0001",
+      body: { title: TITLE },
+    });
+    const { container } = render(
+      <QueueNotice native={native} locale="sv" refreshKey={0} />,
+    );
+    await act(() => Promise.resolve());
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("is told beside a refused one, each under its own heading", async () => {
+    const native = waiting("Väntar");
+    native.failedWrites.set("k", failed("capture_to_library", "rejected"));
+    render(<QueueNotice native={native} locale="sv" refreshKey={0} />);
+
+    expect(await screen.findByText("Väntar på nätet")).toBeVisible();
+    expect(screen.getByText("Det här skickades inte")).toBeVisible();
+    expect(
+      screen.getByText(
+        `Till biblioteket: ${TITLE}. Servern tog inte emot den.`,
+      ),
+    ).toBeVisible();
+    expect(screen.getByText("Till biblioteket: Väntar.")).toBeVisible();
   });
 });
 

@@ -17,6 +17,7 @@ from fastmcp import Client
 from sidekick.api.app import create_container
 from sidekick.mcp.automation_tools import AutomationChanges
 from sidekick.mcp.contact_records import ContactChanges
+from sidekick.mcp.library_tools import LibraryItemChanges
 from sidekick.mcp.ready_tools import ReadyChanges
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
@@ -166,6 +167,18 @@ CASES = [
         "Pixel 9",
     ),
     Case(
+        "update_library_item",
+        "item_id",
+        "expected_version",
+        "item",
+        ("title", "reading_state", "read_next"),
+        {"title": "Renamed source"},
+        "title",
+        LibraryItemChanges,
+        "summary",
+        "What the source says, in a sentence.",
+    ),
+    Case(
         "save_automation",
         "automation_id",
         "expected_version",
@@ -225,6 +238,12 @@ async def _seed(client: Client) -> dict[str, dict[str, Any]]:
             "thumbnail": base64.b64encode(photo_files.jpeg(320, 240)).decode(),
         },
     )
+    await call("update_library_settings", {"enabled": True})
+    item = await call(
+        "save_to_library",
+        {"title": "A source", "body_markdown": "The text of the source."},
+        "item",
+    )
     automation = await call(
         "save_automation",
         {
@@ -248,6 +267,7 @@ async def _seed(client: Client) -> dict[str, dict[str, Any]]:
     )
     return {
         "photo": photo,
+        "item": item,
         "automation": automation,
         "conversation": conversation,
         "task": task,

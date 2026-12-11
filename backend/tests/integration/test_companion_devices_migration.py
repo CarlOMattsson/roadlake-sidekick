@@ -35,8 +35,11 @@ def test_operator_command_pairs_lists_and_revokes_without_printing_a_device_toke
     assert ticket["scopes"] == [
         "companion:journal:read",
         "companion:journal:write",
+        "companion:library:read",
+        "companion:library:write",
         "companion:license",
         "companion:push",
+        "companion:review",
         "companion:shopping:read",
         "companion:shopping:write",
         "companion:start:read",
@@ -44,6 +47,7 @@ def test_operator_command_pairs_lists_and_revokes_without_printing_a_device_toke
         "companion:suggestions:read",
         "companion:tasks:complete",
         "companion:tasks:read",
+        "companion:tasks:reschedule",
         "companion:work:erase",
         "companion:work:write",
     ]

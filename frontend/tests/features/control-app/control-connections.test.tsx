@@ -197,6 +197,34 @@ describe("the list of connections", () => {
     expect(screen.getByText(controlSv.connectorNote)).toBeVisible();
   });
 
+  it("calls a device with a watch's rights a watch, also when it is revoked", async () => {
+    const user = userEvent.setup();
+    const watch: ConnectionRecord = {
+      ...phone,
+      label: "Pixel Watch",
+      capabilities: ["companion:today:read", "companion:tasks:complete"],
+    };
+    const { transport } = makeTransport();
+    renderView({ items: [watch], truncated: false }, transport);
+
+    expect(screen.getByText("Klocka")).toBeVisible();
+    expect(screen.queryByText("Telefon")).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Återkalla Pixel Watch" }),
+    );
+    expect(screen.getByText(controlSv.revokeWatchDetail)).toBeVisible();
+  });
+
+  it("still calls a phone that may also read only today's tasks a phone", () => {
+    const both: ConnectionRecord = {
+      ...phone,
+      capabilities: [...phone.capabilities, "companion:today:read"],
+    };
+    const { transport } = makeTransport();
+    renderView({ items: [both], truncated: false }, transport);
+    expect(screen.getByText("Telefon")).toBeVisible();
+  });
+
   it("folds the ended ones away, and shows them quiet and without Återkalla when asked", async () => {
     const user = userEvent.setup();
     const { transport } = makeTransport();

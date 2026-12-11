@@ -38,6 +38,8 @@ const RECORD_ARGUMENT: Readonly<Record<string, string>> = {
   get_task: "task_id",
   get_project: "project_id",
   get_contact_context: "contact_id",
+  get_library_item: "item_id",
+  get_library_page: "page_id",
 };
 
 /**

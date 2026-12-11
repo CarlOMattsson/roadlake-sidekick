@@ -1,4 +1,4 @@
-"""The budget of failed pairing attempts on `POST /companion/v1/pair`.
+"""The budgets of the unauthenticated pairing routes, first of all of failed `POST /pair` calls.
 
 The pairing secret has 256 bits, so no limit here guards against guessing; the budget bounds the
 unauthenticated database work a caller who knows the URL can make the server do. The budget is
@@ -19,6 +19,10 @@ validity is only known after the exchange. Three layers keep that from happening
   deliberately too small to be worth attacking, given 256-bit secrets.
 
 Clients are tracked in memory for the process only, bounded, and never logged.
+
+The two routes a watch uses before it is paired (`/pair/requests` and its `/status`) have a
+`PairingBudget` each, so neither can spend the budget of `/pair`. `PollBudget` limits how often one
+waiting device may ask for its status.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from time import monotonic
+from uuid import UUID
 
 from sidekick.api.public_surface import TokenBucket
 
@@ -33,6 +38,8 @@ DEFAULT_FAILURES_PER_CLIENT_PER_MINUTE = 10
 DEFAULT_FAILURES_GLOBAL_PER_MINUTE = 30
 DEFAULT_RESERVE_PER_MINUTE = 3
 MAX_TRACKED_CLIENTS = 4096
+# At most 50 requests are stored at a time, so this many waiting devices are never reached in use.
+MAX_TRACKED_REQUESTS = 256
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,3 +112,25 @@ class PairingBudget:
         if len(self._clients) >= MAX_TRACKED_CLIENTS:
             # Still full of clients with recent failures: forget the one that failed least.
             del self._clients[max(self._clients, key=lambda key: self._clients[key].available())]
+
+
+class PollBudget:
+    """How often each waiting device may poll. The key is the id of a stored request, known only
+    after a successful lookup, so a caller cannot make the server track anything by guessing."""
+
+    def __init__(self, per_minute: int, clock: Callable[[], float] = monotonic) -> None:
+        self._per_minute = per_minute
+        self._clock = clock
+        self._requests: dict[UUID, TokenBucket] = {}
+
+    def take(self, request_id: UUID) -> int | None:
+        """`None` when this poll is within the budget, else the seconds to wait."""
+
+        bucket = self._requests.pop(request_id, None)
+        if bucket is None:
+            if len(self._requests) >= MAX_TRACKED_REQUESTS:
+                # The one that polled longest ago; its request has expired long since.
+                del self._requests[next(iter(self._requests))]
+            bucket = TokenBucket(self._per_minute, self._clock)
+        self._requests[request_id] = bucket
+        return None if bucket.take() else bucket.seconds_until_budget()

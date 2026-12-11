@@ -1,7 +1,8 @@
 /**
  * The Communications room (issue #61, phase 1; see docs/reference/mcp/communications.md). It holds
  * what waits on the owner in other services as the owner or Claude noted it: a queue of matters, the open matter, and
- * its reply draft. It reads nothing from those services and sends nothing. Every read and write goes through
+ * its reply draft, with the source it lives in and what Claude checked there. It reads nothing from those services and
+ * sends nothing. Every read and write goes through
  * `props.transport` (the host's tools/call); the room has no credential and no URL.
  *
  * Inline it is a compact card. In the full view the layout follows the room's width: one column on a phone (queue,
@@ -45,11 +46,13 @@ import "../mcp-apps/ui/tokens.css";
 import "../mcp-apps/ui/family.css";
 import "./communications.css";
 
+/** A queue as this version reads it. A card the host kept from before the sources names no reviews: it is read again. */
 function isQueueRead(value: unknown): value is QueueRead {
   const data = value as Partial<QueueRead> | null | undefined;
   return (
     typeof data?.poll_cursor === "string" &&
     Array.isArray(data.items) &&
+    Array.isArray(data.reviews) &&
     typeof data.counts === "object"
   );
 }
@@ -382,6 +385,8 @@ function Room(props: RoomProps) {
                 setOpenId(undefined);
               }}
               onNavigate={props.onNavigate}
+              onOpenLink={props.transport.openLink}
+              sendMessage={props.sendMessage}
               listen={listen}
               onFacts={onFacts}
               showDraft={draftAsk?.id === openId ? draftAsk?.n : 0}

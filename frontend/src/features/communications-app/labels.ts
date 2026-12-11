@@ -1,5 +1,6 @@
 import type { AppLocale } from "../mcp-apps/app-locale";
 import { matterViewEn, matterViewSv } from "./matter-labels";
+import { sourceEn, sourceSv } from "./source-labels";
 import type { Turn } from "./queue-state";
 import type {
   Attention,
@@ -16,12 +17,6 @@ export const communicationsEn = {
   title: "Communications",
   /** What the room covers, said honestly under the counts and on the card. */
   coverage: "Only what you or Claude added. Sidekick reads no mail or chat.",
-  noSending: "Nothing is sent from here.",
-  counts: "Overview",
-  waitingOnMe: "Waiting on me",
-  waitingOnOthers: "Waiting on others",
-  followUpDue: "Follow up today",
-  draftsReady: "Drafts to review",
   /** The inline card: kicker, headline, row meta and the muted line of what else is open. */
   cardKicker: (day: string) => `Communications · ${day}`,
   cardWaiting: (n: number) => `${n} waiting on you`,
@@ -48,9 +43,6 @@ export const communicationsEn = {
     resolved: "Resolved",
   } satisfies Record<ItemState, string>,
   stateTabs: "Show",
-  attentionFilter: "Needs",
-  responsibilityFilter: "Who acts",
-  all: "All",
   attention: {
     needs_reply: "Needs a reply",
     needs_decision: "Needs a decision",
@@ -65,9 +57,6 @@ export const communicationsEn = {
     unknown: "Not set",
   } satisfies Record<Responsibility, string>,
   /** The row's meta line words. */
-  onMe: "on me",
-  onOther: "on someone else",
-  shared: "shared",
   followUpOn: (day: string) => `follow up ${day}`,
   deferredUntil: (day: string) => `back ${day}`,
   resolvedOn: (day: string) => `resolved ${day}`,
@@ -77,27 +66,20 @@ export const communicationsEn = {
     cancelled: "draft discarded",
   } satisfies Record<DraftState, string>,
   showAll: (n: number) => `Show all ${n}`,
-  showFewer: "Show fewer",
   loadMore: "Show more",
   emptyOpen: "Nothing waiting.",
   emptyOther: "Nothing here.",
   emptyHint:
     "Ask Claude to note what waits on you in mail or chat, or add a matter yourself.",
   emptyExample: "Note what waits on me in my mail",
-  emptyFiltered: "Nothing matches the filter.",
-  clearFilter: "Clear filter",
   newItem: "New matter",
   newItemPlaceholder: "Short title, in your own words",
   close: "Close",
   add: "Add",
   createFailed: "Couldn’t add the matter.",
   /** Multi-select. */
-  select: (title: string) => `Select ${title}`,
-  selected: (n: number) => `${n} selected`,
   resolve: "Resolve",
-  deferTomorrow: "Later: tomorrow",
   reopen: "Open again",
-  clearSelection: "Clear selection",
   bulkFailed: "Couldn’t change all of them. Try again.",
   bulkDone: (n: number, state: ItemState) =>
     `${n} ${n === 1 ? "matter" : "matters"} ${
@@ -151,6 +133,8 @@ export const communicationsEn = {
   closeLinkSearch: "Close the search",
   /** The matter view (design 2026-12-01 §2.3, §2.4): matter-labels.ts. */
   matterView: matterViewEn,
+  /** The source, its temporary text and the coverage line: source-labels.ts. */
+  source: sourceEn,
   itemGone: "This matter is no longer here. It may be in the trash.",
   itemChanged: "Claude changed this matter",
   itemChangedBody:
@@ -279,12 +263,6 @@ export const communicationsSv: CommunicationsLabels = {
   title: "Kommunikation",
   coverage:
     "Bara det du eller Claude lagt in. Sidekick läser ingen e-post eller chatt.",
-  noSending: "Inget skickas härifrån.",
-  counts: "Översikt",
-  waitingOnMe: "Väntar på mig",
-  waitingOnOthers: "Väntar på andra",
-  followUpDue: "Följ upp i dag",
-  draftsReady: "Utkast att granska",
   cardKicker: (day) => `Kommunikation · ${day}`,
   cardWaiting: (n) => `${n} väntar på dig`,
   cardNothingWaiting: "Inget väntar på dig.",
@@ -308,9 +286,6 @@ export const communicationsSv: CommunicationsLabels = {
     resolved: "Lösta",
   },
   stateTabs: "Visa",
-  attentionFilter: "Behöver",
-  responsibilityFilter: "Vem agerar",
-  all: "Alla",
   attention: {
     needs_reply: "Behöver svar",
     needs_decision: "Behöver beslut",
@@ -324,9 +299,6 @@ export const communicationsSv: CommunicationsLabels = {
     shared: "Delat",
     unknown: "Inte satt",
   },
-  onMe: "på mig",
-  onOther: "på någon annan",
-  shared: "delat",
   followUpOn: (day) => `följ upp ${day}`,
   deferredUntil: (day) => `tillbaka ${day}`,
   resolvedOn: (day) => `löst ${day}`,
@@ -336,26 +308,19 @@ export const communicationsSv: CommunicationsLabels = {
     cancelled: "utkast kastat",
   },
   showAll: (n) => `Visa alla ${n}`,
-  showFewer: "Visa färre",
   loadMore: "Visa fler",
   emptyOpen: "Inget väntar.",
   emptyOther: "Inget här.",
   emptyHint:
     "Be Claude notera vad som väntar på dig i e-post eller chatt, eller lägg in ett ärende själv.",
   emptyExample: "Notera vad som väntar på mig i min e-post",
-  emptyFiltered: "Inget matchar filtret.",
-  clearFilter: "Rensa filtret",
   newItem: "Nytt ärende",
   newItemPlaceholder: "Kort rubrik, med egna ord",
   close: "Stäng",
   add: "Lägg till",
   createFailed: "Ärendet kunde inte läggas till.",
-  select: (title) => `Välj ${title}`,
-  selected: (n) => `${n} valda`,
   resolve: "Lös",
-  deferTomorrow: "Senare: i morgon",
   reopen: "Öppna igen",
-  clearSelection: "Avmarkera",
   bulkFailed: "Alla kunde inte ändras. Försök igen.",
   bulkDone: (n, state) =>
     `${n} ${n === 1 ? "ärende" : "ärenden"} ${
@@ -406,6 +371,7 @@ export const communicationsSv: CommunicationsLabels = {
   linkSearchFailed: "Det gick inte att söka.",
   closeLinkSearch: "Stäng sökningen",
   matterView: matterViewSv,
+  source: sourceSv,
   itemGone: "Ärendet finns inte längre här. Det kan ligga i papperskorgen.",
   itemChanged: "Claude har ändrat ärendet",
   itemChangedBody:

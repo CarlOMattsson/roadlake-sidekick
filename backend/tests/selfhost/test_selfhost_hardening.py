@@ -77,3 +77,28 @@ def test_the_image_makes_the_media_directory_for_the_service_user() -> None:
     dockerfile = (REPO_ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
 
     assert f"-m 0700 /var/lib/sidekick {MEDIA_PATH}" in dockerfile
+
+
+VAULT_PATH = "/var/lib/sidekick-vault"
+
+
+def test_the_obsidian_folder_reaches_the_automation_worker_alone_and_only_by_choice(
+    services: dict[str, dict],
+) -> None:
+    """Without SELFHOST_LIBRARY_VAULT_DIR the setting is empty (off) and an empty volume is mounted.
+
+    The worker may run as the owner's own user, because that user has to own the folder.
+    """
+
+    worker = services["automation-worker"]
+    assert worker["environment"]["SIDEKICK_LIBRARY_VAULT_DIR"] == (
+        f"${{SELFHOST_LIBRARY_VAULT_DIR:+{VAULT_PATH}}}"
+    )
+    assert f"${{SELFHOST_LIBRARY_VAULT_DIR:-library-vault}}:{VAULT_PATH}" in worker["volumes"]
+    assert worker["user"] == "${SELFHOST_LIBRARY_VAULT_USER:-sidekick}"
+    for name, service in services.items():
+        assert (name == "automation-worker") == ("LIBRARY_VAULT" in str(service)), name
+    document = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+    assert "library-vault" in document["volumes"]
+    dockerfile = (REPO_ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+    assert VAULT_PATH in dockerfile

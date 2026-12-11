@@ -1,7 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { PlusIcon } from "../mcp-apps/ui/icons";
 import type { CommunicationsLabels } from "./labels";
+import { useClipped } from "./use-clipped";
 
 /**
  * Where the matter stands, in Claude's or the owner's words (design 2026-12-01 §2.3.4): read text, three lines on a
@@ -28,25 +29,15 @@ export function MatterNote({
 }) {
   const m = labels.matterView;
   const id = useId();
-  const text = useRef<HTMLSpanElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [whole, setWhole] = useState(false);
-  const [clipped, setClipped] = useState(false);
   const editing = draft !== undefined;
   // "Visa mer" only when the three lines hold less than the note.
-  useLayoutEffect(() => {
-    const element = text.current;
-    if (!element || whole) return;
-    const measure = () =>
-      setClipped(element.scrollHeight > element.clientHeight + 1);
-    measure();
-    const sizes =
-      typeof ResizeObserver === "undefined"
-        ? undefined
-        : new ResizeObserver(measure);
-    sizes?.observe(element);
-    return () => sizes?.disconnect();
-  }, [note, whole, editing]);
+  const { ref: text, clipped } = useClipped<HTMLSpanElement>(
+    note,
+    whole,
+    !editing,
+  );
   useEffect(() => {
     if (editing) field.current?.focus();
   }, [editing]);

@@ -4,12 +4,16 @@ The point of the layers: a stranger who spends the shared budget must not refuse
 code, and a client that keeps failing must still be stopped.
 """
 
+from uuid import UUID
+
 from sidekick.api.pairing_budget import (
     DEFAULT_FAILURES_GLOBAL_PER_MINUTE,
     DEFAULT_FAILURES_PER_CLIENT_PER_MINUTE,
     DEFAULT_RESERVE_PER_MINUTE,
     MAX_TRACKED_CLIENTS,
+    MAX_TRACKED_REQUESTS,
     PairingBudget,
+    PollBudget,
 )
 
 
@@ -100,3 +104,35 @@ def test_tracked_clients_are_bounded_and_the_busiest_attacker_stays_tracked() ->
         budget.admit(f"client-{index}")
     assert len(budget._clients) <= MAX_TRACKED_CLIENTS  # the table never grows past its bound
     assert "attacker" in budget._clients
+
+
+def test_one_waiting_device_may_poll_twenty_times_a_minute_and_then_waits() -> None:
+    clock = Clock()
+    polls = PollBudget(20, clock)
+    greedy, calm = UUID(int=1), UUID(int=2)
+    assert [polls.take(greedy) for _ in range(20)] == [None] * 20
+    wait = polls.take(greedy)
+    assert wait is not None and 1 <= wait <= 3
+    # Another device is not held back by it.
+    assert polls.take(calm) is None
+    clock.now += wait
+    assert polls.take(greedy) is None
+
+
+def test_polling_every_five_seconds_is_never_refused() -> None:
+    clock = Clock()
+    polls = PollBudget(20, clock)
+    for _ in range(120):
+        assert polls.take(UUID(int=1)) is None
+        clock.now += 5.0
+
+
+def test_the_tracked_polls_are_bounded_and_keep_the_device_that_is_still_polling() -> None:
+    polls = PollBudget(2, Clock())
+    waiting = UUID(int=9999)
+    assert [polls.take(waiting) for _ in range(2)] == [None, None]
+    for index in range(MAX_TRACKED_REQUESTS * 2):
+        assert polls.take(UUID(int=index + 1)) is None
+        # Still remembered as spent, however many others have come and gone.
+        assert polls.take(waiting) is not None
+    assert len(polls._requests) <= MAX_TRACKED_REQUESTS  # pyright: ignore[reportPrivateUsage]

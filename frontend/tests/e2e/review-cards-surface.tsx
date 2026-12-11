@@ -5,15 +5,14 @@ import { Card } from "@/features/mcp-apps/ui/card";
 import { FlipCard } from "@/features/mcp-apps/ui/flip-card";
 import { OpenLink } from "@/features/mcp-apps/ui/open-link";
 import { Progress } from "@/features/mcp-apps/ui/progress";
-import { QuestionCard } from "@/features/mcp-apps/ui/question-card";
 import { reviewLabelsFor } from "@/features/mcp-apps/ui/review-labels";
 import "@/features/mcp-apps/ui/layout.css";
 
-// A test surface for the review cards, which no view uses yet: review-cards-mcp-app.spec.ts builds this file with Vite
-// and loads it into a blank page, so the cards are measured and photographed in a real Chromium. Not a view, not a
+// A test surface for the review card (FlipCard, drawn by start-app/review): review-cards-mcp-app.spec.ts builds this file with Vite
+// and loads it into a blank page, so the card is measured and photographed in a real Chromium. Not a view, not a
 // host: no bridge, no tool call, no request. The scene comes from data attributes on <html>.
 
-type Scene = "flip" | "flip-loading" | "flip-text" | "question";
+type Scene = "flip" | "flip-loading" | "flip-text";
 
 const settings = document.documentElement.dataset;
 const scene = (settings.scene ?? "flip") as Scene;
@@ -130,70 +129,5 @@ function FlipScene() {
   );
 }
 
-const QUESTION = en
-  ? {
-      prompt: "What does a lux measure?",
-      options: [
-        "Luminous flux",
-        "Illuminance",
-        "Luminous intensity",
-        "Luminance",
-      ],
-      right: 1,
-      explain: "A lux is one lumen per square metre.",
-    }
-  : {
-      prompt: "Vad mäter en lux?",
-      options: ["Ljusflöde", "Belysningsstyrka", "Ljusstyrka", "Luminans"],
-      right: 1,
-      explain: "En lux är en lumen per kvadratmeter.",
-    };
-
-function QuestionScene() {
-  const question = QUESTION;
-  const [chosen, setChosen] = useState<number | null>(
-    settings.chosen ? Number(settings.chosen) : null,
-  );
-  const checked = settings.checking !== "true" && chosen !== null;
-  const correct = chosen === question.right;
-  return (
-    <main className="surface-full">
-      <QuestionCard
-        locale={locale}
-        prompt={question.prompt}
-        options={question.options}
-        onAnswer={setChosen}
-        chosen={chosen}
-        result={
-          checked
-            ? {
-                correct,
-                explain: correct
-                  ? question.explain
-                  : en
-                    ? "Think of what falls on a surface."
-                    : "Tänk på det som faller på en yta.",
-              }
-            : null
-        }
-        action={{
-          label: correct ? labels.question.next : labels.question.retry,
-          onClick: () => setChosen(null),
-        }}
-        unavailable={
-          settings.offline === "true"
-            ? en
-              ? "Needs a connection"
-              : "Kräver anslutning"
-            : undefined
-        }
-      />
-    </main>
-  );
-}
-
 const root = document.getElementById("root");
-if (root)
-  createRoot(root).render(
-    scene === "question" ? <QuestionScene /> : <FlipScene />,
-  );
+if (root) createRoot(root).render(<FlipScene />);

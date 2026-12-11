@@ -1,9 +1,21 @@
-"""Companion pairing, push subscriptions, push outbox and push reminders."""
+"""Companion pairing and pairing requests, push subscriptions, push outbox and push reminders."""
 
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
+from sqlalchemy import (
+    CHAR,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -35,6 +47,54 @@ class CompanionPairingRow(Base):
         ForeignKey(f"{SCHEMA}.personal_access_tokens.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CompanionPairingWindowRow(Base):
+    """The one window (`id = 1`) in which a device may ask to be paired: whose, and until when.
+
+    Live is `closed_at IS NULL AND expires_at > now`. Every change of a pairing request first locks
+    this row, so requests, approvals and a new opening are served one after the other.
+    """
+
+    __tablename__ = "companion_pairing_window"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_companion_pairing_window_single"),
+        {"schema": SCHEMA},
+    )
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"))
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CompanionPairingRequestRow(Base):
+    """A device that asked to be paired while the window was open, until the owner decides.
+
+    `label` is the device's own claim. The secret the device generated and the code the server
+    derived from it are stored as keyed digests only. The application role may update nothing but
+    `approved_at` and `pairing_id` (migration 131).
+    """
+
+    __tablename__ = "companion_pairing_requests"
+    __table_args__ = (
+        Index("ix_companion_pairing_requests_secret", "secret_digest", unique=True),
+        Index("ix_companion_pairing_requests_code", "code_digest", unique=True),
+        Index("ix_companion_pairing_requests_pairing", "pairing_id", unique=True),
+        Index("ix_companion_pairing_requests_user", "user_id"),
+        {"schema": SCHEMA},
+    )
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"))
+    label: Mapped[str] = mapped_column(String(40))
+    secret_digest: Mapped[str] = mapped_column(CHAR(64))
+    code_digest: Mapped[str] = mapped_column(CHAR(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pairing_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey(f"{SCHEMA}.companion_pairings.id", ondelete="CASCADE")
+    )
 
 
 class PushSubscriptionRow(Base):
@@ -108,8 +168,9 @@ class PushOutboxRow(Base):
 
 class PushReminderRow(Base):
     """What a phone fetches after an `r` push: a morning summary (two counts), a
-    due reminder (a Task title snapshot and its `due_at`) or a device test. The content lives only
-    here, never in `push_outbox`. `dedup_key` is unique per owner; `acked_at` is set once shown."""
+    due reminder (a Task title snapshot and its `due_at`), a repetition reminder (the number of
+    cards due, `review_due`, and no title) or a device test. The content lives only here, never in
+    `push_outbox`. `dedup_key` is unique per owner; `acked_at` is set once shown."""
 
     __tablename__ = "push_reminders"
     __table_args__ = (
@@ -127,6 +188,7 @@ class PushReminderRow(Base):
     summary_today: Mapped[int | None] = mapped_column(Integer)
     summary_overdue: Mapped[int | None] = mapped_column(Integer)
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_due: Mapped[int | None] = mapped_column(SmallInteger)
     scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     acked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

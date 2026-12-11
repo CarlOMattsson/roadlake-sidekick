@@ -23,7 +23,9 @@ until it is looked at. The same holds for the companion routes.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import os
+from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
@@ -46,6 +48,7 @@ from tests.support.cross_owner_support import (
     MARKER_A,
     MARKER_B,
     NAME_KIND,
+    ROUTE_PARAM_KIND,
     TRASHED_TOOLS,
     OwnerSeed,
     Slot,
@@ -67,12 +70,19 @@ NO_REFERENCE_TOOLS: dict[str, str] = {
     "create_domain": "creates the caller's own Domain from text fields",
     "create_saved_work_view": "creates the caller's own view; the definition holds filters, no ids",
     "create_shopping_list": "creates the caller's own list from a name",
+    "export_library_vault": "zips the caller's own live sources and pages, no input",
     "export_automation_report_html": "reads the caller's own automations over a time window",
     "get_ai_usage": "sums the caller's own runs for this month and today, no input",
     "get_automation_report": "reads the caller's own automations over a time window, no ids",
     "get_daily_journal_summary": "addressed by a date inside the caller's own journal",
     "get_journal_day": "addressed by a date inside the caller's own journal",
     "get_memory_status": "reads the caller's own memory settings and counts",
+    "get_review": "counts the caller's own cards that are up today; names no card, no input",
+    "save_to_library": "saves the caller's own source from text fields; an address is only a key",
+    "capture_to_library": "saves the caller's own capture from text fields",
+    "search_library": "a text query over the caller's own sources and wiki pages",
+    "update_library_settings": "the caller's own switch and note; one row per owner, no id",
+    "update_review_settings": "the caller's own switch and limits; one row per owner, no id",
     "get_start": "assembled from the caller's own parts, no input",
     "get_priorities": "reads the caller's own board; the history limit is a number, no ids",
     "get_today_brief": "assembled from the caller's own parts, no input",
@@ -117,6 +127,17 @@ EXTRA_FOR_SLOT: dict[tuple[str, str], dict[str, Any]] = {
     ("update_journal_entry", "entry_id"): {"title": "Renamed entry", "key_points": []},
     # A plan step must name an existing step or give a title.
     ("set_ai_plan", "task_id"): {"steps": [{"title": "Check the lease", "performer": "owner"}]},
+    # A new wiki page names no version; the version belongs to the page that is changed.
+    ("save_library_page", "item_ids"): {"expected_version": None},
+}
+
+# The same, made from the caller's own records, where the call needs one beside the foreign slot.
+# A fact is decided by its own proposal, so the proposal slot is tried with the caller's own fact:
+# a foreign proposal must not take it, or one proposal's facts could be decided as another's.
+EXTRA_FROM_CALLER: dict[tuple[str, str], Callable[[OwnerSeed], dict[str, Any]]] = {
+    ("decide_review_facts", "proposal_id"): lambda caller: {
+        "accepted_ids": [caller.records["proposed_fact"].id]
+    },
 }
 
 # Removing a link that is not there is a defined no-op ("No link changed"): it reads nothing of the
@@ -151,6 +172,11 @@ EXTRA_ARGUMENTS: dict[str, dict[str, Any]] = {
     "record_communication_review": {"source_kind": "gmail"},
     # Both owners' boards stand at version 2 after the seed: created empty, then one priority.
     "set_priorities": {"expected_version": 2},
+    # A source needs a text or an address, and a capture a text.
+    "save_to_library": {"title": "A source of my own", "body_markdown": "Text of my own."},
+    "capture_to_library": {"text": "A capture of my own."},
+    # A capture is processed from lines of its text or from a body; the sample names neither.
+    "process_library_capture": {"body_markdown": "A body of my own."},
 }
 
 
@@ -207,6 +233,10 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
         extra = EXTRA_ARGUMENTS.get(tool, {}) | EXTRA_FOR_SLOT.get(
             (tool, str(foreign.path[0]) if foreign else ""), {}
         )
+        if foreign is not None and (
+            beside_caller := EXTRA_FROM_CALLER.get((tool, str(foreign.path[0])))
+        ):
+            extra = extra | beside_caller(caller)
         arguments = shape.arguments(choice, reference, foreign, extra)
         if foreign is not None and (
             beside := CHANGE_FOR_SLOT.get((tool, ".".join(map(str, foreign.path))))
@@ -295,6 +325,12 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
         "list_domains",
         "list_tags",
         "get_task",
+        "search_library",
+        "list_library",
+        "get_library_item",
+        "get_library_page",
+        "list_review_facts",
+        "get_review_card",
     }
     assert must_show <= a_sees, f"A's own reads do not show its data: {sorted(must_show - a_sees)}"
     assert len(a_sees) > 15
@@ -308,6 +344,10 @@ COMPANION_PREFIX = "/companion/v1"
 # (its pairing, credential, push endpoint or licence view) and take no record of an owner.
 COMPANION_NOT_CALLED: dict[str, str] = {
     "POST /pair": "exchanges a pairing secret; no owner credential, no record id",
+    "POST /pair/requests": "a device asks to be paired; no owner credential, no record id, and the "
+    "owner is the one whose window is open; the sweep for two owners is "
+    "tests/api/test_companion_pairing_requests.py",
+    "POST /pair/requests/status": "the asking device's own request, by its secret; no record id",
     "GET /device": "the calling device's own status",
     "DELETE /device": "unpairs the calling device itself",
     "POST /device/renew": "renews the calling device's own credential",
@@ -328,7 +368,16 @@ COMPANION_EXTRA: dict[str, dict[str, Any]] = {
     "POST /journal/entries/{entry_id}/update": {"title": "Renamed entry", "key_points": []},
     "POST /tasks/{task_id}/update": {"title": "Renamed task"},
     "POST /projects/{project_id}/update": {"title": "Renamed project"},
+    # A capture needs a text or an address; a state change names a state or read next.
+    "POST /library/captures": {"text": "A capture of my own."},
+    "POST /library/{item_id}/state": {"read_next": True},
+    "POST /tasks/{task_id}/reschedule": {"day": "2031-03-04"},
 }
+
+# A batch of answers is answered 200 with an outcome for each, so another owner's card is not a 404
+# but `card_gone`, the outcome of a card that is not there. The route is still held to the rule that
+# it changes nothing and shows nothing of A, and its own card must not be `card_gone`.
+COMPANION_ANSWERS_PER_CARD = frozenset({"POST /review/answers"})
 
 # Routes with no record id in the path or the body: the owner is the credential's, so there is
 # nothing to point at another owner. The baseline call still runs for B and is checked for leaks.
@@ -344,6 +393,9 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "POST /trash/empty": "removes the caller's own trashed Tasks; takes no id",
     "GET /start": "reads the caller's own Start view; takes no id",
     "GET /suggestions": "pages the caller's own suggestion inbox",
+    "GET /library": "pages the caller's own sources by view (the cursor is owner-bound)",
+    "POST /library/captures": "saves the caller's own capture from a text and an address",
+    "GET /review": "counts the caller's own cards that are up today; names no card",
 }
 
 
@@ -357,6 +409,12 @@ def _changed_tables(before: dict[str, str], after: dict[str, str]) -> list[str]:
 
 def _route_key(method: str, path: str) -> str:
     return f"{method} {path.removeprefix(COMPANION_PREFIX)}"
+
+
+def _path_kind(key: str, name: str) -> str:
+    """The kind of record a path parameter names on the route `key`."""
+
+    return ROUTE_PARAM_KIND.get((key, name)) or NAME_KIND.get(name, "")
 
 
 def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
@@ -404,7 +462,7 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                 if name == "journal_date":
                     path = path.replace("{journal_date}", JOURNAL_DATE)
                     continue
-                kind = NAME_KIND.get(name, "")
+                kind = _path_kind(_route_key(method, route.path), name)
                 slot = Slot((name,), kind)
                 record_id, version = reference(slot, "path")
                 path = path.replace("{" + name + "}", record_id)
@@ -445,7 +503,7 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                     else []
                 )
                 path_slots = [
-                    Slot((name,), NAME_KIND[name])
+                    Slot((name,), _path_kind(key, name))
                     for name in route.param_convertors
                     if name in NAME_KIND
                 ]
@@ -468,6 +526,14 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                     if method == "GET":
                         if response.status_code not in (200, 404):
                             violations.append(f"{label}: read answered {response.status_code}")
+                    elif key in COMPANION_ANSWERS_PER_CARD:
+                        outcomes = response.json().get("outcomes") if response.is_success else None
+                        if outcomes != ["card_gone"]:
+                            violations.append(
+                                f"{label}: answered {response.status_code} with {outcomes}"
+                            )
+                        elif changed := _changed_tables(before_all, whole_digest(admin)):
+                            violations.append(f"{label}: an answer still changed rows in {changed}")
                     elif response.status_code != 404:
                         violations.append(
                             f"{label}: write answered {response.status_code} {response.text[:160]}"
@@ -476,6 +542,13 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                         violations.append(
                             f"{label}: a refused write still changed rows in {changed}"
                         )
+                if key in COMPANION_ANSWERS_PER_CARD:
+                    # The same answer for the caller's own card is found: whatever else becomes of
+                    # it (its time is too old for the schedule), it is not `card_gone`.
+                    own, _ = call(route, method, None, owner_b, owner_a)
+                    outcomes = own.json().get("outcomes") if own.is_success else None
+                    if not outcomes or "card_gone" in outcomes:
+                        violations.append(f"{key}@own: answered {own.status_code} with {outcomes}")
                 if method == "GET" or not (path_slots or body_slots):
                     scenarios += 1
                     response, sent = call(route, method, None, owner_b, owner_a)
@@ -502,6 +575,25 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
     )
     assert len(seen_routes) > 25 and scenarios > 25
     assert len(a_sees) > 5, f"A's own reads show nothing of A: {sorted(a_sees)}"
+    # The Library and Repetition routes exist only while their rooms are on; the sweep names all
+    # rooms, so a route that went missing there would otherwise leave this test quietly smaller.
+    library_routes = {
+        "GET /library",
+        "GET /library/{item_id}",
+        "POST /library/captures",
+        "POST /library/{item_id}/state",
+        "GET /review",
+        "GET /review/cards/{card_id}",
+        "POST /review/answers",
+    }
+    assert library_routes <= seen_routes, sorted(library_routes - seen_routes)
+    assert {"GET /library/{item_id}", "GET /review/cards/{card_id}"} <= a_sees
+
+
+# The pages whose cursor is bound to its owner and so is refused, not just empty, for another one.
+CURSOR_REFUSED_FOR_ANOTHER_OWNER = frozenset({"list_library", "list_review_facts"})
+# A slot that no argument is under, so `ToolShape.arguments` names no optional record.
+NO_OPTIONAL = Slot(("-",), "")
 
 
 @pytest.mark.asyncio
@@ -515,7 +607,9 @@ async def test_an_owner_cannot_use_another_owners_page_cursor() -> None:
     switch = ActorSwitch(owner_a.actor)
     server = create_mcp_server(container, actor_provider=switch, enable_auth=False)
     leaks: list[str] = []
+    accepted_foreign_cursor: list[str] = []
     paged: set[str] = set()
+    paged_choices: set[tuple[str, str]] = set()
 
     async with Client(server) as client:
         for tool in await client.list_tools():
@@ -524,7 +618,9 @@ async def test_an_owner_cannot_use_another_owners_page_cursor() -> None:
             if not read_only or "cursor" not in properties:
                 continue
             shape = ToolShape(tool.name, tool.inputSchema)
-            for choice in shape.kind_choices():
+            # With every optional record named, and with none: a page of the Library narrowed to one
+            # wiki page holds fewer sources than the whole view does.
+            for choice, only in itertools.product(shape.kind_choices(), (None, NO_OPTIONAL)):
 
                 def by(owner: OwnerSeed, tool_name: str = tool.name) -> Any:
                     def reference(slot: Slot) -> tuple[str, int | None]:
@@ -536,7 +632,7 @@ async def test_an_owner_cannot_use_another_owners_page_cursor() -> None:
                     return reference
 
                 switch.use(owner_a.actor)
-                arguments = shape.arguments(choice, by(owner_a))
+                arguments = shape.arguments(choice, by(owner_a), only)
                 if "limit" in properties:
                     arguments["limit"] = 1
                 first = await client.call_tool(tool.name, arguments, raise_on_error=False)
@@ -544,17 +640,34 @@ async def test_an_owner_cannot_use_another_owners_page_cursor() -> None:
                 if first.is_error or not cursor:
                     continue
                 paged.add(tool.name)
+                paged_choices.add((tool.name, "/".join(choice.values())))
                 switch.use(owner_b.actor)
-                stolen = shape.arguments(choice, by(owner_b)) | {"cursor": cursor}
+                stolen = shape.arguments(choice, by(owner_b), only) | {"cursor": cursor}
                 if "limit" in properties:
                     stolen["limit"] = 1
                 answer = await client.call_tool(tool.name, stolen, raise_on_error=False)
                 found = leaked(_output(answer), owner_a, stolen)
                 if found:
                     leaks.append(f"{tool.name}: {found}")
+                if tool.name in CURSOR_REFUSED_FOR_ANOTHER_OWNER and not answer.is_error:
+                    accepted_foreign_cursor.append(f"{tool.name} {choice.values()}")
 
     assert leaks == []
+    assert accepted_foreign_cursor == []
     assert len(paged) >= 4, f"too few paged tools to mean anything: {sorted(paged)}"
+    # Every view of the Library and every state of a fact has a cursor that was tried.
+    assert {value for tool, value in paged_choices if tool == "list_library"} == {
+        "read_next",
+        "unread",
+        "all",
+        "unprocessed",
+        "topics",
+    }
+    assert {value for tool, value in paged_choices if tool == "list_review_facts"} == {
+        "accepted",
+        "proposed",
+        "rejected",
+    }
 
 
 @pytest.mark.asyncio
@@ -582,3 +695,25 @@ async def test_another_owners_idempotency_key_replays_nothing() -> None:
             second = await client.call_tool(tool, arguments)
             assert first.structured_content and second.structured_content
             assert first.structured_content[key]["id"] != second.structured_content[key]["id"], tool
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_wiki_page_is_not_found_by_its_title_for_another_owner() -> None:
+    """A title is no key to a page of another owner, whatever revision is asked for."""
+
+    container = create_container(make_settings(), database_factory())
+    owner_a = await seed_owner(container, "owner_a", MARKER_A)
+    owner_b = await seed_owner(container, "owner_b", MARKER_B)
+    switch = ActorSwitch(owner_a.actor)
+    server = create_mcp_server(container, actor_provider=switch, enable_auth=False)
+    title = f"{MARKER_A} wiki page"
+    async with Client(server) as client:
+        switch.use(owner_a.actor)
+        own = await client.call_tool("get_library_page", {"title": title})
+        assert (own.structured_content or {})["page"]["id"] == owner_a.records["library_page"].id
+        switch.use(owner_b.actor)
+        for arguments in ({"title": title}, {"title": title, "revision": 1}):
+            other = await client.call_tool("get_library_page", arguments, raise_on_error=False)
+            assert other.is_error and _code(other) == "not_found", arguments
+            assert leaked(_output(other), owner_a, arguments) == []

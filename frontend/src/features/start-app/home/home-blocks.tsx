@@ -15,6 +15,7 @@ import {
   automationsMeta,
   communicationsMeta,
   communicationsTarget,
+  dueCards,
   failedParts,
   isQuiet,
   readyRows,
@@ -44,6 +45,7 @@ export function HomeBlocks({
   suggestions,
   automations,
   priorities,
+  review,
   stale,
 }: {
   start: StartHome;
@@ -57,6 +59,8 @@ export function HomeBlocks({
   automations?: RoomTarget;
   /** Where the priorities card is, when the host can show it. */
   priorities?: RoomTarget;
+  /** Where the day's review is, when the host can show it. */
+  review?: RoomTarget;
   stale: ReactNode;
 }) {
   const ids = useId();
@@ -139,6 +143,22 @@ export function HomeBlocks({
             </ul>
           ) : null}
         </section>
+      ) : null}
+
+      {/* The count alone: a card is asked in the review, never on the home view. */}
+      {review && onNavigate && dueCards(start) > 0 ? (
+        <div className="start-home-block">
+          <ul className="start-home-links" aria-label={t.review}>
+            <Row
+              primary={t.review}
+              secondary={
+                <span data-waiting="true">{t.reviewDue(dueCards(start))}</span>
+              }
+              navigates
+              onOpen={() => onNavigate(review)}
+            />
+          </ul>
+        </div>
       ) : null}
 
       {suggestions && onNavigate ? (

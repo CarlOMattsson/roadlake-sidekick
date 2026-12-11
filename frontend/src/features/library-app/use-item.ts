@@ -1,0 +1,124 @@
+import { useCallback, useRef, useState } from "react";
+
+import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
+import { useRead, type Read } from "../mcp-apps/ui/use-read";
+import type { LibraryItemResult, LibraryRow } from "./contract";
+import { isStale, type ItemChange, type LibraryTransport } from "./transport";
+
+/** Why the line under the controls speaks: a write that failed, or a version someone else had moved on from. */
+export type ChangeNotice = "failed" | "changed" | undefined;
+
+/**
+ * The owner's one-tap changes of a source (its reading step, "Läs härnäst"). The tap is drawn at once and goes back
+ * when the write fails; the answer's own record is then what `onSaved` gets. One write at a time; a retry of the same
+ * change at the same version reuses its key. A version that has moved on calls `onStale`, so the caller reads again.
+ */
+export function useItemChange(
+  api: LibraryTransport,
+  item: LibraryRow | undefined,
+  onSaved: (item: LibraryRow) => void,
+  onStale?: () => void,
+) {
+  const [pending, setPending] = useState<ItemChange>();
+  const [notice, setNotice] = useState<ChangeNotice>();
+  const key = useRef<PendingKey | undefined>(undefined);
+
+  function change(changes: ItemChange) {
+    if (!item || pending) return;
+    key.current = keyFor(
+      key.current,
+      JSON.stringify([item.id, item.version, changes]),
+    );
+    setPending(changes);
+    setNotice(undefined);
+    api
+      .update(item.id, item.version, changes, key.current.key)
+      .then(
+        (result) => onSaved({ ...item, ...result.item }),
+        (error: unknown) => {
+          const stale = isStale(error) && onStale !== undefined;
+          setNotice(stale ? "changed" : "failed");
+          if (stale) onStale();
+        },
+      )
+      .finally(() => setPending(undefined));
+  }
+
+  return {
+    /** The source as the owner's tap left it. */
+    shown: item && { ...item, ...pending },
+    busy: pending !== undefined,
+    notice,
+    change,
+  };
+}
+
+/** One source with its text, read part by part. */
+export type ItemState = {
+  read: Read<LibraryItemResult>;
+  retry: () => void;
+  /** Reads the source again in place. */
+  reload: () => void;
+  replace: (item: LibraryRow) => void;
+  /** The text read so far; undefined when the source has none. */
+  text: string | undefined;
+  /** More of the text waits on the server; `more` says how the last ask for it went. */
+  hasMore: boolean;
+  more: "idle" | "busy" | "failed";
+  readOn: () => void;
+};
+
+export function useItem(
+  api: LibraryTransport,
+  id: string,
+  refreshKey: number | undefined,
+  initial?: LibraryItemResult,
+): ItemState {
+  // A result without the text (a save's answer, Claude's read of the summary) is read again for it.
+  const whole = initial?.body ? initial : undefined;
+  const [tick, setTick] = useState(0);
+  const read = useCallback(() => api.item(id), [api, id]);
+  const [state, retry, replaceResult] = useRead(
+    read,
+    (refreshKey ?? 0) + tick,
+    whole,
+  );
+  const value = state.phase === "ready" ? state.value : undefined;
+  const body = value?.body ?? undefined;
+  // The parts after the first belong to the text they followed: a source whose text changed starts over.
+  const [tail, setTail] = useState<{
+    of: string;
+    text: string;
+    next: number | null;
+  }>();
+  const [more, setMore] = useState<ItemState["more"]>("idle");
+  const after = body && tail?.of === body.markdown ? tail : undefined;
+  const next = after ? after.next : (body?.next_offset ?? null);
+
+  function readOn() {
+    if (!body || next === null || more === "busy") return;
+    setMore("busy");
+    api.item(id, next).then(
+      (part) => {
+        setTail({
+          of: body.markdown,
+          text: (after?.text ?? "") + (part.body?.markdown ?? ""),
+          next: part.body?.next_offset ?? null,
+        });
+        setMore("idle");
+      },
+      () => setMore("failed"),
+    );
+  }
+
+  return {
+    read: state,
+    retry,
+    reload: () => setTick((count) => count + 1),
+    replace: (item) => value && replaceResult({ ...value, item }),
+    text: body && body.markdown + (after?.text ?? ""),
+    hasMore: next !== null,
+    more,
+    readOn,
+  };
+}

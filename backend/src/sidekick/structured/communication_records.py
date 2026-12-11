@@ -233,6 +233,9 @@ class CommunicationItemOutput(Output):
     drafts: list[DraftRecord] = Field(
         description="The open draft first, then the latest closed one; at most two."
     )
+    server_now: datetime = Field(
+        description="Server clock in UTC when read; measure context expires_at against it."
+    )
 
 
 SaveOutcome = Literal["created", "updated", "unchanged"]
@@ -421,7 +424,11 @@ def item_detail(detail: ItemDetail) -> CommunicationItemOutput:
         context=[context_record(entry) for entry in detail.context],
         draft=None if open_draft is None else draft_summary(open_draft),
     )
-    return CommunicationItemOutput(item=item, drafts=[draft_record(d) for d in detail.drafts])
+    return CommunicationItemOutput(
+        item=item,
+        drafts=[draft_record(d) for d in detail.drafts],
+        server_now=detail.server_now.astimezone(UTC),
+    )
 
 
 def counts_record(counts: Counts) -> CountsRecord:

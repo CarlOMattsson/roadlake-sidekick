@@ -151,6 +151,9 @@ export function standInFor(
         ];
       return { entry };
     }
+    case "capture_to_library":
+      // A receipt only: the Library has no room, so nothing here is drawn as a record and no words are kept in it.
+      return { capture: { id: queuedRecordId(key) } };
     default:
       return undefined;
   }
@@ -158,17 +161,19 @@ export function standInFor(
 
 /**
  * The ids the rooms draw as waiting: the stand-in of every new record, and every record with an edit in the outbox
- * (lower case).
+ * (lower case). A Library capture is no record of a room: it is drawn by the queue notice, never as a Task or an entry.
  */
 export function queuedRecordIds(
   records: readonly QueuedRecordWrite[],
 ): ReadonlySet<string> {
   return new Set(
-    records.map((record) =>
-      record.subjectId
-        ? record.subjectId.toLowerCase()
-        : queuedRecordId(record.key),
-    ),
+    records
+      .filter((record) => record.kind !== "capture_to_library")
+      .map((record) =>
+        record.subjectId
+          ? record.subjectId.toLowerCase()
+          : queuedRecordId(record.key),
+      ),
   );
 }
 

@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from pydantic.json_schema import JsonSchemaMode
 
 from sidekick.journal.domain.photo_format import PhotoRefusedError
+from sidekick.library.domain.errors import LibraryRefusedError
 from sidekick.mcp.correlation import request_correlation_id
 from sidekick.mcp.text import flat
 from sidekick.shared.errors.core import (
@@ -103,6 +104,23 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
     "link_not_found": (
         "The linked area, project, process or contact was not found. Search for it and use its id."
     ),
+    "library_off": (
+        "Ask the owner whether to turn it on, then call update_library_settings with enabled true."
+    ),
+    "library_page_exists": (
+        "Another page has that title. Read it with get_library_page and save it with its id and "
+        "version, or choose another title."
+    ),
+    "library_taken": (
+        "Another source has the same address, or another page the same title, so this one cannot "
+        "come back. Change or trash the other one first."
+    ),
+    "library_item_processed": ("That source already has a text. Read it with get_library_item."),
+    "fact_already_decided": "That fact was already accepted or rejected. List the facts again.",
+    "answer_too_old": "An answer is accepted for at most 30 days.",
+    "review_off": (
+        "Ask the owner whether to turn it on, then call update_review_settings with enabled true."
+    ),
     "ai_budget_reached": (
         "The spending cap of the task or of the month is reached, so the step was not run."
     ),
@@ -120,6 +138,10 @@ _ERROR_MESSAGES = {
     "forbidden": "You do not have access to that.",
     "validation_error": "Request validation failed.",
     "photo_refused": "That photo was refused.",
+    "library_off": "The reading library is off.",
+    "review_off": "Repetition is off.",
+    "library_refused": "The library refused that.",
+    "markdown_refused": "That text cannot be stored.",
     "not_found": "I could not find that. Check the name or search again.",
     "conflict": "That changed in the meantime.",
     "idempotency_conflict": "That request key was already used with different data.",
@@ -271,6 +293,9 @@ def error_result(error: Exception) -> ToolResult:
     if isinstance(error, PhotoRefusedError):
         # A closed word that names the rule (for example `carries_metadata`), never a value.
         message = f"{message} Reason: {error.refusal.value}"
+    if isinstance(error, LibraryRefusedError):
+        # As above: a closed word such as `url_invalid`, never the text that was refused.
+        message = f"{message} Reason: {error.refusal}"
     if isinstance(error, FieldValidationError):
         # The rows hold field names and fixed words, never a value, so the caller can correct them.
         message = f"{message} Fields: {'; '.join(error.rows)}"

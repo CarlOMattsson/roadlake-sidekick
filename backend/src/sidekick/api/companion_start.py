@@ -49,6 +49,7 @@ from sidekick.api.companion import (
     RequestBody,
     credential_for,
     no_store_headers,
+    within_rooms,
 )
 from sidekick.automations.application.suggestion_reads import MAX_PAGE, GroupFilter
 from sidekick.automations.application.suggestions import DecisionItem
@@ -64,7 +65,6 @@ from sidekick.companion.operations import (
 )
 from sidekick.companion.push_outbox_store import acting_device
 from sidekick.composition import container_of
-from sidekick.shared.rooms import disabled_scopes
 from sidekick.shared.types import MAX_CURSOR_LENGTH, Actor
 from sidekick.structured.automation_suggestion_records import (
     GroupIdsInput,
@@ -132,24 +132,13 @@ def _release_stale_checks(request: Request, actor: Actor) -> None:
     container_of(request).automation_runs.release_stale_checks(actor.user_id)
 
 
-def _within_rooms(actor: Actor, rooms: Collection[str]) -> Actor:
-    """The actor minus the scopes of the rooms this instance switches off.
-
-    The MCP surface narrows its actor the same way (`room_actor_provider`), so Start and the inbox
-    never show or apply what belongs to a room that is off, whatever the device was granted.
-    """
-
-    off = disabled_scopes(rooms)
-    return Actor(actor.user_id, actor.scopes - off) if off else actor
-
-
 def add_start_routes(router: CompanionRouter, rooms: Collection[str]) -> None:
     """Register Start and the suggestion inbox. Start is a room that is always on."""
 
     @router.register(CompanionRouteSpec("GET", "/start", START_READ.name))
     async def start(request: Request) -> JSONResponse:
         credential = await credential_for(request)
-        actor = _within_rooms(operation_actor(credential, START_READ), rooms)
+        actor = within_rooms(operation_actor(credential, START_READ), rooms)
         container = container_of(request)
         built = await run_in_threadpool(
             lambda: start_structured(container, actor, correlation_id=_correlation(request))
@@ -175,7 +164,7 @@ def _add_inbox_reads(router: CompanionRouter, rooms: Collection[str]) -> None:
         cursor: Annotated[str | None, Query(max_length=MAX_CURSOR_LENGTH)] = None,
     ) -> JSONResponse:
         credential = await credential_for(request)
-        actor = _within_rooms(operation_actor(credential, SUGGESTIONS_READ), rooms)
+        actor = within_rooms(operation_actor(credential, SUGGESTIONS_READ), rooms)
         container = container_of(request)
 
         def read() -> BaseModel:
@@ -198,7 +187,7 @@ def _add_inbox_reads(router: CompanionRouter, rooms: Collection[str]) -> None:
     )
     async def suggestion_get(request: Request, suggestion_id: UUID) -> JSONResponse:
         credential = await credential_for(request)
-        actor = _within_rooms(operation_actor(credential, SUGGESTION_DETAIL), rooms)
+        actor = within_rooms(operation_actor(credential, SUGGESTION_DETAIL), rooms)
         container = container_of(request)
 
         def read() -> BaseModel:
@@ -217,7 +206,7 @@ def _add_inbox_decisions(router: CompanionRouter, rooms: Collection[str]) -> Non
     async def suggestions_decide(
         request: Request, credential: Credential, idempotency_key: IdempotencyKey
     ) -> JSONResponse:
-        actor = _within_rooms(operation_actor(credential, SUGGESTION_DECIDE), rooms)
+        actor = within_rooms(operation_actor(credential, SUGGESTION_DECIDE), rooms)
         body = await DECISIONS_BODY.read(request)
         container = container_of(request)
 
@@ -256,7 +245,7 @@ def _add_inbox_decisions(router: CompanionRouter, rooms: Collection[str]) -> Non
     async def suggestions_approve_group(
         request: Request, credential: Credential, idempotency_key: IdempotencyKey
     ) -> JSONResponse:
-        actor = _within_rooms(operation_actor(credential, SUGGESTION_APPROVE_GROUP), rooms)
+        actor = within_rooms(operation_actor(credential, SUGGESTION_APPROVE_GROUP), rooms)
         body = await GROUP_BODY.read(request)
         container = container_of(request)
 
@@ -285,7 +274,7 @@ def _add_inbox_decisions(router: CompanionRouter, rooms: Collection[str]) -> Non
         credential: Credential,
         idempotency_key: IdempotencyKey,
     ) -> JSONResponse:
-        actor = _within_rooms(operation_actor(credential, SUGGESTION_UNDO), rooms)
+        actor = within_rooms(operation_actor(credential, SUGGESTION_UNDO), rooms)
         body = await UNDO_BODY.read(request)
         container = container_of(request)
 

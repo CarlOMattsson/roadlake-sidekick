@@ -17,12 +17,14 @@ counts "today" in.
   at 10:30 with `due_at` 09:00 gets none); one that quiet hours moved to 07:00 is created only for
   a Task that existed by then (`created_at <= 07:00`), since a Task created after 07:00 with a
   `due_at` during the night is already overdue and shows in the morning summary.
+- A repetition reminder is due from the owner's `push_local_time` to the end of their day, never
+  inside the quiet hours; the dedup key keeps it to one a day.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
 from sidekick.tasks.domain.planning import has_clock_time
 
@@ -55,6 +57,22 @@ class ReminderPolicy:
         if not opens <= local < opens + SUMMARY_WINDOW or self.in_quiet_hours(now):
             return None
         return local.date()
+
+    def review_day(self, now: datetime, push_time: time) -> date | None:
+        """The owner's day whose repetition reminder may be queued now, or `None`: from
+        `push_time` on, outside the quiet hours."""
+
+        local = now.astimezone(self.zone)
+        if local.time() < push_time or self.in_quiet_hours(now):
+            return None
+        return local.date()
+
+    def day_bounds(self, day: date) -> tuple[datetime, datetime]:
+        """The first moment of the owner's `day` and of the next one, as UTC."""
+
+        start = datetime.combine(day, time.min, tzinfo=self.zone)
+        end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=self.zone)
+        return start.astimezone(UTC), end.astimezone(UTC)
 
     def has_clock_time(self, due_at: datetime) -> bool:
         return has_clock_time(due_at, self.zone)

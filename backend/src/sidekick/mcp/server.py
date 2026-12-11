@@ -31,16 +31,20 @@ from sidekick.mcp.input_schemas import install_input_schema_lookup
 from sidekick.mcp.instructions import server_instructions
 from sidekick.mcp.instrument import instrument_mcp
 from sidekick.mcp.journal import register_journal_tools
+from sidekick.mcp.library_page_tools import register_library_page_tools
+from sidekick.mcp.library_tools import register_library_tools
 from sidekick.mcp.license import register_license_tools
 from sidekick.mcp.lifecycle import register_lifecycle_tools
 from sidekick.mcp.memory import register_memory_tools
 from sidekick.mcp.priority_tools import register_priority_tools
 from sidekick.mcp.ready_tools import register_ready_tools
 from sidekick.mcp.references import register_reference_tools
+from sidekick.mcp.repetition_tools import register_repetition_tools
 from sidekick.mcp.reply_scopes import WriteReplyScopes
 from sidekick.mcp.request_log import McpRequestLogging
 from sidekick.mcp.reschedule import register_reschedule_tools
 from sidekick.mcp.review import register_review_tools
+from sidekick.mcp.review_fact_tools import register_review_fact_tools
 from sidekick.mcp.rooms import remove_disabled_room_tools, room_actor_provider
 from sidekick.mcp.search import register_search_tools
 from sidekick.mcp.shopping import register_shopping_tools
@@ -131,6 +135,10 @@ def _register_tools(
     register_ready_tools(mcp, ctx)
     register_communication_tools(mcp, ctx)
     register_priority_tools(mcp, ctx)
+    register_library_tools(mcp, ctx)
+    register_library_page_tools(mcp, ctx)
+    register_review_fact_tools(mcp, ctx)
+    register_repetition_tools(mcp, ctx)
     register_change_tools(mcp, ctx)
     register_reschedule_tools(mcp, ctx)
     register_review_tools(mcp, ctx)

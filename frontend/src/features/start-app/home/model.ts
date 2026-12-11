@@ -17,7 +17,9 @@ type Generated = ToolResults["get_start"];
  */
 export type StartHome = { day: string } & Partial<
   Omit<Generated, "day" | "today">
-> & { today?: StartToday };
+> & { today?: StartToday; review?: StartReview | null };
+/** The day's review in get_start: counts alone, never a card (added to the generated answer with the library). */
+export type StartReview = { due: number; done_today: number };
 type GeneratedToday = NonNullable<Generated["today"]>;
 /** The part of today with its rows typed as StartTodayRow. */
 export type StartToday = Omit<GeneratedToday, "items"> & {
@@ -114,6 +116,7 @@ export function isQuiet(start: StartHome, hidden: ReadonlySet<string>) {
     !start.today?.items.length &&
     !start.waiting?.items.length &&
     !start.communications &&
+    dueCards(start) === 0 &&
     failedParts(start).length === 0
   );
 }
@@ -247,6 +250,11 @@ export function suggestionsMeta(
   const pending = start.suggestions?.pending_count ?? 0;
   if (pending <= 0) return undefined;
   return t.suggestionsWaiting(pending);
+}
+
+/** How many cards the day's review still holds; 0 when there is none or the server did not say. */
+export function dueCards(start: StartHome): number {
+  return start.review?.due ?? 0;
 }
 
 /** Where the Communications row leads: the room's own home. */

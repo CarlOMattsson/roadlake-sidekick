@@ -3,7 +3,7 @@ import { Fold } from "../mcp-apps/ui/fold";
 import { ChevronDownIcon } from "../mcp-apps/ui/icons";
 import { ReceiptBar, useReceipt } from "../mcp-apps/ui/receipt";
 import { EmptyState } from "../mcp-apps/ui/states";
-import { capabilityLines } from "./connections-labels";
+import { capabilityLines, isWatch } from "./connections-labels";
 import { ConfirmErase } from "./confirm-erase";
 import {
   ControlRow,
@@ -208,7 +208,9 @@ export function ConnectionsView({
 
   /** The kind, then when it was last used and when it ends (or ended), in the app's words for times. */
   function metaOf(row: ConnectionRecord): string {
-    const kind = labels.connectionKinds[row.kind];
+    const kind = isWatch(row)
+      ? labels.watchKind
+      : labels.connectionKinds[row.kind];
     if (row.status === "revoked")
       return `${kind} · ${labels.revokedWhen(whenText(row.revoked_at, now(), locale))}`;
     if (row.status === "expired")
@@ -283,7 +285,11 @@ export function ConnectionsView({
         {confirming === row.id ? (
           <ConfirmErase
             question={labels.revokeQuestion(row.label)}
-            detail={labels.revokeDetail[row.kind]}
+            detail={
+              isWatch(row)
+                ? labels.revokeWatchDetail
+                : labels.revokeDetail[row.kind]
+            }
             yes={busy === row.id ? labels.revoking : labels.revokeYes}
             no={labels.revokeNo}
             busy={busy !== null}

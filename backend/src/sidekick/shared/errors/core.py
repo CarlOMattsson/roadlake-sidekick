@@ -35,6 +35,13 @@ SidekickErrorReason = Literal[
     "tier_full",
     "contact_not_in_not_now",
     "link_not_found",
+    "library_off",
+    "library_page_exists",
+    "library_taken",
+    "library_item_processed",
+    "fact_already_decided",
+    "answer_too_old",
+    "review_off",
 ]
 
 

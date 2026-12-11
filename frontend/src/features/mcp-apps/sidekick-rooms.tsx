@@ -1,6 +1,6 @@
 /**
  * The rooms of the Sidekick app as the shell draws them. The shell speaks ShellRoomProps (an entry to
- * show, `visible`, `refreshKey`, `navigate`, `markDirty`); the six rooms speak the room contract of
+ * show, `visible`, `refreshKey`, `navigate`, `markDirty`); the rooms speak the room contract of
  * room-types.ts (a tool result as `initial`, a transport, `onNavigate`, `onDirty`). RoomAdapter is
  * the one thin translation between them, so a room knows nothing about the shell and the shell
  * nothing about a room's state. RoomId has one source, router.ts.
@@ -27,6 +27,7 @@ import {
 import { CommunicationsRoom } from "@/features/communications-app/room";
 import { ControlRoom } from "@/features/control-app/room";
 import { JournalRoom } from "@/features/journal-app/room";
+import { LibraryRoom } from "@/features/library-app/room";
 import { ShoppingRoom } from "@/features/shopping-app/room";
 import { ContactsRoom } from "@/features/work-app/contacts/contacts-room";
 import { StartRoom } from "@/features/start-app/room";
@@ -91,6 +92,9 @@ export function idInData(entry: NavEntry): string | undefined {
     "journal:entry": "entry",
     "journal:card": "entry",
     "journal:draft": "draft",
+    "library:item": "item",
+    "library:saved": "item",
+    "library:page": "page",
   };
   const key = keys[`${entry.room}:${entry.view}`];
   if (!key) return undefined;
@@ -133,6 +137,11 @@ function idOnlyResult(entry: NavEntry): unknown {
       return { draft: { id } };
     case "journal:source":
       return { source: { id } };
+    case "library:item":
+    case "library:saved":
+      return { item: { id } };
+    case "library:page":
+      return { page: { id } };
     default:
       return undefined;
   }
@@ -348,7 +357,7 @@ function adapt(Room: ComponentType<RoomProps>) {
   return Adapted;
 }
 
-/** The seven rooms, each behind its adapter. */
+/** The rooms, each behind its adapter. */
 export const SIDEKICK_ROOMS: RoomRegistry = {
   start: adapt(StartRoom),
   work: adapt(WorkRoom),
@@ -356,5 +365,6 @@ export const SIDEKICK_ROOMS: RoomRegistry = {
   contacts: adapt(ContactsRoom),
   shopping: adapt(ShoppingRoom),
   communications: adapt(CommunicationsRoom),
+  library: adapt(LibraryRoom),
   control: adapt(ControlRoom),
 };

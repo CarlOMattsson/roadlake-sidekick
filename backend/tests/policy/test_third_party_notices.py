@@ -48,13 +48,23 @@ def test_the_android_license_asset_is_fresh_and_names_the_notices() -> None:
     assert all(needle in text for needle in needles)
 
 
+def test_the_watch_license_asset_is_fresh_and_names_only_what_the_watch_app_holds() -> None:
+    tool = load_tool()
+    text = tool.WEAR_LICENSES.read_text()
+    assert text == tool.render_android_licenses(watch=True)
+    assert "androidx.wear.compose:compose-material3" in text and "Apache License" in text
+    assert "react " not in text and "@capacitor/core" not in text
+    assert "androidx.wear.compose" not in tool.ANDROID_LICENSES.read_text()
+
+
+@pytest.mark.parametrize("asset", ["ANDROID_LICENSES", "WEAR_LICENSES"])
 def test_a_stale_android_license_asset_is_reported(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    asset: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tool = load_tool()
     stale = tmp_path / "third-party-licenses.txt"
-    stale.write_text(tool.ANDROID_LICENSES.read_text() + "\nstale\n")
-    monkeypatch.setattr(tool, "ANDROID_LICENSES", stale)
+    stale.write_text(getattr(tool, asset).read_text() + "\nstale\n")
+    monkeypatch.setattr(tool, asset, stale)
     assert any("lags the lock files" in problem for problem in tool.check())
 
 

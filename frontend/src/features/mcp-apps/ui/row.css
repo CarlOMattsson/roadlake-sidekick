@@ -79,8 +79,10 @@ button.sk-row-open {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  /* Room for a last glyph's ink past its advance, which the clip would cut. */
+  /* Room for a last glyph's ink past its advance and for a descender (g, p), which the clip would cut. */
   padding-inline-end: 2px;
+  padding-block-end: 2px;
+  margin-block-end: -2px;
   font: var(--sk-type-meta);
   color: var(--sk-muted, light-dark(#5f6368, #a1a1aa));
 }
@@ -181,7 +183,8 @@ button.sk-row-open {
     .sidekick-shopping,
     .sidekick-communications,
     .sidekick-control,
-    .sidekick-start
+    .sidekick-start,
+    .sidekick-library
   )
   .sk-fold {
   display: flex;
@@ -243,7 +246,8 @@ h3 > .sk-fold:has(.sk-fold-meta) {
     .sidekick-shopping,
     .sidekick-communications,
     .sidekick-control,
-    .sidekick-start
+    .sidekick-start,
+    .sidekick-library
   )
   .sk-action-row {
   display: flex;
@@ -275,7 +279,8 @@ h3 > .sk-fold:has(.sk-fold-meta) {
     .sidekick-shopping,
     .sidekick-communications,
     .sidekick-control,
-    .sidekick-start
+    .sidekick-start,
+    .sidekick-library
   )
   .sk-action-row:active:not(:disabled) {
   background: var(--sk-surface);

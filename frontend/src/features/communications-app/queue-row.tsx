@@ -12,7 +12,7 @@ export type MetaPart = { text: string; overdue?: boolean };
 /**
  * The row's meta line (design 2.2), in the family's order: the time (how late a follow-up is, when to follow up, when
  * a later matter comes back, when it was resolved), the need (only under Waiting on me, where the group does not say
- * it), the draft, the person and the project. No part repeats the group's name.
+ * it), the draft, the person, the source and the project. No part repeats the group's name.
  */
 export function rowMetaParts(
   row: ItemRow,
@@ -48,6 +48,8 @@ export function rowMetaParts(
   if (row.draft && row.draft.state !== "cancelled")
     parts.push({ text: labels.draftShort[row.draft.state] });
   if (row.contact_name) parts.push({ text: row.contact_name });
+  const source = labels.source.names[row.source_kind];
+  if (source) parts.push({ text: source });
   if (row.project_title) parts.push({ text: row.project_title });
   return parts;
 }

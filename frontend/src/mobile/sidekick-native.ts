@@ -66,14 +66,16 @@ export type QueuedShoppingAdd = {
 
 /**
  * The record writes the phone's outbox takes besides purchases and added items, named after the tool the room called:
- * a new Task, an edit of a Task or a Project, and the journal (written or edited; held encrypted on the phone).
+ * a new Task, an edit of a Task or a Project, the journal (written or edited), and a link or text saved to the Library
+ * from the share sheet. The journal and the Library writes are held encrypted on the phone.
  */
 export type RecordWriteKind =
   | "create_task"
   | "update_task"
   | "update_project"
   | "write_journal_entry"
-  | "update_journal_entry";
+  | "update_journal_entry"
+  | "capture_to_library";
 
 /**
  * A record write that got no answer, to be sent again from the outbox with the same key. `generation` is the pairing

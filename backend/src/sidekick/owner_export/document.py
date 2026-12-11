@@ -22,6 +22,7 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_13,
     COLLECTIONS_ADDED_IN_FORMAT_14,
     COLLECTIONS_ADDED_IN_FORMAT_15,
+    COLLECTIONS_ADDED_IN_FORMAT_16,
     COLUMNS_ADDED_IN_FORMAT_7,
     COLUMNS_ADDED_IN_FORMAT_8,
     COLUMNS_ADDED_IN_FORMAT_14,
@@ -33,6 +34,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_AUTOMATIONS,
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
+    FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PHOTOS,
     FORMAT_WITHOUT_PRIORITIES,
     FORMAT_WITHOUT_READY_CONVERSATIONS,
@@ -235,6 +237,8 @@ def _collections_not_yet(format_version: int) -> frozenset[str]:
         missing |= COLLECTIONS_ADDED_IN_FORMAT_14
     if format_version <= FORMAT_WITHOUT_PRIORITIES:
         missing |= COLLECTIONS_ADDED_IN_FORMAT_15
+    if format_version <= FORMAT_WITHOUT_LIBRARY:
+        missing |= COLLECTIONS_ADDED_IN_FORMAT_16
     return frozenset(missing)
 
 

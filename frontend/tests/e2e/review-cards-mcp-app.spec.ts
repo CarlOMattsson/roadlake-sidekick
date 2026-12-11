@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { box, buildSurface, type SurfaceBundle } from "./surface-bundle";
 
-// The review cards (FlipCard, QuestionCard) measured in a real Chromium. No view uses them yet, so the spec builds a
+// The review card (FlipCard) measured by itself in a real Chromium: the spec builds a
 // test surface (review-cards-surface.tsx, see surface-bundle.ts) and loads it into a blank page: no host, no bridge, no
 // backend. This is neither a Claude nor an Android test. REVIEW_CARDS_OUT=<dir> also writes the screenshots (light and
 // dark, sv and en, inline 740/390/360 and fullscreen 1440/390/360).
@@ -20,7 +20,7 @@ test.beforeAll(async () => {
 });
 
 type Open = {
-  scene: "flip" | "flip-loading" | "flip-text" | "question";
+  scene: "flip" | "flip-loading" | "flip-text";
   width: number;
   height?: number;
   locale?: "sv" | "en";
@@ -58,7 +58,7 @@ async function open(page: Page, options: Open): Promise<string[]> {
       `<meta charset="utf-8"><style>${bundle.css}\n${SURFACE_CSS}</style></head>` +
       `<body data-density="${density}"><div id="root"></div><script>${bundle.js}</script></body></html>`,
   );
-  await expect(page.locator(".sk-flip, .sk-question").first()).toBeVisible();
+  await expect(page.locator(".sk-flip").first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return requests;
 }
@@ -209,27 +209,6 @@ test("loading: the face is a skeleton and the reveal is held", async ({
   );
 });
 
-test("question on 360: 48 high options, a wrong answer is asked again, the focus comes back to the first option", async ({
-  page,
-}) => {
-  await open(page, { scene: "question", width: 360 });
-  const options = page.locator(".sk-question__option");
-  await expect(options).toHaveCount(4);
-  for (const option of await options.all())
-    expect((await box(option)).height).toBeGreaterThanOrEqual(48);
-
-  await options.first().focus();
-  await page.keyboard.press("1");
-  await expect(page.getByRole("status")).toContainText("Inte riktigt.");
-  const retry = page.getByRole("button", { name: "Försök igen" });
-  expect((await box(retry)).height).toBe(48);
-  await retry.click();
-  await expect(options.first()).toBeFocused();
-  await page.keyboard.press("2");
-  await expect(page.getByRole("status")).toContainText("Rätt.");
-  await expect(page.getByRole("button", { name: "Nästa" })).toBeVisible();
-});
-
 test("screenshots", async ({ page }) => {
   test.skip(!OUT, "REVIEW_CARDS_OUT is not set");
   test.setTimeout(240_000);
@@ -287,31 +266,5 @@ test("screenshots", async ({ page }) => {
       );
       await open(page, { scene: "flip-loading", width: 390, locale, theme });
       await shot(page, `full-390-${locale}-${theme}-loading`);
-      for (const [label, extra] of [
-        ["open", {}],
-        ["checking", { chosen: "1", checking: "true" }],
-        ["right", { chosen: "1" }],
-        ["wrong", { chosen: "0" }],
-        ["offline", { offline: "true" }],
-      ] as const) {
-        await open(page, {
-          scene: "question",
-          width: 390,
-          locale,
-          theme,
-          height: 640,
-          extra,
-        });
-        await shot(page, `question-390-${locale}-${theme}-${label}`);
-      }
-      await open(page, {
-        scene: "question",
-        width: 1440,
-        locale,
-        theme,
-        height: 640,
-        extra: { chosen: "1" },
-      });
-      await shot(page, `question-1440-${locale}-${theme}-right`);
     }
 });

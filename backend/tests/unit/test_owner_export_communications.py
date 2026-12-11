@@ -152,7 +152,7 @@ def _document(
 
 
 def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
-    assert EXPORT_FORMAT_VERSION == 15
+    assert EXPORT_FORMAT_VERSION == 16
     assert {"communication_items", "communication_drafts"} == COLLECTIONS_ADDED_IN_FORMAT_13
     assert FORMAT_WITHOUT_COMMUNICATIONS == 12
     names = [source.name for source in EXPORT_SOURCES]
@@ -160,7 +160,7 @@ def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
 
     document = _document()
 
-    assert document["format_version"] == 15
+    assert document["format_version"] == 16
     counts = verify_export(document).collection_counts
     assert (counts["communication_items"], counts["communication_drafts"]) == (1, 1)
     verify_restorable(document)
@@ -456,7 +456,12 @@ def test_the_temporary_source_text_is_excluded_and_never_a_source() -> None:
     assert table in _document()["excluded"]
 
 
-_ADDED_LATER = {"memory_forgotten_facts", "memory_forgotten_units", "communication_source_context"}
+_ADDED_LATER = {
+    "memory_forgotten_facts",
+    "memory_forgotten_units",
+    "communication_source_context",
+    "library_vault_files",
+}
 
 
 def test_a_document_lists_the_exclusions_that_existed_at_its_head() -> None:

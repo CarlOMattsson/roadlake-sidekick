@@ -15,6 +15,9 @@ app's React rooms read exactly the structured content they read in Claude:
   `Idempotency-Key`)
 - `POST /companion/v1/tasks/{task_id}/reopen`   = `update_task` with `changes={"status": "todo"}`,
   only for a completed Task (the undo of a completion; `{"version"}` + `Idempotency-Key`)
+- `POST /companion/v1/tasks/{task_id}/reschedule` = `reschedule_tasks` with this one Task
+  (`{"version", "day"}`, the day as a date of the owner's + `Idempotency-Key`;
+  `companion:tasks:reschedule`)
 - `GET  /companion/v1/work/hierarchy`          = `get_work_hierarchy` (`limit`, `cursor`,
   `include_tasks`, and with it `process_id` for only that Process's node and Tasks)
 - `GET  /companion/v1/projects/{project_id}`    = `get_project`
@@ -40,7 +43,19 @@ app's React rooms read exactly the structured content they read in Claude:
   `untrash`; `sidekick.api.companion_trash`)
 - `GET  /companion/v1/start`, `GET /companion/v1/suggestions` and the suggestion decisions
   (`sidekick.api.companion_start`): the Start view and the inbox of suggestions from automations
+- `POST /companion/v1/library/captures`, `GET /companion/v1/library`,
+  `GET /companion/v1/library/{id}`, `POST /companion/v1/library/{id}/state`,
+  `GET /companion/v1/review`, `GET /companion/v1/review/cards/{id}` and
+  `POST /companion/v1/review/answers`: the reading library and the day's repetition
+  (`sidekick.api.companion_library`, `sidekick.api.companion_review`)
 - `POST /companion/v1/pair`                     exchange a pairing secret for a device credential
+- `POST /companion/v1/pair/requests`            a device without a keyboard (a watch) asks to be
+  paired: `{"pairing_secret", "label"}`, the secret being its own; 201 `{"code",
+  "expires_in_seconds", "interval_seconds"}`, the code to show. Only while the owner has the window
+  open (409 `pairing_closed` otherwise, and nothing is stored)
+- `POST /companion/v1/pair/requests/status`     `{"pairing_secret"}`: 200 `{"status":
+  "pending" | "approved", "expires_in_seconds", "interval_seconds"}`; `approved` means that
+  `/pair` takes the secret now. Never a credential (`sidekick.api.companion_pairing`)
 - `GET  /companion/v1/device`                   this device's own status, and `enabled_rooms`: the
   rooms this instance shows (`SIDEKICK_ENABLED_ROOMS`, in the app's order, `work` always), which the
   app reads so it draws no room that is switched off; `/pair` and `/device/renew` answer it too,
@@ -57,9 +72,11 @@ app's React rooms read exactly the structured content they read in Claude:
 - `DELETE /companion/v1/push/subscription`      remove it (204, idempotent)
 - `POST /companion/v1/push/test`                 queue a visible test notification to this device
   (202; five an hour per device; only with `SIDEKICK_PUSH_ENABLED`)
-- `GET  /companion/v1/reminders/pending`        the reminders not yet shown: `{"timezone", "items":
-  [{"id","kind","title","task_id","due_at"}], "summary": {"id","today","overdue"} | null}` (at
-  most 20 items, no description; `companion:push`)
+- `GET  /companion/v1/reminders/pending`        the reminders not yet shown: `{"timezone",
+  "actions", "items": [{"id","kind","title","task_id","due_at","version"}], "summary":
+  {"id","today","overdue"} | null}` (at most 20 items, no description; `actions` names what this
+  device may do with a due Task from the notification; `companion:push`); an item of kind `review`
+  has an empty title and `"review_due"`, the number of cards due, and nothing else about the cards
 - `POST /companion/v1/reminders/ack`            `{"ids": [...]}` (1-50): shown; 204, idempotent,
   the owner's own only
 
@@ -69,14 +86,16 @@ are in
 `/device` and `/device/renew` answers.
 
 The route groups live in sibling modules, each added to this router by `create_companion_router`:
-pairing and the device's own routes in `sidekick.api.companion_device`, push and reminders in
+pairing and the device's own routes in `sidekick.api.companion_device`, the request a watch makes
+before it is paired in `sidekick.api.companion_pairing`, push and reminders in
 `sidekick.api.companion_push`, the Work reads in `sidekick.api.companion_work`, Tasks and Steps in
 `sidekick.api.companion_tasks`, the Work writes (create and edit a Task, change a Project) in
 `sidekick.api.companion_work_writes`, the rooms Shopping and Journal
-(`/companion/v1/shopping/...`, `/companion/v1/journal/...`) in `sidekick.api.companion_rooms`, and
-deleting with undo, the trash list and emptying it in `sidekick.api.companion_trash`. This
-module holds what they share: the problem envelope, the route class, authentication and the body
-helpers.
+(`/companion/v1/shopping/...`, `/companion/v1/journal/...`) in `sidekick.api.companion_rooms`, the
+reading library and repetition in `sidekick.api.companion_library` and
+`sidekick.api.companion_review`, and deleting with undo, the trash list and emptying it in
+`sidekick.api.companion_trash`. This module holds what they share: the problem envelope, the route
+class, authentication and the body helpers.
 
 Every authenticated route verifies the bearer as a companion credential on each request (digest,
 purpose, expiry, revocation, active owner), checks the operation's device capability, and calls
@@ -98,6 +117,7 @@ with `RequestBody.read`, so the contract and the handler cannot disagree.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Awaitable, Callable, Collection, Coroutine
 from dataclasses import dataclass
 from datetime import datetime
@@ -121,11 +141,13 @@ from sidekick.api.pairing_budget import (
     DEFAULT_FAILURES_PER_CLIENT_PER_MINUTE,
     DEFAULT_RESERVE_PER_MINUTE,
     PairingBudget,
+    PollBudget,
 )
 from sidekick.companion.operations import CapabilityMissing
 from sidekick.companion.push_reminders import ReminderService
 from sidekick.companion.response_budget import ensure_within_budget
 from sidekick.composition import container_of
+from sidekick.library.domain.errors import LibraryRefusedError
 from sidekick.shared.auth import CompanionCredential
 from sidekick.shared.errors import (
     CLIENT_INPUT_ERRORS,
@@ -136,8 +158,9 @@ from sidekick.shared.errors import (
 from sidekick.shared.errors import ValidationError as SidekickValidationError
 from sidekick.shared.errors.core import InternalFaultError, PermissionDeniedError, SidekickError
 from sidekick.shared.observability import safe_log_fields
-from sidekick.shared.rooms import ROOMS, ordered
+from sidekick.shared.rooms import ROOMS, disabled_scopes, ordered
 from sidekick.shared.text_guard import contains_nul
+from sidekick.shared.types import Actor
 
 LOGGER = logging.getLogger("sidekick.companion")
 
@@ -153,6 +176,12 @@ API_VERSION = "companion.v1"
 PAIR_FAILURES_PER_CLIENT_PER_MINUTE = DEFAULT_FAILURES_PER_CLIENT_PER_MINUTE
 PAIR_FAILURES_PER_MINUTE = DEFAULT_FAILURES_GLOBAL_PER_MINUTE
 PAIR_RESERVE_PER_MINUTE = DEFAULT_RESERVE_PER_MINUTE
+# The requests a watch makes before it is paired. Each route has a budget of its own (per client,
+# for all clients, reserve; a minute), so neither can spend the one of `/pair`. Asking to be paired
+# is never refunded; a status answer is, so a watch that polls every five seconds spends nothing.
+PAIR_REQUEST_BUDGET = (5, 10, 2)
+PAIR_STATUS_BUDGET = (10, 30, 3)
+PAIR_POLLS_PER_MINUTE = 20
 MAX_TASK_BODY_BYTES = 4096
 _NO_STORE = {"Cache-Control": "no-store"}
 
@@ -190,13 +219,20 @@ PROBLEMS: tuple[ProblemKind, ...] = (
             "not_completed",
             "no_subscription",
             "renewal_not_due",
+            "pairing_closed",
         ),
         extra_fields=("renew_after",),
     ),
     ProblemKind(413, "payload_too_large", "Payload too large"),
     ProblemKind(415, "unsupported_media_type", "Unsupported media type"),
     ProblemKind(
-        422, "validation_error", "Request validation failed", reasons=("endpoint_not_allowed",)
+        422,
+        "validation_error",
+        "Request validation failed",
+        reasons=("endpoint_not_allowed", "library_off"),
+        # `refusal`: the closed code of a library rule that refused the input (`url_invalid`,
+        # `source_empty`, `too_long` ...); never a part of the refused text.
+        extra_fields=("refusal",),
     ),
     ProblemKind(429, "rate_limited", "Too many requests", headers=("Retry-After",)),
 )
@@ -245,12 +281,35 @@ def problem_response(request: Request, problem: CompanionProblem) -> JSONRespons
     )
 
 
+_VALIDATION_REASONS = ("library_off",)
+_REFUSAL_CODE = re.compile(r"[a-z][a-z_]{0,63}")
+
+
+def _library_refusal(error: LibraryRefusedError) -> CompanionProblem:
+    """422 with the library rule's closed code. The code is checked to be one: a refusal that is
+    anything else is sent without it, so a refused text could never be echoed."""
+
+    code = error.refusal if _REFUSAL_CODE.fullmatch(error.refusal) else None
+    return CompanionProblem(
+        422,
+        "validation_error",
+        "Request validation failed",
+        extra=None if code is None else {"refusal": code},
+    )
+
+
 def _translate(error: Exception) -> CompanionProblem | None:
     """The envelope for a known failure; `None` lets anything else become a server error."""
 
     if isinstance(error, CompanionProblem):
         return error
-    if isinstance(error, (RequestValidationError, SidekickValidationError)):
+    if isinstance(error, LibraryRefusedError):
+        return _library_refusal(error)
+    if isinstance(error, SidekickValidationError):
+        # Closed reasons only: the owner's own switch for the library.
+        reason = error.reason if error.reason in _VALIDATION_REASONS else None
+        return CompanionProblem(422, "validation_error", "Request validation failed", reason=reason)
+    if isinstance(error, RequestValidationError):
         return CompanionProblem(422, "validation_error", "Request validation failed")
     if isinstance(error, InternalFaultError):
         return None
@@ -376,7 +435,7 @@ class CompanionRouteSpec:
     """What one companion route is, declared once where it is registered: the HTTP method, the
     path under `COMPANION_PREFIX`, the operation name (the log line, the capability check and the
     published contract's `operationId`), its JSON body, and the response status.
-    `unauthenticated` is only for the pairing exchange."""
+    `unauthenticated` is only for pairing: the exchange, and a watch's request and its status."""
 
     method: str
     path: str
@@ -529,6 +588,18 @@ def credential_for(request: Request) -> Awaitable[CompanionCredential]:
     return run_in_threadpool(companion_credential, request)
 
 
+def within_rooms(actor: Actor, rooms: Collection[str]) -> Actor:
+    """The actor minus the scopes of the rooms this instance switches off.
+
+    The MCP surface narrows its actor the same way (`room_actor_provider`), so a view that reads
+    across rooms (Start, the inbox, the day's cards) never shows or applies what belongs to a room
+    that is off, whatever the device was granted.
+    """
+
+    off = disabled_scopes(rooms)
+    return Actor(actor.user_id, actor.scopes - off) if off else actor
+
+
 Credential = Annotated[CompanionCredential, Depends(authenticated)]
 IdempotencyKey = Annotated[str, Header(alias="Idempotency-Key", min_length=8, max_length=128)]
 
@@ -565,8 +636,11 @@ def create_companion_router(
     # The route groups live in sibling modules, which import this one; the imports wait until
     # this module is complete.
     from sidekick.api.companion_device import add_device_routes
+    from sidekick.api.companion_library import add_library_routes
     from sidekick.api.companion_license import add_license_routes
+    from sidekick.api.companion_pairing import add_pairing_request_routes
     from sidekick.api.companion_push import add_push_routes
+    from sidekick.api.companion_review import add_review_routes
     from sidekick.api.companion_rooms import add_room_routes
     from sidekick.api.companion_start import add_start_routes
     from sidekick.api.companion_tasks import add_task_routes
@@ -575,11 +649,19 @@ def create_companion_router(
     from sidekick.api.companion_work_writes import add_work_write_routes
 
     add_device_routes(router, failed_pairings, enabled_rooms)
+    add_pairing_request_routes(
+        router,
+        request_budget=PairingBudget(*PAIR_REQUEST_BUDGET, clock),
+        status_budget=PairingBudget(*PAIR_STATUS_BUDGET, clock),
+        polls=PollBudget(PAIR_POLLS_PER_MINUTE, clock),
+    )
     add_push_routes(router)
     add_work_routes(router)
     add_task_routes(router)
     add_work_write_routes(router)
     add_room_routes(router, rooms)
+    add_library_routes(router, rooms)
+    add_review_routes(router, rooms)
     add_start_routes(router, rooms)
     add_trash_routes(router, rooms)
     add_license_routes(router)

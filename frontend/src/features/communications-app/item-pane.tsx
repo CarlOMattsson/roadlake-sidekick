@@ -17,6 +17,7 @@ import { LinkSheet } from "./link-picker";
 import { LinksSection, linksOf } from "./links-section";
 import { MatterAnswers, MatterChips } from "./matter-props";
 import { MatterNote, TitleEdit } from "./matter-note";
+import { SourceSection } from "./source-section";
 import type {
   CommunicationsTransport,
   ItemChangeRow,
@@ -39,7 +40,8 @@ type Trashed = { id: string; version: number; busy: boolean; failed: boolean };
 
 /**
  * The matter (design 2026-12-01 §2.3): it reads like a letter and is decided like a decision card. The title (a tap
- * edits it), who and what it is about as rows that open the record, where it stands as read text, the reply draft as
+ * edits it), who and what it is about as rows that open the record, where it stands as read text, the source it lives
+ * in with its temporary text (source-section.tsx), the reply draft as
  * its own card (`draft`, one column), the property chips, and the answers Later ⌄ and Resolved. Its ⋯ holds Edit,
  * Link …, one Remove link per link, Move to trash and Memory and control. Every write goes at the
  * version read; one someone else got in first reads the matter again and says so, and a note being written stays.
@@ -52,6 +54,9 @@ export function ItemPane({
   api,
   onBack,
   onNavigate,
+  onOpenLink,
+  sendMessage,
+  narrow,
   onWritten,
   draft,
   children,
@@ -60,10 +65,18 @@ export function ItemPane({
   locale: string;
   open: OpenItem;
   /** What the matter reaches beyond itself: the link search, a new Task, the trash. Each absent where the host lacks it. */
-  api: Pick<CommunicationsTransport, "search" | "createTask" | "trash">;
+  api: Pick<
+    CommunicationsTransport,
+    "search" | "createTask" | "trash" | "eraseSourceText"
+  >;
   /** The phone's way back to the queue; absent beside the queue. */
   onBack?: () => void;
   onNavigate?: (target: RoomTarget) => void;
+  /** Opens the source through the host; resolves false when the host would not. */
+  onOpenLink?: (url: string) => Promise<boolean>;
+  sendMessage?: (text: string) => Promise<boolean>;
+  /** One column (a phone): the source text starts folded, so the matter stays on one screen. */
+  narrow: boolean;
   onWritten: () => void;
   /** The draft's card (one column), between the note and the chips. */
   draft?: ReactNode;
@@ -82,9 +95,11 @@ export function ItemPane({
   const [linking, setLinking] = useState(false);
   const [trashed, setTrashed] = useState<Trashed | undefined>(undefined);
   const [trashFailed, setTrashFailed] = useState(false);
+  const [eraseFailed, setEraseFailed] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const trashKey = useRef<PendingKey | undefined>(undefined);
   const restoreKey = useRef<PendingKey | undefined>(undefined);
+  const eraseKey = useRef<PendingKey | undefined>(undefined);
 
   const moreShown = Boolean(item) && !trashed;
   const more = moreShown ? (
@@ -174,10 +189,33 @@ export function ItemPane({
         trashKey.current.key,
       );
       trashKey.current = undefined;
+      open.dropSourceText();
       setTrashed({ id: item.id, version, busy: false, failed: false });
       onWritten();
     } catch {
       setTrashFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  /** Erases the temporary source text now. There is no Undo: Claude can read the source again. */
+  async function eraseSourceText() {
+    if (!item || !api.eraseSourceText) return;
+    setMenuOpen(false);
+    moreButton.current?.focus();
+    eraseKey.current = keyFor(
+      eraseKey.current,
+      JSON.stringify([item.id, open.sourceText.rows.map((row) => row.id)]),
+    );
+    setBusy(true);
+    setEraseFailed(false);
+    try {
+      const { key } = eraseKey.current;
+      const { eraseSourceText: erase } = api;
+      await open.eraseSourceText(() => erase(item.id, key));
+      eraseKey.current = undefined;
+    } catch {
+      setEraseFailed(true);
     } finally {
       setBusy(false);
     }
@@ -306,6 +344,13 @@ export function ItemPane({
               }}
             />
           ))}
+          {api.eraseSourceText && open.sourceText.rows.length > 0 ? (
+            <MenuItem
+              label={labels.source.clear}
+              disabled={busy}
+              onChoose={() => void eraseSourceText()}
+            />
+          ) : null}
           {api.trash ? (
             <MenuItem
               label={m.trash}
@@ -385,10 +430,22 @@ export function ItemPane({
         onDraft={setNote}
         onSave={() => void saveNote()}
       />
+      <SourceSection
+        item={item}
+        text={open.sourceText}
+        labels={labels}
+        narrow={narrow}
+        onOpenLink={onOpenLink}
+        sendMessage={sendMessage}
+      />
       {draft}
-      {outcome === "failed" || trashFailed ? (
+      {outcome === "failed" || trashFailed || eraseFailed ? (
         <p className="comm-row-error" role="alert">
-          {trashFailed ? m.trashFailed : labels.saveFailed}
+          {trashFailed
+            ? m.trashFailed
+            : eraseFailed
+              ? labels.source.clearFailed
+              : labels.saveFailed}
         </p>
       ) : null}
       <MatterChips

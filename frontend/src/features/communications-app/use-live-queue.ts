@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createPoller, type Poller } from "./poller";
+import { checkedSince } from "./sources";
 import {
   applyPoll,
   pollHadNews,
@@ -129,6 +130,20 @@ export function useLiveQueue({
     if (startRead) fetchQueue(DEFAULT_FILTER);
   }, [startRead, fetchQueue]);
 
+  // A poll carries matters and drafts, not reviews: when it says a matter was checked since the reviews held, they are
+  // read again, and only they change (the rows held, further pages too, stay).
+  const readReviews = useCallback(() => {
+    const asked = generation.current;
+    apiRef.current.list(filterRef.current).then(
+      (answer) => {
+        const current = queueRef.current;
+        if (asked !== generation.current || !current) return;
+        show({ ...current, reviews: answer.reviews });
+      },
+      () => undefined,
+    );
+  }, [show]);
+
   const poller = useRef<Poller | null>(null);
   const tick = useCallback(async (): Promise<"news" | "calm"> => {
     const poll = apiRef.current.poll;
@@ -153,8 +168,9 @@ export function useLiveQueue({
     }
     show(outcome.queue);
     onPollRef.current?.(outcome);
+    if (checkedSince(outcome.queue.reviews, answer.items)) readReviews();
     return pollHadNews(answer) ? "news" : "calm";
-  }, [read, show]);
+  }, [read, readReviews, show]);
 
   const [shown, setShown] = useState(documentShown);
   useEffect(() => {

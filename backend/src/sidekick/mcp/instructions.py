@@ -13,12 +13,14 @@ _DATA_WORDS: dict[Room, tuple[str, ...]] = {
     "contacts": ("contacts",),
     "journal": ("journal",),
     "shopping": ("shopping",),
+    "library": ("saved articles and wiki",),
 }
 _TRIGGER_WORDS: dict[Room, tuple[str, ...]] = {
     "work": ("att göra", "idag", "projekt"),
     "shopping": ("inköp", "handla"),
     "journal": ("dagbok",),
     "contacts": ("kontakt",),
+    "library": ("bibliotek", "läsa"),
 }
 _CARD_TOOLS: dict[Room, tuple[str, ...]] = {
     "shopping": ("add_shopping_items", "update_shopping_item"),

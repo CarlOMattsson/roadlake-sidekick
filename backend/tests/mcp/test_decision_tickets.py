@@ -657,6 +657,7 @@ async def test_every_tool_with_a_ticket_binding_takes_the_ticket_and_is_an_app_o
         "run_ai_plan",
         "approve_automation",
         "approve_suggestion_group",
+        "decide_review_facts",
         "revoke_connection",
     }
     for name, tool in bound.items():
@@ -683,6 +684,19 @@ async def test_the_app_only_tools_without_a_ticket_are_exactly_the_photo_and_rep
     # still refused without the origin mark. A tool added here needs a ticket or a decision.
     # `poll_communications` is the open Communications room's own read: it decides nothing, so no
     # ticket is needed, and it is refused by name without the origin mark.
+    # The Library and Repetition calls: `capture_to_library` is the owner's own text,
+    # `get_review_card` and `answer_review` the owner's own review of cards already made, and
+    # `export_library_vault` a download of the owner's own records; none decides about something a
+    # model made. `decide_review_facts` does, so it takes a ticket.
+    library_and_review = {
+        "capture_to_library",
+        "get_review_card",
+        "answer_review",
+        "export_library_vault",
+    }
     assert without_ticket == (
-        set(JOURNAL_PHOTO_TOOL_NAMES) | AUTOMATION_REPORT_APP_TOOLS | {"poll_communications"}
+        set(JOURNAL_PHOTO_TOOL_NAMES)
+        | AUTOMATION_REPORT_APP_TOOLS
+        | {"poll_communications"}
+        | library_and_review
     )

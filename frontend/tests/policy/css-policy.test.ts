@@ -39,6 +39,7 @@ import {
 const scannedDirs = [
   "mcp-apps",
   "communications-app",
+  "library-app",
   "work-app",
   "journal-app",
   "shopping-app",

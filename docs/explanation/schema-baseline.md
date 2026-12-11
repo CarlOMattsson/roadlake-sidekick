@@ -238,6 +238,47 @@ read, insert and update all three tables and may not delete: a priority is ended
 back drops the three tables, which loses only the priorities written after it. The text of a priority is the owner's
 own and is never logged, audited or read into memory.
 
+## Migration 129: the reading library
+
+`129_library.py` is an additive (expand) migration. It adds seven tables. `library_items` is one saved source: a title, an
+optional address (never fetched by the server, with a digest of its normalised form so one untrashed source per owner
+holds it), a pasted capture that waits to be processed or the processed, neutralised body, and what the owner says
+about their reading (`added`, `skimmed` or `read`, with its times). Whether a source is memorised is never stored; it is
+computed from the schedule of its cards. `library_pages` is the wiki, one page per topic keyed by its title for
+`[[Title]]` links, `library_page_revisions` keeps what a page said before, and `library_item_pages` says which sources
+belong to which page. `library_facts` holds short question and answer pairs that Claude proposes and the owner accepts
+or rejects; their text never changes. `library_vault_files` is the manifest of the Obsidian folder, derived and rebuilt
+from the files, and `library_settings` is one row per owner with the library and the mirror off until the owner turns
+them on.
+
+`review_cards.library_fact_id`, which migration 121 left without a foreign key, now points at `library_facts`, so an
+erased fact takes its card and its answers with it. Every link is a composite foreign key with the owner, so a row
+cannot point at another owner's record, and rows leave with the owner's account. The application role may read, insert,
+update and delete, except that it never deletes `library_settings` and never updates a page revision or a link between
+a source and a page. Rolling the migration back drops the tables and the cards of library facts, which loses only what
+the library holds. The owner export carries all of it except the vault manifest (format 16).
+
+## Migration 130: the repetition reminder
+
+`130_push_review_reminders.py` lets a push reminder be of kind `review`: `push_reminders` gains a nullable count,
+`review_due`, and the kind and shape CHECKs a branch for it, so the daily repetition reminder carries a number and no
+title. One reminder per owner and day is a database guarantee through the existing unique `(user_id, dedup_key)`. The
+migration is marked `contract` because it replaces two CHECKs; the previous image keeps working on the result. Rolling it
+back removes the review reminders first.
+
+## Migration 131: pairing requests from a watch
+
+`131_companion_pairing_requests.py` is an additive (expand) migration. It adds two tables. `companion_pairing_window` has
+at most one row: for whom and until when, 10 minutes at most, the owner has opened the server for pairing requests.
+`companion_pairing_requests` has one row per device that asked while the window was open: the name the device gives itself
+(40 plain ASCII characters at most) and keyed digests of its secret and of its short code. Neither the secret nor the code
+is stored, and there is no column for rights. An approved request points at an ordinary `companion_pairings` row.
+
+Opening the window again deletes every request. The application role may read, insert and update the window; on the
+requests it may read, insert and delete, and update only `approved_at` and `pairing_id`, so what a device sent cannot be
+changed afterwards. Neither table is exported. Rolling the migration back drops the two tables; a device that is already
+paired keeps its credential.
+
 ## Changing the schema: the checked-in fingerprint
 
 `backend/tests/fixtures/baseline-catalogue.json` is the schema fingerprint: after `yoyo apply` on an empty database,

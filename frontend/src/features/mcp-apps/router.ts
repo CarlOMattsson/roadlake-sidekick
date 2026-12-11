@@ -18,6 +18,7 @@ export const ROOM_IDS = [
   "contacts",
   "shopping",
   "communications",
+  "library",
   "control",
 ] as const;
 export type RoomId = (typeof ROOM_IDS)[number];
@@ -41,7 +42,7 @@ export const PRIMARY_ROOM_IDS = [
 ] as const satisfies StripRow;
 type StripRow = readonly RoomId[] & { readonly length: 1 | 2 | 3 | 4 };
 /** Rooms used about once a week or less: rows of the strip's last cell, "Mer ⌄", in order. */
-export const MORE_ROOM_IDS = ["contacts", "communications"] as const;
+export const MORE_ROOM_IDS = ["contacts", "communications", "library"] as const;
 /** Every room the strip leads to: its cells, then the rows of Mer (the narrow room picker lists them in this order). */
 export const STRIP_ROOM_IDS = [...PRIMARY_ROOM_IDS, ...MORE_ROOM_IDS] as const;
 export type StripRoomId = (typeof STRIP_ROOM_IDS)[number];
@@ -53,12 +54,14 @@ export const ROOT_VIEW = "root";
  * The view a room opens on. The names are the room's own; a room maps an unknown view to its root.
  * start: root (the home view, get_start), suggestions (the suggestion inbox), suggestion (one suggestion, a record), decided (the receipt card of a decision or an undo, inline only),
  *   automations (the automations), automation (one automation with its approval, a record), priorities (the owner's
- *   priorities board).
+ *   priorities board), review (the day's review, one card at a time), facts (fact cards Claude proposes, the owner chooses).
  * work: agenda, board, hierarchy, task, project, process, changes (confirmation card), review (the review queue's card).
  * journal: day, entry, card (one entry as a compact card), draft, pending.
  * contacts: list, contact (with context), compact (one contact record).
  * shopping: list, lists, batch (items just added or updated).
  * communications: root (the queue, get_communications).
+ * library: root (what there is to read), list (the rows of a list or a search as a card), saved (the receipt of a save, inline only),
+ *   item (one source, a record), page (one wiki page, a record), settings (the library switched on or off, inline only).
  * control: trash, changes, memory, activity, connections.
  */
 export type Route = { room: RoomId; view: string };
@@ -72,6 +75,7 @@ const communications = (view: string): Route => ({
   room: "communications",
   view,
 });
+const library = (view: string): Route => ({ room: "library", view });
 const control = (view: string): Route => ({ room: "control", view });
 
 /** Tool name to route. Contact tools belong to Contacts although their resource is the Work app. */
@@ -86,6 +90,8 @@ export const TOOL_ROUTES: Readonly<Record<string, Route>> = {
   get_automation: start("automation"),
   get_priorities: start("priorities"),
   set_priorities: start("priorities"),
+  get_review: start("review"),
+  propose_review_facts: start("facts"),
   // Work
   get_work_agenda: work("agenda"),
   get_work_board: work("board"),
@@ -115,6 +121,16 @@ export const TOOL_ROUTES: Readonly<Record<string, Route>> = {
   update_shopping_item: shopping("batch"),
   // Communications (opt-in; only get_communications opens the app)
   get_communications: communications(ROOT_VIEW),
+  // Library (opt-in)
+  list_library: library("list"),
+  search_library: library("list"),
+  get_library_item: library("item"),
+  update_library_item: library("item"),
+  process_library_capture: library("item"),
+  save_to_library: library("saved"),
+  get_library_page: library("page"),
+  save_library_page: library("page"),
+  update_library_settings: library("settings"),
   // Control
   list_trash: control("trash"),
   list_recent_changes: control("changes"),
@@ -205,6 +221,22 @@ export function routeForShape(structured: unknown): Route | undefined {
     typeof data.hidden === "number"
   )
     return start("suggestions");
+  // The library: a page has its text, a source its reading step, and an empty list names the view it answers.
+  if (hasString(data.page, "body_markdown")) return library("page");
+  if (hasString(data.item, "reading_state"))
+    return library("already_saved" in data ? "saved" : "item");
+  if (
+    Array.isArray(data.items) &&
+    (data.items.length > 0
+      ? everyItem(data.items, (item) => hasString(item, "reading_state"))
+      : typeof data.view === "string" && Array.isArray(data.topics))
+  )
+    return library("list");
+  // get_review: how many cards are due; propose_review_facts: the facts that wait for the owner's choice.
+  if (typeof data.due === "number" && typeof data.done_today === "number")
+    return start("review");
+  if (typeof data.proposal_id === "string" && Array.isArray(data.facts))
+    return start("facts");
   if (hasString(data.suggestion, "id")) return start("suggestion");
   if (
     Array.isArray(data.items) &&

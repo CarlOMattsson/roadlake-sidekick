@@ -33,7 +33,13 @@ const zero = {
   deferred: 0,
   resolved: 0,
 };
-const empty = { counts: zero, items: [], next_cursor: null, poll_cursor: "c0" };
+const empty = {
+  counts: zero,
+  items: [],
+  next_cursor: null,
+  poll_cursor: "c0",
+  reviews: [],
+};
 
 function mount(
   answers: Record<string, (args: Record<string, unknown>) => unknown>,

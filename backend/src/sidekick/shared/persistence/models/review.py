@@ -78,9 +78,9 @@ class ReviewCardRow(Base):
     """One card per contact (face to name) or per library fact, with its cached schedule.
 
     The schedule columns are what folding the card's log gives; `scheduler_version` names the rules
-    that did it. Exactly the key that matches `source_kind` is set. `library_fact_id` carries no
-    foreign key until the table of library facts exists. A card the source no longer supports is
-    retired (`retired_at`), not deleted, and comes back with its history if the source returns.
+    that did it. Exactly the key that matches `source_kind` is set. A card the source no longer
+    supports is retired (`retired_at`), not deleted, and comes back with its history if the source
+    returns; a source that is erased takes its card with it.
     """
 
     __tablename__ = "review_cards"
@@ -89,6 +89,12 @@ class ReviewCardRow(Base):
             ["contact_id", "owner_id"],
             [f"{SCHEMA}.contacts.id", f"{SCHEMA}.contacts.owner_id"],
             name="fk_review_cards_contact_owner",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["library_fact_id", "owner_id"],
+            [f"{SCHEMA}.library_facts.id", f"{SCHEMA}.library_facts.owner_id"],
+            name="fk_review_cards_library_fact_owner",
             ondelete="CASCADE",
         ),
         UniqueConstraint("id", "owner_id", name="uq_review_cards_id_owner"),

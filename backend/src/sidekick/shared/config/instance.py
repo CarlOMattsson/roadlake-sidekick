@@ -32,7 +32,8 @@ class InstanceSettings(SettingsGroup):
     enabled_rooms: str = Field(
         default=DEFAULT_ENABLED_ROOMS,
         description="Comma-separated rooms shown: work, start, journal, shopping, contacts, "
-        "communications, control. Work and Start are always on. Communications is off unless "
+        "communications, library, control. Work and Start are always on. Communications and "
+        "Library are off unless "
         "named.",
     )
     communications_context: str = Field(

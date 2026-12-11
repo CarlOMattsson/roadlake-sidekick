@@ -46,8 +46,9 @@ import java.util.concurrent.atomic.AtomicReference
  * A write that expired or that the server refused stays in its queue as failed (`queuedWrites().failed`); the page shows it
  * and the user retries it (`retryQueuedWrite`) or removes it (`removeQueuedWrite`).
  *
- * Offline writes of records: `queueRecordWrite` puts a new Task, an edit of a Task or a Project, or a journal entry written
- * or edited, that got no answer in a queue (`queuedWrites().records` lists them). What the user wrote in the journal waits in
+ * Offline writes of records: `queueRecordWrite` puts a new Task, an edit of a Task or a Project, a journal entry written
+ * or edited, or a link or text saved to the library from the share sheet, that got no answer in a queue (`queuedWrites().records`
+ * lists them). What the user wrote in the journal, and what was saved to the library, waits in
  * a queue that is encrypted at rest with a Keystore key; it reaches the page only through `queuedWrites`, to be drawn as
  * waiting, and is erased when the server has taken it and when the phone is unpaired. Nothing of it is logged.
  *
@@ -215,10 +216,11 @@ class SidekickNativePlugin : Plugin() {
 
     /**
      * Queues a record write the page could not send: `{ kind, subjectId?, version?, body, idempotencyKey }` with `kind` the
-     * name of the tool (`create_task`, `update_task`, `update_project`, `write_journal_entry`, `update_journal_entry`), the
+     * name of the tool (`create_task`, `update_task`, `update_project`, `write_journal_entry`, `update_journal_entry`,
+     * `capture_to_library`), the
      * `body` the page built for the route (an edit's carries its `version`), the key of the attempt that got no answer and the
      * `generation` that attempt's rejection carried, bound as for [queuePurchase]. An edit names the row (`subjectId`, a
-     * UUID) and the `version` it rests on. A journal write is kept encrypted. Resolves `{ queued }`; the same key queued again
+     * UUID) and the `version` it rests on. A journal write and a library capture are kept encrypted. Resolves `{ queued }`; the same key queued again
      * is the same write. `queued: false` also when the row already has a different edit waiting that cannot be folded in.
      */
     @PluginMethod
@@ -564,10 +566,11 @@ class SidekickNativePlugin : Plugin() {
             OutboxKind.PROJECT_EDIT,
             OutboxKind.JOURNAL_CREATE,
             OutboxKind.JOURNAL_EDIT,
+            OutboxKind.LIBRARY_CAPTURE,
         )
 
-        /** The body fields that carry what the user wrote, most telling first: a failed write shows the first one it has. */
-        val TEXT_FIELDS = listOf("source_text", "append_text", "description", "summary")
+        /** The body fields that carry what the user wrote, most telling first: a failed write shows the first one it has (a library capture without text, its link). */
+        val TEXT_FIELDS = listOf("source_text", "append_text", "description", "summary", "text", "url")
 
         /** The server takes at most 50 items per add (`AddItemsBody`). */
         const val MAX_ADD_ITEMS = 50

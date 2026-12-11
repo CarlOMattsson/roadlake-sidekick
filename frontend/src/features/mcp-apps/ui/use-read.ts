@@ -12,8 +12,8 @@ export type Read<T> =
  * `refreshKey` keeps the last result on screen until the new answer arrives, and an answer from a superseded read
  * or an unmounted caller is dropped.
  *
- * `initial` is a result the caller already holds: it is the first state, and the first read is skipped. Only a retry
- * reads it again. Whether one was given is fixed at mount.
+ * `initial` is a result the caller already holds: it is the first state, and the first read is skipped. A retry or a
+ * new `refreshKey` (another room wrote) reads it again. Whether one was given is fixed at mount.
  *
  * The third element replaces the result with a value the caller got another way (the reply to a write).
  */
@@ -22,7 +22,8 @@ export function useRead<T>(
   refreshKey = 0,
   initial?: T,
 ): [Read<T>, () => void, (value: T) => void] {
-  const [carried] = useState(initial !== undefined);
+  // The refreshKey the result was held at; undefined without one.
+  const [heldAt] = useState(initial === undefined ? undefined : refreshKey);
   const [state, setState] = useState<Read<T>>(
     initial === undefined
       ? { phase: "reading" }
@@ -30,7 +31,7 @@ export function useRead<T>(
   );
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!read || (carried && attempt === 0)) return undefined;
+    if (!read || (heldAt === refreshKey && attempt === 0)) return undefined;
     let live = true;
     // A read that throws at once is a failed read too.
     new Promise<T>((resolve) => resolve(read())).then(
@@ -44,7 +45,7 @@ export function useRead<T>(
     return () => {
       live = false;
     };
-  }, [read, refreshKey, attempt, carried]);
+  }, [read, refreshKey, attempt, heldAt]);
   const retry = useCallback(() => {
     setState({ phase: "reading" });
     setAttempt((value) => value + 1);

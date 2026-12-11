@@ -97,7 +97,7 @@ Shared React rooms + SidekickShell (frontend/src/features/mcp-apps)
 
 The widget and the Today view share a native cache of today's tasks with a visible last-sync time.
 There is a durable outbox only for reviewed task completion commands made from the widget
-(`frontend/android/app/src/main/kotlin/com/roadlake/sidekick/today/Outbox.kt`): one entry per task, retried
+(`frontend/android/companion-core/src/main/kotlin/com/roadlake/sidekick/today/Outbox.kt`): one entry per task, retried
 with the original key and version, and dropped when too old. A conflict is never rebased
 automatically. Journal and contact content is not cached. PostgreSQL stays authoritative.
 
@@ -272,6 +272,55 @@ transaction, idempotency record and audit event.
   One call decides one to three cards; the owner is always the credential's, never named in the body.
 - **No editing.** The phone approves or dismisses a card as written. The request bodies name no `edits`, so a card's
   payload cannot be changed from here; that stays in the app in Claude.
+
+## Amendment 2026-12-11: acting on a reminder
+
+The notification of a due task has the buttons "Klar" and "Imorgon" (Done, Tomorrow). A watch that mirrors the phone's
+notifications shows the same buttons and the phone carries them out.
+
+- **One new route and capability.** `POST /companion/v1/tasks/{task_id}/reschedule` with `{"version", "day"}` calls the
+  use case of the MCP tool `reschedule_tasks` with exactly one task. `companion:tasks:reschedule` opens only that. It does
+  not need `companion:tasks:read`: a device without it gets a receipt (id, version, status), as for a completion. It is
+  in `--preset app`; a device paired earlier needs `grant --scope companion:tasks:reschedule`.
+- **The day is a date, decided at the press** in the owner's time zone. A relative day would mean another day when a press
+  that waited for a network is sent after midnight, and would change the body under the same idempotency key.
+- **The server says what may be offered.** `GET /companion/v1/reminders/pending` carries each task's `version` and the
+  `actions` this device has the capability for. No button is drawn that the server would refuse, and an older server,
+  which names neither, gives no buttons.
+- **The press only writes to the outbox.** The receiver is not exported, its PendingIntents are explicit and immutable, and
+  it opens no activity. The idempotency key is made of the reminder, the version, the action and the day, so a press
+  delivered twice is one request. The notification goes when the press is safely stored, and stays when it could not be.
+- **The outbox holds two kinds of taps**, completions and moves. A completion replaces a move of the same task that has
+  never been tried. A refusal is never rebased: the tap leaves the queue and a notification without a title says so.
+
+### Share to the Library (2026-12-11)
+
+- **The share sheet has a third choice, Library**, shown only when the server names `library` among the device's rooms. A
+  share with a link then starts on it; every other share still starts on Task. Nothing is written before Save.
+- **`POST /companion/v1/library/captures`** takes `url`, `title` and `text` with an `Idempotency-Key`, under a capability of
+  its own, `companion:library:write`, that opens no read. The phone reads only the status of the answer.
+- **Without a network the capture waits in the encrypted queue** that journal text uses, not in the plain outbox: what
+  somebody saves to read says as much about them as what they write. It is erased when the server has taken it and when
+  the phone is unpaired. The app has no Library room, so the queue notice shows what is waiting and what was refused.
+
+## Amendment 2026-12-11: a watch app
+
+- **A separate Wear OS app in native Compose**, the module `:wear`. Wear OS has no WebView, so neither Capacitor nor the
+  React rooms can run there. It is small on purpose: Today with Done and Tomorrow, and the shopping lists with ticking.
+- **It shares the phone's native code, not its data.** `:companion-core` holds the companion client, the Keystore pairing,
+  the Today cache and the outbox; both apps use them, and the rules of "Offline" and "acting on a reminder" apply to both.
+- **The watch talks to the server itself** over public HTTPS, with a pairing and capabilities of its own. Nothing is
+  relayed through the phone, so neither app needs Google Play services, and revoking one leaves the other.
+- **Pairing without typing a secret.** The watch makes its own secret, asks to be paired and shows a short code; the owner
+  approves the code at the server, and the watch then exchanges the secret at the ordinary pairing route. The owner types
+  the address once. A watch without a screen lock is refused.
+- **What it keeps is little and encrypted:** ten titles of Today and the copied shopping lists, with Keystore keys. A 401
+  or a disconnect erases the pairing, the copies and the queue.
+- **It syncs when opened, after a tap, and about every half hour.** There is no socket and no push to the watch.
+- **A Tile and a complication, without a network call of their own.** The Tile shows the first three titles of Today and how
+  many more there are, or only the number when the owner hides titles on the watch; it has a button to the shopping lists
+  and never shows what is on them. The complication is a number and has no field for a title, because a watch face is
+  seen by everyone near it. Both are drawn from what is stored and drawn again only when that has changed.
 
 ## Alternatives considered
 

@@ -7,6 +7,7 @@ import {
   controlSv,
   type ControlLabels,
 } from "@/features/control-app/labels";
+import { trashItem } from "@tests/helpers/trash-item";
 import { HistoryView } from "@/features/control-app/history-view";
 import { TrashView } from "@/features/control-app/trash-view";
 import type {
@@ -300,13 +301,13 @@ describe("History in the full view from 48rem", () => {
 });
 
 describe("Trash in the full view from 48rem", () => {
-  const item: TrashItem = {
+  const item: TrashItem = trashItem({
     kind: "task",
     id: "019f0000-0000-7000-8000-000000000101",
     label: "Förbered pitchen",
     trashed_at: "2026-11-19T13:30:00Z",
     version: 4,
-  };
+  });
 
   it("is a table with What, Room, Deleted and a Restore at the end, and no row opens", async () => {
     frameIsPx(800);

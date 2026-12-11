@@ -20,7 +20,8 @@
     <string name="widget_complete">Mark as done: %1$s</string>
     <string name="widget_notice_conflict">Changed elsewhere. The list has been updated.</string>
     <string name="widget_notice_rejected">Couldn’t check it off. The list has been updated.</string>
-    <string name="widget_notice_expired">A task you checked off was never sent. Check the list.</string>
+    <string name="widget_notice_move_rejected">Couldn’t move the task. The list has been updated.</string>
+    <string name="widget_notice_expired">A change to a task was never sent. Check the list.</string>
     <string name="widget_open_task">Open task: %1$s</string>
 
     <string name="webview_too_old_title">The system web view is too old</string>
@@ -41,6 +42,10 @@
     <string name="reminder_summary_join">%1$s · %2$s</string>
     <string name="reminder_due_at">due %1$s</string>
     <string name="reminder_test">Test notification from Sidekick</string>
+    <string name="reminder_action_complete">Done</string>
+    <string name="reminder_action_tomorrow">Tomorrow</string>
+    <string name="reminder_refused_title">The task was not changed</string>
+    <string name="reminder_refused_text">It was changed elsewhere. Open it and try again.</string>
     <plurals name="reminder_public_title">
         <item quantity="one">Sidekick · %1$d notification</item>
         <item quantity="other">Sidekick · %1$d notifications</item>

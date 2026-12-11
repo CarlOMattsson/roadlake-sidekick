@@ -29,6 +29,7 @@ export type ToolResults = {
     open_count: number | null;
     put_back_count: number;
   };
+  answer_review: ReviewOutput;
   approve_ai_plan: AiPlanOutput;
   approve_automation: AutomationOutput;
   approve_suggestion_group: DecisionsOutput;
@@ -37,6 +38,7 @@ export type ToolResults = {
   archive_step_action: ActionOutput;
   archive_task_step: StepOutput;
   cancel_ai_step_run: AiRunOutput;
+  capture_to_library: SavedLibraryItemOutput;
   complete_step_action: ActionOutput;
   complete_task: TaskOutput;
   complete_task_step: StepOutput;
@@ -121,6 +123,7 @@ export type ToolResults = {
       waiting_since: string | null;
     }>;
   };
+  decide_review_facts: FactsOutput;
   decide_suggestions: DecisionsOutput;
   exclude_from_memory: {
     changed: boolean;
@@ -132,6 +135,12 @@ export type ToolResults = {
     file_name: string;
     html: string;
     window: ReportWindowRecord;
+  };
+  export_library_vault: {
+    data: string;
+    file_name: string;
+    mime_type: "application/zip";
+    size: number;
   };
   finalize_journal_draft: {
     created_task_ids: Array<string>;
@@ -257,6 +266,7 @@ export type ToolResults = {
       title: string;
       version: number;
     };
+    server_now: string;
   };
   get_communications: {
     counts: CountsRecord;
@@ -470,6 +480,44 @@ export type ToolResults = {
   get_journal_source: {
     source: JournalSourceReadRecord;
   };
+  get_library_item: {
+    body: {
+      markdown: string;
+      next_offset: number | null;
+      total_chars: number;
+    } | null;
+    capture: {
+      first_line: number;
+      next_offset: number | null;
+      text: string;
+      total_chars: number;
+    } | null;
+    item: {
+      body_truncated: boolean;
+      captured_via: "claude" | "app" | "companion" | "vault";
+      created_at: string;
+      facts: number;
+      facts_proposed: number;
+      has_text: boolean;
+      id: string;
+      memorised: boolean;
+      processing: "unprocessed" | "processed";
+      read_at: string | null;
+      read_next: boolean;
+      reading_minutes: number | null;
+      reading_state: "added" | "skimmed" | "read";
+      skimmed_at: string | null;
+      source_domain: string | null;
+      summary: string | null;
+      title: string;
+      topics: Array<TopicRecord>;
+      updated_at: string;
+      url: string | null;
+      version: number;
+    };
+    untrusted: true;
+  };
+  get_library_page: LibraryPageOutput;
   get_memory_status: {
     provider: "off" | "fake" | "hindsight";
     settings: MemorySettingsRecord;
@@ -511,6 +559,22 @@ export type ToolResults = {
       updated_at: string;
       version: number;
     };
+  };
+  get_review: ReviewOutput;
+  get_review_card: {
+    back: {
+      meta: string | null;
+      title: string;
+    };
+    card_id: string;
+    front: {
+      text: string;
+    };
+    kind: "contact" | "fact";
+    source_item_id: string | null;
+    source_url: string | null;
+    suspended: boolean;
+    version: number;
   };
   get_review_queue: {
     bucket_counts: {
@@ -581,6 +645,10 @@ export type ToolResults = {
         version: number;
       }>;
     } | null;
+    review: {
+      done_today: number;
+      due: number;
+    } | null;
     since_last: {
       failed_runs: number;
       runs: number;
@@ -619,7 +687,8 @@ export type ToolResults = {
         | "since_last"
         | "more"
         | "communications"
-        | "priorities";
+        | "priorities"
+        | "review";
     }> | null;
     waiting: {
       capped: boolean;
@@ -932,6 +1001,22 @@ export type ToolResults = {
     owner_timezone: string;
     today: string;
   };
+  list_library: {
+    has_more: boolean;
+    items: Array<LibraryItemRecord>;
+    next_cursor: string | null;
+    topics: Array<{
+      has_text: boolean;
+      id: string;
+      items: number;
+      title: string;
+      updated_at: string;
+      version: number;
+    }>;
+    total: number | null;
+    untrusted: true;
+    view: "read_next" | "unread" | "all" | "unprocessed" | "topics";
+  };
   list_pending_journal: {
     items: Array<{
       character_count: number;
@@ -993,6 +1078,7 @@ export type ToolResults = {
       version: number;
     }>;
   };
+  list_review_facts: FactsOutput;
   list_saved_work_views: {
     saved_views: Array<SavedViewRecord>;
   };
@@ -1150,6 +1236,14 @@ export type ToolResults = {
     removed: Array<string>;
     resync: boolean;
   };
+  process_library_capture: LibraryItemUpdateOutput;
+  propose_review_facts: {
+    facts: Array<FactRecord>;
+    proposal_id: string;
+    skipped: number;
+    source: TopicRecord | null;
+    untrusted: true;
+  };
   recall_memory: {
     facts: Array<{
       occurred: string | null;
@@ -1255,10 +1349,12 @@ export type ToolResults = {
       outcome: "created" | "updated" | "unchanged";
     }>;
   };
+  save_library_page: LibraryPageOutput;
   save_ready_conversation: {
     conversation: ReadyConversationRecord;
     ignored_nulls: Array<string>;
   };
+  save_to_library: SavedLibraryItemOutput;
   search: {
     contacts?: {
       hits: Array<{
@@ -1297,6 +1393,38 @@ export type ToolResults = {
       }>;
       next_cursor?: string | null;
     } | null;
+  };
+  search_library: {
+    items: Array<{
+      captured_via: "claude" | "app" | "companion" | "vault";
+      created_at: string;
+      facts: number;
+      facts_proposed: number;
+      id: string;
+      memorised: boolean;
+      processing: "unprocessed" | "processed";
+      read_at: string | null;
+      read_next: boolean;
+      reading_minutes: number | null;
+      reading_state: "added" | "skimmed" | "read";
+      skimmed_at: string | null;
+      snippet: string;
+      source_domain: string | null;
+      summary: string | null;
+      title: string;
+      topics: Array<TopicRecord>;
+      updated_at: string;
+      url: string | null;
+      version: number;
+    }>;
+    pages: Array<{
+      id: string;
+      snippet: string;
+      title: string;
+    }>;
+    query: string;
+    total: number;
+    untrusted: true;
   };
   set_ai_plan: AiPlanOutput;
   set_communication_context: {
@@ -1436,7 +1564,16 @@ export type ToolResults = {
       | "shopping_open"
     > | null;
   };
+  suspend_review_card: {
+    card_id: string;
+    suspended: boolean;
+    version: number;
+  };
   trash_journal_photo: JournalPhotoTrashResult;
+  trash_review_fact: {
+    fact: FactRecord;
+    untrusted: true;
+  };
   undo_suggestion: {
     state:
       | "received"
@@ -1472,6 +1609,16 @@ export type ToolResults = {
     ignored_nulls: Array<string>;
     photo: JournalPhotoRecord;
   };
+  update_library_item: LibraryItemUpdateOutput;
+  update_library_settings: {
+    ignored_nulls: Array<string>;
+    settings: {
+      enabled: boolean;
+      guide_note: string | null;
+      vault_mirror: boolean;
+      version: number;
+    };
+  };
   update_process: {
     ignored_nulls: Array<string>;
     process: ProcessRecord;
@@ -1480,6 +1627,7 @@ export type ToolResults = {
     ignored_nulls: Array<string>;
     project: ProjectRecord;
   };
+  update_review_settings: ReviewOutput;
   update_saved_work_view: SavedViewOutput;
   update_shopping_item: {
     evaluated_on: string;
@@ -1554,6 +1702,13 @@ export type ToolInputs = {
     list_id: string;
     merge_duplicates?: boolean;
   };
+  answer_review: {
+    card_id: string;
+    duration_ms?: number | null;
+    grade: "again" | "good";
+    idempotency_key: string;
+    reviewed_at: string;
+  };
   approve_ai_plan: {
     decision?: "approve" | "withdraw";
     decision_ticket?: string | null;
@@ -1599,6 +1754,12 @@ export type ToolInputs = {
     idempotency_key: string;
     run_id: string;
     run_version: number;
+  };
+  capture_to_library: {
+    idempotency_key: string;
+    text?: string | null;
+    title?: string | null;
+    url?: string | null;
   };
   complete_step_action: {
     action_id: string;
@@ -1764,6 +1925,13 @@ export type ToolInputs = {
       title: string;
     }>;
   };
+  decide_review_facts: {
+    accepted_ids?: Array<string> | null;
+    decision_ticket?: string | null;
+    idempotency_key: string;
+    proposal_id: string;
+    rejected_ids?: Array<string> | null;
+  };
   decide_suggestions: {
     idempotency_key: string;
     items: Array<{
@@ -1782,6 +1950,7 @@ export type ToolInputs = {
   export_automation_report_html: {
     since?: string | null;
   };
+  export_library_vault: Record<string, unknown>;
   finalize_journal_draft: {
     draft_id: string;
     expected_version: number;
@@ -1905,6 +2074,16 @@ export type ToolInputs = {
     include_content?: boolean;
     source_id: string;
   };
+  get_library_item: {
+    body_offset?: number;
+    include_body?: boolean;
+    item_id: string;
+  };
+  get_library_page: {
+    page_id?: string | null;
+    revision?: number | null;
+    title?: string | null;
+  };
   get_memory_status: Record<string, unknown>;
   get_priorities: {
     include_history?: boolean;
@@ -1915,6 +2094,10 @@ export type ToolInputs = {
   };
   get_project: {
     project_id: string;
+  };
+  get_review: Record<string, unknown>;
+  get_review_card: {
+    card_id: string;
   };
   get_review_queue: {
     cursor?: string | null;
@@ -2055,6 +2238,12 @@ export type ToolInputs = {
     tags?: Array<string> | null;
     to_date?: string | null;
   };
+  list_library: {
+    cursor?: string | null;
+    limit?: number;
+    topic_id?: string | null;
+    view?: "read_next" | "unread" | "all" | "unprocessed" | "topics";
+  };
   list_pending_journal: {
     from_date?: string | null;
     limit?: number;
@@ -2075,6 +2264,13 @@ export type ToolInputs = {
   };
   list_recent_changes: {
     limit?: number;
+  };
+  list_review_facts: {
+    cursor?: string | null;
+    item_id?: string | null;
+    limit?: number;
+    proposal_id?: string | null;
+    state?: "accepted" | "proposed" | "rejected";
   };
   list_saved_work_views: {
     include_archived?: boolean;
@@ -2145,6 +2341,8 @@ export type ToolInputs = {
       | "journal_entry"
       | "shopping_item"
       | "communication_item"
+      | "library_item"
+      | "library_page"
       | null;
     limit?: number;
   };
@@ -2165,12 +2363,38 @@ export type ToolInputs = {
       | "contact"
       | "journal_entry"
       | "shopping_item"
-      | "communication_item";
+      | "communication_item"
+      | "library_item"
+      | "library_page";
     record_id: string;
     version: number;
   };
   poll_communications: {
     cursor?: string | null;
+  };
+  process_library_capture: {
+    body_markdown?: string | null;
+    body_truncated?: boolean;
+    expected_version: number;
+    idempotency_key: string;
+    item_id: string;
+    keep_lines?: Array<{
+      first: number;
+      last: number;
+    }> | null;
+    summary?: string | null;
+    title?: string | null;
+    topics?: Array<string> | null;
+  };
+  propose_review_facts: {
+    facts: Array<{
+      answer: string;
+      prompt: string;
+    }>;
+    idempotency_key: string;
+    item_id?: string | null;
+    source_title?: string | null;
+    url?: string | null;
   };
   recall_memory: {
     kinds?: Array<"journal_entry" | "contact" | "project" | "task"> | null;
@@ -2315,7 +2539,9 @@ export type ToolInputs = {
       | "contact"
       | "journal_entry"
       | "shopping_item"
-      | "communication_item";
+      | "communication_item"
+      | "library_item"
+      | "library_page";
     record_id: string;
     version: number;
   };
@@ -2473,6 +2699,14 @@ export type ToolInputs = {
       item_id?: string | null;
     }>;
   };
+  save_library_page: {
+    body_markdown: string;
+    expected_version?: number | null;
+    idempotency_key: string;
+    item_ids?: Array<string> | null;
+    page_id?: string | null;
+    title: string;
+  };
   save_ready_conversation: {
     changes: {
       archived?: boolean | null;
@@ -2508,9 +2742,23 @@ export type ToolInputs = {
     expected_version?: number | null;
     idempotency_key: string;
   };
+  save_to_library: {
+    body_markdown?: string | null;
+    body_truncated?: boolean;
+    idempotency_key: string;
+    read_next?: boolean;
+    summary?: string | null;
+    title?: string | null;
+    topics?: Array<string> | null;
+    url?: string | null;
+  };
   search: {
     cursor?: string | null;
     kinds?: Array<"task" | "project" | "contact" | "journal"> | null;
+    limit?: number;
+    query: string;
+  };
+  search_library: {
     limit?: number;
     query: string;
   };
@@ -2662,10 +2910,21 @@ export type ToolInputs = {
     conversation_id: string;
     idempotency_key: string;
   };
+  suspend_review_card: {
+    card_id: string;
+    idempotency_key: string;
+    suspended?: boolean;
+  };
   trash_journal_photo: {
     expected_version: number;
     idempotency_key: string;
     photo_id: string;
+  };
+  trash_review_fact: {
+    expected_version?: number | null;
+    fact_id: string;
+    idempotency_key: string;
+    trashed?: boolean;
   };
   undo_suggestion: {
     expected_version: number;
@@ -2823,6 +3082,26 @@ export type ToolInputs = {
     idempotency_key: string;
     photo_id: string;
   };
+  update_library_item: {
+    changes: {
+      read_next?: boolean | null;
+      reading_state?: "added" | "skimmed" | "read" | null;
+      summary?: string | null;
+      title?: string | null;
+      topics?: Array<string> | null;
+    };
+    clear?: Array<"summary" | "topics"> | null;
+    expected_version: number;
+    idempotency_key: string;
+    item_id: string;
+  };
+  update_library_settings: {
+    enabled?: boolean | null;
+    expected_version?: number | null;
+    guide_note?: string | null;
+    idempotency_key: string;
+    vault_mirror?: boolean | null;
+  };
   update_process: {
     changes: {
       cadence?:
@@ -2861,6 +3140,16 @@ export type ToolInputs = {
     idempotency_key: string;
     project_id: string;
     version: number;
+  };
+  update_review_settings: {
+    enabled?: boolean | null;
+    expected_version?: number | null;
+    idempotency_key: string;
+    include_library?: boolean | null;
+    max_reviews_per_day?: number | null;
+    new_per_day?: number | null;
+    push_enabled?: boolean | null;
+    push_local_time?: string | null;
   };
   update_saved_work_view: {
     definition?: {
@@ -3405,6 +3694,29 @@ export type EstimateTotalsRecord = {
   unestimated_count: number;
 };
 
+export type FactRecord = {
+  answer: string;
+  card_id: string | null;
+  created_at: string;
+  id: string;
+  item_id: string | null;
+  prompt: string;
+  proposal_id: string;
+  source_title: string | null;
+  source_url: string | null;
+  state: "proposed" | "accepted" | "rejected";
+  suspended: boolean;
+  trashed_at: string | null;
+  version: number;
+};
+
+export type FactsOutput = {
+  facts: Array<FactRecord>;
+  has_more: boolean;
+  next_cursor: string | null;
+  untrusted: true;
+};
+
 export type IndexedIdRecord = {
   id: string;
   index: number;
@@ -3568,6 +3880,61 @@ export type JournalSummaryResult = {
   summary: JournalSummaryRecord;
 };
 
+export type LibraryItemRecord = {
+  captured_via: "claude" | "app" | "companion" | "vault";
+  created_at: string;
+  facts: number;
+  facts_proposed: number;
+  id: string;
+  memorised: boolean;
+  processing: "unprocessed" | "processed";
+  read_at: string | null;
+  read_next: boolean;
+  reading_minutes: number | null;
+  reading_state: "added" | "skimmed" | "read";
+  skimmed_at: string | null;
+  source_domain: string | null;
+  summary: string | null;
+  title: string;
+  topics: Array<TopicRecord>;
+  updated_at: string;
+  url: string | null;
+  version: number;
+};
+
+export type LibraryItemUpdateOutput = {
+  ignored_nulls: Array<string>;
+  item: LibraryItemRecord;
+  untrusted: true;
+};
+
+export type LibraryPageOutput = {
+  linked_from: Array<TopicRecord>;
+  links: Array<TopicRecord>;
+  missing_links: Array<string>;
+  page: LibraryPageRecord;
+  revisions: Array<LibraryRevisionRecord>;
+  shown_revision: number;
+  sources: Array<LibraryItemRecord>;
+  untrusted: true;
+};
+
+export type LibraryPageRecord = {
+  body_markdown: string;
+  id: string;
+  revision: number;
+  title: string;
+  updated_at: string;
+  version: number;
+  written_by: "claude" | "you";
+};
+
+export type LibraryRevisionRecord = {
+  created_at: string;
+  revision: number;
+  written_by: "claude" | "you";
+};
+
 export type ListRecord = {
   archived: boolean;
   created_at: string;
@@ -3588,6 +3955,11 @@ export type MemorySettingsRecord = {
   projects: boolean;
   tasks: boolean;
   version: number;
+};
+
+export type NextCardRecord = {
+  card_id: string;
+  kind: "contact" | "fact";
 };
 
 export type OfferInput = {
@@ -3786,6 +4158,26 @@ export type ResponsibilityCounts = {
   unknown: number;
 };
 
+export type ReviewOutput = {
+  done_today: number;
+  due: number;
+  later_today: number;
+  new_available: number;
+  next: NextCardRecord | null;
+  next_at: string | null;
+  settings: ReviewSettingsRecord;
+};
+
+export type ReviewSettingsRecord = {
+  enabled: boolean;
+  include_library: boolean;
+  max_reviews_per_day: number;
+  new_per_day: number;
+  push_enabled: boolean;
+  push_local_time: string;
+  version: number;
+};
+
 export type RunRecord = {
   attempt: number;
   automation_id: string;
@@ -3815,6 +4207,12 @@ export type RunRecord = {
     | "lapsed";
   suggestions: number;
   version: number;
+};
+
+export type SavedLibraryItemOutput = {
+  already_saved: boolean;
+  item: LibraryItemRecord;
+  untrusted: true;
 };
 
 export type SavedViewDefinitionRecord = {
@@ -3955,6 +4353,11 @@ export type TaskRecord = {
   waiting_since: string | null;
 };
 
+export type TopicRecord = {
+  id: string;
+  title: string;
+};
+
 export type TrashItemRecord = {
   id: string;
   kind:
@@ -3967,9 +4370,12 @@ export type TrashItemRecord = {
     | "contact"
     | "journal_entry"
     | "shopping_item"
-    | "communication_item";
+    | "communication_item"
+    | "library_item"
+    | "library_page";
   label: string | null;
   trashed_at: string | null;
+  untrusted_label: boolean;
   version: number;
 };
 

@@ -37,6 +37,8 @@ export function OpenMatter({
   onWritten,
   onClose,
   onNavigate,
+  onOpenLink,
+  sendMessage,
   listen,
   onFacts,
   showDraft,
@@ -52,6 +54,9 @@ export function OpenMatter({
   /** Back to the queue (one column only). */
   onClose: () => void;
   onNavigate?: (target: RoomTarget) => void;
+  /** Opens the matter's source through the host; resolves false when the host would not. */
+  onOpenLink?: (url: string) => Promise<boolean>;
+  sendMessage?: (text: string) => Promise<boolean>;
   /** Hands the room the matter's poll listener (undefined: none). */
   listen: (listener: PollListener | undefined) => void;
   onFacts: (facts: OpenFacts | undefined) => void;
@@ -75,7 +80,8 @@ export function OpenMatter({
   }
 
   // A poll that names this matter: another version reads it again; a draft summary that is news does the same
-  // through the editor. The owner's own saves come back with the version already held and read nothing.
+  // through the editor. The owner's own saves come back with the version already held and read nothing. A new source
+  // text or a check moves the matter's `changed_at` and no version: a change the draft does not explain reads it again.
   const held = useRef({ open, draft });
   useEffect(() => {
     held.current = { open, draft };
@@ -86,11 +92,19 @@ export function OpenMatter({
       const { open: now, draft: editor } = held.current;
       const row = outcome.queue.items.find((one) => one.id === id);
       const version = now.read?.item.version;
+      if (outcome.removed.has(id)) now.dropSourceText();
       if (outcome.removed.has(id) || !row || row.version !== version) {
         now.reload();
         return;
       }
       const summary = outcome.drafts.get(id) ?? row.draft;
+      if (
+        row.changed_at !== now.read?.item.changed_at &&
+        row.changed_at !== summary?.updated_at
+      ) {
+        now.reload();
+        return;
+      }
       editor.summary(summary && summary.state !== "cancelled" ? summary : null);
     });
     return () => listen(undefined);
@@ -160,6 +174,9 @@ export function OpenMatter({
           api={api}
           onBack={one ? onClose : undefined}
           onNavigate={onNavigate}
+          onOpenLink={onOpenLink}
+          sendMessage={sendMessage}
+          narrow={one}
           onWritten={onWritten}
           draft={card}
         >

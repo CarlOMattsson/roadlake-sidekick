@@ -206,6 +206,8 @@ class ItemDetail:
     item: Item
     state: ItemState
     drafts: tuple[Draft, ...]
+    server_now: datetime
+    """The server clock of this read, the one that decided which context rows are live."""
     links: LinkTitles = NO_LINK_TITLES
     pointer: SourcePointer | None = None
     context: tuple[ContextEntry, ...] = ()
@@ -491,6 +493,7 @@ class CommunicationService:
                 item,
                 effective_state(item, now),
                 tuple(drafts),
+                now,
                 links,
                 pointer=pointers.get(reference_id) if reference_id else None,
                 context=tuple(self.store.live_context(session, actor.user_id, item_id, now)),

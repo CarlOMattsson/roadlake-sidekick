@@ -41,9 +41,12 @@ from tests.support.migration_baseline import (
     DROP_AUTOMATION,
     FORGOTTEN_FACTS,
     JOURNAL_ATTACHMENTS,
+    LIBRARY,
     MIGRATIONS_PATH,
     OLD_NAME,
+    PAIRING_REQUESTS,
     PRIORITIES,
+    PUSH_REVIEW,
     READY,
     REFERENCE_PROVIDERS,
     REVIEW,
@@ -130,6 +133,8 @@ APP_PRIVILEGES = {
     "communication_items": "SIUD",
     "communication_reviews": "SID",
     "communication_source_context": "SIUD",
+    "companion_pairing_requests": "SID",
+    "companion_pairing_window": "SIU",
     "companion_pairings": "SIU",
     "contact_aliases": "SIUD",
     "contact_tags": "SIUD",
@@ -152,6 +157,13 @@ APP_PRIVILEGES = {
     "journal_processing_runs": "SIU",
     "journal_sources": "SI",
     "journal_summary_proposals": "SIU",
+    "library_facts": "SIUD",
+    "library_item_pages": "SID",
+    "library_items": "SIUD",
+    "library_page_revisions": "SID",
+    "library_pages": "SIUD",
+    "library_settings": "SIU",
+    "library_vault_files": "SIUD",
     "memory_forgotten_facts": "SIUD",
     "memory_forgotten_units": "SIUD",
     "memory_settings": "SIU",
@@ -230,6 +242,9 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         REFERENCE_PROVIDERS,
         COMMUNICATION_SOURCES,
         PRIORITIES,
+        LIBRARY,
+        PUSH_REVIEW,
+        PAIRING_REQUESTS,
     }
     engine = create_engine(_admin_url())
     try:
@@ -447,12 +462,25 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "ALTER TABLE sidekick.external_references "
         "ADD CONSTRAINT external_references_provider_check CHECK (provider IN "
         "('google_gmail', 'google_calendar', 'google_drive', 'other')); "
+        "DROP TABLE sidekick.companion_pairing_requests, sidekick.companion_pairing_window; "
         "DROP TABLE sidekick.priority_links, sidekick.priorities, sidekick.priority_boards; "
         "DROP TABLE sidekick.communication_drafts, sidekick.communication_items, "
         "sidekick.communication_reviews, sidekick.communication_source_context; "
         "DROP TABLE sidekick.journal_attachments; "
         "DROP TABLE sidekick.ready_conversation_days, sidekick.ready_conversations; "
         "DROP TABLE sidekick.review_log, sidekick.review_cards, sidekick.review_settings; "
+        "DROP TABLE sidekick.library_vault_files, sidekick.library_item_pages, "
+        "sidekick.library_page_revisions, sidekick.library_facts, sidekick.library_items, "
+        "sidekick.library_pages, sidekick.library_settings; "
+        "ALTER TABLE sidekick.push_reminders DROP CONSTRAINT ck_push_reminders_shape, "
+        "DROP CONSTRAINT push_reminders_kind_check, DROP COLUMN review_due; "
+        "ALTER TABLE sidekick.push_reminders ADD CONSTRAINT push_reminders_kind_check "
+        "CHECK (kind IN ('summary', 'due', 'test')); "
+        "ALTER TABLE sidekick.push_reminders ADD CONSTRAINT ck_push_reminders_shape CHECK "
+        "((kind = 'summary' AND summary_today IS NOT NULL AND summary_overdue IS NOT NULL "
+        "AND task_id IS NULL) OR (kind = 'due' AND task_id IS NOT NULL "
+        "AND payload_title IS NOT NULL AND due_at IS NOT NULL) "
+        "OR (kind = 'test' AND task_id IS NULL AND payload_title IS NOT NULL)); "
         "DROP TABLE sidekick.webhook_tokens; "
         "DROP TABLE sidekick.automation_report_cursors, sidekick.automation_checks, "
         "sidekick.automation_suggestions, sidekick.automation_datapoints, "
@@ -492,6 +520,9 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         REFERENCE_PROVIDERS,
         COMMUNICATION_SOURCES,
         PRIORITIES,
+        LIBRARY,
+        PUSH_REVIEW,
+        PAIRING_REQUESTS,
     }
     engine = create_engine(_admin_url())
     try:
@@ -528,6 +559,9 @@ def _stamp(ids: list[str]) -> None:
         REFERENCE_PROVIDERS,
         COMMUNICATION_SOURCES,
         PRIORITIES,
+        LIBRARY,
+        PUSH_REVIEW,
+        PAIRING_REQUESTS,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

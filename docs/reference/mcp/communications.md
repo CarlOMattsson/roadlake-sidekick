@@ -36,7 +36,7 @@ Access: read
 
 Scopes: requires `communications:read`; some arguments or parts of the answer also use `contacts:read`, `priorities:read`, `projects:read`, `tasks:read`.
 
-Returns: `CommunicationItemOutput` with `drafts` (array of DraftRecord), `item` (ItemRecord).
+Returns: `CommunicationItemOutput` with `drafts` (array of DraftRecord), `item` (ItemRecord), `server_now` (date-time).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |

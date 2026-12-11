@@ -5,7 +5,8 @@
 backend/src/sidekick/__init__.py, frontend/package.json, frontend/package-lock.json (two places),
 the version the MCP server and the MCP App announce in their handshakes (each must be derived from
 `sidekick.__version__` and frontend/package.json, never a literal) and the Android build, which reads `versionName` from frontend/package.json and derives
-`versionCode` as MAJOR*10000 + MINOR*100 + PATCH (checked structurally in build.gradle).
+`versionCode` as MAJOR*10000 + MINOR*100 + PATCH, for the phone app and the watch app alike (checked
+structurally in the Gradle files).
 CHANGELOG.md (present in the published repository) must mention the version: either a
 `## [X.Y.Z]` heading or, before the release day, an `## [Unreleased]` section that names it.
 
@@ -37,11 +38,17 @@ RELEASE_HEADING = re.compile(
     r"^## \[(?P<version>[^\]]+)\](?: - (?P<date>\d{4}-\d{2}-\d{2}))?\s*$"
 )
 VERSION_CODE_MAX = 2_100_000_000
-GRADLE_MARKERS = (
-    "rootProject.file('../package.json')",
-    "versionCode sidekickVersionCode",
-    "versionName sidekickVersion",
-    "sidekickMajor * 10000 + sidekickMinor * 100 + sidekickPatch",
+APP_VERSION_MARKERS = ("versionCode sidekickVersionCode", "versionName sidekickVersion")
+GRADLE_SOURCES = (
+    (
+        "frontend/android/sidekick-version.gradle",
+        (
+            "rootProject.file('../package.json')",
+            "sidekickMajor * 10000 + sidekickMinor * 100 + sidekickPatch",
+        ),
+    ),
+    ("frontend/android/app/build.gradle", APP_VERSION_MARKERS),
+    ("frontend/android/wear/build.gradle", APP_VERSION_MARKERS),
 )
 # Where the handshake versions come from. A literal in either entry file would drift from the release.
 HANDSHAKE_SOURCES = (
@@ -64,7 +71,7 @@ HANDSHAKE_SOURCES = (
 
 
 def android_version_code(version: str) -> int:
-    """The derivation in frontend/android/app/build.gradle."""
+    """The derivation in frontend/android/sidekick-version.gradle."""
 
     match = SEMVER.match(version)
     if match is None:
@@ -150,13 +157,14 @@ def problems(
         if value != version:
             found.append(f"{label} is {value}, expected {version}")
 
-    gradle = (root / "frontend/android/app/build.gradle").read_text(encoding="utf-8")
-    found.extend(
-        f"frontend/android/app/build.gradle no longer contains {marker!r}; the Android version "
-        "must stay derived from frontend/package.json"
-        for marker in GRADLE_MARKERS
-        if marker not in gradle
-    )
+    for relative, markers in GRADLE_SOURCES:
+        gradle = (root / relative).read_text(encoding="utf-8")
+        found.extend(
+            f"{relative} no longer contains {marker!r}; the Android version "
+            "must stay derived from frontend/package.json"
+            for marker in markers
+            if marker not in gradle
+        )
 
     for relative, markers, meaning in HANDSHAKE_SOURCES:
         source = (root / relative).read_text(encoding="utf-8")

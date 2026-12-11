@@ -25,7 +25,7 @@ description = "Synthetic fixtures in test code"
 condition = "AND"
 paths = [
   '''(^|/)(backend|frontend)/tests/''',
-  '''(^|/)frontend/android/app/src/(test|testShared|androidTest)/''',
+  '''(^|/)frontend/android/(app|companion-core|wear)/src/(test|testShared|androidTest)/''',
 ]
 regexTarget = "match"
 regexes = [

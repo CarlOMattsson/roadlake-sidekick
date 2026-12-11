@@ -6,6 +6,7 @@ from sidekick.shared.config.ai_steps import AiStepSettings
 from sidekick.shared.config.backup import BackupSettings
 from sidekick.shared.config.database import DatabaseSettings
 from sidekick.shared.config.instance import InstanceSettings
+from sidekick.shared.config.library import LibrarySettings
 from sidekick.shared.config.license import LicenseSettings
 from sidekick.shared.config.media import MediaSettings
 from sidekick.shared.config.memory import MemorySettings
@@ -29,6 +30,7 @@ class Settings(
     OAuthSettings,
     BackupSettings,
     MediaSettings,
+    LibrarySettings,
     SigningSettings,
     DatabaseSettings,
 ):

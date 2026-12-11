@@ -6,6 +6,25 @@ All notable changes to Roadlake Sidekick are listed here. The format follows
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- If you run your own Caddy (`--profile vps`), copy `deploy/selfhost/Caddyfile.example` over your `Caddyfile` again.
+
+### Added
+
+- Android: a reminder for a due task has the buttons Done and Tomorrow, which work without opening the app and wait for
+  a network when there is none. A phone paired before this release shows only Done until you run
+  `python -m sidekick.companion.cli grant --device-id ID --scope companion:tasks:reschedule`.
+- Android: a link or text shared to Sidekick can be saved to the Library, when the server has it turned on.
+- Pairing for a watch, the server's side: you open pairing for ten minutes, the watch shows a short code and you approve
+  it with `sidekick-companion approve`. The new `watch` preset reads today's tasks and the shopping list, ticks them off and
+  moves a task to another day, and does nothing else. The watch app itself is not released yet.
+
+### Fixed
+
+- The example Caddyfile now forwards every route the Android app calls. The Start view, the suggestion inbox and reading a
+  journal photo answered 404 behind it.
+
 ## [0.3.0] - 2026-12-02
 
 ### Upgrade notes

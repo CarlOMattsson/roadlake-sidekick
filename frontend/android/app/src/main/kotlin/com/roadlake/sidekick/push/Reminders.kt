@@ -2,15 +2,13 @@ package com.roadlake.sidekick.push
 
 import com.roadlake.sidekick.companion.CompanionException
 import com.roadlake.sidekick.companion.CompanionResponse
+import com.roadlake.sidekick.companion.IsoInstant
 import com.roadlake.sidekick.companion.OwnerZone
 import com.roadlake.sidekick.companion.PairingGeneration
 import com.roadlake.sidekick.widget.DeepLinks
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.GregorianCalendar
-import java.util.Locale
 import java.util.TimeZone
 
 /** The two server routes of the visible reminders (`/companion/v1/reminders/...`, D-078). */
@@ -22,8 +20,26 @@ interface RemindersApi {
 
 enum class ReminderKind { DUE, TEST }
 
-/** One reminder to show. [dueAtMillis] is null when the server sent no time. */
-class ReminderItem(val id: String, val kind: ReminderKind, val title: String, val taskId: String?, val dueAtMillis: Long?)
+/** A button on the notification of a due Task. [wire] is the server's name of it in `actions` (what this device may do). */
+enum class ReminderAction(val wire: String) {
+    COMPLETE("complete"),
+
+    /** Moves the Task to the day after the owner's today, counted when the button is pressed. */
+    TOMORROW("reschedule"),
+}
+
+/**
+ * One reminder to show. [dueAtMillis] is null when the server sent no time; [version] is the Task's when the reminder was
+ * fetched, or null from a server that does not say it (then nothing can be done to the Task from the notification).
+ */
+class ReminderItem(
+    val id: String,
+    val kind: ReminderKind,
+    val title: String,
+    val taskId: String?,
+    val dueAtMillis: Long?,
+    val version: Int? = null,
+)
 
 /** The morning summary: how many Tasks are due today and how many are overdue. */
 class ReminderSummary(val id: String, val today: Int, val overdue: Int)
@@ -34,6 +50,8 @@ class PendingReminders(
     val summary: ReminderSummary?,
     /** The owner's zone from the answer's `timezone`; null when it was missing or unknown (the device's zone is used). */
     val zone: TimeZone? = null,
+    /** What this device may do with a due Task; empty from a server that does not say it. */
+    val actions: Set<ReminderAction> = emptySet(),
 ) {
     /** Everything that is shown (or would be, without permission) and is acknowledged afterwards, the summary included. */
     val ids: List<String> get() = listOfNotNull(summary?.id) + items.map { it.id }
@@ -56,12 +74,17 @@ object RemindersCodec {
             if (seen.add(item.id)) items += item
         }
         val summary = summary(json.optJSONObject("summary"))?.takeIf { it.id !in seen }
-        PendingReminders(items, summary, zone(json.opt("timezone")))
+        PendingReminders(items, summary, zone(json.opt("timezone")), actions(json.optJSONArray("actions")))
     } catch (_: JSONException) {
         null
     }
 
     private fun zone(value: Any?): TimeZone? = OwnerZone.idOf(value)?.let(TimeZone::getTimeZone)
+
+    private fun actions(names: JSONArray?): Set<ReminderAction> {
+        val allowed = (0 until (names?.length() ?: 0)).map { names!!.opt(it) }
+        return ReminderAction.entries.filterTo(LinkedHashSet()) { it.wire in allowed }
+    }
 
     private fun id(entry: JSONObject): String? = (entry.opt("id") as? String)?.takeIf { it.isNotEmpty() && it.length <= MAX_ID_CHARS }
 
@@ -77,7 +100,8 @@ object RemindersCodec {
         // The id goes into a deep link, so only a real Task id is used; anything else opens Today instead.
         val taskId = (entry.opt("task_id") as? String)?.takeIf { UUID.matches(it) }
         val dueAt = (entry.opt("due_at") as? String)?.let(IsoInstant::parse)
-        return ReminderItem(id, kind, title, taskId, dueAt)
+        val version = (entry.opt("version") as? Int)?.takeIf { it >= 1 }
+        return ReminderItem(id, kind, title, taskId, dueAt, version)
     }
 
     private fun summary(entry: JSONObject?): ReminderSummary? {
@@ -89,36 +113,6 @@ object RemindersCodec {
     }
 }
 
-/** An ISO 8601 instant ("2026-11-08T14:30:00Z", with fraction and offset allowed) as epoch millis. Plain java.util: minSdk 24. */
-object IsoInstant {
-    private val PATTERN =
-        Regex("""(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})""")
-
-    fun parse(text: String): Long? {
-        val match = PATTERN.matchEntire(text) ?: return null
-        val (year, month, day, hour, minute, second, zone) = match.destructured
-        val calendar = GregorianCalendar(TimeZone.getTimeZone("UTC"), Locale.ROOT)
-        calendar.isLenient = false
-        return try {
-            calendar.clear()
-            calendar.set(year.toInt(), month.toInt() - 1, day.toInt(), hour.toInt(), minute.toInt(), second.toInt())
-            calendar.timeInMillis - offsetMillis(zone)
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-    }
-
-    private fun offsetMillis(zone: String): Long {
-        if (zone == "Z") return 0
-        val sign = if (zone[0] == '-') -1 else 1
-        val digits = zone.substring(1).replace(":", "")
-        return sign * (digits.substring(0, 2).toLong() * 60 + digits.substring(2, 4).toLong()) * 60_000
-    }
-
-    /** "HH:mm" of [millis] on the wall clock of [zone]. */
-    fun clock(millis: Long, zone: TimeZone): String = SimpleDateFormat("HH:mm", Locale.ROOT).apply { timeZone = zone }.format(millis)
-}
-
 /** The words of a notification, in the app's language ([com.roadlake.sidekick.widget.WidgetLocale]), not the system's. */
 interface ReminderTexts {
     fun summary(today: Int, overdue: Int): String
@@ -126,6 +120,9 @@ interface ReminderTexts {
     fun dueAt(clock: String): String
 
     fun test(): String
+
+    /** The word on the button of [action]. */
+    fun action(action: ReminderAction): String
 
     /** The lock-screen version: "Sidekick · N aviseringar". Never a title. */
     fun publicTitle(count: Int): String
@@ -137,8 +134,34 @@ sealed interface ReminderTarget {
     class Task(val id: String) : ReminderTarget
 }
 
+/**
+ * What a press of a button on a reminder asks for: the Task as the reminder named it. The key is made of the reminder, the
+ * version, the action and (for a move) the day, and of nothing else, so the same press delivered twice (the system may, and the watch may press
+ * what the phone already did) is one request under one key, also after the process was killed in between.
+ */
+data class ReminderCommand(val action: ReminderAction, val reminderId: String, val taskId: String, val version: Int) {
+    val idempotencyKey: String get() = "$KEY_PREFIX$reminderId.v$version.${action.wire}"
+
+    fun idempotencyKey(day: String): String = "$idempotencyKey.$day"
+
+    companion object {
+        /** Marks a queued write as pressed on a notification, so a refusal of it is told in one. */
+        const val KEY_PREFIX = "reminder-"
+    }
+}
+
+/** A button of a notification: its word and what it asks for. */
+class ReminderButton(val label: String, val command: ReminderCommand)
+
 /** One notification, ready to draw. [id] is the server's reminder id: the same id is the same notification. */
-class ReminderNotice(val id: String, val title: String, val text: String?, val target: ReminderTarget, val publicTitle: String) {
+class ReminderNotice(
+    val id: String,
+    val title: String,
+    val text: String?,
+    val target: ReminderTarget,
+    val publicTitle: String,
+    val buttons: List<ReminderButton> = emptyList(),
+) {
     /** The same notification id for the same reminder id, so a repeated show replaces instead of duplicating. */
     val notificationId: Int get() = notificationIdOf(id)
 
@@ -199,10 +222,18 @@ object ReminderNotices {
                     text = item.dueAtMillis?.let { texts.dueAt(IsoInstant.clock(it, zone)) },
                     target = item.taskId?.let { ReminderTarget.Task(it) } ?: ReminderTarget.Today,
                     publicTitle = publicTitle,
+                    buttons = buttons(item, pending.actions, texts),
                 )
             }
         }
         return notices
+    }
+
+    /** One button per action the device may take, on a Task the reminder names with its version. */
+    private fun buttons(item: ReminderItem, actions: Set<ReminderAction>, texts: ReminderTexts): List<ReminderButton> {
+        val taskId = item.taskId ?: return emptyList()
+        val version = item.version ?: return emptyList()
+        return actions.map { ReminderButton(texts.action(it), ReminderCommand(it, item.id, taskId, version)) }
     }
 }
 
@@ -218,6 +249,12 @@ object ReminderGrouping {
 /** Draws the notifications; two or more on screen, also from separate pushes, are grouped under one. The Android side is [AndroidReminderDisplay]. */
 fun interface ReminderDisplay {
     fun show(notices: List<ReminderNotice>)
+
+    /** Takes down the notification of one reminder: what it asked for has been done from it. */
+    fun cancel(reminderId: String) = Unit
+
+    /** Tells that what was pressed on a reminder of [taskId] could not be done. Names no title. */
+    fun showRefused(taskId: String) = Unit
 
     /** Takes down every reminder notification this app has on screen (the pairing they belong to has ended). */
     fun cancelAll() = Unit
@@ -319,7 +356,7 @@ class ReminderFlow(
     private fun failed(e: CompanionException) = if (e.code == "not_paired") SyncOutcome.DONE else SyncOutcome.RETRY
 
     private fun PendingReminders.withoutIds(skip: Set<String>) =
-        PendingReminders(items.filter { it.id !in skip }, summary?.takeIf { it.id !in skip }, zone)
+        PendingReminders(items.filter { it.id !in skip }, summary?.takeIf { it.id !in skip }, zone, actions)
 
     companion object {
         const val MAX_UNACKED = 50

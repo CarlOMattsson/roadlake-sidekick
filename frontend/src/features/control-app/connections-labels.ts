@@ -11,6 +11,8 @@ export type ConnectionsLabels = {
   connectionsTitle: string;
   /** The kind of a connection in plain words. */
   connectionKinds: Record<Kind, string>;
+  /** A paired device that is a watch, see `isWatch`. */
+  watchKind: string;
   /** The view's first line: how many are active and how many have ended. */
   connectionsMeta: (active: number, ended: number) => string;
   connectionsEmpty: string;
@@ -36,6 +38,7 @@ export type ConnectionsLabels = {
   revokeQuestion: (title: string) => string;
   /** What revoking does to this kind: it stops at once, how to get it back, and that it cannot be undone. */
   revokeDetail: Record<Kind, string>;
+  revokeWatchDetail: string;
   revokeYes: string;
   revokeNo: string;
   /** The receipt after a revoke ("Återkallad: Pixel 8", see `receiptText`). */
@@ -56,6 +59,7 @@ export type ConnectionsLabels = {
 
 const CAPABILITY_AREAS_EN: Record<string, string> = {
   tasks: "Tasks",
+  today: "Today's tasks",
   projects: "Projects",
   work: "Work",
   contacts: "Contacts",
@@ -71,6 +75,7 @@ const CAPABILITY_AREAS_EN: Record<string, string> = {
 
 const CAPABILITY_AREAS_SV: Record<string, string> = {
   tasks: "Uppgifter",
+  today: "Dagens uppgifter",
   projects: "Projekt",
   work: "Arbete",
   contacts: "Kontakter",
@@ -91,6 +96,7 @@ export const connectionsEn: ConnectionsLabels = {
     personal_token: "Personal token",
     webhook_token: "Webhook",
   },
+  watchKind: "Watch",
   connectionsMeta: (active, ended) =>
     `${active === 0 ? "None active" : `${active} active`}${ended > 0 ? ` · ${ended} ended` : ""}`,
   connectionsEmpty: "No other connections.",
@@ -120,6 +126,8 @@ export const connectionsEn: ConnectionsLabels = {
     webhook_token:
       "The webhook stops working at once and a new token has to be created. This can’t be undone.",
   },
+  revokeWatchDetail:
+    "The watch stops reaching Sidekick at once and has to be paired again. This can’t be undone.",
   revokeYes: "Revoke",
   revokeNo: "Cancel",
   revokedReceipt: "Revoked",
@@ -151,6 +159,7 @@ export const connectionsSv: ConnectionsLabels = {
     personal_token: "Personlig token",
     webhook_token: "Webhook",
   },
+  watchKind: "Klocka",
   connectionsMeta: (active, ended) =>
     `${active === 0 ? "Ingen aktiv" : `${active} ${active === 1 ? "aktiv" : "aktiva"}`}${ended > 0 ? ` · ${ended} ${ended === 1 ? "avslutad" : "avslutade"}` : ""}`,
   connectionsEmpty: "Inga andra anslutningar.",
@@ -180,6 +189,8 @@ export const connectionsSv: ConnectionsLabels = {
     webhook_token:
       "Webhooken slutar fungera direkt och en ny token måste skapas. Det går inte att ångra.",
   },
+  revokeWatchDetail:
+    "Klockan slutar nå Sidekick direkt och måste paras ihop igen. Det går inte att ångra.",
   revokeYes: "Återkalla",
   revokeNo: "Avbryt",
   revokedReceipt: "Återkallad",
@@ -205,6 +216,20 @@ export const connectionsSv: ConnectionsLabels = {
     run: "köra",
   },
 };
+
+/**
+ * Whether a paired device is a watch. The server keeps no kind of device, but only the `watch` preset reads today's
+ * tasks without reading all tasks.
+ */
+export function isWatch(
+  connection: Pick<ConnectionRecord, "kind" | "capabilities">,
+): boolean {
+  return (
+    connection.kind === "companion_device" &&
+    connection.capabilities.includes("companion:today:read") &&
+    !connection.capabilities.includes("companion:tasks:read")
+  );
+}
 
 /** The prefixes that only say which kind of credential holds the capability, not what it allows. */
 const HOLDER_PREFIXES = new Set(["companion", "webhook"]);

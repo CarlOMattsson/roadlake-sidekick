@@ -4,6 +4,7 @@ import com.roadlake.sidekick.companion.CompanionClient
 import com.roadlake.sidekick.companion.CompanionException
 import com.roadlake.sidekick.companion.CompanionResponse
 import com.roadlake.sidekick.companion.HttpResult
+import com.roadlake.sidekick.companion.IsoInstant
 import com.roadlake.sidekick.companion.OwnerZone
 import com.roadlake.sidekick.companion.PairingGeneration
 import com.roadlake.sidekick.today.MemoryPairingStore
@@ -24,6 +25,8 @@ private class FakeTexts : ReminderTexts {
     override fun dueAt(clock: String) = "förfaller $clock"
 
     override fun test() = "Testavisering från Sidekick"
+
+    override fun action(action: ReminderAction) = action.wire
 
     override fun publicTitle(count: Int) = "Sidekick · $count aviseringar"
 }

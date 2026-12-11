@@ -53,3 +53,8 @@
   user-select: text;
   color: var(--sk-fg-2, var(--sk-fg));
 }
+
+/* What waits for the network stands over what was refused; the second heading starts a part of its own. */
+.mobile-queue-notice__list + .mobile-queue-notice__heading {
+  margin-top: var(--sk-s3);
+}

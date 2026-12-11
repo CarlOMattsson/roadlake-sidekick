@@ -13,6 +13,9 @@
  *   wide frame.
  * - `priorities`: the owner's priorities board (PrioritiesCard, issue #62), reached from the home view's "Viktigast nu"
  *   line; inline, the same board as a card that fits one phone screen.
+ * - `review`: the day's review, one card at a time (ReviewView), reached from the home view's row; inline, the same
+ *   cards in the conversation.
+ * - `facts`: the fact cards Claude proposes, where the owner chooses which to keep (FactProposalCard).
  *
  * Every read and write goes through `props.transport` (the host's tools/call): no credential and no request of its
  * own.
@@ -68,6 +71,11 @@ import { prioritiesLabelsFor } from "./priorities/labels";
 import { isPrioritiesBoard } from "./priorities/model";
 import { PrioritiesCard } from "./priorities/priorities-card";
 import { createPrioritiesTransport } from "./priorities/transport";
+import { FactProposalCard } from "./review/fact-proposal";
+import { reviewViewLabelsFor } from "./review/labels";
+import { isFactProposal, isReviewCounts } from "./review/model";
+import { ReviewInlineCard, ReviewView } from "./review/review-view";
+import { createReviewTransport } from "./review/transport";
 
 export function StartRoom(props: RoomProps) {
   const { transport, onNavigate, mode } = props;
@@ -81,6 +89,7 @@ export function StartRoom(props: RoomProps) {
     () => createPrioritiesTransport(transport),
     [transport],
   );
+  const review = useMemo(() => createReviewTransport(transport), [transport]);
   const locale = appLocale();
   const t = suggestionLabelsFor(locale);
   const ta = automationLabelsFor(locale);
@@ -89,6 +98,10 @@ export function StartRoom(props: RoomProps) {
   const automationsAt = automations.offered ? automationsTarget(ta) : undefined;
   const prioritiesAt: RoomTarget | undefined = priorities.offered
     ? { room: "start", view: "priorities", label: tp.title }
+    : undefined;
+  const tr = reviewViewLabelsFor(locale);
+  const reviewAt: RoomTarget | undefined = review.offered
+    ? { room: "start", view: "review", label: tr.title }
     : undefined;
   const initial = props.initialError ? undefined : props.initial;
   const full = mode === "full";
@@ -141,6 +154,44 @@ export function StartRoom(props: RoomProps) {
           updateModelContext={transport.updateModelContext}
         />
       </AppFrame>
+    );
+
+  if (view === "review") {
+    const counts = isReviewCounts(initial) ? initial : undefined;
+    return (
+      <AppFrame mode={frameMode}>
+        {full ? (
+          <ReviewView
+            api={review}
+            t={tr}
+            initial={counts}
+            onBack={props.onBack}
+          />
+        ) : (
+          <ReviewInlineCard
+            api={review}
+            t={tr}
+            initial={counts}
+            onOpenFull={
+              canOpenFull && reviewAt ? () => openFull(reviewAt) : undefined
+            }
+          />
+        )}
+      </AppFrame>
+    );
+  }
+  if (view === "facts" && isFactProposal(initial))
+    return (
+      <section className="sidekick-start" aria-label={tr.factsKicker}>
+        <AppFrame mode={frameMode}>
+          <FactProposalCard
+            key={initial.proposal_id}
+            api={review}
+            t={tr}
+            proposal={initial}
+          />
+        </AppFrame>
+      </section>
     );
 
   if (view === "automations")
@@ -236,6 +287,7 @@ export function StartRoom(props: RoomProps) {
           suggestions={{ room: "start", view: "suggestions", label: t.title }}
           automations={automationsAt}
           priorities={prioritiesAt}
+          review={reviewAt}
           aside={
             <SuggestionsInbox
               api={api}

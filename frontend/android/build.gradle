@@ -18,6 +18,7 @@ buildscript {
 }
 
 apply from: "variables.gradle"
+apply from: "sidekick-version.gradle"
 
 allprojects {
     repositories {

@@ -4,8 +4,10 @@ import { OpenLink } from "../mcp-apps/ui/open-link";
 import { Row } from "../mcp-apps/ui/row";
 import { SkeletonRows } from "../mcp-apps/ui/states";
 import { cardKicker, cardRowMeta } from "./card-meta";
+import { coverageSummary } from "./coverage-line";
 import type { CommunicationsLabels } from "./labels";
 import type { Queue } from "./queue-state";
+import { coverageOf } from "./sources";
 import type { ItemRow } from "./transport";
 
 /** Matters the card lists; the rest is behind its open link, so the card stays within one phone screen. */
@@ -26,7 +28,8 @@ function meta(row: ItemRow, labels: CommunicationsLabels): ReactNode {
 /**
  * The inline card in the conversation (Fable's design, 2.7): the room and today, a headline that says where things
  * stand («4 väntar på dig»), the first three matters that wait on the owner, one line for what else is open, and the
- * open link. The coverage sentence is only there when nothing is open. A row opens the room on that matter; the open
+ * open link. What is covered is said only when nothing waits on the owner, where "nothing" needs it: which sources were
+ * checked, or that none was. A row opens the room on that matter; the open
  * link opens the room. Without a way to open (a host that neither offers fullscreen nor lets the shell expand) every
  * row is text.
  */
@@ -60,6 +63,7 @@ export function InlineCard({
       ? labels.cardWaitingOnOthers(counts.open_by_responsibility.other)
       : "",
   ].filter(Boolean);
+  const covered = coverageOf(queue.reviews, queue.items);
   return (
     <Card
       className="comm-card"
@@ -80,10 +84,14 @@ export function InlineCard({
           ))}
         </ul>
       ) : null}
-      {counts.open_total === 0 ? (
-        <p className="sk-card__meta">{labels.coverage}</p>
-      ) : elsewhere.length > 0 ? (
+      {elsewhere.length > 0 ? (
         <p className="sk-card__meta">{elsewhere.join(" · ")}</p>
+      ) : null}
+      {mine === 0 ? (
+        <p className="sk-card__meta">
+          {coverageSummary(covered, labels)}
+          {covered.length === 0 ? `. ${labels.coverage}` : null}
+        </p>
       ) : null}
       {onOpen ? (
         <OpenLink

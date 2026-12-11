@@ -18,6 +18,8 @@ export default defineConfig({
     "a11y-axe-mcp-app.spec.ts",
     "control-mcp-app.spec.ts",
     "communications-mcp-app.spec.ts",
+    "communications-sources-mcp-app.spec.ts",
+    "library-mcp-app.spec.ts",
     "priorities-mcp-app.spec.ts",
     "one-screen-mcp-app.spec.ts",
     "app-navigation-mcp-app.spec.ts",

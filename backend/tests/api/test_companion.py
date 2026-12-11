@@ -83,8 +83,11 @@ def test_pairing_exchanges_once_and_the_device_credential_works() -> None:
         assert body["device"]["scopes"] == [
             "companion:journal:read",
             "companion:journal:write",
+            "companion:library:read",
+            "companion:library:write",
             "companion:license",
             "companion:push",
+            "companion:review",
             "companion:shopping:read",
             "companion:shopping:write",
             "companion:start:read",
@@ -92,6 +95,8 @@ def test_pairing_exchanges_once_and_the_device_credential_works() -> None:
             "companion:suggestions:read",
             "companion:tasks:complete",
             "companion:tasks:read",
+            "companion:tasks:reschedule",
+            "companion:today:read",
             "companion:work:erase",
             "companion:work:write",
         ]
@@ -109,7 +114,7 @@ def test_pairing_exchanges_once_and_the_device_credential_works() -> None:
 
 @pytest.mark.integration
 def test_the_device_answers_include_every_room_by_default() -> None:
-    """Every room but the opt-in Communications, which an instance must name to show it."""
+    """Every room but the opt-in Communications and Library, which an instance must name."""
 
     app = companion_app()
     user_id = owner(app)

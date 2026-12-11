@@ -21,7 +21,9 @@ from sidekick.companion.response_budget import (
 
 REPO = Path(__file__).resolve().parents[3]
 TRANSPORT = (
-    REPO / "frontend/android/app/src/main/kotlin/com/roadlake/sidekick/companion/HttpTransport.kt"
+    REPO
+    / "frontend/android/companion-core/src/main/kotlin"
+    / "com/roadlake/sidekick/companion/HttpTransport.kt"
 )
 CONSTANT = re.compile(r"^const val MAX_RESPONSE_BYTES\s*=\s*([0-9_]+)\s*$", re.MULTILINE)
 

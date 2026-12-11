@@ -46,6 +46,7 @@ const awaitingEn = {
     journal: "Loading journal…",
     contacts: "Loading contacts…",
     shopping: "Loading list…",
+    library: "Loading library…",
     control: "Loading…",
   } as Record<string, string>,
   timedOut:
@@ -60,6 +61,7 @@ const awaitingSv: typeof awaitingEn = {
     journal: "Laddar anteckningar…",
     contacts: "Laddar kontakter…",
     shopping: "Laddar listan…",
+    library: "Laddar biblioteket…",
     control: "Laddar…",
   },
   timedOut: "Väntar på data från Claude. Be Claude öppna den igen.",

@@ -286,6 +286,90 @@
   gap: var(--sk-s2);
   margin-block-start: var(--sk-s2);
 }
+/* ---- The source (plan §2.5): a row like the links, and its temporary text ---- */
+.sidekick-communications .comm-source {
+  display: grid;
+  gap: var(--sk-s2);
+  min-width: 0;
+  margin-block-start: var(--sk-s1);
+}
+.sidekick-communications .comm-source > .sk-row {
+  align-items: center;
+}
+.sidekick-communications .comm-source .sk-row-lead {
+  min-width: 44px;
+  justify-content: flex-start;
+}
+.sidekick-communications .comm-source a.sk-row-open {
+  color: inherit;
+  text-decoration: none;
+}
+.sidekick-communications .comm-source__meta::first-letter {
+  text-transform: uppercase;
+}
+.sidekick-communications .comm-source__leave {
+  flex: none;
+  display: inline-flex;
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-source__leave > svg {
+  width: var(--sk-glyph);
+  height: var(--sk-glyph);
+}
+/* What does not stay has a dashed edge and no surface: the draft keeps the matter's one surface. */
+.sidekick-communications .comm-temporary {
+  min-width: 0;
+  padding: 0 var(--sk-s4);
+  border: var(--sk-hairline) dashed var(--sk-border);
+  border-radius: var(--sk-radius-card);
+}
+.sidekick-communications .comm-temporary[data-empty] {
+  padding-block: var(--sk-s3);
+}
+.sidekick-communications .comm-temporary:focus-visible {
+  outline: 2px solid var(--sk-ring);
+  outline-offset: 2px;
+}
+.sidekick-communications .comm-temporary .sk-fold-text {
+  font: var(--sk-type-label-strong);
+}
+/* When the text goes is never cut off: the line wraps at large text. */
+.sidekick-communications .comm-temporary .sk-fold-meta {
+  white-space: normal;
+}
+.sidekick-communications .comm-temporary__rows {
+  display: grid;
+  gap: var(--sk-s4);
+  padding-block: var(--sk-s1) var(--sk-s4);
+}
+.sidekick-communications .comm-quote {
+  display: grid;
+  gap: var(--sk-s1);
+  justify-items: start;
+  min-width: 0;
+}
+.sidekick-communications .comm-quote--clamp .sk-quote__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+.sidekick-communications:is([data-layout="two"], [data-layout="three"])
+  .comm-quote--clamp
+  .sk-quote__text {
+  -webkit-line-clamp: 8;
+  line-clamp: 8;
+}
+.sidekick-communications .comm-temporary__none {
+  display: grid;
+  justify-items: start;
+}
+/* The button's word stands under the sentence it answers. */
+.sidekick-communications .comm-temporary button.comm-temporary__ask {
+  margin-inline-start: calc(-1 * var(--sk-s4));
+  margin-block-end: calc(-1 * var(--sk-s2));
+}
 .sidekick-communications .comm-item > .comm-paper,
 .sidekick-communications .comm-item > .comm-action-row {
   margin-block-start: var(--sk-s2);

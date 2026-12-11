@@ -8,6 +8,7 @@ holds the value, that the line is the fixed one, and that the exit code is the d
 import logging
 import sys
 from collections.abc import Callable
+from datetime import UTC
 from types import SimpleNamespace
 from typing import Any
 
@@ -134,6 +135,7 @@ def settings_stub() -> SimpleNamespace:
         database_timeouts=DatabaseTimeouts(),
         license_public_key=None,
         mcp_app_locale="en",
+        owner_zone=UTC,
     )
 
 

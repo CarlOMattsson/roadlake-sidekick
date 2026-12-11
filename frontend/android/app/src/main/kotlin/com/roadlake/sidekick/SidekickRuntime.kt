@@ -23,6 +23,7 @@ import com.roadlake.sidekick.push.PushApi
 import com.roadlake.sidekick.push.PushRegistrar
 import com.roadlake.sidekick.push.PushState
 import com.roadlake.sidekick.push.PushSync
+import com.roadlake.sidekick.push.ReminderActions
 import com.roadlake.sidekick.push.ReminderFlow
 import com.roadlake.sidekick.push.ReminderSync
 import com.roadlake.sidekick.push.RemindersApi
@@ -159,6 +160,8 @@ class SidekickRuntime private constructor(context: Context) {
         generation = generation,
     )
 
+    private val reminderDisplay = AndroidReminderDisplay(appContext)
+
     /** The visible reminders: fetched, shown in the app's language, acknowledged (D-078). */
     val reminders: ReminderFlow = ReminderFlow(
         api = object : RemindersApi {
@@ -167,7 +170,7 @@ class SidekickRuntime private constructor(context: Context) {
             override fun ack(ids: List<String>): CompanionResponse = client.ackReminders(ids)
         },
         permitted = { notificationGate.state() == PermissionState.GRANTED },
-        display = AndroidReminderDisplay(appContext),
+        display = reminderDisplay,
         texts = { AndroidReminderTexts(appContext) },
         deviceZone = { OwnerZone.zoneOf(client.status().ownerTimeZone, TimeZone.getDefault()) },
         unacked = PreferencesUnackedStore(appContext),
@@ -185,7 +188,21 @@ class SidekickRuntime private constructor(context: Context) {
         }
     }
 
-    val today: TodayRepository = TodayRepository(client, cache, outbox, journalOutbox, System::currentTimeMillis, generation = generation)
+    val today: TodayRepository = TodayRepository(
+        client,
+        cache,
+        outbox,
+        journalOutbox,
+        System::currentTimeMillis,
+        generation = generation,
+        onRefused = { reminderActions.refused(it) },
+    )
+
+    /** The buttons of a reminder: queued in the same outbox as the widget's ticks, and sent at once when there is a network. */
+    val reminderActions: ReminderActions = ReminderActions(today, reminderDisplay) {
+        TodaySync.redraw(appContext)
+        TodaySync.requestSync(appContext)
+    }
 
     /** The page's requests, with the offline copy of the shopping lists kept and used ([OfflineReads]). */
     val offlineReads: OfflineReads =

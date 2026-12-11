@@ -31,10 +31,20 @@ function domainsOfWrite(toolName: string): RoomId[] {
       "contacts",
       "shopping",
       "communications",
+      "library",
     ];
   if (toolName.includes("shopping")) return ["shopping"];
   // A matter or its draft is shown only in Communications, which links to Contacts and Work by id alone.
   if (toolName.includes("communication")) return ["communications"];
+  // A review answer, or which facts became cards: Start counts the cards, and the source shows if it is memorised.
+  // (`review_tasks` and `review_ai_step_result` are Work's.)
+  if (
+    /^(?:answer_review|[a-z]+_review_(?:cards?|facts?|settings))$/.test(
+      toolName,
+    )
+  )
+    return ["start", "library"];
+  if (toolName.includes("library")) return ["library"];
   // An automation's approval or report mark changes only what Start shows of it.
   if (toolName.includes("automation")) return ["start"];
   // An approved suggestion creates Tasks and Contacts, and may write a journal entry.

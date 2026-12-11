@@ -2,15 +2,20 @@
 
 import asyncio
 import sys
+from collections.abc import Callable
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from sidekick.communications.retention import PurgeCounts
+from sidekick.library.vault.records import VaultRefusal
 from sidekick.shared.cli_errors import EXIT_FAILED
+from sidekick.shared.config import Settings
 from sidekick.shared.db_timeouts import DatabaseTimeouts
 from sidekick.work import worker as process_run_worker
 
+BUILD_VAULT_PASS = process_run_worker.build_vault_pass
 SECRET = "row-value-that-must-not-be-printed"
 
 
@@ -56,6 +61,7 @@ def _process_runs(monkeypatch: pytest.MonkeyPatch) -> FakeProcessRuns:
     monkeypatch.setattr(
         process_run_worker, "purge_communications", lambda _store: PurgeCounts(0, 0)
     )
+    monkeypatch.setattr(process_run_worker, "build_vault_pass", lambda _container: None)
     monkeypatch.setattr(process_run_worker, "WorkerHeartbeat", FakeHeartbeat)
     monkeypatch.setattr(process_run_worker, "configure_worker_logging", lambda: None)
     monkeypatch.setattr(sys, "argv", ["sidekick-automation-worker", "--once"])
@@ -79,6 +85,55 @@ def test_once_returns_false_when_the_communications_purge_fails(
 
     monkeypatch.setattr(process_run_worker, "purge_communications", failing_purge)
     assert asyncio.run(process_run_worker.run_worker(once=True)) is False
+
+
+class FakeVaultPass:
+    """Stands in for the library's vault pass; `error` makes the pass raise."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.calls: list[str] = []
+
+    def check(self) -> None:
+        self.calls.append("check")
+
+    def run(self, beat: Callable[[], None]) -> VaultRefusal:
+        beat()
+        self.calls.append("run")
+        if self.error is not None:
+            raise self.error
+        return VaultRefusal.MISSING
+
+
+def test_the_vault_is_checked_at_start_and_a_refused_folder_is_no_failure(
+    process_runs: FakeProcessRuns, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vault = FakeVaultPass()
+    monkeypatch.setattr(process_run_worker, "build_vault_pass", lambda _container: vault)
+    assert asyncio.run(process_run_worker.run_worker(once=True)) is True
+    assert vault.calls == ["check", "run"]
+
+
+def test_a_crash_in_the_vault_pass_is_a_failure_that_names_only_its_class(
+    process_runs: FakeProcessRuns,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    vault = FakeVaultPass(RuntimeError(f"read {SECRET}"))
+    monkeypatch.setattr(process_run_worker, "build_vault_pass", lambda _container: vault)
+    assert asyncio.run(process_run_worker.run_worker(once=True)) is False
+    assert "library vault pass failed" in caplog.text
+    assert SECRET not in caplog.text
+
+
+def test_without_a_configured_folder_there_is_no_vault_pass(tmp_path: Path) -> None:
+    unset = Settings(_env_file=None, library_vault_dir="")
+    assert unset.library_vault_dir is None
+    library = SimpleNamespace(vault=object())
+    assert BUILD_VAULT_PASS(SimpleNamespace(settings=unset, library=library)) is None
+    chosen = Settings(_env_file=None, library_vault_dir=tmp_path)
+    container = SimpleNamespace(settings=chosen, library=library)
+    assert BUILD_VAULT_PASS(container) is not None
 
 
 def test_once_exits_zero_when_the_iteration_succeeds(process_runs: FakeProcessRuns) -> None:

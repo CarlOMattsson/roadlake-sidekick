@@ -26,7 +26,8 @@
     <string name="widget_complete">Markera som klar: %1$s</string>
     <string name="widget_notice_conflict">Ändrad på annat håll. Listan är uppdaterad.</string>
     <string name="widget_notice_rejected">Kunde inte bocka av. Listan är uppdaterad.</string>
-    <string name="widget_notice_expired">En ibockad uppgift skickades aldrig. Kontrollera listan.</string>
+    <string name="widget_notice_move_rejected">Uppgiften kunde inte flyttas. Listan är uppdaterad.</string>
+    <string name="widget_notice_expired">En ändring av en uppgift skickades aldrig. Kontrollera listan.</string>
     <string name="widget_open_task">Öppna uppgiften: %1$s</string>
 
     <!-- Shown instead of a blank page when the installed WebView is too old (WebViewRequirement). %1$d is the required version, %2$d the installed one. -->
@@ -51,6 +52,11 @@
     <string name="reminder_summary_join">%1$s · %2$s</string>
     <string name="reminder_due_at">förfaller %1$s</string>
     <string name="reminder_test">Testavisering från Sidekick</string>
+    <!-- The buttons of a reminder, and what is shown when the server refused what was pressed. -->
+    <string name="reminder_action_complete">Klar</string>
+    <string name="reminder_action_tomorrow">Imorgon</string>
+    <string name="reminder_refused_title">Uppgiften är inte ändrad</string>
+    <string name="reminder_refused_text">Den har ändrats på annat håll. Öppna den och försök igen.</string>
     <plurals name="reminder_public_title">
         <item quantity="one">Sidekick · %1$d avisering</item>
         <item quantity="other">Sidekick · %1$d aviseringar</item>

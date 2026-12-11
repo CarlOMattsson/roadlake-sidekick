@@ -4,9 +4,9 @@ import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roadlake.sidekick.companion.CompanionException
+import com.roadlake.sidekick.companion.IsoInstant
 import com.roadlake.sidekick.companion.KeystorePairingStore
 import com.roadlake.sidekick.companion.RenewalOutcome
-import com.roadlake.sidekick.push.IsoInstant
 import com.roadlake.sidekick.support.FakeCompanionServer
 import com.roadlake.sidekick.support.PhoneProcess
 import com.roadlake.sidekick.today.EnqueueResult

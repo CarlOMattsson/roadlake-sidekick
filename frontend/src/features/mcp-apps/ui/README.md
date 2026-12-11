@@ -156,6 +156,24 @@ open object, restore, keep out of memory). The bar covers all of them in one pla
 The one empty recipe: what is empty (a sentence), optionally what it is for, "Säg till Claude: ”…”" which sends the
 phrase where the host can, and a create row in `children`. A search without a hit adds "Rensa sökningen".
 
+## `TurnOn` (`turn-on.tsx`)
+
+```ts
+<TurnOn locale  title  hint  action  failed  enable?: (key) => Promise  onTurnedOn() />
+```
+
+A feature the owner has switched off (the Library, the review): an `EmptyState` that says so and that nothing is lost,
+with the button that turns it on. A retry reuses the key of the press that failed; without `enable` it is the line alone.
+
+## `BackMenu` (`back-menu.tsx`)
+
+```ts
+<BackMenu label  items: { label; danger?; onChoose() }[] />
+```
+
+The ⋯ of a detail view with a short menu, in the shell's Back row where there is one. Put it first in the view. A view
+whose ⋯ is drawn beside a pen or holds more than a few rows composes `BackHeaderActions` and `Menu` itself.
+
 ## `OpenLink` (`open-link.tsx`)
 
 ```ts
@@ -271,10 +289,11 @@ the card _reads_ the codes; which cards may be grouped or decided by a tool is t
 Fixtures in the server's shape: `suggestions` in the frontend UX test fixtures.
 
 ```ts
-<ApproveGroup locale  title  items: { id; label }[]  excluded: ReadonlySet<string>
+<ApproveGroup locale  title  items: { id; label; detail? }[]  excluded: ReadonlySet<string>
   onToggle(id)  onApproveAll(ids)  busy?  failed?
   max?: number                                    // at most this many per confirmation
-  heading?: "card" | "section"  headingLevel? />
+  heading?: "card" | "section"  headingLevel?
+  words?: ApproveWords  action?: ReactNode />     // another group's words, and a quiet button beside the first
 groupBatch(items, excluded, max?) → { batch, ids, beyond }
 ```
 
@@ -284,11 +303,13 @@ counts again ("Godkänn alla 3", "Godkänn 2", a held "Godkänn" with nothing le
 `max` caps one confirmation: the first `max` items form the batch, the rest wait under the line "2 till efter de här,
 högst 3 åt gången", and taking a row out pulls none in. **Claude's voice mode approves at most three per
 confirmation**: a view answering there passes `max={3}`, and a tool path that confirms without drawing the group uses
-`groupBatch` for the same ids. The view resets `excluded` when the items change.
+`groupBatch` for the same ids. The view resets `excluded` when the items change. `detail` is a muted line under the
+label (at most two lines); with `words` the group asks something else than an approval (the facts that become cards:
+"Skapa 2 kort"), and `action` is the way to take none of them.
 
 ```ts
 <TrustNote state: "unsure" | "suspicious"  reason?  locale  title?  flow?: "block" | "run" />
-<QuoteBlock label  text />                        // quoteText(text) is what it shows
+<QuoteBlock label  text  textRef? />              // quoteText(text) is what it shows; textRef for a view that clamps it
 ```
 
 `TrustNote` is the amber note with ⚠ and words ("Kontrollen var osäker", "Misstänkt förslag", or `title` for a report),
@@ -300,18 +321,14 @@ its domain name and a script or data address as "…".
 The gallery `tests/ux/gallery/decision.html` shows every state with fixture data; screenshots and measures:
 `GALLERY_OUT=<dir> npx playwright test --config playwright.gallery.config.ts` (a simulated page, not Claude or Android).
 
-## Review cards: `FlipCard` (`flip-card.tsx`) and `QuestionCard` (`question-card.tsx`)
+## Review card: `FlipCard` (`flip-card.tsx`)
 
 ```ts
 <FlipCard locale  front: { photo?: { src; alt }; text? }  back: { title; meta? }
   revealed  onReveal  grades: { label; onChoose; primary? }[]   // in key order: 1, 2, …
   density?: "full" | "inline"  loading?  busy?  notice?  ref? />
 
-<QuestionCard locale  prompt  options: string[]  onAnswer(index)
-  chosen?: number | null  result?: { correct; explain? } | null
-  action?: { label; onClick }  unavailable?: string  notice?  headingLevel?  ref? />
-
-reviewLabelsFor(locale)   // review-labels.ts: the cards' own words, and again/good/next/retry for the caller's buttons
+reviewLabelsFor(locale)   // review-labels.ts: the card's own words, and again/good for the caller's buttons
 ```
 
 `FlipCard` is one review card: a fixed face (a photo, or the question drawn as text), then the prompt and "Visa
@@ -322,22 +339,14 @@ both, which keeps a Claude card under 340 at 110 % text. Every button is 48 high
 no primary button; in fullscreen the reveal and the grade marked `primary` ("Kunde") are. `loading` makes the face a
 skeleton and holds the reveal; `busy` holds the grades while one is sent (aria-disabled, so the focus stays).
 
-`QuestionCard` is one multiple-choice question: the prompt as a heading, the options as 48 high rows where one press
-answers, then a status line ("Rätt." or "Inte riktigt." and the explanation) and the one primary action, "Nästa" or
-"Försök igen" (a wrong answer is asked again; no score). The server checks the answer: `chosen` is the option sent,
-and until `result` comes that row reads "Rättas…" and every row is held. Right is the success tone with a tick, wrong
-the warning tone with a cross, never red. `unavailable` holds the options with its reason ("Kräver anslutning").
-
-Both cards take their keys while the focus is inside them (WCAG 2.1.4, active only on focus): in `FlipCard` Space or
-Enter turns it and 1–9 choose a grade; in `QuestionCard` 1–9 answer and the arrow keys move between options. Each
-button names its key in `aria-keyshortcuts`. A turn moves the focus to the answer (read after a hidden "Svar:"), a
-grade moves it to the next card's reveal, and the action moves it to the next question's first option; a change the
-view makes by itself moves no focus. A view that wants the keys at once focuses the card through `ref` and lists them
+It takes its keys while the focus is inside it (WCAG 2.1.4, active only on focus): Space or Enter turns it and 1–9
+choose a grade. Each button names its key in `aria-keyshortcuts`. A turn moves the focus to the answer (read after a
+hidden "Svar:") and a grade moves it to the next card's reveal; a change the view makes by itself moves no focus. A view that wants the keys at once focuses the card through `ref` and lists them
 in its shortcut help. The answer rises in over `--sk-dur-slow`; under reduced motion it does not move at all.
 
 A photo is drawn only from a `data:image/` URL (`isDrawablePhoto`): the app makes no request of its own. Its `alt`
 must not give the answer away ("Foto att känna igen"). `tests/e2e/review-cards-mcp-app.spec.ts` builds a test surface
-of the cards and measures them in Chromium (no host); no view uses them yet.
+of the card and measures it in Chromium (no host). The day's review (`start-app/review`) draws it.
 
 ## Property chips: `ChipChoices` and `PropLabel` (`chip-choices.tsx`)
 

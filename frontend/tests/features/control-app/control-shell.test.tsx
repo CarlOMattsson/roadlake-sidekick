@@ -8,6 +8,7 @@ import {
   type ControlData,
   type ControlViewName,
 } from "@/features/control-app/control-app";
+import { trashItem } from "@tests/helpers/trash-item";
 import { controlSv } from "@/features/control-app/labels";
 import type {
   ActivityList,
@@ -23,13 +24,12 @@ const now = () => new Date("2026-11-01T10:00:00Z");
 
 const trashed: TrashList = {
   items: [
-    {
+    trashItem({
       kind: "task",
       id: "019f0000-0000-7000-8000-000000000101",
       label: "Förbered pitchen",
-      trashed_at: "2026-10-31T13:30:00Z",
       version: 4,
-    },
+    }),
   ],
   has_more: false,
   next_cursor: null,
@@ -486,13 +486,14 @@ describe("ControlApp keeps what the owner changed in a view", () => {
 
   it("ends the inline card with one open link that opens the full view on the tab on screen", async () => {
     const user = userEvent.setup();
-    const items: TrashItem[] = Array.from({ length: 6 }, (_, index) => ({
-      kind: "task",
-      id: `019f0000-0000-7000-8000-00000000030${index}`,
-      label: `Post ${index + 1}`,
-      trashed_at: "2026-10-31T13:30:00Z",
-      version: 4,
-    }));
+    const items: TrashItem[] = Array.from({ length: 6 }, (_, index) =>
+      trashItem({
+        kind: "task",
+        id: `019f0000-0000-7000-8000-00000000030${index}`,
+        label: `Post ${index + 1}`,
+        version: 4,
+      }),
+    );
     const onOpenFull = vi.fn();
     render(
       <ControlApp
@@ -520,13 +521,14 @@ describe("ControlApp keeps what the owner changed in a view", () => {
   });
 
   it("has no open link in the full view, which lists every row", () => {
-    const items: TrashItem[] = Array.from({ length: 6 }, (_, index) => ({
-      kind: "task",
-      id: `019f0000-0000-7000-8000-00000000031${index}`,
-      label: `Post ${index + 1}`,
-      trashed_at: "2026-10-31T13:30:00Z",
-      version: 4,
-    }));
+    const items: TrashItem[] = Array.from({ length: 6 }, (_, index) =>
+      trashItem({
+        kind: "task",
+        id: `019f0000-0000-7000-8000-00000000031${index}`,
+        label: `Post ${index + 1}`,
+        version: 4,
+      }),
+    );
     render(
       <ControlApp
         transport={makeTransport()}

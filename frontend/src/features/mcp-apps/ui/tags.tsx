@@ -336,6 +336,8 @@ function chosenKey(selected: readonly string[]): string {
  * `wrap`: the row is laid out on as many lines as it needs (the Journal's rail, desktop spec 3.2), so every tag is in
  * sight and the chosen ones stay where they are: a chip never moves under the pointer that chose it (dagbok-desktop
  * fynd 14). The caller's stylesheet does the wrapping.
+ *
+ * `words` names the row for what a room filters by when that is not a tag (the Library's topics).
  */
 export function TagFilter({
   options,
@@ -343,14 +345,19 @@ export function TagFilter({
   onChange,
   locale,
   wrap = false,
+  words,
 }: {
   options: readonly TagOption[];
   selected: readonly string[];
   onChange: (next: string[]) => void;
   locale: string;
   wrap?: boolean;
+  words?: { tags: string; filter: string; clear: string; clearLabel: string };
 }) {
-  const t = tagLabelsFor(locale);
+  const t = {
+    ...tagLabelsFor(locale),
+    ...(words && { tags: words.tags, filter: words.filter }),
+  };
   const scroller = useRef<HTMLDivElement>(null);
   // The chip just pressed (or the first one after "Rensa"): it moves in the row when it is chosen, and keeps the focus there.
   const pressed = useRef<string | undefined>(undefined);
@@ -443,13 +450,14 @@ export function TagFilter({
         <button
           type="button"
           className="sk-tag-filter__clear"
+          aria-label={words?.clearLabel}
           onClick={() => {
             // "Rensa" leaves with the press: the focus goes to the first chip, so the place is not lost.
             pressed.current = known[0]?.slug;
             onChange([]);
           }}
         >
-          {t.clear(selected.length)}
+          {words?.clear ?? t.clear(selected.length)}
         </button>
       )}
     </div>

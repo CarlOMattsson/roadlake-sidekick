@@ -388,6 +388,13 @@ services:
     # a backup. Beyond the common set it builds the same container as api: the memory settings (the memory provider), the
     # push flag (task changes queue a wake push), the license key and the media directory (the photo service is
     # wired in the container; the worker stores and reads no photo).
+    #
+    # It also mirrors the reading library to an Obsidian folder when SELFHOST_LIBRARY_VAULT_DIR in selfhost.env names one
+    # (docs/operate/library-vault.md). Only this service mounts the folder. Without the variable the setting is empty, which
+    # is off, and an unused volume is mounted in its place. The folder must belong to the user the worker runs as, so
+    # SELFHOST_LIBRARY_VAULT_USER is your own `id -u`:`id -g` when the folder is yours; nothing else here needs the
+    # image's own user, because the root file system is read-only and /tmp is a tmpfs. The folder is mounted beside
+    # /var/lib/sidekick and not in it: that directory is closed to every user but the image's own.
     image: ${SIDEKICK_API_IMAGE:-roadlake-sidekick:selfhost}
     build: *sidekick-build
     environment:
@@ -398,6 +405,8 @@ services:
       SIDEKICK_PUSH_WAKE_MIN_INTERVAL_SECONDS:
       SIDEKICK_LICENSE_PUBLIC_KEY:
       SIDEKICK_MEDIA_DIRECTORY: /var/lib/sidekick/media
+      SIDEKICK_LIBRARY_VAULT_DIR: ${SELFHOST_LIBRARY_VAULT_DIR:+/var/lib/sidekick-vault}
+    user: ${SELFHOST_LIBRARY_VAULT_USER:-sidekick}
     secrets:
       - database_url
       - cursor_signing_secret
@@ -416,6 +425,7 @@ services:
     networks: [data]
     volumes:
       - media:/var/lib/sidekick/media
+      - ${SELFHOST_LIBRARY_VAULT_DIR:-library-vault}:/var/lib/sidekick-vault
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -842,6 +852,8 @@ volumes:
   # Journal photo files (api and automation-worker read and write, backup reads). The owner backup copies them;
   # an update snapshot is a database dump and does not.
   media: {}
+  # Stays empty: it only takes the place of the owner's Obsidian folder while none is configured (automation-worker).
+  library-vault: {}
   caddy_data: {}
   caddy_config: {}
   tsstate: {}

@@ -42,10 +42,12 @@ New here? Start with one of these:
 | [Operate](operate/README.md) | A map of what you do when you run a Sidekick server. |
 | [Connect Claude](operate/connect-claude.md) | Add your server as a custom connector and sign in with GitHub. |
 | [Build, install and pair Android](operate/pair-android.md) | Install the signed APK from a release or build the app from source, and connect the phone with a one-time code. |
+| [Pair a watch](operate/pair-watch.md) | The server's side of pairing a watch: a short code that you approve, and what the watch may do. |
 | [Update](operate/update.md) | Update from source or to a signed image. |
 | [Backup and restore](operate/backup-and-restore.md) | Encrypted backups and reading them back. |
 | [Off-site copy of backups](operate/offsite-backup.md) | Send the encrypted backups to Google Drive, S3, B2 or a NAS, and restore from there. |
 | [Turn on memory](operate/memory.md) | The `memory` profile: nothing is derived or sent until you turn it on. |
+| [Open the library in Obsidian](operate/library-vault.md) | Mirror your reading library to a vault and save web pages with Obsidian Web Clipper. |
 | [Run AI steps](operate/ai-steps.md) | Let your own Claude Code, or your server with your own Anthropic key, run the AI steps of an approved task. |
 | [Push reminders through ntfy](operate/push-reminders.md) | Wake-ups with no content to the phone, which fetches what to show by itself. |
 | [Enter a license key](operate/license-key.md) | In a room, in the Android app or from the command line. |

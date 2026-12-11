@@ -105,13 +105,13 @@ def test_every_registered_route_is_in_the_contract_once() -> None:
     assert len(names) == len(set(names))
 
 
-def test_only_the_pairing_exchange_is_open_to_a_caller_without_a_credential() -> None:
+def test_only_the_pairing_routes_are_open_to_a_caller_without_a_credential() -> None:
     open_operations = {
         name
         for name, operation in _operations(build_contract()).items()
         if operation["security"] == []
     }
-    assert open_operations == {"device.pair"}
+    assert open_operations == {"device.pair", "device.pair_request", "device.pair_status"}
 
 
 def test_a_route_carries_the_capability_its_operation_checks() -> None:
@@ -122,6 +122,7 @@ def test_a_route_carries_the_capability_its_operation_checks() -> None:
             continue  # `push.*` operations name several routes, checked below.
         assert operation["x-sidekick-capability"] == entry.capability
         assert operation.get("x-sidekick-also-capability") == entry.also
+        assert operation.get("x-sidekick-alternative-capability") == entry.alternative
     # A room write also needs the room's read capability.
     assert operations["shopping.item_purchased"]["x-sidekick-also-capability"] == (
         "companion:shopping:read"

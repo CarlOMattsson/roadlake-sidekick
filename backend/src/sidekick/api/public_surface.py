@@ -47,6 +47,9 @@ _WELL_KNOWN_PREFIXES = (
 _UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("POST", re.compile(r"/companion/v1/pair")),
+    # How a watch asks to be paired (sidekick.api.companion_pairing).
+    ("POST", re.compile(r"/companion/v1/pair/requests")),
+    ("POST", re.compile(r"/companion/v1/pair/requests/status")),
     ("GET", re.compile(r"/companion/v1/device")),
     ("DELETE", re.compile(r"/companion/v1/device")),
     ("POST", re.compile(r"/companion/v1/device/renew")),
@@ -63,6 +66,7 @@ COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("GET", re.compile(rf"/companion/v1/tasks/{_UUID}/external-references")),
     ("POST", re.compile(rf"/companion/v1/tasks/{_UUID}/complete")),
     ("POST", re.compile(rf"/companion/v1/tasks/{_UUID}/reopen")),
+    ("POST", re.compile(rf"/companion/v1/tasks/{_UUID}/reschedule")),
     ("POST", re.compile(r"/companion/v1/tasks")),
     ("POST", re.compile(rf"/companion/v1/tasks/{_UUID}/update")),
     ("POST", re.compile(rf"/companion/v1/projects/{_UUID}/update")),
@@ -111,14 +115,26 @@ COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     # The instance's license key (sidekick.api.companion_license).
     ("GET", re.compile(r"/companion/v1/license")),
     ("PUT", re.compile(r"/companion/v1/license")),
+    # The reading library (sidekick.api.companion_library) and the day's repetition
+    # (sidekick.api.companion_review).
+    ("POST", re.compile(r"/companion/v1/library/captures")),
+    ("GET", re.compile(r"/companion/v1/library")),
+    ("GET", re.compile(rf"/companion/v1/library/{_UUID}")),
+    ("POST", re.compile(rf"/companion/v1/library/{_UUID}/state")),
+    ("GET", re.compile(r"/companion/v1/review")),
+    ("GET", re.compile(rf"/companion/v1/review/cards/{_UUID}")),
+    ("POST", re.compile(r"/companion/v1/review/answers")),
 )
 
 
 # The rooms whose companion routes a switched-off room (`SIDEKICK_ENABLED_ROOMS`) takes away, by
 # the path prefix that holds them.
-COMPANION_ROOM_PREFIXES: dict[str, str] = {
-    "shopping": "/companion/v1/shopping/",
-    "journal": "/companion/v1/journal/",
+COMPANION_ROOM_PREFIXES: dict[str, tuple[str, ...]] = {
+    "shopping": ("/companion/v1/shopping/",),
+    "journal": ("/companion/v1/journal/",),
+    # The list is `GET /companion/v1/library`, so that prefix has no slash. Repetition belongs to
+    # `start`, which is always on, but a card is library text: its route goes with the library.
+    "library": ("/companion/v1/library", "/companion/v1/review/cards/"),
 }
 
 
@@ -127,7 +143,8 @@ def is_companion_route(method: str, path: str, rooms: Collection[str] = ROOMS) -
 
     if any(
         path.startswith(prefix) and room not in rooms
-        for room, prefix in COMPANION_ROOM_PREFIXES.items()
+        for room, prefixes in COMPANION_ROOM_PREFIXES.items()
+        for prefix in prefixes
     ):
         return False
     return any(

@@ -25,6 +25,10 @@ DEFAULT_PUSH_TIME = time(18, 0)
 NEW_PER_DAY_RANGE = (0, 50)
 MAX_REVIEWS_PER_DAY_RANGE = (10, 1000)
 MAX_DURATION_MS = 600_000
+MAX_CARDS_IN_PLAY = 20_000
+"""The most cards in play (neither suspended nor retired) one owner has. A read of the day lists at
+most `review.persistence.MAX_LIST_ROWS` cards, so the cap leaves room under it: a fact is refused
+as a card before the newest cards could fall outside the day."""
 
 
 class CardSource(StrEnum):
@@ -75,6 +79,13 @@ class ReviewSettings:
     @property
     def config(self) -> ReviewConfig:
         return ReviewConfig(self.desired_retention)
+
+    @property
+    def serves_library_cards(self) -> bool:
+        """Whether the day holds fact cards at all. The app's count and the phone's reminder both
+        ask this, so they cannot disagree about it."""
+
+        return self.enabled and self.include_library
 
 
 def default_settings(owner_id: UUID, now: datetime) -> ReviewSettings:

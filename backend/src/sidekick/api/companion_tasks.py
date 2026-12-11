@@ -1,4 +1,5 @@
-"""`/companion/v1/` routes of Tasks and Steps: detail, lists, complete and reopen.
+"""`/companion/v1/` routes of Tasks and Steps: detail, lists, complete, reopen and
+move to a day.
 
 Added to the companion router by `create_companion_router` (sidekick.api.companion), which also
 supplies the route class, so every refusal here is the same versioned problem envelope and the
@@ -11,19 +12,24 @@ module docstring of `sidekick.api.companion`.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import Query, Request
 from fastapi.responses import JSONResponse
+from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
 from sidekick.api.companion import (
+    MAX_TASK_BODY_BYTES,
     TASK_BODY,
     CompanionRouter,
     CompanionRouteSpec,
+    CompleteTaskRequest,
     Credential,
     IdempotencyKey,
+    RequestBody,
     credential_for,
     no_store_headers,
     task_body,
@@ -36,6 +42,7 @@ from sidekick.companion.operations import (
     TASK_DETAIL,
     TASK_EXTERNAL_REFERENCES,
     TASK_REOPEN,
+    TASK_RESCHEDULE,
     TASK_STEPS,
     operation_actor,
 )
@@ -48,6 +55,7 @@ from sidekick.structured.work import (
     complete_step_structured,
     complete_task_structured,
     reopen_step_structured,
+    reschedule_task_structured,
     task_detail_structured,
     task_steps_structured,
     update_task_structured,
@@ -56,11 +64,24 @@ from sidekick.structured.work_records import TaskChanges
 from sidekick.tasks.domain import TaskStatus
 
 
-def _write_result(credential: CompanionCredential, structured: dict[str, Any]) -> dict[str, Any]:
-    """The answer to a completion or undo: the full Task only for a device that may read Tasks.
+class RescheduleTaskRequest(CompleteTaskRequest):
+    """`{"version", "day"}`. The day is a date of the owner's calendar, decided on the device at the
+    tap: "tomorrow" would mean another day when a request that waited offline arrives after
+    midnight. The bounds keep the due time inside what every time zone can express."""
 
-    A device holding only `companion:tasks:complete` gets a receipt (id, new version, status),
-    never the title, description or other fields: a write capability must not read.
+    day: date = Field(strict=True, ge=date(2000, 1, 1), le=date(2199, 12, 31))
+
+
+RESCHEDULE_BODY = RequestBody(RescheduleTaskRequest, MAX_TASK_BODY_BYTES)
+
+
+def _write_result(credential: CompanionCredential, structured: dict[str, Any]) -> dict[str, Any]:
+    """The answer to a completion, undo or move: the full Task only for a device that may read
+    Tasks.
+
+    A device holding only `companion:tasks:complete` or `companion:tasks:reschedule` gets a
+    receipt (id, new version, status), never the title, description or other fields: a write
+    capability must not read.
     """
 
     return _receipt_or_full(credential, structured, "task")
@@ -199,6 +220,32 @@ async def task_complete(
     return JSONResponse(headers=no_store_headers, content=_write_result(credential, structured))
 
 
+async def task_reschedule(
+    request: Request,
+    task_id: UUID,
+    credential: Credential,
+    idempotency_key: IdempotencyKey,
+) -> JSONResponse:
+    actor = operation_actor(credential, TASK_RESCHEDULE)
+    body = await RESCHEDULE_BODY.read(request)
+    container = container_of(request)
+
+    def reschedule() -> dict[str, Any]:
+        with acting_device(credential.device_id):
+            return reschedule_task_structured(
+                container,
+                actor,
+                task_id,
+                version=body.version,
+                day=body.day,
+                idempotency_key=idempotency_key,
+                correlation_id=request.scope.get("sidekick.correlation_id"),
+            ).model_dump(mode="json")
+
+    structured = await run_in_threadpool(reschedule)
+    return JSONResponse(headers=no_store_headers, content=_write_result(credential, structured))
+
+
 async def step_complete(
     request: Request,
     step_id: UUID,
@@ -274,6 +321,12 @@ def add_task_routes(router: CompanionRouter) -> None:
     router.add(
         CompanionRouteSpec("POST", "/tasks/{task_id}/complete", TASK_COMPLETE.name, body=TASK_BODY),
         task_complete,
+    )
+    router.add(
+        CompanionRouteSpec(
+            "POST", "/tasks/{task_id}/reschedule", TASK_RESCHEDULE.name, body=RESCHEDULE_BODY
+        ),
+        task_reschedule,
     )
     router.add(
         CompanionRouteSpec("POST", "/steps/{step_id}/complete", STEP_COMPLETE.name, body=TASK_BODY),

@@ -131,14 +131,32 @@ link or the QR code before it is used can pair.
 | --- | --- |
 | Guessing a code | 256 bits of randomness; only the keyed digest is stored (`backend/src/sidekick/companion/service.py`). |
 | Replaying or racing a code | The exchange is one atomic `UPDATE ... WHERE consumed_at IS NULL AND expires_at > now`, so exactly one caller wins; unknown, expired, used and malformed codes all answer the same 401 `pairing_invalid`, and an over-long input is refused before any digest (`CompanionDeviceService.exchange`). |
-| Hammering the public pairing route | Only `POST /companion/v1/pair` is public for the companion adapter, by exact method and path (`backend/src/sidekick/api/public_surface.py`); failed exchanges spend a budget of 30 a minute and then every attempt gets 429 before any database work (`backend/src/sidekick/api/companion.py`, test in `backend/tests/api/test_companion.py`). A refused exchange writes no audit row, so the append-only log cannot be filled by a stranger; the route counts it as a content-free metric instead. |
+| Hammering the public pairing route | Of the companion adapter's routes only `POST /companion/v1/pair` and the two pairing request routes of the next section answer without a credential, by exact method and path (`backend/src/sidekick/api/public_surface.py`); failed exchanges spend a budget of 30 a minute and then every attempt gets 429 before any database work (`backend/src/sidekick/api/companion.py`, test in `backend/tests/api/test_companion.py`). A refused exchange writes no audit row, so the append-only log cannot be filled by a stranger; the route counts it as a content-free metric instead. |
 | A link opened by another app or page | The deep link only fills in the pairing screen, which shows the server's host and a six-digit check code derived from the code, and asks before it pairs; the owner compares the check code with the one the pairing command printed, so a link the owner did not create is recognised. It never acts by itself (`frontend/android/app/src/main/AndroidManifest.xml`). Pairing requires the owner to run the pairing command on the server first (`backend/src/sidekick/companion/cli.py`; link format tested in `backend/tests/unit/test_companion_pairing_link.py`). |
-| Stolen phone or backup of the phone | The credential is kept as an encrypted record whose AES-256-GCM key is generated inside the Android Keystore and cannot be exported; the app opts out of Auto Backup and device-to-device transfer (`frontend/android/app/src/main/kotlin/com/roadlake/sidekick/companion/KeystorePairingStore.kt`, `AndroidManifest.xml`). Journal text written without a network waits in a queue file encrypted the same way (`frontend/android/app/src/main/kotlin/com/roadlake/sidekick/today/EncryptedTextStore.kt`); it is never stored in clear text or logged, and is erased with its key when the queue becomes empty (the server has taken the last entry) and when the phone is disconnected. The owner can revoke the device on the server at any time (`CompanionDeviceService.revoke_device`). |
+| Stolen phone or backup of the phone | The credential is kept as an encrypted record whose AES-256-GCM key is generated inside the Android Keystore and cannot be exported; the app opts out of Auto Backup and device-to-device transfer (`frontend/android/companion-core/src/main/kotlin/com/roadlake/sidekick/companion/KeystorePairingStore.kt`, `AndroidManifest.xml`). Journal text written without a network waits in a queue file encrypted the same way (`frontend/android/companion-core/src/main/kotlin/com/roadlake/sidekick/today/EncryptedTextStore.kt`); it is never stored in clear text or logged, and is erased with its key when the queue becomes empty (the server has taken the last entry) and when the phone is disconnected. The owner can revoke the device on the server at any time (`CompanionDeviceService.revoke_device`). |
 | A device credential used as an MCP token, or the reverse | Tokens carry a `purpose`; the verifier checks it, and the device scope set is closed (`COMPANION_SCOPES`). |
 | Pairing for a user who has since been disabled | The code is still consumed, no device is created, and the denial is audited (`exchange`, reason `user_inactive`). |
 
 Residual: a code that is shown on a screen or sent through a chat can be read by whoever sees it within its ten
 minutes. The pairing command prints it once; treat it like a password and revoke an unexpected device.
+
+### Pairing a watch
+
+A watch has no keyboard worth the name, so it asks first: it sends a secret it generated itself, gets a short code of
+eight letters, and the owner approves that code on the server. Two more routes therefore answer without a credential,
+`POST /companion/v1/pair/requests` and `POST /companion/v1/pair/requests/status`. Neither of them issues a credential;
+only `POST /companion/v1/pair` does, after the approval.
+
+| Threat | Existing control |
+| --- | --- |
+| A stranger filling the database or the log | Closed by default: a request is stored only while the owner's window is open, 10 minutes at most and 50 requests at most; each route has its own budget that answers 429 before any database work and leaves `/pair` alone; anonymous calls write no audit row (`backend/src/sidekick/companion/pairing_requests.py`, `backend/tests/api/test_companion_pairing_requests.py`). |
+| Talking the owner into approving someone else's code | `approve` shows the name the device gives itself, how long ago it asked, every right and whether others are waiting, and asks whether the code is on the watch the owner is wearing. Only a yes approves, and no flag skips the question (`backend/src/sidekick/companion/cli.py`). |
+| A name that misleads in the terminal | 40 plain ASCII characters, checked by the route and by the database, and never echoed in a refusal. |
+| A device asking for more rights than it should have | A request cannot name rights (422). The owner's command can only give the `watch` preset. |
+| Guessing a code or a secret | The code opens nothing: it is accepted only by the owner's command on the server. The secret is 256 bits, and every unusable secret gets the same 401. |
+
+Residual: an owner who approves a code that somebody else sent has paired that person's device. It then has the `watch`
+rights until it is revoked.
 
 ### Renewing the device credential
 

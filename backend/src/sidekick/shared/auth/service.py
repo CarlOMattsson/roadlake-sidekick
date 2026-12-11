@@ -54,6 +54,10 @@ MCP_SCOPES: tuple[str, ...] = (
     "communications:write",
     "priorities:read",
     "priorities:write",
+    "library:read",
+    "library:write",
+    "review:read",
+    "review:write",
 )
 
 ALL_SCOPES: frozenset[str] = frozenset(MCP_SCOPES)
@@ -77,6 +81,8 @@ COMPANION_ROOM_SCOPES = frozenset(
         "companion:shopping:write",
         "companion:journal:read",
         "companion:journal:write",
+        "companion:library:read",
+        "companion:library:write",
     }
 )
 # `companion:start:read` reads the Start view and `companion:suggestions:read` the inbox of
@@ -87,6 +93,13 @@ COMPANION_ROOM_SCOPES = frozenset(
 # `companion:work:erase` is the one irreversible right: it removes a trashed Task for good, or
 # empties the trash of Tasks. It needs `companion:work:write` as well and is granted on its own, so
 # a device paired before it existed keeps what it had until the operator names it with `grant`.
+# `companion:library:read` and `companion:library:write` are the reading library's (save a page,
+# mark a source read) and `companion:review` is the day's spaced repetition (read a card, answer
+# it). A device paired before they existed keeps what it had until the operator names them with
+# `grant`; `--preset app` includes them for new pairings only.
+# `companion:today:read` reads today's and the overdue Tasks (`work.today`) and nothing else: it is
+# what a watch gets in place of `companion:tasks:read`, which also opens contact names, projects
+# and notes.
 # `companion:push` registers the device's UnifiedPush endpoint (D-078) and `companion:license` lets
 # the device read the instance's license state and enter a key (D-081: offline signed license
 # keys); neither reaches a domain use case. Setting the key is further limited to the instance's
@@ -95,7 +108,9 @@ COMPANION_SCOPES = (
     frozenset(
         {
             "companion:tasks:read",
+            "companion:today:read",
             "companion:tasks:complete",
+            "companion:tasks:reschedule",
             "companion:work:write",
             "companion:work:erase",
             "companion:push",
@@ -103,6 +118,7 @@ COMPANION_SCOPES = (
             "companion:start:read",
             "companion:suggestions:read",
             "companion:suggestions:decide",
+            "companion:review",
         }
     )
     | COMPANION_ROOM_SCOPES

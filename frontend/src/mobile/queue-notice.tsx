@@ -3,15 +3,21 @@
  * that the server refused. They stand in a card headed with `failed`, each as a short line (the names, or what was
  * written and its title, then `expired` or `rejected`), with the way out: `retry` puts it back in the outbox, `remove`
  * removes it; for a Task, Project or journal entry the words the user wrote stay on the line, with `copy` to take them
- * away, so they are never lost with the write. Nothing the user queued disappears unseen. Drawn over the rooms (it is the phone's own, like the push note), only while something failed. A refused read
- * draws nothing; a refused retry or remove says so on its line and leaves it where it is.
+ * away, so they are never lost with the write. Nothing the user queued disappears unseen. Drawn over the rooms (it is
+ * the phone's own, like the push note), only while something failed or a link saved to the library waits for the network
+ * (the library has no room that could draw it as waiting, so it is told here, with its title). A refused read draws
+ * nothing; a refused retry or remove says so on its line and leaves it where it is.
  */
 import { useCallback, useEffect, useState } from "react";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import { Button } from "@/features/mcp-apps/ui/button";
 import { useRead } from "@/features/mcp-apps/ui/use-read";
-import type { FailedWrite, SidekickNativePlugin } from "./sidekick-native";
+import type {
+  FailedWrite,
+  QueuedRecordWrite,
+  SidekickNativePlugin,
+} from "./sidekick-native";
 import "./queue-notice.css";
 
 export type QueueNoticeLabels = {
@@ -30,6 +36,10 @@ export type QueueNoticeLabels = {
   updateProject: string;
   writeJournal: string;
   updateJournal: string;
+  /** A link or text saved to the library from the share sheet. */
+  captureLibrary: string;
+  /** The heading over what waits for the network (the library saves): they are sent when there is one. */
+  waiting: string;
   /** Puts the words the user wrote on the clipboard, and says so when it did. */
   copy: string;
   copied: string;
@@ -57,6 +67,8 @@ export const queueNoticeLabelsSv: QueueNoticeLabels = {
   updateProject: "Ändrat projekt",
   writeJournal: "Ny dagboksanteckning",
   updateJournal: "Ändrad dagboksanteckning",
+  captureLibrary: "Till biblioteket",
+  waiting: "Väntar på nätet",
   copy: "Kopiera texten",
   copied: "Kopierad.",
   expired: "Den låg i kön i över 7 dagar.",
@@ -80,6 +92,8 @@ export const queueNoticeLabelsEn: QueueNoticeLabels = {
   updateProject: "Edited project",
   writeJournal: "New journal entry",
   updateJournal: "Edited journal entry",
+  captureLibrary: "To the library",
+  waiting: "Waiting for a network",
   copy: "Copy the text",
   copied: "Copied.",
   expired: "It waited in the queue for over 7 days.",
@@ -97,6 +111,7 @@ export function queueNoticeLabelsFor(locale: AppLocale): QueueNoticeLabels {
 }
 
 const HEADING_ID = "mobile-queue-notice-heading";
+const WAITING_ID = "mobile-queue-notice-waiting";
 
 /** At most this many names are listed; the rest are counted. */
 const NAMES_SHOWN = 3;
@@ -122,6 +137,8 @@ function recordLabel(
       return labels.writeJournal;
     case "update_journal_entry":
       return labels.updateJournal;
+    case "capture_to_library":
+      return labels.captureLibrary;
   }
 }
 
@@ -190,6 +207,13 @@ export function QueueNotice({ native, locale, refreshKey }: QueueNoticeProps) {
   const [queue] = useRead(readQueue, refreshKey + tick);
   const failed: FailedWrite[] =
     queue.phase === "ready" ? (queue.value.failed ?? []) : [];
+  // Saves to the library that wait for the network: no room draws them, so they are told here.
+  const waiting: QueuedRecordWrite[] =
+    queue.phase === "ready"
+      ? (queue.value.records ?? []).filter(
+          (record) => record.kind === "capture_to_library",
+        )
+      : [];
 
   /**
    * Runs a retry or a remove. The plugin answers `done: false` when it did not do it (the write was gone, too old to
@@ -227,86 +251,122 @@ export function QueueNotice({ native, locale, refreshKey }: QueueNoticeProps) {
     );
   }, []);
 
-  if (failed.length === 0) return null;
+  if (failed.length === 0 && waiting.length === 0) return null;
   const labels = queueNoticeLabelsFor(locale);
   return (
     <div className="mobile-queue-notice" lang={locale} role="status">
-      <p id={HEADING_ID} className="mobile-queue-notice__heading">
-        {labels.failed}
-      </p>
-      <ul className="mobile-queue-notice__list" aria-labelledby={HEADING_ID}>
-        {failed.map((write) => {
-          const what = describeWrite(write, labels);
-          return (
-            <li key={write.key} className="mobile-queue-notice__row">
-              <p className="mobile-queue-notice__text">
-                {what}.{" "}
-                {write.reason === "expired" ? labels.expired : labels.rejected}
-              </p>
-              {write.text ? (
-                <p className="mobile-queue-notice__written">{write.text}</p>
-              ) : null}
-              {copied === write.key ? (
-                <p role="status" className="mobile-queue-notice__text">
-                  {labels.copied}
-                </p>
-              ) : null}
-              {refused?.key === write.key ? (
-                <p role="alert" className="mobile-queue-notice__text">
-                  {labels[refused.message] as string}
-                </p>
-              ) : null}
-              <div className="mobile-queue-notice__actions">
-                {write.text || write.title ? (
-                  <Button
-                    variant="quiet"
-                    aria-label={`${labels.copy}: ${what}`}
-                    onClick={() => copy(write)}
-                  >
-                    {labels.copy}
-                  </Button>
-                ) : null}
-                {canRetry(write) ? (
-                  <Button
-                    variant="quiet"
-                    disabled={busy === write.key}
-                    aria-label={`${labels.retry}: ${what}`}
-                    onClick={() =>
-                      perform(
-                        write.key,
-                        () =>
-                          native
-                            .retryQueuedWrite({ key: write.key })
-                            .then((result) => result.retried === true),
-                        "notRetried",
-                      )
-                    }
-                  >
-                    {labels.retry}
-                  </Button>
-                ) : null}
-                <Button
-                  variant="quiet"
-                  disabled={busy === write.key}
-                  aria-label={`${labels.remove}: ${what}`}
-                  onClick={() =>
-                    perform(
-                      write.key,
-                      () =>
-                        native
-                          .removeQueuedWrite({ key: write.key })
-                          .then((result) => result.removed === true),
-                      "notRemoved",
-                    )
-                  }
-                >
-                  {labels.remove}
-                </Button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {waiting.length > 0 ? (
+        <>
+          <p id={WAITING_ID} className="mobile-queue-notice__heading">
+            {labels.waiting}
+          </p>
+          <ul
+            className="mobile-queue-notice__list"
+            aria-labelledby={WAITING_ID}
+          >
+            {waiting.map((write) => {
+              const title =
+                typeof write.body.title === "string"
+                  ? write.body.title.trim()
+                  : "";
+              return (
+                <li key={write.key} className="mobile-queue-notice__row">
+                  <p className="mobile-queue-notice__text">
+                    {title
+                      ? `${labels.captureLibrary}: ${title}.`
+                      : `${labels.captureLibrary}.`}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : null}
+      {failed.length > 0 ? (
+        <>
+          <p id={HEADING_ID} className="mobile-queue-notice__heading">
+            {labels.failed}
+          </p>
+          <ul
+            className="mobile-queue-notice__list"
+            aria-labelledby={HEADING_ID}
+          >
+            {failed.map((write) => {
+              const what = describeWrite(write, labels);
+              return (
+                <li key={write.key} className="mobile-queue-notice__row">
+                  <p className="mobile-queue-notice__text">
+                    {what}.{" "}
+                    {write.reason === "expired"
+                      ? labels.expired
+                      : labels.rejected}
+                  </p>
+                  {write.text ? (
+                    <p className="mobile-queue-notice__written">{write.text}</p>
+                  ) : null}
+                  {copied === write.key ? (
+                    <p role="status" className="mobile-queue-notice__text">
+                      {labels.copied}
+                    </p>
+                  ) : null}
+                  {refused?.key === write.key ? (
+                    <p role="alert" className="mobile-queue-notice__text">
+                      {labels[refused.message] as string}
+                    </p>
+                  ) : null}
+                  <div className="mobile-queue-notice__actions">
+                    {write.text || write.title ? (
+                      <Button
+                        variant="quiet"
+                        aria-label={`${labels.copy}: ${what}`}
+                        onClick={() => copy(write)}
+                      >
+                        {labels.copy}
+                      </Button>
+                    ) : null}
+                    {canRetry(write) ? (
+                      <Button
+                        variant="quiet"
+                        disabled={busy === write.key}
+                        aria-label={`${labels.retry}: ${what}`}
+                        onClick={() =>
+                          perform(
+                            write.key,
+                            () =>
+                              native
+                                .retryQueuedWrite({ key: write.key })
+                                .then((result) => result.retried === true),
+                            "notRetried",
+                          )
+                        }
+                      >
+                        {labels.retry}
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="quiet"
+                      disabled={busy === write.key}
+                      aria-label={`${labels.remove}: ${what}`}
+                      onClick={() =>
+                        perform(
+                          write.key,
+                          () =>
+                            native
+                              .removeQueuedWrite({ key: write.key })
+                              .then((result) => result.removed === true),
+                          "notRemoved",
+                        )
+                      }
+                    >
+                      {labels.remove}
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : null}
     </div>
   );
 }

@@ -1,0 +1,26 @@
+// Kotlin style: ktlint's command-line jar (Maven Central, version pinned in variables.gradle and locked in
+// gradle/locks) run over every Kotlin source set of the module that applies this file. `ktlintCheck` fails on violations; `ktlintFormat` rewrites the files.
+// Rules come from .editorconfig in this directory. It is a build tool and is not part of the packaged app.
+configurations {
+    ktlint {
+        canBeConsumed = false
+    }
+}
+
+dependencies {
+    ktlint "com.pinterest.ktlint:ktlint-cli:$ktlintVersion:all@jar"
+}
+
+def ktlintTask = { String name, String description, List<String> extraArgs ->
+    tasks.register(name, JavaExec) {
+        group = 'verification'
+        it.description = description
+        classpath = configurations.ktlint
+        mainClass = 'com.pinterest.ktlint.Main'
+        // Relative to the module directory so the globs match the same files on every machine.
+        workingDir = projectDir
+        args(extraArgs + ['src/**/*.kt'])
+    }
+}
+ktlintTask('ktlintCheck', 'Fails if any Kotlin source breaks the ktlint style rules.', ['--relative'])
+ktlintTask('ktlintFormat', 'Rewrites the Kotlin sources to follow the ktlint style rules.', ['--relative', '--format'])

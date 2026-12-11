@@ -8,12 +8,13 @@ and folds the whole log otherwise, with the card row locked. Nothing here logs a
 """
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -39,7 +40,14 @@ from sidekick.review.domain.scheduling import (
     fold,
 )
 from sidekick.shared.errors import ConflictError, NotFoundError
-from sidekick.shared.persistence.models import ReviewCardRow, ReviewLogRow, ReviewSettingsRow
+from sidekick.shared.persistence.models import (
+    LibraryFactRow,
+    LibraryItemRow,
+    ReviewCardRow,
+    ReviewLogRow,
+    ReviewSettingsRow,
+)
+from sidekick.shared.persistence.stores.base import StoreBase
 from sidekick.shared.types import new_uuid7, validate_limit
 
 MAX_LIST_ROWS = 25_000
@@ -47,8 +55,19 @@ MAX_LIST_ROWS = 25_000
 
 _CONTACT_UNIQUE = "uq_review_cards_contact"
 _FACT_UNIQUE = "uq_review_cards_library_fact"
-_CONTACT_FK = "fk_review_cards_contact_owner"
+_SOURCE_FKS = {"fk_review_cards_contact_owner", "fk_review_cards_library_fact_owner"}
 _LOG_UNIQUE = "uq_review_log_card_client_review"
+
+
+@dataclass(frozen=True, slots=True)
+class FactFace:
+    """What a fact card asks and answers, read from the fact itself."""
+
+    prompt: str
+    answer: str
+    item_id: UUID | None
+    source_title: str | None
+    source_url: str | None
 
 
 def _settings_from_row(row: ReviewSettingsRow) -> ReviewSettings:
@@ -237,7 +256,11 @@ class ReviewStore:
             session.add(row)
             return
         if expected_version is not None and row.version != expected_version:
-            raise ConflictError("stale review settings version", reason="stale_version")
+            raise ConflictError(
+                "stale review settings version",
+                reason="stale_version",
+                current_version=row.version,
+            )
         _apply_settings(row, settings)
 
     @staticmethod
@@ -253,6 +276,49 @@ class ReviewStore:
         if row is None:
             raise NotFoundError("card not found")
         return card_from_row(row)
+
+    @staticmethod
+    def lock_cards(
+        session: Session, owner_id: UUID, card_ids: Collection[UUID]
+    ) -> dict[UUID, ReviewCard]:
+        """The owner's cards among `card_ids`, locked in one order so batches cannot deadlock."""
+
+        rows = session.scalars(
+            select(ReviewCardRow)
+            .where(ReviewCardRow.owner_id == owner_id, ReviewCardRow.id.in_(card_ids))
+            .order_by(ReviewCardRow.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return {row.id: card_from_row(row) for row in rows}
+
+    @staticmethod
+    def fact_face(session: Session, owner_id: UUID, fact_id: UUID) -> FactFace | None:
+        """Both sides of a live fact whose source is live too, else None."""
+
+        source = and_(
+            LibraryItemRow.id == LibraryFactRow.item_id,
+            LibraryItemRow.owner_id == LibraryFactRow.owner_id,
+        )
+        row = session.execute(
+            select(
+                LibraryFactRow.prompt,
+                LibraryFactRow.answer,
+                LibraryFactRow.item_id,
+                func.coalesce(LibraryItemRow.title, LibraryFactRow.source_title).label("title"),
+                LibraryFactRow.source_url,
+            )
+            .outerjoin(LibraryItemRow, source)
+            .where(
+                LibraryFactRow.id == fact_id,
+                LibraryFactRow.owner_id == owner_id,
+                LibraryFactRow.trashed_at.is_(None),
+                or_(LibraryFactRow.item_id.is_(None), LibraryItemRow.trashed_at.is_(None)),
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return FactFace(row.prompt, row.answer, row.item_id, row.title, row.source_url)
 
     @staticmethod
     def card_for_source(
@@ -434,6 +500,10 @@ class ReviewStore:
         return FoldReport(checked=checked, mismatched=mismatched, stale=stale)
 
 
+class SqlReviewStore(ReviewStore, StoreBase):
+    """The same operations with the transaction boundary, idempotency and the audit trail."""
+
+
 def _owner_entries(session: Session, owner_id: UUID) -> Mapping[UUID, Sequence[LogEntry]]:
     entries: defaultdict[UUID, list[LogEntry]] = defaultdict(list)
     for row in session.scalars(select(ReviewLogRow).where(ReviewLogRow.owner_id == owner_id)):
@@ -476,13 +546,15 @@ def _after_failed_card_insert(
         row = _card_row_for_source(session, card.owner_id, card.source_kind, card.source_id)
         if row is not None:
             return card_from_row(row), False
-    if name == _CONTACT_FK:
+    if name in _SOURCE_FKS:
         raise NotFoundError("card source not found") from None
     raise error
 
 
 __all__ = [
     "MAX_LIST_ROWS",
+    "FactFace",
     "ReviewStore",
+    "SqlReviewStore",
     "card_from_row",
 ]

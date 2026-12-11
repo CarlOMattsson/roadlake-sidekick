@@ -38,11 +38,18 @@ def test_every_room_but_the_opt_in_ones_is_on_by_default() -> None:
     assert Settings().enabled_room_set == default
     assert parse_enabled_rooms("") == default
     assert parse_enabled_rooms("  ,, ") == default
-    assert "communications" not in default
+    assert not {"communications", "library"} & default
+
+
+def test_the_library_is_on_only_when_it_is_named() -> None:
+    assert "library" in parse_enabled_rooms("work,library")
+    assert "library" not in parse_enabled_rooms("work,contacts")
+    assert ROOM_SCOPES["library"] == {"library:read", "library:write"}
+    assert disabled_scopes(parse_enabled_rooms("")) >= ROOM_SCOPES["library"]
 
 
 def test_communications_is_on_only_when_it_is_named() -> None:
-    assert {"communications"} == OPT_IN_ROOMS
+    assert {"communications", "library"} == OPT_IN_ROOMS
     assert "communications" in parse_enabled_rooms("work,communications")
     assert "communications" not in parse_enabled_rooms("work,contacts")
     assert ROOM_SCOPES["communications"] == {"communications:read", "communications:write"}
@@ -96,6 +103,8 @@ def test_a_room_that_is_off_loses_exactly_its_own_scopes() -> None:
     assert disabled_scopes({"work", "journal", "shopping", "contacts", "control"}) == {
         "communications:read",
         "communications:write",
+        "library:read",
+        "library:write",
     }
     assert disabled_scopes({"work"}) == frozenset().union(
         *(scopes for room, scopes in ROOM_SCOPES.items() if room != "start")
@@ -103,6 +112,8 @@ def test_a_room_that_is_off_loses_exactly_its_own_scopes() -> None:
     assert disabled_scopes({"work", "journal"}) == {
         "communications:read",
         "communications:write",
+        "library:read",
+        "library:write",
         "shopping:read",
         "shopping:write",
         "contacts:read",

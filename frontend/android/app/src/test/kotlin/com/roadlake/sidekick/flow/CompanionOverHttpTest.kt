@@ -1,8 +1,8 @@
 package com.roadlake.sidekick.flow
 
 import com.roadlake.sidekick.companion.CompanionException
+import com.roadlake.sidekick.companion.IsoInstant
 import com.roadlake.sidekick.companion.RenewalOutcome
-import com.roadlake.sidekick.push.IsoInstant
 import com.roadlake.sidekick.support.JvmPhone
 import com.roadlake.sidekick.today.TASK_A
 import org.junit.After

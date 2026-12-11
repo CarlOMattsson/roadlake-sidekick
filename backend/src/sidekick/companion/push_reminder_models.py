@@ -27,6 +27,7 @@ class NewReminder:
     summary_today: int | None = None
     summary_overdue: int | None = None
     due_at: datetime | None = None
+    review_due: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +47,10 @@ class PendingItem:
     title: str
     task_id: UUID | None
     due_at: datetime | None
+    # The Task's version as it is now, which an action on the notification is written against.
+    version: int | None
+    # How many cards are due, for a repetition reminder; None for every other kind.
+    review_due: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

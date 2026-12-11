@@ -2,6 +2,17 @@ ext {
     minSdkVersion = 24
     compileSdkVersion = 36
     targetSdkVersion = 36
+    // The watch app (:wear). Wear Compose 1.7 declares minCompileSdk 37; the phone app and the shared modules stay on
+    // compileSdkVersion. minSdk 33 is Wear OS 4, the oldest release worth supporting here.
+    wearMinSdkVersion = 33
+    wearCompileSdkVersion = 37
+    wearComposeVersion = '1.7.2'
+    wearTilesVersion = '1.6.2'
+    wearProtolayoutVersion = '1.4.2'
+    wearComplicationsVersion = '1.3.0'
+    activityComposeVersion = '1.13.0'
+    // 2.11 declares minCompileSdk 37 for more than the watch needs; 2.10 is what activity-compose already brings.
+    lifecycleVersion = '2.10.0'
     androidxActivityVersion = '1.11.0'
     androidxAppCompatVersion = '1.7.1'
     androidxCoordinatorLayoutVersion = '1.3.0'

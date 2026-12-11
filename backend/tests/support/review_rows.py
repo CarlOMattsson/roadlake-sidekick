@@ -1,7 +1,8 @@
 """Insert helpers for the repetition tables: one valid row each, changed by keyword overrides.
 
-A card names a library fact, which has no table yet, so a card made here needs no other row. The
-statements run on the connection they are given, so a test chooses the role.
+A card made here names a library fact, which is made with it when the table of facts exists (the
+schemas before migration 129 have none, and no foreign key either). The statements run on the
+connection they are given, so a test chooses the role.
 """
 
 from __future__ import annotations
@@ -9,9 +10,21 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
+from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from tests.support.automation_rows import Sql, insert_row
+from tests.support.library_rows import insert_fact
+
+
+def _ensure_fact(connection: Connection, owner_id: str, fact_id: str) -> None:
+    if connection.execute(text("SELECT to_regclass('sidekick.library_facts')")).scalar() is None:
+        return
+    held = connection.execute(
+        text("SELECT 1 FROM sidekick.library_facts WHERE id = :id"), {"id": fact_id}
+    ).scalar()
+    if held is None:
+        insert_fact(connection, owner_id, id=fact_id)
 
 
 def insert_card(connection: Connection, owner_id: str, **overrides: Any) -> str:
@@ -26,6 +39,8 @@ def insert_card(connection: Connection, owner_id: str, **overrides: Any) -> str:
         "updated_at": Sql("now()"),
         **overrides,
     }
+    if values["library_fact_id"] is not None:
+        _ensure_fact(connection, owner_id, str(values["library_fact_id"]))
     insert_row(connection, "review_cards", values)
     return str(values["id"])
 

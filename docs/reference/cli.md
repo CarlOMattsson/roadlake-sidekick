@@ -9,7 +9,7 @@ The operator commands of a Sidekick installation. Each reads its settings from t
 | [`sidekick-admin`](#sidekick-admin) | Create users, issue and revoke MCP tokens, and empty the trash. |
 | [`sidekick-backup`](#sidekick-backup) | Create, verify, extract, import and prune encrypted local backups. |
 | [`sidekick-owner-export`](#sidekick-owner-export) | Verify an owner export, plan or apply a restore, and write vCard or Markdown files. |
-| [`sidekick-companion`](#sidekick-companion) | Pair, grant, list and revoke companion devices (the Android app). |
+| [`sidekick-companion`](#sidekick-companion) | Pair, approve, grant, list and revoke companion devices (the Android app and a watch). |
 | [`sidekick-webhooks`](#sidekick-webhooks) | Create, list and revoke webhook tokens for Home Assistant, Tasker and similar tools. |
 | [`sidekick-license`](#sidekick-license) | Store, show and clear the instance's license key. |
 | [`sidekick-memory-worker`](#sidekick-memory-worker) | Run the derived-memory worker, or rebuild, wipe or forget memory. |
@@ -56,7 +56,7 @@ Issue a personal access token for MCP clients and print it once.
 | --- | --- | --- | --- |
 | `--user-id` | `USER_ID` | yes | The user the token belongs to. |
 | `--label` | `LABEL` | yes | A name that tells the token apart in lists. |
-| `--scope` | `SCOPE` | no | A scope the client needs; repeat once per scope. Required: no scope is implied. One of `ai:run`, `automation:read`, `automation:run`, `automation:write`, `communications:read`, `communications:write`, `contacts:read`, `contacts:write`, `journal:read`, `journal:write`, `license:write`, `priorities:read`, `priorities:write`, `projects:read`, `projects:write`, `shopping:read`, `shopping:write`, `start:read`, `start:write`, `tasks:read`, `tasks:write`. Repeatable. |
+| `--scope` | `SCOPE` | no | A scope the client needs; repeat once per scope. Required: no scope is implied. One of `ai:run`, `automation:read`, `automation:run`, `automation:write`, `communications:read`, `communications:write`, `contacts:read`, `contacts:write`, `journal:read`, `journal:write`, `library:read`, `library:write`, `license:write`, `priorities:read`, `priorities:write`, `projects:read`, `projects:write`, `review:read`, `review:write`, `shopping:read`, `shopping:write`, `start:read`, `start:write`, `tasks:read`, `tasks:write`. Repeatable. |
 | `--expires-in-days` | `1..365` | no | Token lifetime in days (default 90). Cannot be combined with `--never-expires`. |
 | `--never-expires` | - | no | Issue a token without an end date; revoke it with revoke-token when done. Cannot be combined with `--expires-in-days`. |
 
@@ -249,7 +249,7 @@ Write the journal entries of a verified export as Markdown files.
 
 ## `sidekick-companion`
 
-Pair, grant, list and revoke companion devices (the Android app).
+Pair, approve, grant, list and revoke companion devices (the Android app and a watch).
 
 Run it with:
 
@@ -261,6 +261,8 @@ uv run --project backend python -m sidekick.companion.cli <command> [arguments]
 | --- | --- |
 | [`pair`](#sidekick-companion-pair) | Issue a 10-minute, single-use pairing secret. |
 | [`grant`](#sidekick-companion-grant) | Add capabilities to a paired device (never removes). |
+| [`open`](#sidekick-companion-open) | Let a watch ask to be paired during the next 10 minutes. |
+| [`approve`](#sidekick-companion-approve) | Show the device that asked with this code and, after a yes, pair it. |
 | [`list`](#sidekick-companion-list) | List the owner's companion devices. |
 | [`revoke`](#sidekick-companion-revoke) | Revoke one companion device. |
 
@@ -272,8 +274,8 @@ Issue a 10-minute, single-use pairing secret.
 | --- | --- | --- | --- |
 | `--label` | `LABEL` | yes | The device's name, e.g. Samsung. |
 | `--user-id` | `USER_ID` | no | The owner; default is the only active owner. |
-| `--scope` | `SCOPE` | no | Grant this device capability; repeatable, companion scopes only (required unless --preset is given). One of `companion:journal:read`, `companion:journal:write`, `companion:license`, `companion:push`, `companion:shopping:read`, `companion:shopping:write`, `companion:start:read`, `companion:suggestions:decide`, `companion:suggestions:read`, `companion:tasks:complete`, `companion:tasks:read`, `companion:work:erase`, `companion:work:write`. Repeatable. |
-| `--preset` | `PRESET` | no | Named set of capabilities, only when written explicitly: app = tasks, Inköp and Dagbok, notifications, license key (companion:tasks:read + companion:tasks:complete + companion:push + companion:shopping:read/write + companion:journal:read/write + companion:license + companion:start:read + companion:suggestions:read + companion:suggestions:decide). One of `app`. Repeatable. |
+| `--scope` | `SCOPE` | no | Grant this device capability; repeatable, companion scopes only (required unless --preset is given). One of `companion:journal:read`, `companion:journal:write`, `companion:library:read`, `companion:library:write`, `companion:license`, `companion:push`, `companion:review`, `companion:shopping:read`, `companion:shopping:write`, `companion:start:read`, `companion:suggestions:decide`, `companion:suggestions:read`, `companion:tasks:complete`, `companion:tasks:read`, `companion:tasks:reschedule`, `companion:today:read`, `companion:work:erase`, `companion:work:write`. Repeatable. |
+| `--preset` | `PRESET` | no | Named set of capabilities, only when written explicitly: app = tasks, Inköp, Dagbok and the reading library, notifications, license key (companion:tasks:read + companion:tasks:complete + companion:tasks:reschedule + companion:push + companion:shopping:read/write + companion:journal:read/write + companion:license + companion:start:read + companion:suggestions:read + companion:suggestions:decide + companion:library:read/write + companion:review); watch = today's tasks and the shopping list, read, tick off and move to another day (companion:today:read + companion:tasks:complete + companion:tasks:reschedule + companion:shopping:read/write). One of `app`, `watch`. Repeatable. |
 | `--server-url` | `SERVER_URL` | no | The https address the phone reaches this server on (scheme and host, nothing after); adds a sidekick://pair link that fills in the app's pairing screen, and a check code to compare with the one the app shows. |
 | `--device-days` | `DEVICE_DAYS` | no | Device credential lifetime in days, 1 to 90. Default `30`. |
 
@@ -285,8 +287,28 @@ Add capabilities to a paired device (never removes).
 | --- | --- | --- | --- |
 | `--device-id` | `DEVICE_ID` | yes | The device to add to. |
 | `--user-id` | `USER_ID` | no | The owner; default is the only active owner. |
-| `--scope` | `SCOPE` | no | Add this device capability; repeatable (required unless --preset is given). One of `companion:journal:read`, `companion:journal:write`, `companion:license`, `companion:push`, `companion:shopping:read`, `companion:shopping:write`, `companion:start:read`, `companion:suggestions:decide`, `companion:suggestions:read`, `companion:tasks:complete`, `companion:tasks:read`, `companion:work:erase`, `companion:work:write`. Repeatable. |
-| `--preset` | `PRESET` | no | Add a named set of capabilities, only when written explicitly (see pair). One of `app`. Repeatable. |
+| `--scope` | `SCOPE` | no | Add this device capability; repeatable (required unless --preset is given). One of `companion:journal:read`, `companion:journal:write`, `companion:library:read`, `companion:library:write`, `companion:license`, `companion:push`, `companion:review`, `companion:shopping:read`, `companion:shopping:write`, `companion:start:read`, `companion:suggestions:decide`, `companion:suggestions:read`, `companion:tasks:complete`, `companion:tasks:read`, `companion:tasks:reschedule`, `companion:today:read`, `companion:work:erase`, `companion:work:write`. Repeatable. |
+| `--preset` | `PRESET` | no | Add a named set of capabilities, only when written explicitly (see pair). One of `app`, `watch`. Repeatable. |
+
+### `sidekick-companion open`
+
+Let a watch ask to be paired during the next 10 minutes.
+
+| Argument | Value | Required | Notes |
+| --- | --- | --- | --- |
+| `--user-id` | `USER_ID` | no | The owner; default is the only active owner. |
+
+### `sidekick-companion approve`
+
+Show the device that asked with this code and, after a yes, pair it.
+
+| Argument | Value | Required | Notes |
+| --- | --- | --- | --- |
+| `code` | - | yes | The code on the watch, e.g. BDFG-HJKL; case, spaces and the hyphen do not matter. |
+| `--user-id` | `USER_ID` | no | The owner; default is the only active owner. |
+| `--preset` | `PRESET` | yes | The rights the device gets; a device that asks by itself can only be a watch. One of `watch`. |
+| `--label` | `LABEL` | no | The name to store instead of the one the device gave. |
+| `--device-days` | `DEVICE_DAYS` | no | Device credential lifetime in days, 1 to 90. Default `30`. |
 
 ### `sidekick-companion list`
 

@@ -545,6 +545,23 @@ async def test_the_poll_names_a_trashed_matter_as_removed_and_a_restored_one_as_
 
 @pytest.mark.asyncio
 @pytest.mark.integration
+async def test_an_item_read_carries_the_server_clock_of_that_read() -> None:
+    world = _world()
+    [item] = await _create(world, {"title": TITLE})
+    world.clock.current = NOON + timedelta(minutes=7)
+
+    detail = await _ok(world, world.claude, "get_communication_item", item_id=item["id"])
+
+    # The clock that decides which context rows live is the one the room is told, in UTC.
+    assert datetime.fromisoformat(detail["server_now"]) == world.clock.current
+    assert detail["server_now"].endswith(("Z", "+00:00"))
+    # It sits at the top level of the answer, beside `item` and `drafts`, not inside the matter.
+    assert set(detail) == {"item", "drafts", "server_now"}
+    assert "server_now" not in detail["item"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
 async def test_too_many_changes_ask_the_room_to_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
     world = _world()
     monkeypatch.setattr(communications_application, "POLL_LIMIT", 2)

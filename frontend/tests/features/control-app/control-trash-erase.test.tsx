@@ -7,6 +7,7 @@ import {
   controlSv,
   type ControlLabels,
 } from "@/features/control-app/labels";
+import { trashItem } from "@tests/helpers/trash-item";
 import { TrashView } from "@/features/control-app/trash-view";
 import type {
   EmptyResult,
@@ -22,13 +23,12 @@ function fail(code: string): Error {
   return Object.assign(new Error(code), { code });
 }
 
-const task: TrashItem = {
+const task: TrashItem = trashItem({
   kind: "task",
   id: "019f0000-0000-7000-8000-000000000101",
   label: "Förbered pitchen",
-  trashed_at: "2026-10-31T13:30:00Z",
   version: 4,
-};
+});
 
 const second: TrashItem = {
   ...task,
@@ -37,21 +37,19 @@ const second: TrashItem = {
   version: 2,
 };
 
-const note: TrashItem = {
+const note: TrashItem = trashItem({
   kind: "journal_entry",
   id: "019f0000-0000-7000-8000-000000000102",
   label: "Kort dagbok",
-  trashed_at: "2026-10-31T13:30:00Z",
   version: 2,
-};
+});
 
-const goods: TrashItem = {
+const goods: TrashItem = trashItem({
   kind: "shopping_item",
   id: "019f0000-0000-7000-8000-000000000104",
   label: "Mjölk",
-  trashed_at: "2026-10-31T13:30:00Z",
   version: 1,
-};
+});
 
 type Erase = (item: TrashItem, key: string) => Promise<unknown>;
 type Empty = (key: string) => Promise<EmptyResult>;

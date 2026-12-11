@@ -8,6 +8,7 @@ import {
   controlSv,
   type ControlLabels,
 } from "@/features/control-app/labels";
+import { trashItem } from "@tests/helpers/trash-item";
 import type { RoomTarget } from "@/features/mcp-apps/room-types";
 import { RECEIPT_MS } from "@/features/mcp-apps/ui/receipt";
 import { TrashView } from "@/features/control-app/trash-view";
@@ -30,21 +31,19 @@ function fail(code: string): Error {
   return Object.assign(new Error(code), { code });
 }
 
-const task: TrashItem = {
+const task: TrashItem = trashItem({
   kind: "task",
   id: "019f0000-0000-7000-8000-000000000101",
   label: "Förbered pitchen",
-  trashed_at: "2026-10-31T13:30:00Z",
   version: 4,
-};
+});
 
-const note: TrashItem = {
+const note: TrashItem = trashItem({
   kind: "journal_entry",
   id: "019f0000-0000-7000-8000-000000000102",
   label: "Kort dagbok",
-  trashed_at: "2026-10-31T13:30:00Z",
   version: 2,
-};
+});
 
 /** A transport where only trash and restore matter here. The list read again is empty by default. */
 function makeTransport(
@@ -792,13 +791,11 @@ describe("TrashView focus after a write", () => {
     renderTrash(
       {
         items: [
-          {
+          trashItem({
             kind: "project",
             id: "019f0000-0000-7000-8000-000000000104",
             label: "Köksrenovering",
-            trashed_at: "2026-10-31T13:30:00Z",
-            version: 1,
-          },
+          }),
         ],
         has_more: false,
         next_cursor: null,
@@ -812,13 +809,12 @@ describe("TrashView focus after a write", () => {
 });
 
 describe("TrashView paging", () => {
-  const older: TrashItem = {
+  const older: TrashItem = trashItem({
     kind: "task",
     id: "019f0000-0000-7000-8000-000000000103",
     label: "Äldre uppgift",
     trashed_at: "2026-10-20T09:00:00Z",
-    version: 1,
-  };
+  });
   const firstPage: TrashList = {
     items: [task, note],
     has_more: true,

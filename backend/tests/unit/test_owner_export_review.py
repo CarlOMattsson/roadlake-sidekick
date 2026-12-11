@@ -142,13 +142,13 @@ def _document(**cards: object) -> dict[str, Any]:
 
 
 def test_the_export_carries_the_three_repetition_collections_that_format_11_added() -> None:
-    assert EXPORT_FORMAT_VERSION == 15
+    assert EXPORT_FORMAT_VERSION == 16
     assert {"review_settings", "review_cards", "review_log"} == COLLECTIONS_ADDED_IN_FORMAT_11
     assert set(SOURCES_BY_NAME) >= COLLECTIONS_ADDED_IN_FORMAT_11
 
     document = _document()
 
-    assert document["format_version"] == 15
+    assert document["format_version"] == 16
     assert verify_export(document).collection_counts["review_cards"] == 1
     verify_restorable(document)
 
@@ -204,8 +204,27 @@ def test_a_card_that_names_the_wrong_source_is_refused_by_position_only(
     assert "Anna" not in str(refused.value)
 
 
+def _library_fact() -> dict[str, object]:
+    row = {field: None for field in _fields("library_facts")}
+    return {
+        **row,
+        "id": str(FACT_ID),
+        "owner_id": str(OWNER_ID),
+        "proposal_id": str(FACT_CARD_ID),
+        "position": 0,
+        "prompt": "What is it?",
+        "answer": "An answer",
+        "state": "accepted",
+        "written_by": "claude",
+        "version": 1,
+        "created_at": STAMP,
+        "decided_at": STAMP,
+    }
+
+
 def test_a_library_fact_card_names_its_fact_and_not_a_contact() -> None:
     collections = _empty()
+    collections["library_facts"] = [_library_fact()]
     collections["review_cards"] = [
         _card(
             FACT_CARD_ID,
@@ -219,6 +238,28 @@ def test_a_library_fact_card_names_its_fact_and_not_a_contact() -> None:
     )
 
     assert build_restore_plan(document, TARGET_ID).status == "ready"
+
+
+def test_a_library_fact_card_whose_fact_is_not_in_the_export_blocks_the_plan() -> None:
+    collections = _empty()
+    collections["review_cards"] = [
+        _card(
+            FACT_CARD_ID,
+            source_kind="library_fact",
+            contact_id=None,
+            library_fact_id=str(FACT_ID),
+        )
+    ]
+    document = build_export_document(
+        OWNER_ID, collections, exported_at=datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
+    )
+
+    plan = build_restore_plan(document, TARGET_ID)
+
+    assert plan.status == "blocked"
+    assert plan.unresolved_references == ("review_cards[0].library_fact_id",)
+    with pytest.raises(ExportRefused, match=r"review_cards\[0\]\.library_fact_id"):
+        verify_restorable(document)
 
 
 def test_the_plan_counts_the_references_it_rewrites_and_holds_no_card_text() -> None:
@@ -240,7 +281,7 @@ def test_the_formats_before_have_no_repetition_collections_and_restore_without_t
         assert build_restore_plan(older, TARGET_ID).status == "ready"
         rows = remapped_restore_rows(older, TARGET_ID)
         assert all(rows[name] == [] for name in COLLECTIONS_ADDED_IN_FORMAT_11)
-    assert EXPORT_FORMAT_VERSION == 15
+    assert EXPORT_FORMAT_VERSION == 16
 
 
 @pytest.mark.parametrize("name", sorted(COLLECTIONS_ADDED_IN_FORMAT_11))

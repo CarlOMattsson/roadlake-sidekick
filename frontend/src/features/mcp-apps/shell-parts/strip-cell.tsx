@@ -8,6 +8,7 @@ import {
   CheckRingIcon,
   HouseIcon,
   NotebookIcon,
+  OpenBookIcon,
   PeopleIcon,
   TilesIcon,
   type RoomIconProps,
@@ -21,6 +22,7 @@ const ROOM_GLYPHS: Record<StripRoomId, (props: RoomIconProps) => ReactNode> = {
   shopping: BasketIcon,
   contacts: PeopleIcon,
   communications: BubblesIcon,
+  library: OpenBookIcon,
 };
 
 /**

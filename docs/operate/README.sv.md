@@ -14,6 +14,7 @@ Sidekick 0.1.0 är den första versionen och körs dagligen på Linux. macOS är
 
 - [Anslut Claude](connect-claude.sv.md): registrera inloggningen, lägg till connectorn och bestäm vad sessionen får göra.
 - [Bygg, installera och para ihop Android](pair-android.sv.md): ladda ner den signerade appen eller bygg den ur källkoden, och koppla telefonen med en engångskod.
+- [Para ihop en klocka](pair-watch.sv.md): öppna parkoppling i tio minuter, jämför koden på klockan och godkänn den på servern.
 - [Påminnelser via ntfy](push-reminders.sv.md): slå på påminnelser till telefonen, via den publika ntfy-servern eller en egen.
 - [Webhooks för Home Assistant och Tasker](webhooks.sv.md): låt hem- eller telefonautomation lägga till en vara eller en uppgift, med en token per integration.
 - [Kör AI-steg](ai-steps.sv.md): godkänn en plan, låt din egen Claude Code eller din egen server köra AI-stegen och granska det den skriver.
@@ -30,6 +31,7 @@ Sidekick 0.1.0 är den första versionen och körs dagligen på Linux. macOS är
 ## Lägga till
 
 - [Slå på minnet](memory.sv.md): starta Hindsight och välj vilken modellleverantör som får texten.
+- [Öppna biblioteket i Obsidian](library-vault.sv.md): spegla ditt läsbibliotek till ett valv och spara webbsidor med Obsidian Web Clipper.
 - [Ange en licensnyckel](license-key.sv.md): spara en nyckel i ett rum, i Android-appen eller från kommandoraden.
 
 ## Jobbdatorn

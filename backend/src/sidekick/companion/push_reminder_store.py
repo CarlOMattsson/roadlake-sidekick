@@ -3,7 +3,8 @@
 `SqlReminderStore` implements the port `ReminderScheduler` and `ReminderService` work against. The
 rules (which reminders are due, how many tests an hour) are decided there and passed in; this
 module reads and writes, and queues the matching `r` pushes in the same transaction. Titles are
-stored and returned, never logged.
+stored and returned, never logged. The repetition reminder reads the owner's review settings, due
+cards and answers of the day through the review store's own queries; it stores a count only.
 """
 
 from __future__ import annotations
@@ -28,10 +29,21 @@ from sidekick.companion.push_reminder_models import (
     PushTestRateLimited,
 )
 from sidekick.companion.push_subscription_store import record_device_event
-from sidekick.shared.persistence.models import PushReminderRow, PushSubscriptionRow, TaskRow
+from sidekick.review.domain.cards import CardSource, ReviewSettings
+from sidekick.review.domain.scheduling import CardState, Phase, SchedulableCard
+from sidekick.review.persistence import ReviewStore
+from sidekick.shared.persistence.models import (
+    PushReminderRow,
+    PushSubscriptionRow,
+    ReviewCardRow,
+    TaskRow,
+)
 from sidekick.shared.persistence.stores.task_parents import task_parents_live
 from sidekick.shared.types import new_uuid7
 from sidekick.tasks.domain import TaskStatus
+
+# The most cards one day can have due: the upper bound of the owner's daily review limit.
+MAX_DUE_CARDS = 1000
 
 
 def _open_live_task() -> list[ColumnElement[bool]]:
@@ -99,6 +111,47 @@ class SqlReminderStore:
             for task_id, title, due_at, created_at in rows
         ]
 
+    def review_settings(self, user_id: UUID) -> ReviewSettings | None:
+        """The owner's repetition settings; None when they never changed any (repetition is off)."""
+
+        with self._session_factory() as session:
+            return ReviewStore.get_settings(session, user_id)
+
+    def review_due_cards(self, user_id: UUID, before: datetime) -> Sequence[SchedulableCard]:
+        """The owner's answered cards in play that are due before `before`, earliest first, at
+        most `MAX_DUE_CARDS`. Only what the day's selection needs; nothing a card asks about."""
+
+        with self._session_factory() as session:
+            rows = session.execute(
+                select(
+                    ReviewCardRow.id,
+                    ReviewCardRow.fsrs_state,
+                    ReviewCardRow.due_at,
+                    ReviewCardRow.created_at,
+                )
+                .where(
+                    ReviewCardRow.owner_id == user_id,
+                    # The app's count holds fact cards only; so does the phone's.
+                    ReviewCardRow.source_kind == CardSource.LIBRARY_FACT.value,
+                    ReviewCardRow.fsrs_state != Phase.NEW.value,
+                    ReviewCardRow.due_at < before,
+                    ReviewCardRow.suspended_at.is_(None),
+                    ReviewCardRow.retired_at.is_(None),
+                )
+                .order_by(ReviewCardRow.due_at, ReviewCardRow.id)
+                .limit(MAX_DUE_CARDS)
+            ).all()
+        return [
+            SchedulableCard(card_id, CardState(phase=Phase(phase), due_at=due_at), created_at)
+            for card_id, phase, due_at, created_at in rows
+        ]
+
+    def review_answers(self, user_id: UUID, since: datetime, until: datetime) -> int:
+        """How many answers the owner gave in `[since, until)`."""
+
+        with self._session_factory() as session:
+            return ReviewStore.count_answers(session, user_id, since, until)
+
     def create_reminder(self, user_id: UUID, reminder: NewReminder, now: datetime) -> bool:
         """Create the reminder unless its dedup key exists, and queue its `r` pushes in the same
         transaction. False when it already existed."""
@@ -116,6 +169,7 @@ class SqlReminderStore:
                     summary_today=reminder.summary_today,
                     summary_overdue=reminder.summary_overdue,
                     due_at=reminder.due_at,
+                    review_due=reminder.review_due,
                     scheduled_for=reminder.scheduled_for,
                     created_at=now,
                 )
@@ -141,9 +195,10 @@ class SqlReminderStore:
         )
         task_is_current = and_(*_open_live_task(), TaskRow.due_at == PushReminderRow.due_at)
         with self._session_factory() as session:
-            rows = list(
-                session.scalars(
-                    select(PushReminderRow)
+            rows = [
+                (row, version)
+                for row, version in session.execute(
+                    select(PushReminderRow, TaskRow.version)
                     .outerjoin(TaskRow, TaskRow.id == PushReminderRow.task_id)
                     .where(
                         fresh,
@@ -153,7 +208,7 @@ class SqlReminderStore:
                     .order_by(PushReminderRow.scheduled_for.desc(), PushReminderRow.id.desc())
                     .limit(limit)
                 )
-            )
+            ]
             summary = session.scalar(
                 select(PushReminderRow)
                 .where(fresh, PushReminderRow.kind == "summary")
@@ -163,8 +218,16 @@ class SqlReminderStore:
         rows.reverse()
         return PendingReminders(
             items=tuple(
-                PendingItem(row.id, row.kind, row.payload_title or "", row.task_id, row.due_at)
-                for row in rows
+                PendingItem(
+                    row.id,
+                    row.kind,
+                    row.payload_title or "",
+                    row.task_id,
+                    row.due_at,
+                    version,
+                    row.review_due,
+                )
+                for row, version in rows
             ),
             summary=(
                 PendingSummary(summary.id, summary.summary_today or 0, summary.summary_overdue or 0)

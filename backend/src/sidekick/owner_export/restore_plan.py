@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from uuid import UUID
 
-from sidekick.owner_export import restore_priorities
+from sidekick.owner_export import restore_library, restore_priorities
 from sidekick.owner_export.catalogue import EXPORT_SOURCES, ExportRefused, ExportSource
 from sidekick.owner_export.document import ExportVerification, canonical_json, verify_export
 from sidekick.owner_export.restore_automations import require_valid_references, restore_warnings
@@ -123,7 +123,10 @@ class _ReferenceResolver:
         targets = foreign_key_targets(self.source).get(field)
         if field == "id" or restore_priorities.is_successor_field(self.source.name, field):
             targets = frozenset({self.source.name})
-        elif not targets and historical_reference_source(row, field) is not None:
+        elif not targets and (
+            restore_library.is_proposal_field(self.source.name, field)
+            or historical_reference_source(row, field) is not None
+        ):
             return True  # a stable id, never a blocker
         if not targets:
             # Metadata/correlation IDs or a future polymorphic relation: not safely rewritable.
@@ -298,6 +301,12 @@ def build_restore_plan(
         cast(list[Mapping[str, Any]], collections["priority_boards"]),
         cast(list[Mapping[str, Any]], collections["priorities"]),
         cast(list[Mapping[str, Any]], collections["priority_links"]),
+    )
+    restore_library.require_consistent_library(
+        cast(list[Mapping[str, Any]], collections["library_items"]),
+        cast(list[Mapping[str, Any]], collections["library_pages"]),
+        cast(list[Mapping[str, Any]], collections["library_page_revisions"]),
+        cast(list[Mapping[str, Any]], collections["library_facts"]),
     )
     identity_map = restore_identity_map(document, target_owner_id)
     unresolved: list[str] = []

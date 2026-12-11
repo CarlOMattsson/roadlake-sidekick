@@ -42,10 +42,12 @@ Ny här? Börja med en av de här:
 | [Drift](operate/README.sv.md) | En karta över vad du gör när du driver en Sidekick-server. |
 | [Anslut Claude](operate/connect-claude.sv.md) | Lägg till din server som anpassad connector och logga in med GitHub. |
 | [Bygg, installera och para ihop Android](operate/pair-android.sv.md) | Installera den signerade APK:n från en release eller bygg appen ur källkoden, och koppla telefonen med en engångskod. |
+| [Para ihop en klocka](operate/pair-watch.sv.md) | Serverns del av att para ihop en klocka: en kort kod som du godkänner, och vad klockan får göra. |
 | [Uppdatera](operate/update.sv.md) | Uppdatera från källkoden eller till en signerad image. |
 | [Backup och återställning](operate/backup-and-restore.sv.md) | Krypterade backuper och att läsa tillbaka dem. |
 | [Backuper utanför servern](operate/offsite-backup.sv.md) | Skicka de krypterade backuperna till Google Drive, S3, B2 eller en NAS och återställ därifrån. |
 | [Slå på minnet](operate/memory.sv.md) | Profilen `memory`: ingenting härleds eller skickas förrän du slår på den. |
+| [Öppna biblioteket i Obsidian](operate/library-vault.sv.md) | Spegla ditt läsbibliotek till ett valv och spara webbsidor med Obsidian Web Clipper. |
 | [Kör AI-steg](operate/ai-steps.sv.md) | Låt din egen Claude Code, eller din server med din egen Anthropic-nyckel, köra AI-stegen i en godkänd uppgift. |
 | [Påminnelser via ntfy](operate/push-reminders.sv.md) | Väckningar utan innehåll till telefonen, som själv hämtar det som ska visas. |
 | [Ange en licensnyckel](operate/license-key.sv.md) | I ett rum, i Android-appen eller från kommandoraden. |

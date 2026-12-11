@@ -33,14 +33,23 @@ class RecordKind(StrEnum):
     SHOPPING_ITEM = "shopping_item"
     JOURNAL_ATTACHMENT = "journal_attachment"
     COMMUNICATION_ITEM = "communication_item"
+    LIBRARY_ITEM = "library_item"
+    LIBRARY_PAGE = "library_page"
 
 
 #: Kinds the change feed never names: a Journal source is immutable and cannot be trashed, a
 #: photo's change would show its alt text and has no feed entry of its own, and a communication
 #: matter's title is the owner's private working text, which the feed does not carry. The matter
-#: and its draft follow one kind: the draft has no trash state of its own.
+#: and its draft follow one kind: the draft has no trash state of its own. A saved source and
+#: a wiki page are the owner's reading, with titles from other people's pages.
 UNFEEDED_KINDS: frozenset[RecordKind] = frozenset(
-    {RecordKind.JOURNAL_SOURCE, RecordKind.JOURNAL_ATTACHMENT, RecordKind.COMMUNICATION_ITEM}
+    {
+        RecordKind.JOURNAL_SOURCE,
+        RecordKind.JOURNAL_ATTACHMENT,
+        RecordKind.COMMUNICATION_ITEM,
+        RecordKind.LIBRARY_ITEM,
+        RecordKind.LIBRARY_PAGE,
+    }
 )
 
 

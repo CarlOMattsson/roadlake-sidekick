@@ -229,7 +229,8 @@ def test_the_automation_worker_beats_each_iteration(
     monkeypatch.setattr(
         process_run_worker,
         "create_container",
-        lambda _s: SimpleNamespace(process_runs=process_runs),
+        # `settings` is read by the vault pass; with no folder configured it is a no-op.
+        lambda _s: SimpleNamespace(process_runs=process_runs, settings=_settings()),
     )
     monkeypatch.setattr(process_run_worker, "create_session_factory", lambda _url, **_kw: None)
     monkeypatch.setattr(process_run_worker, "StoreBase", lambda _factory: None)
@@ -340,7 +341,8 @@ def test_the_automation_worker_marks_success_only_when_the_iteration_works(
     monkeypatch.setattr(
         process_run_worker,
         "create_container",
-        lambda _s: SimpleNamespace(process_runs=process_runs),
+        # `settings` is read by the vault pass; with no folder configured it is a no-op.
+        lambda _s: SimpleNamespace(process_runs=process_runs, settings=_settings()),
     )
     monkeypatch.setattr(process_run_worker, "create_session_factory", lambda _url, **_kw: None)
     monkeypatch.setattr(process_run_worker, "StoreBase", lambda _factory: None)

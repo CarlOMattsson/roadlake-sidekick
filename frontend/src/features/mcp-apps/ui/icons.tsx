@@ -279,6 +279,35 @@ export function FolderIcon() {
   );
 }
 
+/** An envelope: a matter that lives in a mail service. */
+export function MailIcon() {
+  return (
+    <Outline>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3.5 7l8.5 6 8.5-6" />
+    </Outline>
+  );
+}
+
+/** Two links of a chain: a matter whose source is another service. */
+export function ChainIcon() {
+  return (
+    <Outline>
+      <path d="M10 14a4 4 0 0 0 5.7 0l3.1-3.1a4 4 0 0 0-5.7-5.7L12 6.3" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3.1 3.1a4 4 0 0 0 5.7 5.7l1.1-1.1" />
+    </Outline>
+  );
+}
+
+/** An arrow out of its box: a link that leaves the app (the › stays for what opens inside it). */
+export function LeaveIcon() {
+  return (
+    <Outline>
+      <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+    </Outline>
+  );
+}
+
 /** Two arrows in a circle: `process` (work that goes on and never ends) in a row's leading column. */
 export function CycleIcon() {
   return (

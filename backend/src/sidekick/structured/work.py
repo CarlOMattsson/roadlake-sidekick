@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
@@ -45,7 +46,7 @@ from sidekick.structured.work_records import (
     WorkItemRecord,
     end_of_day_due_at,
 )
-from sidekick.tasks.application import UpdateTaskCommand
+from sidekick.tasks.application import RescheduleTaskItem, UpdateTaskCommand
 from sidekick.tasks.application.models import TaskDetailRead
 from sidekick.tasks.application.serialization import task_public_data
 from sidekick.tasks.domain import Priority, Task, TaskStatus
@@ -313,6 +314,31 @@ def complete_task_structured(
         actor,
         task_id,
         version=version,
+        idempotency_key=idempotency_key,
+        correlation_id=correlation_id,
+    )
+    slugs = [tag.slug for tag in container.work_tags.for_record(actor, "task", task_id)]
+    return TaskOutput(task=task_record(task, slugs))
+
+
+def reschedule_task_structured(
+    container: Container,
+    actor: Actor,
+    task_id: UUID,
+    *,
+    version: int,
+    day: date,
+    idempotency_key: str,
+    correlation_id: str | None = None,
+) -> TaskOutput:
+    """Move one Task to `day` through `TaskBulkService.reschedule`, the use case of
+    `reschedule_tasks`: a due time of day is kept, otherwise the end of the owner's day."""
+
+    # The reply lists the record's tags (projects:read); refuse before anything is written.
+    container.work_tags.require_record_tags_readable(actor, "task")
+    (task,) = container.task_bulk.reschedule(
+        actor,
+        [RescheduleTaskItem(task_id=task_id, expected_version=version, day=day)],
         idempotency_key=idempotency_key,
         correlation_id=correlation_id,
     )

@@ -229,6 +229,7 @@ test("an empty inline card says what the room covers, and nothing else", async (
 test("the English room has the same parts", async ({ page }) => {
   const { app } = await openCommunications(page, { width: 412, locale: "en" });
   await expect(app.getByText("Waiting on me")).toBeVisible();
+  await app.getByRole("button", { name: "No source checked yet" }).click();
   await expect(
     app.getByText("Only what you or Claude added", { exact: false }),
   ).toBeVisible();
@@ -287,6 +288,10 @@ test("with nothing on the owner it says so, and when the later matter comes back
   });
   await expect(app.getByText("Inget väntar på dig.")).toBeVisible();
   await expect(app.getByText(/1 ärende kommer tillbaka /)).toBeVisible();
+  // Nothing open is not the same as all checked: the coverage line stands over it.
+  await app
+    .getByRole("button", { name: "Ingen källa kontrollerad än" })
+    .click();
   await expect(
     app.getByText("Här finns bara det du eller Claude lagt in.", {
       exact: false,

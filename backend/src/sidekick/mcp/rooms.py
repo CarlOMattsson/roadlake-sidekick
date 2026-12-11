@@ -126,6 +126,12 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
         "skip_ready_conversation",
         "get_priorities",
         "set_priorities",
+        # Repetition is done on Start. Its cards come from the rooms that are on.
+        "get_review",
+        "get_review_card",
+        "answer_review",
+        "update_review_settings",
+        "suspend_review_card",
     ),
     "journal": (
         "list_journal_entries",
@@ -183,6 +189,24 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
         "set_communication_context",
         "record_communication_review",
         "poll_communications",
+    ),
+    # Library (opt-in room): the saved sources, the wiki Claude keeps, and the chosen facts.
+    "library": (
+        "save_to_library",
+        "capture_to_library",
+        "process_library_capture",
+        "update_library_item",
+        "list_library",
+        "search_library",
+        "get_library_item",
+        "save_library_page",
+        "get_library_page",
+        "update_library_settings",
+        "export_library_vault",
+        "propose_review_facts",
+        "decide_review_facts",
+        "list_review_facts",
+        "trash_review_fact",
     ),
     "control": (
         "list_recent_changes",

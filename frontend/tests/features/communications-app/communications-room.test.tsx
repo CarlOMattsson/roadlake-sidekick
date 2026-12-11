@@ -53,6 +53,10 @@ function row(draft = summary(1, "a"), changedAt = "2026-12-01T09:00:00Z") {
     id: itemId,
     title: "Svara föreningen",
     has_note: false,
+    source_kind: "manual",
+    account_label: null,
+    last_checked_at: null,
+    context_count: 0,
     attention: "needs_reply",
     responsibility: "me",
     state: "open",
@@ -70,7 +74,13 @@ function row(draft = summary(1, "a"), changedAt = "2026-12-01T09:00:00Z") {
   };
 }
 
-const queue = { counts, items: [row()], next_cursor: null, poll_cursor: "c0" };
+const queue = {
+  counts,
+  items: [row()],
+  next_cursor: null,
+  poll_cursor: "c0",
+  reviews: [],
+};
 
 function setup(
   answers: Record<string, (args: Record<string, unknown>) => unknown>,

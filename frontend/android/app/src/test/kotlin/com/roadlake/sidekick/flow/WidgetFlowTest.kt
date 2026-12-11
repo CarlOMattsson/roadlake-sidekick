@@ -1,6 +1,6 @@
 package com.roadlake.sidekick.flow
 
-import com.roadlake.sidekick.push.IsoInstant
+import com.roadlake.sidekick.companion.IsoInstant
 import com.roadlake.sidekick.support.JvmPhone
 import com.roadlake.sidekick.today.EnqueueResult
 import com.roadlake.sidekick.today.SyncResult
@@ -19,7 +19,7 @@ import org.junit.rules.TemporaryFolder
 
 /**
  * The widget's update flow without Android: what it draws ([TodayState], the same value the Glance content is built
- * from) and what a worker run ([com.roadlake.sidekick.widget.TodaySyncRun]) does to it, over a fake companion server.
+ * from) and what a worker run ([com.roadlake.sidekick.today.TodaySyncRun]) does to it, over a fake companion server.
  * Glance's own rendering and WorkManager's scheduling are not covered here.
  */
 class WidgetFlowTest {

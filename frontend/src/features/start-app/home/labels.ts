@@ -12,7 +12,8 @@ type Part =
   | "since_last"
   | "more"
   | "communications"
-  | "priorities";
+  | "priorities"
+  | "review";
 
 const homeEn = {
   dateLocale: "en-GB",
@@ -69,6 +70,9 @@ const homeEn = {
   communicationsFollowUp: (count: number) =>
     count === 1 ? "1 follow-up today" : `${count} follow-ups today`,
   automations: "Automations",
+  review: "Review",
+  reviewDue: (cards: number) =>
+    cards === 1 ? "1 card today" : `${cards} cards today`,
   failedToday: (count: number) =>
     count === 1 ? "1 failed today" : `${count} failed today`,
   /** "Since you last looked: 3 runs · 1 failed · 5 new suggestions · 2 answered". */
@@ -95,6 +99,7 @@ const homeEn = {
     more: "Couldn’t refresh the counts",
     communications: "Couldn’t refresh Communications",
     priorities: "Couldn’t refresh Priorities",
+    review: "Couldn’t refresh the review",
   } satisfies Record<Part, string>,
 };
 
@@ -141,6 +146,8 @@ const homeSv: HomeLabels = {
   communicationsFollowUp: (count) =>
     count === 1 ? "1 uppföljning idag" : `${count} uppföljningar idag`,
   automations: "Automationer",
+  review: "Repetition",
+  reviewDue: (cards) => `${cards} kort idag`,
   failedToday: (count) => `${count} misslyckades idag`,
   sinceLast: "Sedan sist",
   runs: (count) => (count === 1 ? "1 körning" : `${count} körningar`),
@@ -161,6 +168,7 @@ const homeSv: HomeLabels = {
     more: "Kunde inte uppdatera siffrorna",
     communications: "Kunde inte uppdatera Kommunikation",
     priorities: "Kunde inte uppdatera Prioriteringar",
+    review: "Kunde inte uppdatera repetitionen",
   },
 };
 

@@ -164,6 +164,8 @@ _READ_SCOPE = {
     RecordKind.SHOPPING_ITEM: "shopping:read",
     RecordKind.JOURNAL_ATTACHMENT: "journal:read",
     RecordKind.COMMUNICATION_ITEM: "communications:read",
+    RecordKind.LIBRARY_ITEM: "library:read",
+    RecordKind.LIBRARY_PAGE: "library:read",
 }
 _WRITE_SCOPE = {
     RecordKind.DOMAIN: "projects:write",
@@ -178,6 +180,8 @@ _WRITE_SCOPE = {
     RecordKind.SHOPPING_ITEM: "shopping:write",
     RecordKind.JOURNAL_ATTACHMENT: "journal:write",
     RecordKind.COMMUNICATION_ITEM: "communications:write",
+    RecordKind.LIBRARY_ITEM: "library:write",
+    RecordKind.LIBRARY_PAGE: "library:write",
 }
 #: The read and the write scopes of the lifecycle kinds (also read by the MCP tool reference).
 READ_SCOPES = frozenset(_READ_SCOPE.values())

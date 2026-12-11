@@ -108,7 +108,11 @@ CHARS_PER_TOKEN = 3.5
 # 2026-12-01: raised to 33 600 for the Priorities tools (`get_priorities`, `set_priorities`: the
 # ranked board, its links, and up to three changes per call, about 800 tokens together) and the
 # `priorities` part of `get_start`; measured ~33 548, rounded up.
-TOKEN_BUDGET = 33_600
+# 2026-12-11: raised to 37 600 for the 15 model-visible tools of the Library and the repetition
+# (about 260 tokens each: 4 833 characters of descriptions and 8 996 of inputs) and the line about
+# cards to repeat in `get_start`; measured 37 531, rounded up. The Library room is opt-in, so a
+# host of an instance without it pays for the three repetition tools only.
+TOKEN_BUDGET = 37_600
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -187,7 +191,14 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # and `priority_tier` on Start's today rows (all null without `priorities:read`), and `ambition` on
 # the task record; measured 331 293, rounded up. The token
 # budget is unchanged: the review guide gained one sentence and gave up the same room elsewhere.
-OUTPUT_SCHEMA_CHAR_CAP = 331_300
+# 2026-12-11: raised to 331 500 for `server_now` on `get_communication_item` (the server clock of
+# the read, so the room measures a context row's expiry against it); measured 331 459, rounded up.
+# 2026-12-11: raised to 369 900 for the outputs of the 15 Library and repetition tools (the source
+# record with its topics, reading state and facts is about 1 900 characters and is in seven of
+# them) and the `review` part of `get_start`; measured 369 861 with `server_now`, rounded up.
+# 2026-12-11: raised to 371 200 for the review fixes: `untrusted` on the save, update and fact
+# replies, `skipped` on a proposal and `untrusted_label` on a trash row; measured 371 188.
+OUTPUT_SCHEMA_CHAR_CAP = 371_200
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

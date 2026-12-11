@@ -131,11 +131,12 @@ def build_contract() -> dict[str, Any]:
         openapi_version="3.1.0",
         description=(
             "The routes the paired companion app calls, under /companion/v1/. Every route except "
-            "the pairing exchange needs the device credential as a bearer token and a device "
-            "capability (`x-sidekick-capability`). A successful answer is the structured content "
-            "of the MCP tool of the same name (contracts/mcp-tools.generated.json). Instances "
-            "may leave rooms out (SIDEKICK_ENABLED_ROOMS); a route of a room that is switched off "
-            "answers 404."
+            "the pairing routes (/pair and /pair/requests...) needs the device credential as a "
+            "bearer token and a device capability (`x-sidekick-capability`; a route with an "
+            "`x-sidekick-alternative-capability` takes either of the two). A successful answer is "
+            "the structured content of the MCP tool of the same name "
+            "(contracts/mcp-tools.generated.json). Instances may leave rooms out "
+            "(SIDEKICK_ENABLED_ROOMS); a route of a room that is switched off answers 404."
         ),
         routes=routes,
     )
@@ -163,6 +164,8 @@ def build_contract() -> dict[str, Any]:
                 operation["x-sidekick-capability"] = capability.capability
                 if capability.also is not None:
                     operation["x-sidekick-also-capability"] = capability.also
+                if capability.alternative is not None:
+                    operation["x-sidekick-alternative-capability"] = capability.alternative
             if spec.body is not None:
                 operation["requestBody"] = _request_body(spec.body, schemas)
     return document

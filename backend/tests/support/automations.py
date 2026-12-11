@@ -31,7 +31,9 @@ from sidekick.automations.domain.suggestion import (
 )
 from sidekick.shared.types import new_uuid7
 
-NOW = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
+# Not a fixed date: code under test that reads the real clock would see the suggestions built here
+# as expired once it has passed a fixed NOW plus their lifetime.
+NOW = datetime.now(UTC).replace(second=0, microsecond=0)
 CORPUS = Path(__file__).resolve().parents[1] / "fixtures" / "injection"
 OWNER_ID = UUID("00000000-0000-7000-8000-000000000001")
 AUTOMATION_ID = UUID("00000000-0000-7000-8000-000000000002")

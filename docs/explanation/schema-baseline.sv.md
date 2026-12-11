@@ -241,6 +241,48 @@ Applikationsrollen får läsa, infoga och uppdatera alla tre tabellerna men inte
 raderas aldrig. En återställning av migreringen tar bort de tre tabellerna, vilket bara förlorar de prioriteringar som
 skrivits efter migreringen. Texten i en prioritering är ägarens egen och loggas, granskas och läses aldrig in i minnet.
 
+## Migrering 129: läsbiblioteket
+
+`129_library.py` är en additiv (expand) migrering. Den lägger till sju tabeller. `library_items` är en sparad källa: en
+titel, en valfri adress (hämtas aldrig av servern, med en kontrollsumma av den normaliserade formen så att en
+källa utanför papperskorgen per ägare har den), en inklistrad fångst som väntar på bearbetning eller den bearbetade,
+neutraliserade texten, och vad ägaren säger om sin läsning (`added`, `skimmed` eller `read`, med tider). Om en källa är
+memorerad lagras aldrig; det räknas fram ur schemat för dess kort. `library_pages` är wikin, en sida per ämne med titeln som
+nyckel för `[[Titel]]`-länkar, `library_page_revisions` bevarar vad en sida sa tidigare och `library_item_pages` säger
+vilka källor som hör till vilken sida. `library_facts` håller korta fråge- och svarspar som Claude föreslår och ägaren
+godkänner eller avvisar; deras text ändras aldrig. `library_vault_files` är förteckningen över Obsidian-mappen, härledd
+och återskapad ur filerna, och `library_settings` är en rad per ägare där biblioteket och speglingen är av tills ägaren
+slår på dem.
+
+`review_cards.library_fact_id`, som migrering 121 lämnade utan främmande nyckel, pekar nu på `library_facts`, så ett
+raderat faktum tar sitt kort och sina svar med sig. Varje länk är en sammansatt främmande nyckel med ägaren, så en rad
+kan inte peka på en annan ägares post, och raderna försvinner med ägarens konto. Applikationsrollen får läsa, infoga,
+uppdatera och radera, utom att den aldrig raderar `library_settings` och aldrig uppdaterar en sidrevision eller en
+länk mellan källa och sida. En återställning av migreringen tar bort tabellerna och korten för bibliotekets fakta, vilket
+bara förlorar det biblioteket håller. Ägarexporten bär allt utom förteckningen över mappen (format 16).
+
+## Migrering 130: repetitionspåminnelsen
+
+`130_push_review_reminders.py` låter en pushpåminnelse vara av typen `review`: `push_reminders` får ett valfritt antal,
+`review_due`, och CHECK-villkoren för typ och form får en gren för det, så att den dagliga påminnelsen om repetition bär
+ett antal och ingen titel. Högst en påminnelse per ägare och dag garanteras av databasen genom det befintliga unika
+`(user_id, dedup_key)`. Migreringen är märkt `contract` eftersom den ersätter två CHECK-villkor; den föregående
+avbildningen fungerar fortfarande på resultatet. En återställning tar först bort repetitionspåminnelserna.
+
+## Migrering 131: en klockas förfrågan om parkoppling
+
+`131_companion_pairing_requests.py` är en additiv (expand) migrering. Den lägger till två tabeller.
+`companion_pairing_window` har högst en rad: för vem och till när, högst 10 minuter, ägaren har öppnat servern för
+förfrågningar. `companion_pairing_requests` har en rad per enhet som frågade medan fönstret var öppet: namnet enheten ger
+sig själv (högst 40 vanliga ASCII-tecken) och nycklade kontrollsummor av dess hemlighet och korta kod. Varken hemligheten
+eller koden lagras, och det finns ingen kolumn för rättigheter. En godkänd förfrågan pekar på en vanlig rad i
+`companion_pairings`.
+
+När fönstret öppnas igen raderas alla förfrågningar. Programrollen får läsa, lägga till och ändra fönstret. På
+förfrågningarna får den läsa, lägga till och radera, och ändra bara `approved_at` och `pairing_id`, så det en enhet har
+skickat kan inte ändras efteråt. Ingen av tabellerna exporteras. En återställning av migreringen tar bort de två
+tabellerna; en enhet som redan är kopplad behåller sin inloggning.
+
 ## Ändra schemat: det incheckade fingeravtrycket
 
 `backend/tests/fixtures/baseline-catalogue.json` är schemats fingeravtryck: efter `yoyo apply` på en tom databas de

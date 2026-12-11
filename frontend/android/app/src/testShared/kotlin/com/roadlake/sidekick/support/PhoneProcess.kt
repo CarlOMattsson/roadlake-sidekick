@@ -13,7 +13,7 @@ import com.roadlake.sidekick.today.Outbox
 import com.roadlake.sidekick.today.TextStore
 import com.roadlake.sidekick.today.TodayCache
 import com.roadlake.sidekick.today.TodayRepository
-import com.roadlake.sidekick.widget.TodaySyncRun
+import com.roadlake.sidekick.today.TodaySyncRun
 
 /**
  * One run of the app's process: the same objects `SidekickRuntime` builds, over the app's own transport and the given

@@ -16,3 +16,4 @@ frontend/android/gradle/locks/*.lockfile linguist-generated=true
 frontend/android/app/capacitor.build.gradle linguist-generated=true
 frontend/android/capacitor.settings.gradle linguist-generated=true
 frontend/android/app/src/main/assets/licenses/third-party-licenses.txt linguist-generated=true
+frontend/android/wear/src/main/assets/licenses/third-party-licenses.txt linguist-generated=true

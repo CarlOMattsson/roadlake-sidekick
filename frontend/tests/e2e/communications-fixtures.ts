@@ -83,6 +83,12 @@ export function row(overrides: Record<string, unknown> = {}) {
     changed_at: "2026-12-01T09:00:00Z",
     created_at: "2026-12-01T08:00:00Z",
     draft: null,
+    source_kind: "manual",
+    account_label: null,
+    last_checked_at: null,
+    resolution: null,
+    context_count: 0,
+    priority_tier: null,
     ...overrides,
   };
 }
@@ -164,6 +170,8 @@ export const queue = {
   next_cursor: null,
   poll_cursor: "cursor-0",
   issued_at: "2026-12-01T09:30:00Z",
+  priorities: null,
+  reviews: [],
 };
 
 export const emptyQueue = {
@@ -187,6 +195,8 @@ export const emptyQueue = {
   next_cursor: null,
   poll_cursor: "cursor-0",
   issued_at: "2026-12-01T09:30:00Z",
+  priorities: null,
+  reviews: [],
 };
 
 export const draftBody =
@@ -201,7 +211,12 @@ export function itemRead(
     item: {
       ...base,
       note: "Föreningen vill ha svar före fredag. Anna föredrar det billigare alternativet men behöver styrelsens ja först.",
+      source_reference: null,
+      context_policy: "none",
+      context: [],
+      ...overrides,
     },
+    server_now: new Date().toISOString(),
     drafts:
       draft === null
         ? []

@@ -269,6 +269,18 @@ describe("Connections labels", () => {
     ]);
   });
 
+  it("names what a paired watch may read", () => {
+    const watch = ["companion:today:read", "companion:tasks:complete"];
+    expect(capabilityLines(watch, connectionsSv)).toEqual([
+      "Dagens uppgifter: läsa",
+      "Uppgifter: bocka av",
+    ]);
+    expect(capabilityLines(watch, connectionsEn)).toEqual([
+      "Today's tasks: read",
+      "Tasks: check off",
+    ]);
+  });
+
   it("shows an unknown verb as it is and nothing for no capabilities", () => {
     expect(capabilityLines(["webhook:shopping:add"], connectionsSv)).toEqual([
       "Inköp: lägga till",

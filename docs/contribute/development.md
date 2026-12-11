@@ -156,7 +156,10 @@ tasks CI runs, so that every configuration in use lands in a lock:
 
 ```bash
 cd frontend/android
-./gradlew :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebugAndroidTest --write-locks
+./gradlew --write-locks \
+  :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebugAndroidTest \
+  :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug \
+  :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
 ```
 
 Review the diff of `gradle/locks/` as a dependency change. A dependency missing from a lock makes the build fail instead

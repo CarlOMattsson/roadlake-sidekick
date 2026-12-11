@@ -1,0 +1,23 @@
+/* The review (review-view.tsx). The card is the family's (ui/flip-card.css); this file places it: one centred column in
+   the full view, with the count over it, and the Claude card's parts inline. */
+.sidekick-start.start-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s4);
+}
+/* Title, count and card share the card's own column (ui/flip-card.css: 30rem, centred). */
+.sidekick-start .start-review__title,
+.sidekick-start .start-review__progress {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+}
+.sidekick-start .start-review__title {
+  font: var(--sk-type-title);
+  color: var(--sk-fg);
+}
+.sidekick-start .start-review__wait {
+  display: grid;
+  gap: var(--sk-s3);
+}

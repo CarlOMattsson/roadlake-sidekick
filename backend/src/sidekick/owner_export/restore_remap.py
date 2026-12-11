@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 from uuid import UUID, uuid5
 
-from sidekick.owner_export import restore_communications, restore_priorities
+from sidekick.owner_export import restore_communications, restore_library, restore_priorities
 from sidekick.owner_export.catalogue import (
     EXPORT_SOURCES,
     SOURCES_BY_NAME,
@@ -235,6 +235,9 @@ def _remap_restore_value(
         # A priority's `succeeded_by` has no foreign key but names another priority of the owner.
         targets = frozenset({source.name})
     elif not targets:
+        if restore_library.is_proposal_field(source.name, field):
+            # Groups the facts of one proposal; no foreign key, so one new id per group.
+            return restore_id(old_value, target_owner_id, restore_library.PROPOSAL_NAME)
         historical_source = historical_reference_source(row, field)
         if historical_source is not None:
             # The same id a live record of that kind gets, so references stay consistent.

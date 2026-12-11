@@ -159,7 +159,7 @@ layer 8 past the row on each side with radius 8, so the text stands still, and t
 **Room strip (Rumsremsan).** A room stands where its use puts it, not where its subject would: the rooms used several
 times a week are equal tabs (`flex: 1 1 0`, never narrower than their name), Start · Arbete · Dagbok · Inköp, the
 start view first and then the most used, then the last cell **Mer ⌄** with the rooms used about once a week or less
-(Kontakter). The row holds at most four rooms and Mer, the five cells a 360 frame has room for in both languages, and
+(Kontakter, and the opt-in Kommunikation and Bibliotek). The row holds at most four rooms and Mer, the five cells a 360 frame has room for in both languages, and
 a room that would be a fifth is a row of Mer. A daily habit that needs no room of its own (the day's review) is a
 block of the start view, never a cell. The room of an opt-in feature is drawn only while the instance has it on
 (`SIDEKICK_ENABLED_ROOMS`), in the row or in Mer by the same rule. The order is fixed at design time and never
@@ -403,6 +403,45 @@ nothing): a heading ("3 säkra förslag"), one 44-high row per suggestion with a
 in the group**, and one secondary button that counts ("Godkänn alla 3", "Godkänn 2"). A tap on a row takes it out or
 back; there is no "select all". Where Claude's voice mode answers, one confirmation covers at most three, and the rest
 are named under the button ("2 till efter de här, högst 3 åt gången"). A suspicious or unsure suggestion is never in it.
+
+**Choosing fact cards.** The facts Claude proposes from a source (`FactProposalCard` in `start-app/review`) use the
+same group: the question on the row, its answer as the muted line under it, all in until one is tapped away, then
+"Skapa 2 kort" and the text button "Inga av dem". Three at a time ("1–3 av 7"), which is what a phone's card has room
+for and what one confirmation may cover. Nothing is a card before the press.
+
+**Library (Biblioteket).** One list with tabs Att läsa, Ämnen and Alla. Att läsa reads downwards as the next decision:
+"Läs härnäst" (what the owner marked), "Olästa (n)", and last "Att bearbeta (n)", what Claude has not tidied. A row is
+the row template: the title, then "example.com · 6 min · Skummad"; the step "Tillagd" is never said, since every row
+has it. The topics are the tag filter's chips, one at a time. + opens one field that takes a link or a text.
+
+- **A source** is read as a text, at the reading measure, under its controls: "Öppna källan", the three reading steps as a
+  value segment (one tap, in both directions) and the switch "Läs härnäst". "Markera som läst" stands at the text's
+  end, where the reader is when it has been read. **"Memorerad" is a line and never a control**: the review sets it.
+- **Text from other people** is drawn by the allowlist renderer (`library-app/markdown-view.tsx`): React elements of
+  fixed kinds and text nodes, never markup. No image is fetched, a link is http(s) only and goes through the host, and
+  a `[[title]]` is a link only when the server names its page.
+- **An untidied source** shows no text: it says that Claude has not gone through it and offers "Be Claude bearbeta".
+- **Empty** names the three ways in (the phone, Claude, Obsidian) and has no picture.
+
+**The source of a matter (Kommunikation).** What another service holds is shown as theirs, and what does not stay is
+drawn so.
+
+- **The source row** stands between the note and the draft: the service and account, then "Kontrollerad idag 08:12" or
+  "inte kontrollerad". "Sparas bara som länk" says that no text is kept. The row opens the source through the host
+  (https only) with ↗ (`LeaveIcon`), since › is for what opens inside Sidekick. "Annan källa" names the link's host.
+- **Temporary source text** has a **dashed edge and no surface**, the only dashed edge in the system: "Tillfällig
+  källtext (2)" and, folded or not, "Rensas idag 14:30", which wraps and is never cut off. It starts folded in one
+  column. The text is a `QuoteBlock`, not the library's Markdown: no markup and no link. It is held in memory only and
+  goes at its time while the view is open ("Källtexten är rensad."); no text here now and a resolved matter have their
+  own sentences. It never reaches the model context, a message, a tool call or storage.
+- **The coverage line** stands over the open queue: "Gmail kontrollerad idag 08:12", "1 av 2 källor kontrollerad det
+  senaste dygnet", "Ingen källa kontrollerad än", with ", delvis" when something could not be reached. It names what is
+  missing and **never says that all is clear**. It unfolds to each source, what was looked at and what was not.
+
+**Review (Repetition).** Start has one row, "Repetition" with "12 kort idag", only while a card is left: a count and
+never a card's text. The view has one card (`FlipCard`), "3 kvar" with a thin bar, and "Visa svaret", then "Igen" and
+"Kunde" in the same place. The answered card stays until the next one has come. The end says what was done ("12 kort,
+10 kunde du.") and leads back to Start; there is no streak, no score and no praise.
 
 ## 4. Decisions
 

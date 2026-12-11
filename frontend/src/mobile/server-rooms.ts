@@ -30,12 +30,13 @@ export type ServerRoomsNative = Pick<
 const ALL_ROOMS = "all";
 
 /**
- * The rooms the companion API does not serve: Control (the phone's settings stand in its place) and Communications
- * (not on Android before its phase 4, issue #61).
+ * The rooms the companion API does not serve: Control (the phone's settings stand in its place), Communications
+ * (not on Android before its phase 4, issue #61) and the Library (the phone saves to it, and reads it in Claude).
  */
 const PHONE_WITHOUT: readonly (typeof ROOM_IDS)[number][] = [
   "control",
   "communications",
+  "library",
 ];
 
 /** The rooms the phone draws: the server's list, or every room when it did not say, without those it cannot serve. */
@@ -67,7 +68,8 @@ export function useServerRooms(
       zone: string | undefined,
     ) => {
       const shown = phoneRooms(rooms);
-      declareEnabledRooms(shown);
+      // The Library is not drawn, but the share sheet still asks whether the server names it.
+      declareEnabledRooms(shown, document, rooms);
       declareOwnerTimeZone(zone);
       const roomsKey = rooms === undefined ? ALL_ROOMS : shown.join(",");
       setKey(zone === undefined ? roomsKey : `${roomsKey}|${zone}`);

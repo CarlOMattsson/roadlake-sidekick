@@ -21,6 +21,8 @@ export type SimulatedHostState = {
   openLinks: string[];
   /** The texts of ui/update-model-context requests: what the app told the host's model, in order. */
   modelContexts: string[];
+  /** The texts of ui/message requests: what the app put in the conversation, in order. */
+  messages: string[];
 };
 export type SimulatedHostConfig = {
   /** Host context returned by ui/initialize. Partial updates come later via setHostContext. */
@@ -77,7 +79,11 @@ export function readBuiltApp(
   const cached = builtAppCache.get(key);
   if (cached !== undefined) return cached;
   const html = withAppLocale(
-    readFileSync(`../backend/src/sidekick/mcp/apps/${file}.html`, "utf8"),
+    // MCP_APP_DIR: a copy built beside the checked-in app (vite.mcp-app.config.ts).
+    readFileSync(
+      `${process.env.MCP_APP_DIR ?? "../backend/src/sidekick/mcp/apps"}/${file}.html`,
+      "utf8",
+    ),
     locale,
   );
   builtAppCache.set(key, html);
@@ -103,6 +109,7 @@ function installSimulatedHost({
     displayModeRequests: [],
     openLinks: [],
     modelContexts: [],
+    messages: [],
   };
   const sequenceCounts = new Map<string, number>();
   const send = (body: object) =>
@@ -144,6 +151,15 @@ function installSimulatedHost({
     } else if (message.method === "ui/update-model-context") {
       state.modelContexts.push(
         (message.params.content ?? []).map((part) => part.text ?? "").join(""),
+      );
+      send({ id: message.id, result: {} });
+    } else if (message.method === "ui/message") {
+      // One text block, not a list of them (bridge.ts sendMessage).
+      state.messages.push(
+        [message.params.content ?? []]
+          .flat()
+          .map((part) => part.text ?? "")
+          .join(""),
       );
       send({ id: message.id, result: {} });
     } else if (message.method === "ui/open-link") {

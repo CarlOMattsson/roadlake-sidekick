@@ -25,6 +25,7 @@ from sidekick.start.application.start import (
     StartPriorities,
     StartPriority,
     StartPriorityLink,
+    StartReview,
     StartSources,
     StartView,
     WaitingTask,
@@ -135,6 +136,19 @@ class FakeCommunications:
         return self.facts
 
 
+class FakeReview:
+    def __init__(self, counts: StartReview | None = None, error: Exception | None = None):
+        self.counts = counts
+        self.error = error
+        self.calls = 0
+
+    def review_counts(self, actor: Actor) -> StartReview | None:
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return self.counts
+
+
 def _ready(title: str) -> ReadyFacts:
     return ReadyFacts(id=uuid4(), title=title, kind="custom", local_time="18:00", version=1)
 
@@ -197,6 +211,7 @@ def _compose(
     ready: FakeReady | None = None,
     communications: FakeCommunications | None = None,
     priorities: FakePriorities | None = None,
+    review: FakeReview | None = None,
     failures: list[tuple[PartName, Exception]] | None = None,
 ) -> StartView:
     sources = StartSources(
@@ -207,6 +222,7 @@ def _compose(
         ready=ready or FakeReady(),
         communications=communications or FakeCommunications(),
         priorities=priorities or FakePriorities(),
+        review=review or FakeReview(),
     )
     sink = failures if failures is not None else []
     return compose_start(
@@ -529,6 +545,33 @@ def test_a_failing_communications_source_names_the_part_and_the_rest_stands() ->
 
     assert [item.part for item in view.unavailable] == ["communications"]
     assert failures == [("communications", error)]
+    assert dict(view.parts)["more"].contacts == 4
+
+
+def test_the_review_part_is_the_counts_and_is_left_out_when_there_is_nothing_to_say() -> None:
+    scopes = EVERYTHING | {"review:read"}
+    counts = StartReview(due=3, done_today=1)
+
+    assert dict(_compose(scopes, review=FakeReview(counts)).parts)["review"] == counts
+    for silent in (None, StartReview(due=0, done_today=0)):
+        assert "review" not in _compose(scopes, review=FakeReview(silent)).parts
+
+
+def test_the_review_part_needs_its_read_scope_and_reads_nothing_without_it() -> None:
+    review = FakeReview(StartReview(due=3, done_today=1))
+
+    assert "review" not in _compose(EVERYTHING - {"review:read"}, review=review).parts
+    assert review.calls == 0
+
+
+def test_a_failing_review_source_names_the_part_and_the_rest_stands() -> None:
+    view = _compose(
+        EVERYTHING | {"review:read"},
+        contacts=FakeContacts(4),
+        review=FakeReview(error=RuntimeError("the secret")),
+    )
+
+    assert [item.part for item in view.unavailable] == ["review"]
     assert dict(view.parts)["more"].contacts == 4
 
 

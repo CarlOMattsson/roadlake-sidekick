@@ -435,6 +435,41 @@ async def test_trashing_resolving_and_expiry_each_leave_no_text_behind() -> None
     assert _stored(world) == []
 
 
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_matter_restored_from_the_trash_has_no_source_text_back() -> None:
+    world = await _world()
+    await _write_context(world)
+    assert _stored(world) == [SENTINEL]
+    version = world.item["version"]
+
+    trashed = await _call(
+        world,
+        "move_to_trash",
+        kind="communication_item",
+        record_id=world.item["id"],
+        version=version,
+        idempotency_key="leak-trash-restore-1",
+    )
+    assert not trashed.is_error
+    assert _stored(world) == []
+    assert trashed.structured_content is not None
+    restored = await _call(
+        world,
+        "restore_from_trash",
+        kind="communication_item",
+        record_id=world.item["id"],
+        version=trashed.structured_content["version"],
+        idempotency_key="leak-trash-restore-2",
+    )
+
+    assert not restored.is_error, restored.structured_content
+    assert _stored(world) == []
+    detail = await _call(world, "get_communication_item", item_id=world.item["id"])
+    assert detail.structured_content is not None
+    assert detail.structured_content["item"]["context"] == []
+
+
 def _stored(world: World) -> list[str]:
     with world.container.session_factory() as session:
         return list(session.execute(text(f"SELECT content FROM sidekick.{TABLE}")).scalars())  # noqa: S608

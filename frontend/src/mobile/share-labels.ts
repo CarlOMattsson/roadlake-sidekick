@@ -7,10 +7,12 @@ import type { AppLocale } from "@/features/mcp-apps/app-locale";
  */
 export type ShareLabels = {
   title: string;
-  /** The name of the choice between a task and the journal, for assistive technology. */
+  /** The name of the choice between a task, the journal and the library, for assistive technology. */
   kindLabel: string;
   kindTask: string;
   kindJournal: string;
+  /** Offered only when the server names the library among its rooms. */
+  kindLibrary: string;
   titleLabel: string;
   titleRequired: string;
   /** The heading over the shared text. */
@@ -20,8 +22,13 @@ export type ShareLabels = {
   cancel: string;
   /** The line that says the save failed; the sheet keeps what was typed and Save sends it again. */
   failed: string;
+  /** The save to the library was refused for good: the phone lacks the right (403), the room is off (404), or the server did not take it (409, 422). Each keeps the text. */
+  libraryForbidden: string;
+  libraryOff: string;
+  libraryRefused: string;
   savedTask: string;
   savedJournal: string;
+  savedLibrary: string;
   /** The save is waiting in the phone's outbox: no network, so it is sent when there is one. */
   savedQueued: string;
   done: string;
@@ -34,6 +41,7 @@ export const shareLabelsSv: ShareLabels = {
   kindLabel: "Spara som",
   kindTask: "Uppgift",
   kindJournal: "Dagens dagbok",
+  kindLibrary: "Bibliotek",
   titleLabel: "Titel",
   titleRequired: "Skriv en titel.",
   sharedLabel: "Delad text",
@@ -41,8 +49,13 @@ export const shareLabelsSv: ShareLabels = {
   saving: "Sparar…",
   cancel: "Avbryt",
   failed: "Det gick inte att spara. Texten finns kvar.",
+  libraryForbidden:
+    "Telefonen har inte rätt att spara i biblioteket. Ge den rätten på servern med grant --scope companion:library:write. Texten finns kvar.",
+  libraryOff: "Biblioteket är avstängt på servern. Texten finns kvar.",
+  libraryRefused: "Servern tog inte emot den. Texten finns kvar.",
   savedTask: "Sparad som uppgift.",
   savedJournal: "Tillagd i dagens dagbok.",
+  savedLibrary: "Sparad i biblioteket.",
   savedQueued: "Sparad på telefonen. Den skickas när nätet finns.",
   done: "Klar",
   needsPairing:
@@ -54,6 +67,7 @@ export const shareLabelsEn: ShareLabels = {
   kindLabel: "Save as",
   kindTask: "Task",
   kindJournal: "Today’s journal",
+  kindLibrary: "Library",
   titleLabel: "Title",
   titleRequired: "Enter a title.",
   sharedLabel: "Shared text",
@@ -61,8 +75,14 @@ export const shareLabelsEn: ShareLabels = {
   saving: "Saving…",
   cancel: "Cancel",
   failed: "Couldn’t save. Your text is still here.",
+  libraryForbidden:
+    "This phone isn’t allowed to save to the library. Grant it on the server with grant --scope companion:library:write. Your text is still here.",
+  libraryOff:
+    "The library is turned off on the server. Your text is still here.",
+  libraryRefused: "The server didn’t accept it. Your text is still here.",
   savedTask: "Saved as a task.",
   savedJournal: "Added to today’s journal.",
+  savedLibrary: "Saved to the library.",
   savedQueued: "Saved on the phone. It is sent when there is a network.",
   done: "Done",
   needsPairing:

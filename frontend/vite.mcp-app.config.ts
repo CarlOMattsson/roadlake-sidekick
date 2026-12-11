@@ -52,7 +52,12 @@ const apps = {
 // 2026-12-02: 344 KiB to 352 KiB for issue #62 phase 2 (the link picker across five kinds, the Top mark on rows,
 // the priority shortcuts in the menus, "Viktigast då" in Dagbok) and the Communications view tools (App Tools);
 // measured 357 137 bytes, 348.8 KiB.
-const GZIP_BUDGET_BYTES = 352 * 1024;
+// 2026-12-11: 352 KiB to 372 KiB for the Library room (issue #47: the reading list, a source with its safe Markdown
+// renderer, the wiki page, saving, search and the cards) and the day's review with the choice of fact cards, in both
+// languages; measured 377 659 bytes, 368.8 KiB, against 356 532 before it.
+// 2026-12-11: 372 KiB to 376 KiB for the sources of Communications (the source row, the temporary source text with its
+// end, the coverage line; issue #61 phase 2a), in both languages.
+const GZIP_BUDGET_BYTES = 376 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;
@@ -164,9 +169,11 @@ export default defineConfig(({ mode }) => {
           // Order matters for the first paint: small style and placeholder first, then the stylesheet, then the script.
           const { waitCss, waitMarkup } = waitPlaceholder();
           const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${app.title}</title>${LOCALE_SCRIPT}<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;background:transparent}body{color:light-dark(#222,#eee);font-family:var(--font-sans,system-ui,sans-serif);line-height:1.4}button,input,select,textarea{font:inherit;color:inherit}${waitCss}${LOCALE_CSS}</style></head><body><div id="root">${waitMarkup}</div><style>${css}</style><script>${script}</script></body></html>\n`;
+          // MCP_APP_DIR builds a copy somewhere else (the specs read it with the same variable), so a branch can be
+          // looked at without touching the checked-in app.
           const dir = path.resolve(
             import.meta.dirname,
-            "../backend/src/sidekick/mcp/apps",
+            process.env.MCP_APP_DIR ?? "../backend/src/sidekick/mcp/apps",
           );
           mkdirSync(dir, { recursive: true });
           const gzipBytes = gzipSync(html, { level: 9 }).length;

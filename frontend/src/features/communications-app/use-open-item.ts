@@ -10,10 +10,26 @@ import {
   type ItemRead,
   type ItemRow,
 } from "./transport";
+import {
+  momentNow,
+  useSourceText,
+  withoutSourceText,
+  type SourceText,
+} from "./use-source-text";
 
 export type OpenItem = {
   phase: "reading" | "ready" | "failed" | "gone";
+  /** The matter as read, without its source text: that is only in `sourceText`. */
   read: ItemRead | undefined;
+  /** The temporary source text; it leaves the view when its time comes (use-source-text.ts). */
+  sourceText: SourceText;
+  /**
+   * Lets go of the source text at once (the matter went to the trash). A read on its way may carry the text as it was:
+   * its answer is not used, and the matter is read again in its place.
+   */
+  dropSourceText: () => void;
+  /** Lets go of it through `erase`, the same way; rejects when `erase` does, and the matter is then read again. */
+  eraseSourceText: (erase: () => Promise<void>) => Promise<void>;
   cause?: unknown;
   /** Reads the matter again in place (a poll said it changed, Try again). */
   reload: () => void;
@@ -44,31 +60,47 @@ export function useOpenItem(
     cause?: unknown;
   }>({ id, phase: "reading" });
   const asked = useRef(0);
+  const reading = useRef(false);
   const pending = useRef<PendingKey | undefined>(undefined);
   const apiRef = useRef(api);
   useEffect(() => {
     apiRef.current = api;
   });
 
-  const fetch = useCallback((target: string, keep: boolean) => {
-    const ticket = ++asked.current;
-    apiRef.current.item(target).then(
-      (read) => {
-        if (ticket !== asked.current) return;
-        setState({ id: target, phase: "ready", read });
-      },
-      (cause: unknown) => {
-        if (ticket !== asked.current) return;
-        setState((prev) =>
-          isGone(cause)
-            ? { id: target, phase: "gone" }
-            : keep && prev.read
-              ? prev
-              : { id: target, phase: "failed", cause },
-        );
-      },
-    );
-  }, []);
+  const { text: sourceText, take, drop } = useSourceText();
+
+  const fetch = useCallback(
+    (target: string, keep: boolean) => {
+      const ticket = ++asked.current;
+      const sent = momentNow();
+      reading.current = true;
+      apiRef.current.item(target).then(
+        (read) => {
+          if (ticket !== asked.current) return;
+          reading.current = false;
+          take(read, sent);
+          setState({
+            id: target,
+            phase: "ready",
+            read: withoutSourceText(read),
+          });
+        },
+        (cause: unknown) => {
+          if (ticket !== asked.current) return;
+          reading.current = false;
+          if (isGone(cause)) drop();
+          setState((prev) =>
+            isGone(cause)
+              ? { id: target, phase: "gone" }
+              : keep && prev.read
+                ? prev
+                : { id: target, phase: "failed", cause },
+          );
+        },
+      );
+    },
+    [drop, take],
+  );
 
   // The matter is read when it opens. The caller mounts this once per matter, so `id` does not change.
   useEffect(() => {
@@ -76,6 +108,34 @@ export function useOpenItem(
   }, [id, fetch]);
 
   const reload = useCallback(() => fetch(id, true), [fetch, id]);
+
+  /** Makes the read on its way count for nothing; whether there was one. */
+  const stopReading = useCallback(() => {
+    const was = reading.current;
+    asked.current += 1;
+    reading.current = false;
+    return was;
+  }, []);
+  const dropSourceText = useCallback(() => {
+    drop();
+    if (stopReading()) reload();
+  }, [drop, reload, stopReading]);
+  const eraseSourceText = useCallback(
+    async (erase: () => Promise<void>) => {
+      const stopped = stopReading();
+      try {
+        await erase();
+      } catch (error) {
+        // The answer may be all that was lost: the server says whether the text is still there.
+        reload();
+        throw error;
+      }
+      drop();
+      // A read that began while the erasure was out is as old as one from before it.
+      if (stopReading() || stopped) reload();
+    },
+    [drop, reload, stopReading],
+  );
 
   const readRef = useRef(state.read);
   useEffect(() => {
@@ -101,6 +161,8 @@ export function useOpenItem(
         const rows = saved.items.map((one) => one.item);
         onRows(rows);
         const fresh = rows.find((one) => one.id === held.id);
+        // The server erased the source text when the matter was resolved.
+        if (fresh?.state === "resolved") dropSourceText();
         if (fresh)
           setState((prev) =>
             prev.read && prev.read.item.id === fresh.id
@@ -129,12 +191,15 @@ export function useOpenItem(
         return "failed" as const;
       }
     },
-    [onRows, reload],
+    [dropSourceText, onRows, reload],
   );
 
   return {
     phase: state.phase,
     read: state.read,
+    sourceText,
+    dropSourceText,
+    eraseSourceText,
     cause: state.cause,
     reload,
     write,

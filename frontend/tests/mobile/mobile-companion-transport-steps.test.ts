@@ -6,6 +6,7 @@ import {
   NotInAppError,
 } from "@/mobile/companion-transport";
 import { JOURNAL_ROUTES } from "@/mobile/companion-journal";
+import { LIBRARY_ROUTES } from "@/mobile/companion-library";
 import { LICENSE_ROUTES } from "@/mobile/companion-license";
 import { WORK_WRITE_ROUTES } from "@/mobile/companion-work";
 import { SHOPPING_ROUTES } from "@/mobile/companion-shopping";
@@ -359,11 +360,11 @@ describe("companion route tables against the published contract", () => {
     ...WORK_WRITE_ROUTES,
     ...TRASH_ROUTES,
     ...START_ROUTES,
+    ...LIBRARY_ROUTES,
   };
   const ours = Object.values(tables).map(
     (route) => `${route.method} ${route.path}`,
   );
-
   it("reads the contract (the file has routes and the transport knows some of them)", () => {
     expect(contractRoutes().size).toBeGreaterThanOrEqual(ours.length);
     expect(ours).toContain("POST /companion/v1/steps/{step_id}/reopen");
@@ -375,9 +376,21 @@ describe("companion route tables against the published contract", () => {
 
   it("has a route for every backend path the rooms read or write (work, shopping, journal, license, trash, start)", () => {
     const wanted =
-      /^[A-Z]+ \/companion\/v1\/(work\/(agenda|hierarchy)|tasks|projects|domains|processes|steps|shopping|journal|license|trash|start|suggestions)(\/|$)/;
+      /^[A-Z]+ \/companion\/v1\/(work\/(agenda|hierarchy)|tasks|projects|domains|processes|steps|shopping|journal|library|license|trash|start|suggestions)(\/|$)/;
+    // Called by the phone's own code only ("Imorgon" on a reminder, Outbox.kt), never by a room.
+    const nativeOnly = [
+      "POST /companion/v1/tasks/{task_id}/reschedule",
+      // The phone only saves to the Library (the share sheet, capture); it has no Library room yet, so reading a list
+      // or one source and setting its state are not called from the app.
+      "GET /companion/v1/library",
+      "GET /companion/v1/library/{item_id}",
+      "POST /companion/v1/library/{item_id}/state",
+    ];
     const missing = [...contractRoutes()].filter(
-      (route) => wanted.test(route) && !ours.includes(route),
+      (route) =>
+        wanted.test(route) &&
+        !ours.includes(route) &&
+        !nativeOnly.includes(route),
     );
     expect(missing).toEqual([]);
   });

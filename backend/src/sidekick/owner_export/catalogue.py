@@ -46,6 +46,12 @@ from sidekick.shared.persistence.models import (
     JournalProcessingRunRow,
     JournalSourceRow,
     JournalSummaryProposalRow,
+    LibraryFactRow,
+    LibraryItemPageRow,
+    LibraryItemRow,
+    LibraryPageRevisionRow,
+    LibraryPageRow,
+    LibrarySettingsRow,
     MemorySettingsRow,
     PriorityBoardRow,
     PriorityLinkRow,
@@ -72,7 +78,23 @@ from sidekick.shared.persistence.models import (
 from sidekick.shopping.persistence.rows import ShoppingItemRow, ShoppingListRow, ShoppingStatusRow
 
 EXPORT_FORMAT = "sidekick.owner-export"
-EXPORT_FORMAT_VERSION = 15
+EXPORT_FORMAT_VERSION = 16
+# Format 15 (written at migration 128) has no library collections, which migration 129 added: the
+# library settings, the saved sources, the wiki pages with their revisions, the links between
+# sources and pages, and the facts to remember. Such an export is still read: the collections are
+# simply absent and restore as empty. The vault manifest (`library_vault_files`) is derived from
+# the files and is never exported.
+FORMAT_WITHOUT_LIBRARY = 15
+COLLECTIONS_ADDED_IN_FORMAT_16: frozenset[str] = frozenset(
+    {
+        "library_settings",
+        "library_items",
+        "library_pages",
+        "library_page_revisions",
+        "library_item_pages",
+        "library_facts",
+    }
+)
 # Format 14 (written at migration 127) has no priority collections, which migration 128 added: the
 # board's version row, every priority the owner has had (the ones in force and the closed ones that
 # are the history) and the links of those priorities to records. Such an export is still read: the
@@ -222,6 +244,14 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     ("127_communications_sources", False),
     # Adds the priority board and its rows (in force and history), which are exported (format 15).
     ("128_priorities", False),
+    # Adds the reading library, which is exported (format 16). Its vault manifest is derived and
+    # never exported.
+    ("129_library", False),
+    # Adds a column that decides when a repetition reminder is pushed; no exported column changes.
+    ("130_push_review_reminders", True),
+    # The pairing window and the requests made in it are credentials in the making; like
+    # `companion_pairings` they are never exported.
+    ("131_companion_pairing_requests", True),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -259,10 +289,12 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # export at migration 124 (the build that first wrote photos), a format 11 export at migration
 # 121 or 124 (the repetition collections came with it), a format 12 export at migration 123 or 124
 # (the ready conversations came with it), a format 13 export at migration 125 (the communication
-# matters came with it), a format 14 export at migration 127 (the matters' sources came with it)
-# and a format 15 export at migration 128 (the heads from the last format-changing migration on).
+# matters came with it), a format 14 export at migration 127 (the matters' sources came with it),
+# a format 15 export at migration 128 (the priority board came with it) and a format 16 export at
+# migration 129 or later (the heads from the last format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
+    FORMAT_WITHOUT_LIBRARY: frozenset({"128_priorities"}),
     FORMAT_WITHOUT_PRIORITIES: frozenset({"127_communications_sources"}),
     FORMAT_WITHOUT_COMMUNICATION_SOURCES: frozenset(
         {"125_communications", "126_external_reference_slack_microsoft"}
@@ -356,6 +388,15 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
     ExportSource("automation_suggestions", AutomationSuggestionRow),
     ExportSource("automation_checks", AutomationCheckRow),
     ExportSource("automation_report_cursors", AutomationReportCursorRow),
+    # A link between a source and a page needs both, a revision its page and a fact its source, and
+    # a card of `review_cards` needs its fact, so these come before the cards. The vault manifest is
+    # derived and is not an export source.
+    ExportSource("library_settings", LibrarySettingsRow),
+    ExportSource("library_items", LibraryItemRow),
+    ExportSource("library_pages", LibraryPageRow),
+    ExportSource("library_page_revisions", LibraryPageRevisionRow),
+    ExportSource("library_item_pages", LibraryItemPageRow),
+    ExportSource("library_facts", LibraryFactRow),
     ExportSource("review_settings", ReviewSettingsRow),
     ExportSource("review_cards", ReviewCardRow),
     ExportSource("review_log", ReviewLogRow),
@@ -397,12 +438,15 @@ EXCLUDED_COLLECTIONS: tuple[str, ...] = (
     # The one table that may hold text read in another service (ADR-015, section 2): UNLOGGED, gone
     # within 24 hours, never exported. It must never become an `ExportSource`.
     "communication_source_context",
+    # The manifest of the Obsidian folder: derived, rebuilt from the files.
+    "library_vault_files",
 )
 # The names added to the exclusion catalogue after the first release, by the migration that added
 # them. A document lists the names added at or before its own head.
 EXCLUDED_ADDED_AT_HEAD: dict[str, frozenset[str]] = {
     "108_memory_forgotten_facts": frozenset({"memory_forgotten_facts", "memory_forgotten_units"}),
     "127_communications_sources": frozenset({"communication_source_context"}),
+    "129_library": frozenset({"library_vault_files"}),
 }
 
 

@@ -45,6 +45,76 @@
         "title": "AddItemsBody",
         "type": "object"
       },
+      "AnswerItem": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
+          },
+          "client_review_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Client Review Id",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "maximum": 600000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Duration Ms"
+          },
+          "grade": {
+            "enum": [
+              "again",
+              "good"
+            ],
+            "title": "Grade",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "format": "date-time",
+            "title": "Reviewed At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id",
+          "grade",
+          "reviewed_at",
+          "client_review_id"
+        ],
+        "title": "AnswerItem",
+        "type": "object"
+      },
+      "AnswersBody": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerItem"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Answers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "title": "AnswersBody",
+        "type": "object"
+      },
       "BatchItem": {
         "additionalProperties": false,
         "properties": {
@@ -183,6 +253,54 @@
           "client_ref"
         ],
         "title": "BatchItem",
+        "type": "object"
+      },
+      "CaptureBody": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 200000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Url"
+          }
+        },
+        "title": "CaptureBody",
         "type": "object"
       },
       "CompleteTaskRequest": {
@@ -730,6 +848,44 @@
         "title": "PairRequest",
         "type": "object"
       },
+      "PairingRequestBody": {
+        "additionalProperties": false,
+        "description": "What a device sends to ask: its own secret and its name. It cannot name any right.",
+        "properties": {
+          "label": {
+            "maxLength": 40,
+            "pattern": "^[A-Za-z0-9._()+-](?:[A-Za-z0-9 ._()+-]{0,38}[A-Za-z0-9._()+-])?$",
+            "title": "Label",
+            "type": "string"
+          },
+          "pairing_secret": {
+            "pattern": "^rspair_[A-Za-z0-9_-]{43}$",
+            "title": "Pairing Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pairing_secret",
+          "label"
+        ],
+        "title": "PairingRequestBody",
+        "type": "object"
+      },
+      "PairingStatusBody": {
+        "additionalProperties": false,
+        "properties": {
+          "pairing_secret": {
+            "pattern": "^rspair_[A-Za-z0-9_-]{43}$",
+            "title": "Pairing Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pairing_secret"
+        ],
+        "title": "PairingStatusBody",
+        "type": "object"
+      },
       "PhotoUploadForm": {
         "additionalProperties": false,
         "description": "The parts of the upload. Every field is one part of the form; a file is a `bytes` part.",
@@ -914,11 +1070,16 @@
               "capability_missing",
               "endpoint_not_allowed",
               "idempotency_key_reused",
+              "library_off",
               "no_subscription",
               "not_completed",
+              "pairing_closed",
               "renewal_not_due",
               "stale_version"
             ],
+            "type": "string"
+          },
+          "refusal": {
             "type": "string"
           },
           "renew_after": {
@@ -991,11 +1152,80 @@
         "title": "PushSubscriptionRequest",
         "type": "object"
       },
+      "ReadingState": {
+        "enum": [
+          "added",
+          "skimmed",
+          "read"
+        ],
+        "title": "ReadingState",
+        "type": "string"
+      },
       "RenewRequest": {
         "additionalProperties": false,
         "description": "The renewal takes no input: the body is left out, or is an empty object.",
         "properties": {},
         "title": "RenewRequest",
+        "type": "object"
+      },
+      "RescheduleTaskRequest": {
+        "additionalProperties": false,
+        "description": "`{\"version\", \"day\"}`. The day is a date of the owner's calendar, decided on the device at the\ntap: \"tomorrow\" would mean another day when a request that waited offline arrives after\nmidnight. The bounds keep the due time inside what every time zone can express.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "day"
+        ],
+        "title": "RescheduleTaskRequest",
+        "type": "object"
+      },
+      "StateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "read_next": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Read Next"
+          },
+          "reading_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "version": {
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "StateBody",
         "type": "object"
       },
       "SuggestionState": {
@@ -1557,7 +1787,7 @@
     }
   },
   "info": {
-    "description": "The routes the paired companion app calls, under /companion/v1/. Every route except the pairing exchange needs the device credential as a bearer token and a device capability (`x-sidekick-capability`). A successful answer is the structured content of the MCP tool of the same name (contracts/mcp-tools.generated.json). Instances may leave rooms out (SIDEKICK_ENABLED_ROOMS); a route of a room that is switched off answers 404.",
+    "description": "The routes the paired companion app calls, under /companion/v1/. Every route except the pairing routes (/pair and /pair/requests...) needs the device credential as a bearer token and a device capability (`x-sidekick-capability`; a route with an `x-sidekick-alternative-capability` takes either of the two). A successful answer is the structured content of the MCP tool of the same name (contracts/mcp-tools.generated.json). Instances may leave rooms out (SIDEKICK_ENABLED_ROOMS); a route of a room that is switched off answers 404.",
     "title": "Sidekick companion API",
     "version": "companion.v1"
   },
@@ -2373,6 +2603,275 @@
         "x-sidekick-capability": "companion:journal:read"
       }
     },
+    "/companion/v1/library": {
+      "get": {
+        "operationId": "library.list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "read_next",
+              "enum": [
+                "read_next",
+                "unread",
+                "all",
+                "unprocessed"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 25,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "library.list",
+        "x-sidekick-capability": "companion:library:read"
+      }
+    },
+    "/companion/v1/library/captures": {
+      "post": {
+        "operationId": "library.capture",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 1048576
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "library.capture",
+        "x-sidekick-also-capability": "companion:library:read",
+        "x-sidekick-capability": "companion:library:write"
+      }
+    },
+    "/companion/v1/library/{item_id}": {
+      "get": {
+        "operationId": "library.item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_body",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Body",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "library.item",
+        "x-sidekick-capability": "companion:library:read"
+      }
+    },
+    "/companion/v1/library/{item_id}/state": {
+      "post": {
+        "operationId": "library.state",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StateBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 4096
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "library.state",
+        "x-sidekick-also-capability": "companion:library:read",
+        "x-sidekick-capability": "companion:library:write"
+      }
+    },
     "/companion/v1/license": {
       "get": {
         "operationId": "license.show",
@@ -2482,6 +2981,82 @@
         },
         "security": [],
         "summary": "device.pair"
+      }
+    },
+    "/companion/v1/pair/requests": {
+      "post": {
+        "operationId": "device.pair_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairingRequestBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 1024
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [],
+        "summary": "device.pair_request"
+      }
+    },
+    "/companion/v1/pair/requests/status": {
+      "post": {
+        "operationId": "device.pair_status",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairingStatusBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 1024
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [],
+        "summary": "device.pair_status"
       }
     },
     "/companion/v1/processes/{process_id}": {
@@ -2880,6 +3455,125 @@
         ],
         "summary": "push.reminders.pending",
         "x-sidekick-capability": "companion:push"
+      }
+    },
+    "/companion/v1/review": {
+      "get": {
+        "operationId": "review.get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "review.get",
+        "x-sidekick-capability": "companion:review"
+      }
+    },
+    "/companion/v1/review/answers": {
+      "post": {
+        "operationId": "review.answer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswersBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 65536
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "review.answer",
+        "x-sidekick-capability": "companion:review"
+      }
+    },
+    "/companion/v1/review/cards/{card_id}": {
+      "get": {
+        "operationId": "review.card",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "card_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Card Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "review.card",
+        "x-sidekick-capability": "companion:review"
       }
     },
     "/companion/v1/shopping/items/{item_id}/purchased": {
@@ -4443,6 +5137,72 @@
         "x-sidekick-capability": "companion:tasks:complete"
       }
     },
+    "/companion/v1/tasks/{task_id}/reschedule": {
+      "post": {
+        "operationId": "task.reschedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleTaskRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 4096
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "task.reschedule",
+        "x-sidekick-capability": "companion:tasks:reschedule"
+      }
+    },
     "/companion/v1/tasks/{task_id}/steps": {
       "get": {
         "operationId": "task.steps",
@@ -5295,6 +6055,7 @@
           }
         ],
         "summary": "work.today",
+        "x-sidekick-alternative-capability": "companion:today:read",
         "x-sidekick-capability": "companion:tasks:read"
       }
     }
@@ -5346,7 +6107,8 @@
         "stale_version",
         "not_completed",
         "no_subscription",
-        "renewal_not_due"
+        "renewal_not_due",
+        "pairing_closed"
       ],
       "status": 409,
       "title": "Conflict"
@@ -5363,8 +6125,12 @@
     },
     {
       "code": "validation_error",
+      "extra_fields": [
+        "refusal"
+      ],
       "reasons": [
-        "endpoint_not_allowed"
+        "endpoint_not_allowed",
+        "library_off"
       ],
       "status": 422,
       "title": "Request validation failed"

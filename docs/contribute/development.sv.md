@@ -159,7 +159,10 @@ uppgifter CI kör, så att varje konfiguration som används hamnar i ett lås:
 
 ```bash
 cd frontend/android
-./gradlew :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebugAndroidTest --write-locks
+./gradlew --write-locks \
+  :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebugAndroidTest \
+  :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug \
+  :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
 ```
 
 Granska diffen av `gradle/locks/` som en beroendeändring. Ett beroende som saknas i ett lås gör bygget rött i stället för att

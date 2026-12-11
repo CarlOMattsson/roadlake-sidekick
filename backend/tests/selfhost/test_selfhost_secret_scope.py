@@ -394,6 +394,7 @@ WORKER_CODE = {
             "database_timeouts",
             "database_url",
             "environment",
+            "library_vault_dir",
             "license_public_key",
             "mcp_app_locale",
             "media_directory",

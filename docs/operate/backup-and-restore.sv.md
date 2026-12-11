@@ -96,8 +96,8 @@ Med `SIDEKICK_NEUTRAL_COPY=true` tvingar varje Sidekick-process av följande, va
 ingen annan inställning kan slå på något av det igen: pushutskick (`SIDEKICK_PUSH_ENABLED`), server-AI och dess
 kontroll (`SIDEKICK_AI_RUNNER_ENABLED`, `SIDEKICK_AI_CHECK_PROVIDER`), webhook-ingången (`SIDEKICK_WEBHOOKS_ENABLED`),
 härlett minne inklusive utskick och bankstädning (`SIDEKICK_MEMORY_ENABLED`, `SIDEKICK_MEMORY_INGEST_ENABLED`,
-`SIDEKICK_MEMORY_ORPHAN_SWEEP_ENABLED`) och schemalagda backuper (`SIDEKICK_BACKUP_ENABLED`). Att läsa kopian fungerar
-som vanligt: MCP-servern, companion-adaptern och API:et är på, och det är också uppgifter som återkommer inne i kopian.
+`SIDEKICK_MEMORY_ORPHAN_SWEEP_ENABLED`), bibliotekets mapp (`SIDEKICK_LIBRARY_VAULT_DIR`) och schemalagda backuper
+(`SIDEKICK_BACKUP_ENABLED`). Att läsa kopian fungerar som vanligt: MCP-servern, companion-adaptern och API:et är på, och det är också uppgifter som återkommer inne i kopian.
 Varje process loggar `NEUTRAL COPY` en gång vid start. Starta om stacken för att raden ska gälla; vill du göra kopian till
 en skarp instans tar du bort raden och startar om. Sätt den aldrig på den skarpa instansen, och peka inte en telefon mot
 en kopia som ska vara tyst.

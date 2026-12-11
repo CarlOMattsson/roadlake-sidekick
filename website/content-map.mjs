@@ -56,6 +56,7 @@ export const order = {
     'index',
     'connect-claude',
     'pair-android',
+    'pair-watch',
     'push-reminders',
     'memory',
     'update',

@@ -47,7 +47,14 @@ from .communications import (
     CommunicationReviewRow,
     CommunicationSourceContextRow,
 )
-from .companion import CompanionPairingRow, PushOutboxRow, PushReminderRow, PushSubscriptionRow
+from .companion import (
+    CompanionPairingRequestRow,
+    CompanionPairingRow,
+    CompanionPairingWindowRow,
+    PushOutboxRow,
+    PushReminderRow,
+    PushSubscriptionRow,
+)
 from .contacts import (
     ContactAliasRow,
     ContactRow,
@@ -69,6 +76,15 @@ from .journal import (
     JournalProcessingRunRow,
     JournalSourceRow,
     JournalSummaryProposalRow,
+)
+from .library import (
+    LibraryFactRow,
+    LibraryItemPageRow,
+    LibraryItemRow,
+    LibraryPageRevisionRow,
+    LibraryPageRow,
+    LibrarySettingsRow,
+    LibraryVaultFileRow,
 )
 from .license import InstanceLicenseRow
 from .memory import (
@@ -133,7 +149,9 @@ __all__ = [
     "CommunicationItemRow",
     "CommunicationReviewRow",
     "CommunicationSourceContextRow",
+    "CompanionPairingRequestRow",
     "CompanionPairingRow",
+    "CompanionPairingWindowRow",
     "Computed",
     "ContactAliasRow",
     "ContactRow",
@@ -162,6 +180,13 @@ __all__ = [
     "JournalProcessingRunRow",
     "JournalSourceRow",
     "JournalSummaryProposalRow",
+    "LibraryFactRow",
+    "LibraryItemPageRow",
+    "LibraryItemRow",
+    "LibraryPageRevisionRow",
+    "LibraryPageRow",
+    "LibrarySettingsRow",
+    "LibraryVaultFileRow",
     "Mapped",
     "MemoryForgottenFactRow",
     "MemoryForgottenUnitRow",

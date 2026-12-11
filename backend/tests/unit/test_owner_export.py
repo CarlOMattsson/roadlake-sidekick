@@ -17,6 +17,7 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_13,
     COLLECTIONS_ADDED_IN_FORMAT_14,
     COLLECTIONS_ADDED_IN_FORMAT_15,
+    COLLECTIONS_ADDED_IN_FORMAT_16,
     COLUMNS_ADDED_IN_FORMAT_7,
     COLUMNS_ADDED_IN_FORMAT_8,
     EXCLUDED_COLLECTIONS,
@@ -28,6 +29,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_AUTOMATIONS,
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
+    FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PHOTOS,
     FORMAT_WITHOUT_PRIORITIES,
     FORMAT_WITHOUT_READY_CONVERSATIONS,
@@ -430,11 +432,11 @@ def reseal(document: dict[str, Any]) -> dict[str, Any]:
     return document
 
 
-def test_current_export_is_format_fifteen_at_the_chain_head() -> None:
+def test_current_export_is_format_sixteen_at_the_chain_head() -> None:
     document = build_export_document(
         OWNER_ID, empty_collections(), exported_at=datetime(2026, 8, 29, 12, 0, tzinfo=UTC)
     )
-    assert document["format_version"] == EXPORT_FORMAT_VERSION == 15
+    assert document["format_version"] == EXPORT_FORMAT_VERSION == 16
     assert document["schema_head"] == SCHEMA_HEAD
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_6
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_8
@@ -445,6 +447,7 @@ def test_current_export_is_format_fifteen_at_the_chain_head() -> None:
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_13
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_14
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_15
+    assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_16
     assert "external_references" in document["collections"]
     assert "task_external_references" in document["collections"]
     assert "memory_settings" in document["collections"]
@@ -506,16 +509,22 @@ def test_the_head_is_the_newest_migration_and_each_format_keeps_its_heads() -> N
     matters and drafts, which format 13 exports. A format 8 export written at 115 to 124 is read, a
     format 9 export written at 116 to 124, a format 10 export at 124, a format 11 export at 121 or
     124, a format 12 export at 123 or 124, a format 13 export at 125 or 126, a format 14 export at
-    127 and format 15 is written at 128 (migration 128 adds the priority board and its rows).
-    Format 7 was written at 110 (no release stopped at 109) or at 111, which adds a credential
-    table that is never exported; migration 108 left the export alone, so format 6 was written at
-    107 or 108."""
+    127, a format 15 export at 128 and format 16 is written at 129 or 130 (migration 129 adds the
+    reading library; migration 130 leaves the exported tables alone). Format 7 was written at 110
+    (no release stopped at 109) or at 111, which adds a credential table that is never exported;
+    migration 108 left the export alone, so format 6 was written at 107 or 108."""
 
     photo_details = "124_journal_attachment_details"
     # Migration 126 widens a provider list and leaves every exported table alone, so format 13
     # is read at 125 and at 126.
-    assert SCHEMA_HEAD == "128_priorities"
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {SCHEMA_HEAD}
+    assert SCHEMA_HEAD == "131_companion_pairing_requests"
+    # Migration 131 adds the pairing window and its requests, which are never exported.
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
+        "129_library",
+        "130_push_review_reminders",
+        SCHEMA_HEAD,
+    }
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_LIBRARY] == {"128_priorities"}
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_PRIORITIES] == {
         "127_communications_sources"
     }
@@ -799,7 +808,7 @@ def test_a_current_export_carries_the_profile_columns() -> None:
     )
 
 
-@pytest.mark.parametrize("version", [0, 1, 3, 16, "15", True, None, [15]])
+@pytest.mark.parametrize("version", [0, 1, 3, 17, "16", True, None, [16]])
 def test_a_format_version_that_the_head_never_wrote_is_refused(version: object) -> None:
     current = build_export_document(
         OWNER_ID, empty_collections(), exported_at=datetime(2026, 8, 29, 12, 0, tzinfo=UTC)
@@ -855,14 +864,14 @@ def test_pairings_and_token_purpose_never_travel_with_an_export() -> None:
     from sidekick.shared.persistence.models import PersonalAccessTokenRow
 
     exported_tables = {source.row_type.__table__.name for source in EXPORT_SOURCES}
-    assert "companion_pairings" not in exported_tables
+    assert not {name for name in exported_tables if name.startswith("companion_pairing")}
     assert "instance_license" not in exported_tables
     assert PersonalAccessTokenRow.__table__.name not in exported_tables
     assert "personal_access_tokens" in EXCLUDED_COLLECTIONS
     document = build_export_document(
         OWNER_ID, empty_collections(), exported_at=datetime(2026, 8, 29, 12, 0, tzinfo=UTC)
     )
-    assert "companion_pairings" not in document["collections"]
+    assert not {name for name in document["collections"] if name.startswith("companion_pairing")}
     assert "instance_license" not in document["collections"]
 
 

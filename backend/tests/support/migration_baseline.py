@@ -46,6 +46,9 @@ COMMUNICATIONS = "125_communications"
 REFERENCE_PROVIDERS = "126_external_reference_slack_microsoft"
 COMMUNICATION_SOURCES = "127_communications_sources"
 PRIORITIES = "128_priorities"
+LIBRARY = "129_library"
+PUSH_REVIEW = "130_push_review_reminders"
+PAIRING_REQUESTS = "131_companion_pairing_requests"
 
 
 # The catalogue facts a migration can change, each as sorted text rows. Deparsed definitions

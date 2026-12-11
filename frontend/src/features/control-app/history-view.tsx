@@ -213,6 +213,8 @@ export function HistoryView({
       id: change.id,
       label: change.title,
       trashed_at: null,
+      // Restore reads only kind, id and version; the label is the change's own title, not text from a page.
+      untrusted_label: false,
       version: change.version,
     };
     try {

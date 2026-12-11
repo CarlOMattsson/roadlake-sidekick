@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Sidekick</string>
+
+    <string name="today">Idag</string>
+    <string name="today_empty">Inget kvar idag.</string>
+    <plurals name="today_more">
+        <item quantity="one">%1$d uppgift till</item>
+        <item quantity="other">%1$d uppgifter till</item>
+    </plurals>
+    <string name="overdue">Försenad</string>
+    <string name="done">Klar</string>
+    <string name="tomorrow">Imorgon</string>
+    <!-- A row that was just ticked or moved: a tap takes it back while this is shown. -->
+    <string name="done_undo">Klar · Ångra</string>
+    <string name="moving_undo">Imorgon · Ångra</string>
+    <string name="done_waiting">Klar · skickas</string>
+    <string name="moving_waiting">Imorgon · skickas</string>
+    <string name="notice_conflict">Ändrad på annat håll. Listan är uppdaterad.</string>
+    <string name="notice_rejected">Kunde inte bocka av. Listan är uppdaterad.</string>
+    <string name="notice_move_rejected">Uppgiften kunde inte flyttas. Listan är uppdaterad.</string>
+    <string name="notice_expired">En ändring av en uppgift skickades aldrig. Kontrollera listan.</string>
+    <string name="offline">Offline</string>
+    <string name="offline_since">Offline · hämtad %1$s</string>
+
+    <string name="shopping">Inköp</string>
+    <plurals name="shopping_open">
+        <item quantity="one">%1$d vara kvar</item>
+        <item quantity="other">%1$d varor kvar</item>
+    </plurals>
+    <string name="shopping_no_lists">Inga inköpslistor.</string>
+    <string name="shopping_all_bought">Inget kvar att köpa.</string>
+    <string name="shopping_offline">Ingen kontakt med servern, och listan är inte hämtad tidigare.</string>
+    <string name="shopping_unavailable">Inköp går inte att visa här.</string>
+    <string name="shopping_refused">En vara var ändrad på annat håll. Listan är uppdaterad.</string>
+    <string name="shopping_not_kept">Det gick inte att ändra just nu. Försök igen.</string>
+
+    <string name="settings">Inställningar</string>
+    <string name="hide_titles">Dölj titlar</string>
+    <string name="hide_titles_detail">Bara antal i panelen</string>
+    <string name="unpair">Koppla från</string>
+    <string name="unpair_question">Koppla från klockan?</string>
+    <string name="unpair_detail">Det som finns sparat på klockan tas bort.</string>
+    <string name="paired_with">Kopplad till %1$s</string>
+    <string name="version">Version %1$s</string>
+
+    <string name="pair_title">Koppla klockan</string>
+    <string name="pair_address">Serverns adress</string>
+    <string name="pair_address_hint">Serverns adress</string>
+    <string name="pair">Parkoppla</string>
+    <string name="pair_help">Öppna parkoppling på servern först. Koden som visas här godkänner du där.</string>
+    <string name="pair_code_title">Godkänn koden på servern</string>
+    <string name="cancel">Avbryt</string>
+    <string name="pair_bad_address">Adressen stämmer inte. Den ser ut som sidekick.exempel.se.</string>
+    <string name="pair_no_screen_lock">Klockan behöver ett skärmlås. Slå på det i klockans inställningar.</string>
+    <string name="pair_offline">Ingen kontakt med servern. Kontrollera adressen och nätet.</string>
+    <string name="pair_closed">Parkoppling är inte öppen på servern. Öppna den och försök igen.</string>
+    <string name="pair_not_supported">Servern kan inte koppla klockor. Den kan behöva uppdateras.</string>
+    <string name="pair_busy">För många försök. Vänta en stund.</string>
+    <string name="pair_refused">Koden godkändes inte. Börja om.</string>
+    <string name="pair_expired">Koden gick ut. Börja om.</string>
+    <string name="pair_storage">Klockan kunde inte spara kopplingen. Försök igen.</string>
+    <string name="pair_failed">Det gick inte att koppla. Försök igen.</string>
+
+    <!-- The Tile (swiped to from the watch face) and the complication (on the watch face). -->
+    <string name="tile_description">Dagens uppgifter</string>
+    <string name="tile_not_paired">Koppla klockan i appen</string>
+    <string name="tile_not_read">Hämtar dagens uppgifter</string>
+    <string name="tile_left">kvar idag</string>
+    <string name="tile_more">%1$d till</string>
+    <string name="left_today">%1$s kvar idag</string>
+    <string name="count_label">Kvar idag</string>
+    <plurals name="count_spoken">
+        <item quantity="one">%1$d uppgift kvar idag</item>
+        <item quantity="other">%1$d uppgifter kvar idag</item>
+    </plurals>
+    <string name="count_unknown">Antal uppgifter idag är okänt</string>
+</resources>

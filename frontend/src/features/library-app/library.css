@@ -1,0 +1,305 @@
+/* The Library room (room.tsx). Rows, cards, buttons, fields and notices are the family's; this file places them and sets
+   the reading text. Host tokens through --sk-* (ui/tokens.css), so the host's light or dark theme decides. */
+.sidekick-library {
+  min-width: 0;
+  color: var(--sk-fg);
+  font: var(--sk-type-body);
+  overflow-wrap: anywhere;
+}
+.sidekick-library .lib-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sidekick-library .lib-note {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+
+/* ---- The lists: the topic chips, then the parts 24 apart, each heading 4 over its first row. ---- */
+.sidekick-library.lib-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s3);
+}
+.sidekick-library .lib-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s1);
+}
+.sidekick-library .lib-section + .lib-section {
+  margin-block-start: var(--sk-s3);
+}
+.sidekick-library .lib-section__title {
+  margin: 0;
+  font: var(--sk-type-section);
+}
+.sidekick-library .lib-ask,
+.sidekick-library .lib-section > .sk-more {
+  justify-self: start;
+}
+.sidekick-library .lib-ask {
+  margin-block-start: var(--sk-s2);
+}
+.sidekick-library .lib-wait {
+  display: grid;
+  gap: var(--sk-s3);
+}
+
+/* The + field: three lines at most before it scrolls, Spara and Avbryt under it. */
+.sidekick-library .lib-capture {
+  display: grid;
+  gap: var(--sk-s2);
+}
+.sidekick-library .lib-capture__input {
+  display: block;
+  height: auto;
+  min-height: calc(2 * var(--sk-type-body-line) + 2 * var(--sk-s3));
+  max-height: calc(4 * var(--sk-type-body-line) + 2 * var(--sk-s3));
+  padding-block: var(--sk-s3);
+  field-sizing: content;
+  resize: none;
+}
+.sidekick-library .lib-capture__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s2);
+}
+
+/* The empty library's three ways in: what from, then how. */
+.sidekick-library .lib-ways {
+  display: grid;
+  gap: var(--sk-s3);
+  max-width: var(--sk-read-measure);
+  margin: var(--sk-s1) 0 0;
+}
+.sidekick-library .lib-ways dt {
+  font: var(--sk-type-label-strong);
+}
+.sidekick-library .lib-ways dd {
+  margin: 2px 0 0;
+  color: var(--sk-muted);
+}
+
+/* ---- One record: a source or a wiki page, in the reading measure. ---- */
+.sidekick-library .lib-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--sk-s4);
+}
+.sidekick-library .lib-item > * {
+  max-width: 100%;
+}
+.sidekick-library .lib-item > :is(.lib-section, .sk-empty) {
+  justify-self: stretch;
+  margin-block-start: var(--sk-s2);
+}
+.sidekick-library .lib-item > .sk-receipt-slot {
+  justify-self: stretch;
+}
+.sidekick-library .lib-head {
+  display: grid;
+  gap: var(--sk-s1);
+}
+.sidekick-library .lib-title {
+  margin: 0;
+  font: var(--sk-type-display);
+}
+.sidekick-library .lib-summary {
+  margin: 0;
+  max-width: var(--sk-read-measure);
+}
+.sidekick-library a.lib-source {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* How far the owner has come: the three steps, what the cards have led to, and "Läs härnäst" with its switch. */
+.sidekick-library .lib-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s2);
+  width: 100%;
+  max-width: 26rem;
+}
+.sidekick-library .lib-step strong {
+  color: var(--sk-fg);
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-library .lib-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s3);
+  min-height: var(--sk-tap-lg);
+  font: var(--sk-type-row);
+}
+
+/* A kept fact: the question over its answer, "Ta bort" at the end of the row, its question in place under it. */
+.sidekick-library .lib-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sk-s3);
+  min-height: var(--sk-row-min);
+  padding-block: var(--sk-row-pad);
+}
+.sidekick-library .lib-fact + .lib-fact {
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-library .lib-fact__text {
+  flex: 1 1 12rem;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sidekick-library .lib-fact__prompt {
+  margin: 0;
+  font: var(--sk-type-row);
+}
+.sidekick-library .lib-fact__ask {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sk-s2);
+}
+.sidekick-library .lib-fact__ask > p {
+  flex: 1 1 100%;
+  margin: var(--sk-s1) 0 0;
+  font: var(--sk-type-meta);
+}
+
+/* ---- The text (markdown-view.tsx): the reading type in the reading measure, as a journal entry's. ---- */
+.sidekick-library .lib-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--sk-s4);
+  width: 100%;
+  margin-block-start: var(--sk-s2);
+  padding-block-start: var(--sk-s5);
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+}
+.lib-md {
+  width: 100%;
+  max-width: var(--sk-read-measure);
+  font: var(--sk-type-read);
+  overflow-wrap: anywhere;
+}
+.lib-md > * {
+  margin: 0;
+}
+.lib-md > * + * {
+  margin-block-start: var(--sk-s4);
+}
+.lib-md :is(h3, h4, h5, h6) {
+  font: var(--sk-type-section);
+}
+.lib-md :is(h3, h4, h5, h6)[data-level="3"] {
+  font: var(--sk-type-label-strong);
+}
+.lib-md > * + :is(h3, h4, h5, h6) {
+  margin-block-start: var(--sk-s5);
+}
+.lib-md > :is(h3, h4, h5, h6) + * {
+  margin-block-start: var(--sk-s2);
+}
+.lib-md :is(ul, ol) {
+  padding-inline-start: var(--sk-s5);
+}
+.lib-md li :is(p, ul, ol, pre, blockquote),
+.lib-md blockquote > * + * {
+  margin-block: var(--sk-s2) 0;
+}
+.lib-md li + li {
+  margin-block-start: var(--sk-s1);
+}
+.lib-md li::marker {
+  color: var(--sk-muted);
+}
+.lib-md blockquote {
+  padding-inline-start: var(--sk-s4);
+  border-inline-start: 2px solid var(--sk-border);
+  color: var(--sk-muted);
+}
+.lib-md blockquote > * {
+  margin-block-start: 0;
+}
+.lib-md hr {
+  width: 100%;
+  border: 0;
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+}
+.lib-md :is(code, pre) {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.9em;
+}
+.lib-md code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--sk-surface);
+}
+/* Code and tables keep their lines and scroll inside themselves, so the page never scrolls sideways. */
+.lib-md :is(pre, .lib-md__table) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.lib-md pre {
+  padding: var(--sk-s3);
+  border-radius: var(--sk-radius);
+  background: var(--sk-surface);
+  line-height: 1.5;
+}
+.lib-md pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  white-space: pre;
+}
+.lib-md table {
+  border-collapse: collapse;
+  font: var(--sk-type-body);
+  overflow-wrap: normal;
+}
+.lib-md :is(th, td) {
+  padding: var(--sk-s2) var(--sk-s4) var(--sk-s2) 0;
+  border-block-end: var(--sk-hairline) solid var(--sk-line);
+  text-align: start;
+  vertical-align: top;
+}
+.lib-md th {
+  font-weight: var(--sk-weight-semibold);
+}
+
+/* A link in the text: the words underlined in the text's own colour, outside (a link) and inside (a button) alike. */
+.lib-md .lib-link {
+  display: inline;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* ---- The inline cards ---- */
+.sidekick-library .lib-card__summary {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sidekick-library .lib-card__actions {
+  display: flex;
+}

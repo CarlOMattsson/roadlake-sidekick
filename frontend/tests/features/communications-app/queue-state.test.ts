@@ -122,6 +122,7 @@ function queue(items: ItemRow[], filter: QueueFilter = OPEN): Queue {
   return {
     items: sortRows(items),
     counts: counts(items.length),
+    reviews: [],
     pollCursor: "cursor-1",
     nextCursor: null,
     filter,

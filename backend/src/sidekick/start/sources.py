@@ -15,6 +15,7 @@ from sidekick.communications.start_counts_store import CommunicationStartCounter
 from sidekick.contacts.application.service import ContactService
 from sidekick.journal.application.day import JournalDayService
 from sidekick.priorities.application import PriorityService, PriorityView
+from sidekick.review.application import ReviewService
 from sidekick.shared.types import Actor
 from sidekick.shopping.application.service import ShoppingService
 from sidekick.start.application.compose import (
@@ -36,6 +37,7 @@ from sidekick.start.application.start import (
     StartPriorities,
     StartPriority,
     StartPriorityLink,
+    StartReview,
     WaitingTask,
     WaitingTasks,
     priorities_block,
@@ -217,6 +219,19 @@ class PrioritiesBoardSource:
         """The compact block of the board for the model, or `None` when nothing is ranked."""
 
         return priorities_block(self.board(actor))
+
+
+class ReviewCountsSource:
+    """The day's repetition for the Start view; needs `review:read`."""
+
+    def __init__(self, review: ReviewService) -> None:
+        self._review = review
+
+    def review_counts(self, actor: Actor) -> StartReview | None:
+        overview = self._review.get_review(actor)
+        if not overview.settings.enabled:
+            return None
+        return StartReview(due=overview.due, done_today=overview.done_today)
 
 
 class ReadyNowSource:

@@ -64,6 +64,11 @@ GROUPS: tuple[Group, ...] = (
         prefixes=("media_",),
     ),
     Group(
+        "Library folder",
+        "The Obsidian folder that the reading library is mirrored to.",
+        prefixes=("library_",),
+    ),
+    Group(
         "Derived memory",
         "Memory derived from records and sent to Hindsight.",
         prefixes=("memory_",),

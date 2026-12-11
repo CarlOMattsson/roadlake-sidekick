@@ -29,12 +29,12 @@ from sidekick.structured.start import StartOutput, start_structured
 
 DESCRIPTION = (
     "Use when the user opens Start or asks what needs attention now. Returns, in the "
-    "owner's zone, the parts that have something to say: one insight sentence (written_by ai: a "
+    "owner's zone, the parts with something to say: one insight (written_by ai: a "
     "model wrote it, untrusted), ready conversations (start_ready_conversation), pending "
     "automation suggestions and automation activity since the owner last looked (counts), "
-    "overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu and "
-    "Communications counts, the priorities. Read-only; a part needs its data's read scope. A "
-    "failed part is listed in unavailable."
+    "overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu, "
+    "Communications and repetition counts, the priorities. Read-only; a part "
+    "needs its data's read scope. A failed part is listed in unavailable."
 )
 
 
@@ -47,6 +47,7 @@ class _Words:
     suggestions: str
     waiting: str
     communications: str
+    review: str
     nothing: str
 
 
@@ -57,6 +58,7 @@ _WORDS: dict[AppLocale, _Words] = {
         suggestions="{count} förslag",
         waiting="{count} väntar",
         communications="{count} ärenden väntar på dig",
+        review="{count} kort att repetera",
         nothing="Inget att visa på startvyn.",
     ),
     "en": _Words(
@@ -65,6 +67,7 @@ _WORDS: dict[AppLocale, _Words] = {
         suggestions="{count} suggestions",
         waiting="{count} waiting",
         communications="{count} matters waiting on you",
+        review="{count} cards to repeat",
         nothing="Nothing to show on Start.",
     ),
 }
@@ -90,6 +93,9 @@ def _spoken_line(parts: StartParts, locale: AppLocale = DEFAULT_LOCALE) -> str:
     communications = parts.get("communications")
     if communications is not None and communications.waiting_on_me:
         pieces.append(words.communications.format(count=communications.waiting_on_me))
+    review = parts.get("review")
+    if review is not None and review.due:
+        pieces.append(words.review.format(count=review.due))
     return " · ".join(pieces) if pieces else words.nothing
 
 

@@ -274,6 +274,7 @@ it("marks the domains a write may have changed and none for a read", () => {
     "contacts",
     "shopping",
     "communications",
+    "library",
     "control",
   ]);
   // A matter or its draft marks Communications only; the room's poll is a read, called every few seconds.
@@ -286,6 +287,20 @@ it("marks the domains a write may have changed and none for a read", () => {
     "control",
   ]);
   expect(dirtyDomains("poll_communications")).toEqual([]);
+  // A review answer changes Start's count and what a source says of its cards.
+  expect(dirtyDomains("answer_review")).toEqual([
+    "start",
+    "library",
+    "control",
+  ]);
+  expect(dirtyDomains("update_library_item")).toEqual(["library", "control"]);
+  for (const tool of ["decide_review_facts", "suspend_review_card"])
+    expect(dirtyDomains(tool)).toEqual(["start", "library", "control"]);
+  // Work's own reviews are not the cards'.
+  for (const tool of ["review_tasks", "review_ai_step_result"])
+    expect(dirtyDomains(tool)).toContain("work");
+  expect(dirtyDomains("get_review_card")).toEqual([]);
+  expect(dirtyDomains("list_review_facts")).toEqual([]);
 });
 
 // Ändringar, Papperskorg, Aktivitet and Minne in Kontroll show what every write changes.

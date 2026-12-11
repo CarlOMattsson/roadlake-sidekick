@@ -15,13 +15,15 @@ from tests.contract_counts import app_only_tool_names
 from tests.support.settings import make_settings
 
 # Read-only tools that are not named list_/get_: one closing confirmation card for Work changes,
-# search by words, and recall over the memory provider.
+# search by words (also over the Library), and recall over the memory provider.
 READ_TOOLS_WITHOUT_READ_PREFIX = {
     "show_work_changes",
     "search",
     "recall_memory",
     "export_automation_report_html",
+    "export_library_vault",
     "poll_communications",
+    "search_library",
 }
 
 EXPECTED_TOOLS = {
@@ -169,6 +171,27 @@ EXPECTED_TOOLS = {
     "save_communication_items",
     "save_communication_draft",
     "poll_communications",
+    # The Library (sources, the wiki and the owner's repetition facts) and Repetition.
+    "save_to_library",
+    "capture_to_library",
+    "process_library_capture",
+    "update_library_item",
+    "list_library",
+    "search_library",
+    "get_library_item",
+    "save_library_page",
+    "get_library_page",
+    "update_library_settings",
+    "propose_review_facts",
+    "decide_review_facts",
+    "list_review_facts",
+    "trash_review_fact",
+    "get_review",
+    "get_review_card",
+    "answer_review",
+    "export_library_vault",
+    "update_review_settings",
+    "suspend_review_card",
 }
 
 # D-057: owner commands and app-side writes that an open app calls through tools/call. They carry
@@ -220,6 +243,14 @@ APP_ONLY_TOOLS = {
     # The open Communications room asks what changed every few seconds; the model reads the queue
     # through `get_communications` instead.
     "poll_communications",
+    # The Library and Repetition calls the open app makes for the owner: a capture's text, the
+    # owner's accepting of proposed facts, and a review card with its answer. The model proposes
+    # facts and reads the review through the tools that are not in this set.
+    "capture_to_library",
+    "decide_review_facts",
+    "get_review_card",
+    "answer_review",
+    "export_library_vault",
 }
 
 
@@ -269,8 +300,10 @@ async def test_server_instructions_name_the_work_card_and_stay_short() -> None:
     # high, not now means low, never raise a not-now item); measured 2 649, rounded up.
     # 2026-12-02: 2 650 to 2 730 for the sentence that tells what `priority_tier` on a task row is
     # (the board's tier; raise top first); measured 2 721, rounded up.
+    # 2026-12-11: 2 730 to 2 770 for the Library and Repetition rows (what to save, who proposes
+    # facts, that the owner decides them in the app); measured 2 763, rounded up.
     assert "get_priorities" in instructions
-    assert len(instructions) <= 2730
+    assert len(instructions) <= 2770
 
 
 @pytest.mark.asyncio
@@ -456,7 +489,7 @@ async def test_automation_reads_open_the_sidekick_app_and_the_approval_stays_app
 async def test_app_only_tools_are_pinned_and_no_other_tool_is_app_only() -> None:
     server = create_mcp_server(create_container(make_settings()), enable_auth=False)
     tools = {tool.name: tool for tool in await server.list_tools()}
-    assert len(APP_ONLY_TOOLS) == 39
+    assert len(APP_ONLY_TOOLS) == 44
     assert set(EXPECTED_TOOLS) >= APP_ONLY_TOOLS
     assert app_only_tool_names() == APP_ONLY_TOOLS
     for name in APP_ONLY_TOOLS:

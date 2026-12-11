@@ -21,6 +21,7 @@ from sidekick.api.app import create_app
 from sidekick.api.body_limits import (
     MAX_COMPANION_BODY_BYTES,
     MAX_DEFAULT_BODY_BYTES,
+    MAX_LIBRARY_CAPTURE_BODY_BYTES,
     MAX_MCP_BODY_BYTES,
     MAX_PHOTO_UPLOAD_BODY_BYTES,
     RequestBodyLimitMiddleware,
@@ -697,3 +698,20 @@ def test_only_the_photo_upload_path_gets_the_larger_companion_ceiling() -> None:
         assert body_limit(other, companion=True) == MAX_COMPANION_BODY_BYTES
     # The path alone never widens a ceiling: a route outside the companion keeps its own.
     assert body_limit(upload, companion=False) == MAX_DEFAULT_BODY_BYTES
+
+
+def test_only_the_library_capture_path_gets_room_for_200000_characters_of_text() -> None:
+    capture = "/companion/v1/library/captures"
+    assert body_limit(capture, companion=True) == MAX_LIBRARY_CAPTURE_BODY_BYTES
+    # 200 000 characters at four bytes of UTF-8 each, and a title and an address besides.
+    assert MAX_LIBRARY_CAPTURE_BODY_BYTES > 200_000 * 4 + 8 * 1024
+    # The same as the largest MCP body, so the memory the buffering slots hold stays bounded alike.
+    assert MAX_LIBRARY_CAPTURE_BODY_BYTES == MAX_MCP_BODY_BYTES
+    for other in (
+        "/companion/v1/library/captures/",
+        "/companion/v1/library",
+        "/companion/v1/review/answers",
+        f"/companion/v1/library/{'0' * 8}-0000-0000-0000-{'0' * 12}/state",
+    ):
+        assert body_limit(other, companion=True) == MAX_COMPANION_BODY_BYTES
+    assert body_limit(capture, companion=False) == MAX_DEFAULT_BODY_BYTES

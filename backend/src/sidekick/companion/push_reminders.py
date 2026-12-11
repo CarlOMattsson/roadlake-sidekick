@@ -6,7 +6,10 @@ creates, in the owner's zone (D-063: owner timezone setting) and by the rules in
 - the morning **summary**: "N idag · M försenade" counted by `WorkListService.work_today_page`, the
   agenda's own selection, once per day;
 - a **due** reminder for each open Task whose `due_at` carries a clock time, shortly before it;
-  a moved `due_at` is a new reminder, a completed, trashed or archived Task gets none.
+  a moved `due_at` is a new reminder, a completed, trashed or archived Task gets none;
+- a **review** reminder when the owner turned repetition and its push on, from their chosen time of
+  day: "N cards to repeat", at most one a day, only while cards are due and fewer answers were
+  given today than there are cards due. It carries the count and nothing a card asks about.
 
 A reminder is a `push_reminders` row (its content: counts, a title snapshot, times) plus one `r`
 row per active subscription in `push_outbox`, written in one transaction, so the push worker sends
@@ -31,6 +34,8 @@ from sidekick.companion.push_reminder_models import (
     PendingReminders,
 )
 from sidekick.companion.push_schedule import ReminderPolicy
+from sidekick.review.domain.cards import ReviewSettings
+from sidekick.review.domain.scheduling import SchedulableCard, select_day
 from sidekick.shared.config import Settings
 from sidekick.shared.locale import DEFAULT_LOCALE, AppLocale, LocalizedText, localized
 from sidekick.shared.observability import log_failure, safe_log_fields
@@ -64,6 +69,12 @@ class ReminderStore(Protocol):
     def due_tasks(
         self, user_id: UUID, now: datetime, *, lookback: timedelta, lead: timedelta
     ) -> Sequence[DueTask]: ...
+
+    def review_settings(self, user_id: UUID) -> ReviewSettings | None: ...
+
+    def review_due_cards(self, user_id: UUID, before: datetime) -> Sequence[SchedulableCard]: ...
+
+    def review_answers(self, user_id: UUID, since: datetime, until: datetime) -> int: ...
 
     def create_reminder(self, user_id: UUID, reminder: NewReminder, now: datetime) -> bool: ...
 
@@ -141,7 +152,11 @@ class ReminderScheduler:
         created = 0
         for user_id in self._store.subscribed_owners():
             try:
-                created += self._queue_summary(user_id, now) + self._queue_due(user_id, now)
+                created += (
+                    self._queue_summary(user_id, now)
+                    + self._queue_due(user_id, now)
+                    + self._queue_review(user_id, now)
+                )
             except Exception as error:
                 # One owner's failure must not stop the others; the next run tries again.
                 log_failure(LOGGER, "push reminder scheduling failed", error)
@@ -195,6 +210,36 @@ class ReminderScheduler:
                 now,
             )
         return created
+
+    def _queue_review(self, user_id: UUID, now: datetime) -> int:
+        settings = self._store.review_settings(user_id)
+        if settings is None or not (settings.serves_library_cards and settings.push_enabled):
+            return 0
+        day = self._policy.review_day(now, settings.push_local_time)
+        if day is None:
+            return 0
+        key = f"r:{day.isoformat()}"
+        if self._store.reminder_exists(user_id, key):
+            return 0
+        since, until = self._policy.day_bounds(day)
+        answered = self._store.review_answers(user_id, since, until)
+        selection = select_day(
+            self._store.review_due_cards(user_id, until),
+            now=now,
+            zone=self._policy.zone,
+            new_per_day=settings.new_per_day,
+            max_reviews_per_day=settings.max_reviews_per_day,
+            answered_today=answered,
+            introduced_today=0,
+        )
+        due = len(selection.due)
+        if due == 0 or answered >= due:
+            return 0
+        return self._insert(
+            user_id,
+            NewReminder(kind="review", dedup_key=key, review_due=due, scheduled_for=now),
+            now,
+        )
 
     def _insert(self, user_id: UUID, reminder: NewReminder, now: datetime) -> int:
         """Create the reminder unless its dedup key exists, and queue its `r` pushes."""

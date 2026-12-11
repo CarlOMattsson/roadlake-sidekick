@@ -8,6 +8,9 @@ Pairing is a bounded operator bootstrap. The operator command issues a pairing s
 is short-lived (10 minutes), single-use and high-entropy (256 bits); only its keyed digest is
 stored. The device exchanges it once for its own credential. The exchange claims the pairing row
 with one conditional UPDATE, so two simultaneous exchanges of one secret yield exactly one device.
+A watch cannot take a secret that long, so it makes its own and asks first
+(`sidekick.companion.pairing_requests`); the owner's approval creates the same pairing row, and
+`exchange` stays the only place a device credential is issued.
 
 Nothing here logs or audits a secret, a token or a label: audit rows carry closed-vocabulary
 events and reasons plus record ids. Only a real pairing leaves a trail (created, paired, or used up
@@ -102,7 +105,7 @@ class PairedDevice:
     device: CompanionDeviceView
 
 
-def _system_now() -> datetime:
+def system_now() -> datetime:
     # Looked up at call time so a test can pin the clock of a whole app.
     return utc_now()
 
@@ -112,7 +115,7 @@ class CompanionDeviceService:
         self,
         store: CompanionDeviceStore,
         auth: AuthService,
-        clock: Callable[[], datetime] = _system_now,
+        clock: Callable[[], datetime] = system_now,
     ) -> None:
         self._store = store
         self._auth = auth
@@ -127,14 +130,8 @@ class CompanionDeviceService:
         device_lifetime_days: int = DEFAULT_DEVICE_LIFETIME_DAYS,
         ttl: timedelta = PAIRING_TTL,
     ) -> PairingTicket:
-        clean_label = _clean_label(label)
-        chosen = frozenset(scopes)
-        if not chosen or not chosen <= COMPANION_SCOPES:
-            raise InvalidInputError(
-                "companion scopes must be a non-empty subset of the device scopes"
-            )
-        if not 1 <= device_lifetime_days <= MAX_DEVICE_LIFETIME_DAYS:
-            raise InvalidInputError(f"device lifetime must be 1 to {MAX_DEVICE_LIFETIME_DAYS} days")
+        device_label = clean_label(label)
+        chosen = checked_rights(scopes, device_lifetime_days)
         if not timedelta(0) < ttl <= PAIRING_TTL:
             raise InvalidInputError("pairing lifetime must be positive and at most 10 minutes")
         secret = f"{PAIRING_SECRET_PREFIX}{secrets.token_urlsafe(32)}"
@@ -148,7 +145,7 @@ class CompanionDeviceService:
                 session,
                 pairing_id=pairing_id,
                 user_id=user_id,
-                label=clean_label,
+                label=device_label,
                 scopes=chosen,
                 secret_digest=self._auth.digest(secret),
                 device_lifetime_days=device_lifetime_days,
@@ -163,7 +160,7 @@ class CompanionDeviceService:
         return PairingTicket(
             pairing_id=pairing_id,
             secret=secret,
-            label=clean_label,
+            label=device_label,
             scopes=tuple(sorted(chosen)),
             expires_at=now + ttl,
             device_lifetime_days=device_lifetime_days,
@@ -406,7 +403,18 @@ class CompanionDeviceService:
         )
 
 
-def _clean_label(label: str) -> str:
+def checked_rights(scopes: Iterable[str], device_lifetime_days: int) -> frozenset[str]:
+    """The capabilities a pairing may grant, or a refusal: some of the device scopes, 1-90 days."""
+
+    chosen = frozenset(scopes)
+    if not chosen or not chosen <= COMPANION_SCOPES:
+        raise InvalidInputError("companion scopes must be a non-empty subset of the device scopes")
+    if not 1 <= device_lifetime_days <= MAX_DEVICE_LIFETIME_DAYS:
+        raise InvalidInputError(f"device lifetime must be 1 to {MAX_DEVICE_LIFETIME_DAYS} days")
+    return chosen
+
+
+def clean_label(label: str) -> str:
     text = label.strip()
     if not text or len(text) > MAX_LABEL_LENGTH:
         raise InvalidInputError(f"device label must be 1 to {MAX_LABEL_LENGTH} characters")

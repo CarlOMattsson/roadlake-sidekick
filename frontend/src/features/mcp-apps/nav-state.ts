@@ -58,6 +58,7 @@ const RECORD_VIEWS: Readonly<Record<string, readonly string[]>> = {
   work: ["task", "project", "process"],
   contacts: ["contact", "compact"],
   journal: ["entry", "draft", "card", "source"],
+  library: ["item", "page"],
 };
 
 /** True when `entry` shows one record rather than a room's overview. */
@@ -180,6 +181,7 @@ const SPLIT_LISTS: Readonly<Record<string, readonly string[]>> = {
   work: [ROOT_VIEW, "agenda", "board", "hierarchy"],
   contacts: [ROOT_VIEW, "list"],
   journal: [ROOT_VIEW, "day"],
+  library: [ROOT_VIEW, "list"],
 };
 
 /** How a list lays out: a column beside the detail, or a wide view (Status's columns) the detail lies over. */

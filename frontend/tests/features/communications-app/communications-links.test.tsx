@@ -64,6 +64,10 @@ function row(
     id: itemId,
     title: "Svara föreningen",
     has_note: false,
+    source_kind: "manual",
+    account_label: null,
+    last_checked_at: null,
+    context_count: 0,
     attention: "needs_reply",
     responsibility: "me",
     state: "open",
@@ -85,6 +89,7 @@ const queue = (links: Links) => ({
   items: [row(links)],
   next_cursor: null,
   poll_cursor: "c0",
+  reviews: [],
 });
 
 /** save_communication_items answering the matter at version 2 with `links` and `more`. */

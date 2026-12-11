@@ -63,6 +63,15 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* An item's second line (a fact's answer): the meta type, at most two lines, so three items stay within a card. */
+.sk-approve .sk-approve__detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
 /* A row taken out of the group: the label in the muted colour, so the ring and the words both say it. */
 .sk-approve button.sk-approve__row[aria-pressed="false"] .sk-approve__label {
   color: var(--sk-muted);
@@ -102,6 +111,8 @@
 }
 .sk-approve .sk-approve__actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s2);
 }
 
 @media (forced-colors: active) {

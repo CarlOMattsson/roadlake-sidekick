@@ -241,6 +241,7 @@ describe("HistoryView rows", () => {
         id: "019f0000-0000-7000-8000-0000000003c3",
         label: "Ring Bo",
         trashed_at: null,
+        untrusted_label: false,
         version: 5,
       },
       expect.any(String),

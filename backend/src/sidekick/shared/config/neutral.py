@@ -28,6 +28,8 @@ NEUTRAL_FORCED_VALUES: dict[str, object] = {
     "memory_ingest_enabled": False,
     "memory_orphan_sweep_enabled": False,
     "backup_enabled": False,
+    # The folder is the owner's own vault: a copy would write old files into it and take its clips.
+    "library_vault_dir": None,
 }
 
 _AS_BOOL = TypeAdapter(bool)
@@ -38,8 +40,9 @@ class NeutralCopySettings(SettingsGroup):
         default=False,
         description="Marks this instance as a restored copy that must stay quiet: it forces push "
         "delivery, the server AI runner and the AI check, the webhook entrance, derived memory "
-        "(including sending and the bank sweep) and scheduled backups off, whatever their own "
-        "variables say. Reading the copy through MCP and the companion adapter keeps working.",
+        "(including sending and the bank sweep), the library folder and scheduled backups off, "
+        "whatever their own variables say. Reading the copy through MCP and the companion adapter "
+        "keeps working.",
     )
 
     @model_validator(mode="before")
@@ -68,6 +71,6 @@ def log_neutral_copy(enabled: bool) -> None:
 
     if enabled:
         LOGGER.warning(
-            "NEUTRAL COPY: push, server AI, webhooks, memory sending and scheduled backups are "
-            "forced off; this is not the live instance"
+            "NEUTRAL COPY: push, server AI, webhooks, memory sending, the library folder and "
+            "scheduled backups are forced off; this is not the live instance"
         )

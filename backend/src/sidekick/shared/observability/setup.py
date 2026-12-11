@@ -134,6 +134,19 @@ SAFE_LOG_FIELDS = frozenset(
         "backup_pruned_count",
         "backup_media_stored",
         "backup_media_missing",
+        # Library vault pass: counts, a flag and a closed refusal category (`category`, and the keys
+        # of `inbox_refused`). Never a title, an address, a text, a file name or a path.
+        "vault_written",
+        "vault_removed",
+        "vault_deferred",
+        "vault_too_large",
+        "vault_edited_outside",
+        "vault_orphans",
+        "inbox_created",
+        "inbox_already_saved",
+        "inbox_waiting",
+        "inbox_limit_reached",
+        "inbox_refused",
         # Push reminder scheduling: how many reminders one run queued.
         "push_reminders",
         # Search and external-reference operations: a fixed operation name, the searched kinds,

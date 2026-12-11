@@ -256,6 +256,7 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
             "contacts:read",
             "priorities:read",
             "projects:read",
+            "review:read",
             "start:read",
             "tasks:read",
         )
@@ -296,6 +297,38 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     # process, contact or task, each only with the read scope of its room.
     "get_priorities": ToolScopes(("priorities:read",), optional=_PRIORITY_LINK_READS),
     "set_priorities": ToolScopes(("priorities:write",), optional=_PRIORITY_LINK_READS),
+    # Library: the sources, the wiki and the owner's switch.
+    **_tools(
+        ToolScopes(("library:read",)),
+        "list_library",
+        "search_library",
+        "get_library_item",
+        "get_library_page",
+        "list_review_facts",
+        "export_library_vault",
+    ),
+    **_tools(
+        ToolScopes(("library:write",)),
+        "save_to_library",
+        "capture_to_library",
+        "process_library_capture",
+        "update_library_item",
+        "save_library_page",
+        "update_library_settings",
+        "propose_review_facts",
+        "trash_review_fact",
+    ),
+    # A yes makes a card, so it needs the write scope of both sides.
+    "decide_review_facts": ToolScopes(("library:write", "review:write")),
+    # Repetition: the counts and the schedule. A card's two sides are library text as well.
+    "get_review": ToolScopes(("review:read",), optional=("library:read",)),
+    "get_review_card": ToolScopes(("library:read", "review:read")),
+    **_tools(
+        ToolScopes(("review:write",), optional=("library:read",)),
+        "answer_review",
+        "update_review_settings",
+        "suspend_review_card",
+    ),
     "list_recent_changes": ToolScopes(optional=_sorted(CHANGE_SCOPES)),
     "search": ToolScopes(any_of=_sorted(SEARCH_SCOPE.values())),
     "recall_memory": ToolScopes(any_of=_sorted(MEMORY_READ_SCOPE.values())),

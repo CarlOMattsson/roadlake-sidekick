@@ -29,7 +29,7 @@ def other_version(version: str) -> str:
 
 
 def android_version_code(version: str) -> int:
-    """The derivation in frontend/android/app/build.gradle."""
+    """The derivation in frontend/android/sidekick-version.gradle."""
     match = SEMVER.match(version)
     assert match is not None
     major, minor, patch = (int(part) for part in match.groups())
@@ -59,11 +59,14 @@ def test_frontend_package_and_lockfile_match_the_source() -> None:
 
 
 def test_android_reads_its_version_from_the_frontend_package() -> None:
-    gradle = (REPO / "frontend" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
-    assert "rootProject.file('../package.json')" in gradle
-    assert re.search(r"^\s*versionName sidekickVersion$", gradle, re.MULTILINE)
-    assert re.search(r"^\s*versionCode sidekickVersionCode$", gradle, re.MULTILINE)
-    assert "sidekickMajor * 10000 + sidekickMinor * 100 + sidekickPatch" in gradle
+    android = REPO / "frontend" / "android"
+    derivation = (android / "sidekick-version.gradle").read_text(encoding="utf-8")
+    assert "rootProject.file('../package.json')" in derivation
+    assert "sidekickMajor * 10000 + sidekickMinor * 100 + sidekickPatch" in derivation
+    for module in ("app", "wear"):
+        gradle = (android / module / "build.gradle").read_text(encoding="utf-8")
+        assert re.search(r"^\s*versionName sidekickVersion$", gradle, re.MULTILINE), module
+        assert re.search(r"^\s*versionCode sidekickVersionCode$", gradle, re.MULTILINE), module
 
 
 def test_android_version_code_grows_with_every_bump() -> None:
@@ -107,7 +110,9 @@ def copy_version_files(target: Path) -> Path:
         "backend/src/sidekick/__init__.py",
         "frontend/package.json",
         "frontend/package-lock.json",
+        "frontend/android/sidekick-version.gradle",
         "frontend/android/app/build.gradle",
+        "frontend/android/wear/build.gradle",
         "backend/src/sidekick/mcp/server.py",
         "frontend/src/features/mcp-apps/sidekick-entry.tsx",
         "frontend/src/features/mcp-apps/app-version.ts",
@@ -145,9 +150,10 @@ def test_the_script_names_every_copy_that_drifted(
     assert "package-lock" not in error
 
 
-def test_the_android_version_must_stay_derived(tmp_path: Path) -> None:
+@pytest.mark.parametrize("module", ["app", "wear"])
+def test_the_android_version_must_stay_derived(tmp_path: Path, module: str) -> None:
     root = copy_version_files(tmp_path)
-    gradle = root / "frontend/android/app/build.gradle"
+    gradle = root / "frontend/android" / module / "build.gradle"
     gradle.write_text(
         gradle.read_text(encoding="utf-8").replace(
             "versionName sidekickVersion", 'versionName "9"'

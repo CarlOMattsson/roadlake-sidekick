@@ -65,6 +65,10 @@ function row(id: string, title: string, draft: unknown, changedAt: string) {
     id,
     title,
     has_note: false,
+    source_kind: "manual",
+    account_label: null,
+    last_checked_at: null,
+    context_count: 0,
     attention: "needs_reply",
     responsibility: "me",
     state: "open",
@@ -87,7 +91,13 @@ const rows = [
   row(ids.b, "Beta", null, "2026-12-01T09:02:00Z"),
   row(ids.c, "Gamma", draftOf(ids.c), "2026-12-01T09:01:00Z"),
 ];
-const queue = { counts, items: rows, next_cursor: null, poll_cursor: "c0" };
+const queue = {
+  counts,
+  items: rows,
+  next_cursor: null,
+  poll_cursor: "c0",
+  reviews: [],
+};
 
 const calls: { name: string; args: Record<string, unknown> }[] = [];
 const contexts: string[] = [];

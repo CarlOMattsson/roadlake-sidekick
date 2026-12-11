@@ -294,6 +294,13 @@ describe("decision ticket refresh on app_only", () => {
       "approve_suggestion_group:d1",
     ],
     [
+      "decide_review_facts",
+      { proposal_id: "p1", accepted_ids: ["f1"], rejected_ids: [] },
+      "list_review_facts",
+      { proposal_id: "p1", state: "proposed" },
+      "decide_review_facts:p1",
+    ],
+    [
       "revoke_connection",
       { kind: "companion_device", connection_id: "c1" },
       "list_connections",

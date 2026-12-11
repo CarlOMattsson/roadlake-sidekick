@@ -79,7 +79,7 @@ afterEach(() => {
 it("is every room but the opt-in ones when the document declares nothing", () => {
   declare(undefined);
   expect(enabledRooms()).toEqual(
-    ROOM_IDS.filter((room) => room !== "communications"),
+    ROOM_IDS.filter((room) => room !== "communications" && room !== "library"),
   );
   expect(roomEnabled("journal")).toBe(true);
   expect(roomEnabled("communications")).toBe(false);

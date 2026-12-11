@@ -25,6 +25,7 @@ from sidekick.communications.application import CommunicationService
 from sidekick.communications.domain import SourceKind
 from sidekick.communications.persistence import SqlCommunicationStore
 from sidekick.communications.start_counts_store import CommunicationStartCounter
+from sidekick.companion.pairing_requests import PairingRequestService
 from sidekick.companion.persistence import CompanionDeviceStore
 from sidekick.companion.push import PushSubscriptionService
 from sidekick.companion.push_outbox_store import install_wake_hook
@@ -46,6 +47,16 @@ from sidekick.journal.application.service import JournalService
 from sidekick.journal.infrastructure.media_files import OwnerPhotoFiles, PhotoFileAudit
 from sidekick.journal.persistence.photos import JournalPhotoStore
 from sidekick.journal.persistence.store import SqlJournalStore
+from sidekick.library.application import (
+    LibraryFactService,
+    LibraryItemService,
+    LibraryPageService,
+    LibraryServices,
+    LibrarySettingsService,
+    LibraryVaultExport,
+)
+from sidekick.library.persistence import SqlLibraryStore
+from sidekick.library.vault.vault_store import SqlVaultStore
 from sidekick.license.persistence import LicenseStore
 from sidekick.license.service import LicenseService
 from sidekick.lifecycle.application import RecordLifecycleService
@@ -61,6 +72,8 @@ from sidekick.priorities.persistence import SqlPriorityStore
 from sidekick.projects.application import ProjectService
 from sidekick.references.persistence import ExternalReferenceStore
 from sidekick.references.service import ExternalReferenceService
+from sidekick.review.application import ReviewService
+from sidekick.review.persistence import SqlReviewStore
 from sidekick.search.persistence import SearchStore
 from sidekick.search.service import SearchService
 from sidekick.shared.auth import AuthService
@@ -166,9 +179,13 @@ class Container:
     communication_start_counter: CommunicationStartCounter
     # The owner's priority board: three tiers of three, with its history (phase 1 of issue #62).
     priorities: PriorityService
+    library: LibraryServices
+    review: ReviewService
     # The Android companion's services (ADR-005): pairing and device tokens, push endpoints, and
     # the reminders the phone fetches. The companion routes reach them only through here.
     companion_devices: CompanionDeviceService
+    # A watch's request to be paired, in the window the owner opened.
+    pairing_requests: PairingRequestService
     push_subscriptions: PushSubscriptionService
     reminders: ReminderService
     # Tokens of the webhook entrance (home and phone automation): checked by `/webhooks/v1/` only.
@@ -402,6 +419,45 @@ def _create_priorities(factory: SessionFactory, telemetry: TelemetryPort) -> Pri
     return PriorityService(SqlPriorityStore(factory, telemetry), SystemClock(), telemetry)
 
 
+def _create_library(
+    factory: SessionFactory, settings: Settings, telemetry: TelemetryPort, cursor_codec: CursorCodec
+) -> LibraryServices:
+    """The owner's sources, wiki and facts. Off until the owner turns it on."""
+
+    shared = (
+        SqlLibraryStore(factory, telemetry),
+        SystemClock(),
+        cursor_codec,
+        settings.owner_zone,
+        telemetry,
+    )
+    items = LibraryItemService(*shared)
+    vault = SqlVaultStore(
+        factory,
+        locale=settings.mcp_app_locale,
+        zone=settings.owner_zone,
+        capture=items.import_clip,
+    )
+    return LibraryServices(
+        settings=LibrarySettingsService(*shared),
+        items=items,
+        pages=LibraryPageService(*shared),
+        facts=LibraryFactService(*shared),
+        vault_export=LibraryVaultExport(items, vault),
+        vault=vault,
+    )
+
+
+def _create_review(
+    factory: SessionFactory, settings: Settings, telemetry: TelemetryPort
+) -> ReviewService:
+    """Spaced repetition of what the owner accepted. Off until the owner turns it on."""
+
+    return ReviewService(
+        SqlReviewStore(factory, telemetry), SystemClock(), settings.owner_zone, telemetry
+    )
+
+
 def _create_ready_service(
     factory: SessionFactory,
     settings: Settings,
@@ -611,7 +667,10 @@ def create_container(
         communications=_create_communications(factory, settings, resolved_telemetry, cursor_codec),
         communication_start_counter=CommunicationStartCounter(factory, resolved_telemetry),
         priorities=priorities,
+        library=_create_library(factory, settings, resolved_telemetry, cursor_codec),
+        review=_create_review(factory, settings, resolved_telemetry),
         companion_devices=companion_devices,
+        pairing_requests=PairingRequestService(CompanionDeviceStore(factory), auth_service),
         push_subscriptions=PushSubscriptionService.from_settings(
             SqlPushSubscriptionStore(factory), settings
         ),

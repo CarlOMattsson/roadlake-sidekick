@@ -31,6 +31,8 @@ from sidekick.api.companion import (
 from sidekick.companion.operations import (
     PUSH_REMINDERS,
     PUSH_SUBSCRIPTION,
+    TASK_COMPLETE,
+    TASK_RESCHEDULE,
     operation_actor,
 )
 from sidekick.companion.push import (
@@ -41,11 +43,13 @@ from sidekick.companion.push import (
 )
 from sidekick.companion.push_reminder_models import (
     NoActiveSubscription,
+    PendingItem,
     PendingReminders,
     PushTestRateLimited,
 )
 from sidekick.companion.push_reminders import MAX_ACK_IDS
 from sidekick.composition import container_of
+from sidekick.shared.auth import CompanionCredential
 
 MAX_PUSH_BODY_BYTES = 2048
 MAX_ACK_BODY_BYTES = 4096
@@ -72,21 +76,44 @@ def _push_service(request: Request) -> PushSubscriptionService:
     return container_of(request).push_subscriptions
 
 
-def _reminders_json(pending: PendingReminders, timezone: str) -> dict[str, Any]:
-    """The phone's reminders: ids, a title and times. No description, no other Task field."""
+# What a notification about a due Task may offer, and the operation each offer calls.
+_REMINDER_ACTIONS = (("complete", TASK_COMPLETE), ("reschedule", TASK_RESCHEDULE))
+
+
+def _reminder_actions(credential: CompanionCredential) -> list[str]:
+    """The actions this device may take on a due Task, so it draws no button the server refuses."""
+
+    return [
+        action
+        for action, operation in _REMINDER_ACTIONS
+        if operation.capability in credential.scopes
+    ]
+
+
+def _item_json(item: PendingItem) -> dict[str, Any]:
+    entry: dict[str, Any] = {
+        "id": str(item.id),
+        "kind": item.kind,
+        "title": item.title,
+        "task_id": str(item.task_id) if item.task_id is not None else None,
+        "due_at": iso(item.due_at),
+        "version": item.version,
+    }
+    if item.review_due is not None:
+        # A repetition reminder: the count of cards due and nothing a card asks about.
+        entry["review_due"] = item.review_due
+    return entry
+
+
+def _reminders_json(pending: PendingReminders, timezone: str, actions: list[str]) -> dict[str, Any]:
+    """The phone's reminders: ids, a title, times and the version an action is written against.
+    No description, no other Task field; a repetition reminder has no title, only the number of
+    cards due."""
 
     return {
         "timezone": timezone,
-        "items": [
-            {
-                "id": str(item.id),
-                "kind": item.kind,
-                "title": item.title,
-                "task_id": str(item.task_id) if item.task_id is not None else None,
-                "due_at": iso(item.due_at),
-            }
-            for item in pending.items
-        ],
+        "actions": actions,
+        "items": [_item_json(item) for item in pending.items],
         "summary": (
             {
                 "id": str(pending.summary.id),
@@ -160,7 +187,11 @@ async def reminders_pending(request: Request) -> JSONResponse:
     pending = await run_in_threadpool(reminder_service(request).pending, actor.user_id)
     return JSONResponse(
         headers=no_store_headers,
-        content=_reminders_json(pending, container_of(request).settings.owner_timezone),
+        content=_reminders_json(
+            pending,
+            container_of(request).settings.owner_timezone,
+            _reminder_actions(credential),
+        ),
     )
 
 

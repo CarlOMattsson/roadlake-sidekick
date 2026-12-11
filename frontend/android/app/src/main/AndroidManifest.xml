@@ -73,6 +73,11 @@
                 android:resource="@xml/today_widget_info" />
         </receiver>
 
+        <!-- The buttons of a reminder. Not exported: only the app's own notifications send to it. -->
+        <receiver
+            android:name=".push.ReminderActionReceiver"
+            android:exported="false" />
+
         <!--
           The UnifiedPush receiver (ntfy sends events here through the connector library). Not exported: the library
           binds to it inside this app. The push message carries no content (D-078).

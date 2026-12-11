@@ -5,13 +5,20 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pytest
 from pydantic import create_model
 
 from sidekick.api.companion import create_companion_router
 from sidekick.api.public_surface import COMPANION_ROUTES, is_companion_route, is_public_path
-from sidekick.companion.operations import OPERATIONS
+from sidekick.companion.operations import (
+    OPERATIONS,
+    CapabilityMissing,
+    operation_actor,
+    trash_listing_actor,
+)
+from sidekick.lifecycle import RecordKind
 from sidekick.mcp.tool_scopes import TOOL_SCOPES
 from sidekick.shared.auth import (
     ALL_SCOPES,
@@ -19,7 +26,9 @@ from sidekick.shared.auth import (
     MCP_SCOPES,
     OPT_IN_SCOPES,
     TOKEN_SCOPES,
+    CompanionCredential,
 )
+from sidekick.shared.rooms import ROOMS
 from sidekick.shared.types import MAX_CURSOR_LENGTH
 
 CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
@@ -42,6 +51,8 @@ PATH_PARAMETERS = {
     "{photo_id}": TASK,
     # Start and the suggestion inbox (sidekick.api.companion_start)
     "{suggestion_id}": TASK,
+    # The reading library and the day's repetition (sidekick.api.companion_library, _review)
+    "{card_id}": TASK,
     "{journal_date}": "2026-11-09",
 }
 
@@ -50,6 +61,8 @@ PATH_PARAMETERS = {
     ("method", "path"),
     [
         ("POST", "/companion/v1/pair"),
+        ("POST", "/companion/v1/pair/requests"),
+        ("POST", "/companion/v1/pair/requests/status"),
         ("GET", "/companion/v1/device"),
         ("DELETE", "/companion/v1/device"),
         ("POST", "/companion/v1/device/renew"),
@@ -66,6 +79,7 @@ PATH_PARAMETERS = {
         ("GET", f"/companion/v1/tasks/{TASK}/external-references"),
         ("POST", f"/companion/v1/tasks/{TASK}/complete"),
         ("POST", f"/companion/v1/tasks/{TASK}/reopen"),
+        ("POST", f"/companion/v1/tasks/{TASK}/reschedule"),
         ("GET", "/companion/v1/work/hierarchy"),
         ("GET", f"/companion/v1/projects/{PROJECT}"),
         ("GET", f"/companion/v1/projects/{PROJECT}/tasks"),
@@ -96,6 +110,13 @@ PATH_PARAMETERS = {
         ("POST", "/companion/v1/suggestions/decisions"),
         ("POST", "/companion/v1/suggestions/group-approvals"),
         ("POST", f"/companion/v1/suggestions/{TASK}/undo"),
+        ("POST", "/companion/v1/library/captures"),
+        ("GET", "/companion/v1/library"),
+        ("GET", f"/companion/v1/library/{TASK}"),
+        ("POST", f"/companion/v1/library/{TASK}/state"),
+        ("GET", "/companion/v1/review"),
+        ("GET", f"/companion/v1/review/cards/{TASK}"),
+        ("POST", "/companion/v1/review/answers"),
     ],
 )
 def test_the_companion_routes_are_public_by_method_and_path(method: str, path: str) -> None:
@@ -108,6 +129,19 @@ def test_the_companion_routes_are_public_by_method_and_path(method: str, path: s
     ("method", "path"),
     [
         ("GET", "/companion/v1/pair"),
+        ("GET", "/companion/v1/pair/requests"),
+        ("GET", "/companion/v1/pair/requests/status"),
+        ("DELETE", "/companion/v1/pair/requests"),
+        ("PUT", "/companion/v1/pair/requests/status"),
+        ("POST", "/companion/v1/pair/"),
+        ("POST", "/companion/v1/pair/requests/"),
+        ("POST", "/companion/v1/pair/requests/status/"),
+        ("POST", "/companion/v1/pair/requests/status/BDFG-HJKL"),
+        ("POST", "/companion/v1/pair/requests/BDFG-HJKL"),
+        ("POST", f"/companion/v1/pair/requests/{TASK}"),
+        ("POST", "/companion/v1/pair/status"),
+        ("POST", "/companion/v1/pair/window"),
+        ("POST", "/companion/v1/pair/requests/approve"),
         ("PUT", "/companion/v1/device"),
         ("GET", "/companion/v1/device/renew"),
         ("PUT", "/companion/v1/device/renew"),
@@ -257,6 +291,24 @@ def test_the_companion_routes_are_public_by_method_and_path(method: str, path: s
         ("POST", f"/companion/v1/suggestions/{TASK}/decide"),
         ("POST", f"/companion/v1/suggestions/{TASK}/approve"),
         ("GET", f"/companion/v1/suggestions/{TASK}/undo"),
+        # Library and repetition: exact methods and paths, a lower-case id, no extras.
+        ("GET", "/companion/v1/library/captures"),
+        ("PUT", "/companion/v1/library/captures"),
+        ("POST", "/companion/v1/library"),
+        ("POST", "/companion/v1/library/"),
+        ("DELETE", f"/companion/v1/library/{TASK}"),
+        ("POST", f"/companion/v1/library/{TASK}"),
+        ("GET", f"/companion/v1/library/{TASK}/state"),
+        ("POST", f"/companion/v1/library/{TASK.upper()}/state"),
+        ("POST", f"/companion/v1/library/{TASK}/state/"),
+        ("POST", f"/companion/v1/library/{TASK}/facts"),
+        ("POST", "/companion/v1/review"),
+        ("GET", "/companion/v1/review/answers"),
+        ("POST", "/companion/v1/review/answers/"),
+        ("POST", f"/companion/v1/review/cards/{TASK}"),
+        ("GET", f"/companion/v1/review/cards/{TASK}/answer"),
+        ("GET", "/companion/v1/review/settings"),
+        ("POST", "/companion/v1/review/settings"),
         ("POST", f"/companion/v1/suggestions/{TASK}/undo/"),
         ("POST", f"/companion/v1/suggestions/{TASK}/edit"),
         ("POST", f"/companion/v1/suggestions/{TASK.upper()}/undo"),
@@ -289,7 +341,9 @@ def test_every_registered_route_is_on_the_allowlist_and_nothing_more() -> None:
 def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
     assert {
         "companion:tasks:read",
+        "companion:today:read",
         "companion:tasks:complete",
+        "companion:tasks:reschedule",
         "companion:work:write",
         "companion:work:erase",
         "companion:push",
@@ -301,12 +355,16 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
         "companion:start:read",
         "companion:suggestions:read",
         "companion:suggestions:decide",
+        "companion:library:read",
+        "companion:library:write",
+        "companion:review",
     } == COMPANION_SCOPES
     for application_scopes in (ALL_SCOPES, TOKEN_SCOPES, OPT_IN_SCOPES, frozenset(MCP_SCOPES)):
         assert not COMPANION_SCOPES & application_scopes
     for operation in OPERATIONS:
         assert operation.capability in COMPANION_SCOPES
         assert operation.also is None or operation.also in COMPANION_SCOPES
+        assert operation.alternative is None or operation.alternative in COMPANION_SCOPES
         # The fixed application scopes never include administration or Contact writes.
         assert operation.application_scopes <= {
             "tasks:read",
@@ -323,6 +381,11 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
             "automation:read",
             "automation:write",
             "contacts:write",
+            # The reading library and the day's repetition.
+            "library:read",
+            "library:write",
+            "review:read",
+            "review:write",
         }
     # The push registration reaches no use case at all: it holds no application scope.
     by_name = {item.name: item for item in OPERATIONS}
@@ -334,6 +397,7 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
     assert writers == {
         "task.complete",
         "task.reopen",
+        "task.reschedule",
         "step.complete",
         "step.reopen",
         "task.create",
@@ -347,14 +411,19 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
         "suggestions.approve_group",
         "suggestions.undo",
     }
-    # Ticking things off needs only the completion capability; creating and editing a Task needs
+    # Ticking things off needs only the completion capability and moving a Task to a day only its
+    # own (and neither reads a Task); creating and editing a Task needs
     # the work-write capability, which a completion device does not hold.
     assert {item.capability for item in OPERATIONS if item.name in writers} == {
         "companion:tasks:complete",
+        "companion:tasks:reschedule",
         "companion:work:write",
         "companion:work:erase",
         "companion:suggestions:decide",
     }
+    reschedule = next(item for item in OPERATIONS if item.name == "task.reschedule")
+    assert reschedule.also is None
+    assert reschedule.application_scopes == {"tasks:write", "projects:read"}
     for item in OPERATIONS:
         if item.capability == "companion:work:write":
             assert item.also == "companion:tasks:read"
@@ -569,6 +638,10 @@ def test_the_today_route_is_a_read_of_the_task_capability_with_a_bounded_query()
     by_name = {item.name: item for item in OPERATIONS}
     assert by_name["work.today"].capability == "companion:tasks:read"
     assert by_name["work.today"].application_scopes == {"tasks:read", "projects:read"}
+    # The narrower capability of a watch opens this read and no other.
+    assert [(item.name, item.alternative) for item in OPERATIONS if item.alternative] == [
+        ("work.today", "companion:today:read")
+    ]
     query = _companion_query_schema("/work/today")
     assert set(query) == {"limit", "cursor"}
     assert (query["limit"]["minimum"], query["limit"]["maximum"], query["limit"]["default"]) == (
@@ -577,6 +650,47 @@ def test_the_today_route_is_a_read_of_the_task_capability_with_a_bounded_query()
         20,
     )
     assert query["cursor"]["anyOf"][0]["maxLength"] == MAX_CURSOR_LENGTH
+
+
+def test_the_watch_preset_is_exactly_today_ticking_tomorrow_and_shopping() -> None:
+    from sidekick.companion.cli import APPROVABLE_PRESETS, PRESETS
+
+    assert APPROVABLE_PRESETS == ("watch",)
+    assert PRESETS["watch"] == {
+        "companion:today:read",
+        "companion:tasks:complete",
+        "companion:tasks:reschedule",
+        "companion:shopping:read",
+        "companion:shopping:write",
+    }
+    watch = CompanionCredential(UUID(int=1), UUID(int=2), PRESETS["watch"])
+    opened: set[str] = set()
+    for operation in OPERATIONS:
+        try:
+            operation_actor(watch, operation)
+        except CapabilityMissing:
+            continue
+        opened.add(operation.name)
+    assert opened == {
+        "work.today",
+        "task.complete",
+        "task.reopen",
+        "task.reschedule",
+        "step.complete",
+        "step.reopen",
+        "shopping.lists",
+        "shopping.list",
+        "shopping.list_create",
+        "shopping.list_update",
+        "shopping.items_add",
+        "shopping.item_update",
+        "shopping.item_purchased",
+        "shopping.item_trash",
+        "shopping.item_untrash",
+    }
+    # Its trash list can name Shopping items only.
+    _actor, kinds = trash_listing_actor(watch)
+    assert kinds == {RecordKind.SHOPPING_ITEM}
 
 
 def test_the_companion_envelope_treats_only_rejected_client_values_as_bad_requests() -> None:
@@ -638,7 +752,10 @@ def test_the_caddy_example_forwards_the_push_subscription_by_exact_method_and_pa
 
 def test_the_caddy_example_forwards_the_push_test_and_the_reminder_ack_as_exact_posts() -> None:
     caddy = (CONTRACTS.parent / "deploy/selfhost/Caddyfile.example").read_text(encoding="utf-8")
-    assert "/companion/v1/(pair|device/renew|push/test|reminders/ack|tasks/" in caddy
+    assert (
+        "/companion/v1/(pair|pair/requests|pair/requests/status|device/renew|push/test|reminders/ack|tasks/"
+        in caddy
+    )
     assert "reminders/*" not in caddy and "reminders/(" not in caddy
 
 
@@ -864,3 +981,72 @@ def test_the_license_operations_hold_a_capability_of_their_own_and_no_applicatio
         "license.show",
         "license.set",
     }
+
+
+def test_the_library_and_review_operations_hold_the_scopes_of_their_use_cases() -> None:
+    from sidekick.companion.cli import PRESETS
+
+    by_name = {item.name: item for item in OPERATIONS}
+    library = {name: item for name, item in by_name.items() if name.startswith("library.")}
+    assert set(library) == {"library.list", "library.item", "library.capture", "library.state"}
+    for name in ("library.list", "library.item"):
+        assert library[name].capability == "companion:library:read" and library[name].also is None
+        assert library[name].application_scopes == {"library:read"}
+    # A write answers with the record, so it needs the read capability and scope too.
+    for name in ("library.capture", "library.state"):
+        assert library[name].capability == "companion:library:write"
+        assert library[name].also == "companion:library:read"
+        assert library[name].application_scopes == {"library:write", "library:read"}
+    review = {name: item for name, item in by_name.items() if name.startswith("review.")}
+    assert set(review) == {"review.get", "review.card", "review.answer"}
+    # One capability; a card's text is library text, so every review operation reads the library,
+    # and only the answers write.
+    assert {item.capability for item in review.values()} == {"companion:review"}
+    assert all("library:read" in item.application_scopes for item in review.values())
+    writers = [name for name, item in review.items() if "review:write" in item.application_scopes]
+    assert writers == ["review.answer"]
+    # No operation reaches a fact, a wiki page or a setting of either room.
+    assert not {name for name in by_name if "fact" in name or "page" in name or "setting" in name}
+    # New pairings with the app preset get them, like the other rooms; no device is changed.
+    wanted = {"companion:library:read", "companion:library:write", "companion:review"}
+    assert wanted <= PRESETS["app"]
+
+
+def test_the_library_routes_go_with_their_room_and_repetition_with_start() -> None:
+    without_library = [room for room in ROOMS if room != "library"]
+    library_paths = [
+        ("GET", "/companion/v1/library"),
+        ("POST", "/companion/v1/library/captures"),
+        ("GET", f"/companion/v1/library/{TASK}"),
+        ("POST", f"/companion/v1/library/{TASK}/state"),
+        # A card is library text: its route goes with the room.
+        ("GET", f"/companion/v1/review/cards/{TASK}"),
+    ]
+    for method, path in library_paths:
+        assert is_companion_route(method, path)
+        assert not is_companion_route(method, path, without_library)
+    for method, path in (("GET", "/companion/v1/review"), ("POST", "/companion/v1/review/answers")):
+        assert is_companion_route(method, path, without_library)
+    registered = {spec.operation for spec in create_companion_router(rooms=["work"]).specs}
+    assert {"review.get", "review.answer"} <= registered
+    assert not registered & {"library.list", "library.capture", "review.card"}
+
+
+def test_the_caddy_example_forwards_the_library_and_review_routes_by_exact_method_and_path() -> (
+    None
+):
+    caddy = (CONTRACTS.parent / "deploy/selfhost/Caddyfile.example").read_text(encoding="utf-8")
+    uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    reads = "@companion_get_library {\n\t\tmethod GET\n\t\tpath_regexp ^/companion/v1/"
+    assert f"{reads}(library|library/{uuid}|review|review/cards/{uuid})$" in caddy
+    capture = (
+        "@companion_library_capture {\n\t\tmethod POST\n\t\tpath /companion/v1/library/captures"
+    )
+    assert f"{capture}\n\t}}" in caddy
+    posts = "@companion_post_library {\n\t\tmethod POST\n\t\tpath_regexp ^/companion/v1/"
+    assert f"{posts}(library/{uuid}/state|review/answers)$" in caddy
+    # The capture body is capped as the api caps it (1 MiB); the others are small.
+    big = caddy.split("handle @companion_library_capture {", 1)[1].split("\n\t}", 1)[0]
+    assert "max_size 1MiB" in big and "reverse_proxy api:8000" in big
+    small = caddy.split("handle @companion_post_library {", 1)[1].split("\n\t}", 1)[0]
+    assert "max_size 64KiB" in small

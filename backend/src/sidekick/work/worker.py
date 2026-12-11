@@ -9,11 +9,14 @@ import os
 import socket
 import sys
 import time
+from collections.abc import Callable
+from functools import partial
 from uuid import uuid4
 
 from sidekick.communications.persistence import SqlCommunicationStore
 from sidekick.communications.retention import PURGE_SECONDS, PurgeCounts, purge
-from sidekick.composition import create_container
+from sidekick.composition import Container, create_container
+from sidekick.library.vault.vault_pass import VaultPass
 from sidekick.shared.cli_errors import EXIT_FAILED, run_guarded
 from sidekick.shared.config import get_settings
 from sidekick.shared.db_timeouts import database_timeout_reason
@@ -41,11 +44,37 @@ def prune_idempotency_records(store: StoreBase) -> int:
     return store.transaction(lambda session: store.prune_idempotency(session, cutoff))
 
 
+def build_vault_pass(container: Container) -> VaultPass | None:
+    """The mirror of the library to the operator's folder, or None when no folder is configured."""
+
+    folder = container.settings.library_vault_dir
+    return None if folder is None else VaultPass(folder, container.library.vault)
+
+
+def _succeeds(step: str, failure: str, work: Callable[[], object]) -> bool:
+    """Run one step of the iteration. A failure is logged by class and never stops the loop."""
+
+    try:
+        work()
+    except Exception as error:
+        # The next poll can recover. Database details are deliberately not logged by this process.
+        if (reason := database_timeout_reason(error)) is not None:
+            LOGGER.warning(
+                "database timeout; retrying next cycle",
+                extra={"db_timeout": reason, "worker_step": step},
+            )
+        else:
+            log_failure(LOGGER, failure, error)
+        return False
+    return True
+
+
 async def run_worker(*, once: bool = False) -> bool:
     """Run the worker loop. With `once`, return whether the single iteration succeeded.
 
     A failed iteration never stops the long-running loop, but `--once` is a one-shot, so a failure
-    there must reach the exit status.
+    there must reach the exit status. A vault folder that cannot be used is the operator's to fix:
+    the pass logs why, and the process runs go on as a success.
     """
 
     settings = get_settings()
@@ -60,67 +89,48 @@ async def run_worker(*, once: bool = False) -> bool:
         create_session_factory(settings.database_url, timeouts=settings.database_timeouts)
     )
     heartbeat = WorkerHeartbeat("automation")
+    vault = build_vault_pass(container)
+    if vault is not None:
+        vault.check()
+
+    def prune() -> None:
+        pruned = prune_idempotency_records(store)
+        if pruned:
+            LOGGER.info("idempotency records pruned", extra={"idempotency_pruned_count": pruned})
+
+    def purge_sources() -> None:
+        counts = purge_communications(communications_store)
+        if counts.context_rows or counts.reviews:
+            # Counts only: never a row, a title or text.
+            LOGGER.info(
+                "communications purged",
+                extra={
+                    "communications_context_purged": counts.context_rows,
+                    "communications_reviews_purged": counts.reviews,
+                },
+            )
+
+    def run_processes() -> None:
+        container.process_runs.recover_stalled_outbox()
+        created = container.process_runs.run_due(worker_id)
+        if created:
+            LOGGER.info("process runs materialized", extra={"process_run_count": len(created)})
+
     while True:
         heartbeat.beat(POLL_SECONDS)
         succeeded = True
         if time.monotonic() >= next_prune:
             next_prune = time.monotonic() + IDEMPOTENCY_PRUNE_SECONDS
-            try:
-                pruned = prune_idempotency_records(store)
-                if pruned:
-                    LOGGER.info(
-                        "idempotency records pruned", extra={"idempotency_pruned_count": pruned}
-                    )
-            except Exception as error:
-                succeeded = False
-                if (reason := database_timeout_reason(error)) is not None:
-                    LOGGER.warning(
-                        "database timeout; retrying next cycle",
-                        extra={"db_timeout": reason, "worker_step": "idempotency_prune"},
-                    )
-                else:
-                    log_failure(LOGGER, "idempotency prune failed", error)
+            succeeded &= _succeeds("idempotency_prune", "idempotency prune failed", prune)
         if time.monotonic() >= next_purge:
             next_purge = time.monotonic() + PURGE_SECONDS
-            try:
-                counts = purge_communications(communications_store)
-                if counts.context_rows or counts.reviews:
-                    # Counts only: never a row, a title or text.
-                    LOGGER.info(
-                        "communications purged",
-                        extra={
-                            "communications_context_purged": counts.context_rows,
-                            "communications_reviews_purged": counts.reviews,
-                        },
-                    )
-            except Exception as error:
-                succeeded = False
-                if (reason := database_timeout_reason(error)) is not None:
-                    LOGGER.warning(
-                        "database timeout; retrying next cycle",
-                        extra={"db_timeout": reason, "worker_step": "communications_purge"},
-                    )
-                else:
-                    log_failure(LOGGER, "communications purge failed", error)
-        try:
-            container.process_runs.recover_stalled_outbox()
-            process_runs_created = container.process_runs.run_due(worker_id)
-            if process_runs_created:
-                LOGGER.info(
-                    "process runs materialized",
-                    extra={"process_run_count": len(process_runs_created)},
-                )
-        except Exception as error:
-            # The next poll can recover a claimed run. Database details are deliberately
-            # not logged by this process.
-            succeeded = False
-            if (reason := database_timeout_reason(error)) is not None:
-                LOGGER.warning(
-                    "database timeout; retrying next cycle",
-                    extra={"db_timeout": reason, "worker_step": "iteration"},
-                )
-            else:
-                log_failure(LOGGER, "automation worker iteration failed", error)
+            succeeded &= _succeeds(
+                "communications_purge", "communications purge failed", purge_sources
+            )
+        succeeded &= _succeeds("iteration", "automation worker iteration failed", run_processes)
+        if vault is not None:
+            run_vault = partial(vault.run, partial(heartbeat.beat, POLL_SECONDS))
+            succeeded &= _succeeds("library_vault", "library vault pass failed", run_vault)
         if succeeded:
             heartbeat.succeeded()
         if once:

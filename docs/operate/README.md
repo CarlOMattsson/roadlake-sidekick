@@ -14,6 +14,7 @@ Sidekick 0.1.0 is the first version and runs on Linux in daily use. macOS has no
 
 - [Connect Claude](connect-claude.md): register the sign-in, add the connector and decide what the session may do.
 - [Build, install and pair Android](pair-android.md): download the signed app or build it from source, and connect the phone with a one-time code.
+- [Pair a watch](pair-watch.md): open pairing for ten minutes, compare the code on the watch and approve it on the server.
 - [Reminders through ntfy](push-reminders.md): turn on reminders to the phone, through the public ntfy server or your own.
 - [Webhooks for Home Assistant and Tasker](webhooks.md): let home or phone automation add a shopping item or a task, with one token per integration.
 - [Run AI steps](ai-steps.md): approve a plan, let your own Claude Code or your own server run the AI steps and review what it writes.
@@ -30,6 +31,7 @@ Sidekick 0.1.0 is the first version and runs on Linux in daily use. macOS has no
 ## Add
 
 - [Turn on memory](memory.md): start Hindsight and choose which model provider receives the text.
+- [Open the library in Obsidian](library-vault.md): mirror your reading library to a vault and save web pages with Obsidian Web Clipper.
 - [Enter a license key](license-key.md): store a key in a room, in the Android app or from the command line.
 
 ## Work laptop

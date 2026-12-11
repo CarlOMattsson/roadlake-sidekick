@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+
 import "./tokens.css";
 import "./quote-block.css";
 
@@ -11,16 +13,21 @@ export function QuoteBlock({
   label,
   text,
   className,
+  textRef,
 }: {
   /** Where the text comes from and that Sidekick did not write it. */
   label: string;
   text: string;
   className?: string;
+  /** The quoted text's element, for a view that clamps it and asks whether there is more. */
+  textRef?: Ref<HTMLQuoteElement>;
 }) {
   return (
     <figure className={className ? `sk-quote ${className}` : "sk-quote"}>
       <figcaption className="sk-quote__label">{label}</figcaption>
-      <blockquote className="sk-quote__text">{quoteText(text)}</blockquote>
+      <blockquote className="sk-quote__text" ref={textRef}>
+        {quoteText(text)}
+      </blockquote>
     </figure>
   );
 }

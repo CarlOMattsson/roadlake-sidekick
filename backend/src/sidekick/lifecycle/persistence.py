@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from sidekick.journal.persistence.photos import JournalPhotoStore
+from sidekick.library.facts_store import FactStore
 from sidekick.lifecycle.domain import (
     UNFEEDED_KINDS,
     ChangeRecordView,
@@ -38,6 +39,8 @@ from sidekick.shared.persistence.models import (
     JournalEntryRow,
     JournalEntryTaskRow,
     JournalSourceRow,
+    LibraryItemRow,
+    LibraryPageRow,
     ProcessRow,
     ProjectContactRow,
     ProjectRow,
@@ -61,6 +64,8 @@ LIFECYCLE_ROWS: dict[RecordKind, tuple[type[Any], str]] = {
     RecordKind.SHOPPING_ITEM: (ShoppingItemRow, "name"),
     RecordKind.JOURNAL_ATTACHMENT: (JournalAttachmentRow, "trash_label"),
     RecordKind.COMMUNICATION_ITEM: (CommunicationItemRow, "title"),
+    RecordKind.LIBRARY_ITEM: (LibraryItemRow, "title"),
+    RecordKind.LIBRARY_PAGE: (LibraryPageRow, "title"),
 }
 
 
@@ -336,8 +341,26 @@ class LifecycleStore(StoreBase):
                     CommunicationSourceContextRow.item_id == record_id,
                 )
             )
-        session.flush()
+        LifecycleStore._flush_transition(session, kind)
+        if kind is RecordKind.LIBRARY_ITEM:
+            # The cards of a source's facts leave the day's repetition with it and return with it.
+            FactStore.follow_item(session, owner_id, record_id, trashed, now)
         return LifecycleStore._trash_item(kind, row)
+
+    @staticmethod
+    def _flush_transition(session: Session, kind: RecordKind) -> None:
+        """Write the change. A saved source or page cannot come back while a live one has its
+        address or title."""
+
+        if kind not in {RecordKind.LIBRARY_ITEM, RecordKind.LIBRARY_PAGE}:
+            session.flush()
+            return
+        try:
+            session.flush()
+        except IntegrityError as error:
+            raise ConflictError(
+                f"a live {kind.value} has the same address or title", reason="library_taken"
+            ) from error
 
     @staticmethod
     def get_trash_item(

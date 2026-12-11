@@ -12,6 +12,7 @@ import type {
   PollRead,
   QueueFilter,
   QueueRead,
+  Review,
 } from "./transport";
 
 export type Queue = {
@@ -23,6 +24,8 @@ export type Queue = {
   /** More rows of the same filter (get_communications' `next_cursor`). */
   nextCursor: string | null;
   filter: QueueFilter;
+  /** The latest review of each source: what the room covers. */
+  reviews: readonly Review[];
 };
 
 /** What a poll did to the queue. `resync`: drop the queue and read it again. */
@@ -45,6 +48,7 @@ export function queueOf(read: QueueRead, filter: QueueFilter): Queue {
     pollCursor: read.poll_cursor,
     nextCursor: read.next_cursor,
     filter,
+    reviews: read.reviews,
   };
 }
 

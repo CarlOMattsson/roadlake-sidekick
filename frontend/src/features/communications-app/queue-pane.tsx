@@ -6,10 +6,12 @@ import { CreateField } from "../mcp-apps/ui/create-field";
 import { workDate } from "../mcp-apps/ui/due";
 import { Fold } from "../mcp-apps/ui/fold";
 import { EmptyState, ErrorNotice, SkeletonRows } from "../mcp-apps/ui/states";
+import { CoverageLine } from "./coverage-line";
 import type { CommunicationsLabels } from "./labels";
 import { groupByTurn, sortForState, type Turn } from "./queue-state";
 import { QueueRow } from "./queue-row";
 import { ReviewOffer } from "./review-offer";
+import { coverageOf } from "./sources";
 import type { ItemRow, ItemState } from "./transport";
 import type { LiveQueue } from "./use-live-queue";
 import type { ReviewOffer as Offer } from "./use-review-offer";
@@ -230,15 +232,18 @@ export function QueuePane({
       ) : null}
     </>
   );
-  // The end of the open queue: the review as an action row, then what the room covers, said plainly.
+  // What the room covers, over the open queue. Before the first matter the empty state says it.
+  const coverage =
+    stateTab === "open" && (!firstUse || queue.reviews.length > 0) ? (
+      <CoverageLine
+        covered={coverageOf(queue.reviews, queue.items)}
+        labels={labels}
+      />
+    ) : null;
+  // The end of the open queue: the review as an action row.
   const foot =
-    stateTab === "open" ? (
-      <>
-        {review && !actions.choosing ? (
-          <ReviewOffer labels={labels} offer={review} variant="row" />
-        ) : null}
-        <p className="comm-coverage">{labels.queueCoverage}</p>
-      </>
+    stateTab === "open" && review && !actions.choosing ? (
+      <ReviewOffer labels={labels} offer={review} variant="row" />
     ) : null;
   const loadMore = queue.nextCursor ? (
     <button
@@ -373,6 +378,7 @@ export function QueuePane({
   return (
     <div className="comm-queue">
       {create}
+      {coverage}
       {notices}
       {body}
     </div>

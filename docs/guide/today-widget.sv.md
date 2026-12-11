@@ -43,6 +43,10 @@ Påminnelserna går via UnifiedPush, ett öppet sätt att väcka en app, och app
 
 Det som skickas är en väckning utan innehåll. Telefonen vaknar, hämtar det som är aktuellt från din server och visar notisen själv. Vad som syns på låsskärmen följer telefonens egen inställning.
 
+En påminnelse om en uppgift har två knappar, **Klar** och **Imorgon**. De fungerar utan att appen öppnas, också på en klocka som visar telefonens notiser. Imorgon flyttar uppgiften till nästa dag och behåller klockslaget om den har ett. Saknar telefonen nät väntar trycket och skickas senare. Har uppgiften ändrats på annat håll under tiden ändras ingenting, och en notis säger det.
+
+Servern behöver vara uppdaterad för att knapparna ska visas. En telefon som kopplades tidigare visar bara Klar tills den fått rätten att flytta uppgifter. [Så ger du den](../operate/pair-android.sv.md).
+
 ## Slå på påminnelser
 
 1. Be den som sköter servern att slå på påminnelser. [Läs hur du ställer in påminnelser via ntfy](../operate/push-reminders.sv.md).

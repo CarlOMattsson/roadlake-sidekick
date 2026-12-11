@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { trashItem } from "@tests/helpers/trash-item";
 import { controlEn, controlSv } from "@/features/control-app/labels";
 import { createTrashTransport } from "@/features/control-app/trash-transport";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
@@ -8,13 +9,12 @@ import type { TrashItem } from "@/features/control-app/transport";
 /** A mock that answers whatever type the caller asks for, as the transport's generic `call` does. */
 const asCall = (mock: unknown) => mock as RoomTransport["call"];
 
-const task: TrashItem = {
+const task: TrashItem = trashItem({
   kind: "task",
   id: "019f0000-0000-7000-8000-000000000101",
   label: "Förbered pitchen",
-  trashed_at: "2026-10-31T13:30:00Z",
   version: 4,
-};
+});
 
 describe("createTrashTransport", () => {
   it("offers reading and restoring, and no deleting, to a host without supportsTool (Claude)", async () => {

@@ -154,6 +154,33 @@ def test_the_reminder_time_follows_the_clock_across_the_dst_change() -> None:
     assert POLICY.due_reminder_time(due) == utc("2026-10-25T12:45:00+00:00")
 
 
+def test_the_review_reminder_opens_at_the_owners_chosen_time_and_stays_open_for_the_day() -> None:
+    evening = time(18, 0)
+    assert POLICY.review_day(utc("2026-11-09T16:59:59+00:00"), evening) is None
+    assert POLICY.review_day(utc("2026-11-09T17:00:00+00:00"), evening) == date(2026, 11, 9)
+    assert POLICY.review_day(local("2026-11-09T20:59:59"), evening) == date(2026, 11, 9)
+
+
+def test_the_review_reminder_never_opens_inside_the_quiet_hours() -> None:
+    assert POLICY.review_day(local("2026-11-09T21:00:00"), time(18, 0)) is None
+    assert POLICY.review_day(local("2026-11-09T23:30:00"), time(23, 0)) is None
+    # A time of day in the quiet hours is reached when they end.
+    early = time(6, 0)
+    assert POLICY.review_day(local("2026-11-09T06:30:00"), early) is None
+    assert POLICY.review_day(local("2026-11-09T07:00:00"), early) == date(2026, 11, 9)
+
+
+def test_the_review_day_bounds_follow_the_owners_zone_and_its_clock_changes() -> None:
+    assert POLICY.review_day(utc("2026-11-09T17:00:00+00:00"), time(18, 0)) == date(2026, 11, 9)
+    assert POLICY.day_bounds(date(2026, 11, 9)) == (
+        utc("2026-11-08T23:00:00+00:00"),
+        utc("2026-11-09T23:00:00+00:00"),
+    )
+    # The day the clocks go back (25 October 2026) lasts 25 hours.
+    start, end = POLICY.day_bounds(date(2026, 10, 25))
+    assert end - start == timedelta(hours=25)
+
+
 def settings(**fields: object) -> Settings:
     return Settings(
         environment="test",

@@ -22,9 +22,20 @@ export type Responsibility = ItemRow["responsibility"];
 export type ItemState = ItemRow["state"];
 export type DraftState = DraftSummary["state"];
 export type QueueRead = ToolResults["get_communications"];
-export type ItemRead = ToolResults["get_communication_item"];
+/** `server_now` (UTC) is what the source text's end is counted from; a server from before it does not say. */
+export type ItemRead = Omit<
+  ToolResults["get_communication_item"],
+  "server_now"
+> & {
+  server_now?: string;
+};
 export type ItemDetail = ItemRead["item"];
 export type Draft = ItemRead["drafts"][number];
+export type SourceKind = ItemRow["source_kind"];
+/** A short excerpt or summary of the source: text from another service, kept at most 24 hours (use-source-text.ts). */
+export type ContextRow = ItemDetail["context"][number];
+/** What Claude looked at in one source, and when. */
+export type Review = QueueRead["reviews"][number];
 export type PollRead = ToolResults["poll_communications"];
 export type SavedItems = ToolResults["save_communication_items"];
 export type SavedDraft = ToolResults["save_communication_draft"];
@@ -171,6 +182,8 @@ export type CommunicationsTransport = {
   ) => Promise<LinkPage>;
   /** Makes a Task in Work (create_task) and answers its id; absent where the host cannot. */
   createTask?: (task: NewTask, key: string) => Promise<{ id: string }>;
+  /** Erases the matter's temporary source text now (set_communication_context without a text). */
+  eraseSourceText?: (id: string, key: string) => Promise<void>;
   /**
    * The matter to the trash at its version (move_to_trash, kind communication_item), answering the trash record's
    * version, and back out of it (restore_from_trash). Both or neither: a host that offers one gets no delete.
@@ -278,6 +291,16 @@ export function createCommunicationsTransport(
               "create_task",
               newTaskArgs(task, key),
             ).then((out) => ({ id: out.task.id })),
+        }),
+    ...(supportsTool?.("set_communication_context") === false
+      ? {}
+      : {
+          eraseSourceText: async (id: string, key: string) => {
+            await call("set_communication_context", {
+              item_id: id,
+              idempotency_key: key,
+            });
+          },
         }),
     ...(supportsTool?.("move_to_trash") === false ||
     supportsTool?.("restore_from_trash") === false

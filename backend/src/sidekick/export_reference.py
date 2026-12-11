@@ -96,6 +96,23 @@ MCP_SCOPE_DESCRIPTIONS: dict[str, str] = {
         "Change the owner's priority board: add, reword, reorder, move and remove at most three "
         "priorities per call, and confirm the board. An automation runner does not get it."
     ),
+    "library:read": (
+        "Read the Library: the saved sources with their texts, the wiki pages and the facts. The "
+        "room is off unless SIDEKICK_ENABLED_ROOMS names it. An automation runner does not get it."
+    ),
+    "library:write": (
+        "Save and change sources and wiki pages, propose facts, and turn the Library on or off. "
+        "It cannot make a fact into a card without the owner's yes in the app. An automation "
+        "runner does not get it."
+    ),
+    "review:read": (
+        "Read how many cards there are to repeat and the settings of the repetition. A card's two "
+        "sides also need the read scope of what it is about, and are shown to the app only."
+    ),
+    "review:write": (
+        "Answer a card in the app, leave a card out, and change the settings of the repetition. "
+        "An automation runner does not get it."
+    ),
     "ai:run": (
         "Start an approved AI step and report its result, for the owner's own Claude Code. "
         "It cannot approve a plan or accept a result."
@@ -141,7 +158,7 @@ CLIS: tuple[CliSpec, ...] = (
         "uv run --project backend python -m sidekick.companion.cli",
         "sidekick.companion.cli",
         "build_parser",
-        "Pair, grant, list and revoke companion devices (the Android app).",
+        "Pair, approve, grant, list and revoke companion devices (the Android app and a watch).",
     ),
     CliSpec(
         "sidekick-webhooks",
@@ -396,6 +413,11 @@ def _companion_routes(scope: str) -> str:
     own = [operation.name for operation in OPERATIONS if operation.capability == scope]
     also = [operation.name for operation in OPERATIONS if operation.also == scope]
     parts = [_code_list(own)] if own else []
+    parts += [
+        f"`{operation.name}` (in place of `{operation.capability}`)"
+        for operation in OPERATIONS
+        if operation.alternative == scope
+    ]
     if also:
         parts.append(f"also needed by {_code_list(also)}")
     return "; ".join(parts) or "none"

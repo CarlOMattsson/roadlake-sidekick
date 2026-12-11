@@ -10,14 +10,14 @@ Use this to see the authenticated user's recoverable trash, newest first, option
 
 Access: read
 
-Scopes: requires at least one of `communications:read`, `contacts:read`, `journal:read`, `projects:read`, `shopping:read`, `tasks:read`.
+Scopes: requires at least one of `communications:read`, `contacts:read`, `journal:read`, `library:read`, `projects:read`, `shopping:read`, `tasks:read`.
 
 Returns: `TrashListResult` with `items` (array of TrashItemRecord), `has_more` (boolean), `next_cursor` (string or null).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `cursor` | string | no | up to 2048 characters; may be null |
-| `kind` | string | no | one of `domain`, `process`, `project`, `task`, `step`, `action`, `contact`, `journal_entry`, `shopping_item`, `communication_item`; may be null |
+| `kind` | string | no | one of `domain`, `process`, `project`, `task`, `step`, `action`, `contact`, `journal_entry`, `shopping_item`, `communication_item`, `library_item`, `library_page`; may be null |
 | `limit` | integer | no | default `100`; 1 to 100 |
 
 ## `move_to_trash`
@@ -26,14 +26,14 @@ Use this only after asking the user and getting an explicit yes in this turn to 
 
 Access: write (destructive)
 
-Scopes: requires at least one of `communications:write`, `contacts:write`, `journal:write`, `projects:write`, `shopping:write`, `tasks:write`.
+Scopes: requires at least one of `communications:write`, `contacts:write`, `journal:write`, `library:write`, `projects:write`, `shopping:write`, `tasks:write`.
 
-Returns: `TrashItemRecord` with `id` (uuid), `kind` (string), `label` (string or null), `trashed_at` (date-time or null), `version` (integer).
+Returns: `TrashItemRecord` with `id` (uuid), `kind` (string), `label` (string or null), `trashed_at` (date-time or null), `version` (integer), `untrusted_label` (boolean).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `idempotency_key` | string | yes | 8 to 128 characters |
-| `kind` | string | yes | one of `domain`, `process`, `project`, `task`, `step`, `action`, `contact`, `journal_entry`, `shopping_item`, `communication_item` |
+| `kind` | string | yes | one of `domain`, `process`, `project`, `task`, `step`, `action`, `contact`, `journal_entry`, `shopping_item`, `communication_item`, `library_item`, `library_page` |
 | `record_id` | uuid | yes | - |
 | `version` | integer | yes | at least 1 |
 
@@ -43,14 +43,14 @@ Use this when the user wants something back from the trash.
 
 Access: write
 
-Scopes: requires at least one of `communications:write`, `contacts:write`, `journal:write`, `projects:write`, `shopping:write`, `tasks:write`.
+Scopes: requires at least one of `communications:write`, `contacts:write`, `journal:write`, `library:write`, `projects:write`, `shopping:write`, `tasks:write`.
 
-Returns: `TrashItemRecord` with `id` (uuid), `kind` (string), `label` (string or null), `trashed_at` (date-time or null), `version` (integer).
+Returns: `TrashItemRecord` with `id` (uuid), `kind` (string), `label` (string or null), `trashed_at` (date-time or null), `version` (integer), `untrusted_label` (boolean).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `idempotency_key` | string | yes | 8 to 128 characters |
-| `kind` | string | yes | one of `domain`, `process`, `project`, `task`, `step`, `action`, `contact`, `journal_entry`, `shopping_item`, `communication_item` |
+| `kind` | string | yes | one of `domain`, `process`, `project`, `task`, `step`, `action`, `contact`, `journal_entry`, `shopping_item`, `communication_item`, `library_item`, `library_page` |
 | `record_id` | uuid | yes | - |
 | `version` | integer | yes | at least 1 |
 

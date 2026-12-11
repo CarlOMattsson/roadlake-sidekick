@@ -12,7 +12,8 @@ the only callers, and each calls one service method.
 is built only inside the completion route, which calls `TaskService.complete` and nothing else,
 and the reopen route, which calls `TaskService.update` with exactly `status = todo` on a completed
 Task (the undo of a completion). So `companion:tasks:complete` cannot otherwise update, move,
-trash or create a Task.
+trash or create a Task. `task.reschedule` is the same kind of right for one field: its route calls
+`TaskBulkService.reschedule` with one Task and a day, and nothing else of the Task can change.
 
 The read operations also carry `projects:read` (Work tags and Project titles in the result, as
 in MCP) and the agenda carries `contacts:read`, used only for the waiting contact's display name
@@ -38,6 +39,8 @@ class CompanionOperation:
     # A second capability the device must hold too: a write that answers with the record it wrote
     # also needs the room's read capability, so a write never reads what the device may not read.
     also: str | None = None
+    # A narrower capability that opens this operation on its own, in place of `capability`.
+    alternative: str | None = None
 
 
 WORK_AGENDA = CompanionOperation(
@@ -47,11 +50,13 @@ WORK_AGENDA = CompanionOperation(
 )
 # Arbetes Idag for the widget and the app's Idag: `WorkListService.work_today_page`, the agenda's
 # own overdue and today groups. It needs only `tasks:read` (the Project title is a field of the
-# Task's Work record); no Contact is read.
+# Task's Work record); no Contact is read. `companion:today:read` opens this read and no other, for
+# a watch, which must not reach the agenda's contact names, the notes or the projects.
 WORK_TODAY = CompanionOperation(
     "work.today",
     "companion:tasks:read",
     frozenset({"tasks:read", "projects:read"}),
+    alternative="companion:today:read",
 )
 TASK_DETAIL = CompanionOperation(
     "task.get",
@@ -61,6 +66,15 @@ TASK_DETAIL = CompanionOperation(
 TASK_COMPLETE = CompanionOperation(
     "task.complete",
     "companion:tasks:complete",
+    frozenset({"tasks:write", "projects:read"}),
+)
+
+# "Imorgon" on a reminder or a watch: the MCP `reschedule_tasks` use case with exactly one Task. A
+# capability of its own, because it changes the owner's plan, which a tick does not. No `also`: a
+# device that may not read Tasks gets a receipt without the title, as for a completion.
+TASK_RESCHEDULE = CompanionOperation(
+    "task.reschedule",
+    "companion:tasks:reschedule",
     frozenset({"tasks:write", "projects:read"}),
 )
 
@@ -393,6 +407,45 @@ SUGGESTION_UNDO = CompanionOperation(
     also="companion:suggestions:read",
 )
 
+# --- The reading library and spaced repetition ----------------------------------------------------
+# Saving a page or a text the owner shares from the phone, reading the library, marking a source
+# read or "read next", and answering the day's cards. They are the use cases of the library MCP
+# tools and of the repetition tools, under capabilities of their own: a device paired before they
+# existed has none of them until the operator names them with `grant` (`--preset app` includes them
+# for new pairings only). The capture and the state change answer with the record, so they also
+# need the library read capability. A card's text is library text, so every review operation
+# carries `library:read` as well (`ReviewService` serves a fact card only to an actor that holds
+# it); only the answers carry `review:write`. Nothing here reaches a fact, a wiki page or a setting.
+LIBRARY_LIST = CompanionOperation(
+    "library.list", "companion:library:read", frozenset({"library:read"})
+)
+LIBRARY_ITEM = CompanionOperation(
+    "library.item", "companion:library:read", frozenset({"library:read"})
+)
+LIBRARY_CAPTURE = CompanionOperation(
+    "library.capture",
+    "companion:library:write",
+    frozenset({"library:write", "library:read"}),
+    also="companion:library:read",
+)
+LIBRARY_STATE = CompanionOperation(
+    "library.state",
+    "companion:library:write",
+    frozenset({"library:write", "library:read"}),
+    also="companion:library:read",
+)
+REVIEW_READ = CompanionOperation(
+    "review.get", "companion:review", frozenset({"review:read", "library:read"})
+)
+REVIEW_CARD = CompanionOperation(
+    "review.card", "companion:review", frozenset({"review:read", "library:read"})
+)
+REVIEW_ANSWER = CompanionOperation(
+    "review.answer",
+    "companion:review",
+    frozenset({"review:read", "review:write", "library:read"}),
+)
+
 # What the trash list shows: the kinds whose trash operation the device may call, so it never lists
 # what it could not trash or restore. The list route has no operation of its own.
 TRASH_KIND_OPERATIONS: dict[RecordKind, CompanionOperation] = {
@@ -410,6 +463,7 @@ OPERATIONS: tuple[CompanionOperation, ...] = (
     TASK_EXTERNAL_REFERENCES,
     TASK_COMPLETE,
     TASK_REOPEN,
+    TASK_RESCHEDULE,
     TASK_CREATE,
     TASK_UPDATE,
     PROJECT_UPDATE,
@@ -453,6 +507,13 @@ OPERATIONS: tuple[CompanionOperation, ...] = (
     SUGGESTION_DECIDE,
     SUGGESTION_APPROVE_GROUP,
     SUGGESTION_UNDO,
+    LIBRARY_LIST,
+    LIBRARY_ITEM,
+    LIBRARY_CAPTURE,
+    LIBRARY_STATE,
+    REVIEW_READ,
+    REVIEW_CARD,
+    REVIEW_ANSWER,
 )
 
 
@@ -463,7 +524,7 @@ class CapabilityMissing(PermissionDeniedError):
 def operation_actor(credential: CompanionCredential, operation: CompanionOperation) -> Actor:
     """The actor for one call of `operation`, or `CapabilityMissing`."""
 
-    if operation.capability not in credential.scopes:
+    if not {operation.capability, operation.alternative} & credential.scopes:
         raise CapabilityMissing(operation.name)
     if operation.also is not None and operation.also not in credential.scopes:
         raise CapabilityMissing(operation.name)

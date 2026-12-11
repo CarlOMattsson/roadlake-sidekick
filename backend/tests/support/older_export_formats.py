@@ -1,4 +1,4 @@
-"""An owner export as an earlier format (4 to 14) wrote it, built from a current one."""
+"""An owner export as an earlier format (4 to 15) wrote it, built from a current one."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_13,
     COLLECTIONS_ADDED_IN_FORMAT_14,
     COLLECTIONS_ADDED_IN_FORMAT_15,
+    COLLECTIONS_ADDED_IN_FORMAT_16,
     COLUMNS_ADDED_IN_FORMAT_7,
     COLUMNS_ADDED_IN_FORMAT_8,
     COLUMNS_ADDED_IN_FORMAT_14,
@@ -23,6 +24,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_AUTOMATIONS,
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
+    FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PHOTOS,
     FORMAT_WITHOUT_PRIORITIES,
     FORMAT_WITHOUT_READY_CONVERSATIONS,
@@ -78,12 +80,22 @@ def _without_columns(
     }
 
 
+def _format_15_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what format 16 added: the reading library."""
+
+    return {
+        name: rows
+        for name, rows in document["collections"].items()
+        if name not in COLLECTIONS_ADDED_IN_FORMAT_16
+    }
+
+
 def _format_14_collections(document: Mapping[str, Any]) -> dict[str, Any]:
     """The collections without what format 15 added: the priority board and the priorities."""
 
     return {
         name: rows
-        for name, rows in document["collections"].items()
+        for name, rows in _format_15_collections(document).items()
         if name not in COLLECTIONS_ADDED_IN_FORMAT_15
     }
 
@@ -176,6 +188,13 @@ def _without_tag_links(document: Mapping[str, Any]) -> dict[str, Any]:
         for name, rows in _format_6_collections(document).items()
         if name not in COLLECTIONS_ADDED_IN_FORMAT_6
     }
+
+
+def as_format_15(document: Mapping[str, Any], head: str = "128_priorities") -> dict[str, Any]:
+    """The document without the library collections of format 16, stamped with `head` and sealed
+    again."""
+
+    return _resealed(document, FORMAT_WITHOUT_LIBRARY, head, _format_15_collections(document))
 
 
 def as_format_14(

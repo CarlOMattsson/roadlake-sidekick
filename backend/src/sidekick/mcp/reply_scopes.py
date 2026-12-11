@@ -101,6 +101,25 @@ WRITE_REPLY_READ_SCOPES: Final[Mapping[str, str]] = {
     ),
     # Priorities: the reply carries the board, so the write tool needs the read scope.
     "set_priorities": "priorities:read",
+    # Library: the reply carries the source, the page, the facts or the guide note as stored.
+    **dict.fromkeys(
+        (
+            "save_to_library",
+            "capture_to_library",
+            "process_library_capture",
+            "update_library_item",
+            "save_library_page",
+            "update_library_settings",
+            "propose_review_facts",
+            "decide_review_facts",
+            "trash_review_fact",
+        ),
+        "library:read",
+    ),
+    # Repetition: the reply carries the day's counts and the settings, or the state of a card.
+    **dict.fromkeys(
+        ("answer_review", "update_review_settings", "suspend_review_card"), "review:read"
+    ),
     **dict.fromkeys(
         (
             "create_contact",

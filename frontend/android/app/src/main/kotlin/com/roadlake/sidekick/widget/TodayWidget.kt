@@ -485,6 +485,7 @@ internal fun noticeText(context: Context, notice: TodayNotice): String = context
 internal fun noticeTextRes(notice: TodayNotice): Int = when (notice) {
     TodayNotice.CONFLICT -> R.string.widget_notice_conflict
     TodayNotice.REJECTED -> R.string.widget_notice_rejected
+    TodayNotice.MOVE_REJECTED -> R.string.widget_notice_move_rejected
     TodayNotice.EXPIRED -> R.string.widget_notice_expired
 }
 

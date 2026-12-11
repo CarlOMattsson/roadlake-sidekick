@@ -28,7 +28,7 @@ import { suggestionReplies } from "./suggestions-fixtures";
 
 // The Start room's home view on the SIMULATED host (mcp-host-fixture.ts): every tool answer is a fixture, no backend,
 // no database, no network. This is not a run in a real Claude or Android host. The app opens on a Work result and the
-// person goes to Start from the room strip, as in a fullscreen card. The simulated host does not answer ui/message, so
+// person goes to Start from the room strip, as in a fullscreen card. The simulated host has no model behind ui/message, so
 // "Starta" is proven in the view tests (start-home.test.tsx), not here. With START_HOME_SHOTS=<dir> each test also
 // writes its screenshots there.
 

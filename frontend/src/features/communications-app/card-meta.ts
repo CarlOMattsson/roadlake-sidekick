@@ -28,7 +28,7 @@ export function cardKicker(
   );
 }
 
-/** One row's meta on the card, in the family's order: time, need, draft, person, project. `overdue` is the time part, drawn in the overdue colour. */
+/** One row's meta on the card, in the family's order: time, need, draft, person, source, project. `overdue` is the time part, drawn in the overdue colour. */
 export type CardMeta = { overdue: string | null; rest: string[] };
 
 export function cardRowMeta(
@@ -56,6 +56,8 @@ export function cardRowMeta(
   if (row.draft && row.draft.state !== "cancelled")
     rest.push(labels.draftShort[row.draft.state]);
   if (row.contact_name) rest.push(row.contact_name);
+  const source = labels.source.names[row.source_kind];
+  if (source) rest.push(source);
   if (row.project_title) rest.push(row.project_title);
   return { overdue, rest };
 }

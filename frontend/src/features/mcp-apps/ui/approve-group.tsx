@@ -1,4 +1,4 @@
-import type { ElementType } from "react";
+import type { ElementType, ReactNode } from "react";
 
 import { buttonClass } from "./button";
 import { decisionLabelsFor } from "./decision-labels";
@@ -20,10 +20,19 @@ import "./approve-group.css";
  * out does not pull in the next item, so nothing moves under the owner's finger.
  *
  * The view owns `excluded` (reset it when the items change), the call, the receipt with Ångra for the whole group, and
- * the card around it (kicker, OpenLink). `busy` holds every control while the approval runs; `failed` puts the
+ * the card around it (kicker, OpenLink). A choice that is not an approval says so itself: `words` are its button and its
+ * failure ("Skapa 3 kort"), `detail` an item's second line (a fact's answer) and `action` a second button beside the first. `busy` holds every control while the approval runs; `failed` puts the
  * failure's line under the button and keeps the group as it was.
  */
-export type ApproveGroupItem = { id: string; label: string };
+export type ApproveGroupItem = { id: string; label: string; detail?: string };
+
+/** What the button says, for a group that is chosen rather than approved. */
+export type ApproveWords = {
+  approve: (count: number) => string;
+  busy: string;
+  none: string;
+  failed: string;
+};
 
 export type GroupBatch = {
   /** The items this confirmation covers, in order. */
@@ -64,6 +73,8 @@ export function ApproveGroup({
   headingLevel = 3,
   heading = "card",
   className,
+  words,
+  action,
 }: {
   locale: string;
   /** "3 säkra förslag", "Säkra förslag (3)". */
@@ -81,18 +92,22 @@ export function ApproveGroup({
   /** The title as an inline card's title, or as a section heading in a fullscreen view. */
   heading?: "card" | "section";
   className?: string;
+  words?: ApproveWords;
+  action?: ReactNode;
 }) {
   const t = decisionLabelsFor(locale);
   const { batch, ids, beyond } = groupBatch(items, excluded, max);
   const Heading = `h${headingLevel}` as ElementType;
   const count = ids.length;
   const label = busy
-    ? t.approveBusy
+    ? (words?.busy ?? t.approveBusy)
     : count === 0
-      ? t.group.none
-      : count === items.length
-        ? t.group.all(count)
-        : t.group.some(count);
+      ? (words?.none ?? t.group.none)
+      : words
+        ? words.approve(count)
+        : count === items.length
+          ? t.group.all(count)
+          : t.group.some(count);
   const held = busy || count === 0;
 
   return (
@@ -125,7 +140,12 @@ export function ApproveGroup({
                 }}
               >
                 <Ring filled={included} />
-                <span className="sk-approve__label">{item.label}</span>
+                <span className="sk-approve__label">
+                  {item.label}
+                  {item.detail ? (
+                    <span className="sk-approve__detail">{item.detail}</span>
+                  ) : null}
+                </span>
               </button>
             </li>
           );
@@ -146,12 +166,13 @@ export function ApproveGroup({
         >
           {label}
         </button>
+        {action}
       </div>
       {failed ? (
         <ErrorNotice
           locale={locale}
           placement="row"
-          message={t.failedApprove}
+          message={words?.failed ?? t.failedApprove}
         />
       ) : null}
     </section>

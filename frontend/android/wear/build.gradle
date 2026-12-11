@@ -1,0 +1,63 @@
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+// Sidekick on a Wear OS watch: a separate, standalone app in native Compose. Wear OS has no WebView, so nothing of
+// Capacitor or the React rooms is used here, and `npx cap sync` neither reads nor writes this module.
+android {
+    namespace = "com.roadlake.sidekick.wear"
+    compileSdk = rootProject.ext.wearCompileSdkVersion
+    defaultConfig {
+        // The phone app's id: Wear OS relates a watch app to its phone app by it, and it cannot be changed later.
+        applicationId "com.roadlake.sidekick"
+        minSdkVersion rootProject.ext.wearMinSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode sidekickVersionCode
+        versionName sidekickVersion
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    kotlin {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+        }
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+    sourceSets {
+        // The scripted server and the fixtures of :companion-core, as in :app.
+        test.kotlin.srcDir '../companion-core/src/testShared/kotlin'
+    }
+    buildTypes {
+        debug {
+            // As in :app, a debug build installs next to the release app without sharing its data.
+            applicationIdSuffix ".debug"
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation project(':companion-core')
+    implementation "androidx.activity:activity-compose:$activityComposeVersion"
+    implementation "androidx.wear.compose:compose-foundation:$wearComposeVersion"
+    implementation "androidx.wear.compose:compose-material3:$wearComposeVersion"
+    implementation "androidx.wear.compose:compose-navigation:$wearComposeVersion"
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:$lifecycleVersion"
+    implementation "androidx.work:work-runtime:$workVersion"
+    // The Tile and the complication.
+    implementation "androidx.wear.tiles:tiles:$wearTilesVersion"
+    implementation "androidx.wear.protolayout:protolayout-material3:$wearProtolayoutVersion"
+    implementation "androidx.wear.watchface:watchface-complications-data-source-ktx:$wearComplicationsVersion"
+
+    testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.json:json:$orgJsonVersion"
+}
+
+apply from: rootProject.file('ktlint.gradle')

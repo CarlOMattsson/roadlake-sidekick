@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today">Today</string>
+    <string name="today_empty">Nothing left today.</string>
+    <plurals name="today_more">
+        <item quantity="one">%1$d more task</item>
+        <item quantity="other">%1$d more tasks</item>
+    </plurals>
+    <string name="overdue">Overdue</string>
+    <string name="done">Done</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="done_undo">Done · Undo</string>
+    <string name="moving_undo">Tomorrow · Undo</string>
+    <string name="done_waiting">Done · sending</string>
+    <string name="moving_waiting">Tomorrow · sending</string>
+    <string name="notice_conflict">Changed elsewhere. The list has been updated.</string>
+    <string name="notice_rejected">Couldn’t check it off. The list has been updated.</string>
+    <string name="notice_move_rejected">Couldn’t move the task. The list has been updated.</string>
+    <string name="notice_expired">A change to a task was never sent. Check the list.</string>
+    <string name="offline">Offline</string>
+    <string name="offline_since">Offline · read %1$s</string>
+
+    <string name="shopping">Shopping</string>
+    <plurals name="shopping_open">
+        <item quantity="one">%1$d item left</item>
+        <item quantity="other">%1$d items left</item>
+    </plurals>
+    <string name="shopping_no_lists">No shopping lists.</string>
+    <string name="shopping_all_bought">Nothing left to buy.</string>
+    <string name="shopping_offline">Can’t reach the server, and the list hasn’t been read before.</string>
+    <string name="shopping_unavailable">Shopping can’t be shown here.</string>
+    <string name="shopping_refused">An item was changed elsewhere. The list has been updated.</string>
+    <string name="shopping_not_kept">Couldn’t change it just now. Try again.</string>
+
+    <string name="settings">Settings</string>
+    <string name="hide_titles">Hide titles</string>
+    <string name="hide_titles_detail">Counts only on the tile</string>
+    <string name="unpair">Disconnect</string>
+    <string name="unpair_question">Disconnect the watch?</string>
+    <string name="unpair_detail">What is stored on the watch is removed.</string>
+    <string name="paired_with">Connected to %1$s</string>
+    <string name="version">Version %1$s</string>
+
+    <string name="pair_title">Connect the watch</string>
+    <string name="pair_address">Server address</string>
+    <string name="pair_address_hint">Server address</string>
+    <string name="pair">Pair</string>
+    <string name="pair_help">Open pairing on the server first. You approve the code shown here there.</string>
+    <string name="pair_code_title">Approve the code on the server</string>
+    <string name="cancel">Cancel</string>
+    <string name="pair_bad_address">That isn’t right. An address looks like sidekick.example.com.</string>
+    <string name="pair_no_screen_lock">The watch needs a screen lock. Turn it on in the watch settings.</string>
+    <string name="pair_offline">Can’t reach the server. Check the address and the network.</string>
+    <string name="pair_closed">Pairing isn’t open on the server. Open it and try again.</string>
+    <string name="pair_not_supported">The server can’t pair watches. It may need an update.</string>
+    <string name="pair_busy">Too many attempts. Wait a while.</string>
+    <string name="pair_refused">The code wasn’t approved. Start over.</string>
+    <string name="pair_expired">The code ran out. Start over.</string>
+    <string name="pair_storage">The watch couldn’t keep the connection. Try again.</string>
+    <string name="pair_failed">Couldn’t connect. Try again.</string>
+
+    <string name="tile_description">Today’s tasks</string>
+    <string name="tile_not_paired">Connect the watch in the app</string>
+    <string name="tile_not_read">Reading today’s tasks</string>
+    <string name="tile_left">left today</string>
+    <string name="tile_more">%1$d more</string>
+    <string name="left_today">%1$s left today</string>
+    <string name="count_label">Left today</string>
+    <plurals name="count_spoken">
+        <item quantity="one">%1$d task left today</item>
+        <item quantity="other">%1$d tasks left today</item>
+    </plurals>
+    <string name="count_unknown">The number of tasks today is not known</string>
+</resources>

@@ -1,9 +1,11 @@
 """The rooms an instance shows (`SIDEKICK_ENABLED_ROOMS`) and the scopes a room stands for.
 
 A room is one of the app's places: Work (`work`), Start (`start`), Journal (`journal`), Shopping
-(`shopping`), Contacts (`contacts`), Communications (`communications`) and Control (`control`).
-Communications is opt-in: it is off unless `SIDEKICK_ENABLED_ROOMS` names it. An instance can leave
-the other rooms out, for example a work machine that shows Work only. A room that is left out
+(`shopping`), Contacts (`contacts`), Communications (`communications`), Library (`library`) and
+Control (`control`).
+Communications and Library are opt-in: each is off unless `SIDEKICK_ENABLED_ROOMS` names it, and
+the Library shows nothing until the owner also turns it on in the app. An instance can leave the
+other rooms out, for example a work machine that shows Work only. A room that is left out
 takes its MCP tools, its navigation and its companion routes with it; its data stays where it is.
 Work and Start are always on: Start holds no records of its own and reads the other rooms,
 leaving out the parts of a room that is off, so an instance that names no other room still has a
@@ -13,7 +15,9 @@ Start view.
 from collections.abc import Collection, Iterable
 from typing import Final, Literal
 
-type Room = Literal["work", "start", "journal", "shopping", "contacts", "communications", "control"]
+type Room = Literal[
+    "work", "start", "journal", "shopping", "contacts", "communications", "library", "control"
+]
 
 # In the order the app lists them. `work` is the room every instance has.
 ROOMS: Final[tuple[Room, ...]] = (
@@ -23,6 +27,7 @@ ROOMS: Final[tuple[Room, ...]] = (
     "shopping",
     "contacts",
     "communications",
+    "library",
     "control",
 )
 REQUIRED_ROOM: Final[Room] = "work"
@@ -31,7 +36,7 @@ REQUIRED_ROOM: Final[Room] = "work"
 ALWAYS_ON: Final[frozenset[Room]] = frozenset({"work", "start"})
 # The rooms that are off until an instance names them in `SIDEKICK_ENABLED_ROOMS`. A blank setting
 # and the default value leave them out; every other room is on by default.
-OPT_IN_ROOMS: Final[frozenset[Room]] = frozenset({"communications"})
+OPT_IN_ROOMS: Final[frozenset[Room]] = frozenset({"communications", "library"})
 DEFAULT_ROOMS: Final[tuple[Room, ...]] = tuple(room for room in ROOMS if room not in OPT_IN_ROOMS)
 DEFAULT_ENABLED_ROOMS: Final = ",".join(DEFAULT_ROOMS)
 
@@ -41,11 +46,12 @@ DEFAULT_ENABLED_ROOMS: Final = ",".join(DEFAULT_ROOMS)
 # `work` and `control` own no scope that another room's data hangs on. The scopes of `start` are
 # listed for the reference; the room is always on, so they are never taken off an actor.
 ROOM_SCOPES: Final[dict[Room, frozenset[str]]] = {
-    "start": frozenset({"start:read", "start:write"}),
+    "start": frozenset({"start:read", "start:write", "review:read", "review:write"}),
     "journal": frozenset({"journal:read", "journal:write"}),
     "shopping": frozenset({"shopping:read", "shopping:write"}),
     "contacts": frozenset({"contacts:read", "contacts:write"}),
     "communications": frozenset({"communications:read", "communications:write"}),
+    "library": frozenset({"library:read", "library:write"}),
 }
 
 

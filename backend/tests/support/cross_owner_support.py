@@ -9,7 +9,7 @@ from __future__ import annotations
 import base64
 import itertools
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -73,6 +73,15 @@ NAME_KIND: dict[str, str] = {
     "connection_id": "connection",
     # The activity filter names a record of the type given next to it; the sweep uses `task`.
     "aggregate_id": "task",
+    # The Library: a wiki page (a topic is one), a fact, the proposal a fact came in, and the card a
+    # fact became. `accepted_ids` and `rejected_ids` name facts that still wait for the owner's yes.
+    "topic_id": "library_page",
+    "page_id": "library_page",
+    "fact_id": "library_fact",
+    "proposal_id": "library_proposal",
+    "accepted_ids": "proposed_fact",
+    "rejected_ids": "proposed_fact",
+    "card_id": "review_card",
 }
 # `kind` enum values (trash, memory exclusion, change refs) to the seeded kind they address.
 ENUM_KIND: dict[str, str] = {
@@ -90,6 +99,25 @@ TOOL_PARAM_KIND: dict[tuple[str, str], str] = {
     ("set_communication_context", "item_id"): "matter",
     ("set_communication_context", "context_id"): "context",
     ("record_communication_review", "item_ids"): "gmail_matter",
+    # The Library's sources are not shopping items.
+    ("get_library_item", "item_id"): "library_item",
+    ("process_library_capture", "item_id"): "library_item",
+    ("update_library_item", "item_id"): "library_item",
+    ("propose_review_facts", "item_id"): "library_item",
+    ("list_review_facts", "item_id"): "library_item",
+    ("save_library_page", "item_ids"): "library_item",
+}
+# What a companion route means by a path parameter whose name the tools use for another record. The
+# key is the route as the test names it (`GET /library/{item_id}`).
+ROUTE_PARAM_KIND: dict[tuple[str, str], str] = {
+    ("GET /library/{item_id}", "item_id"): "library_item",
+    ("POST /library/{item_id}/state", "item_id"): "library_item",
+}
+# The values of an enum parameter that change which rows a tool reads, so each one is tried. The
+# first value is the schema's default, which `kind_choices` would use alone.
+ENUM_CHOICES: dict[tuple[str, str], tuple[str, ...]] = {
+    ("list_library", "view"): ("read_next", "unread", "all", "unprocessed", "topics"),
+    ("list_review_facts", "state"): ("accepted", "proposed", "rejected"),
 }
 # A bare `id` or `record_id` takes its kind from a sibling `kind`, else from the nearest
 # `*_ids` ancestor, else from the tool.
@@ -112,7 +140,16 @@ CHANGE_FOR_SLOT: dict[tuple[str, str], Callable[[OwnerSeed], dict[str, Any]]] = 
     },
 }
 # Not references: free text or opaque keys that merely end in `_id`.
-NOT_A_REFERENCE = frozenset({"external_id", "idempotency_key", "client_ref", "account_ref"})
+NOT_A_REFERENCE = frozenset(
+    {
+        "external_id",
+        "idempotency_key",
+        "client_ref",
+        "account_ref",
+        # The key a phone gives an answer so that sending it again writes nothing twice.
+        "client_review_id",
+    }
+)
 # Tools that act on a record only once it is in the trash.
 TRASHED_TOOLS = frozenset({"restore_from_trash", "restore_journal_photo"})
 
@@ -140,6 +177,9 @@ VERSIONED = frozenset(
         "gmail_matter",
         "reply_draft",
         "priority",
+        "library_item",
+        "library_page",
+        "library_fact",
     }
 )
 # The parameters that carry the version of the record the call changes.
@@ -155,6 +195,8 @@ TRASHABLE = (
     "entry",
     "item",
     "matter",
+    "library_item",
+    "library_page",
 )
 
 
@@ -322,6 +364,21 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
                     },
                 )
                 item = created["items"][0]["item"]
+            elif kind == "library_item":
+                saved = await call(
+                    "save_to_library",
+                    {
+                        "title": label(f"library source {next(counter)}"),
+                        "body_markdown": label("text"),
+                    },
+                )
+                item = saved["item"]
+            elif kind == "library_page":
+                created = await call(
+                    "save_library_page",
+                    {"title": label(f"wiki page {next(counter)}"), "body_markdown": label("text")},
+                )
+                item = created["page"]
             elif kind == "context":
                 # Context is kept only for a source the instance switches temporary content on
                 # for, so the owner's Gmail matter gets one row while the switch is on.
@@ -574,6 +631,7 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
             },
         )
         seed.records["priority"] = Record(saved["top"][0]["id"], saved["version"])
+        await seed_library(client, seed, call, label)
         # A trashed record of each trashable kind.
         for kind in TRASHABLE:
             record = await make(kind)
@@ -593,6 +651,92 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
     [token] = container.auth.list_personal_tokens(user_id)
     seed.records["connection"] = Record(str(token.id), None)
     return seed
+
+
+async def seed_library(
+    client: Client,
+    seed: OwnerSeed,
+    call: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]],
+    label: Callable[[str], str],
+) -> None:
+    """The reading library and repetition, switched on, with what each tool names:
+
+    a source with a body, two more that are read next, two captures that wait to be processed, a
+    wiki page that has the source, a proposal of six facts of which two were accepted (each with a
+    card), two rejected and two still wait for the owner. Every kind has a second row, so that a
+    page of one has a cursor. The records are `library_item`, `library_page`, `library_proposal`,
+    `library_fact` (an accepted one, with its version), `proposed_fact` and `review_card`.
+    """
+
+    await call("update_library_settings", {"enabled": True})
+    await call("update_review_settings", {"enabled": True})
+    first = (
+        await call(
+            "save_to_library",
+            {
+                "url": f"https://example.test/{seed.marker}/first",
+                "title": label("library source"),
+                "body_markdown": label("library text"),
+                "summary": label("library summary"),
+                "topics": [label("library topic"), label("library topic two")],
+                "read_next": True,
+            },
+        )
+    )["item"]
+    for index in range(2):
+        await call(
+            "save_to_library",
+            {
+                "title": label(f"library source {index}"),
+                "body_markdown": label(f"library text {index}"),
+                "read_next": True,
+            },
+        )
+        await call(
+            "capture_to_library",
+            {
+                "title": label(f"capture {index}"),
+                "text": f"{label(f'capture line one {index}')}\n{label('capture line two')}",
+            },
+        )
+    page = (
+        await call(
+            "save_library_page",
+            {
+                "title": label("wiki page"),
+                "body_markdown": label("wiki text"),
+                "item_ids": [first["id"]],
+            },
+        )
+    )["page"]
+    proposal = await call(
+        "propose_review_facts",
+        {
+            "item_id": first["id"],
+            "facts": [
+                {"prompt": label(f"fact question {n}"), "answer": label(f"fact answer {n}")}
+                for n in range(6)
+            ],
+        },
+    )
+    ids = [fact["id"] for fact in proposal["facts"]]
+    decided = await call(
+        "decide_review_facts",
+        {"proposal_id": proposal["proposal_id"], "accepted_ids": ids[:2], "rejected_ids": ids[2:4]},
+    )
+    by_id = {fact["id"]: fact for fact in decided["facts"]}
+    accepted = by_id[ids[0]]
+    assert accepted["state"] == "accepted" and accepted["card_id"], accepted
+    still_proposed = proposal["facts"][4]
+    # The source's version is read back, since what happened to it since it was saved is not ours.
+    read = await client.call_tool("get_library_item", {"item_id": first["id"]})
+    assert read.structured_content is not None
+    seed.records["library_item"] = Record(first["id"], read.structured_content["item"]["version"])
+    seed.records["library_page"] = Record(page["id"], page["version"])
+    seed.records["library_proposal"] = Record(proposal["proposal_id"], None)
+    seed.records["library_fact"] = Record(accepted["id"], accepted["version"])
+    seed.records["proposed_fact"] = Record(still_proposed["id"], still_proposed["version"])
+    seed.records["review_card"] = Record(accepted["card_id"], None)
 
 
 # --- the schema walk ---------------------------------------------------------------------------
@@ -703,6 +847,9 @@ class ToolShape:
                 walk(schema["items"], (*path, 0))
 
         walk(self.root, ())
+        for (tool, name), options in ENUM_CHOICES.items():
+            if tool == self.tool and name in self.root.get("properties", {}):
+                fields.append(((name,), list(options)))
         if not fields:
             return [{}]
         paths = [path for path, _ in fields]

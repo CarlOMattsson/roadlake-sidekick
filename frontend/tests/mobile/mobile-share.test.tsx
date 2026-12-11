@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { declareEnabledRooms } from "@/features/mcp-apps/enabled-rooms";
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
 import { PairingGate } from "@/mobile/pairing-gate";
@@ -231,6 +232,245 @@ describe("ShareSheet", () => {
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved as a task.")).toBeVisible();
+  });
+});
+
+describe("ShareSheet and the Library", () => {
+  const LINK_ONLY: SharedText = {
+    title: "How the harbour was built",
+    text: "https://example.org/article",
+    link: "https://example.org/article",
+  };
+  const NOTE: SharedText = { title: "Buy flowers", text: "Buy flowers" };
+
+  function nativeThatCaptures() {
+    return fakeNative((request) =>
+      request.path === "/companion/v1/library/captures"
+        ? ok({ capture: { id: "c1" } })
+        : request.path === "/companion/v1/tasks"
+          ? ok(TASK)
+          : ok(ENTRY),
+    );
+  }
+
+  afterEach(() => declareEnabledRooms(undefined));
+
+  it("offers no Library when the server does not name the room, and none for a server that does not say", () => {
+    mount(nativeThatCaptures(), LINK_ONLY);
+    expect(screen.queryByRole("button", { name: "Bibliotek" })).toBeNull();
+    // A server that says nothing about the room (the meta is missing) has no route for it, with or without journal.
+    cleanup();
+    declareEnabledRooms(["work", "journal"]);
+    mount(nativeThatCaptures(), LINK_ONLY);
+    expect(screen.queryByRole("button", { name: "Bibliotek" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Uppgift" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("offers the Library beside Task and Today's journal when the server names it, in both languages", () => {
+    declareEnabledRooms(["work", "journal", "library"]);
+    mount(nativeThatCaptures(), LINK_ONLY, "en");
+    const group = screen.getByRole("group", { name: "Save as" });
+    expect(
+      Array.from(group.querySelectorAll("button")).map((b) => b.textContent),
+    ).toEqual(["Task", "Today’s journal", "Library"]);
+    cleanup();
+    mount(nativeThatCaptures(), LINK_ONLY, "sv");
+    expect(screen.getByRole("button", { name: "Bibliotek" })).toBeVisible();
+  });
+
+  it("offers the Library alone beside Task when the journal room is off", () => {
+    declareEnabledRooms(["work", "library"]);
+    mount(nativeThatCaptures(), LINK_ONLY);
+    expect(screen.queryByRole("button", { name: "Dagens dagbok" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Bibliotek" })).toBeVisible();
+  });
+
+  it("starts on the Library for a share with a link, and on a Task for one without", () => {
+    declareEnabledRooms(["work", "journal", "library"]);
+    mount(nativeThatCaptures(), LINK_ONLY);
+    expect(screen.getByRole("button", { name: "Bibliotek" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    cleanup();
+    mount(nativeThatCaptures(), NOTE);
+    expect(screen.getByRole("button", { name: "Uppgift" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("saves the link, the edited title and the text that says more, with one key, and says it is saved", async () => {
+    const user = userEvent.setup();
+    declareEnabledRooms(["work", "journal", "library"]);
+    const native = nativeThatCaptures();
+    mount(native, {
+      title: "How the harbour was built",
+      text: "Worth a read https://example.org/article",
+      link: "https://example.org/article",
+    });
+
+    await user.clear(screen.getByLabelText("Titel"));
+    await user.type(screen.getByLabelText("Titel"), "Harbour");
+    await user.click(screen.getByRole("button", { name: "Spara" }));
+
+    expect(await screen.findByText("Sparad i biblioteket.")).toBeVisible();
+    expect(native.requests).toHaveLength(1);
+    expect(native.requests[0]).toMatchObject({
+      method: "POST",
+      path: "/companion/v1/library/captures",
+      body: {
+        url: "https://example.org/article",
+        title: "Harbour",
+        text: "Worth a read https://example.org/article",
+      },
+    });
+    expect(native.requests[0]?.idempotencyKey).toBeTruthy();
+  });
+
+  it("sends no text when the shared text is only the link", async () => {
+    const user = userEvent.setup();
+    declareEnabledRooms(["work", "library"]);
+    const native = nativeThatCaptures();
+    mount(native, LINK_ONLY);
+
+    await user.click(screen.getByRole("button", { name: "Spara" }));
+
+    await screen.findByText("Sparad i biblioteket.");
+    expect(native.requests[0]?.body).toEqual({
+      url: "https://example.org/article",
+      title: "How the harbour was built",
+    });
+  });
+
+  it("says in English that it is saved to the library", async () => {
+    const user = userEvent.setup();
+    declareEnabledRooms(["work", "library"]);
+    mount(nativeThatCaptures(), LINK_ONLY, "en");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved to the library.")).toBeVisible();
+  });
+
+  it("keeps a choice of Task or journal even when the Library is offered", async () => {
+    const user = userEvent.setup();
+    declareEnabledRooms(["work", "journal", "library"]);
+    const native = nativeThatCaptures();
+    mount(native, LINK_ONLY);
+
+    await user.click(screen.getByRole("button", { name: "Uppgift" }));
+    await user.click(screen.getByRole("button", { name: "Spara" }));
+
+    expect(await screen.findByText("Sparad som uppgift.")).toBeVisible();
+    expect(native.requests[0]?.path).toBe("/companion/v1/tasks");
+  });
+
+  it.each([
+    [403, "forbidden", "Telefonen har inte rätt att spara i biblioteket."],
+    [404, "not_found", "Biblioteket är avstängt på servern."],
+    [422, "validation_error", "Servern tog inte emot den."],
+  ])(
+    "says a %s in words, keeps the text and the choice, and Save sends it again",
+    async (status, _code, words) => {
+      const user = userEvent.setup();
+      declareEnabledRooms(["work", "library"]);
+      let calls = 0;
+      const native = fakeNative(() => {
+        calls += 1;
+        return calls === 1
+          ? { status, body: { detail: "private words" } }
+          : ok({ capture: { id: "c1" } });
+      });
+      mount(native, LINK_ONLY);
+
+      await user.clear(screen.getByLabelText("Titel"));
+      await user.type(screen.getByLabelText("Titel"), "Harbour");
+      await user.click(screen.getByRole("button", { name: "Spara" }));
+
+      expect(await screen.findByText(new RegExp(words))).toBeVisible();
+      expect(screen.getByLabelText("Titel")).toHaveValue("Harbour");
+      expect(screen.getByText("https://example.org/article")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Bibliotek" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(screen.queryByText(/private words/)).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "Spara" }));
+      expect(await screen.findByText("Sparad i biblioteket.")).toBeVisible();
+      // A refusal is final: the key of the attempt is forgotten, as for every tool (the retry of a lost answer keeps it, below).
+      expect(native.requests).toHaveLength(2);
+    },
+  );
+
+  it("points the owner to the grant command on a 403, in both languages", async () => {
+    const user = userEvent.setup();
+    declareEnabledRooms(["work", "library"]);
+    const native = fakeNative(() => ({ status: 403, body: {} }));
+    mount(native, LINK_ONLY, "en");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(/grant --scope companion:library:write/),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/isn’t allowed to save to the library/),
+    ).toBeVisible();
+    expect(shareLabelsSv.libraryForbidden).toContain(
+      "grant --scope companion:library:write",
+    );
+  });
+
+  it("puts the capture in the phone's outbox when no answer comes, says it waits, and sends the first attempt's key", async () => {
+    const user = userEvent.setup();
+    declareEnabledRooms(["work", "library"]);
+    const native = fakeNative(() => {
+      throw nativeError("network", 0);
+    });
+    mount(native, LINK_ONLY);
+
+    await user.click(screen.getByRole("button", { name: "Spara" }));
+
+    expect(await screen.findByText(shareLabelsSv.savedQueued)).toBeVisible();
+    const [kept] = [...native.records.values()];
+    expect(kept).toMatchObject({
+      kind: "capture_to_library",
+      generation: 0,
+      body: { url: "https://example.org/article" },
+    });
+    expect(kept?.idempotencyKey).toBe(native.requests[0]?.idempotencyKey);
+  });
+
+  it("keeps the text when no answer comes and the outbox cannot keep it, and the retry sends the same key", async () => {
+    const user = userEvent.setup();
+    declareEnabledRooms(["work", "library"]);
+    let calls = 0;
+    const native = fakeNative(() => {
+      calls += 1;
+      if (calls === 1) throw nativeError("network", 0);
+      return ok({ capture: { id: "c1" } });
+    });
+    native.queueRecordWrite.mockResolvedValue({ queued: false });
+    mount(native, LINK_ONLY);
+
+    await user.click(screen.getByRole("button", { name: "Spara" }));
+    expect(
+      await screen.findByText("Det gick inte att spara. Texten finns kvar."),
+    ).toBeVisible();
+    expect(screen.getByText("https://example.org/article")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Spara" }));
+    expect(await screen.findByText("Sparad i biblioteket.")).toBeVisible();
+    const keys = native.requests.map((request) => request.idempotencyKey);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it("has the same set of English and Swedish texts, with the Library's among them", () => {
+    expect(Object.keys(shareLabelsEn)).toEqual(Object.keys(shareLabelsSv));
+    expect(shareLabelsSv.kindLibrary).toBe("Bibliotek");
+    expect(shareLabelsEn.kindLibrary).toBe("Library");
+    expect(shareLabelsSv.savedLibrary).toBe("Sparad i biblioteket.");
   });
 });
 

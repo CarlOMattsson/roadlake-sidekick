@@ -430,10 +430,22 @@ def test_pending_lists_the_summary_and_the_items_without_a_description() -> None
         assert set(body["summary"]) == {"id", "today", "overdue"}
         assert (body["summary"]["today"], body["summary"]["overdue"]) == (1, 1)
         [item] = body["items"]
-        assert set(item) == {"id", "kind", "title", "task_id", "due_at"}
+        assert set(item) == {"id", "kind", "title", "task_id", "due_at", "version"}
+        # The version as it is now: an action on the notification is written against it.
+        assert item["version"] == 1
+        assert body["actions"] == ["complete", "reschedule"]
         assert item["kind"] == "due" and item["title"] == "med beskrivning"
         assert item["due_at"] == datetime(2026, 11, 9, 13, 0, tzinfo=UTC).isoformat()
         assert "Hemlig beskrivning" not in response.text
+
+
+@pytest.mark.integration
+def test_pending_offers_no_action_the_device_lacks_the_capability_for() -> None:
+    app, client, user_id, _token, _device, _clock = setup()
+    with client:
+        push_only = paired_token(client, app, user_id, scopes={"companion:push"})
+        body = client.get("/companion/v1/reminders/pending", headers=bearer(push_only)).json()
+    assert body["actions"] == []
 
 
 @pytest.mark.integration
@@ -442,6 +454,7 @@ def test_pending_is_empty_without_reminders_and_caps_at_twenty_items_newest_kept
     with client:
         assert client.get("/companion/v1/reminders/pending", headers=bearer(token)).json() == {
             "timezone": "Europe/Stockholm",
+            "actions": ["complete", "reschedule"],
             "items": [],
             "summary": None,
         }

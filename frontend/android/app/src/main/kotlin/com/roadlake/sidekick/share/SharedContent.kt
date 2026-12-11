@@ -2,7 +2,7 @@ package com.roadlake.sidekick.share
 
 /**
  * What another app shared to Sidekick, read from an `ACTION_SEND` intent (see [SharedContent.parse]). The page turns it
- * into a task or a journal entry only after the owner has seen it and pressed Save.
+ * into a task, a journal entry or a library capture only after the owner has seen it and pressed Save.
  *
  * [title] is the suggestion for the task title or the entry title: the sender's subject when it gave one, else the first
  * line of the text without its link, else the host of the link. It may be empty. [text] is the shared text as it came

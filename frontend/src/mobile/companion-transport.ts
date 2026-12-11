@@ -10,13 +10,11 @@
  * companion-work.ts (title, note, due date, place, priority); create_task and update_project are answered by that
  * planner too. The network itself is the typed SidekickNative plugin.
  *
- * A new or edited Task or Project, and a journal entry written or edited (the Journal is held encrypted on the phone),
- * that got no answer are put in the outbox the same way, and the call succeeds with a stand-in of the record
- * (companion-queued-records.ts): the room shows what the user wrote, and `offline.queuedRecordIds` names the records that
- * still wait so the room can draw them as waiting.
+ * A new or edited Task or Project, a journal entry written or edited, and a Library capture (the last two held encrypted on the
+ * phone) that got no answer are put in the outbox the same way, and the call succeeds with a stand-in of the record
+ * (companion-queued-records.ts): the room shows what the user wrote, and `offline.queuedRecordIds` names those that still wait.
  *
- * Shopping, Journal, license, Work writes, trash and Start are planned by companion-{shopping,journal,license,work,
- * trash,start}.ts; the default branch of plan() asks them in turn.
+ * Shopping, Journal, license, Work writes, trash, Start and Library: companion-{shopping,journal,license,work,trash,start,library}.ts.
  *
  * Offline: a call that got no answer because of the connection (the native codes `network` and `timeout`) fails with
  * CompanionNetworkError, so the room says `network`. A shopping purchase that got no answer is put in
@@ -33,7 +31,6 @@ import type {
   OfflineSupport,
   RoomTransport,
 } from "@/features/mcp-apps/room-types";
-import type { CompanionErrorCode } from "@/lib/mcp/errors";
 import {
   isConnectionCode,
   nativeErrorCode,
@@ -41,6 +38,7 @@ import {
   type NativeQuery,
   type PhotoUploadOptions,
 } from "./sidekick-native";
+import { errorCodeOf } from "./companion-error-code";
 import { UUID, type PlanHelpers, type Planned } from "./companion-plan";
 import {
   HIERARCHY_QUERY_KEYS,
@@ -54,6 +52,7 @@ import {
   JOURNAL_TOOLS,
   planJournal,
 } from "./companion-journal";
+import { LIBRARY_TOOLS, planLibrary } from "./companion-library";
 import { LICENSE_TOOLS, planLicense } from "./companion-license";
 import { START_TOOLS, planStart } from "./companion-start";
 import { TRASH_TOOLS, planTrash, trashCallSupported } from "./companion-trash";
@@ -134,6 +133,7 @@ export const COMPANION_TOOLS = [
   ...LICENSE_TOOLS,
   ...TRASH_TOOLS,
   ...START_TOOLS,
+  ...LIBRARY_TOOLS,
 ] as const;
 
 /** The arguments get_work_agenda takes (contracts/mcp-tools.generated.json); anything else is refused. */
@@ -156,8 +156,6 @@ const AGENDA_QUERY_KEYS: ReadonlySet<string> = new Set([
   "tags",
   "waiting",
 ]);
-
-const ERROR_CODE = /^[a-z][a-z0-9_]{0,63}$/;
 
 /**
  * No answer came because of the connection (no network, or none in time). Not a HostToolError: the room's error notice
@@ -263,34 +261,6 @@ function agendaQuery(args: Args): NativeQuery {
     if (text !== undefined) query[key] = text;
   }
   return query;
-}
-
-/** The closed status -> code table for answers whose body names no code of its own. */
-function codeOfStatus(status: number): CompanionErrorCode | undefined {
-  switch (status) {
-    case 401:
-      return "unauthorized";
-    case 403:
-      return "forbidden";
-    case 404:
-      return "not_found";
-    case 409:
-      return "conflict";
-    case 400:
-    case 422:
-      return "validation_error";
-    case 405:
-      return "method_not_allowed";
-    default:
-      return undefined;
-  }
-}
-
-/** The server's closed error code when its body carries one; else the code of the status; never free text. */
-function errorCodeOf(status: number, body: unknown): string | undefined {
-  const code = isArgs(body) ? body.code : undefined;
-  if (typeof code === "string" && ERROR_CODE.test(code)) return code;
-  return codeOfStatus(status);
 }
 
 /** What was planned for one call: the request, the key to forget when the write is settled, and what to queue. */
@@ -555,7 +525,7 @@ export class CompanionRoomTransport implements RoomTransport {
         return planned;
       }
       default: {
-        // The Work writes' and the Shopping, Journal, license, trash and Start closed lists; a name in none is not in the app.
+        // The closed lists of the Work writes, Shopping, Journal, license, trash, Start and Library; a name in none is not in the app.
         const helpers = this.helpers();
         const planned =
           planWorkWrite(name, rawArgs, helpers) ??
@@ -563,7 +533,8 @@ export class CompanionRoomTransport implements RoomTransport {
           planJournal(name, rawArgs, helpers) ??
           planLicense(name, rawArgs, helpers) ??
           planTrash(name, rawArgs, helpers) ??
-          planStart(name, rawArgs, helpers);
+          planStart(name, rawArgs, helpers) ??
+          planLibrary(name, rawArgs, helpers);
         if (!planned) throw new NotInAppError();
         return planned;
       }

@@ -32,6 +32,11 @@ MAX_COMPANION_BODY_BYTES = 256 * 1024
 # A photo upload: the largest photo (4 MiB) and thumbnail (128 KiB) plus the form around them.
 MAX_PHOTO_UPLOAD_BODY_BYTES = 4 * 1024 * 1024 + 128 * 1024 + 64 * 1024
 PHOTO_UPLOAD_PATH = "/companion/v1/journal/photos"
+# A page or text saved to the reading library: at most 200 000 characters of text, which is 800 000
+# bytes of UTF-8 at four bytes a character, plus a title, an address and the JSON around them. The
+# same size as the largest MCP body, so the memory bound of the buffering slots stays the same.
+MAX_LIBRARY_CAPTURE_BODY_BYTES = 1024 * 1024
+LIBRARY_CAPTURE_PATH = "/companion/v1/library/captures"
 MAX_WEBHOOK_BODY_BYTES = 8 * 1024
 MAX_DEFAULT_BODY_BYTES = 16 * 1024
 
@@ -67,9 +72,11 @@ def body_limit(path: str, companion: bool, webhook: bool = False) -> int:
     if webhook:
         return MAX_WEBHOOK_BODY_BYTES
     if companion:
-        return (
-            MAX_PHOTO_UPLOAD_BODY_BYTES if path == PHOTO_UPLOAD_PATH else MAX_COMPANION_BODY_BYTES
-        )
+        if path == PHOTO_UPLOAD_PATH:
+            return MAX_PHOTO_UPLOAD_BODY_BYTES
+        if path == LIBRARY_CAPTURE_PATH:
+            return MAX_LIBRARY_CAPTURE_BODY_BYTES
+        return MAX_COMPANION_BODY_BYTES
     if _is_mcp_endpoint(path):
         return MAX_MCP_BODY_BYTES
     return MAX_DEFAULT_BODY_BYTES

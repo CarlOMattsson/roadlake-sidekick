@@ -9,7 +9,7 @@ import type { RoomId } from "@/features/mcp-apps/router";
 export type SidekickShellLabels = {
   /** Accessible name of the room strip. */
   stripLabel: string;
-  /** Room names. The strip shows work, journal and shopping, then Mer with contacts and communications; Control is named by its own title. */
+  /** Room names. The strip shows work, journal and shopping, then Mer with contacts, communications and library; Control is named by its own title. */
   rooms: Record<RoomId, string>;
   /**
    * The strip's last cell, "Mer ⌄", and the name of its menu. While a room of Mer is open the cell shows that room's
@@ -101,11 +101,13 @@ export const sidekickShellLabelsSv: SidekickShellLabels = {
     contacts: "Kontakter",
     shopping: "Inköp",
     communications: "Kommunikation",
+    library: "Bibliotek",
     control: "Kontroll",
   },
   viewNames: {
     "start:suggestions": "Förslag",
     "start:automations": "Automationer",
+    "start:review": "Repetition",
     "work:agenda": "Agenda",
     "work:board": "Status",
     "work:hierarchy": "Projekt",
@@ -115,6 +117,8 @@ export const sidekickShellLabelsSv: SidekickShellLabels = {
     "contacts:list": "Kontakter",
     "journal:entry": "Anteckning",
     "shopping:lists": "Listor",
+    "library:item": "Källa",
+    "library:page": "Ämne",
   },
   backTo: (parent) => `Tillbaka till ${parent}`,
   collapse: "Fäll ihop",
@@ -156,6 +160,8 @@ export const sidekickShellLabelsSv: SidekickShellLabels = {
       "contacts:contact": "Kontakt",
       "journal:entry": "Anteckning",
       "journal:draft": "Utkast",
+      "library:item": "Källa",
+      "library:page": "Ämne",
     },
     close: {
       "start:suggestion": "Stäng förslaget",
@@ -166,6 +172,8 @@ export const sidekickShellLabelsSv: SidekickShellLabels = {
       "contacts:contact": "Stäng kontakten",
       "journal:entry": "Stäng anteckningen",
       "journal:draft": "Stäng utkastet",
+      "library:item": "Stäng källan",
+      "library:page": "Stäng ämnet",
     },
     closeOther: "Stäng",
     pick: {
@@ -174,6 +182,7 @@ export const sidekickShellLabelsSv: SidekickShellLabels = {
       work: "Välj en uppgift för att se den här",
       contacts: "Välj en kontakt för att se den här",
       journal: "Välj en anteckning för att se den här",
+      library: "Välj en källa för att läsa den här",
     },
     pickOther: "Välj en rad för att se den här",
     keysLabel: "Kortkommandon",
@@ -196,11 +205,13 @@ export const sidekickShellLabelsEn: SidekickShellLabels = {
     contacts: "Contacts",
     shopping: "Shopping",
     communications: "Communications",
+    library: "Library",
     control: "Control",
   },
   viewNames: {
     "start:suggestions": "Suggestions",
     "start:automations": "Automations",
+    "start:review": "Review",
     "work:agenda": "Agenda",
     "work:board": "Status",
     "work:hierarchy": "Projects",
@@ -210,6 +221,8 @@ export const sidekickShellLabelsEn: SidekickShellLabels = {
     "contacts:list": "Contacts",
     "journal:entry": "Entry",
     "shopping:lists": "Lists",
+    "library:item": "Source",
+    "library:page": "Topic",
   },
   backTo: (parent) => `Back to ${parent}`,
   collapse: "Collapse",
@@ -251,6 +264,8 @@ export const sidekickShellLabelsEn: SidekickShellLabels = {
       "contacts:contact": "Contact",
       "journal:entry": "Entry",
       "journal:draft": "Draft",
+      "library:item": "Source",
+      "library:page": "Topic",
     },
     close: {
       "start:suggestion": "Close the suggestion",
@@ -261,6 +276,8 @@ export const sidekickShellLabelsEn: SidekickShellLabels = {
       "contacts:contact": "Close the contact",
       "journal:entry": "Close the entry",
       "journal:draft": "Close the draft",
+      "library:item": "Close the source",
+      "library:page": "Close the topic",
     },
     closeOther: "Close",
     pick: {
@@ -269,6 +286,7 @@ export const sidekickShellLabelsEn: SidekickShellLabels = {
       work: "Choose a task to see it here",
       contacts: "Choose a contact to see it here",
       journal: "Choose an entry to see it here",
+      library: "Choose a source to read it here",
     },
     pickOther: "Choose a row to see it here",
     keysLabel: "Keyboard shortcuts",

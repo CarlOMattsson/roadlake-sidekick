@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workEn, workSv } from "@/features/work-app/shared/labels";
 import type {
   WorkProject,
@@ -33,6 +33,15 @@ function renderProject(
 }
 
 describe("the Project page's head", () => {
+  // A day within a week of today is written with its weekday, so the dates below need a fixed today.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-15T10:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("shows the Area name and the progress on one line", async () => {
     renderProject(
       { ...projectA, domain_id: DOMAIN_ID, tasks_done: 1, tasks_total: 3 },

@@ -19,7 +19,7 @@ import asyncio
 import base64
 import os
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
@@ -43,8 +43,13 @@ from tests.support.settings import make_settings
 
 #: Write tools the scenario exercises that commit no audit row, each with the reason. Only shrinks:
 #: a tool that starts to audit fails the test until it is removed here. Empty: every write tool
-#: audits.
-NO_AUDIT: dict[str, str] = {}
+#: audits, except the one below.
+NO_AUDIT: dict[str, str] = {
+    "answer_review": (
+        "an answer is a row of the answer log (card, grade, time, the app's key, channel) and that "
+        "log is its record; the use case audits no answer, so as to repeat none of it elsewhere"
+    ),
+}
 
 #: Tools whose audit event is also checked for replay: the same request again records no second
 #: event. They were the unaudited ones of n116; the board reorder is checked separately.
@@ -80,6 +85,16 @@ REPLAYED: tuple[str, ...] = (
     "run_ai_plan",
     "cancel_ai_step_run",
     "mark_automation_report_seen",
+    "update_library_settings",
+    "update_review_settings",
+    "save_to_library",
+    "capture_to_library",
+    "process_library_capture",
+    "update_library_item",
+    "save_library_page",
+    "propose_review_facts",
+    "suspend_review_card",
+    "trash_review_fact",
 )
 
 #: Write tools the scenario does not exercise yet. Only shrinks; remove a name when it is covered.
@@ -1100,6 +1115,90 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
         await call("set_memory_settings", {"expected_version": 1, "paused": True})
         await call("exclude_from_memory", {"kind": "task", "id": live["id"], "excluded": True})
 
+        # The Library and Repetition: both are switched on, a source is saved, a capture is saved
+        # and processed, a wiki page names the source, two facts are proposed and the owner decides
+        # (one card), then the card is answered and suspended and its fact goes to the trash.
+        await call("update_library_settings", {"idempotency_key": key + "libon", "enabled": True})
+        await call("update_review_settings", {"idempotency_key": key + "reviewon", "enabled": True})
+        source = (
+            await call(
+                "save_to_library",
+                {
+                    "idempotency_key": key + "libsave",
+                    "title": "Hedgehog winter",
+                    "body_markdown": "Hedgehogs sleep from November.",
+                },
+            )
+        )["item"]
+        capture = (
+            await call(
+                "capture_to_library",
+                {"idempotency_key": key + "libcapture", "text": "Moles dig tunnels at night."},
+            )
+        )["item"]
+        await call(
+            "process_library_capture",
+            {
+                "idempotency_key": key + "libprocess",
+                "item_id": capture["id"],
+                "expected_version": capture["version"],
+                "body_markdown": "Moles dig tunnels at night.",
+            },
+        )
+        await call(
+            "update_library_item",
+            {
+                "idempotency_key": key + "libupdate",
+                "item_id": source["id"],
+                "expected_version": source["version"],
+                "changes": {"read_next": True},
+            },
+        )
+        await call(
+            "save_library_page",
+            {
+                "idempotency_key": key + "libpage",
+                "title": "Garden animals",
+                "body_markdown": "See [[Hedgehog winter]].",
+                "item_ids": [source["id"]],
+            },
+        )
+        proposal = await call(
+            "propose_review_facts",
+            {
+                "idempotency_key": key + "libpropose",
+                "item_id": source["id"],
+                "facts": [
+                    {"prompt": "When do hedgehogs sleep?", "answer": "From November."},
+                    {"prompt": "Where do moles dig?", "answer": "Under the lawn."},
+                ],
+            },
+        )
+        kept, dropped = (fact["id"] for fact in proposal["facts"])
+        decided = await call(
+            "decide_review_facts",
+            {
+                "idempotency_key": key + "libdecide",
+                "proposal_id": proposal["proposal_id"],
+                "accepted_ids": [kept],
+                "rejected_ids": [dropped],
+            },
+        )
+        card = decided["facts"][0]["card_id"]
+        await call(
+            "answer_review",
+            {
+                "idempotency_key": key + "reviewanswer",
+                "card_id": card,
+                "grade": "good",
+                "reviewed_at": datetime.now(UTC).isoformat(),
+            },
+        )
+        await call(
+            "suspend_review_card", {"idempotency_key": key + "reviewsuspend", "card_id": card}
+        )
+        await call("trash_review_fact", {"idempotency_key": key + "libtrash", "fact_id": kept})
+
         # The webhook token made before the scenario started is revoked once the owner confirms.
         await call(
             "revoke_connection",
@@ -1196,6 +1295,12 @@ def test_the_board_reorder_replayed_with_the_same_key_records_the_event_once(
         "Dear landlord",
         "not-a-real-licence-key",
         "Doorbell hook",
+        "Hedgehog winter",
+        "Hedgehogs sleep from November.",
+        "Moles dig tunnels at night.",
+        "Garden animals",
+        "When do hedgehogs sleep?",
+        "Under the lawn.",
     ],
 )
 def test_audit_events_are_content_free(content: str, scenario: Scenario) -> None:

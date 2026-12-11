@@ -1,7 +1,8 @@
 """The neutral copy (`SIDEKICK_NEUTRAL_COPY`): a restored copy that stays quiet.
 
-The setting forces push, server AI and its check, webhooks, memory sending and scheduled backups
-off whatever their own variables say, and every entry point that acts on one of them stays idle.
+The setting forces push, server AI and its check, webhooks, memory sending, the library folder and
+scheduled backups off whatever their own variables say, and every entry point that acts on one of
+them stays idle.
 """
 
 import asyncio
@@ -41,6 +42,7 @@ ALL_ON: dict[str, Any] = {
     "backup_enabled": True,
     "backup_directory": Path("/var/lib/sidekick/backups"),
     "backup_encryption_key": SecretStr("k" * 44),
+    "library_vault_dir": Path("/srv/vault"),
 }
 
 

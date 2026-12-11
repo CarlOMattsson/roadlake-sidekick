@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { trashItem } from "@tests/helpers/trash-item";
 import { HistoryView } from "@/features/control-app/history-view";
 import { controlSv } from "@/features/control-app/labels";
 import { MemoryView } from "@/features/control-app/memory-view";
@@ -28,13 +29,12 @@ const ITEM_ID = "019f0000-0000-7000-8000-0000000000a1";
 
 const trashed: TrashList = {
   items: [
-    {
+    trashItem({
       kind: "task",
       id: TASK_ID,
       label: "Förbered pitchen",
-      trashed_at: "2026-10-31T13:30:00Z",
       version: 4,
-    },
+    }),
   ],
   has_more: false,
   next_cursor: null,

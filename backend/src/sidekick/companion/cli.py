@@ -5,6 +5,9 @@
         [--server-url https://sidekick.example]
     python -m sidekick.companion.cli grant --device-id UUID [--user-id UUID]
         (--scope companion:shopping:read [--scope ...] | --preset app)
+    python -m sidekick.companion.cli open [--user-id UUID]
+    python -m sidekick.companion.cli approve CODE --preset watch [--user-id UUID]
+        [--label "My watch"] [--device-days 30]
     python -m sidekick.companion.cli list [--user-id UUID]
     python -m sidekick.companion.cli revoke --device-id UUID [--user-id UUID]
 
@@ -25,6 +28,14 @@ not exactly one.
 phone paired before those rooms existed). It never removes one; the device keeps its credential.
 Like `pair` it shows the device's resulting rights in the app language on stderr.
 
+`open` and `approve` pair a device that has no keyboard, a watch. `open` accepts requests for 10
+minutes; the watch then asks and shows a short code. `approve` shows what the device calls itself,
+how long it has waited and what it would be allowed to do, and asks on stderr whether that code is
+on the watch in the owner's hand. Only "ja" or "yes" on stdin approves; anything else, an empty
+line and the end of the input included, deletes the request and exits 1. There is no flag that
+skips the question: it is what stops a stranger who talks the owner into approving their code. The
+only rights it can give are the preset `watch`.
+
 These commands read the database settings from the environment like `sidekick-admin`. They never
 print a device credential, and `list` never prints a secret.
 """
@@ -36,10 +47,18 @@ import hashlib
 import json
 import sys
 from collections.abc import Sequence
+from datetime import UTC, tzinfo
 from typing import TextIO
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
+from sidekick.companion.pairing_requests import (
+    WINDOW_TTL,
+    PairingRequestGone,
+    PairingRequestService,
+    PairingWindowTaken,
+    PendingRequest,
+)
 from sidekick.companion.persistence import CompanionDeviceStore
 from sidekick.companion.service import (
     DEFAULT_DEVICE_LIFETIME_DAYS,
@@ -47,6 +66,8 @@ from sidekick.companion.service import (
     CompanionDeviceService,
     CompanionDeviceView,
     PairingTicket,
+    checked_rights,
+    clean_label,
 )
 from sidekick.shared.auth import COMPANION_SCOPES, AuthService
 from sidekick.shared.cli_errors import run_guarded
@@ -57,6 +78,7 @@ PRESETS: dict[str, frozenset[str]] = {
         {
             "companion:tasks:read",
             "companion:tasks:complete",
+            "companion:tasks:reschedule",
             "companion:work:write",
             "companion:work:erase",
             "companion:push",
@@ -68,17 +90,42 @@ PRESETS: dict[str, frozenset[str]] = {
             "companion:start:read",
             "companion:suggestions:read",
             "companion:suggestions:decide",
+            "companion:library:read",
+            "companion:library:write",
+            "companion:review",
+        }
+    ),
+    # A watch is easily lost and shows little: today's Tasks and the shopping list, ticking them off
+    # and moving a Task to another day. `companion:tasks:read` is left out on purpose: it also opens
+    # contact names, notes and projects. `grant` only adds, so the preset starts narrow.
+    "watch": frozenset(
+        {
+            "companion:today:read",
+            "companion:tasks:complete",
+            "companion:tasks:reschedule",
+            "companion:shopping:read",
+            "companion:shopping:write",
         }
     ),
 }
+# The presets a device that asked by itself can be approved with.
+APPROVABLE_PRESETS = ("watch",)
 SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
     "companion:tasks:read": {
         "sv": "läsa uppgifter, steg, projekt och dagens agenda",
         "en": "read tasks, steps, projects, and today\u2019s agenda",
     },
+    "companion:today:read": {
+        "sv": "läsa dagens och försenade uppgifter (titel, projekt och tid, inga anteckningar)",
+        "en": "read today\u2019s and overdue tasks (title, project and time, no notes)",
+    },
     "companion:tasks:complete": {
         "sv": "bocka av och öppna uppgifter och steg igen",
         "en": "check off and reopen tasks and steps",
+    },
+    "companion:tasks:reschedule": {
+        "sv": "flytta en uppgift till en annan dag (inget annat i uppgiften ändras)",
+        "en": "move a task to another day (nothing else in the task changes)",
     },
     "companion:work:write": {
         "sv": (
@@ -138,6 +185,24 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
             "task or contact; also needs suggestions:read)"
         ),
     },
+    "companion:library:read": {
+        "sv": "läsa läsbiblioteket (sparade källor och deras text)",
+        "en": "read the reading library (saved sources and their text)",
+    },
+    "companion:library:write": {
+        "sv": (
+            "spara en sida eller text i läsbiblioteket och markera en källa som läst eller "
+            "nästa att läsa (kräver även library:read)"
+        ),
+        "en": (
+            "save a page or text to the reading library and mark a source read or read next "
+            "(also needs library:read)"
+        ),
+    },
+    "companion:review": {
+        "sv": "repetera kort: läsa dagens kort och svara på dem (korten är text från biblioteket)",
+        "en": "repeat cards: read the day\u2019s cards and answer them (a card is library text)",
+    },
     "companion:license": {
         "sv": "se licensstatus och ange instansens licensnyckel (bara instansens ägare)",
         "en": "see the license status and enter the instance\u2019s license key (owner only)",
@@ -172,7 +237,53 @@ NOTICES: dict[str, LocalizedText] = {
         "en": "Check code: {check}. The app shows the same code before the phone connects; "
         "if it differs, tap Cancel.",
     },
+    "opened": {
+        "sv": "Parkoppling är öppen till {until} ({minutes} minuter). Tryck Parkoppla på klockan "
+        "och kör sedan: approve <koden på klockan> --preset watch",
+        "en": "Pairing is open until {until} ({minutes} minutes). Tap Pair on the watch, then "
+        "run: approve <the code on the watch> --preset watch",
+    },
+    "window_taken": {
+        "sv": "En annan ägare har parkopplingen öppen. Försök igen om {minutes} minuter.",
+        "en": "Another owner has pairing open. Try again in {minutes} minutes.",
+    },
+    "asked": {
+        "sv": 'En enhet som kallar sig "{label}" bad om parkoppling för {seconds} sekunder sedan. '
+        "Den får:",
+        "en": 'A device calling itself "{label}" asked to pair {seconds} seconds ago. It gets:',
+    },
+    "one_other": {
+        "sv": "OBS: en annan enhet väntar också. Det är ovanligt.",
+        "en": "Note: one other device is also waiting. That is unusual.",
+    },
+    "others": {
+        "sv": "OBS: {others} andra enheter väntar också. Det är ovanligt.",
+        "en": "Note: {others} other devices are also waiting. That is unusual.",
+    },
+    "confirm": {
+        "sv": "Godkänn bara om koden {code} syns just nu på klockan du har på dig. Har du fått "
+        "koden av någon annan, svara nej.\nGodkänn? [ja/NEJ]",
+        "en": "Approve only if the code {code} is on the watch you are wearing right now. If "
+        "someone sent you the code, answer no.\nApprove? [yes/NO]",
+    },
+    "approved": {
+        "sv": "Godkänd. Klockan kopplas inom några sekunder. Inloggningen gäller i {days} dagar "
+        "och förnyas av klockan.",
+        "en": "Approved. The watch connects within seconds. Its sign-in lasts {days} days and "
+        "the watch renews it.",
+    },
+    "rejected": {
+        "sv": "Avvisad. Inget har kopplats.",
+        "en": "Rejected. Nothing was paired.",
+    },
+    "unknown_code": {
+        "sv": "Ingen väntande enhet har den koden. Börja om på klockan.",
+        "en": "No waiting device has that code. Start again on the watch.",
+    },
 }
+# The answers that approve, in either language; everything else rejects.
+YES_ANSWERS = frozenset({"ja", "yes"})
+MAX_ANSWER_LENGTH = 64
 
 
 PAIRING_LINK_SCHEME = "sidekick://pair"
@@ -236,10 +347,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         choices=sorted(PRESETS),
         help="named set of capabilities, only when written explicitly: "
-        "app = tasks, Inköp and Dagbok, notifications, license key (companion:tasks:read + "
-        "companion:tasks:complete + companion:push + companion:shopping:read/write + "
+        "app = tasks, Inköp, Dagbok and the reading library, notifications, license key "
+        "(companion:tasks:read + "
+        "companion:tasks:complete + companion:tasks:reschedule + companion:push + "
+        "companion:shopping:read/write + "
         "companion:journal:read/write + companion:license + companion:start:read + "
-        "companion:suggestions:read + companion:suggestions:decide)",
+        "companion:suggestions:read + companion:suggestions:decide + "
+        "companion:library:read/write + companion:review); "
+        "watch = today's tasks and the shopping list, read, tick off and move to another day "
+        "(companion:today:read + companion:tasks:complete + companion:tasks:reschedule + "
+        "companion:shopping:read/write)",
     )
     pair.add_argument(
         "--server-url",
@@ -269,12 +386,43 @@ def build_parser() -> argparse.ArgumentParser:
         choices=sorted(PRESETS),
         help="add a named set of capabilities, only when written explicitly (see pair)",
     )
+    opening = commands.add_parser(
+        "open", help="let a watch ask to be paired during the next 10 minutes"
+    )
+    opening.add_argument("--user-id", type=UUID, help=USER_ID_HELP)
+    _add_approve_arguments(
+        commands.add_parser(
+            "approve", help="show the device that asked with this code and, after a yes, pair it"
+        )
+    )
     listing = commands.add_parser("list", help="list the owner's companion devices")
     listing.add_argument("--user-id", type=UUID, help=USER_ID_HELP)
     revoke = commands.add_parser("revoke", help="revoke one companion device")
     revoke.add_argument("--device-id", type=UUID, required=True, help="the device to revoke")
     revoke.add_argument("--user-id", type=UUID, help=USER_ID_HELP)
     return parser
+
+
+def _add_approve_arguments(approve: argparse.ArgumentParser) -> None:
+    approve.add_argument(
+        "code",
+        nargs="+",
+        help="the code on the watch, e.g. BDFG-HJKL; case, spaces and the hyphen do not matter",
+    )
+    approve.add_argument("--user-id", type=UUID, help=USER_ID_HELP)
+    approve.add_argument(
+        "--preset",
+        required=True,
+        choices=APPROVABLE_PRESETS,
+        help="the rights the device gets; a device that asks by itself can only be a watch",
+    )
+    approve.add_argument("--label", help="the name to store instead of the one the device gave")
+    approve.add_argument(
+        "--device-days",
+        type=int,
+        default=DEFAULT_DEVICE_LIFETIME_DAYS,
+        help=f"device credential lifetime in days, 1 to {MAX_DEVICE_LIFETIME_DAYS}",
+    )
 
 
 def run(
@@ -284,6 +432,9 @@ def run(
     out: TextIO = sys.stdout,
     notice: TextIO | None = None,
     locale: AppLocale = DEFAULT_LOCALE,
+    *,
+    stdin: TextIO | None = None,
+    zone: tzinfo = UTC,
 ) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -299,6 +450,20 @@ def run(
         user_id = args.user_id or _only_active_owner(store)
     except ValueError as error:
         parser.error(str(error))
+    if args.command in ("open", "approve"):
+        desk = _RequestDesk(
+            PairingRequestService(store, auth), user_id, out, notice or sys.stderr, locale
+        )
+        if args.command == "open":
+            return desk.open(zone)
+        try:
+            checked_rights(PRESETS[args.preset], args.device_days)
+            label = None if args.label is None else clean_label(args.label)
+        except ValueError as error:
+            parser.error(str(error))
+        return desk.approve(
+            " ".join(args.code), args.preset, label, args.device_days, stdin or sys.stdin
+        )
     if args.command == "pair":
         try:
             ticket = service.create_pairing(
@@ -332,6 +497,93 @@ def run(
         parser.error("device not found")
     print(json.dumps({"revoked": str(args.device_id)}), file=out)
     return 0
+
+
+class _RequestDesk:
+    """The owner's side of a watch's request: opening the window, and the yes or no."""
+
+    def __init__(
+        self,
+        service: PairingRequestService,
+        user_id: UUID,
+        out: TextIO,
+        notice: TextIO,
+        locale: AppLocale,
+    ) -> None:
+        self._service = service
+        self._user_id = user_id
+        self._out = out
+        self._notice = notice
+        self._locale: AppLocale = locale
+
+    def open(self, zone: tzinfo) -> int:
+        minutes = int(WINDOW_TTL.total_seconds() // 60)
+        try:
+            expires_at = self._service.open(self._user_id)
+        except PairingWindowTaken:
+            self._say("window_taken", minutes=minutes)
+            return 1
+        self._say("opened", until=f"{expires_at.astimezone(zone):%H:%M}", minutes=minutes)
+        self._answer({"open_until": expires_at.isoformat()})
+        return 0
+
+    def approve(
+        self, code: str, preset: str, label: str | None, device_days: int, stdin: TextIO
+    ) -> int:
+        pending = self._service.preview(self._user_id, code)
+        if pending is None:
+            self._say("unknown_code")
+            return 1
+        scopes = PRESETS[preset]
+        self._show(pending, sorted(scopes))
+        if stdin.readline(MAX_ANSWER_LENGTH).strip().casefold() not in YES_ANSWERS:
+            return self._reject(pending)
+        try:
+            approved = self._service.approve(
+                self._user_id,
+                pending,
+                scopes=scopes,
+                label=label,
+                device_lifetime_days=device_days,
+            )
+        except PairingRequestGone:
+            self._say("unknown_code")
+            return 1
+        self._say("approved", days=approved.device_lifetime_days)
+        self._answer(
+            {
+                "approved": True,
+                "label": approved.label,
+                "scopes": list(approved.scopes),
+                "device_lifetime_days": approved.device_lifetime_days,
+                "claim_expires_at": approved.claim_expires_at.isoformat(),
+            }
+        )
+        return 0
+
+    def _reject(self, pending: PendingRequest) -> int:
+        if not self._service.reject(self._user_id, pending):
+            self._say("unknown_code")
+            return 1
+        self._say("rejected")
+        self._answer({"approved": False})
+        return 1
+
+    def _show(self, pending: PendingRequest, scopes: Sequence[str]) -> None:
+        self._say("asked", label=pending.label, seconds=pending.waited_seconds)
+        print("\n".join(_scope_lines(scopes, self._locale)), file=self._notice)
+        if pending.others_waiting == 1:
+            self._say("one_other")
+        elif pending.others_waiting:
+            self._say("others", others=pending.others_waiting)
+        self._say("confirm", code=pending.code)
+
+    def _say(self, name: str, **values: object) -> None:
+        text = localized(NOTICES[name], self._locale).format(**values)
+        print(text, file=self._notice, flush=True)
+
+    def _answer(self, document: dict[str, object]) -> None:
+        print(json.dumps(document, indent=2), file=self._out)
 
 
 def _only_active_owner(store: CompanionDeviceStore) -> UUID:
@@ -411,6 +663,7 @@ def _run_from_settings() -> int:
         CompanionDeviceStore(factory),
         create_auth_service(factory, settings),
         locale=settings.mcp_app_locale,
+        zone=settings.owner_zone,
     )
 
 

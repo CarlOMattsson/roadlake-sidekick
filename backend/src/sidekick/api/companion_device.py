@@ -3,7 +3,8 @@
 Added to the companion router by `create_companion_router` (sidekick.api.companion), which also
 supplies the route class, so every refusal here is the same versioned problem envelope and the
 request log carries only the operation name and the outcome. The routes are listed in the module
-docstring of `sidekick.api.companion`.
+docstring of `sidekick.api.companion`. How a watch asks to be paired before it calls `/pair` is in
+`sidekick.api.companion_pairing`.
 """
 
 from __future__ import annotations
@@ -85,13 +86,13 @@ async def _license_state(request: Request) -> dict[str, Any]:
     return view.as_json()
 
 
-def _count_pairing_failure(request: Request, *, limited: bool) -> None:
+def count_pairing_failure(request: Request, *, limited: bool) -> None:
     container_of(request).telemetry.count(
         "sidekick.companion.pairing_failures", {"companion.limited": str(limited).lower()}
     )
 
 
-def _spend_pairing_budget(request: Request, failed_pairings: PairingBudget) -> PairingReservation:
+def spend_pairing_budget(request: Request, failed_pairings: PairingBudget) -> PairingReservation:
     """Reserve one attempt BEFORE awaiting the exchange. Checking first and spending after would
     let any number of concurrent requests pass the check before the first one spends, so the
     budget is taken up front, atomically (no await between check and take). The budget is per
@@ -104,7 +105,7 @@ def _spend_pairing_budget(request: Request, failed_pairings: PairingBudget) -> P
     reservation = failed_pairings.admit(client)
     if reservation is not None:
         return reservation
-    _count_pairing_failure(request, limited=True)
+    count_pairing_failure(request, limited=True)
     raise CompanionProblem(
         429,
         "rate_limited",
@@ -132,7 +133,7 @@ def make_pair(
 
     async def pair(request: Request) -> JSONResponse:
         payload = await PAIR_BODY.read(request)
-        reservation = _spend_pairing_budget(request, failed_pairings)
+        reservation = spend_pairing_budget(request, failed_pairings)
         paired = await run_in_threadpool(
             device_service(request).exchange,
             payload.pairing_secret,
@@ -140,7 +141,7 @@ def make_pair(
         )
         if paired is None:
             # The reservation stays spent: failures are what consume the budget.
-            _count_pairing_failure(request, limited=False)
+            count_pairing_failure(request, limited=False)
             raise CompanionProblem(
                 401, "pairing_invalid", "Pairing secret is invalid, expired or already used"
             )

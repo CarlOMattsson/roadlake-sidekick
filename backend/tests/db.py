@@ -320,6 +320,9 @@ def clean_database(factory: sessionmaker[Session]) -> None:
         "push_reminders",
         "push_outbox",
         "push_subscriptions",
+        # A pairing request points at the pairing its approval created.
+        "companion_pairing_requests",
+        "companion_pairing_window",
         "companion_pairings",
         "personal_access_tokens",
         "users",

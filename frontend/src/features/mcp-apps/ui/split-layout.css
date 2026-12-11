@@ -70,7 +70,8 @@
     .sidekick-journal,
     .sidekick-shopping,
     .sidekick-communications,
-    .sidekick-control
+    .sidekick-control,
+    .sidekick-library
   ) {
   max-width: none;
   margin-inline: 0;

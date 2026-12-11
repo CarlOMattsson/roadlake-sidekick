@@ -1,20 +1,23 @@
 /**
  * The share sheet: what the phone shows when another app shares text or a link to Sidekick (ADR-005, "Amendment
  * 2026-11-15"). It is a small full-frame form, not a room: the shared text, a title the owner may edit, a choice between a
- * Task and a new entry in today's journal, and Save or Cancel. Nothing is written before Save.
+ * Task, a new entry in today's journal and, when the server names the library among its rooms, the Library, and Save or
+ * Cancel. Nothing is written before Save. A share with a link starts on the Library when it is offered, else on a Task.
  *
- * It writes through the rooms' own tools over the transport (`create_task`, `write_journal_entry`), so the companion
- * routes, their scopes and their idempotency are the ones the Work and Journal forms already use: a second Save of the
- * same text sends the same key, so a lost answer never writes twice. When no answer comes, the phone's outbox keeps
- * the write (the journal text encrypted) and the sheet says it is waiting for the network; when the outbox cannot keep
- * it, the sheet says so and keeps everything that was typed. A phone that is not paired never reaches this sheet: the
- * pairing screen says the text waits (pairing-gate.tsx).
+ * It writes through the rooms' own tools over the transport (`create_task`, `write_journal_entry`,
+ * `capture_to_library`), so the companion routes, their scopes and their idempotency are the ones the forms already use:
+ * a second Save of the same text sends the same key, so a lost answer never writes twice. When no answer comes, the
+ * phone's outbox keeps the write (the journal text and the library capture encrypted) and the sheet says it is waiting
+ * for the network; when the outbox cannot keep it, the sheet says so and keeps everything that was typed. The Library
+ * has no room in the app: a refusal (no right, room off, not accepted) says so in words and keeps the text. A phone that
+ * is not paired never reaches this sheet: the pairing screen says the text waits (pairing-gate.tsx).
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import { ownerToday } from "@/features/mcp-apps/app-timezone";
-import { roomEnabled } from "@/features/mcp-apps/enabled-rooms";
+import { HostToolError } from "@/features/mcp-apps/bridge";
+import { roomEnabled, roomNamed } from "@/features/mcp-apps/enabled-rooms";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import { toolOffered } from "@/features/mcp-apps/tool-support";
 import { Button } from "@/features/mcp-apps/ui/button";
@@ -24,17 +27,42 @@ import { Segmented } from "@/features/mcp-apps/ui/segmented";
 import { ErrorNotice } from "@/features/mcp-apps/ui/states";
 import { useMounted } from "@/features/mcp-apps/ui/use-mounted";
 import { isQueuedRecordId } from "./companion-queued-records";
-import { shareLabelsFor } from "./share-labels";
+import { libraryCaptureArgs } from "./share-capture";
+import { shareLabelsFor, type ShareLabels } from "./share-labels";
 import type { SharedText } from "./sidekick-native";
 import "./share-sheet.css";
 
-type Kind = "task" | "journal";
+type Kind = "task" | "journal" | "library";
 
-/** What the two write tools answer: the entry or the Task, as stored, or as its stand-in while the write waits. */
-type WrittenRecord = { entry?: { id?: unknown }; task?: { id?: unknown } };
+/**
+ * What the write tools answer: the entry or the Task, as stored, or as its stand-in while the write waits; for the
+ * Library a receipt, whose content is never read (only the stand-in's id says it waits).
+ */
+type WrittenRecord = {
+  entry?: { id?: unknown };
+  task?: { id?: unknown };
+  capture?: { id?: unknown };
+};
 
 /** A title takes 200 characters, for a task and for a journal entry alike. */
 const TITLE_MAX = 200;
+
+/** The words for a refusal of the Library save that is final; any other failure says the general line. */
+function failureLine(labels: ShareLabels, kind: Kind, cause: unknown): string {
+  if (kind !== "library" || !(cause instanceof HostToolError))
+    return labels.failed;
+  switch (cause.code) {
+    case "forbidden":
+      return labels.libraryForbidden;
+    case "not_found":
+      return labels.libraryOff;
+    case "conflict":
+    case "validation_error":
+      return labels.libraryRefused;
+    default:
+      return labels.failed;
+  }
+}
 
 export type ShareSheetProps = {
   transport: RoomTransport;
@@ -56,7 +84,18 @@ export function ShareSheet({
   const mounted = useMounted();
   const journalOffered =
     roomEnabled("journal") && toolOffered(transport, "write_journal_entry");
-  const [kind, setKind] = useState<Kind>("task");
+  const libraryOffered =
+    roomNamed("library") && toolOffered(transport, "capture_to_library");
+  // The owner's own choice, if any. Until then a link starts on the Library when it is offered, else on a Task; a choice
+  // the server no longer offers (the rooms were read again) falls back the same way.
+  const [chosen, setChosen] = useState<Kind | undefined>();
+  const standard: Kind = libraryOffered && share.link ? "library" : "task";
+  const kind: Kind =
+    chosen === "library" && !libraryOffered
+      ? standard
+      : chosen === "journal" && !journalOffered
+        ? standard
+        : (chosen ?? standard);
   const [title, setTitle] = useState(share.title);
   const [phase, setPhase] = useState<"editing" | "saving" | "saved">("editing");
   // The write got no answer and waits in the phone's outbox.
@@ -80,21 +119,30 @@ export function ShareSheet({
     setPhase("saving");
     try {
       const written =
-        kind === "journal"
-          ? await transport.call<WrittenRecord>("write_journal_entry", {
-              journal_date: ownerToday(),
-              title: trimmed,
-              source_text: share.text || trimmed,
-            })
-          : await transport.call<WrittenRecord>("create_task", {
-              title: trimmed,
-              // The shared text carries its own link; a text that only repeats the title adds nothing.
-              ...(share.text && share.text !== trimmed
-                ? { description: share.text }
-                : {}),
-            });
+        kind === "library"
+          ? await transport.call<WrittenRecord>(
+              "capture_to_library",
+              libraryCaptureArgs(share, trimmed),
+            )
+          : kind === "journal"
+            ? await transport.call<WrittenRecord>("write_journal_entry", {
+                journal_date: ownerToday(),
+                title: trimmed,
+                source_text: share.text || trimmed,
+              })
+            : await transport.call<WrittenRecord>("create_task", {
+                title: trimmed,
+                // The shared text carries its own link; a text that only repeats the title adds nothing.
+                ...(share.text && share.text !== trimmed
+                  ? { description: share.text }
+                  : {}),
+              });
       if (!mounted.current) return;
-      setQueued(isQueuedRecordId((written.entry ?? written.task)?.id));
+      setQueued(
+        isQueuedRecordId(
+          (written.entry ?? written.task ?? written.capture)?.id,
+        ),
+      );
       setPhase("saved");
     } catch (cause) {
       if (!mounted.current) return;
@@ -124,9 +172,11 @@ export function ShareSheet({
           <p role="status" className="mobile-share__saved">
             {queued
               ? labels.savedQueued
-              : kind === "journal"
-                ? labels.savedJournal
-                : labels.savedTask}
+              : kind === "library"
+                ? labels.savedLibrary
+                : kind === "journal"
+                  ? labels.savedJournal
+                  : labels.savedTask}
           </p>
           <div className="mobile-share__actions">
             <Button variant="primary" onClick={onClose}>
@@ -151,15 +201,20 @@ export function ShareSheet({
       >
         <h1 className="mobile-share__title">{labels.title}</h1>
         <form className="mobile-share__form" onSubmit={submit} noValidate>
-          {journalOffered ? (
+          {journalOffered || libraryOffered ? (
             <Segmented
               label={labels.kindLabel}
               options={[
                 { value: "task", label: labels.kindTask },
-                { value: "journal", label: labels.kindJournal },
+                ...(journalOffered
+                  ? [{ value: "journal" as const, label: labels.kindJournal }]
+                  : []),
+                ...(libraryOffered
+                  ? [{ value: "library" as const, label: labels.kindLibrary }]
+                  : []),
               ]}
               value={kind}
-              onChange={setKind}
+              onChange={setChosen}
               disabled={saving}
             />
           ) : null}
@@ -208,7 +263,7 @@ export function ShareSheet({
           {failure ? (
             <ErrorNotice
               locale={locale}
-              message={labels.failed}
+              message={failureLine(labels, kind, failure.cause)}
               cause={failure.cause}
               placement="row"
             />

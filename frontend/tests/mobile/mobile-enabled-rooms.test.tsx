@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   declareEnabledRooms,
   enabledRooms,
+  roomNamed,
 } from "@/features/mcp-apps/enabled-rooms";
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
@@ -87,7 +88,16 @@ describe("declareEnabledRooms", () => {
     declareEnabledRooms(["work"], doc);
     expect(doc.querySelectorAll('meta[name="sidekick-rooms"]')).toHaveLength(1);
     expect(enabledRooms(doc)).toEqual(["work"]);
+    declareEnabledRooms(["work"], doc, ["work", "library"]);
+    // A room the host does not draw stays in the server's list for those who ask for it by name, and is no room here.
+    expect(enabledRooms(doc)).toEqual(["work"]);
+    expect(roomNamed("library", doc)).toBe(true);
+    // Declared for the host too (as the backend does), the Library is a room like the others.
+    declareEnabledRooms(["work", "library"], doc);
+    expect(enabledRooms(doc)).toEqual(["work", "library"]);
+    expect(roomNamed("library", doc)).toBe(true);
     declareEnabledRooms(undefined, doc);
+    expect(roomNamed("library", doc)).toBe(false);
     expect(enabledRooms(doc)).toHaveLength(6);
   });
 });
@@ -106,6 +116,32 @@ describe("the rooms of the server in the mobile app", () => {
 
     await waitFor(() => expect(stripLabels()).toEqual(["Arbete", "Dagbok"]));
     expect(enabledRooms()).toEqual(["work", "journal"]);
+  });
+
+  it("keeps the Library's name for the share sheet, and draws no room, cell or link for it", async () => {
+    mount(phone(["work", "journal", "library"]), platformFor());
+
+    await waitFor(() => expect(stripLabels()).toEqual(["Arbete", "Dagbok"]));
+    expect(enabledRooms()).toEqual(["work", "journal"]);
+    expect(roomNamed("library")).toBe(true);
+    expect(roomNamed("shopping")).toBe(false);
+    expect(screen.queryByText(/bibliotek/i)).toBeNull();
+    expect(
+      screen
+        .getByRole("navigation", { name: "Rum" })
+        .querySelectorAll("button"),
+    ).toHaveLength(2);
+  });
+
+  it("names no Library for a server that does not say, and none for one that leaves it out", async () => {
+    mount(phone(undefined, []), platformFor());
+    await waitFor(() => expect(stripLabels()).toHaveLength(4));
+    expect(roomNamed("library")).toBe(false);
+    cleanup();
+
+    mount(phone(["work", "journal"]), platformFor());
+    await waitFor(() => expect(stripLabels()).toEqual(["Arbete", "Dagbok"]));
+    expect(roomNamed("library")).toBe(false);
   });
 
   it("leaves Kontroll out for an older server that lists no rooms", async () => {

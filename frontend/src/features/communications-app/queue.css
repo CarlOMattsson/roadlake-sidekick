@@ -152,7 +152,70 @@
   margin-inline-end: calc(-1 * var(--sk-s4) + var(--sk-hairline));
 }
 
-/* ---- Show all, the review's action row, what the room covers ---- */
+/* ---- What the room covers: one muted line over the groups, unfolding to its sources ---- */
+.sidekick-communications .comm-coverage {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-communications button.comm-coverage__line {
+  display: flex;
+  align-items: center;
+  gap: var(--sk-s1);
+  max-width: 100%;
+  min-height: var(--sk-tap);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sidekick-communications .comm-coverage__line > svg {
+  flex: none;
+}
+.sidekick-communications .comm-coverage__line[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.sidekick-communications .comm-coverage__body {
+  display: grid;
+  gap: var(--sk-s3);
+  padding-block-end: var(--sk-s2);
+}
+.sidekick-communications .comm-coverage__body > p {
+  margin: 0;
+}
+.sidekick-communications .comm-covered {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.sidekick-communications .comm-covered + .comm-covered {
+  margin-top: var(--sk-s3);
+}
+.sidekick-communications .comm-covered > span::first-letter {
+  text-transform: uppercase;
+}
+.sidekick-communications .comm-covered > span {
+  display: block;
+}
+.sidekick-communications .comm-covered__name {
+  font: var(--sk-type-label-strong);
+  color: var(--sk-fg);
+}
+.sidekick-communications .comm-covered__missed {
+  color: var(--sk-fg);
+}
+/* The line brings its own air, so the first group stands close under it. */
+.sidekick-communications
+  .comm-coverage
+  ~ .comm-groups
+  > .comm-group:first-child
+  > .comm-group__head {
+  margin-top: 0;
+}
+
+/* ---- Show all, the review's action row ---- */
 /* "Show all 14" under a group, its text in the title column. */
 .sidekick-communications button.comm-show-all {
   display: flex;
@@ -198,11 +261,6 @@
   opacity: 1;
   color: var(--sk-muted);
   cursor: default;
-}
-.sidekick-communications .comm-coverage {
-  margin: var(--sk-s3) 0 0;
-  font: var(--sk-type-meta);
-  color: var(--sk-muted);
 }
 .sidekick-communications .comm-review--button {
   display: grid;
