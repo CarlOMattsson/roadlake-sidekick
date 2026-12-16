@@ -39,7 +39,8 @@ import {
   type NativeQuery,
   type PhotoUploadOptions,
 } from "./sidekick-native";
-import { errorCodeOf } from "./companion-error-code";
+import { confirmGuarded } from "./decision-confirm";
+import { refusalOf } from "./companion-error-code";
 import { UUID, type PlanHelpers, type Planned } from "./companion-plan";
 import {
   HIERARCHY_QUERY_KEYS,
@@ -293,11 +294,8 @@ export class CompanionRoomTransport implements RoomTransport {
     if (name === "get_task" && isArgs(args) && isQueuedRecordId(args.task_id))
       return (await this.outbox.task(args.task_id)) as T;
     if (isArgs(args)) {
-      // A decision tool without a held ticket first reads what hands one out, as the bridge does in Claude.
-      const refresh = this.tickets.refreshFor(name, args);
-      if (refresh)
-        await this.call(refresh.tool, refresh.args).catch(() => undefined);
-      args = this.tickets.attach(name, args);
+      await confirmGuarded(this.native, name, args); // before a ticket is taken
+      args = await this.tickets.prepare(name, args, this.call);
     }
     const plan = this.plan(name, args);
     let answer;
@@ -325,8 +323,7 @@ export class CompanionRoomTransport implements RoomTransport {
     // Any definite answer below 500 settles the action, so its key is forgotten; a 5xx may be retried with it.
     if (plan.signature !== undefined && status < 500)
       this.pending.delete(plan.signature);
-    if (status < 200 || status >= 300)
-      throw new HostToolError(errorCodeOf(status, body));
+    if (status < 200 || status >= 300) throw refusalOf(status, body);
     if (!isArgs(body)) throw new HostToolError(undefined);
     let page: Args = body;
     if (plan.unwrap) {
@@ -352,6 +349,13 @@ export class CompanionRoomTransport implements RoomTransport {
     if (!this.native.uploadJournalPhoto) throw new NotInAppError();
     return this.native.uploadJournalPhoto(photo);
   }
+
+  /**
+   * Whether the owner can make this decision from here now: the read of the matter handed this phone its ticket (the
+   * Communications room offers a decision only then). The tools that read their own ticket at the call need no entry.
+   */
+  holdsDecision: NonNullable<RoomTransport["holdsDecision"]> = (name, args) =>
+    this.tickets.holds(name, args as Args);
 
   /**
    * The closed list is the answer: a room hides what it would call outside it (saved views, Control, archived).

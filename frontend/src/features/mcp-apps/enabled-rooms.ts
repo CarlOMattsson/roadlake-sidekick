@@ -30,8 +30,8 @@ export function enabledRooms(doc: Document = document): readonly RoomId[] {
  * not say) removes the meta: every room.
  *
  * `named` is what the server itself lists, when that is more than the rooms the host draws: the phone has no screen for
- * the Library, so it leaves it out of `rooms` (no strip cell, picker row or link) but keeps its name in `named`, which
- * `roomNamed` reads for the share sheet. It defaults to `rooms`.
+ * Control or Communications, so it leaves them out of `rooms` (no strip cell, picker row or link) but keeps their names
+ * in `named`, which `roomNamed` reads (the share sheet asks for the Library). It defaults to `rooms`.
  */
 export function declareEnabledRooms(
   rooms: readonly string[] | undefined,
@@ -64,8 +64,8 @@ function writeMeta(
 }
 
 /**
- * Whether the server names `name` among its rooms, whether or not the host draws it (the Library, which the phone
- * offers only as a choice in the share sheet and has no screen for). `enabledRooms` leaves such a room out, so no
+ * Whether the server names `name` among its rooms, whether or not the host draws it (the share sheet asks for the
+ * Library this way). `enabledRooms` leaves a room the host does not serve out, so no
  * strip cell, picker row or link can lead to it; this reads the server's own list. A declaration that is missing (the
  * server did not say, an older server) names nothing: a server that does not know the room has no route for it.
  */

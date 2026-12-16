@@ -8,6 +8,7 @@ import type {
 } from "../transport/transport";
 import type { AiLabels } from "./ai-labels";
 import { AiRunReview } from "./ai-run-review";
+import { confirmationText } from "../../mcp-apps/ui/confirmation-text";
 import { serverRunActive, type AiServerRun } from "./use-ai-server-run";
 import "./ai.css";
 
@@ -51,7 +52,12 @@ export function AiStepRun({
           locale={locale}
         />
       )}
-      {refusal === "failed" ? (
+      {refusal === "declined" || refusal === "no_lock" ? (
+        // Nothing was sent: no retry, "Kör" stays beside the line and the owner presses it again.
+        <p role="status" className="work-ai-run-note">
+          {confirmationText(refusal, locale)}
+        </p>
+      ) : refusal === "failed" ? (
         <ErrorNotice
           placement="row"
           locale={locale}

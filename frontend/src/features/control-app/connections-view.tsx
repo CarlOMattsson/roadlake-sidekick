@@ -10,12 +10,14 @@ import {
   NoticeLine,
   RowList,
   ViewOpenLink,
+  confirmationNotice,
   type Notice,
 } from "./control-parts";
 import { focusRowNear } from "./focus-row";
 import { receiptText, type ControlLabels } from "./labels";
 import {
   CONNECTIONS_REFUSED,
+  errorReason,
   writeFailure,
   type ConnectionRecord,
   type ConnectionsRead,
@@ -156,11 +158,16 @@ export function ConnectionsView({
       setConfirming(null);
       setFailedRow(item.id);
       const failure = writeFailure(error);
-      if (failure === "not_found") {
+      const refused = confirmationNotice(failure, labels.locale);
+      if (refused) {
+        setNotice(refused);
+      } else if (failure === "not_found") {
         setNotice({ text: labels.revokeGone });
         await reload();
       } else if (failure === "forbidden") {
         setNotice({ text: labels.revokeForbidden });
+      } else if (errorReason(error) === "own_device") {
+        setNotice({ text: labels.revokeOwnDevice });
       } else {
         setNotice({
           text: labels.revokeFailed,

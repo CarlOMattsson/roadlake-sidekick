@@ -450,6 +450,41 @@ describe("MemoryView changes", () => {
     });
   });
 
+  it.each([
+    ["confirmation_declined", controlSv, "Inte bekräftat. Inget har ändrats."],
+    [
+      "confirmation_unavailable",
+      controlSv,
+      "Telefonen saknar skärmlås. Lägg in ett för att kunna bekräfta.",
+    ],
+    ["confirmation_declined", controlEn, "Not confirmed. Nothing was changed."],
+  ])(
+    "a refused confirmation (%s) says its own sentence, without a retry",
+    async (code, labels, sentence) => {
+      const user = userEvent.setup();
+      const setMemory = vi.fn(() => Promise.reject(fail(code)));
+      render(
+        <MemoryView
+          initial={status}
+          transport={makeTransport(setMemory)}
+          labels={labels}
+        />,
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: labels === controlSv ? "Pausa minnet" : "Pause memory",
+        }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+      expect(
+        screen.queryByRole("button", {
+          name: labels === controlSv ? "Försök igen" : "Try again",
+        }),
+      ).toBeNull();
+      expect(setMemory).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("a stale version reads the status again and says so", async () => {
     const user = userEvent.setup();
     const setMemory = vi.fn(() => Promise.reject(fail("conflict")));

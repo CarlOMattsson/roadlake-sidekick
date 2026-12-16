@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { confirmationText } from "../../../mcp-apps/ui/confirmation-text";
 import { MessageBox } from "../../../mcp-apps/ui/message-box";
 import { ErrorNotice } from "../../../mcp-apps/ui/states";
 import type { WorkLabels } from "../../shared/labels";
@@ -44,6 +45,13 @@ export function WriteStatus({
           placement="row"
           locale={t.dateLocale}
           message={write.kind === "invalid" ? t.invalidChange : t.notFound}
+        />
+      )}
+      {write.kind === "unconfirmed" && (
+        <ErrorNotice
+          placement="row"
+          locale={t.dateLocale}
+          message={confirmationText(write.refusal, t.dateLocale)}
         />
       )}
       {write.kind === "failed" && write.action === "reload" && (

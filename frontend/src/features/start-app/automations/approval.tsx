@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 
+import { confirmationText } from "../../mcp-apps/ui/confirmation-text";
 import type { ReceiptState } from "../../mcp-apps/ui/receipt";
 import type { AutomationLabels } from "./labels";
 import {
@@ -210,6 +211,11 @@ export function ApprovalCard({
           ) : null}
         </div>
       )}
+      {state.refusal ? (
+        <p className="start-approval-error" role="alert">
+          {confirmationText(state.refusal, t.dateLocale)}
+        </p>
+      ) : null}
       {state.failed ? (
         <p className="start-approval-error" role="alert">
           {t.approveFailed}

@@ -1,7 +1,12 @@
 import { Fragment, type ReactNode } from "react";
 import { OpenLink } from "../mcp-apps/ui/open-link";
+import {
+  confirmationRefusalOf,
+  confirmationText,
+} from "../mcp-apps/ui/confirmation-text";
 import { ErrorNotice } from "../mcp-apps/ui/states";
 import type { ControlLabels } from "./labels";
+import type { WriteFailure } from "./transport";
 
 /** Rows an inline card lists before the rest is behind its open link. The card never scrolls. */
 export const INLINE_ROWS = 3;
@@ -11,6 +16,18 @@ export type Notice = {
   text: string;
   retry?: (() => void) | undefined;
 };
+
+/**
+ * What a write says when the phone's own confirmation did not give a yes (the owner declined, or the phone has no screen
+ * lock). Nothing was sent, so there is no retry; undefined for any other failure.
+ */
+export function confirmationNotice(
+  failure: WriteFailure,
+  locale: string,
+): Notice | undefined {
+  const refusal = confirmationRefusalOf(failure);
+  return refusal ? { text: confirmationText(refusal, locale) } : undefined;
+}
 
 /** A failure is the family's write error row (role="alert"). A saved write is not a notice but a receipt (ui/receipt). */
 export function NoticeLine({

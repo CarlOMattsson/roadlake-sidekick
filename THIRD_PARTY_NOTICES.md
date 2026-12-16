@@ -133,6 +133,7 @@ Licenses are checked by hand against each artifact's published POM (Gradle canno
 | androidx.arch.core:core-runtime | 2.2.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.asynclayoutinflater:asynclayoutinflater | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.autofill:autofill | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.biometric:biometric | 1.1.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.collection:collection | 1.1.0, 1.4.2, 1.4.4, 1.5.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.collection:collection-jvm | 1.4.2, 1.4.4, 1.5.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.collection:collection-ktx | 1.4.4, 1.5.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |

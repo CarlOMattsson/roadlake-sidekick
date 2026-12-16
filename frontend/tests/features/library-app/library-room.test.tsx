@@ -254,6 +254,23 @@ describe("saving with +", () => {
     expect(second!.args.idempotency_key).toBe(first!.args.idempotency_key);
   });
 
+  it("says it is saved, with no source to show, when the phone kept the capture for the network", async () => {
+    const { onNavigate } = setup({
+      capture_to_library: () => ({ capture: { id: "queued-1" } }),
+    });
+    await section("Läs härnäst");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Spara en länk eller text" }),
+    );
+    await userEvent.type(
+      screen.getByRole("textbox"),
+      "https://example.com/a{Enter}",
+    );
+    expect(await screen.findByText("Sparad i biblioteket")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Visa" })).toBeNull();
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
   it("says when the link was there already", async () => {
     setup({
       capture_to_library: () => ({

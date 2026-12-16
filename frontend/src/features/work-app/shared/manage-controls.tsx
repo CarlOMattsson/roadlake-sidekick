@@ -1,4 +1,8 @@
 import { useEffect, useRef } from "react";
+import {
+  confirmationRefusalOf,
+  confirmationText,
+} from "../../mcp-apps/ui/confirmation-text";
 import { UndoNotice } from "../../mcp-apps/ui/notice";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import type { ManageLabels } from "./manage-labels";
@@ -203,9 +207,12 @@ export function WriteNotice({
         </button>
       </div>
     );
-  // The record is gone or not yours to change: the text only explains, with no retry button.
-  const message =
-    failure === "forbidden"
+  // The record is gone or not yours to change, or the phone's confirmation gave no yes (nothing was sent): the text
+  // only explains, with no retry button.
+  const unconfirmed = confirmationRefusalOf(failure);
+  const message = unconfirmed
+    ? confirmationText(unconfirmed, labels.dateLocale)
+    : failure === "forbidden"
       ? labels.forbidden
       : failure === "not_found"
         ? labels.notFound

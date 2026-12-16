@@ -115,15 +115,16 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
     },
     "companion:work:write": {
         "sv": (
-            "skapa och ändra uppgifter, ändra projekt (titel, status, beskrivning, datum), "
-            "ordna tavlan, skriva stegen och ändra stegens åtgärder, flytta och gå igenom flera "
-            "uppgifter, länka externa referenser och lägga uppgifter i papperskorgen och ta "
-            "tillbaka dem"
+            "skapa och ändra uppgifter, skapa och ändra domäner, processer, projekt (titel, "
+            "status, beskrivning, datum) och sparade vyer, ordna tavlan, skriva stegen och ändra "
+            "stegens åtgärder, flytta och gå igenom flera uppgifter, länka externa referenser och "
+            "lägga uppgifter i papperskorgen och ta tillbaka dem"
         ),
         "en": (
-            "create and edit tasks, edit projects (title, status, description, dates), order the "
-            "board, write the steps and change the actions of a step, move and review several "
-            "tasks, link external references, and move tasks to the trash and restore them"
+            "create and edit tasks, create and edit Domains, Processes, Projects (title, status, "
+            "description, dates) and saved views, order the board, write the steps and change the "
+            "actions of a step, move and review several tasks, link external references, and move "
+            "tasks to the trash and restore them"
         ),
     },
     "companion:work:decide": {
@@ -196,11 +197,32 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
     },
     "companion:library:write": {
         "sv": (
-            "spara en sida eller text i läsbiblioteket och markera en källa som läst eller "
-            "nästa att läsa (kräver även library:read)"
+            "spara en sida eller text i läsbiblioteket, ändra en källa, skriva wikisidor, "
+            "ändra bibliotekets inställningar och lägga fakta i papperskorgen "
+            "(kräver även library:read)"
         ),
         "en": (
-            "save a page or text to the reading library and mark a source read or read next "
+            "save a page or text to the reading library, change a source, write wiki pages, "
+            "change the library settings and put facts in the trash (also needs library:read)"
+        ),
+    },
+    "companion:library:erase": {
+        "sv": (
+            "städa en sparad källa så att dess råtext tas bort för gott, vilket inte kan "
+            "ångras (kräver även library:read)"
+        ),
+        "en": (
+            "clean a saved source so that its raw text is removed for good, which cannot be "
+            "undone (also needs library:read)"
+        ),
+    },
+    "companion:library:decide": {
+        "sv": (
+            "godkänna eller avvisa fakta som en källa föreslår; ett ja blir ett repetitionskort "
+            "(kräver även library:read)"
+        ),
+        "en": (
+            "accept or reject the facts a source proposes; a yes becomes a repetition card "
             "(also needs library:read)"
         ),
     },
@@ -352,6 +374,16 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
         "en": (
             "save matters and write reply drafts; a draft is not approved from here "
             "(also needs communications:read)"
+        ),
+    },
+    "companion:communications:decide": {
+        "sv": (
+            "godkänna, ta tillbaka eller öppna om ett utkast till svar för exakt den text du ser; "
+            "ett svar skickas inte härifrån (kräver även communications:read)"
+        ),
+        "en": (
+            "approve, withdraw or reopen a reply draft for exactly the text you see; a reply is "
+            "not sent from here (also needs communications:read)"
         ),
     },
     "companion:search:read": {
@@ -523,8 +555,8 @@ def build_parser() -> argparse.ArgumentParser:
         "companion:control:read + companion:memory:write/erase + companion:connections:admin + "
         "companion:automations:read/write/decide + companion:work:decide + "
         "companion:journal:erase + companion:shoppinglist:read/write + "
-        "companion:review:read/write + companion:communications:read/write + "
-        "companion:search:read); "
+        "companion:review:read/write + companion:communications:read/write/decide + "
+        "companion:search:read + companion:library:erase/decide); "
         "watch = today's tasks and the shopping list, read, tick off and move to another day "
         "(companion:today:read + companion:tasks:complete + companion:tasks:reschedule + "
         "companion:shopping:read/write)",

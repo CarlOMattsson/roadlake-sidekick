@@ -184,8 +184,9 @@ Det här får du:
 Att tänka på:
 
 - Utan `--scope` eller `--preset` ger `pair` telefonen alla rättigheter (`--preset app`): uppgifter (läsa, klarmarkera,
-  skapa, ändra, lägga i papperskorgen och återställa, och radera uppgifter i papperskorgen för gott), att ändra projekt
-  (inte skapa dem), aviseringar, Inköp, Dagbok, startvyn, förslagsinkorgen inklusive att godkänna, avvisa och ångra
+  skapa, ändra, lägga i papperskorgen och återställa, och radera uppgifter i papperskorgen för gott), att skapa och ändra
+  domäner, processer, projekt och sparade vyer, aviseringar, Inköp, Dagbok, startvyn, förslagsinkorgen inklusive att
+  godkänna, avvisa och ångra
   (`companion:suggestions:decide`), läsbiblioteket och dagens repetitionskort, att flytta en uppgift till imorgon från en
   påminnelse och licensraden. Det finns en ägare, så telefonen får inte sina rättigheter en och en. En telefon som parades
   tidigare med presetet `app` (den har `companion:tasks:read`, `companion:tasks:complete` och `companion:push` och inget

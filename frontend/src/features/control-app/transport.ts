@@ -160,7 +160,11 @@ export type TrashTransport = Pick<
   "trash" | "restore" | "erase" | "empty"
 >;
 
-export { writeFailure, type WriteFailure } from "../../lib/mcp/errors";
+export {
+  errorReason,
+  writeFailure,
+  type WriteFailure,
+} from "../../lib/mcp/errors";
 
 /** The only undo tool the app calls. Any other undo_tool value gets no button. */
 export const UNDO_PURCHASE_TOOL = "set_shopping_item_purchased";

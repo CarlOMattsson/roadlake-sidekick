@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
+import { confirmationRefusalOfError } from "../mcp-apps/ui/confirmation-text";
 import { useUnsavedGuard } from "../mcp-apps/unsaved-guard";
 import {
   draftReducer,
@@ -166,8 +167,10 @@ export function useDraftEditor({
         },
         (error: unknown) => {
           const currentVersion = currentVersionOf(error);
+          const confirmation = confirmationRefusalOfError(error);
           dispatch({
             type: "decideFailed",
+            ...(confirmation ? { confirmation } : {}),
             ...(currentVersion !== undefined ? { currentVersion } : {}),
           });
         },

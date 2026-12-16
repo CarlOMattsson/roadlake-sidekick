@@ -33,7 +33,9 @@ export function failureNotice(
 ): BoardNotice {
   const kind = writeFailure(error);
   if (kind === "conflict") return { kind: "conflict" };
-  if (kind === "failed") return { kind, action, cause: error, row };
+  // No board write is one the phone confirms first, so a confirmation refusal cannot come here; read as a plain failure.
+  if (kind === "failed" || kind === "declined" || kind === "no_lock")
+    return { kind: "failed", action, cause: error, row };
   return { kind, action, row };
 }
 

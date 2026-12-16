@@ -1,5 +1,6 @@
 import { useContext, useState } from "react";
 import { aiUsageShown } from "../../mcp-apps/ai-usage-shown";
+import { confirmationText } from "../../mcp-apps/ui/confirmation-text";
 import { AiStepMark } from "../../mcp-apps/ui/ai-step-mark";
 import { ChevronDownIcon } from "../../mcp-apps/ui/icons";
 import { RoomMessageContext } from "../../mcp-apps/ui/room-context";
@@ -206,6 +207,13 @@ function ApprovalNotice({
     );
   if (approval === "forbidden") return <p role="alert">{a.approveForbidden}</p>;
   if (approval === "idle" || approval === "busy") return null;
+  // The phone's confirmation gave no yes: nothing was sent, so no retry; the owner presses "Godkänn plan" again.
+  if (approval === "declined" || approval === "no_lock")
+    return (
+      <p role="status" className="work-ai-meta">
+        {confirmationText(approval, locale)}
+      </p>
+    );
   return (
     <ErrorNotice
       placement="row"

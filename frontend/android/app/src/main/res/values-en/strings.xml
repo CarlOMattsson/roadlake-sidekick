@@ -51,6 +51,13 @@
         <item quantity="other">Sidekick · %1$d notifications</item>
     </plurals>
 
+    <string name="confirm_send">Confirm that the reply may be sent</string>
+    <string name="confirm_approve">Confirm the approval</string>
+    <string name="confirm_run">Confirm that the plan runs</string>
+    <string name="confirm_erase">Confirm that this is removed for good</string>
+    <string name="confirm_revoke">Confirm that the connection is closed</string>
+    <string name="confirm_cancel">Cancel</string>
+
     <string name="widget_preview_title">Today</string>
     <string name="widget_preview_task_1">Example task</string>
     <string name="widget_preview_task_2">Example task</string>

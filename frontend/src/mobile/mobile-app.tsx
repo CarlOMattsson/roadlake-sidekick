@@ -3,8 +3,8 @@
  * Projekt), the Journal and Shopping, in full mode, over CompanionRoomTransport. It is the Sidekick shell and the rooms
  * as they are; this file adds only what a phone around them needs: the room host for a transport that is not a
  * postMessage bridge, system Back, the launch hint, and the safe-area insets. No room is copied and there is no model to
- * message. The room strip stands at the top with the four rooms the app serves (MOBILE_STRIP_ROOMS) and Contacts under
- * Mer, those the server shows (SIDEKICK_ENABLED_ROOMS, read by server-rooms.ts; with Work alone there is no strip), and the narrow room
+ * message. The room strip stands at the top with the four rooms the app serves (MOBILE_STRIP_ROOMS) and Contacts, the
+ * Library and Communications under Mer, those the server shows (SIDEKICK_ENABLED_ROOMS, read by server-rooms.ts; with Work alone there is no strip), and the narrow room
  * picker takes its place when they do not fit; there is no bottom bar. What the app cannot answer (the AI drafts of the
  * Journal, the recipient search of Shopping, a ready conversation to start, the automations) the rooms leave out
  * themselves, by asking the transport which tools it has.
@@ -71,11 +71,12 @@ const MOBILE_VIEWS: NonNullable<RoomHost["availableViews"]> = {
 
 /**
  * The rooms the strip and the room picker offer: Start, then the three rooms as before (the order of PRIMARY_ROOM_IDS),
- * and Contacts under Mer (the device tools of companion:contacts:*, ADR-016). The Mer cell is there when the server
- * shows Contacts.
+ * and Contacts, the Library and Communications under Mer (the device tools of companion:contacts:*, companion:library:* and
+ * companion:communications:*, ADR-016).
+ * The Mer cell is there when the server shows one of them.
  */
 const MOBILE_STRIP_ROOMS = ["start", "work", "journal", "shopping"] as const;
-const MOBILE_MORE_ROOMS = ["contacts"] as const;
+const MOBILE_MORE_ROOMS = ["contacts", "library", "communications"] as const;
 
 /** Coming back to the foreground reads again only when the last read is older than this. */
 export const RESUME_REFRESH_AFTER_MS = 30_000;
@@ -174,6 +175,7 @@ export function MobileApp({
       updateModelContext: transport.updateModelContext,
       supportsTool: transport.supportsTool,
       supportsCall: transport.supportsCall,
+      holdsDecision: transport.holdsDecision,
       offline: transport.offline,
     }),
     [transport],

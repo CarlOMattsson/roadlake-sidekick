@@ -124,19 +124,19 @@ describe("the rooms of the server in the mobile app", () => {
     expect(enabledRooms()).toEqual(["work", "journal"]);
   });
 
-  it("keeps the Library's name for the share sheet, and draws no room, cell or link for it", async () => {
+  it("draws the Library under Mer when the server names it, and keeps its name for the share sheet", async () => {
     mount(phone(["work", "journal", "library"]), platformFor());
 
-    await waitFor(() => expect(stripLabels()).toEqual(["Arbete", "Dagbok"]));
-    expect(enabledRooms()).toEqual(["work", "journal"]);
+    await waitFor(() =>
+      expect(stripLabels()).toEqual(["Arbete", "Dagbok", "Mer"]),
+    );
+    expect(enabledRooms()).toEqual(["work", "journal", "library"]);
     expect(roomNamed("library")).toBe(true);
     expect(roomNamed("shopping")).toBe(false);
-    expect(screen.queryByText(/bibliotek/i)).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Mer" }));
     expect(
-      screen
-        .getByRole("navigation", { name: "Rum" })
-        .querySelectorAll("button"),
-    ).toHaveLength(2);
+      await screen.findByRole("button", { name: "Bibliotek" }),
+    ).toBeVisible();
   });
 
   it("names no Library for a server that does not say, and none for one that leaves it out", async () => {

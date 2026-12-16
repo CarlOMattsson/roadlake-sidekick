@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
+import { confirmationText } from "../../mcp-apps/ui/confirmation-text";
 import type { JournalLabels } from "../labels";
 import type { Confirm } from "./use-draft-confirm";
 import type { WriteState } from "./use-draft-writes";
@@ -51,6 +52,13 @@ export function DecisionBar({
       )}
       {confirm === undefined && editing && (
         <p className="journal-muted">{t.finishEditFirst}</p>
+      )}
+      {(write.kind === "declined" || write.kind === "no_lock") && (
+        <ErrorNotice
+          placement="row"
+          locale={t.dateLocale}
+          message={confirmationText(write.kind, t.dateLocale)}
+        />
       )}
       {write.kind === "failed" &&
         (write.action === "finalize" || write.action === "reject") && (

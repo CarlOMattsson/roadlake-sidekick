@@ -62,6 +62,14 @@
         <item quantity="other">Sidekick · %1$d aviseringar</item>
     </plurals>
 
+    <!-- The question before a decision the app guards (fingerprint, or the screen lock as the fallback). -->
+    <string name="confirm_send">Bekräfta att svaret får skickas</string>
+    <string name="confirm_approve">Bekräfta godkännandet</string>
+    <string name="confirm_run">Bekräfta att planen körs</string>
+    <string name="confirm_erase">Bekräfta att det tas bort för gott</string>
+    <string name="confirm_revoke">Bekräfta att anslutningen stängs</string>
+    <string name="confirm_cancel">Avbryt</string>
+
     <!-- Widget picker preview: made-up tasks. The picker draws in the system language, so these have a values-en variant. -->
     <string name="widget_preview_title">Idag</string>
     <string name="widget_preview_task_1">Exempeluppgift</string>

@@ -44,7 +44,11 @@ export type LibraryTransport = {
   ) => Promise<LibraryItemResult>;
   /** Turns the library on for the owner. */
   enable?: (key: string) => Promise<unknown>;
-  capture?: (capture: Capture, key: string) => Promise<LibraryItemResult>;
+  /** The saved source, or undefined when the phone kept the capture to send when there is a network. */
+  capture?: (
+    capture: Capture,
+    key: string,
+  ) => Promise<LibraryItemResult | undefined>;
   facts?: (itemId: string) => Promise<SourceFact[]>;
   trashFact?: (factId: string, key: string) => Promise<unknown>;
   /** A source to the trash at its version, answering the trash record's version, and back out of it. */
@@ -94,10 +98,10 @@ export function createLibraryTransport(
     ...(offered("capture_to_library")
       ? {
           capture: (capture: Capture, key: string) =>
-            call<LibraryItemResult>("capture_to_library", {
-              ...capture,
-              idempotency_key: key,
-            }),
+            call<LibraryItemResult | { capture: { id: string } }>(
+              "capture_to_library",
+              { ...capture, idempotency_key: key },
+            ).then((result) => ("item" in result ? result : undefined)),
         }
       : {}),
     ...(offered("list_review_facts")

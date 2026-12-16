@@ -116,7 +116,11 @@ describe("the device tool gateway of the companion transport (ADR-016)", () => {
 
     for (const name of GATEWAY_TOOLS)
       expect(transport.supportsTool(name)).toBe(true);
-    for (const name of ["decide_communication_draft", "get_contact", "execute"])
+    for (const name of [
+      "record_communication_delivery",
+      "get_contact",
+      "execute",
+    ])
       expect(transport.supportsTool(name)).toBe(false);
     const error = await transport
       .call("begin_communication_delivery", {})
@@ -309,7 +313,60 @@ describe("the device tool gateway of the companion transport (ADR-016)", () => {
 
     expect(error).toBeInstanceOf(HostToolError);
     expect((error as HostToolError).code).toBe("conflict");
+    expect((error as HostToolError).reason).toBe("stale_version");
   });
+
+  it.each([
+    "ai_runner_off",
+    "ai_budget_reached",
+    "ai_limit_reached",
+    "plan_changed",
+    "own_device",
+  ])("hands the room the closed conflict reason %s", async (reason) => {
+    const native = fakeNative(() => ({
+      status: 409,
+      body: { code: "conflict", reason, api_version: "companion.v1" },
+    }));
+    const transport = new CompanionRoomTransport(native);
+
+    const error = await transport
+      .call("set_priorities", {
+        expected_version: 1,
+        changes: [],
+        idempotency_key: KEY,
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(HostToolError);
+    expect((error as HostToolError).reason).toBe(reason);
+  });
+
+  it.each([
+    [409, "Hemlig anteckning om skilsmässan"],
+    [409, "not_a_known_reason"],
+    [403, "plan_changed"],
+    [422, "own_device"],
+  ])(
+    "drops a reason that is not a known conflict reason (%s, %s)",
+    async (status, reason) => {
+      const native = fakeNative(() => ({
+        status,
+        body: { reason, api_version: "companion.v1" },
+      }));
+      const transport = new CompanionRoomTransport(native);
+
+      const error = await transport
+        .call("set_priorities", {
+          expected_version: 1,
+          changes: [],
+          idempotency_key: KEY,
+        })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(HostToolError);
+      expect((error as HostToolError).reason).toBeUndefined();
+    },
+  );
 
   it("treats an answer without structured content as a failed call", async () => {
     const native = fakeNative(() => ok({ api_version: "companion.v1" }));

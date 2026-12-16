@@ -317,7 +317,7 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
         DeviceTool("get_today_brief", "companion:search:read"),
         # Communications: reading the queue and a matter, saving matters and reply drafts. A draft
         # is saved as editing, ready for review or cancelled, never approved: approving is the
-        # decision of the owner (`decide_communication_draft`) and is no row here, and sending is
+        # decision of the owner (`decide_communication_draft`, below), and sending is
         # `communications:deliver`, which no device holds. The reads also name the linked person,
         # task and project, each only when the device holds that room's capability.
         DeviceTool("get_communications", "companion:communications:read"),
@@ -330,6 +330,45 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
         DeviceTool(
             "save_communication_draft",
             "companion:communications:write",
+            also="companion:communications:read",
+        ),
+        # Library: the sources, the wiki pages, the library's settings and the facts kept from a
+        # source. It uses the reading library's own capabilities (`companion:library:read|write`).
+        # A write answers with the record, so it needs the read capability as well. Cleaning a
+        # capture (`process_library_capture`) throws away the raw text for good, so it is an erase.
+        # Deciding on the facts a source proposes is the owner's decision (a ticket bound to the
+        # proposal); a yes makes a Repetition card, which is what that capability grants, so the
+        # row's scopes include the Repetition write scope and no Repetition record is read or
+        # changed beyond it. `capture_to_library` keeps its own route (the share sheet and its
+        # encrypted outbox) and the vault export is a download, so neither is a row.
+        DeviceTool("list_library", "companion:library:read"),
+        DeviceTool("search_library", "companion:library:read"),
+        DeviceTool("get_library_item", "companion:library:read"),
+        DeviceTool("get_library_page", "companion:library:read"),
+        DeviceTool("list_review_facts", "companion:library:read"),
+        DeviceTool("save_to_library", "companion:library:write", also="companion:library:read"),
+        DeviceTool("update_library_item", "companion:library:write", also="companion:library:read"),
+        DeviceTool("save_library_page", "companion:library:write", also="companion:library:read"),
+        DeviceTool(
+            "update_library_settings", "companion:library:write", also="companion:library:read"
+        ),
+        DeviceTool(
+            "propose_review_facts", "companion:library:write", also="companion:library:read"
+        ),
+        DeviceTool("trash_review_fact", "companion:library:write", also="companion:library:read"),
+        DeviceTool(
+            "process_library_capture", "companion:library:erase", also="companion:library:read"
+        ),
+        DeviceTool(
+            "decide_review_facts", "companion:library:decide", also="companion:library:read"
+        ),
+        # Approving, withdrawing or reopening a reply draft is the owner's decision, a capability
+        # of its own. The call takes the ticket the read of that matter hands the device, bound to
+        # the device, the draft, the decision and the text the owner was shown. It hands the reply
+        # over to nobody: the owner's connector sends it afterwards, with `communications:deliver`.
+        DeviceTool(
+            "decide_communication_draft",
+            "companion:communications:decide",
             also="companion:communications:read",
         ),
     )
@@ -372,6 +411,10 @@ DENIED_SCOPE: Final = (
 )
 PHOTO_BYTES: Final = "Photos go through the multipart photo routes, never through the gateway."
 FILE_EXPORT: Final = "A file for download in Claude's app; a phone has no download to give it to."
+OWN_ROUTE: Final = (
+    "The share sheet saves through its own route, which keeps the capture in the phone's "
+    "encrypted outbox; the gateway would be a second way in."
+)
 UNREVIEWED: Final = "Not reviewed for devices yet; reviewed with its room, one room at a time."
 
 _DENIED_SCOPE_TOOLS: Final = (
@@ -417,38 +460,19 @@ _UNREVIEWED_COMMUNICATIONS: Final = (
     "set_communication_context",
     "record_communication_review",
     "poll_communications",
-    "decide_communication_draft",
 )
-
-_UNREVIEWED_LIBRARY: Final = (
-    "save_to_library",
-    "capture_to_library",
-    "process_library_capture",
-    "update_library_item",
-    "list_library",
-    "search_library",
-    "get_library_item",
-    "save_library_page",
-    "get_library_page",
-    "update_library_settings",
-    "export_library_vault",
-    "propose_review_facts",
-    "decide_review_facts",
-    "list_review_facts",
-    "trash_review_fact",
-)
-
 
 NOT_ON_DEVICES: Final[Mapping[str, str]] = {
     **dict.fromkeys(_DENIED_SCOPE_TOOLS, DENIED_SCOPE),
     **dict.fromkeys(_PHOTO_TOOLS, PHOTO_BYTES),
     "export_automation_report_html": FILE_EXPORT,
+    "export_library_vault": FILE_EXPORT,
+    "capture_to_library": OWN_ROUTE,
     **dict.fromkeys(
         (
             *_UNREVIEWED_WORK,
             *_UNREVIEWED_START,
             *_UNREVIEWED_COMMUNICATIONS,
-            *_UNREVIEWED_LIBRARY,
         ),
         UNREVIEWED,
     ),

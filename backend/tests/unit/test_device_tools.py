@@ -288,3 +288,25 @@ def test_the_connection_list_can_name_every_capability_a_device_may_hold() -> No
 
     assert len(COMPANION_SCOPES) <= MAX_CAPABILITIES - 8
     assert len(PRESETS["app"]) <= MAX_CAPABILITIES - 8
+
+
+def test_a_library_row_holds_no_scope_of_another_room_but_the_one_a_decision_makes() -> None:
+    """The library rows are the library's own: none holds a Work, Contacts or Journal scope, and
+    the device's other capabilities add none to them. Only the owner's decision on proposed facts
+    holds the Repetition write scope, because a yes makes a Repetition card."""
+
+    everything = _credential(*PRESETS["app"])
+    rows = [
+        tool for tool in DEVICE_TOOLS.values() if tool.capability.startswith("companion:library:")
+    ]
+    assert len(rows) == 13
+    for tool in rows:
+        own = {tool.capability, *([tool.also] if tool.also else [])}
+        for held in (everything, _credential(*own)):
+            scopes = device_tool_actor(held, tool).scopes
+            assert {scope.split(":")[0] for scope in scopes} <= {"library", "review"}, tool.name
+        alone = device_tool_actor(_credential(*own), tool).scopes
+        assert ("review:write" in alone) == (tool.name == "decide_review_facts"), tool.name
+    decide = DEVICE_TOOLS["decide_review_facts"]
+    held = device_tool_actor(_credential(decide.capability, "companion:library:read"), decide)
+    assert held.scopes == {"library:read", "library:write", "review:write"}

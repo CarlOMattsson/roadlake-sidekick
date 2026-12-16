@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
 import { errorReason } from "../../../lib/mcp/errors";
+import {
+  confirmationRefusalOf,
+  type ConfirmationRefusal,
+} from "../../mcp-apps/ui/confirmation-text";
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { useToolSupport } from "../../mcp-apps/tool-support";
 import { useMounted } from "../../mcp-apps/ui/use-mounted";
@@ -14,14 +18,25 @@ import {
 
 type Run = WorkAiRun["run"];
 
-/** Why the server did not queue the Step: a closed reason it gave, or the kind of refusal. */
+/**
+ * Why the Step was not queued: a closed reason the server gave, or the kind of refusal. `declined` and `no_lock` are the
+ * phone's own confirmation not giving a yes; nothing was sent then, so the owner just presses "Kör" again.
+ */
 export type RunRefusal =
+  | ConfirmationRefusal
   | "ai_budget_reached"
   | "ai_limit_reached"
   | "ai_runner_off"
   | "invalid"
   | "forbidden"
   | "failed";
+
+/** The confirmation refusal a run refusal is, when it is one of the two (the phone's own question got no yes). */
+export function runConfirmationRefusal(
+  kind: RunRefusal,
+): ConfirmationRefusal | undefined {
+  return kind === "declined" || kind === "no_lock" ? kind : undefined;
+}
 const REASONS = new Set<string>([
   "ai_budget_reached",
   "ai_limit_reached",
@@ -105,7 +120,11 @@ export function useAiServerRun(
           } else if (failure === "conflict" || failure === "not_found") {
             pendingRun.current = undefined;
             refresh();
-          } else setRefusal({ stepId, kind: failure });
+          } else {
+            // A confirmation that gave no yes sent nothing: the next press is a new run, with a key of its own.
+            if (confirmationRefusalOf(failure)) pendingRun.current = undefined;
+            setRefusal({ stepId, kind: failure });
+          }
         },
       )
       .finally(() => {
@@ -150,7 +169,9 @@ export function useAiServerRun(
     next:
       next &&
       !active &&
-      refusal?.stepId !== next.step.id &&
+      // A refusal stands in place of "Kör", except one the owner just repeats: then the button stays beside the line.
+      (refusal?.stepId !== next.step.id ||
+        runConfirmationRefusal(refusal.kind)) &&
       offers("run_ai_plan")
         ? next
         : undefined,

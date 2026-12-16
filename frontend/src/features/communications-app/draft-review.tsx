@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { buttonClass } from "../mcp-apps/ui/button";
+import { confirmationText } from "../mcp-apps/ui/confirmation-text";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { DraftLetter, OutLink } from "./draft-letter";
 import { draftForm, missingFor, type ServerDraft } from "./draft-state";
@@ -195,7 +196,8 @@ function ReviewFoot({
   onWrite: () => void;
 } & DraftSurroundings) {
   const t = labels.approval;
-  const { saving, failed, deciding, stale, refused } = draft.editor;
+  const { saving, failed, deciding, stale, refused, confirmation } =
+    draft.editor;
   const form = draftForm(server.state);
   const service = t.services[server.provider ?? "other"];
   const settled = useSettled(`${server.digest}/${server.state}`);
@@ -355,6 +357,11 @@ function ReviewFoot({
       {failed && !saving ? (
         <p className="comm-row-error" role="alert">
           {labels.saveFailed}
+        </p>
+      ) : null}
+      {confirmation && !held ? (
+        <p className="comm-row-error" role="alert">
+          {confirmationText(confirmation, labels.dateLocale)}
         </p>
       ) : null}
       {refused && !held ? (

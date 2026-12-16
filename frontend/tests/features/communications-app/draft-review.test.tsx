@@ -233,6 +233,23 @@ describe("the reply before it is approved", () => {
     expect(onReload).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    [communicationsSv, "declined", "Inte bekräftat. Inget har ändrats."],
+    [
+      communicationsSv,
+      "no_lock",
+      "Telefonen saknar skärmlås. Lägg in ett för att kunna bekräfta.",
+    ],
+    [communicationsEn, "declined", "Not confirmed. Nothing was changed."],
+  ] as const)(
+    "says its own sentence, not the generic refusal, when the phone's confirmation gave no yes (%#)",
+    (labels, confirmation, sentence) => {
+      show({}, { labels, editor: { confirmation } });
+      expect(screen.getByRole("alert").textContent).toBe(sentence);
+      expect(screen.queryByText(labels.approval.approveFailed)).toBeNull();
+    },
+  );
+
   it("says when the text is another than the one last seen", () => {
     show({}, { editor: { notice: "changed" } });
     expect(

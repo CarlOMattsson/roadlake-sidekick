@@ -17,6 +17,7 @@ import {
   RowList,
   ViewOpenLink,
   rowLimit,
+  confirmationNotice,
   type Notice,
 } from "./control-parts";
 import { ControlTable } from "./control-table";
@@ -237,7 +238,10 @@ export function TrashView({
       setConfirming(null);
       setFailedRow(item.id);
       const failure = writeFailure(error);
-      if (failure === "conflict" || failure === "not_found") {
+      const refused = confirmationNotice(failure, labels.locale);
+      if (refused) {
+        setNotice(refused);
+      } else if (failure === "conflict" || failure === "not_found") {
         pending.current = undefined;
         setNotice({
           text:
@@ -276,11 +280,14 @@ export function TrashView({
       receipt.show({ message: labels.emptyDone(result.removed, result.kept) });
     } catch (error) {
       setConfirming(null);
-      const forbidden = writeFailure(error) === "forbidden";
-      setNotice({
-        text: forbidden ? labels.eraseForbidden : labels.emptyFailed,
-        retry: forbidden ? undefined : () => void emptyAll(tasks),
-      });
+      const failure = writeFailure(error);
+      const forbidden = failure === "forbidden";
+      setNotice(
+        confirmationNotice(failure, labels.locale) ?? {
+          text: forbidden ? labels.eraseForbidden : labels.emptyFailed,
+          retry: forbidden ? undefined : () => void emptyAll(tasks),
+        },
+      );
     } finally {
       setBusy(null);
     }

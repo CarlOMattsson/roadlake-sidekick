@@ -2,6 +2,10 @@ import { useRef, useState } from "react";
 
 import { HostToolError } from "../../mcp-apps/bridge";
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
+import {
+  confirmationRefusalOfError,
+  type ConfirmationRefusal,
+} from "../../mcp-apps/ui/confirmation-text";
 import type { ReceiptState } from "../../mcp-apps/ui/receipt";
 import type { AutomationLabels } from "./labels";
 import { approveArguments, type AutomationRecord } from "./model";
@@ -15,6 +19,8 @@ export type ApprovalState = {
   confirmed: boolean;
   busy: boolean;
   failed: boolean;
+  /** The phone's confirmation gave no yes, so nothing was sent (set instead of `failed`). */
+  refusal: ConfirmationRefusal | null;
   /** Approve was pressed in the confirmation step before the box was ticked. */
   tickFirst: boolean;
 };
@@ -24,6 +30,7 @@ const START: ApprovalState = {
   confirmed: false,
   busy: false,
   failed: false,
+  refusal: null,
   tickFirst: false,
 };
 
@@ -68,6 +75,7 @@ export function useApproval({
       ...now,
       busy: true,
       failed: false,
+      refusal: null,
       tickFirst: false,
     }));
     approve(args).then(
@@ -81,8 +89,13 @@ export function useApproval({
           cause instanceof HostToolError &&
           cause.reason === "automation_changed";
         // A changed spec is read again; the step starts over on the new digest (the view keys the card by it).
+        const refusal = confirmationRefusalOfError(cause);
         setState((now) =>
-          changed ? START : { ...now, busy: false, failed: true },
+          changed
+            ? START
+            : refusal
+              ? { ...now, busy: false, refusal }
+              : { ...now, busy: false, failed: true },
         );
         if (changed) onChanged();
       },

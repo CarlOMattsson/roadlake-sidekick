@@ -44,6 +44,8 @@ export type ConnectionsLabels = {
   /** The receipt after a revoke ("Återkallad: Pixel 8", see `receiptText`). */
   revokedReceipt: string;
   revokeForbidden: string;
+  /** A phone is not revoked from itself: the server refuses with the reason `own_device`. */
+  revokeOwnDevice: string;
   revokeGone: string;
   revokeFailed: string;
   /** The one calm sentence when this connection may not read the list. */
@@ -132,6 +134,8 @@ export const connectionsEn: ConnectionsLabels = {
   revokeNo: "Cancel",
   revokedReceipt: "Revoked",
   revokeForbidden: "This connection may not revoke other connections.",
+  revokeOwnDevice:
+    "A phone can’t revoke itself. Revoke it from another device, or disconnect it in its own settings.",
   revokeGone: "That connection no longer exists. Refreshing the list.",
   revokeFailed: "Couldn’t revoke.",
   connectionsRefused:
@@ -196,6 +200,8 @@ export const connectionsSv: ConnectionsLabels = {
   revokedReceipt: "Återkallad",
   revokeForbidden:
     "Den här anslutningen får inte återkalla andra anslutningar.",
+  revokeOwnDevice:
+    "En telefon kan inte återkalla sig själv. Återkalla den från en annan enhet eller koppla från den i dess egna inställningar.",
   revokeGone: "Anslutningen finns inte längre. Listan uppdateras.",
   revokeFailed: "Det gick inte att återkalla.",
   connectionsRefused:

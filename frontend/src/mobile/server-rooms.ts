@@ -18,7 +18,10 @@
 import { useEffect, useState } from "react";
 
 import { declareOwnerTimeZone } from "@/features/mcp-apps/app-timezone";
-import { declareEnabledRooms } from "@/features/mcp-apps/enabled-rooms";
+import {
+  OPT_IN_ROOM_IDS,
+  declareEnabledRooms,
+} from "@/features/mcp-apps/enabled-rooms";
 import { ROOM_IDS } from "@/features/mcp-apps/router";
 import type { SidekickNativePlugin } from "./sidekick-native";
 
@@ -30,20 +33,19 @@ export type ServerRoomsNative = Pick<
 const ALL_ROOMS = "all";
 
 /**
- * The rooms the companion API does not serve: Control (the phone's settings stand in its place), Communications
- * (not on Android before its phase 4, issue #61) and the Library (the phone saves to it, and reads it in Claude).
+ * The rooms the companion API does not serve: Control (the phone's settings stand in its place). The Library and
+ * Communications are served by the device tools (ADR-016) and stand under Mer.
  */
-const PHONE_WITHOUT: readonly (typeof ROOM_IDS)[number][] = [
-  "control",
-  "communications",
-  "library",
-];
+const PHONE_WITHOUT: readonly (typeof ROOM_IDS)[number][] = ["control"];
 
-/** The rooms the phone draws: the server's list, or every room when it did not say, without those it cannot serve. */
+/**
+ * The rooms the phone draws: the server's list, or every room that is on without being asked for when it did not say
+ * (the opt-in rooms, the Library among them, need the server to name them), without those the phone cannot serve.
+ */
 function phoneRooms(rooms: readonly string[] | undefined): string[] {
-  return (rooms ?? ROOM_IDS).filter(
-    (room) => !(PHONE_WITHOUT as readonly string[]).includes(room),
-  );
+  return (
+    rooms ?? ROOM_IDS.filter((room) => !OPT_IN_ROOM_IDS.includes(room))
+  ).filter((room) => !(PHONE_WITHOUT as readonly string[]).includes(room));
 }
 
 /**
@@ -68,7 +70,7 @@ export function useServerRooms(
       zone: string | undefined,
     ) => {
       const shown = phoneRooms(rooms);
-      // The Library is not drawn, but the share sheet still asks whether the server names it.
+      // The share sheet asks whether the server names the Library, drawn or not.
       declareEnabledRooms(shown, document, rooms);
       declareOwnerTimeZone(zone);
       const roomsKey = rooms === undefined ? ALL_ROOMS : shown.join(",");

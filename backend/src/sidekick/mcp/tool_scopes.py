@@ -150,8 +150,9 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     "set_license_key": ToolScopes(("license:write",)),
     # The owner's connections: seeing and ending the other credentials is administrative too.
     **_tools(ToolScopes((CONNECTIONS_SCOPE,)), "list_connections", "revoke_connection"),
-    # Work: Projects, Domains, Processes, tags and saved views. The hierarchy lists the tasks and
-    # steps under its nodes only with the read scope of Tasks.
+    # Work: Projects, Domains, Processes, tags and saved views. `include_tasks` lists the tasks and
+    # steps under the nodes with the read scope of Tasks; a caller without `tasks:read` gets
+    # forbidden for that call, not the nodes alone.
     "get_work_hierarchy": ToolScopes(("projects:read",), optional=("tasks:read",)),
     # A Project's detail carries the counts of its Tasks.
     "get_project": ToolScopes(("projects:read", "tasks:read")),
@@ -296,8 +297,13 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     **_tools(
         ToolScopes(("communications:read",), optional=_COMMUNICATION_LINK_READS),
         "get_communications",
-        "get_communication_item",
         "poll_communications",
+    ),
+    # A matter's read also hands the app the proof for deciding on its drafts (`decision_entries`),
+    # which only one who may write drafts is given.
+    "get_communication_item": ToolScopes(
+        ("communications:read",),
+        optional=_sorted((*_COMMUNICATION_LINK_READS, "communications:write")),
     ),
     "save_communication_items": ToolScopes(
         ("communications:write",), optional=_COMMUNICATION_LINK_READS

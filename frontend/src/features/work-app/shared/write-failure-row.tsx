@@ -1,3 +1,7 @@
+import {
+  confirmationRefusalOf,
+  confirmationText,
+} from "../../mcp-apps/ui/confirmation-text";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import type { WriteFailure } from "../transport/transport";
 import type { WorkLabels } from "./labels";
@@ -22,8 +26,11 @@ export function WriteFailureRow({
 }) {
   // Not being allowed is calm text, not an error.
   if (failure === "forbidden") return <p>{t.forbiddenWrite}</p>;
-  const message =
-    failure === "conflict"
+  // The phone's confirmation gave no yes: nothing was sent, so its own sentence and no retry.
+  const unconfirmed = confirmationRefusalOf(failure);
+  const message = unconfirmed
+    ? confirmationText(unconfirmed, t.dateLocale)
+    : failure === "conflict"
       ? t.createConflict
       : failure === "invalid"
         ? t.invalidChange

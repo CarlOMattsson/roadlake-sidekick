@@ -15,6 +15,7 @@
  *   the Journal summary, pending sources and drafts (JOURNAL_TOOLS below), set_shopping_items_purchased and the
  *   Repetition tools (REVIEW_TOOLS below), the same way; the rest of Journal and Shopping keep their own routes
  *   search, recall_memory and get_today_brief (SEARCH_TOOLS) and the Communications reads and saves (COMMUNICATIONS_TOOLS)
+ *   the Library room (LIBRARY_GATEWAY_TOOLS): sources, wiki pages, the switch and the facts; the share sheet's save keeps its route
  *
  * Still closed: the name must be in `GATEWAY_TOOLS`, which only grows with the server's table; no URL or path comes from
  * the caller, and a write carries its key in the Idempotency-Key header (never in the body, which the server refuses).
@@ -23,7 +24,7 @@
  *
  * The tool's answer is wrapped (`{ api_version, tool, structured, tickets? }`); `structuredOf` takes the content out.
  * `tickets` are the decision tickets the tool issued (decision-tickets.ts). `DeviceTickets` keeps them and puts the one a
- * decision tool needs (revoke_connection, approve_automation, approve_ai_plan) into that call, once, as the bridge does in Claude.
+ * decision tool needs (revoke_connection, approve_automation, approve_ai_plan, decide_communication_draft) into that call, once, as the bridge does in Claude.
  */
 import {
   decisionTool,
@@ -155,15 +156,40 @@ const REVIEW_TOOLS = [
 const SEARCH_TOOLS = ["search", "recall_memory", "get_today_brief"] as const;
 
 /**
- * Communications (companion:communications:read|write): the queue, one matter with its drafts, and saving matters and
- * reply drafts. A draft is saved as editing, ready for review or cancelled; deciding on it and sending it are not in the
- * list, so this phone offers no approval and no hand-over.
+ * Communications (companion:communications:read|write|decide): the queue, one matter with its drafts, saving matters and
+ * reply drafts, and the owner's decision on a draft. A draft is saved as editing, ready for review or cancelled;
+ * decide_communication_draft approves, withdraws or reopens it with the ticket get_communication_item handed this phone
+ * (and asks for the fingerprint first, decision-confirm.ts). Sending is not in the list: the owner's connector sends the
+ * approved reply, never this phone.
  */
 const COMMUNICATIONS_TOOLS = [
   "get_communications",
   "get_communication_item",
   "save_communication_items",
   "save_communication_draft",
+  "decide_communication_draft",
+] as const;
+
+/**
+ * The Library room (companion:library:read|write|erase|decide): the lists, a source and a wiki page, the owner's changes to
+ * a source, a page and the switch, cleaning a capture, and the facts a source proposes. The share sheet's `capture_to_library`
+ * is not here: it keeps its own route and the encrypted outbox (companion-library.ts), and the vault download is not a
+ * device tool. `decide_review_facts` takes the ticket `propose_review_facts` or `list_review_facts` handed this phone.
+ */
+const LIBRARY_GATEWAY_TOOLS = [
+  "list_library",
+  "search_library",
+  "get_library_item",
+  "get_library_page",
+  "list_review_facts",
+  "save_to_library",
+  "update_library_item",
+  "save_library_page",
+  "update_library_settings",
+  "propose_review_facts",
+  "trash_review_fact",
+  "process_library_capture",
+  "decide_review_facts",
 ] as const;
 
 /** The tools answered by the gateway. A name is added when the backend table lists it. */
@@ -200,6 +226,7 @@ export const GATEWAY_TOOLS = [
   "get_automation_report",
   ...SEARCH_TOOLS,
   ...COMMUNICATIONS_TOOLS,
+  ...LIBRARY_GATEWAY_TOOLS,
 ] as const;
 
 /** The gateway tools that change something: they are sent with an idempotency key. */
@@ -230,10 +257,23 @@ const GATEWAY_WRITES: ReadonlySet<string> = new Set([
     (name) => name !== "get_review" && name !== "get_review_card",
   ),
   "set_shopping_items_purchased",
-  ...COMMUNICATIONS_TOOLS.filter((name) => name.startsWith("save_")),
+  ...COMMUNICATIONS_TOOLS.filter(
+    (name) => name.startsWith("save_") || name === "decide_communication_draft",
+  ),
+  ...LIBRARY_GATEWAY_TOOLS.filter(
+    (name) =>
+      name !== "search_library" &&
+      !name.startsWith("get_") &&
+      !name.startsWith("list_"),
+  ),
 ]);
 
 const BASE = "/companion/v1/tools/";
+
+/** Whether a gateway tool changes something (and so takes a key of its own), by name. */
+export function isGatewayWrite(name: string): boolean {
+  return GATEWAY_WRITES.has(name);
+}
 
 export function isGatewayTool(name: string): boolean {
   return (GATEWAY_TOOLS as readonly string[]).includes(name);
@@ -289,6 +329,14 @@ export class DeviceTickets {
       this.held.set(key, ticket);
   }
 
+  /** Whether the ticket of this very decision is held now (the room offers a decision only then, as in Claude). */
+  holds(name: string, args: Args): boolean {
+    const decision = ticketTool(name);
+    return (
+      decision !== undefined && this.held.has(ticketKeyOf(name, decision, args))
+    );
+  }
+
   /** The read that hands out fresh tickets for this call, when it is a decision tool and none is held. */
   refreshFor(
     name: string,
@@ -301,6 +349,20 @@ export class DeviceTickets {
       tool: decision.refresh.tool,
       args: decision.refresh.args(args[decision.objectArg]) as Args,
     };
+  }
+
+  /**
+   * The arguments ready to send. A decision tool without a held ticket first reads what hands one out (`read`), as the
+   * bridge does in Claude; then its ticket is added.
+   */
+  async prepare(
+    name: string,
+    args: Args,
+    read: (tool: string, args: Args) => Promise<unknown>,
+  ): Promise<Args> {
+    const refresh = this.refreshFor(name, args);
+    if (refresh) await read(refresh.tool, refresh.args).catch(() => undefined);
+    return this.attach(name, args);
   }
 
   /** The arguments with the held ticket of this decision added (and removed from here); as given when there is none. */

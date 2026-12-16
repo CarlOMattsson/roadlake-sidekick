@@ -4,6 +4,11 @@ import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { ApproveGroup } from "../../mcp-apps/ui/approve-group";
 import { buttonClass } from "../../mcp-apps/ui/button";
 import { Card } from "../../mcp-apps/ui/card";
+import {
+  confirmationRefusalOfError,
+  confirmationText,
+  type ConfirmationRefusal,
+} from "../../mcp-apps/ui/confirmation-text";
 import type { ReviewViewLabels } from "./labels";
 import type { FactProposal } from "./model";
 import { isDecidedElsewhere, type ReviewTransport } from "./transport";
@@ -29,9 +34,10 @@ export function FactProposalCard({
   const [from, setFrom] = useState(0);
   const [created, setCreated] = useState(0);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
-  const [state, setState] = useState<"idle" | "busy" | "failed" | "elsewhere">(
-    "idle",
-  );
+  // `declined`/`no_lock`: the phone's confirmation gave no yes, so nothing was sent.
+  const [state, setState] = useState<
+    "idle" | "busy" | "failed" | "elsewhere" | ConfirmationRefusal
+  >("idle");
   const key = useRef<PendingKey | undefined>(undefined);
   const batch = facts.slice(from, from + FACTS_PER_CHOICE);
   const part =
@@ -56,10 +62,15 @@ export function FactProposalCard({
         setState("idle");
       },
       (error: unknown) =>
-        setState(isDecidedElsewhere(error) ? "elsewhere" : "failed"),
+        setState(
+          confirmationRefusalOfError(error) ??
+            (isDecidedElsewhere(error) ? "elsewhere" : "failed"),
+        ),
     );
   }
 
+  const refusal =
+    state === "declined" || state === "no_lock" ? state : undefined;
   const meta = source ? t.factsFrom(source.title) : undefined;
   if (batch.length === 0 || state === "elsewhere")
     return (
@@ -103,12 +114,14 @@ export function FactProposalCard({
         }
         onApproveAll={decide}
         busy={state === "busy"}
-        failed={state === "failed"}
+        failed={state === "failed" || refusal !== undefined}
         words={{
           approve: t.create,
           busy: t.creating,
           none: t.noneChosen,
-          failed: t.decideFailed,
+          failed: refusal
+            ? confirmationText(refusal, t.dateLocale)
+            : t.decideFailed,
         }}
         action={
           <button

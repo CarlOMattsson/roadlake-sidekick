@@ -33,6 +33,21 @@ export type NativeRequest = {
   idempotencyKey?: string;
 };
 
+/**
+ * What the owner is about to do that the phone asks them to confirm with their fingerprint or screen lock first
+ * (decision-confirm.ts): `send` approves a reply to be sent, `approve` approves an automation or a plan for AI steps,
+ * `run` runs a plan on the server (it spends the AI budget), `erase` takes something away for good and `revoke` cuts a
+ * connection off. The native side only words the question by it.
+ */
+export type ConfirmReason = "send" | "approve" | "run" | "erase" | "revoke";
+
+/**
+ * The owner's answer. `canceled`: they dismissed it or it did not match (too many tries included); `no_lock`: the
+ * phone has no screen lock or fingerprint to ask, so nothing can be confirmed.
+ */
+export type ConfirmResult =
+  { confirmed: true } | { confirmed: false; reason: "canceled" | "no_lock" };
+
 /** The languages the app, and so the widget, has texts for. */
 export type NativeLocale = "sv" | "en";
 
@@ -330,6 +345,12 @@ export interface SidekickNativePlugin {
    * takes it when it can ask the owner what to make of it, so a share that arrives before pairing waits.
    */
   takeShare(): Promise<{ share?: SharedText }>;
+  /**
+   * Asks the owner for their fingerprint, or the screen lock as the fallback, before a decision the phone guards
+   * (decision-confirm.ts). A check on this phone only: the server's checks (capability, ticket) are unchanged. Resolves
+   * with the answer, also a no; rejects only when the question could not be asked.
+   */
+  confirmDecision(options: { reason: ConfirmReason }): Promise<ConfirmResult>;
   /**
    * `pairingLost`: the server refused the credential (401); it is already removed. `queueChanged`: a run of the
    * outbox ended (it may have sent queued purchases), so a room reads again. `shareReceived`: text was shared to the

@@ -374,6 +374,12 @@ COMPANION_NOT_CALLED: dict[str, str] = {
     "hands out; another owner's plan is refused in tests/api/test_companion_ai_plan_tools.py",
     "POST /tools/run_ai_plan": "needs a ticket that only a read of the caller's own plan hands "
     "out; another owner's plan is refused in tests/api/test_companion_ai_plan_tools.py",
+    "POST /tools/decide_communication_draft": "needs a ticket that only a read of the caller's "
+    "own matter hands out; another owner's draft is refused in "
+    "tests/api/test_companion_communications_decide.py",
+    "POST /tools/decide_review_facts": "needs a ticket that only the caller's own proposal or "
+    "list of proposed facts hands out; another owner's proposal is refused in "
+    "tests/api/test_companion_library_tools.py",
     "POST /pair": "exchanges a pairing secret; no owner credential, no record id",
     "POST /pair/requests": "a device asks to be paired; no owner credential, no record id, and the "
     "owner is the one whose window is open; the sweep for two owners is "
@@ -474,6 +480,11 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "POST /tools/create_shopping_list": "creates the caller's own list from a name",
     "POST /tools/get_review": "counts the caller's own cards that are up today; names no card",
     "POST /tools/update_review_settings": "the caller's own switch and limits; one row per owner, "
+    "no id",
+    "POST /tools/save_to_library": "saves the caller's own source from text fields; an address is "
+    "only a key",
+    "POST /tools/search_library": "a text query over the caller's own sources and wiki pages",
+    "POST /tools/update_library_settings": "the caller's own switch and note; one row per owner, "
     "no id",
     "POST /tools/search": "searches the caller's own records by a text; takes no id",
     "POST /tools/recall_memory": "recalls the caller's own facts by a text; takes no id",

@@ -79,19 +79,16 @@ def app() -> FastAPI:
     return companion_app(f"{DEFAULT_ENABLED_ROOMS},communications")
 
 
-def test_the_four_rows_are_the_reviewed_ones_and_deciding_and_sending_are_never_rows() -> None:
+def test_the_four_rows_are_the_reviewed_ones_and_sending_is_never_a_row() -> None:
     comms = {name for name in DEVICE_TOOLS if "communication" in name}
-    assert comms == ROWS
+    # Deciding on a draft is a fifth row with a capability of its own (see ..._decide.py).
+    assert comms == ROWS | {"decide_communication_draft"}
     assert {DEVICE_TOOLS[name].capability_class for name in ROWS} == {"read", "write"}
     assert DEVICE_TOOLS["save_communication_draft"].also == "companion:communications:read"
     assert DEVICE_TOOLS["save_communication_items"].also == "companion:communications:read"
     # A matter and a draft are saved while connected: each answers with a version.
     assert {DEVICE_TOOLS[name].offline for name in ROWS} == {Offline.NONE}
-    for name in (
-        "begin_communication_delivery",
-        "record_communication_delivery",
-        "decide_communication_draft",
-    ):
+    for name in ("begin_communication_delivery", "record_communication_delivery"):
         assert name not in DEVICE_TOOLS and name in NOT_ON_DEVICES
     assert "communications:deliver" in NEVER_ON_DEVICES
 
@@ -282,7 +279,9 @@ def test_a_phone_never_reaches_another_owners_matters(app: FastAPI) -> None:
 
 
 @pytest.mark.integration
-def test_sending_a_reply_or_deciding_on_it_is_not_a_route_at_all(app: FastAPI) -> None:
+def test_sending_a_reply_is_not_a_route_at_all_and_deciding_needs_its_own_capability(
+    app: FastAPI,
+) -> None:
     user_id = owner(app)
     with TestClient(app) as client:
         token = paired_token(client, app, user_id, scopes=WRITE)
@@ -290,11 +289,13 @@ def test_sending_a_reply_or_deciding_on_it_is_not_a_route_at_all(app: FastAPI) -
         for tool in (
             "begin_communication_delivery",
             "record_communication_delivery",
-            "decide_communication_draft",
             "poll_communications",
         ):
             response = call(client, token, tool, {"item_id": matter["id"]}, key=True)
             assert response.status_code == 404, response.text
+        # Reading and writing drafts does not open the owner's decision.
+        decision = call(client, token, "decide_communication_draft", {}, key=True)
+        forbidden(decision)
 
 
 @pytest.mark.integration

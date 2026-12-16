@@ -19,7 +19,7 @@ export function CaptureField({
 }: {
   capture: NonNullable<LibraryTransport["capture"]>;
   t: LibraryLabels;
-  onSaved: (result: LibraryItemResult) => void;
+  onSaved: (result: LibraryItemResult | undefined) => void;
   onClose: () => void;
 }) {
   const id = useId();

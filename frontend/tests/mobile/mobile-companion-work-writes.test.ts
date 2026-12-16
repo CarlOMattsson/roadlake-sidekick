@@ -3,6 +3,7 @@ import { HostToolError } from "@/features/mcp-apps/bridge";
 import {
   CompanionNetworkError,
   CompanionRoomTransport,
+  NotInAppError,
 } from "@/mobile/companion-transport";
 import { fakeNative, ok } from "@tests/helpers/fake-native";
 import {
@@ -183,6 +184,31 @@ describe("update_task edits over the companion route", () => {
 
     expect(error).toBeInstanceOf(HostToolError);
     expect(native.requests).toEqual([]);
+  });
+
+  it.each([
+    ["tags", { tags: ["a"] }],
+    ["a repeat rule", { recurrence: null }],
+    ["an estimate", { estimated_minutes: 20 }],
+    ["a status other than done and open", { status: "in_progress" }],
+    ["a status next to an edit", { status: "completed", title: "x" }],
+    ["nothing", {}],
+  ])("does not answer an update with %s", async (_label, changes) => {
+    const native = fakeNative(() => ok(TASK));
+    const transport = new CompanionRoomTransport(native);
+
+    const error = await transport
+      .call("update_task", {
+        task_id: TASK_ID,
+        version: 1,
+        idempotency_key: KEY,
+        changes,
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(NotInAppError);
+    expect(native.requests).toEqual([]);
+    expect(transport.supportsCall("update_task", { changes })).toBe(false);
   });
 
   it("refuses an empty change before anything is sent", async () => {

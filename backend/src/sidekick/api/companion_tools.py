@@ -27,6 +27,7 @@ from pydantic import RootModel
 
 from sidekick.api.companion import (
     API_VERSION,
+    CONFLICT_REASONS,
     CompanionProblem,
     CompanionRouter,
     CompanionRouteSpec,
@@ -68,10 +69,9 @@ _REFUSALS: dict[str, tuple[int, str, str]] = {
     "library_off": (422, "validation_error", "Request validation failed"),
     "review_off": (422, "validation_error", "Request validation failed"),
 }
-_CONFLICT_REASONS = ("stale_version", "not_completed", "own_device")
 
 
-def _problem(refusal: ToolRefusal) -> CompanionProblem:
+def refusal_problem(refusal: ToolRefusal) -> CompanionProblem:
     mapped = _REFUSALS.get(refusal.code)
     if mapped is None:
         # `unavailable`, `internal_error` and any code not listed: a server fault, not a client's.
@@ -80,7 +80,7 @@ def _problem(refusal: ToolRefusal) -> CompanionProblem:
     reason: str | None = None
     if refusal.code == "idempotency_conflict":
         reason = "idempotency_key_reused"
-    elif code == "conflict" and refusal.reason in _CONFLICT_REASONS:
+    elif code == "conflict" and refusal.reason in CONFLICT_REASONS:
         reason = refusal.reason
     elif refusal.code == "library_off":
         reason = "library_off"
@@ -109,7 +109,7 @@ def _handler(tool: DeviceTool) -> Callable[..., Awaitable[JSONResponse]]:
             correlation_id=str(request.scope.get("sidekick.correlation_id", "unknown")),
         )
         if isinstance(answer, ToolRefusal):
-            raise _problem(answer)
+            raise refusal_problem(answer)
         content: dict[str, Any] = {
             "api_version": API_VERSION,
             "tool": tool.name,

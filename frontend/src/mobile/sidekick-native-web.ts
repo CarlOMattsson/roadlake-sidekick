@@ -1,5 +1,6 @@
 import type {
   SidekickNativePlugin,
+  ConfirmResult,
   DeviceStatus,
   NativeResponse,
   PairingStatus,
@@ -96,6 +97,10 @@ export class SidekickNativeWeb implements SidekickNativePlugin {
   }
   takeShare(): Promise<{ share?: SharedText }> {
     return Promise.resolve({});
+  }
+  /** A browser has no screen lock to ask: nothing is confirmed, so nothing guarded is sent. */
+  confirmDecision(): Promise<ConfirmResult> {
+    return Promise.resolve({ confirmed: false, reason: "no_lock" });
   }
   addListener() {
     return Promise.resolve({ remove: () => Promise.resolve() });

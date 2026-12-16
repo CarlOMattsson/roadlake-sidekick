@@ -211,6 +211,36 @@ describe("an automation's approval", () => {
     expect(second).toBe(first);
   });
 
+  it.each([
+    ["confirmation_declined", "Inte bekräftat. Inget har ändrats."],
+    [
+      "confirmation_unavailable",
+      "Telefonen saknar skärmlås. Lägg in ett för att kunna bekräfta.",
+    ],
+  ])(
+    "says its own sentence when the phone's confirmation refuses (%s), not the generic failure",
+    async (code, sentence) => {
+      const { call } = openDetail(
+        {
+          approve_automation: () => {
+            throw new HostToolError(code);
+          },
+        },
+        invoices,
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Godkänn…" }));
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: "Godkänn" }));
+      expect(await screen.findByText(sentence)).toBeTruthy();
+      expect(
+        screen.queryByText("Det gick inte att godkänna. Försök igen."),
+      ).toBeNull();
+      // The step stays open to press again; nothing else was read or changed.
+      expect(screen.getByRole("button", { name: "Godkänn" })).toBeTruthy();
+      expect(approvals(call)).toHaveLength(1);
+    },
+  );
+
   it("offers no approval where the host has no approve_automation", async () => {
     const { transport } = transportOf(
       { get_automation: byId([invoices]), get_automation_report: () => report },

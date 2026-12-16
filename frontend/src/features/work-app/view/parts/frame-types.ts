@@ -1,3 +1,7 @@
+import {
+  confirmationRefusalOf,
+  type ConfirmationRefusal,
+} from "../../../mcp-apps/ui/confirmation-text";
 import type { RoomTarget } from "../../../mcp-apps/room-types";
 import type { WorkLabels } from "../../shared/labels";
 import {
@@ -43,6 +47,8 @@ export type WriteState =
   | { kind: "forbidden" }
   | { kind: "invalid" }
   | { kind: "notFound" }
+  /** The phone's own confirmation gave no yes (declined, or no screen lock): nothing was sent, so no retry. */
+  | { kind: "unconfirmed"; refusal: ConfirmationRefusal }
   | { kind: "failed"; action: "save" | "reload" | "write" };
 
 /** `write` is a Contact action outside the editor (alias, archive); its retry runs the action again. */
@@ -55,6 +61,8 @@ export function failureState(
   if (kind === "forbidden") return { kind: "forbidden" };
   if (kind === "invalid") return { kind: "invalid" };
   if (kind === "not_found") return { kind: "notFound" };
+  const refusal = confirmationRefusalOf(kind);
+  if (refusal) return { kind: "unconfirmed", refusal };
   return { kind: "failed", action };
 }
 

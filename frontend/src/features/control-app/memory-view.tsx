@@ -4,6 +4,7 @@ import {
   ControlRow,
   NoticeLine,
   ViewOpenLink,
+  confirmationNotice,
   type Notice,
 } from "./control-parts";
 import { PauseIcon, PlayIcon } from "../mcp-apps/ui/icons";
@@ -163,7 +164,10 @@ export function MemoryView({
     } catch (error) {
       setConfirming(undefined);
       const failure = writeFailure(error);
-      if (failure === "conflict") {
+      const refused = confirmationNotice(failure, labels.locale);
+      if (refused) {
+        setNotice(refused);
+      } else if (failure === "conflict") {
         setNotice({ text: labels.memoryConflict });
         await readAgain();
       } else {

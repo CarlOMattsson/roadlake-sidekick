@@ -63,6 +63,8 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // The fingerprint (or the screen lock) before a decision the app guards (SidekickNative.confirmDecision, ADR-016).
+    implementation "androidx.biometric:biometric:$androidxBiometricVersion"
     implementation project(':capacitor-android')
     implementation project(':companion-core')
     // The Today widget (ADR-005): Glance renders a native widget; WorkManager refreshes it and drains its outbox.

@@ -126,15 +126,17 @@ export function LibraryHome({
     setAdding(false);
     addButton.current?.focus();
   };
-  const onSaved = (result: LibraryItemResult) => {
+  // No result: the phone kept the capture for the network, so there is no source to show yet.
+  const onSaved = (result: LibraryItemResult | undefined) => {
     closeAdd();
     reread();
     receipt.show({
-      message: result.already_saved ? t.savedBefore : t.saved,
-      action: onNavigate && {
-        label: t.show,
-        onClick: () => onNavigate(itemTarget(result.item)),
-      },
+      message: result?.already_saved ? t.savedBefore : t.saved,
+      action: onNavigate &&
+        result && {
+          label: t.show,
+          onClick: () => onNavigate(itemTarget(result.item)),
+        },
     });
   };
 

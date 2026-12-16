@@ -200,6 +200,29 @@ class ProblemKind:
     extra_fields: tuple[str, ...] = ()
 
 
+# The closed reasons a use case's conflict may carry to a device: the ones the use cases behind the
+# device tools and the phone's own routes raise as a `ConflictError`. A reason that is not listed is
+# dropped, so the answer is a bare 409, and the error's own text is never sent either way.
+CONFLICT_REASONS: tuple[str, ...] = (
+    "stale_version",
+    "not_completed",
+    "own_device",
+    "plan_changed",
+    "plan_not_approved",
+    "step_not_ready",
+    "run_not_open",
+    "ai_limit_reached",
+    "ai_runner_off",
+    "ai_budget_reached",
+    "automation_changed",
+    "answer_not_changeable",
+    "library_page_exists",
+    "library_taken",
+    "library_item_processed",
+    "fact_already_decided",
+    "matter_resolved",
+)
+
 # Every refusal a companion route can answer. `tests/unit/test_companion_contract.py` checks that
 # each `CompanionProblem` raised in `sidekick.api.companion*` is listed here, and the published
 # contract (`contracts/companion-api.generated.json`) is built from it.
@@ -216,12 +239,10 @@ PROBLEMS: tuple[ProblemKind, ...] = (
         "Conflict",
         reasons=(
             "idempotency_key_reused",
-            "stale_version",
-            "not_completed",
+            *CONFLICT_REASONS,
             "no_subscription",
             "renewal_not_due",
             "pairing_closed",
-            "own_device",
         ),
         extra_fields=("renew_after",),
     ),
@@ -326,7 +347,7 @@ def _translate(error: Exception) -> CompanionProblem | None:
         reason: str | None = None
         if isinstance(error, IdempotencyKeyReusedError):
             reason = "idempotency_key_reused"
-        elif error.reason in ("stale_version", "not_completed"):
+        elif error.reason in CONFLICT_REASONS:
             reason = error.reason
         return CompanionProblem(409, "conflict", "Conflict", reason=reason)
     if isinstance(error, SidekickError):

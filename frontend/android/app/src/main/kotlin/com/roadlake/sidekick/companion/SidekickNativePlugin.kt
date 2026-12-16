@@ -2,6 +2,7 @@ package com.roadlake.sidekick.companion
 
 import android.content.Intent
 import android.util.Base64
+import androidx.fragment.app.FragmentActivity
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -376,6 +377,34 @@ class SidekickNativePlugin : Plugin() {
         pendingShare.set(shared)
         activity.intent = Intent()
         return true
+    }
+
+    /**
+     * Asks the owner for their fingerprint, or the screen lock, before a decision the page guards (`reason`: send,
+     * approve, run, erase or revoke; [DecisionConfirmation]). Resolves `{ confirmed: true }` or `{ confirmed: false,
+     * reason: "canceled" | "no_lock" }`. A check on this phone only: nothing is sent to the server and nothing is stored.
+     */
+    @PluginMethod
+    fun confirmDecision(call: PluginCall) {
+        val reason = ConfirmReason.parse(call.getString("reason"))
+        val host = activity as? FragmentActivity
+        if (reason == null) {
+            call.reject("bad_request", "bad_request")
+        } else if (host == null) {
+            call.reject("unavailable", "unavailable")
+        } else {
+            val texts = WidgetLocale.localized(host, WidgetLocaleStore(host).get())
+            bridge.executeOnMainThread {
+                DecisionConfirmation.ask(host, texts, reason) { answer ->
+                    call.resolve(
+                        when (answer) {
+                            Confirmation.Confirmed -> JSObject().put("confirmed", true)
+                            is Confirmation.Declined -> JSObject().put("confirmed", false).put("reason", answer.reason)
+                        },
+                    )
+                }
+            }
+        }
     }
 
     /** The page says Today changed. Never fails: the widget is a convenience, not part of the page's work. */

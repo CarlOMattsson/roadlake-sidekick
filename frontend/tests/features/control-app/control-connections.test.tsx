@@ -514,6 +514,68 @@ describe("Återkalla", () => {
     expect(revokeConnection).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["confirmation_declined", controlSv, "Inte bekräftat. Inget har ändrats."],
+    [
+      "confirmation_unavailable",
+      controlSv,
+      "Telefonen saknar skärmlås. Lägg in ett för att kunna bekräfta.",
+    ],
+    ["confirmation_declined", controlEn, "Not confirmed. Nothing was changed."],
+  ])(
+    "says its own sentence, without a retry, when the confirmation is refused (%s)",
+    async (code, labels, sentence) => {
+      const user = userEvent.setup();
+      const { transport, revokeConnection } = makeTransport({
+        revoke: vi.fn<Revoke>(() => Promise.reject(fail(code))),
+      });
+      renderView(full4, transport, { labels });
+
+      await user.click(
+        screen.getByRole("button", {
+          name: labels.revokeLabel("Pixel 8"),
+        }),
+      );
+      await user.click(
+        within(screen.getByRole("group")).getByRole("button", {
+          name: labels.revokeYes,
+        }),
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+      expect(screen.queryByRole("button", { name: labels.retry })).toBeNull();
+      expect(revokeConnection).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("says a phone cannot revoke itself, without a retry, on the conflict own_device", async () => {
+    const user = userEvent.setup();
+    const { transport, revokeConnection } = makeTransport({
+      revoke: vi.fn<Revoke>(() =>
+        Promise.reject(
+          Object.assign(new Error("conflict"), {
+            code: "conflict",
+            reason: "own_device",
+          }),
+        ),
+      ),
+    });
+    renderView(full4, transport);
+
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
+    await user.click(
+      within(screen.getByRole("group")).getByRole("button", {
+        name: "Återkalla",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      controlSv.revokeOwnDevice,
+    );
+    expect(screen.queryByRole("button", { name: "Försök igen" })).toBeNull();
+    expect(revokeConnection).toHaveBeenCalledTimes(1);
+  });
+
   it("says the connection is gone and reads the list again on not_found", async () => {
     const user = userEvent.setup();
     const { transport, connections } = makeTransport({

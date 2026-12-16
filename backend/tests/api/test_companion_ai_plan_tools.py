@@ -498,6 +498,7 @@ def test_running_the_plan_is_refused_while_the_server_does_not_run_steps(app: Fa
         response = run_plan(client, token, approved)
         assert response.status_code == 409, response.text
         assert response.json()["code"] == "conflict"
+        assert response.json()["reason"] == "ai_runner_off"
         assert step_states(client, token) == ["ready"]
 
 
@@ -511,4 +512,5 @@ def test_running_the_plan_stops_at_the_spending_cap() -> None:
         approved = structured(approve(client, token, propose(client, token, task)))["plan"]
         response = run_plan(client, token, approved)
         assert response.status_code == 409, response.text
+        assert response.json()["reason"] == "ai_budget_reached"
         assert step_states(client, token) == ["ready"]

@@ -227,6 +227,44 @@ describe("Radera för gott on a task row", () => {
     );
   });
 
+  it.each([
+    ["confirmation_declined", controlSv, "Inte bekräftat. Inget har ändrats."],
+    [
+      "confirmation_unavailable",
+      controlSv,
+      "Telefonen saknar skärmlås. Lägg in ett för att kunna bekräfta.",
+    ],
+    ["confirmation_declined", controlEn, "Not confirmed. Nothing was changed."],
+  ])(
+    "says its own sentence, without a retry, when the confirmation is refused (%s)",
+    async (code, labels, sentence) => {
+      const user = userEvent.setup();
+      const { transport, erase } = makeTransport({
+        erase: vi.fn<Erase>(() => Promise.reject(fail(code))),
+      });
+      renderTrash([task], transport, labels);
+
+      await user.click(
+        screen.getByRole("button", {
+          name:
+            labels === controlSv
+              ? "Radera Förbered pitchen för gott"
+              : "Delete Förbered pitchen permanently",
+        }),
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: labels === controlSv ? "Radera" : "Delete",
+        }),
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+      expect(screen.getByText("Förbered pitchen")).toBeVisible();
+      expect(screen.queryByRole("button", { name: labels.retry })).toBeNull();
+      expect(erase).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("offers a retry after a plain failure and keeps the row", async () => {
     const user = userEvent.setup();
     const { transport, erase } = makeTransport({
@@ -293,6 +331,40 @@ describe("what cannot be deleted for good", () => {
 });
 
 describe("Töm papperskorgen", () => {
+  it.each([
+    ["confirmation_declined", controlSv, "Inte bekräftat. Inget har ändrats."],
+    [
+      "confirmation_unavailable",
+      controlSv,
+      "Telefonen saknar skärmlås. Lägg in ett för att kunna bekräfta.",
+    ],
+    ["confirmation_declined", controlEn, "Not confirmed. Nothing was changed."],
+  ])(
+    "says its own sentence, without a retry, when the confirmation is refused (%s)",
+    async (code, labels, sentence) => {
+      const user = userEvent.setup();
+      const { transport, empty } = makeTransport({
+        empty: vi.fn<Empty>(() => Promise.reject(fail(code))),
+      });
+      renderTrash([task, second], transport, labels);
+
+      await user.click(
+        screen.getByRole("button", {
+          name: labels === controlSv ? "Töm papperskorgen" : "Empty the trash",
+        }),
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: labels === controlSv ? "Radera" : "Delete",
+        }),
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+      expect(screen.queryByRole("button", { name: labels.retry })).toBeNull();
+      expect(empty).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("asks first with the number of tasks and calls nothing yet", async () => {
     const user = userEvent.setup();
     const { transport, empty } = makeTransport();

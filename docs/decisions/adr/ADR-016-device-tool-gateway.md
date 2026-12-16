@@ -50,7 +50,11 @@ or Claude approving something for itself.
 7. **Answers.** `200 {"api_version", "tool", "structured", "tickets"?}`: the tool's structured content and the tickets it
    issued, never the text blocks written for a model. A refusal is the tool's closed error code mapped to the existing
    companion problem envelope (403 `forbidden`, 404 `not_found`, 409 `conflict` with the closed reason, 422
-   `validation_error`; anything else is a 500 with no text). No argument value is logged or echoed.
+   `validation_error`; anything else is a 500 with no text). The reasons a 409 may carry are the closed list
+   `CONFLICT_REASONS` (`stale_version`, `not_completed`, `own_device`, `plan_changed`, `plan_not_approved`,
+   `step_not_ready`, `run_not_open`, `ai_limit_reached`, `ai_runner_off`, `ai_budget_reached`, `automation_changed`,
+   `answer_not_changeable`); any other reason is dropped, and the error's own text never leaves the server. No argument
+   value is logged or echoed.
 8. **Input schemas are a client contract.** For a listed tool the input schema changes additively only: a new optional
    argument, a wider bound or a longer enum; anything else needs a new tool name.
    `contracts/device-tool-inputs.baseline.json` holds the schemas as first listed and a test fails when a current schema
@@ -149,9 +153,25 @@ or Claude approving something for itself.
 - Communications: `get_communications` and `get_communication_item` (`companion:communications:read`);
   `save_communication_items` and `save_communication_draft` (`companion:communications:write`, with the read capability).
   A draft is saved as editing, ready for review or cancelled, never approved. Reading names the person, task or project a
-  matter links to only for a device that also holds that room's capability, and hands out no decision ticket, because the
-  device holds no decision capability. `decide_communication_draft`, `poll_communications`, `set_communication_context`
-  and `record_communication_review` are not rows yet, and `communications:deliver` is never held by a device.
+  matter links to only for a device that also holds that room's capability. `decide_communication_draft` (approve,
+  withdraw or reopen a reply draft) is the owner's decision under the new `companion:communications:decide`, with the read
+  capability. It takes the ticket that the read of the matter hands the device, bound to the device, the draft, the decision
+  and the digest of the text shown, so a missing, borrowed, spent, expired or stale ticket is refused. It sends nothing:
+  the hand-over (`begin_communication_delivery`, `record_communication_delivery`) needs `communications:deliver`, which a
+  device never holds, and the reply goes out afterwards from the owner's own connector. The phone asks for the screen lock
+  or a fingerprint before it makes this call, as it does for the other decisions and for taking something away for good;
+  that is a check in the client only, and the server's checks are the ticket and the capability. `poll_communications`,
+  `set_communication_context` and `record_communication_review` are not rows yet. Communications stands under Mer in the
+  phone when the server names the room; the phone sends nothing, and approving a reply asks for the fingerprint first.
+- Library: the reads (`list_library`, `search_library`, `get_library_item`, `get_library_page`, `list_review_facts`) under
+  `companion:library:read`; the writes (`save_to_library`, `update_library_item`, `save_library_page`,
+  `update_library_settings`, `propose_review_facts`, `trash_review_fact`) under `companion:library:write` with the read
+  capability; `process_library_capture`, which throws a raw capture away for good, under the new `companion:library:erase`;
+  and `decide_review_facts`, the owner's yes or no on the facts a source proposes, under the new
+  `companion:library:decide` with the read capability and a ticket bound to the proposal. A yes makes a Repetition card,
+  so the row's scopes include the Repetition write scope and no other Repetition record is read or changed.
+  `capture_to_library` keeps the share sheet's route and its encrypted outbox, and `export_library_vault` is a download,
+  so neither is a row. The Library stands under Mer in the phone when the server names the room.
 
 ## What this does not change
 
@@ -196,7 +216,9 @@ OPEN:
   deployment that runs more than one API process must move the set to a shared store before it relies on that row.
 - `GET /device` does not yet carry a hash of the input schemas; it needs the Kotlin plugin to hand `tools` to the web side
   too, so the frontend lists the gateway tools statically until then (an older server answers 404 for them).
-- Presence for decide, erase and admin rows (screen lock or biometrics) is designed and not built.
+- Presence for decide, erase and admin rows (screen lock or biometrics) is a check in the client only, and the server
+  cannot tell a call with it from a call without it. The library's `process_library_capture` and `decide_review_facts`
+  are among the rows it guards.
 - `revoke_connection` on a phone should require the screen lock (biometrics, with the device PIN as the fallback)
   before the app sends the call, so a stolen unlocked phone cannot end the owner's other connections. It is built in the
   Android app; the server cannot tell it from a call without it, so until then any paired device that holds

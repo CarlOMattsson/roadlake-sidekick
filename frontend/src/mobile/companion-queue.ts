@@ -29,6 +29,7 @@ export type NativeForTransport = Pick<SidekickNativePlugin, "request"> &
       | "queueShoppingAdd"
       | "queueRecordWrite"
       | "queuedWrites"
+      | "confirmDecision"
       | "addListener"
     >
   >;

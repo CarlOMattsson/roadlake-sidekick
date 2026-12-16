@@ -18,14 +18,18 @@ function wrapped(tool: string, structured: unknown) {
 }
 
 describe("search and Communications through the device tool gateway (ADR-016)", () => {
-  it("offers the reads, the saves and the three search tools, and never a decision or a hand-over", () => {
+  it("offers the reads, the saves, the decision and the three search tools, and never a hand-over", () => {
     const transport = new CompanionRoomTransport(fakeNative(() => ok({})));
-    for (const name of [...READS, ...SAVES, ...SEARCH]) {
+    for (const name of [
+      ...READS,
+      ...SAVES,
+      ...SEARCH,
+      "decide_communication_draft",
+    ]) {
       expect(GATEWAY_TOOLS).toContain(name);
       expect(transport.supportsTool(name)).toBe(true);
     }
     for (const name of [
-      "decide_communication_draft",
       "begin_communication_delivery",
       "record_communication_delivery",
       "poll_communications",

@@ -34,7 +34,7 @@ Read one communication matter: its work note, links (with the linked contact's n
 
 Access: read
 
-Scopes: requires `communications:read`; some arguments or parts of the answer also use `contacts:read`, `priorities:read`, `projects:read`, `tasks:read`.
+Scopes: requires `communications:read`; some arguments or parts of the answer also use `communications:write`, `contacts:read`, `priorities:read`, `projects:read`, `tasks:read`.
 
 Returns: `CommunicationItemOutput` with `drafts` (array of DraftRecord), `item` (ItemRecord), `server_now` (date-time).
 

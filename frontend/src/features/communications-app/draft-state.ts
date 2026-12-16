@@ -11,6 +11,7 @@
  * An approval (ADR-015) is given to the digest on screen, so after every decision, refused or not, the matter is read
  * again, and nothing more is decided on a copy that is known to be old.
  */
+import type { ConfirmationRefusal } from "../mcp-apps/ui/confirmation-text";
 import { hiddenIn } from "./hidden-text";
 import { draftIsNews, stateAfter } from "./queue-state";
 import type {
@@ -130,6 +131,8 @@ export type DraftEditor = {
   deciding: Decision | null;
   /** The decision that did not go through, or whose answer was lost; the matter is read again to tell. */
   refused: Decision | null;
+  /** The decision the phone did not send because the owner's confirmation gave no yes; nothing happened, so nothing is read again. */
+  confirmation: ConfirmationRefusal | null;
   /**
    * Why what the owner was about to approve, or had approved, is no longer that: another text or destination
    * (`changed`, or `withdrawn` when it took an approval with it), or 24 hours have passed (`lapsed`).
@@ -147,7 +150,11 @@ export type DraftAction =
   | { type: "summary"; summary: DraftSummary | null }
   | { type: "decideStarted"; decision: Decision }
   | { type: "decided"; summary: DraftSummary }
-  | { type: "decideFailed"; currentVersion?: number }
+  | {
+      type: "decideFailed";
+      currentVersion?: number;
+      confirmation?: ConfirmationRefusal;
+    }
   | { type: "ended" }
   | { type: "keepMine" }
   | { type: "takeTheirs" };
@@ -163,6 +170,7 @@ export const EMPTY_EDITOR: DraftEditor = {
   stale: false,
   deciding: null,
   refused: null,
+  confirmation: null,
   notice: null,
 };
 
@@ -275,6 +283,10 @@ export function draftReducer(
           // Another version says by itself how it went.
           refused:
             draft?.version === state.server?.version ? state.refused : null,
+          confirmation:
+            draft?.version === state.server?.version
+              ? state.confirmation
+              : null,
         };
       if (draft === null)
         // The draft was closed while the owner wrote: the text stays and the next save starts a new draft.
@@ -314,6 +326,7 @@ export function draftReducer(
         saving: true,
         failed: false,
         refused: null,
+        confirmation: null,
         notice: null,
       };
     case "saved": {
@@ -344,6 +357,7 @@ export function draftReducer(
         ...state,
         deciding: action.decision,
         refused: null,
+        confirmation: null,
         notice: null,
       };
     case "decided":
@@ -365,6 +379,14 @@ export function draftReducer(
         atLeast: action.summary.version,
       };
     case "decideFailed":
+      // The confirmation gave no yes: nothing was sent, so the copy is as current as before and is not read again.
+      if (action.confirmation)
+        return {
+          ...state,
+          deciding: null,
+          refused: null,
+          confirmation: action.confirmation,
+        };
       return {
         ...state,
         deciding: null,

@@ -1,6 +1,8 @@
 import { vi } from "vitest";
 
 import type {
+  ConfirmReason,
+  ConfirmResult,
   FailedWrite,
   SidekickNativePlugin,
   DeviceStatus,
@@ -17,6 +19,7 @@ import type {
   SharedText,
   TestPushResult,
 } from "@/mobile/sidekick-native";
+import { isGatewayWrite } from "@/mobile/companion-tools";
 
 /** The plugin methods this fake replaces with mocks; taking them out keeps `expect(native.method)` from reading as an unbound method. */
 type MockedMethod =
@@ -38,7 +41,8 @@ type MockedMethod =
   | "queueRecordWrite"
   | "retryQueuedWrite"
   | "removeQueuedWrite"
-  | "takeShare";
+  | "takeShare"
+  | "confirmDecision";
 
 export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
   request: ReturnType<
@@ -101,6 +105,13 @@ export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
     typeof vi.fn<(options: { key: string }) => Promise<{ removed: boolean }>>
   >;
   takeShare: ReturnType<typeof vi.fn<() => Promise<{ share?: SharedText }>>>;
+  /**
+   * The question the phone puts before a guarded decision (decision-confirm.ts). Answers yes unless a test says no with
+   * `mockResolvedValueOnce({ confirmed: false, reason: "canceled" })`; every call is kept for `expect`.
+   */
+  confirmDecision: ReturnType<
+    typeof vi.fn<(options: { reason: ConfirmReason }) => Promise<ConfirmResult>>
+  >;
   /** Text shared to the app: waits for `takeShare`, and `shareReceived` fires when a listener is there (a running app). */
   receiveShare: (share: SharedText) => void;
   /** Ends a run of the outbox: `sent` (item ids, or the keys of adds and record writes) leave it, then `queueChanged` fires as the native sync does. */
@@ -238,6 +249,10 @@ export function fakeNative(
     return Promise.resolve(share ? { share } : {});
   });
 
+  const confirmDecision = vi.fn<
+    (options: { reason: ConfirmReason }) => Promise<ConfirmResult>
+  >(() => Promise.resolve({ confirmed: true }));
+
   const uploadJournalPhoto = vi.fn<
     (options: PhotoUploadOptions) => Promise<NativeResponse>
   >(() => Promise.resolve({ status: 200, body: {} }));
@@ -245,6 +260,7 @@ export function fakeNative(
   return {
     request,
     uploadJournalPhoto,
+    confirmDecision,
     takeShare,
     receiveShare: (share) => {
       sharedText = share;
@@ -332,16 +348,16 @@ export function fakeNative(
 
 export const ok = (body: unknown): NativeResponse => ({ status: 200, body });
 
+const GATEWAY_PATH = "/companion/v1/tools/";
+
 /**
- * Whether a request changes something. A read through the device tool gateway is a POST too, but carries no
- * idempotency key; every write (to a route or to the gateway) does.
+ * Whether a request changes something. A route is a write unless it is a GET; a call through the device tool gateway
+ * is a POST either way, so it is a write by the name of its tool (`isGatewayWrite`), not by whether it carries a key.
  */
 export const isWrite = (request: NativeRequest): boolean =>
-  request.method !== "GET" &&
-  !(
-    request.path.startsWith("/companion/v1/tools/") &&
-    request.idempotencyKey === undefined
-  );
+  request.path.startsWith(GATEWAY_PATH)
+    ? isGatewayWrite(request.path.slice(GATEWAY_PATH.length))
+    : request.method !== "GET";
 
 /** The requests that change something, in order. */
 export const writesOf = (requests: readonly NativeRequest[]): NativeRequest[] =>

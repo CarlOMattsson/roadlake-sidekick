@@ -510,16 +510,14 @@ describe("Shopping and Journal writes: keys and errors", () => {
     ).rejects.toMatchObject({ code });
   });
 
-  it.each([
-    "search_library",
-    "decide_communication_draft",
-    "propose_review_facts",
-    "export_library_vault",
-  ])("answers %s with NotInAppError and sends nothing", async (name) => {
-    const { native, transport } = setup();
-    await expect(transport.call(name, {})).rejects.toBeInstanceOf(
-      NotInAppError,
-    );
-    expect(native.requests).toHaveLength(0);
-  });
+  it.each(["begin_communication_delivery", "export_library_vault"])(
+    "answers %s with NotInAppError and sends nothing",
+    async (name) => {
+      const { native, transport } = setup();
+      await expect(transport.call(name, {})).rejects.toBeInstanceOf(
+        NotInAppError,
+      );
+      expect(native.requests).toHaveLength(0);
+    },
+  );
 });

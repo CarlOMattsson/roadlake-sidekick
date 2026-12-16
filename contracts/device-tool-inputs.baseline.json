@@ -1457,6 +1457,106 @@
     ],
     "type": "object"
   },
+  "decide_communication_draft": {
+    "additionalProperties": false,
+    "properties": {
+      "decision": {
+        "description": "What the owner decides about one draft, in the app.",
+        "enum": [
+          "approve",
+          "revoke",
+          "reopen"
+        ],
+        "type": "string"
+      },
+      "decision_ticket": {
+        "anyOf": [
+          {
+            "maxLength": 160,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "App only. The proof the app got with the data it shows; never write one yourself."
+      },
+      "digest": {
+        "description": "The draft's digest as it was read.",
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "draft_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "draft_id",
+      "digest",
+      "decision"
+    ],
+    "type": "object"
+  },
+  "decide_review_facts": {
+    "additionalProperties": false,
+    "properties": {
+      "accepted_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "decision_ticket": {
+        "anyOf": [
+          {
+            "maxLength": 160,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "App only. The proof the app got with the data it shows; never write one yourself."
+      },
+      "proposal_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "rejected_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "proposal_id"
+    ],
+    "type": "object"
+  },
   "exclude_from_memory": {
     "additionalProperties": false,
     "properties": {
@@ -2254,6 +2354,70 @@
     ],
     "type": "object"
   },
+  "get_library_item": {
+    "additionalProperties": false,
+    "properties": {
+      "body_offset": {
+        "default": 0,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "include_body": {
+        "default": false,
+        "type": "boolean"
+      },
+      "item_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "item_id"
+    ],
+    "type": "object"
+  },
+  "get_library_page": {
+    "additionalProperties": false,
+    "properties": {
+      "page_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "revision": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "title": {
+        "anyOf": [
+          {
+            "maxLength": 200,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
   "get_memory_status": {
     "additionalProperties": false,
     "properties": {},
@@ -3044,6 +3208,53 @@
     },
     "type": "object"
   },
+  "list_library": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "topic_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "view": {
+        "default": "read_next",
+        "enum": [
+          "read_next",
+          "unread",
+          "all",
+          "unprocessed",
+          "topics"
+        ],
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
   "list_pending_journal": {
     "additionalProperties": false,
     "properties": {
@@ -3186,6 +3397,63 @@
         "maximum": 20,
         "minimum": 1,
         "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "list_review_facts": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "item_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 50,
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "proposal_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "state": {
+        "default": "accepted",
+        "enum": [
+          "accepted",
+          "proposed",
+          "rejected"
+        ],
+        "type": "string"
       }
     },
     "type": "object"
@@ -3389,6 +3657,184 @@
     "required": [
       "seen_until",
       "expected_version"
+    ],
+    "type": "object"
+  },
+  "process_library_capture": {
+    "additionalProperties": false,
+    "properties": {
+      "body_markdown": {
+        "anyOf": [
+          {
+            "description": "Cleaned Markdown.",
+            "maxLength": 60000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "body_truncated": {
+        "default": false,
+        "type": "boolean"
+      },
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "item_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "keep_lines": {
+        "anyOf": [
+          {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "first": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "last": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "first",
+                "last"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "description": "2-4 sentences in your own words.",
+            "maxLength": 1200,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "title": {
+        "anyOf": [
+          {
+            "maxLength": 200,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "topics": {
+        "anyOf": [
+          {
+            "description": "Wiki page titles; reuse existing ones. A new title makes an empty page.",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "item_id",
+      "expected_version"
+    ],
+    "type": "object"
+  },
+  "propose_review_facts": {
+    "additionalProperties": false,
+    "properties": {
+      "facts": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "answer": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "prompt": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "prompt",
+            "answer"
+          ],
+          "type": "object"
+        },
+        "maxItems": 10,
+        "minItems": 1,
+        "type": "array"
+      },
+      "item_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "source_title": {
+        "anyOf": [
+          {
+            "maxLength": 200,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "url": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "facts"
     ],
     "type": "object"
   },
@@ -4840,6 +5286,65 @@
     ],
     "type": "object"
   },
+  "save_library_page": {
+    "additionalProperties": false,
+    "properties": {
+      "body_markdown": {
+        "maxLength": 40000,
+        "type": "string"
+      },
+      "expected_version": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "item_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "page_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "title": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "body_markdown"
+    ],
+    "type": "object"
+  },
   "save_ready_conversation": {
     "additionalProperties": false,
     "properties": {
@@ -5049,6 +5554,89 @@
     ],
     "type": "object"
   },
+  "save_to_library": {
+    "additionalProperties": false,
+    "properties": {
+      "body_markdown": {
+        "anyOf": [
+          {
+            "description": "Cleaned Markdown.",
+            "maxLength": 60000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "body_truncated": {
+        "default": false,
+        "type": "boolean"
+      },
+      "read_next": {
+        "default": false,
+        "type": "boolean"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "description": "2-4 sentences in your own words.",
+            "maxLength": 1200,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "title": {
+        "anyOf": [
+          {
+            "maxLength": 200,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "topics": {
+        "anyOf": [
+          {
+            "description": "Wiki page titles; reuse existing ones. A new title makes an empty page.",
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "url": {
+        "anyOf": [
+          {
+            "description": "http(s). Never fetched.",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
   "search": {
     "additionalProperties": false,
     "properties": {
@@ -5094,6 +5682,26 @@
       },
       "query": {
         "maxLength": 100,
+        "minLength": 2,
+        "type": "string"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "type": "object"
+  },
+  "search_library": {
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "default": 10,
+        "maximum": 10,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "query": {
+        "maxLength": 200,
         "minLength": 2,
         "type": "string"
       }
@@ -5777,6 +6385,35 @@
     },
     "required": [
       "card_id"
+    ],
+    "type": "object"
+  },
+  "trash_review_fact": {
+    "additionalProperties": false,
+    "properties": {
+      "expected_version": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "fact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "trashed": {
+        "default": true,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "fact_id"
     ],
     "type": "object"
   },
@@ -6623,6 +7260,168 @@
       "entry_id",
       "expected_version"
     ],
+    "type": "object"
+  },
+  "update_library_item": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "additionalProperties": false,
+        "properties": {
+          "read_next": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reading_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "added",
+                  "skimmed",
+                  "read"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "description": "2-4 sentences in your own words.",
+                "maxLength": 1200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topics": {
+            "anyOf": [
+              {
+                "description": "Wiki page titles; reuse existing ones. A new title makes an empty page.",
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "enum": [
+                "summary",
+                "topics"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "item_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "item_id",
+      "expected_version",
+      "changes"
+    ],
+    "type": "object"
+  },
+  "update_library_settings": {
+    "additionalProperties": false,
+    "properties": {
+      "enabled": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "expected_version": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "guide_note": {
+        "anyOf": [
+          {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "vault_mirror": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
     "type": "object"
   },
   "update_process": {

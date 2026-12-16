@@ -66,7 +66,13 @@ export function isConflict(error: unknown): boolean {
  * says nothing about what the owner may do, so it reads as `failed` and never as "no permission".
  */
 export type WriteFailure =
-  "conflict" | "forbidden" | "invalid" | "not_found" | "failed";
+  | "conflict"
+  | "forbidden"
+  | "invalid"
+  | "not_found"
+  | "declined"
+  | "no_lock"
+  | "failed";
 
 export function writeFailure(error: unknown): WriteFailure {
   switch (errorCode(error)) {
@@ -80,6 +86,11 @@ export function writeFailure(error: unknown): WriteFailure {
     case "bad_request":
     case "method_not_allowed":
       return "invalid";
+    // The phone asked the owner to confirm first (decision-confirm.ts) and got no yes: nothing was sent.
+    case "confirmation_declined":
+      return "declined";
+    case "confirmation_unavailable":
+      return "no_lock";
     // not_found: the record is gone; sending the same write again cannot bring it back.
     case "not_found":
       return "not_found";

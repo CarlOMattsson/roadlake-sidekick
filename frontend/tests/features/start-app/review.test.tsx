@@ -327,6 +327,33 @@ describe("the facts Claude proposes", () => {
     ]);
   });
 
+  it.each([
+    ["sv", "confirmation_declined", "Inte bekräftat. Inget har ändrats."],
+    [
+      "sv",
+      "confirmation_unavailable",
+      "Telefonen saknar skärmlås. Lägg in ett för att kunna bekräfta.",
+    ],
+    ["en", "confirmation_declined", "Not confirmed. Nothing was changed."],
+  ] as const)(
+    "says its own sentence when the phone's confirmation refuses (%s, %s), and keeps the facts",
+    async (locale, code, sentence) => {
+      const labels = reviewViewLabelsFor(locale);
+      const { api } = fake({
+        decide_review_facts: () => {
+          throw new HostToolError(code);
+        },
+      });
+      render(<FactProposalCard api={api} t={labels} proposal={proposal} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: labels.create(3) }),
+      );
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(labels.decideFailed)).not.toBeInTheDocument();
+      expect(screen.getByText(proposal.facts[0]!.prompt)).toBeInTheDocument();
+    },
+  );
+
   it("says when they were decided elsewhere, and keeps them when the write failed", async () => {
     const codes = [undefined, "conflict"];
     const { api } = fake({

@@ -127,11 +127,16 @@ COMPANION_ROOM_SCOPES = frozenset(
         "companion:review:read",
         "companion:review:write",
         # Communications (ADR-016): read the queue and a matter, save matters and reply drafts.
-        # Approving a reply is a decision of its own and is not among these.
+        # Approving a reply is a decision of its own (`decide`): the owner's, with a ticket.
         "companion:communications:read",
         "companion:communications:write",
+        "companion:communications:decide",
         # Search, memory recall and the overview, each narrowed to the rooms the device can read.
         "companion:search:read",
+        # The reading library through the device tools (ADR-016): cleaning a capture throws its raw
+        # text away for good, and deciding on proposed facts is the owner's decision.
+        "companion:library:erase",
+        "companion:library:decide",
     }
 )
 # `companion:start:read` reads the Start view and `companion:suggestions:read` the inbox of
@@ -140,8 +145,8 @@ COMPANION_ROOM_SCOPES = frozenset(
 # `companion:work:erase` is the one irreversible right: it removes a trashed Task for good, or
 # empties the trash of Tasks. It needs `companion:work:write` as well.
 # `companion:library:read` and `companion:library:write` are the reading library's (save a page,
-# mark a source read) and `companion:review` is the day's spaced repetition (read a card, answer
-# it).
+# mark a source read; through the device tools also its wiki pages, settings and facts) and
+# `companion:review` is the day's spaced repetition (read a card, answer it).
 # `--preset app` holds all of these. Since 2026-12-16 a phone paired with it gets every capability,
 # also one paired before a capability existed (`CompanionDeviceService.widen_phones`, at server
 # start); a device paired with its own narrower `--scope` list keeps what it has until `grant`.

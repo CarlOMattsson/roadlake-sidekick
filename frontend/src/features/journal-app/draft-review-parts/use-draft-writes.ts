@@ -11,6 +11,9 @@ export type WriteState =
   | { kind: "conflict" }
   | { kind: "forbidden" }
   | { kind: "invalid" }
+  // The phone's own confirmation gave no yes (nothing was sent): the owner declined, or the phone has no screen lock.
+  | { kind: "declined" }
+  | { kind: "no_lock" }
   | { kind: "failed"; action: WriteAction };
 
 function failureState(error: unknown, action: WriteAction): WriteState {

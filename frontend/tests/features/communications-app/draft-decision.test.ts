@@ -160,6 +160,34 @@ describe("a decision about the reply", () => {
     expect(room.decided).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["confirmation_declined", "declined"],
+    ["confirmation_unavailable", "no_lock"],
+  ] as const)(
+    "keeps the copy and reads nothing again when the phone's confirmation refuses (%s)",
+    async (code, confirmation) => {
+      const room = open(draftRecord(), () => refusal(code));
+      await room.ready();
+      const reads = room.reads.mock.calls.length;
+      room.tap();
+      await waitFor(() => expect(room.editor().deciding).toBeNull());
+      expect(room.editor()).toMatchObject({
+        confirmation,
+        refused: null,
+        stale: false,
+      });
+      expect(room.reads.mock.calls).toHaveLength(reads);
+      expect(room.decided).toHaveBeenCalledTimes(1);
+
+      // The next tap is a new try: the sentence goes while it is on its way.
+      room.tap();
+      expect(room.editor().confirmation).toBeNull();
+      await waitFor(() =>
+        expect(room.editor().confirmation).toBe(confirmation),
+      );
+    },
+  );
+
   it("reads the matter after a lost answer, which says whether the approval was saved", async () => {
     const room = open(draftRecord(), () => {
       room.server.draft = draftRecord(approved);
