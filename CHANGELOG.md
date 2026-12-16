@@ -9,6 +9,7 @@ All notable changes to Roadlake Sidekick are listed here. The format follows
 ### Upgrade notes
 
 - If you run your own Caddy (`--profile vps`), copy `deploy/selfhost/Caddyfile.example` over your `Caddyfile` again.
+- If you left `SIDEKICK_MCP_OAUTH_SCOPES` empty or unset, the Claude connector now gets more scopes (see Changed). Reconnect the connector to receive them.
 
 ### Added
 
@@ -19,6 +20,11 @@ All notable changes to Roadlake Sidekick are listed here. The format follows
 - Pairing for a watch, the server's side: you open pairing for ten minutes, the watch shows a short code and you approve
   it with `sidekick-companion approve`. The new `watch` preset reads today's tasks and the shopping list, ticks them off and
   moves a task to another day, and does nothing else. The watch app itself is not released yet.
+- Next step: the Start room shows one suggestion at a time, at most three, drawn from your tasks and Communications
+  matters. A suggestion is read-only. You can open it as a draft, skip it for this round (with undo), or mark it as none,
+  partly done, postponed, outdated or round done. A suggestion never sends anything. The card is shown in the Claude app
+  and on Android.
+- Android: the Start view shows Communications matters and priority levels.
 
 ### Changed
 
@@ -26,6 +32,10 @@ All notable changes to Roadlake Sidekick are listed here. The format follows
   periods (the worker was down, or this is its first start on a server that has run for weeks) gets one task, for the
   latest due period, and its schedule moves to the next future period. The skipped periods are listed in the activity
   history with their number. A single missed period still creates its task as before.
+- Phones paired with the app preset get all companion capabilities when the server starts, including phones that were
+  already paired. Watches and devices paired with a narrower preset are not changed.
+- With `SIDEKICK_MCP_OAUTH_SCOPES` empty or unset, the Claude connector gets every scope except `ai:run`,
+  `automation:run` and `license:write`. The manager no longer requires the variable to be set.
 
 ### Fixed
 
