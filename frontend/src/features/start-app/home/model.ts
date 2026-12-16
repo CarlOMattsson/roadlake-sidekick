@@ -65,6 +65,7 @@ const NAMED_FAILURES: readonly StartPart[] = [
   "since_last",
   "communications",
   "priorities",
+  "next_step",
 ];
 
 export function failedParts(start: StartHome): StartPart[] {
@@ -106,13 +107,14 @@ export function withoutDone(
 }
 
 /**
- * True when nothing on the page asks for the owner: no sentence, no ready conversation, no task of today and none
- * that waits, and no part that failed. The ways to the suggestions and the automations stay under it.
+ * True when nothing on the page asks for the owner: no sentence, no ready conversation, no next step, no task of today
+ * and none that waits, and no part that failed. The ways to the suggestions and the automations stay under it.
  */
 export function isQuiet(start: StartHome, hidden: ReadonlySet<string>) {
   return (
     !start.insight?.text.trim() &&
     readyRows(start, hidden).length === 0 &&
+    !start.next_step?.items.length &&
     !start.today?.items.length &&
     !start.waiting?.items.length &&
     !start.communications &&

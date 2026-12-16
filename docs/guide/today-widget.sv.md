@@ -45,7 +45,7 @@ Det som skickas är en väckning utan innehåll. Telefonen vaknar, hämtar det s
 
 En påminnelse om en uppgift har två knappar, **Klar** och **Imorgon**. De fungerar utan att appen öppnas, också på en klocka som visar telefonens notiser. Imorgon flyttar uppgiften till nästa dag och behåller klockslaget om den har ett. Saknar telefonen nät väntar trycket och skickas senare. Har uppgiften ändrats på annat håll under tiden ändras ingenting, och en notis säger det.
 
-Servern behöver vara uppdaterad för att knapparna ska visas. En telefon som kopplades tidigare visar bara Klar tills den fått rätten att flytta uppgifter. [Så ger du den](../operate/pair-android.sv.md).
+Servern behöver vara uppdaterad för att knapparna ska visas. En telefon som kopplades med appens förval får rätten att flytta uppgifter när servern startar; en enhet som kopplades med en egen, smalare lista visar bara Klar tills den fått rätten. [Så ger du den](../operate/pair-android.sv.md).
 
 ## Slå på påminnelser
 

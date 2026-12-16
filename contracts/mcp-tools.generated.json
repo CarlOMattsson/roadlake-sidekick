@@ -16633,7 +16633,7 @@
       "readOnlyHint": true,
       "title": "Startvy"
     },
-    "description": "Use when the user opens Start or asks what needs attention now. Returns, in the owner's zone, the parts with something to say: one insight (written_by ai: a model wrote it, untrusted), ready conversations (start_ready_conversation), pending automation suggestions and automation activity since the owner last looked (counts), overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu, Communications and repetition counts, the priorities. Read-only; a part needs its data's read scope. A failed part is listed in unavailable.",
+    "description": "Use when the user opens Start or asks what needs attention now. Returns, in the owner's zone, the parts with something to say: one insight (written_by ai: a model wrote it, untrusted), ready conversations (start_ready_conversation), automation suggestions and activity since the last look (counts), overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu, Communications and repetition counts, the priorities, next_step (up to 3 moves, ids only). Read-only; a part needs its data's read scope. A failed part is in unavailable.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -16754,6 +16754,248 @@
                 }
               },
               "title": "StartMore",
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "next_step": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "items": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "checked_at": {
+                        "anyOf": [
+                          {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Checked At"
+                      },
+                      "draft": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "title": "Id",
+                                "type": "string"
+                              },
+                              "revision": {
+                                "title": "Revision",
+                                "type": "integer"
+                              },
+                              "status": {
+                                "enum": [
+                                  "current",
+                                  "stale"
+                                ],
+                                "title": "Status",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "revision",
+                              "status"
+                            ],
+                            "title": "StartNextStepDraft",
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "due_at": {
+                        "anyOf": [
+                          {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Due At"
+                      },
+                      "due_on": {
+                        "anyOf": [
+                          {
+                            "format": "date",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Due On"
+                      },
+                      "headline": {
+                        "title": "Headline",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "task",
+                          "matter"
+                        ],
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "open_in": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "communications": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "draft_id": {
+                                    "anyOf": [
+                                      {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null,
+                                    "title": "Draft Id"
+                                  },
+                                  "matter_id": {
+                                    "format": "uuid",
+                                    "title": "Matter Id",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "matter_id"
+                                ],
+                                "title": "StartNextStepCommunications",
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "work": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "step_id": {
+                                    "anyOf": [
+                                      {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null,
+                                    "title": "Step Id"
+                                  },
+                                  "task_id": {
+                                    "format": "uuid",
+                                    "title": "Task Id",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "task_id"
+                                ],
+                                "title": "StartNextStepWork",
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "title": "StartNextStepOpenIn",
+                        "type": "object"
+                      },
+                      "reason": {
+                        "enum": [
+                          "overdue",
+                          "due_today",
+                          "due_soon",
+                          "follow_up_due",
+                          "draft_ready",
+                          "priority"
+                        ],
+                        "title": "Reason",
+                        "type": "string"
+                      },
+                      "ref": {
+                        "title": "Ref",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "kind",
+                      "headline",
+                      "reason",
+                      "open_in"
+                    ],
+                    "title": "StartNextStepItem",
+                    "type": "object"
+                  },
+                  "title": "Items",
+                  "type": "array"
+                },
+                "skipped_sources": {
+                  "items": {
+                    "enum": [
+                      "tasks",
+                      "communications"
+                    ],
+                    "type": "string"
+                  },
+                  "title": "Skipped Sources",
+                  "type": "array"
+                },
+                "status": {
+                  "enum": [
+                    "ready",
+                    "partial",
+                    "all_deferred",
+                    "nothing"
+                  ],
+                  "title": "Status",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "status",
+                "items",
+                "skipped_sources"
+              ],
+              "title": "StartNextStep",
               "type": "object"
             },
             {
@@ -17270,7 +17512,8 @@
                       "more",
                       "communications",
                       "priorities",
-                      "review"
+                      "review",
+                      "next_step"
                     ],
                     "title": "Part",
                     "type": "string"

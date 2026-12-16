@@ -1,0 +1,266 @@
+"""Next step: which at most three things the owner could do now, chosen by fixed rules.
+
+Pure functions over plain values: no storage, no clock (the caller passes `now`), no framework and
+no text of a message or a draft. A candidate is a Task or a Communications matter that something
+concrete points at: a deadline, a follow-up that has come, a reviewable draft written against the
+source as it was last read, or a place on the owner's priority board. Everything else is left out;
+nothing is invented.
+
+Order: what is overdue or whose follow-up has come, then what is due today, then what is due
+tomorrow, then what the board ranks (top before important) or a current draft waits on. Inside a
+step the earlier moment comes first, then the board's tier, then the id (uuid7, so the older record
+first). The same input always gives the same order.
+
+A Task and a matter become one card only when the matter names that Task in its explicit link and
+both are candidates; the better-ranked one carries the card and the card offers both surfaces.
+Titles are never compared.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from typing import Final, Literal
+from uuid import UUID
+
+MAX_ITEMS: Final = 3
+"""Cards in one round."""
+
+NextStepReason = Literal[
+    "overdue", "due_today", "due_soon", "follow_up_due", "draft_ready", "priority"
+]
+"""Why a card is there; a closed code the client words in the app's language."""
+
+_TIER_RANK: Final = {"top": 0, "important": 1, "not_now": 3}
+_NO_TIER: Final = 2
+_PRIORITY_TIERS: Final = frozenset({"top", "important"})
+_EXCLUDED_STATUSES: Final = frozenset({"blocked", "completed"})
+_OVERDUE, _TODAY, _SOON, _RANKED = 0, 1, 2, 3
+
+
+@dataclass(frozen=True, slots=True)
+class TaskCandidate:
+    id: UUID
+    title: str
+    status: str
+    due_at: datetime | None
+    waiting: bool
+    follow_up_due: bool
+    """Waiting, with a follow-up time that has come."""
+    follow_up_at: datetime | None
+    actionable_now: bool
+    """False while the Task's earliest start is still ahead: it is deferred."""
+    tier: str | None
+    """The board's tier (`top`, `important`, `not_now`); None when the board does not reach it."""
+
+
+@dataclass(frozen=True, slots=True)
+class DraftCandidate:
+    id: UUID
+    revision: int
+    current: bool
+
+
+@dataclass(frozen=True, slots=True)
+class MatterCandidate:
+    id: UUID
+    title: str
+    responsibility: str
+    deferred: bool
+    follow_up_on: date | None
+    task_id: UUID | None
+    last_checked_at: datetime | None
+    tier: str | None
+    draft: DraftCandidate | None
+    """A draft that waits for review, with text; `current` says whether it is up to date."""
+
+
+@dataclass(frozen=True, slots=True)
+class Choice:
+    """One card: what carries it, why, and the records it may be opened in."""
+
+    kind: Literal["task", "matter"]
+    id: UUID
+    title: str
+    reason: NextStepReason
+    due_at: datetime | None
+    due_on: date | None
+    task_id: UUID | None
+    matter_id: UUID | None
+    draft: DraftCandidate | None
+    checked_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class Selection:
+    choices: tuple[Choice, ...]
+    deferred_seen: bool
+    """Something would have been a candidate but is deferred to later."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Ranked:
+    key: tuple[int, float, int, int]
+    choice: Choice
+    link: UUID | None = None
+    """The Task a matter's explicit link names; None for a Task and for an unlinked matter."""
+
+
+def choose(
+    tasks: list[TaskCandidate],
+    matters: list[MatterCandidate],
+    *,
+    now: datetime,
+    zone: tzinfo,
+) -> Selection:
+    """At most `MAX_ITEMS` cards from the candidates, in order, without a duplicate."""
+
+    today = now.astimezone(zone).date()
+    ranked: list[_Ranked] = []
+    deferred_seen = False
+    for task in tasks:
+        found = _rank_task(task, now, zone, today)
+        if found is None:
+            continue
+        if task.actionable_now:
+            ranked.append(found)
+        else:
+            deferred_seen = True
+    for matter in matters:
+        found = _rank_matter(matter, today, zone)
+        if found is None:
+            continue
+        if matter.deferred:
+            deferred_seen = True
+        else:
+            ranked.append(found)
+    ranked.sort(key=lambda candidate: candidate.key)
+    return Selection(_cards(ranked), deferred_seen)
+
+
+def _cards(ranked: list[_Ranked]) -> tuple[Choice, ...]:
+    """The first `MAX_ITEMS` cards; a Task and the best matter that names it share one card."""
+
+    tasks = {r.choice.id: r.choice for r in ranked if r.choice.kind == "task"}
+    partner: dict[UUID, _Ranked] = {}
+    for candidate in ranked:  # in rank order, so the best matter of a Task is its partner
+        link = candidate.link
+        if link is not None and link in tasks and link not in partner:
+            partner[link] = candidate
+    absorbed: set[UUID] = set()
+    cards: list[Choice] = []
+    for candidate in ranked:
+        choice = candidate.choice
+        if choice.id in absorbed:
+            continue
+        if choice.kind == "task" and choice.id in partner:
+            matter = partner[choice.id].choice
+            absorbed.add(matter.id)
+            choice = _joined(choice, matter)
+        elif candidate.link is not None and partner.get(candidate.link) is candidate:
+            absorbed.add(candidate.link)
+            choice = _joined(choice, tasks[candidate.link])
+        cards.append(choice)
+        if len(cards) == MAX_ITEMS:
+            break
+    return tuple(cards)
+
+
+def _joined(carrier: Choice, other: Choice) -> Choice:
+    """The card of `carrier` that also offers the surface of `other` (a Task and its matter)."""
+
+    task, matter = (carrier, other) if carrier.kind == "task" else (other, carrier)
+    return replace(
+        carrier,
+        task_id=task.id,
+        matter_id=matter.id,
+        draft=matter.draft,
+        checked_at=matter.checked_at,
+    )
+
+
+def _rank_task(task: TaskCandidate, now: datetime, zone: tzinfo, today: date) -> _Ranked | None:
+    """The rank of a Task, or None when nothing concrete points at it. Deferral is not checked."""
+
+    if task.status in _EXCLUDED_STATUSES:
+        return None
+    reason: NextStepReason
+    step: int
+    when: datetime | None = None
+    due_day = None if task.due_at is None else task.due_at.astimezone(zone).date()
+    if task.waiting:
+        if not (task.follow_up_due and task.follow_up_at is not None):
+            return None  # it waits on someone else until its follow-up day
+        reason, step, when = "follow_up_due", _OVERDUE, task.follow_up_at
+    elif task.due_at is not None and task.due_at < now:
+        reason, step, when = "overdue", _OVERDUE, task.due_at
+    elif task.due_at is not None and due_day == today:
+        reason, step, when = "due_today", _TODAY, task.due_at
+    elif task.due_at is not None and due_day == today + timedelta(days=1):
+        reason, step, when = "due_soon", _SOON, task.due_at
+    elif task.tier in _PRIORITY_TIERS:
+        reason, step = "priority", _RANKED
+    else:
+        return None
+    choice = Choice(
+        kind="task",
+        id=task.id,
+        title=task.title,
+        reason=reason,
+        due_at=when,
+        due_on=None if when is None else when.astimezone(zone).date(),
+        task_id=task.id,
+        matter_id=None,
+        draft=None,
+        checked_at=None,
+    )
+    return _Ranked((step, _moment(when), _tier_rank(task.tier), task.id.int), choice)
+
+
+def _rank_matter(matter: MatterCandidate, today: date, zone: tzinfo) -> _Ranked | None:
+    """The rank of a matter, or None when nothing concrete points at it.
+
+    A matter that waits on someone else has its follow-up day as the only reason; a draft counts
+    only for the owner's own matter, while it is current and the owner has not set it aside.
+    Deferral is not checked here.
+    """
+
+    due_on = matter.follow_up_on
+    due = due_on is not None and due_on <= today
+    drafted = (
+        matter.responsibility == "me"
+        and matter.draft is not None
+        and matter.draft.current
+        and matter.tier != "not_now"
+    )
+    reason: NextStepReason
+    when: datetime | None = None
+    if due and due_on is not None:
+        reason, step = "follow_up_due", _OVERDUE if due_on < today else _TODAY
+        when = datetime.combine(due_on, time.min, tzinfo=zone)
+    elif drafted:
+        reason, step = "draft_ready", _RANKED
+    else:
+        return None
+    choice = Choice(
+        kind="matter",
+        id=matter.id,
+        title=matter.title,
+        reason=reason,
+        due_at=None,
+        due_on=due_on if due else None,
+        task_id=None,
+        matter_id=matter.id,
+        draft=matter.draft,
+        checked_at=matter.last_checked_at,
+    )
+    key = (step, _moment(when), _tier_rank(matter.tier), matter.id.int)
+    return _Ranked(key, choice, link=matter.task_id)
+
+
+def _moment(when: datetime | None) -> float:
+    return float("inf") if when is None else when.astimezone(UTC).timestamp()
+
+
+def _tier_rank(tier: str | None) -> int:
+    return _TIER_RANK.get(tier or "", _NO_TIER)

@@ -76,6 +76,9 @@ OPT_IN_SCOPES = frozenset(
     }
 )
 TOKEN_SCOPES = ALL_SCOPES - OPT_IN_SCOPES
+# The scopes of a routine's or a coding agent's own token. The owner's interactive OAuth connector
+# does not hold them by default (`DEFAULT_MCP_OAUTH_SCOPES`).
+RUNNER_SCOPES = frozenset({"ai:run", "automation:run"})
 
 # Device capabilities of a paired companion app (ADR-005). They are not application scopes: no
 # session, personal token or MCP credential can hold them, and a companion credential holds nothing
@@ -97,16 +100,15 @@ COMPANION_ROOM_SCOPES = frozenset(
 )
 # `companion:start:read` reads the Start view and `companion:suggestions:read` the inbox of
 # suggestions from automations. `companion:suggestions:decide` lets the device approve, dismiss,
-# group-approve and undo them; it applies the card's effect. `--preset app` includes it for new
-# pairings (owner's decision 2026-11-28); a device paired before keeps what it had until the
-# operator names it with `grant`.
+# group-approve and undo them; it applies the card's effect.
 # `companion:work:erase` is the one irreversible right: it removes a trashed Task for good, or
-# empties the trash of Tasks. It needs `companion:work:write` as well and is granted on its own, so
-# a device paired before it existed keeps what it had until the operator names it with `grant`.
+# empties the trash of Tasks. It needs `companion:work:write` as well.
 # `companion:library:read` and `companion:library:write` are the reading library's (save a page,
 # mark a source read) and `companion:review` is the day's spaced repetition (read a card, answer
-# it). A device paired before they existed keeps what it had until the operator names them with
-# `grant`; `--preset app` includes them for new pairings only.
+# it).
+# `--preset app` holds all of these. Since 2026-12-16 a phone paired with it gets every capability,
+# also one paired before a capability existed (`CompanionDeviceService.widen_phones`, at server
+# start); a device paired with its own narrower `--scope` list keeps what it has until `grant`.
 # `companion:today:read` reads today's and the overdue Tasks (`work.today`) and nothing else: it is
 # what a watch gets in place of `companion:tasks:read`, which also opens contact names, projects
 # and notes.

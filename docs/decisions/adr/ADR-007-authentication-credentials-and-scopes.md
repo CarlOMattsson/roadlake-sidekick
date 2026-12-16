@@ -92,6 +92,14 @@ and is still opt-in in practice: a token that only changes tasks has neither the
 credentials within reach. A client that holds `license:write` can, however, end every other credential, so grant it
 deliberately. The vocabulary and the decision are unchanged.
 
+## Amendment 2026-12-16: a blank OAuth scope list is the full default
+
+`SIDEKICK_MCP_OAUTH_SCOPES` blank is no longer a startup error: the OAuth session then holds every MCP scope of the rooms that
+are on, opt-in scopes such as `communications:deliver`, `automation:read` and `automation:write` included
+(`DEFAULT_MCP_OAUTH_SCOPES`). `ai:run` and `automation:run` (a routine's or a coding agent's own token) and `license:write` (a
+session could end the owner's other credentials) are left out; an explicit list can still name them, and a list that is set limits
+the session exactly as before. Personal tokens are unchanged: opt-in scopes are named one by one.
+
 ## Evidence
 
 - `backend/src/sidekick/shared/auth/service.py`

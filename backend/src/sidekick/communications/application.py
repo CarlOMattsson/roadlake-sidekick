@@ -17,12 +17,12 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, tzinfo
+from datetime import date, datetime, timedelta, tzinfo
 from enum import Enum
 from typing import Any, Final, Protocol
 from uuid import UUID
 
-from sidekick.communications.delivery import delivery_as_of, draft_view
+from sidekick.communications.delivery import DraftView, delivery_as_of, draft_view
 from sidekick.communications.delivery_service import DeliveryService, DeliveryStoreProtocol
 from sidekick.communications.domain import (
     DETAIL_DRAFTS,
@@ -49,8 +49,10 @@ from sidekick.communications.domain import (
     changes_state,
     create_draft,
     create_item,
+    draft_is_current,
     editor_of,
     effective_state,
+    hidden_in_body,
     link_titles_of,
     state_change_for_new,
 )
@@ -66,6 +68,8 @@ from sidekick.communications.views import (
     DraftDetail,
     ItemDetail,
     ItemView,
+    NextStepDraft,
+    NextStepMatter,
     PollResult,
     QueuePage,
     SavedDraft,
@@ -98,6 +102,8 @@ PRIORITIES_READ: Final = "priorities:read"
 MAX_PAGE: Final = 25
 POLL_LIMIT: Final = 50
 """Rows of each kind one poll answers; more than this and the room reads the queue again."""
+NEXT_STEP_LIMIT: Final = 100
+"""Matters the next-step read considers; the oldest follow-ups come first."""
 POLL_OVERLAP: Final = timedelta(seconds=10)
 """How far before the poll cursor a poll looks, so a write that committed late is not missed."""
 _LIST_QUERY: Final = "communications:list:v1"
@@ -176,6 +182,24 @@ class CommunicationStoreProtocol(DeliveryStoreProtocol, Protocol):
         self, session: TxSession, owner_id: UUID, since: datetime, limit: int
     ) -> list[Draft]: ...
     def count_ready_drafts(self, session: TxSession, owner_id: UUID, now: datetime) -> int: ...
+    def next_step_items(
+        self, session: TxSession, owner_id: UUID, *, now: datetime, today: date, limit: int
+    ) -> tuple[list[Item], bool]: ...
+
+
+def _next_step_draft(item: Item, view: DraftView | None) -> NextStepDraft | None:
+    """The draft a reader sees waiting for review, with text and nothing hidden in it."""
+
+    if view is None or view.state is not DraftState.READY_FOR_REVIEW:
+        return None
+    draft = view.draft
+    if not draft.body.strip() or hidden_in_body(draft.body) or draft.body_purged_at is not None:
+        return None
+    return NextStepDraft(
+        id=draft.id,
+        revision=draft.version,
+        current=draft_is_current(item.source_kind, item.last_checked_at, draft.updated_at),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -356,6 +380,49 @@ class CommunicationService:
                 issued_at=now,
                 reviews=tuple(self.store.latest_reviews(session, actor.user_id, LATEST_REVIEWS)),
             )
+
+        return self.store.transaction(read)
+
+    def next_step_matters(
+        self, actor: Actor, *, now: datetime, today: date
+    ) -> tuple[list[NextStepMatter], bool]:
+        """The matters Start may recommend: the owner's, not resolved, not in the trash, with a
+        follow-up day that has come or a draft that waits for review (deferred ones included,
+        marked by their state), as of `now` and the owner's `today`. At most `NEXT_STEP_LIMIT`, and
+        the flag tells whether there were more; read only.
+
+        A draft counts only while it waits for review as a reader sees it, has text, and was written
+        against the source as it was last read. Titles of links, notes and text are not read.
+        """
+
+        actor.require(READ_SCOPE)
+
+        def read(session: TxSession) -> tuple[list[NextStepMatter], bool]:
+            items, capped = self.store.next_step_items(
+                session, actor.user_id, now=now, today=today, limit=NEXT_STEP_LIMIT
+            )
+            drafts = {
+                draft.item_id: draft_view(draft, now)
+                for draft in self.store.open_drafts_of(
+                    session, actor.user_id, [item.id for item in items]
+                )
+            }
+            tiers = self._tiers(session, actor, items)
+            matters = [
+                NextStepMatter(
+                    id=item.id,
+                    title=item.title,
+                    responsibility=item.responsibility,
+                    state=effective_state(item, now),
+                    follow_up_on=item.follow_up_on,
+                    task_id=item.task_id,
+                    last_checked_at=item.last_checked_at,
+                    tier=tiers.get(item.id),
+                    draft=_next_step_draft(item, drafts.get(item.id)),
+                )
+                for item in items
+            ]
+            return matters, capped
 
         return self.store.transaction(read)
 

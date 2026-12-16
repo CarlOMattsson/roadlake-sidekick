@@ -62,7 +62,9 @@ const apps = {
 // bytes, 380.5 KiB, against 381 400 before it.
 // 2026-12-11: 384 KiB to 387 KiB after the live trial of Communications (further pages with their own filter, what could
 // not be read said with Try again, a matter in the trash); measured 392 525 bytes, 383.3 KiB, and under 4 KiB over that.
-const GZIP_BUDGET_BYTES = 387 * 1024;
+// 2026-12-16: 387 KiB to 391 KiB for "Nästa steg" on Start (one card at a time, the draft read in place, its states),
+// in both languages; measured 396 999 bytes, 387.7 KiB, about 4.4 KiB more than before it.
+const GZIP_BUDGET_BYTES = 391 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

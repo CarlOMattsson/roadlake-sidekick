@@ -1,0 +1,292 @@
+/**
+ * "Nästa steg" on Start (pure): which card of get_start's `next_step` is shown now, why, and where it opens. The server
+ * chooses and orders the cards; this file only walks them one at a time and puts its closed codes in words.
+ *
+ * A round is the cards the page had when the round began, at most three, in the server's order. It is never filled up:
+ * a card that leaves (skipped here, or done somewhere else) is not replaced, and what the server recommends meanwhile
+ * waits for the next round. Skipping is a note in the round and changes no record.
+ */
+import type { RoomTarget } from "../../mcp-apps/room-types";
+import {
+  ownerClockTime,
+  ownerDayNumber,
+  parseDueDay,
+  relativeDue,
+  workDate,
+} from "../../mcp-apps/ui/due";
+import type { ToolResults } from "@/lib/mcp/tool-results.generated";
+import type { HomeLabels } from "./labels";
+
+export type NextStep = NonNullable<ToolResults["get_start"]["next_step"]>;
+export type NextStepItem = NextStep["items"][number];
+export type NextStepSource = NextStep["skipped_sources"][number];
+/** What get_communication_item answers: the matter with its drafts, read when the owner opens a card's draft. */
+export type MatterRead = ToolResults["get_communication_item"];
+
+/** Cards in one round, whatever the server sends. */
+export const ROUND_MAX = 3;
+
+/** One round: the day it belongs to, its cards by `ref` in the server's order, and those skipped here. */
+export type Round = {
+  day: string;
+  refs: readonly string[];
+  skipped: readonly string[];
+};
+
+export function newRound(day: string, items: readonly NextStepItem[]): Round {
+  return {
+    day,
+    refs: items.slice(0, ROUND_MAX).map((item) => item.ref),
+    skipped: [],
+  };
+}
+
+/**
+ * The round the page is in: the held one while it is of this day, else a new one from the cards the server sent, or
+ * none when it sent no card. A held round is returned as it is, so its cards are not replaced by a later answer.
+ */
+export function roundFor(
+  held: Round | undefined,
+  day: string,
+  items: readonly NextStepItem[],
+): Round | undefined {
+  if (held && held.day === day) return held;
+  return items.length > 0 ? newRound(day, items) : undefined;
+}
+
+export function withSkipped(round: Round, ref: string): Round {
+  return round.skipped.includes(ref)
+    ? round
+    : { ...round, skipped: [...round.skipped, ref] };
+}
+
+export function withoutSkipped(round: Round, ref: string): Round {
+  return {
+    ...round,
+    skipped: round.skipped.filter((skipped) => skipped !== ref),
+  };
+}
+
+/**
+ * What stands under "Nästa steg": a card with its place in the round, or one of the states that are not the same
+ * thing. `done`: the round's cards are gone through and the server has cards for a new round. `unread`: a source
+ * could not be read and there is no card. `deferred`: nothing now, only later. `nothing`: all was read, nothing waits.
+ */
+export type NextStepView =
+  | { kind: "card"; item: NextStepItem; position: number; total: number }
+  | { kind: "done" }
+  | { kind: "unread" }
+  | { kind: "deferred" }
+  | { kind: "nothing" };
+
+/**
+ * The view of the part in its round. `goneTasks` are the Tasks ticked done on this page before the server's next
+ * answer: their cards leave at once, as their rows do.
+ */
+export function viewOf(
+  part: NextStep,
+  round: Round | undefined,
+  goneTasks: ReadonlySet<string> = new Set(),
+): NextStepView {
+  const live = part.items.filter(
+    (item) => !(item.kind === "task" && goneTasks.has(taskIdOf(item) ?? "")),
+  );
+  if (round) {
+    for (const [index, ref] of round.refs.entries()) {
+      if (round.skipped.includes(ref)) continue;
+      const item = live.find((one) => one.ref === ref);
+      if (item)
+        return {
+          kind: "card",
+          item,
+          position: index + 1,
+          total: round.refs.length,
+        };
+    }
+    if (live.length > 0) return { kind: "done" };
+  }
+  if (part.status === "partial") return { kind: "unread" };
+  if (part.status === "all_deferred") return { kind: "deferred" };
+  return { kind: "nothing" };
+}
+
+const taskIdOf = (item: NextStepItem) => item.open_in.work?.task_id;
+
+/** True while the card offers a draft to read: one the server calls current and names for Communications. */
+export function hasCurrentDraft(item: NextStepItem): boolean {
+  return (
+    item.draft?.status === "current" &&
+    Boolean(item.open_in.communications?.draft_id)
+  );
+}
+
+/** True when the matter has a draft written before its source was last read: shown as a warning, never as a reply. */
+export function hasStaleDraft(item: NextStepItem): boolean {
+  return item.draft?.status === "stale";
+}
+
+/** Whether two answers name the same draft at the same revision (or both none): an open draft is still the one read. */
+export function sameDraft(
+  now: NextStepItem | undefined,
+  then: NextStepItem,
+): boolean {
+  return (
+    now !== undefined &&
+    now.draft?.id === then.draft?.id &&
+    now.draft?.revision === then.draft?.revision &&
+    now.draft?.status === then.draft?.status
+  );
+}
+
+/** The text of a card's draft as it is read: where it goes, its subject and its body. */
+export type DraftText = {
+  to: string | null;
+  subject: string | null;
+  body: string;
+};
+
+/**
+ * The card's draft out of a read of its matter, or undefined when the matter no longer holds that draft at the card's
+ * revision, still waiting for review with its text: then it has changed since the page was read and is not shown.
+ */
+export function draftText(
+  read: MatterRead,
+  item: NextStepItem,
+): DraftText | undefined {
+  const wanted = item.draft;
+  if (!wanted || wanted.status !== "current") return undefined;
+  const draft = read.drafts.find((one) => one.id === wanted.id);
+  if (
+    !draft ||
+    draft.version !== wanted.revision ||
+    draft.state !== "ready_for_review" ||
+    draft.closed_at !== null ||
+    draft.body_erased_at !== null ||
+    draft.body.trim() === ""
+  )
+    return undefined;
+  return {
+    to: draft.destination.label?.trim() || null,
+    subject: draft.subject?.trim() || null,
+    body: draft.body,
+  };
+}
+
+/** The card's Task in Work. The headline names the Task only when it is the Task's own title (not a step's). */
+export function taskTarget(item: NextStepItem): RoomTarget | undefined {
+  const work = item.open_in.work;
+  if (!work) return undefined;
+  const named = item.kind === "task" && work.step_id === null;
+  return {
+    room: "work",
+    view: "task",
+    id: work.task_id,
+    ...(named ? { label: item.headline } : {}),
+  };
+}
+
+/** The card's matter in Communications: the room reads it itself and opens it by `focus_item_id`. */
+export function matterTarget(item: NextStepItem): RoomTarget | undefined {
+  const matter = item.open_in.communications;
+  if (!matter) return undefined;
+  return {
+    room: "communications",
+    data: { focus_item_id: matter.matter_id },
+    ...(item.kind === "matter" ? { label: item.headline } : {}),
+  };
+}
+
+/** What the host can do for a card from here: open Work, open Communications, and read a draft in place. */
+export type CardWays = {
+  work: boolean;
+  communications: boolean;
+  read: boolean;
+};
+
+/**
+ * The card's one main action and, for a card that is both a Task and a matter, the way to the other one. A current
+ * draft is read first (`read`); else the card opens what carries it. An action the host cannot do is left out.
+ */
+export function cardPlan(
+  item: NextStepItem,
+  ways: CardWays,
+): {
+  primary: "read" | "task" | "matter" | undefined;
+  other: "task" | "matter" | undefined;
+} {
+  const task = ways.work && item.open_in.work !== null;
+  const matter = ways.communications && item.open_in.communications !== null;
+  if (hasCurrentDraft(item) && (ways.read || matter))
+    return { primary: "read", other: task ? "task" : undefined };
+  if (item.kind === "task" && task)
+    return { primary: "task", other: matter ? "matter" : undefined };
+  if (matter) return { primary: "matter", other: task ? "task" : undefined };
+  return { primary: task ? "task" : undefined, other: undefined };
+}
+
+/**
+ * Why the card is there now, from its closed code and its date, as the words that follow "Varför nu:". `late` is true
+ * for a deadline that has passed (the overdue tone).
+ */
+export function reasonText(
+  item: NextStepItem,
+  now: Date,
+  t: HomeLabels,
+): { text: string; late: boolean } {
+  const words = t.nextStep;
+  const time = ownerClockTime(item.due_at);
+  switch (item.reason) {
+    case "overdue": {
+      const late = relativeDue(
+        item.due_at ?? item.due_on,
+        now,
+        t.dateLocale.startsWith("sv") ? "sv" : "en",
+      );
+      // A deadline earlier today is late by no whole day: it says when it was due.
+      if (late.tone === "overdue") return { text: late.text, late: true };
+      return {
+        text: late.tone === "today" ? words.overdueToday(time) : words.overdue,
+        late: true,
+      };
+    }
+    case "due_today":
+      return { text: words.dueToday(time), late: false };
+    case "due_soon":
+      return { text: words.dueSoon(time), late: false };
+    case "follow_up_due": {
+      const day = item.due_on ?? item.due_at;
+      const due = parseDueDay(day);
+      if (due === null) return { text: words.followUp, late: false };
+      if (due >= ownerDayNumber(now))
+        return { text: words.followUpToday, late: false };
+      return {
+        text: words.followUpPast(
+          workDate(day, now, t.dateLocale, { inline: true, weekday: false }),
+        ),
+        late: false,
+      };
+    }
+    case "draft_ready":
+      return { text: words.draftReady, late: false };
+    case "priority":
+      return { text: words.priority, late: false };
+  }
+}
+
+/** The kicker over the headline: where the thing lives, a Task in Work or a matter in Communications. */
+export function kickerText(item: NextStepItem, t: HomeLabels): string {
+  return item.kind === "task" ? t.nextStep.kindTask : t.nextStep.kindMatter;
+}
+
+/** The line of a source that could not be read, with what it means for what is shown. */
+export function unreadText(
+  part: NextStep,
+  withCards: boolean,
+  t: HomeLabels,
+): string | undefined {
+  if (part.status !== "partial") return undefined;
+  const tail = withCards
+    ? t.nextStep.unreadWithCards
+    : t.nextStep.unreadWithout;
+  return `${t.nextStep.unread(part.skipped_sources)} ${tail}`;
+}

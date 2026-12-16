@@ -17,6 +17,7 @@ import { useReady } from "./ready";
 import { useTaskDone } from "./use-task-done";
 import type { HomeTransport } from "./transport";
 import { useHome } from "./use-home";
+import { useNextStep } from "./use-next-step";
 import "../suggestions/suggestions.css";
 import "./home.css";
 
@@ -25,6 +26,7 @@ import "./home.css";
  * get_start sent it. The day as the title and ⋯; then the insight sentence, the conversations ready to start, the way
  * to the suggestions with how many wait, today's tasks (at most three, "Öppna Agenda · n till ›"), what waits on
  * others, and the way to the automations with what they did since the owner last looked. A quiet day says so once.
+ * Under the day's sentences stands "Nästa steg": one recommended move at a time, at most three in a round (next-step.tsx).
  *
  * A ready conversation is started in the chat: "Starta" sends a phrase that names it (ui/message), and Claude starts
  * it with start_ready_conversation. Its instruction is never on this page and never a button; where the host has no
@@ -128,6 +130,13 @@ export function StartHomeView({
 
   const ready = useReady({ api, t, receipt, reload: home.reload, titleRef });
   const done = useTaskDone({ api, t, receipt, reload: home.reload, titleRef });
+  const next = useNextStep({
+    start: read.phase === "ready" ? read.start : undefined,
+    api,
+    t,
+    receipt,
+    goneTasks: done.hidden,
+  });
 
   const day =
     read.phase === "ready" ? read.start.day : ownerDayPlus(new Date(), 0);
@@ -156,6 +165,7 @@ export function StartHomeView({
         t={t}
         ready={ready}
         done={done}
+        next={next}
         sendMessage={sendMessage}
         onNavigate={onNavigate}
         onRetry={home.reload}

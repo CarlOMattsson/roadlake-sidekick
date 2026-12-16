@@ -66,6 +66,8 @@ SAFE_LOG_FIELDS = frozenset(
         # Never a token, pairing secret, device label, task id, title or query value.
         "companion_operation",
         "companion_error",
+        # How many paired phones the startup widening gave every capability: a count.
+        "companion_devices_widened",
         # A Communications row whose stored text names no known value: the row's own id and the
         # name of the closed vocabulary (a class name). Never the stored value or any message text.
         "communication_row_id",

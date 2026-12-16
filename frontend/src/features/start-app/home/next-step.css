@@ -1,0 +1,175 @@
+/* "Nästa steg" on the home view (next-step.tsx). The card is the family's (family.css .sk-card: surface, hairline,
+   radius 12, 16 inside); this file places its parts: the heading row with the round's marks, the headline, the reason,
+   the draft read in place, and the actions. The card is a size container, so its actions follow its own width. */
+
+/* The heading and, at its end, where the card stands in the round: one mark per card and "1 av 3" in the meta type. */
+.sidekick-start .start-next__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sk-s3);
+  min-width: 0;
+}
+.sidekick-start
+  .start-next__head
+  .start-inbox-section:focus:not(:focus-visible) {
+  outline: none;
+}
+.sidekick-start .start-next__progress {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sk-s2);
+  margin: 0;
+  font: var(--sk-type-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--sk-muted);
+}
+.sidekick-start .start-next__marks {
+  display: flex;
+  gap: var(--sk-s1);
+}
+.sidekick-start .start-next__mark {
+  width: 1rem;
+  height: 0.25rem;
+  border-radius: var(--sk-radius-pill);
+  background: var(--sk-border);
+}
+.sidekick-start .start-next__mark[data-on] {
+  background: var(--sk-fg);
+}
+
+/* The card, 8 under the heading as the ready cards stand under theirs; right under the line of a source that could
+   not be read, whose own button already holds the air. */
+.sidekick-start .start-next__card {
+  container-type: inline-size;
+  margin-top: var(--sk-s2);
+}
+.sidekick-start .sk-error + .start-next__card {
+  margin-top: 0;
+}
+.sidekick-start .start-next__live {
+  display: grid;
+  gap: var(--sk-s2);
+  min-width: 0;
+}
+/* Kicker and headline are one unit, 4 apart (as in every card of the family). */
+.sidekick-start .start-next__live > .sk-eyebrow + .start-next__title {
+  margin-top: calc(var(--sk-s1) - var(--sk-s2));
+}
+/* The headline is the action: it may take a third line before it is cut. */
+.sidekick-start .start-next__title {
+  -webkit-line-clamp: 3;
+}
+/* "Varför nu: 8 dagar försenad": the lead muted, the reason in the text colour, a passed deadline in the overdue tone. */
+.sidekick-start .start-next__why {
+  margin: 0;
+  font: var(--sk-type-row);
+  color: var(--sk-fg);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.sidekick-start .start-next__why-label {
+  color: var(--sk-muted);
+}
+.sidekick-start .start-next__why [data-tone="overdue"] {
+  color: var(--sk-overdue-fg);
+}
+.sidekick-start .start-next__warning {
+  display: block;
+}
+
+/* The actions: the main one first. In a narrow card each takes the card's width, the main one 48 high and the others
+   as text under it; from 30rem they stand in one row from the start edge. 4 more over them than between the parts. */
+.sidekick-start .start-next__card .start-next__actions {
+  display: grid;
+  gap: var(--sk-s1);
+  /* The last one is text in a 44 target, which holds its own air: the card keeps 8 under it, not 16. */
+  margin: var(--sk-s1) 0 calc(var(--sk-s2) * -1);
+}
+.sidekick-start .start-next__actions .sk-btn {
+  width: 100%;
+}
+@container (min-width: 30rem) {
+  .sidekick-start .start-next__card .start-next__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sk-s2);
+    margin-bottom: 0;
+  }
+  .sidekick-start .start-next__actions .sk-btn {
+    width: auto;
+  }
+}
+
+/* The draft read in place: a sheet on the page colour inside the card, its label over it, the text as it was written
+   (line breaks kept, nothing made a link). */
+.sidekick-start .start-next__draft {
+  display: grid;
+  gap: var(--sk-s2);
+  min-width: 0;
+  margin-top: var(--sk-s1);
+}
+.sidekick-start .start-next__draft:focus:not(:focus-visible) {
+  outline: none;
+}
+.sidekick-start .start-next__draft-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--sk-s3);
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  overflow-wrap: anywhere;
+}
+.sidekick-start .start-next__draft-tag {
+  color: var(--sk-fg);
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-start .start-next__letter {
+  display: grid;
+  gap: var(--sk-s2);
+  min-width: 0;
+  padding: var(--sk-s3) var(--sk-s4);
+  border: var(--sk-hairline) solid var(--sk-line);
+  border-radius: var(--sk-radius);
+  background: var(--sk-bg);
+}
+.sidekick-start .start-next__subject {
+  margin: 0;
+  font: var(--sk-type-label-strong);
+  overflow-wrap: anywhere;
+}
+.sidekick-start .start-next__text {
+  margin: 0;
+  font: var(--sk-type-read);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A state without a card: its sentence on the content edge in the row type, then its ways on. */
+.sidekick-start .start-next__state {
+  display: grid;
+  justify-items: start;
+  gap: var(--sk-s1);
+  min-width: 0;
+}
+.sidekick-start .start-next__state .start-next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s2);
+  margin-top: 0;
+}
+.sidekick-start .start-next__state .start-next__actions .sk-btn {
+  width: auto;
+}
+.sidekick-start .start-next__quiet {
+  margin: 0;
+  padding-top: var(--sk-s2);
+  font: var(--sk-type-row);
+  color: var(--sk-fg);
+}

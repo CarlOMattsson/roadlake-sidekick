@@ -30,15 +30,22 @@ import {
   type StartHome,
   type StartPart,
 } from "./model";
+import { NextStepBlock } from "./next-step";
 import { ReadyCard, type ReadyState } from "./ready";
+import type { NextStepState } from "./use-next-step";
 import type { TaskDoneState } from "./use-task-done";
 
-/** The page under its title: the blocks get_start sent, in their order, or the quiet day's one line. */
+/**
+ * The page under its title: the blocks get_start sent, in their order, or the quiet day's one line. "Nästa steg" (one
+ * card at a time, next-step.tsx) stands first under the day's sentences; everything the page showed before it is
+ * still there under it.
+ */
 export function HomeBlocks({
   start: served,
   t,
   ready,
   done,
+  next,
   sendMessage,
   onNavigate,
   onRetry,
@@ -52,6 +59,7 @@ export function HomeBlocks({
   t: HomeLabels;
   ready: ReadyState;
   done: TaskDoneState;
+  next: NextStepState;
   sendMessage?: (text: string) => Promise<boolean>;
   onNavigate?: (target: RoomTarget) => void;
   onRetry: () => void;
@@ -111,7 +119,16 @@ export function HomeBlocks({
         />
       ) : null}
       {notice("priorities")}
-      {quiet ? (
+      <NextStepBlock
+        next={next}
+        t={t}
+        now={now}
+        onNavigate={onNavigate}
+        onRetry={onRetry}
+        failed={notice("next_step")}
+      />
+      {/* With the next step on the page its own line says that nothing waits. */}
+      {quiet && !start.next_step ? (
         <EmptyState title={t.empty}>
           {onNavigate ? (
             <OpenButton

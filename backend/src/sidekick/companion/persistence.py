@@ -271,6 +271,24 @@ class CompanionDeviceStore:
         return _record(row)
 
     @staticmethod
+    def live_devices(session: TxSession, now: datetime) -> list[tuple[UUID, DeviceRecord]]:
+        """Every unrevoked, unexpired device (any owner) with its owner, locked `FOR UPDATE` in
+        id order so two servers starting together cannot deadlock. Used only by the startup
+        widening."""
+
+        rows = session.scalars(
+            select(PersonalAccessTokenRow)
+            .where(
+                PersonalAccessTokenRow.purpose == TOKEN_PURPOSE_COMPANION,
+                PersonalAccessTokenRow.revoked_at.is_(None),
+                PersonalAccessTokenRow.expires_at > now,
+            )
+            .order_by(PersonalAccessTokenRow.id)
+            .with_for_update()
+        )
+        return [(row.user_id, _record(row)) for row in rows]
+
+    @staticmethod
     def revoke_push_subscription(
         session: TxSession, user_id: UUID, device_id: UUID, now: datetime
     ) -> bool:

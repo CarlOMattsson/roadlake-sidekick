@@ -12,7 +12,7 @@ digest an approval is bound to covers what that pointer names now.
 
 import logging
 from collections.abc import Collection, Iterable
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import cast
 from uuid import UUID
@@ -56,6 +56,7 @@ from sidekick.shared.persistence.models import (
     TaskRow,
 )
 from sidekick.shared.persistence.stores.base import StoreBase
+from sidekick.shared.types import paginate
 
 LOGGER = logging.getLogger("sidekick.communications.persistence")
 
@@ -829,6 +830,51 @@ class CommunicationStore(ContextStore, DeliveryStore):
             for row, target in rows
             if not approval_is_valid(draft_from_row(row, target), now)
         ]
+
+    @staticmethod
+    def next_step_items(
+        session: Session, owner_id: UUID, *, now: datetime, today: date, limit: int
+    ) -> tuple[list[Item], bool]:
+        """Matters that could be the owner's next step: not resolved, not in the trash, and either
+        with a follow-up day that has come or the owner's own with a draft that waits for review.
+
+        A matter deferred past `now` is included, so a reader can tell "all deferred" from
+        "nothing". The oldest follow-up comes first, then the matters with none, by id; at most
+        `limit` rows, and `capped` tells whether there were more. Nothing is written.
+        """
+
+        lapsed = CommunicationStore.lapsed_approvals(session, owner_id, now)
+        waiting_draft = (
+            select(CommunicationDraftRow.id)
+            .where(
+                CommunicationDraftRow.item_id == CommunicationItemRow.id,
+                CommunicationDraftRow.owner_id == CommunicationItemRow.owner_id,
+                CommunicationDraftRow.closed_at.is_(None),
+                _draft_state_clause(DraftState.READY_FOR_REVIEW, lapsed, now),
+            )
+            .exists()
+        )
+        rows = session.scalars(
+            select(CommunicationItemRow)
+            .where(
+                CommunicationItemRow.owner_id == owner_id,
+                CommunicationItemRow.trashed_at.is_(None),
+                _state_clause((ItemState.OPEN, ItemState.DEFERRED), now),
+                or_(
+                    CommunicationItemRow.follow_up_on <= today,
+                    and_(
+                        CommunicationItemRow.responsibility == Responsibility.ME.value,
+                        waiting_draft,
+                    ),
+                ),
+            )
+            .order_by(CommunicationItemRow.follow_up_on.asc().nulls_last(), CommunicationItemRow.id)
+            .limit(limit + 1)
+        )
+        found = [item_from_row(row) for row in rows]
+        # `paginate` cuts to `limit` and gives a cursor only when the extra row shows more exist.
+        page, more = paginate(found, limit, cursor_for=lambda _last: True)
+        return page, more is not None
 
     @staticmethod
     def count_ready_drafts(session: Session, owner_id: UUID, now: datetime) -> int:

@@ -679,6 +679,40 @@ export type ToolResults = {
       automations_failed_today: number | null;
       contacts: number | null;
     } | null;
+    next_step: {
+      items: Array<{
+        checked_at: string | null;
+        draft: {
+          id: string;
+          revision: number;
+          status: "current" | "stale";
+        } | null;
+        due_at: string | null;
+        due_on: string | null;
+        headline: string;
+        kind: "task" | "matter";
+        open_in: {
+          communications: {
+            draft_id: string | null;
+            matter_id: string;
+          } | null;
+          work: {
+            step_id: string | null;
+            task_id: string;
+          } | null;
+        };
+        reason:
+          | "overdue"
+          | "due_today"
+          | "due_soon"
+          | "follow_up_due"
+          | "draft_ready"
+          | "priority";
+        ref: string;
+      }>;
+      skipped_sources: Array<"tasks" | "communications">;
+      status: "ready" | "partial" | "all_deferred" | "nothing";
+    } | null;
     priorities: {
       important: Array<StartPriority>;
       not_now: Array<StartPriority>;
@@ -737,7 +771,8 @@ export type ToolResults = {
         | "more"
         | "communications"
         | "priorities"
-        | "review";
+        | "review"
+        | "next_step";
     }> | null;
     waiting: {
       capped: boolean;

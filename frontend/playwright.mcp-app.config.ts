@@ -46,6 +46,7 @@ export default defineConfig({
     "suggestions-mcp-app.spec.ts",
     "automations-mcp-app.spec.ts",
     "start-home-mcp-app.spec.ts",
+    "next-step-mcp-app.spec.ts",
     "awaiting-styles-mcp-app.spec.ts",
     "work-inline-styles-mcp-app.spec.ts",
     "work-ai-mark-mcp-app.spec.ts",

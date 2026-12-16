@@ -16,7 +16,9 @@ import pytest
 
 from sidekick.automations.domain.activity import PendingSuggestions, RunFacts, WindowCounts
 from sidekick.shared.types import Actor
+from sidekick.start.application import start as start_application
 from sidekick.start.application.compose import AgendaGroupName, AgendaItem, AgendaPage
+from sidekick.start.application.next_step import MatterRead, NextStepSources, StepFacts, TaskRead
 from sidekick.start.application.start import (
     CommunicationFacts,
     PartName,
@@ -201,6 +203,21 @@ class FakePriorities:
         return {task_id: self.tiers[task_id] for task_id in task_ids if task_id in self.tiers}
 
 
+class NoTasks:
+    """The next step's Task source with nothing to recommend."""
+
+    def task_candidates(self, actor: Actor, *, undated: bool) -> TaskRead:
+        return TaskRead(candidates=[], capped=False)
+
+    def first_open_step(self, actor: Actor, task_id: UUID) -> StepFacts | None:
+        return None
+
+
+class NoMatters:
+    def matter_candidates(self, actor: Actor, *, now: datetime, today: Any) -> MatterRead:
+        return MatterRead(candidates=[], capped=False)
+
+
 def _compose(
     scopes: frozenset[str] = EVERYTHING,
     *,
@@ -212,6 +229,7 @@ def _compose(
     communications: FakeCommunications | None = None,
     priorities: FakePriorities | None = None,
     review: FakeReview | None = None,
+    next_step: NextStepSources | None = None,
     failures: list[tuple[PartName, Exception]] | None = None,
 ) -> StartView:
     sources = StartSources(
@@ -223,6 +241,10 @@ def _compose(
         communications=communications or FakeCommunications(),
         priorities=priorities or FakePriorities(),
         review=review or FakeReview(),
+        next_step=next_step
+        or NextStepSources(
+            tasks=NoTasks(), matters=NoMatters(), tiers=priorities or FakePriorities()
+        ),
     )
     sink = failures if failures is not None else []
     return compose_start(
@@ -235,10 +257,12 @@ def _compose(
     )
 
 
-def test_a_day_with_nothing_to_say_has_no_part_and_no_failure() -> None:
+def test_a_day_with_nothing_to_say_has_only_the_next_step_saying_so_and_no_failure() -> None:
     view = _compose()
 
-    assert view.parts == {}
+    # The one part that says "nothing" on purpose: a reader must tell it from "could not check".
+    assert set(view.parts) == {"next_step"}
+    assert view.parts["next_step"].status == "nothing"
     assert view.unavailable == []
 
 
@@ -370,6 +394,20 @@ def test_a_part_that_fails_twice_is_named_once() -> None:
     view = _compose(automations=BrokenRecent(), contacts=Broken())
 
     assert [item.part for item in view.unavailable] == ["more"]
+
+
+def test_a_failing_next_step_is_named_and_the_others_stand(monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("the next step said: secret@example.org")
+
+    monkeypatch.setattr(start_application, "compose_next_step", broken)
+    failures: list[tuple[PartName, Exception]] = []
+    view = _compose(agenda=FakeAgenda([_item("today", "Call Anna", NOW)]), failures=failures)
+
+    assert "today" in view.parts
+    assert "next_step" not in view.parts
+    assert [(item.part, item.error) for item in view.unavailable] == [("next_step", "unavailable")]
+    assert [part for part, _ in failures] == ["next_step"]
 
 
 def test_the_menu_counts_leave_out_what_is_zero() -> None:

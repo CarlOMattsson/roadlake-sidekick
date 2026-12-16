@@ -189,6 +189,14 @@ used; that rule belongs to the owner and is not enforced in code.
 - Operator documentation states what Sidekick cannot prevent, the dump exclusion, and the recommended holders of
   `communications:deliver`.
 
+## Amendment 2026-12-16: the connector holds `communications:deliver` by default
+
+With one owner, the owner's own OAuth connector holds every scope of the rooms that are on when `SIDEKICK_MCP_OAUTH_SCOPES` is
+blank, `communications:deliver` included (the room must be on, as before). A list that is set still limits the session. What
+this record protects does not change: Claude cannot approve its own send, because approval is the app's decision ticket and not a
+scope, and the other holders of `communications:deliver` stay a choice: a personal token or a routine still gets it only when
+named. The phone gets `communications:read` for Start only (ADR-005, 2026-12-16), never `deliver`.
+
 ## Evidence
 
 Phase 1: `backend/src/sidekick/communications/` (`DIGEST_VERSION = "v1"`, the caps of 10 per call and 3 model state changes),

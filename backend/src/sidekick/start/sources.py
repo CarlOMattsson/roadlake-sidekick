@@ -11,6 +11,8 @@ from dataclasses import replace
 from datetime import date, datetime
 from uuid import UUID
 
+from sidekick.communications.application import CommunicationService
+from sidekick.communications.domain import ItemState
 from sidekick.communications.start_counts_store import CommunicationStartCounter
 from sidekick.contacts.application.service import ContactService
 from sidekick.journal.application.day import JournalDayService
@@ -29,6 +31,7 @@ from sidekick.start.application.compose import (
     ShoppingListsPage,
 )
 from sidekick.start.application.ingredients import DiaryDay, DiaryEntryLine
+from sidekick.start.application.next_step import MatterRead, StepFacts, TaskRead
 from sidekick.start.application.ready import ReadyConversationService
 from sidekick.start.application.start import (
     CommunicationFacts,
@@ -43,8 +46,14 @@ from sidekick.start.application.start import (
     priorities_block,
 )
 from sidekick.start.domain.insights import TOP_PRIORITY_QUIET_DAYS
+from sidekick.start.domain.next_step import DraftCandidate, MatterCandidate, TaskCandidate
+from sidekick.tasks.domain import TaskStatus
 from sidekick.work.application.models import WorkQuery, WorkRow
+from sidekick.work.application.steps_service import StepsService
 from sidekick.work.application.work_lists import WorkListService
+
+NEXT_STEP_MAX_PAGES = 3
+"""Pages of `PAGE_SIZE` Tasks the next-step read looks at, nearest date first."""
 
 
 class WorkAgendaSource:
@@ -157,6 +166,89 @@ class WaitingTasksSource:
             total=len(waiting),
             capped=capped,
         )
+
+
+class NextStepTasksSource:
+    """The Tasks the next step may recommend, and the first step still to do of a chosen one.
+
+    Reads the Work agenda (so trashed, archived, completed and ambition Tasks, and the dates of a
+    waiting Task, are the agenda's own rules), nearest date first, and holds no selection rule.
+    """
+
+    def __init__(self, work_lists: WorkListService, steps: StepsService) -> None:
+        self._work_lists = work_lists
+        self._steps = steps
+
+    def task_candidates(self, actor: Actor, *, undated: bool) -> TaskRead:
+        rows: list[WorkRow] = []
+        cursor: str | None = None
+        capped = True
+        for _ in range(NEXT_STEP_MAX_PAGES):
+            query = WorkQuery(
+                kind="task", sort="due_asc", include_undated=undated, limit=PAGE_SIZE, cursor=cursor
+            )
+            page = self._work_lists.work_agenda_page(actor, query)
+            rows.extend(page.items)
+            if page.next_cursor is None:
+                capped = False
+                break
+            cursor = page.next_cursor
+        return TaskRead(
+            candidates=[
+                TaskCandidate(
+                    id=row.id,
+                    title=row.title,
+                    status=row.status,
+                    due_at=row.due_at,
+                    waiting=row.waiting,
+                    follow_up_due=row.follow_up_due,
+                    follow_up_at=row.follow_up_at,
+                    actionable_now=row.actionable_now,
+                    tier=None,
+                )
+                for row in rows
+            ],
+            capped=capped,
+        )
+
+    def first_open_step(self, actor: Actor, task_id: UUID) -> StepFacts | None:
+        for step in self._steps.list_steps(actor, task_id, limit=PAGE_SIZE).items:
+            if step.status is TaskStatus.COMPLETED:
+                continue
+            # The first step to do decides: when it is blocked, nothing is offered past it.
+            return None if step.status is TaskStatus.BLOCKED else StepFacts(step.id, step.title)
+        return None
+
+
+class NextStepMattersSource:
+    """The Communications matters the next step may recommend; needs `communications:read`."""
+
+    def __init__(self, communications: CommunicationService) -> None:
+        self._communications = communications
+
+    def matter_candidates(self, actor: Actor, *, now: datetime, today: date) -> MatterRead:
+        matters, capped = self._communications.next_step_matters(actor, now=now, today=today)
+        candidates = [
+            MatterCandidate(
+                id=matter.id,
+                title=matter.title,
+                responsibility=matter.responsibility.value,
+                deferred=matter.state is ItemState.DEFERRED,
+                follow_up_on=matter.follow_up_on,
+                task_id=matter.task_id,
+                last_checked_at=matter.last_checked_at,
+                tier=None if matter.tier is None else matter.tier.value,
+                draft=None
+                if matter.draft is None
+                else DraftCandidate(
+                    id=matter.draft.id,
+                    revision=matter.draft.revision,
+                    current=matter.draft.current,
+                ),
+            )
+            for matter in matters
+        ]
+        return MatterRead(candidates=candidates, capped=capped)
 
 
 class CommunicationsCountsSource:

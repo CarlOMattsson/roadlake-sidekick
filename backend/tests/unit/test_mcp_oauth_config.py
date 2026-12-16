@@ -7,6 +7,7 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.config import (
     Settings,
     parse_mcp_oauth_identities,
@@ -51,6 +52,29 @@ def test_a_complete_github_oauth_configuration_is_accepted_and_parsed() -> None:
     assert settings.mcp_public_base_url == "https://box.tail1234.ts.net"
 
 
+@pytest.mark.parametrize("blank", ["", " ", " , "])
+def test_a_blank_scope_list_gives_the_connector_every_scope_but_the_runner_scopes(
+    blank: str,
+) -> None:
+    """Owner's decision 2026-12-16: one owner, the connector may do everything. The opt-in
+    `communications:deliver` and the automation scopes are in; the runner scopes are for a
+    routine's or a coding agent's own token and are not."""
+
+    scopes = oauth_settings(mcp_oauth_scopes=blank).mcp_oauth_scope_set
+    assert scopes == frozenset(MCP_SCOPES) - {"ai:run", "automation:run", "license:write"}
+    assert {"communications:deliver", "automation:write", "library:write"} <= scopes
+    # Listing and revoking the owner's credentials stays out unless it is named.
+    assert not scopes & {"ai:run", "automation:run", "license:write"}
+    named = oauth_settings(mcp_oauth_scopes="tasks:read,license:write").mcp_oauth_scope_set
+    assert named == {"tasks:read", "license:write"}
+
+
+def test_an_explicit_scope_list_still_limits_the_connector() -> None:
+    scopes = oauth_settings(mcp_oauth_scopes="projects:read,tasks:read").mcp_oauth_scope_set
+    assert scopes == {"projects:read", "tasks:read"}
+    assert "communications:deliver" not in scopes
+
+
 def test_a_trailing_slash_on_the_public_origin_is_normalised() -> None:
     assert (
         oauth_settings(mcp_public_base_url="https://box.tail1234.ts.net/").mcp_public_base_url
@@ -89,7 +113,6 @@ def test_plain_http_is_accepted_only_for_loopback() -> None:
         ({"mcp_oauth_allowed_identities": "octocat=" + USER}, "entry 1 must look like"),
         ({"mcp_oauth_allowed_identities": "github:1=not-a-uuid"}, "invalid user uuid"),
         ({"mcp_oauth_allowed_identities": f"github:1={USER},github:1={USER}"}, "repeats"),
-        ({"mcp_oauth_scopes": ""}, "at least one scope"),
         ({"mcp_oauth_scopes": "projects:read,preferences:write"}, "outside the public MCP scopes"),
         ({"mcp_oauth_scopes": "preferences:read"}, "outside the public MCP scopes"),
         ({"mcp_oauth_allowed_redirect_uris": ""}, "at least one URI"),

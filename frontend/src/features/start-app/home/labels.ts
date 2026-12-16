@@ -13,7 +13,8 @@ type Part =
   | "more"
   | "communications"
   | "priorities"
-  | "review";
+  | "review"
+  | "next_step";
 
 const homeEn = {
   dateLocale: "en-GB",
@@ -88,6 +89,68 @@ const homeEn = {
   prioritiesEmpty: "Say what matters most right now",
   prioritiesOpen: (titles: string) =>
     `Most important now: ${titles}. Open Priorities`,
+  /**
+   * "Nästa steg" (next-step.tsx): one card at a time, at most three in a round. Every sentence is put together from
+   * the closed codes and the dates of get_start's `next_step`; the headline is the record's own title, shown as data.
+   */
+  nextStep: {
+    heading: "Next step",
+    /** Beside the marks: "1 of 3". */
+    position: (index: number, total: number) => `${index} of ${total}`,
+    /** Said before a card to a screen reader: which suggestion of the round it is. */
+    announce: (index: number, total: number) =>
+      total > 1 ? `Suggestion ${index} of ${total}.` : "Suggestion.",
+    kindTask: "Task",
+    kindMatter: "Communications",
+    /** The lead of the reason; the reason follows it in lower case: "Why now: 8 days overdue". */
+    whyNow: "Why now",
+    overdueToday: (time: string | null) =>
+      time ? `was due today at ${time}` : "was due today",
+    overdue: "overdue",
+    dueToday: (time: string | null) =>
+      time ? `due today at ${time}` : "due today",
+    dueSoon: (time: string | null) =>
+      time ? `due tomorrow at ${time}` : "due tomorrow",
+    followUpToday: "the follow-up is planned for today",
+    followUpPast: (date: string) => `the follow-up was planned for ${date}`,
+    followUp: "it is time to follow up",
+    draftReady: "a draft is waiting for you",
+    priority: "it’s among your priorities",
+    openTask: "Open the task",
+    openMatter: "Open the matter",
+    readDraft: "Read the draft",
+    /** Changes nothing: the card only leaves this round, here in the app. */
+    skip: "Skip for this round",
+    skipped: "Skipped for this round, nothing was changed",
+    /** A draft written before the source was last read: not offered as a reply. */
+    staleDraft:
+      "The draft is out of date: the source may have changed since it was written.",
+    /** The opened draft: read here, edited and decided in Communications. */
+    draftLabel: "Draft, not sent",
+    draftTo: (destination: string) => `To ${destination}`,
+    draftSubject: (subject: string) => `Subject: ${subject}`,
+    draftChecked: (time: string) => `The source was last read ${time}`,
+    draftHandOff: "You edit and approve it in Communications.",
+    draftReading: "Reading the draft",
+    draftFailed: "Couldn’t read the draft.",
+    draftChanged:
+      "The draft has changed since this page was read. Open the matter to see what applies now.",
+    openInCommunications: "Open in Communications",
+    closeDraft: "Close the draft",
+    nothing: "Nothing needs you right now.",
+    allDeferred: "Everything is set for later.",
+    roundDone: "You’ve been through this round.",
+    newRound: "New round",
+    /** A source that could not be read, then what that means for what is shown. */
+    unread: (sources: readonly ("tasks" | "communications")[]): string =>
+      sources.length > 1
+        ? "Couldn’t read tasks and Communications."
+        : sources[0] === "communications"
+          ? "Couldn’t read Communications."
+          : "Couldn’t read all tasks.",
+    unreadWithCards: "The suggestions may be incomplete.",
+    unreadWithout: "Something may still be waiting.",
+  },
   /** A part the server could not read; the rest of the page stands. */
   unavailable: {
     insight: "Couldn’t refresh the insight",
@@ -100,6 +163,7 @@ const homeEn = {
     communications: "Couldn’t refresh Communications",
     priorities: "Couldn’t refresh Priorities",
     review: "Couldn’t refresh the review",
+    next_step: "Couldn’t refresh the next step",
   } satisfies Record<Part, string>,
 };
 
@@ -158,6 +222,57 @@ const homeSv: HomeLabels = {
   prioritiesLead: "Viktigast nu",
   prioritiesEmpty: "Säg vad som är viktigast just nu",
   prioritiesOpen: (titles) => `Viktigast nu: ${titles}. Öppna Prioriteringar`,
+  nextStep: {
+    heading: "Nästa steg",
+    position: (index, total) => `${index} av ${total}`,
+    announce: (index, total) =>
+      total > 1 ? `Förslag ${index} av ${total}.` : "Förslag.",
+    kindTask: "Uppgift",
+    kindMatter: "Kommunikation",
+    whyNow: "Varför nu",
+    overdueToday: (time) =>
+      time ? `skulle vara klar idag ${time}` : "skulle vara klar idag",
+    overdue: "försenad",
+    dueToday: (time) =>
+      time ? `ska vara klar idag ${time}` : "ska vara klar idag",
+    dueSoon: (time) =>
+      time ? `ska vara klar i morgon ${time}` : "ska vara klar i morgon",
+    followUpToday: "uppföljningen är planerad till idag",
+    followUpPast: (date) => `uppföljningen var planerad till ${date}`,
+    followUp: "det är dags att följa upp",
+    draftReady: "ett utkast väntar på dig",
+    priority: "står bland dina prioriteringar",
+    openTask: "Öppna uppgiften",
+    openMatter: "Öppna ärendet",
+    readDraft: "Läs förslaget",
+    skip: "Hoppa över i den här omgången",
+    skipped: "Överhoppad i den här omgången, inget är ändrat",
+    staleDraft:
+      "Utkastet är inaktuellt: källan kan ha ändrats sedan det skrevs.",
+    draftLabel: "Utkast, inte skickat",
+    draftTo: (destination) => `Till ${destination}`,
+    draftSubject: (subject) => `Ämne: ${subject}`,
+    draftChecked: (time) => `Källan lästes senast ${time}`,
+    draftHandOff: "Ändra och godkänn gör du i Kommunikation.",
+    draftReading: "Läser förslaget",
+    draftFailed: "Kunde inte läsa förslaget.",
+    draftChanged:
+      "Utkastet har ändrats sedan sidan lästes. Öppna ärendet för att se det som gäller nu.",
+    openInCommunications: "Öppna i Kommunikation",
+    closeDraft: "Stäng förslaget",
+    nothing: "Inget behöver dig just nu.",
+    allDeferred: "Allt är uppskjutet till senare.",
+    roundDone: "Du har gått igenom den här omgången.",
+    newRound: "Ny omgång",
+    unread: (sources) =>
+      sources.length > 1
+        ? "Kunde inte läsa uppgifter och Kommunikation."
+        : sources[0] === "communications"
+          ? "Kunde inte läsa Kommunikation."
+          : "Kunde inte läsa alla uppgifter.",
+    unreadWithCards: "Förslagen kan vara ofullständiga.",
+    unreadWithout: "Något kan vänta ändå.",
+  },
   unavailable: {
     insight: "Kunde inte uppdatera insikten",
     ready: "Kunde inte uppdatera de färdiga samtalen",
@@ -169,6 +284,7 @@ const homeSv: HomeLabels = {
     communications: "Kunde inte uppdatera Kommunikation",
     priorities: "Kunde inte uppdatera Prioriteringar",
     review: "Kunde inte uppdatera repetitionen",
+    next_step: "Kunde inte uppdatera nästa steg",
   },
 };
 

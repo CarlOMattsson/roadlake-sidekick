@@ -5,6 +5,10 @@ cases the rest of Sidekick reads, so neither surface adds a selection rule of it
 is stored. A part needs the read scope of the data it shows and is left out without an error when
 the actor lacks it; a part that fails is named in `unavailable` and the others stand. The day is
 the owner's calendar day in `Settings.owner_zone`, named with its weekday and the zone.
+
+`next_step` is the one part that says "nothing" on purpose (status `nothing`, `all_deferred` or
+`partial`), so a reader can tell a quiet day from a source that could not be read. It is present
+whenever the actor may read Tasks or Communications and never names a source the actor may not read.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from sidekick.shared.observability import log_failure
 from sidekick.shared.types import Actor
+from sidekick.start.application.next_step import NextStepSources, StartNextStep
 from sidekick.start.application.start import (
     PartName,
     PartUnavailable,
@@ -34,6 +39,8 @@ from sidekick.start.application.start import (
 )
 from sidekick.start.sources import (
     CommunicationsCountsSource,
+    NextStepMattersSource,
+    NextStepTasksSource,
     PrioritiesBoardSource,
     ReadyNowSource,
     ReviewCountsSource,
@@ -61,6 +68,7 @@ class StartOutput(OwnerDayOutput):
     communications: StartCommunications | None = None
     priorities: StartPriorities | None = None
     review: StartReview | None = None
+    next_step: StartNextStep | None = None
     unavailable: list[PartUnavailable] | None = None
 
 
@@ -77,6 +85,7 @@ def start_structured(container: Container, actor: Actor, *, correlation_id: str)
 
     now = container.work_lists.clock.now()
     zone = container.settings.owner_zone
+    priorities = PrioritiesBoardSource(container.priorities)
     sources = StartSources(
         agenda=WorkAgendaSource(container.work_lists),
         waiting=WaitingTasksSource(container.work_lists, container.contacts),
@@ -84,8 +93,13 @@ def start_structured(container: Container, actor: Actor, *, correlation_id: str)
         contacts=container.contacts,
         ready=ReadyNowSource(container.ready_conversations),
         communications=CommunicationsCountsSource(container.communication_start_counter),
-        priorities=PrioritiesBoardSource(container.priorities),
+        priorities=priorities,
         review=ReviewCountsSource(container.review),
+        next_step=NextStepSources(
+            tasks=NextStepTasksSource(container.work_lists, container.steps),
+            matters=NextStepMattersSource(container.communications),
+            tiers=priorities,
+        ),
     )
 
     def note_failure(part: PartName, error: Exception) -> None:

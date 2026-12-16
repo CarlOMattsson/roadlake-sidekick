@@ -428,6 +428,23 @@ def effective_state(item: Item, now: datetime) -> ItemState:
     return state_as_of(item.state, item.deferred_until, now)
 
 
+def draft_is_current(
+    source_kind: SourceKind, last_checked_at: datetime | None, draft_updated_at: datetime
+) -> bool:
+    """Whether a draft was written against the source as it was last read.
+
+    A matter with no source (`manual`) has nothing outside Sidekick that could have moved on, so its
+    draft is current. A matter that lives in a service is current only when the draft was last
+    written at or after the source's last review: a later review may have seen a new message the
+    draft does not answer. A matter that was never reviewed cannot be judged and counts as not
+    current. Nothing here reads the text of the source or of the draft.
+    """
+
+    if source_kind is SourceKind.MANUAL:
+        return True
+    return last_checked_at is not None and draft_updated_at >= last_checked_at
+
+
 def clean_title(value: str) -> str:
     """A title is one line in the caller's own words, at most `MAX_TITLE_CHARS` long."""
 

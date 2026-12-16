@@ -100,7 +100,7 @@ The public MCP server, its name, language and authentication.
 | `SIDEKICK_MCP_OAUTH_SIGNING_KEY` | secret string, optional | unset | yes | Key (32+ characters) that signs OAuth state; required for github_oauth. |
 | `SIDEKICK_MCP_OAUTH_STORAGE_DIR` | path, optional | unset | no | Absolute directory for persisted OAuth state; required for github_oauth. |
 | `SIDEKICK_MCP_OAUTH_ALLOWED_IDENTITIES` | string | empty | no | Comma-separated `github:<numeric id>=<user uuid>`; anyone else is refused. |
-| `SIDEKICK_MCP_OAUTH_SCOPES` | string | empty | no | Comma-separated Sidekick scopes an OAuth session holds (MCP scopes only). |
+| `SIDEKICK_MCP_OAUTH_SCOPES` | string | empty | no | Comma-separated Sidekick scopes an OAuth session holds (MCP scopes only). Blank: every scope except ai:run, automation:run and license:write, for the rooms that are on. |
 | `SIDEKICK_MCP_OAUTH_ALLOWED_REDIRECT_URIS` | string | `https://claude.ai/api/mcp/auth_callback` | no | Comma-separated OAuth callback URIs accepted (HTTPS, or loopback HTTP). |
 | `SIDEKICK_MCP_OAUTH_ENABLE_CIMD` | boolean | `false` | no | Accepts Client ID Metadata Documents, which make the server fetch a URL. |
 | `SIDEKICK_MCP_OAUTH_UPSTREAM_CACHE_SECONDS` | integer (min 0, max 3,600) | `300` | no | Seconds a successful GitHub token check is reused (0 = check every request). |

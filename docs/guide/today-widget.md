@@ -45,7 +45,7 @@ What is sent is a wake-up with no content. The phone wakes, fetches what is due 
 
 A reminder about a task has two buttons, **Done** and **Tomorrow**. They work without opening the app, also on a watch that shows the phone's notifications. Tomorrow moves the task to the next day and keeps its time of day if it has one. Without a network the press waits and is sent later. If the task was changed elsewhere in the meantime nothing is changed, and a notification says so.
 
-The server must be up to date for the buttons to show. A phone that was paired earlier shows only Done until it has been given the right to move tasks. [How to grant it](../operate/pair-android.md).
+The server must be up to date for the buttons to show. A phone paired with the app preset gets the right to move tasks when the server starts; a device paired with its own narrower list of rights shows only Done until it is given that right. [How to grant it](../operate/pair-android.md).
 
 ## Turn on reminders
 

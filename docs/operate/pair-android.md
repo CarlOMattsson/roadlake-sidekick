@@ -179,10 +179,22 @@ What you get:
 
 Notes:
 
-- `--scope` or `--preset app` is mandatory; the command refuses to guess. `--preset app` grants tasks (read
-  and complete, create and edit tasks, and move them to the trash and restore them), deleting trashed tasks for good and emptying the trash
-  (`companion:work:erase`, which a phone paired earlier gets only with `grant --scope companion:work:erase`), editing
-  of projects (not creating them), notifications, Shopping (read and write), Journal (read and write), the Start view and the suggestion inbox to read (`companion:start:read`, `companion:suggestions:read`) and the license row. Approving, dismissing and undoing suggestions (`companion:suggestions:decide`) is in the preset since 2026-11-28; a phone paired earlier gets it with `grant --scope companion:suggestions:decide`. The reading library (`companion:library:read`, `companion:library:write`: save a page or text, read what is saved, mark a source read) and the day's repetition cards (`companion:review`) are in the preset for new pairings; a phone paired earlier gets none of them by itself, only with `grant --scope companion:library:read --scope companion:library:write --scope companion:review`. The library routes need the `library` room (`SIDEKICK_ENABLED_ROOMS`) and the owner's own switch in the app; with the switch off they answer 422 with reason `library_off`. A saved text may be 200 000 characters; a reverse proxy in front of the server must let a body of 1 MiB through on `POST /companion/v1/library/captures` (`deploy/selfhost/Caddyfile.example` does). Moving a task to tomorrow from a reminder (`companion:tasks:reschedule`) likewise needs `grant --scope companion:tasks:reschedule` on a phone that is already paired; without it the reminder shows only **Done**. You can instead list `--scope companion:…` values (repeatable) for a narrower phone.
+- Without `--scope` or `--preset`, `pair` gives the phone every capability (`--preset app`): tasks (read, complete,
+  create, edit, trash and restore, and delete trashed tasks for good), editing of projects (not creating them),
+  notifications, Shopping, Journal, the Start view, the suggestion inbox including approving, dismissing and undoing
+  (`companion:suggestions:decide`), the reading library and the day's repetition cards, moving a task to tomorrow from a
+  reminder, and the license row. There is one owner, so a phone is not given its rights one by one. A phone that was paired
+  earlier with the `app` preset (it holds `companion:tasks:read`, `companion:tasks:complete` and `companion:push` and
+  nothing outside the preset) gets all of them when the server starts (nothing is removed, and the audit log has one row
+  with the reason `default_all`), so no `grant` is needed. A device paired with its own `--scope` list that leaves out one
+  of those three stays as it was, and so does a watch, which holds `companion:today:read`; give such a device more with
+  `grant`. A phone paired before the push right existed also needs one `grant --preset app`. What stays:
+  a lost phone is cut off with `revoke`, and a room that `SIDEKICK_ENABLED_ROOMS` leaves out stays out. The library
+  routes need the `library` room and the owner's own switch in the app; with the switch off they answer 422 with reason
+  `library_off`. A saved text may be 200 000 characters; a reverse proxy in front of the server must let a body of 1 MiB
+  through on `POST /companion/v1/library/captures` (`deploy/selfhost/Caddyfile.example` does). You can still list
+  `--scope companion:…` values (repeatable) to pair a device that should hold less, as long as the list leaves out
+  `companion:tasks:read`, `companion:tasks:complete` or `companion:push`.
 - The code works **once** and for **10 minutes** (`PAIRING_TTL` in `backend/src/sidekick/companion/service.py`).
 - Without `--user-id <uuid>` the command uses the installation's only active owner and refuses if there is not
   exactly one.
@@ -307,4 +319,3 @@ new code.
 | Test: "Notifications aren't set up yet." | The server has no push registration for this phone: the ntfy app is missing, permission is denied, or the endpoint host is not in `SIDEKICK_PUSH_ALLOWED_HOSTS` (the server answers 422 `endpoint_not_allowed`). |
 | Test queued but nothing arrives | The push worker is not running, ntfy battery optimization is on, or the public ntfy server has hit its daily quota (the worker backs off and retries). |
 | `pair`: "pass --user-id: there is not exactly one active owner" | The installation has zero or several active users. Pass `--user-id <uuid>`. |
-| `pair`: "requires an explicit --scope … or --preset app" | Choose the rights explicitly. |

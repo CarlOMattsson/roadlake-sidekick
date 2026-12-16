@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import Field, SecretStr, model_validator
 
-from sidekick.shared.auth.service import MCP_SCOPES
+from sidekick.shared.auth.service import MCP_SCOPES, RUNNER_SCOPES
 from sidekick.shared.config.mcp import McpServerSettings
 from sidekick.shared.config.validation import is_unusable_secret, secret_is_blank
 
@@ -84,10 +84,22 @@ def parse_mcp_oauth_identities(value: str) -> dict[str, UUID]:
     return identities
 
 
+# What an OAuth session holds when `SIDEKICK_MCP_OAUTH_SCOPES` is blank (owner's decision
+# 2026-12-16: one owner, the connector may do everything). Every public MCP scope, the opt-in
+# `communications:deliver` and the automation scopes included, except the runner scopes, which are
+# for a routine's or a coding agent's own token and never for the owner's interactive connector,
+# and `license:write`, which would let a prompt-injected session list and revoke the owner's own
+# credentials (an explicit list can still name it). The rooms that are off still take their scopes
+# off the session (`SIDEKICK_ENABLED_ROOMS`), and approving a reply or an automation still needs
+# the owner's tap in the app, not a scope.
+DEFAULT_MCP_OAUTH_SCOPES: frozenset[str] = frozenset(MCP_SCOPES) - RUNNER_SCOPES - {"license:write"}
+
+
 def parse_mcp_oauth_scopes(value: str) -> frozenset[str]:
     """Parse the OAuth scope policy and refuse anything above the MCP scope ceiling.
 
     A name outside the ceiling is refused, so a typo or an `admin` never passes unnoticed.
+    A blank list parses to nothing: `Settings.mcp_oauth_scope_set` reads that as the default.
     """
 
     requested = frozenset(scope.strip() for scope in value.split(",") if scope.strip())
@@ -139,7 +151,11 @@ class OAuthSettings(McpServerSettings):
     )
     mcp_oauth_scopes: str = Field(
         default="",
-        description="Comma-separated Sidekick scopes an OAuth session holds (MCP scopes only).",
+        description=(
+            "Comma-separated Sidekick scopes an OAuth session holds (MCP scopes only). Blank: "
+            "every scope except ai:run, automation:run and license:write, for the rooms that "
+            "are on."
+        ),
     )
     mcp_oauth_allowed_redirect_uris: str = Field(
         default=DEFAULT_MCP_OAUTH_REDIRECT_URIS,
@@ -186,8 +202,8 @@ class OAuthSettings(McpServerSettings):
             raise ValueError(
                 "SIDEKICK_MCP_OAUTH_ALLOWED_IDENTITIES must name at least one identity"
             )
-        if not parse_mcp_oauth_scopes(self.mcp_oauth_scopes):
-            raise ValueError("SIDEKICK_MCP_OAUTH_SCOPES must name at least one scope")
+        # A scope outside the MCP scopes fails here; a blank list is the default set.
+        parse_mcp_oauth_scopes(self.mcp_oauth_scopes)
         if not parse_mcp_oauth_redirect_uris(self.mcp_oauth_allowed_redirect_uris):
             raise ValueError("SIDEKICK_MCP_OAUTH_ALLOWED_REDIRECT_URIS must name at least one URI")
         return self
@@ -198,7 +214,7 @@ class OAuthSettings(McpServerSettings):
 
     @property
     def mcp_oauth_scope_set(self) -> frozenset[str]:
-        return parse_mcp_oauth_scopes(self.mcp_oauth_scopes)
+        return parse_mcp_oauth_scopes(self.mcp_oauth_scopes) or DEFAULT_MCP_OAUTH_SCOPES
 
     @property
     def mcp_oauth_redirect_uris(self) -> tuple[str, ...]:

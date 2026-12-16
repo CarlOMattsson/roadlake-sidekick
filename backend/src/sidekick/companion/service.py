@@ -43,6 +43,44 @@ RENEWAL_GRACE = timedelta(minutes=10)
 MAX_RENEWALS_PER_DAY = 5
 RENEWED_VIA_PREVIOUS_REASON = "via_previous_token"
 GRANT_NO_CHANGE_REASON = "no_change"
+# The `app` preset (`sidekick-companion pair --preset app`), the phone's rights. The command line
+# imports it from here so the startup widening and the preset cannot drift apart.
+APP_PRESET_SCOPES = frozenset(
+    {
+        "companion:tasks:read",
+        "companion:tasks:complete",
+        "companion:tasks:reschedule",
+        "companion:work:write",
+        "companion:work:erase",
+        "companion:push",
+        "companion:shopping:read",
+        "companion:shopping:write",
+        "companion:journal:read",
+        "companion:journal:write",
+        "companion:license",
+        "companion:start:read",
+        "companion:suggestions:read",
+        "companion:suggestions:decide",
+        "companion:library:read",
+        "companion:library:write",
+        "companion:review",
+    }
+)
+# What every version of the `app` preset held. A device that holds these and only things the preset
+# names was paired as a phone; leaving one of them out pairs a narrow device that stays narrow.
+PHONE_CORE_SCOPES = frozenset(
+    {"companion:tasks:read", "companion:tasks:complete", "companion:push"}
+)
+# The audit reason of the startup widening (`CompanionDeviceService.widen_phones`).
+WIDENED_REASON = "default_all"
+
+
+def is_preset_phone(held: frozenset[str]) -> bool:
+    """Whether a device with these capabilities was paired as a phone (see `widen_phones`)."""
+
+    return PHONE_CORE_SCOPES <= held <= APP_PRESET_SCOPES
+
+
 RENEWAL_RATE_WINDOW = timedelta(hours=24)
 MAX_DEVICE_LIFETIME_DAYS = 90
 PAIRING_SECRET_PREFIX = "rspair_"  # noqa: S105  # public format prefix, not a credential
@@ -346,6 +384,42 @@ class CompanionDeviceService:
             return _view(granted)
 
         return self._store.transaction(grant)
+
+    def widen_phones(self) -> int:
+        """Give every live phone paired with the app preset every device capability.
+
+        Owner's decision 2026-12-16 (ADR-005 amendment): one owner, the phone holds all, so a phone
+        paired before a room existed needs no `grant`. There is no marker column, so a phone is
+        recognised by what it holds (`is_preset_phone`): the core of every version of the `app`
+        preset, nothing outside that preset, and no `companion:today:read`. A device that was
+        paired narrow on purpose (`--scope` without the core) and a watch are left alone. It only
+        adds, and a revoked or expired device is never touched, so revoking a lost device still
+        works. Idempotent: a device that already holds all leaves no audit row. Each changed
+        device gets one audit row with the reason `default_all`.
+        """
+
+        now = self._clock()
+
+        def widen(session: TxSession) -> int:
+            changed = 0
+            for user_id, device in self._store.live_devices(session, now):
+                held = frozenset(device.scopes)
+                if held >= COMPANION_SCOPES or not is_preset_phone(held):
+                    continue
+                self._store.set_scopes(session, device.id, held | COMPANION_SCOPES)
+                self._audit(
+                    session,
+                    user_id,
+                    "companion.device_scopes_granted",
+                    "success",
+                    ("device", device.id),
+                    reason=WIDENED_REASON,
+                    occurred_at=now,
+                )
+                changed += 1
+            return changed
+
+        return self._store.transaction(widen)
 
     def revoke_device(
         self,

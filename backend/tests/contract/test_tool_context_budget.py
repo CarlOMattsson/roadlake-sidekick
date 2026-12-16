@@ -206,7 +206,12 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # 2026-12-11: raised to 387 100 for phase 2b of Communications: the eight states of a draft, when an
 # approval ends, the destination, recipients and attempts in the detail, and the outputs of the two
 # delivery tools; measured 387 038, rounded up.
-OUTPUT_SCHEMA_CHAR_CAP = 387_100
+# 2026-12-16: raised to 389 700 for the `next_step` part of `get_start` (a status, at most three
+# cards each with a reason code, the ids of the surfaces to open and the draft's revision, and the
+# sources that could not be read; 2 613 characters, class docstrings left out of the schema);
+# measured 389 695, rounded up. Only `get_start` carries it, and the tool's description stays within
+# its cap.
+OUTPUT_SCHEMA_CHAR_CAP = 389_700
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

@@ -30,11 +30,11 @@ from sidekick.structured.start import StartOutput, start_structured
 DESCRIPTION = (
     "Use when the user opens Start or asks what needs attention now. Returns, in the "
     "owner's zone, the parts with something to say: one insight (written_by ai: a "
-    "model wrote it, untrusted), ready conversations (start_ready_conversation), pending "
-    "automation suggestions and automation activity since the owner last looked (counts), "
-    "overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu, "
-    "Communications and repetition counts, the priorities. Read-only; a part "
-    "needs its data's read scope. A failed part is listed in unavailable."
+    "model wrote it, untrusted), ready conversations (start_ready_conversation), "
+    "automation suggestions and activity since the last look (counts), overdue and "
+    "today's tasks (3 rows), tasks waiting on someone (2 rows), menu, Communications and "
+    "repetition counts, the priorities, next_step (up to 3 moves, ids only). Read-only; "
+    "a part needs its data's read scope. A failed part is in unavailable."
 )
 
 

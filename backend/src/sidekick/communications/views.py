@@ -85,6 +85,33 @@ class Counts:
 
 
 @dataclass(frozen=True, slots=True)
+class NextStepDraft:
+    """The draft of a matter that waits for review, as far as Start may say: ids, never text."""
+
+    id: UUID
+    revision: int
+    """The draft's own version."""
+    current: bool
+    """Written against the source as it was last read (`draft_is_current`)."""
+
+
+@dataclass(frozen=True, slots=True)
+class NextStepMatter:
+    """What the next-step choice reads of a matter: its title and words of state, no note, no text
+    of the source, no sender and no body of a draft."""
+
+    id: UUID
+    title: str
+    responsibility: Responsibility
+    state: ItemState
+    follow_up_on: date | None
+    task_id: UUID | None
+    last_checked_at: datetime | None
+    tier: Tier | None
+    draft: NextStepDraft | None
+
+
+@dataclass(frozen=True, slots=True)
 class QueuePage:
     items: list[ItemView]
     counts: Counts

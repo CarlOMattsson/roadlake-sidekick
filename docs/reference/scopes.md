@@ -40,7 +40,7 @@ The 26 scopes the public MCP surface can ever carry (`MCP_SCOPES`). A personal t
 
 ## Companion capabilities
 
-Device capabilities of a paired companion app (ADR-005). They are not application scopes: no session, token or MCP credential can hold them, and a companion credential holds nothing else. Each one maps to a fixed set of operations (`sidekick.companion.operations`) that the companion routes call. Name them with `sidekick-companion pair|grant --scope` or a preset.
+Device capabilities of a paired companion app (ADR-005). They are not application scopes: no session, token or MCP credential can hold them, and a companion credential holds nothing else. Each one maps to a fixed set of operations (`sidekick.companion.operations`) that the companion routes call. Name them with `sidekick-companion pair|grant --scope` or a preset. Without a choice both use the preset `app`, and a phone paired with it holds every capability.
 
 | Capability | What it gives | Operations | Default |
 | --- | --- | --- | --- |

@@ -116,7 +116,13 @@ async def test_an_empty_day_has_a_day_and_no_part() -> None:
     async with Client(_server(container, Actor(owner, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
-    assert _data(start) == {"day": TODAY, "weekday": "måndag", "timezone": "Europe/Stockholm"}
+    # next_step is the one part that always answers, so "nothing" is said on purpose.
+    assert _data(start) == {
+        "day": TODAY,
+        "weekday": "måndag",
+        "timezone": "Europe/Stockholm",
+        "next_step": {"status": "nothing", "items": [], "skipped_sources": []},
+    }
     assert _text(start) == f"Inget att visa på startvyn.\n{DAY_LINE}"
 
 
@@ -245,7 +251,9 @@ async def test_another_owners_records_are_never_part_of_the_view() -> None:
     async with Client(_server(container, Actor(other, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
-    assert set(_data(start)) == {"day", "weekday", "timezone"}
+    # The other owner's records give no card: next_step says "nothing" and holds no item.
+    assert set(_data(start)) == {"day", "weekday", "timezone", "next_step"}
+    assert _data(start)["next_step"] == {"status": "nothing", "items": [], "skipped_sources": []}
 
 
 @pytest.mark.asyncio

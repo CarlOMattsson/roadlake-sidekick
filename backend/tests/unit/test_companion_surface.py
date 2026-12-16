@@ -381,6 +381,10 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
             "automation:read",
             "automation:write",
             "contacts:write",
+            # The phone's Start reads what Claude's does (owner's decision 2026-12-16): the
+            # Communications counts and matters and the board's tiers. Never `deliver` or a write.
+            "communications:read",
+            "priorities:read",
             # The reading library and the day's repetition.
             "library:read",
             "library:write",

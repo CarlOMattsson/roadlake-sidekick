@@ -12,7 +12,7 @@ Appen används dagligen på en riktig telefon mot en riktig server. Den byggs oc
 
 ## Det här gör appen
 
-- **Start:** dagens uppgifter, det som väntar, redo samtal och antal förslag, med förslagsinkorgen för förslag från automationer. Att godkänna, avvisa eller ångra ett förslag kräver rättigheten `companion:suggestions:decide`, som ingår i `--preset app` för nya parningar (en telefon som parades tidigare får den med `grant --scope companion:suggestions:decide`). En telefon som parades före den här ändringen behöver även `companion:start:read` och `companion:suggestions:read` via grant.
+- **Start:** dagens uppgifter, det som väntar, redo samtal och antal förslag, med förslagsinkorgen för förslag från automationer. Att godkänna, avvisa eller ångra ett förslag kräver rättigheten `companion:suggestions:decide`, som varje telefon har (nya parningar får `--preset app`, och en telefon som parades tidigare får den när servern startar).
 - **Arbete:** dagens agenda, projekt, uppgifter och steg. Du kan läsa dem, bocka av dem och öppna dem igen, lägga till en uppgift med + och ändra en uppgifts titel, anteckning, datum, plats och prioritet, samt ändra ett projekts titel, status, beskrivning och datum. Claude är fortfarande huvudvägen; formulären är till för när du inte kan prata.
 - **Inköp:** listor och varor. Du kan skapa listor, lägga till, ändra, bocka av och ångra.
 - **Dagbok:** läs dagar och inlägg, och skriv eller ändra inlägg för hand.
@@ -24,7 +24,7 @@ Appen används dagligen på en riktig telefon mot en riktig server. Den byggs oc
 ## Det här gör appen inte
 
 - Den skapar inte projekt, domäner eller processer. Den raderar dem inte heller, och den raderar inte kontakter eller steg. Det gör du i Claude.
-- En telefon som parades före den här ändringen behöver den nya rättigheten en gång: `python -m sidekick.companion.cli grant --device-id ID --scope companion:work:write`. Nya parningar med `--preset app` har den. Att radera för gott och tömma papperskorgen kräver ytterligare en rättighet, som en telefon som parades tidigare inte får av sig själv: `python -m sidekick.companion.cli grant --device-id ID --scope companion:work:erase`. Utan den visar papperskorgen ingen knapp för att radera för gott.
+- En telefon som parades tidigare med appens förval får alla rättigheter när servern startar; ingen `grant` behövs. En enhet som parades med en egen, smalare lista behåller den tills du ger mer.
 - Den kör ingen AI och pratar inte med Claude.
 - Den visar inte Kontakter eller Kontroll.
 - Den ändrar inte taggar och har inget taggfilter, och den visar inte åtgärderna på ett steg.

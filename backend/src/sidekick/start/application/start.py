@@ -29,6 +29,7 @@ from sidekick.start.application.compose import (
     read_agenda,
     tasks_from_agenda,
 )
+from sidekick.start.application.next_step import NextStepSources, StartNextStep, compose_next_step
 from sidekick.start.domain.insights import (
     OVERDUE_BACKLOG_DAYS,
     InsightCode,
@@ -52,6 +53,7 @@ PartName = Literal[
     "communications",
     "priorities",
     "review",
+    "next_step",
 ]
 """The parts that can fail. `insight` is pure and is named for completeness."""
 
@@ -207,6 +209,7 @@ class StartParts(TypedDict, total=False):
     communications: StartCommunications
     priorities: StartPriorities
     review: StartReview
+    next_step: StartNextStep
 
 
 @dataclass(frozen=True, slots=True)
@@ -319,6 +322,7 @@ class StartSources:
     communications: CommunicationsSource
     priorities: PrioritiesSource
     review: ReviewSource
+    next_step: NextStepSources
 
 
 class _Composer:
@@ -511,6 +515,20 @@ class _Composer:
         if counts is not None and (counts.due or counts.done_today):
             self.parts["review"] = counts
 
+    def next_step(self) -> None:
+        part = self._attempt(
+            "next_step",
+            lambda: compose_next_step(
+                self.actor,
+                self.now,
+                self.zone,
+                self.sources.next_step,
+                lambda error: self.on_failure("next_step", error),
+            ),
+        )
+        if part is not None:
+            self.parts["next_step"] = part
+
     def finish(self, locale: AppLocale) -> StartView:
         counts = {
             name: value
@@ -562,6 +580,7 @@ def compose_start(
         composer.priorities()
     if "review:read" in scopes:
         composer.review()
+    composer.next_step()
     return composer.finish(locale)
 
 

@@ -350,10 +350,25 @@ SHOPPING_ITEM_UNTRASH = CompanionOperation(
 # sentence. It reads across rooms, so the device must also hold the Task read capability, and the
 # actor carries only the read scopes the parts need. `automation:read` is opt-in for a personal
 # token and is held here only by this operation and the inbox's own.
+# `communications:read` and `priorities:read` (owner's decision 2026-12-16: the phone holds all)
+# give the Communications counts, the priority board and the matters and tiers of `next_step`, so
+# the phone's Start names the same next moves as Claude's. The route takes the scopes of a room
+# that is off away (`within_rooms`), so a room that is off shows nothing. No other Communications
+# operation is reachable from the phone, and `communications:deliver` is never carried here.
 START_READ = CompanionOperation(
     "start.read",
     "companion:start:read",
-    frozenset({"start:read", "tasks:read", "projects:read", "contacts:read", "automation:read"}),
+    frozenset(
+        {
+            "start:read",
+            "tasks:read",
+            "projects:read",
+            "contacts:read",
+            "automation:read",
+            "communications:read",
+            "priorities:read",
+        }
+    ),
     also="companion:tasks:read",
 )
 # The owner's inbox of suggestions from automations (ADR-013): the list with its high-confidence
@@ -410,12 +425,12 @@ SUGGESTION_UNDO = CompanionOperation(
 # --- The reading library and spaced repetition ----------------------------------------------------
 # Saving a page or a text the owner shares from the phone, reading the library, marking a source
 # read or "read next", and answering the day's cards. They are the use cases of the library MCP
-# tools and of the repetition tools, under capabilities of their own: a device paired before they
-# existed has none of them until the operator names them with `grant` (`--preset app` includes them
-# for new pairings only). The capture and the state change answer with the record, so they also
-# need the library read capability. A card's text is library text, so every review operation
-# carries `library:read` as well (`ReviewService` serves a fact card only to an actor that holds
-# it); only the answers carry `review:write`. Nothing here reaches a fact, a wiki page or a setting.
+# tools and of the repetition tools, under capabilities of their own. A phone paired with
+# `--preset app` holds them, one paired before they existed too (`widen_phones`). The capture and
+# the state change answer with the record, so they also need the library read capability. A card's
+# text is library text, so every review operation carries `library:read` as well (`ReviewService`
+# serves a fact card only to an actor that holds it); only the answers carry `review:write`.
+# Nothing here reaches a fact, a wiki page or a setting.
 LIBRARY_LIST = CompanionOperation(
     "library.list", "companion:library:read", frozenset({"library:read"})
 )

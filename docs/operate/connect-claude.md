@@ -33,8 +33,12 @@ approve it, then sign in with the GitHub account whose id you listed. You land b
 connected. A GitHub account that is not listed is refused after the sign-in. To check, ask Claude for something Sidekick
 holds, for example "What are my open tasks?".
 
-**What the session may do.** Exactly the scopes in `SIDEKICK_MCP_OAUTH_SCOPES`, whatever the client asks for and
-whatever GitHub says. The example ships with read scopes for projects, tasks, contacts and shopping only: Claude can
+**What the session may do.** Left blank, `SIDEKICK_MCP_OAUTH_SCOPES` gives the session every scope of the rooms that are
+on, the opt-in ones included (`communications:deliver`, `automation:read` and `automation:write`), because there is one owner and
+Claude is the owner's own connector. Three scopes are never in that default: `ai:run` and `automation:run` belong to a routine's
+or a coding agent's own token, and `license:write` would let a session list and revoke your credentials. Approving a reply or an
+automation still needs your tap in the app, not a scope. A list you set limits the session to exactly those scopes, whatever the
+client asks for and whatever GitHub says, and the rest of this paragraph is about such a list. The example ships with read scopes for projects, tasks, contacts and shopping only: Claude can
 read those, cannot change anything, and has no access to the Journal. Add `journal:read` for the Journal; a `:write`
 scope (listed next to its `:read`, for example `projects:write,projects:read`) lets Claude change that data, and
 `license:write` lets the app enter the instance's license key and also lets Claude list your other credentials (personal tokens, paired phones and webhook tokens) and revoke any of them, which cannot be undone (add it only if you want that), and

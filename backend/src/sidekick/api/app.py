@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastmcp import FastMCP
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 
 from sidekick import __version__
@@ -39,6 +40,7 @@ from sidekick.shared.observability import (
     CorrelationMiddleware,
     TelemetryPort,
     configure_observability,
+    log_failure,
     safe_log_fields,
 )
 from sidekick.shared.readiness import is_ready
@@ -50,6 +52,24 @@ if TYPE_CHECKING:
     from sidekick.mcp.oauth import SidekickGitHubOAuthProxy
 
 LOGGER = logging.getLogger("sidekick.api.routes")
+
+
+def _widen_phones(container: Container) -> None:
+    """Give every paired phone every device capability (ADR-005 amendment 2026-12-16).
+
+    A failure is logged by class only and never stops the server: a phone keeps the rights it had.
+    """
+
+    try:
+        widened = container.companion_devices.widen_phones()
+    except Exception as error:  # startup must not depend on this convenience
+        log_failure(LOGGER, "sidekick_companion_widen_failed", error)  # class name only
+        return
+    if widened:
+        LOGGER.info(
+            "sidekick_companion_phones_widened",
+            extra=safe_log_fields({"companion_devices_widened": widened}),
+        )
 
 
 def _log_configuration_sources(sources: ConfigurationSources | None = None) -> None:
@@ -242,6 +262,8 @@ def create_app(
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         async with mcp_app.lifespan(mcp_app):
             _log_configuration_sources()
+            if resolved.companion_enabled:
+                await run_in_threadpool(_widen_phones, container)
             try:
                 yield
             finally:

@@ -183,10 +183,22 @@ Det här får du:
 
 Att tänka på:
 
-- `--scope` eller `--preset app` är obligatoriskt; kommandot vägrar gissa. `--preset app` ger uppgifter (läsa
-  och klarmarkera, skapa och ändra uppgifter, lägga dem i papperskorgen och återställa dem), att radera uppgifter i papperskorgen för gott och tömma den
-  (`companion:work:erase`, som en telefon som parades tidigare bara får med `grant --scope companion:work:erase`), att ändra projekt (inte skapa dem), aviseringar, Inköp (läsa och skriva), Dagbok (läsa och skriva), startvyn och förslagsinkorgen att läsa (`companion:start:read`, `companion:suggestions:read`) och licensraden. Att godkänna, avvisa och ångra förslag (`companion:suggestions:decide`) ingår i presetet sedan 2026-11-28; en telefon som parades tidigare får den med `grant --scope companion:suggestions:decide`. Läsbiblioteket (`companion:library:read`, `companion:library:write`: spara en sida eller text, läsa det som sparats, markera en källa som läst) och dagens repetitionskort (`companion:review`) ingår i presetet för nya parningar; en telefon som parades tidigare får ingen av dem av sig själv, bara med `grant --scope companion:library:read --scope companion:library:write --scope companion:review`. Biblioteksrutterna kräver rummet `library` (`SIDEKICK_ENABLED_ROOMS`) och ägarens egen strömbrytare i appen; är den av svarar de 422 med skälet `library_off`. En sparad text får vara 200 000 tecken; en omvänd proxy framför servern måste släppa igenom en kropp på 1 MiB på `POST /companion/v1/library/captures` (`deploy/selfhost/Caddyfile.example` gör det). Att flytta en uppgift till imorgon från en påminnelse (`companion:tasks:reschedule`) kräver på samma sätt `grant --scope companion:tasks:reschedule` på en telefon som redan är kopplad; utan den visar påminnelsen bara **Klar**. Du kan i
-  stället ange `--scope companion:…`-värden (kan upprepas) för en telefon med snävare rättigheter.
+- Utan `--scope` eller `--preset` ger `pair` telefonen alla rättigheter (`--preset app`): uppgifter (läsa, klarmarkera,
+  skapa, ändra, lägga i papperskorgen och återställa, och radera uppgifter i papperskorgen för gott), att ändra projekt
+  (inte skapa dem), aviseringar, Inköp, Dagbok, startvyn, förslagsinkorgen inklusive att godkänna, avvisa och ångra
+  (`companion:suggestions:decide`), läsbiblioteket och dagens repetitionskort, att flytta en uppgift till imorgon från en
+  påminnelse och licensraden. Det finns en ägare, så telefonen får inte sina rättigheter en och en. En telefon som parades
+  tidigare med presetet `app` (den har `companion:tasks:read`, `companion:tasks:complete` och `companion:push` och inget
+  utanför presetet) får alla när servern startar (inget tas bort, och granskningsloggen får en rad med skälet
+  `default_all`), så `grant` behövs inte. En enhet som parades med en egen `--scope`-lista utan en av de tre ändras inte,
+  och det gör inte heller en klocka, som har `companion:today:read`; ge en sådan enhet mer med `grant`. En telefon som
+  parades innan push-rätten fanns behöver en enda `grant --preset app`. Det som står kvar:
+  en borttappad telefon stängs ute med `revoke`, och ett rum som `SIDEKICK_ENABLED_ROOMS` lämnar utanför är fortfarande
+  av. Biblioteksrutterna kräver rummet `library` och ägarens egen strömbrytare i appen; är den av svarar de 422 med skälet
+  `library_off`. En sparad text får vara 200 000 tecken; en omvänd proxy framför servern måste släppa igenom en kropp på
+  1 MiB på `POST /companion/v1/library/captures` (`deploy/selfhost/Caddyfile.example` gör det). Du kan fortfarande ange
+  `--scope companion:…`-värden (kan upprepas) för att parkoppla en enhet som ska ha mindre, så länge listan lämnar ut
+  `companion:tasks:read`, `companion:tasks:complete` eller `companion:push`.
 - Koden gäller **en gång** och i **10 minuter** (`PAIRING_TTL` i `backend/src/sidekick/companion/service.py`).
 - Utan `--user-id <uuid>` använder kommandot installationens enda aktiva ägare, och det vägrar om det inte
   finns exakt en.
@@ -312,4 +324,3 @@ efter utgångstiden måste paras ihop igen med en ny kod.
 | Test: "Aviseringar är inte kopplade än." | Servern har ingen push-registrering för den här telefonen: appen ntfy saknas, behörigheten är nekad eller ändpunktens värd står inte i `SIDEKICK_PUSH_ALLOWED_HOSTS` (servern svarar 422 `endpoint_not_allowed`). |
 | Testet köades men inget kommer fram | Push-workern är inte igång, batterioptimering är på för ntfy eller så har den publika ntfy-servern nått sin dygnskvot (workern backar och försöker igen). |
 | `pair`: "pass --user-id: there is not exactly one active owner" | Installationen har ingen eller flera aktiva användare. Ange `--user-id <uuid>`. |
-| `pair`: "requires an explicit --scope … or --preset app" | Välj rättigheterna uttryckligen. |

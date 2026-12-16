@@ -35,8 +35,12 @@ anslutningen. Godkänn den och logga sedan in med det GitHub-konto vars id du an
 med anslutningen på plats. Ett GitHub-konto som inte står i listan nekas efter inloggningen. Kontrollera
 genom att be Claude om något som Sidekick har, till exempel "Vilka uppgifter har jag öppna?".
 
-**Vad sessionen får göra.** Exakt de scopes som står i `SIDEKICK_MCP_OAUTH_SCOPES`, oavsett vad klienten ber
-om och vad GitHub säger. Exemplet levereras bara med läs-scopes för projekt, uppgifter, kontakter och inköp: Claude kan
+**Vad sessionen får göra.** Lämnas `SIDEKICK_MCP_OAUTH_SCOPES` tom får sessionen alla scopes för de rum som är på, även de
+som är opt-in (`communications:deliver`, `automation:read` och `automation:write`), eftersom det finns en ägare och Claude är
+ägarens egen connector. Tre scopes ingår aldrig i det förvalet: `ai:run` och `automation:run` hör till en rutins eller en
+kodagents egen token, och `license:write` skulle låta en session lista och återkalla dina inloggningar. Att godkänna ett svar
+eller en automation kräver fortfarande ditt tryck i appen, inte ett scope. En lista du sätter begränsar sessionen till exakt
+de scopes, oavsett vad klienten ber om och vad GitHub säger, och resten av stycket gäller en sådan lista. Exemplet levereras bara med läs-scopes för projekt, uppgifter, kontakter och inköp: Claude kan
 läsa det, kan inte ändra något och har ingen åtkomst till Dagboken. Lägg till `journal:read` för Dagboken. Ett
 `:write`-scope (anges bredvid sitt `:read`, till exempel `projects:write,projects:read`) låter Claude ändra den datan,
 `license:write` låter appen ange instansens licensnyckel och låter också Claude lista dina andra inloggningar (personliga token, parade telefoner och webhook-token) och återkalla vilken som helst av dem, vilket inte går att ångra (lägg bara till det om du vill det), och

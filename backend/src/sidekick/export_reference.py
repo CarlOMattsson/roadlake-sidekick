@@ -475,7 +475,8 @@ def render_scopes() -> str:
         "scopes: no session, token or MCP credential can hold them, and a companion credential "
         "holds nothing else. Each one maps to a fixed set of operations "
         "(`sidekick.companion.operations`) that the companion routes call. Name them with "
-        "`sidekick-companion pair|grant --scope` or a preset.",
+        "`sidekick-companion pair|grant --scope` or a preset. Without a choice both use the "
+        "preset `app`, and a phone paired with it holds every capability.",
         "",
         "| Capability | What it gives | Operations | Default |",
         "| --- | --- | --- | --- |",

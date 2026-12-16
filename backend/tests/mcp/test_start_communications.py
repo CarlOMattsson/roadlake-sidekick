@@ -232,6 +232,9 @@ async def test_the_part_and_the_spoken_line_carry_no_text_of_a_matter() -> None:
 
     data, spoken = await _start(container, Actor(owner, READER))
 
-    assert "SENTINEL" not in json.dumps(data)
+    # The part and the spoken line stay counts. The next step names a matter by its own title (the
+    # action it recommends) and by nothing else: the note never reaches Start.
+    assert "SENTINEL" not in json.dumps(data["communications"])
     assert "SENTINEL" not in spoken
+    assert NOTE not in json.dumps(data)
     assert set(data["communications"]) == {"waiting_on_me", "follow_up_due"}

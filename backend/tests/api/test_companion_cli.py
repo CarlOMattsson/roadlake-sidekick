@@ -1,4 +1,5 @@
-"""The operator CLI never grants device rights by default (ADR-005)."""
+"""The operator CLI for companion devices (ADR-005). Without a choice it gives the `app` preset
+(owner's decision 2026-12-16); `--scope` still narrows a new pairing."""
 
 from __future__ import annotations
 
@@ -41,15 +42,22 @@ def _grant_reasons(app: FastAPI, user_id: UUID) -> list[str]:
 
 
 @pytest.mark.integration
-def test_pair_without_scope_is_an_error_and_issues_nothing(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_pair_without_a_choice_gives_the_phone_every_app_capability() -> None:
+    """Owner's decision 2026-12-16: one owner, the phone holds all, so no choice means `app`."""
+
     app = companion_app()
     app.state.container.auth.provision_user("owner", "Owner")
-    with pytest.raises(SystemExit) as exit_info:
-        invoke(app, ["pair", "--label", "Samsung"])
-    assert exit_info.value.code == 2
-    assert "explicit --scope" in capsys.readouterr().err
+    code, output = invoke(app, ["pair", "--label", "Samsung"])
+    assert code == 0
+    _, printed = output.split("\x00")
+    assert set(json.loads(printed)["scopes"]) == cli.PRESETS["app"]
+    assert cli.PRESETS["app"] >= {
+        "companion:start:read",
+        "companion:suggestions:decide",
+        "companion:library:write",
+        "companion:review",
+        "companion:work:erase",
+    }
 
 
 @pytest.mark.integration
@@ -235,7 +243,7 @@ def test_deciding_on_suggestions_is_granted_by_name_and_described_to_the_owner()
 
 
 @pytest.mark.integration
-def test_grant_refuses_an_unknown_device_and_an_empty_choice(
+def test_grant_refuses_an_unknown_device_and_an_empty_choice_means_the_app_preset(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     app = companion_app()
@@ -245,7 +253,19 @@ def test_grant_refuses_an_unknown_device_and_an_empty_choice(
     assert "device not found" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         invoke(app, ["grant", "--device-id", str(uuid4())])
-    assert "explicit --scope" in capsys.readouterr().err
+    assert "device not found" in capsys.readouterr().err
+
+
+@pytest.mark.integration
+def test_grant_without_a_choice_adds_the_app_preset_and_removes_nothing() -> None:
+    app = companion_app()
+    user_id = app.state.container.auth.provision_user("owner", "Owner")
+    with TestClient(app) as client:
+        paired_token(client, app, user_id, scopes=["companion:tasks:read"])
+        device = devices(app).list_devices(user_id)[0]
+        code, _ = invoke(app, ["grant", "--device-id", str(device.id)])
+        assert code == 0
+        assert set(devices(app).list_devices(user_id)[0].scopes) == cli.PRESETS["app"]
 
 
 @pytest.mark.integration

@@ -2,6 +2,7 @@ import type { RoomTransport } from "../../mcp-apps/room-types";
 import { toolOffered } from "../../mcp-apps/tool-support";
 import type { ToolResults } from "@/lib/mcp/tool-results.generated";
 import type { StartHome } from "./model";
+import type { MatterRead } from "./next-step-model";
 
 /** What update_task answers: the Task as the server holds it now. */
 export type TaskReply = ToolResults["update_task"];
@@ -12,7 +13,9 @@ export type TaskReply = ToolResults["update_task"];
  * get_start, and the room then opens on the suggestion inbox as before. Skipping a ready conversation is offered only
  * where the host has skip_ready_conversation. Ticking a Task of today done is update_task with the status "completed"
  * against the row's version, as the Agenda's ring writes it; `reopen` (Ångra) is offered only where the host also
- * writes a done Task back to "todo".
+ * writes a done Task back to "todo". `matter` reads one Communications matter with its drafts (get_communication_item),
+ * for the draft a "Nästa steg" card opens to read; it is offered only where the host answers that tool, and it writes
+ * nothing.
  */
 export type HomeTransport = {
   offered: boolean;
@@ -20,6 +23,7 @@ export type HomeTransport = {
   skip?: (id: string, undo: boolean, key: string) => Promise<unknown>;
   complete?: (id: string, version: number, key: string) => Promise<TaskReply>;
   reopen?: (id: string, version: number, key: string) => Promise<unknown>;
+  matter?: (id: string) => Promise<MatterRead>;
 };
 
 const statusChange = (
@@ -67,6 +71,12 @@ export function createHomeTransport(transport: RoomTransport): HomeTransport {
       ? {
           reopen: (id: string, version: number, key: string) =>
             call("update_task", statusChange(id, version, key, "todo")),
+        }
+      : {}),
+    ...(toolOffered(transport, "get_communication_item")
+      ? {
+          matter: (id: string) =>
+            call<MatterRead>("get_communication_item", { item_id: id }),
         }
       : {}),
   };

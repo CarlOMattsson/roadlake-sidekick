@@ -24,7 +24,7 @@ Access: read
 
 Scopes: requires no single scope; the answer holds only the parts whose read scope the session has (`automation:read`, `communications:read`, `contacts:read`, `priorities:read`, `projects:read`, `review:read`, `start:read`, `tasks:read`).
 
-Returns: `StartOutput` with `day` (date), `timezone` (string), `weekday` (string), `communications` (StartCommunications or null), `insight` (StartInsight or null), `more` (StartMore or null), `priorities` (StartPriorities or null), `ready` (StartReady or null), `review` (StartReview or null), `since_last` (StartSinceLast or null), `suggestions` (StartSuggestions or null), `today` (StartToday or null), `unavailable` (array of PartUnavailable or null), `waiting` (StartWaiting or null).
+Returns: `StartOutput` with `day` (date), `timezone` (string), `weekday` (string), `communications` (StartCommunications or null), `insight` (StartInsight or null), `more` (StartMore or null), `next_step` (StartNextStep or null), `priorities` (StartPriorities or null), `ready` (StartReady or null), `review` (StartReview or null), `since_last` (StartSinceLast or null), `suggestions` (StartSuggestions or null), `today` (StartToday or null), `unavailable` (array of PartUnavailable or null) and 1 more.
 
 No parameters.
 

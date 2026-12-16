@@ -12,7 +12,7 @@ The app is in daily use on a real phone against a real server. It is also built 
 
 ## What the app does
 
-- **Start:** today's tasks, what is waiting, ready conversations and how many suggestions there are, with the suggestion inbox for suggestions from automations. Approving, dismissing or undoing a suggestion needs the permission `companion:suggestions:decide`, which `--preset app` includes for new pairings (a phone paired earlier gets it with `grant --scope companion:suggestions:decide`). A phone paired before this needs `companion:start:read` and `companion:suggestions:read` by grant too.
+- **Start:** today's tasks, what is waiting, ready conversations and how many suggestions there are, with the suggestion inbox for suggestions from automations. Approving, dismissing or undoing a suggestion needs the permission `companion:suggestions:decide`, which every phone holds (new pairings get `--preset app`, and a phone paired earlier is widened when the server starts).
 - **Work:** today's agenda, projects, tasks and steps. You can read them, check them off and reopen them, add a task with + and change a task's title, note, due date, place and priority, and change a project's title, status, description and dates. Claude is still the main way in; the forms are for when you cannot talk.
 - **Shopping:** lists and items. You can create lists, add, edit, tick off and undo.
 - **Journal:** read days and entries, and write or edit entries by hand.
@@ -24,7 +24,7 @@ The app is in daily use on a real phone against a real server. It is also built 
 ## What the app does not do
 
 - It does not create projects, domains or processes. It does not delete them either, and it does not delete contacts or steps. You do that in Claude.
-- A phone paired before this was added needs the new permission once: `python -m sidekick.companion.cli grant --device-id ID --scope companion:work:write`. New pairings with `--preset app` have it. Deleting for good and emptying the trash need one more permission, which a phone paired before this does not get by itself: `python -m sidekick.companion.cli grant --device-id ID --scope companion:work:erase`. Without it the trash screen shows no delete-for-good button.
+- A phone paired earlier with the app preset gets every permission when the server starts; no `grant` is needed. A device paired with its own narrower list keeps it until you grant more.
 - It runs no AI and does not talk to Claude.
 - It does not show Contacts or Control.
 - It does not change tags and has no tag filter, and it does not show the actions on a step.

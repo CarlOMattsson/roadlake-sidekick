@@ -1,19 +1,24 @@
 """Operator commands for companion devices (ADR-005: bounded operator bootstrap).
 
     python -m sidekick.companion.cli pair --label "Samsung" [--user-id UUID]
-        (--scope companion:tasks:read [--scope ...] | --preset app) [--device-days 30]
+        [--scope companion:tasks:read [--scope ...] | --preset app] [--device-days 30]
         [--server-url https://sidekick.example]
     python -m sidekick.companion.cli grant --device-id UUID [--user-id UUID]
-        (--scope companion:shopping:read [--scope ...] | --preset app)
+        [--scope companion:shopping:read [--scope ...] | --preset app]
     python -m sidekick.companion.cli open [--user-id UUID]
     python -m sidekick.companion.cli approve CODE --preset watch [--user-id UUID]
         [--label "My watch"] [--device-days 30]
     python -m sidekick.companion.cli list [--user-id UUID]
     python -m sidekick.companion.cli revoke --device-id UUID [--user-id UUID]
 
-`pair` requires an explicit choice of rights: `--scope` (repeatable, companion scopes only) or
-`--preset app` (tasks, Shopping, Journal, notifications, Start, the suggestion inbox including
-approving, dismissing and undoing, and the license key). It shows the rights
+`pair` gives the phone every capability by default (owner's decision 2026-12-16: one owner, the
+phone holds all): without `--scope` or `--preset` it is the preset `app` (tasks, Shopping,
+Journal, the reading library, notifications, Start, the suggestion inbox including approving,
+dismissing and undoing, and the license key). `--scope` (repeatable, companion scopes only) still
+narrows a new pairing, for a device that should hold less: it stays narrow as long as it lacks one
+of `companion:tasks:read`, `companion:tasks:complete` or `companion:push`. A phone paired with the
+preset `app` (any version of it) is widened to all capabilities when the server starts
+(`CompanionDeviceService.widen_phones`); a lost device is revoked with `revoke`. It shows the rights
 and lifetimes in the app language (on stderr) before it prints the pairing secret once, with its
 expiry: paste it into the app within 10 minutes (there is no QR code). With `--server-url` the JSON
 also carries `pairing_link`, `sidekick://pair?server=<url>&code=<code>`, which opens the phone's app
@@ -61,6 +66,7 @@ from sidekick.companion.pairing_requests import (
 )
 from sidekick.companion.persistence import CompanionDeviceStore
 from sidekick.companion.service import (
+    APP_PRESET_SCOPES,
     DEFAULT_DEVICE_LIFETIME_DAYS,
     MAX_DEVICE_LIFETIME_DAYS,
     CompanionDeviceService,
@@ -74,27 +80,7 @@ from sidekick.shared.cli_errors import run_guarded
 from sidekick.shared.locale import DEFAULT_LOCALE, AppLocale, LocalizedText, localized
 
 PRESETS: dict[str, frozenset[str]] = {
-    "app": frozenset(
-        {
-            "companion:tasks:read",
-            "companion:tasks:complete",
-            "companion:tasks:reschedule",
-            "companion:work:write",
-            "companion:work:erase",
-            "companion:push",
-            "companion:shopping:read",
-            "companion:shopping:write",
-            "companion:journal:read",
-            "companion:journal:write",
-            "companion:license",
-            "companion:start:read",
-            "companion:suggestions:read",
-            "companion:suggestions:decide",
-            "companion:library:read",
-            "companion:library:write",
-            "companion:review",
-        }
-    ),
+    "app": APP_PRESET_SCOPES,
     # A watch is easily lost and shows little: today's Tasks and the shopping list, ticking them off
     # and moving a Task to another day. `companion:tasks:read` is left out on purpose: it also opens
     # contact names, notes and projects. `grant` only adds, so the preset starts narrow.
@@ -340,13 +326,13 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         choices=sorted(COMPANION_SCOPES),
         help="grant this device capability; repeatable, companion scopes only "
-        "(required unless --preset is given)",
+        "(without --scope and --preset the device gets --preset app)",
     )
     pair.add_argument(
         "--preset",
         action="append",
         choices=sorted(PRESETS),
-        help="named set of capabilities, only when written explicitly: "
+        help="named set of capabilities (app is the default): "
         "app = tasks, Inköp, Dagbok and the reading library, notifications, license key "
         "(companion:tasks:read + "
         "companion:tasks:complete + companion:tasks:reschedule + companion:push + "
@@ -378,13 +364,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--scope",
         action="append",
         choices=sorted(COMPANION_SCOPES),
-        help="add this device capability; repeatable (required unless --preset is given)",
+        help="add this device capability; repeatable (without --scope and --preset: --preset app)",
     )
     grant.add_argument(
         "--preset",
         action="append",
         choices=sorted(PRESETS),
-        help="add a named set of capabilities, only when written explicitly (see pair)",
+        help="add a named set of capabilities (see pair; app is the default)",
     )
     opening = commands.add_parser(
         "open", help="let a watch ask to be paired during the next 10 minutes"
@@ -440,11 +426,8 @@ def run(
     args = parser.parse_args(argv)
     scopes: frozenset[str] = frozenset()
     if args.command in ("pair", "grant"):
-        scopes = frozenset(args.scope or ()).union(*(PRESETS[name] for name in args.preset or ()))
-        if not scopes:
-            parser.error(
-                f"{args.command} requires an explicit --scope (repeatable) or --preset app"
-            )
+        chosen_presets = args.preset or (() if args.scope else ("app",))
+        scopes = frozenset(args.scope or ()).union(*(PRESETS[name] for name in chosen_presets))
     service = CompanionDeviceService(store, auth)
     try:
         user_id = args.user_id or _only_active_owner(store)
