@@ -7,7 +7,10 @@
  *   get_priorities  -> POST /companion/v1/tools/get_priorities  ({} or { include_history, limit })
  *   set_priorities  -> POST /companion/v1/tools/set_priorities  ({ expected_version, changes } + Idempotency-Key)
  *   list/save/skip/start_ready_conversation -> POST /companion/v1/tools/<name>  (the ready conversations of Start)
+ *   list/get/save/approve_automation and get_automation_report -> POST /companion/v1/tools/<name>
  *   the contact tools (CONTACT_TOOLS below), the same way; list_task_contacts keeps its own route (below)
+ *   the structure tools (STRUCTURE_TOOLS below): Domains, Processes, Projects, tags and saved views, the same way
+ *   the Work board and steps tools (BOARD_TOOLS below), the same way; list_task_external_references keeps its own route
  *
  * Still closed: the name must be in `GATEWAY_TOOLS`, which only grows with the server's table; no URL or path comes from
  * the caller, and a write carries its key in the Idempotency-Key header (never in the body, which the server refuses).
@@ -16,7 +19,7 @@
  *
  * The tool's answer is wrapped (`{ api_version, tool, structured, tickets? }`); `structuredOf` takes the content out.
  * `tickets` are the decision tickets the tool issued (decision-tickets.ts). `DeviceTickets` keeps them and puts the one a
- * decision tool needs (revoke_connection so far) into that call, once, as the bridge does in Claude.
+ * decision tool needs (revoke_connection, approve_automation) into that call, once, as the bridge does in Claude.
  */
 import {
   decisionTool,
@@ -50,6 +53,52 @@ const CONTACT_TOOLS = [
   "unlink_contact_from_task",
 ] as const;
 
+/**
+ * The structure of Work (companion:tasks:read to read, companion:work:write to write): Domains, Processes, Projects,
+ * the tag vocabulary and saved views. get_work_hierarchy, get_project, get_domain and get_process are device tools too,
+ * but the Work room already reads them over their own routes (companion-transport.ts), so the gateway does not answer
+ * them a second time; update_project is answered by its edit route for the fields that route takes (offline-capable)
+ * and by the gateway for the rest (the Project's tags, its Domain, its definition of done).
+ */
+const STRUCTURE_TOOLS = [
+  "list_domains",
+  "create_domain",
+  "update_domain",
+  "list_processes",
+  "create_process",
+  "update_process",
+  "list_projects",
+  "create_project",
+  "update_project",
+  "list_tags",
+  "list_saved_work_views",
+  "create_saved_work_view",
+  "update_saved_work_view",
+  "archive_saved_work_view",
+  "restore_saved_work_view",
+] as const;
+
+/**
+ * The Work board and the steps (companion:tasks:read, companion:work:write): the Status board and its column order, the
+ * actions of a Step and the order of Steps and actions, the batches of Tasks (create, review, reschedule) and the link
+ * of an external reference. list_task_external_references is a device tool too, but the task screen already reads it
+ * over `/tasks/<id>/external-references` (companion-transport.ts), so the gateway does not answer it a second time.
+ */
+const BOARD_TOOLS = [
+  "get_work_board",
+  "reorder_work_board_column",
+  "list_step_actions",
+  "create_step_action",
+  "update_step_action",
+  "complete_step_action",
+  "reorder_step_actions",
+  "reorder_task_steps",
+  "create_tasks",
+  "review_tasks",
+  "reschedule_tasks",
+  "link_external_reference_to_task",
+] as const;
+
 /** The tools answered by the gateway. A name is added when the backend table lists it. */
 export const GATEWAY_TOOLS = [
   "get_priorities",
@@ -59,6 +108,8 @@ export const GATEWAY_TOOLS = [
   "skip_ready_conversation",
   "start_ready_conversation",
   ...CONTACT_TOOLS,
+  ...STRUCTURE_TOOLS,
+  ...BOARD_TOOLS,
   // Control: changes, activity, memory, AI use and the connections of the owner (revoke_connection takes a ticket).
   "list_recent_changes",
   "show_work_changes",
@@ -69,16 +120,28 @@ export const GATEWAY_TOOLS = [
   "set_memory_settings",
   "list_connections",
   "revoke_connection",
+  // Automations: read, draft and approve (approve_automation takes the ticket get_automation handed this phone).
+  "list_automations",
+  "get_automation",
+  "save_automation",
+  "approve_automation",
+  "get_automation_report",
 ] as const;
 
 /** The gateway tools that change something: they are sent with an idempotency key. */
 const GATEWAY_WRITES: ReadonlySet<string> = new Set([
+  "approve_automation",
+  "save_automation",
   "save_ready_conversation",
   "set_priorities",
   "skip_ready_conversation",
   "start_ready_conversation",
   ...CONTACT_TOOLS.filter(
     (name) => name !== "list_contacts" && name !== "get_contact_context",
+  ),
+  ...STRUCTURE_TOOLS.filter((name) => !name.startsWith("list_")),
+  ...BOARD_TOOLS.filter(
+    (name) => name !== "get_work_board" && name !== "list_step_actions",
   ),
 ]);
 

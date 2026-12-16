@@ -47,7 +47,7 @@ SAFE_LOG_FIELDS = frozenset(
         "mcp_error_class",
         "mcp_error_code",
         # A decision the owner made in the app (`OwnerDecisionsFromTheApp`): how it was proved
-        # (`ticket` or `origin_mark`), whether the request kept the app's origin mark
+        # (`ticket`, `origin_mark` or `app_channel`), whether the request kept the app's origin mark
         # (`present` or `absent`) and whether the client declared the MCP Apps extension
         # (`declared`, `absent` or `unknown`). Closed words only, never a ticket.
         "mcp_decision_via",

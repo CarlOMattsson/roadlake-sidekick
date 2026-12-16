@@ -47,7 +47,7 @@ export const TASK_EDIT_KEYS = [
   "priority",
 ] as const;
 
-/** The Project fields the edit route takes; tags, the definition of done and the domain stay with Claude. */
+/** The Project fields the edit route takes; the rest (tags, the definition of done, the domain) go through the gateway. */
 export const PROJECT_EDIT_KEYS = [
   "title",
   "status",
@@ -83,6 +83,23 @@ export function isTaskEdit(changes: unknown): boolean {
 /** The update_project the edit route answers: only the fields of PROJECT_EDIT_KEYS. */
 export function isProjectEdit(changes: unknown): boolean {
   return isEditOf(changes, PROJECT_EDIT_KEYS);
+}
+
+/** An update_project that is answered, by the edit route or by the gateway: it changes at least one field. */
+export function isProjectChange(changes: unknown): boolean {
+  return isProjectEdit(changes) || isProjectGatewayEdit(changes);
+}
+
+/**
+ * An update_project the edit route does not take but the device tool gateway does: at least one change, and one of
+ * them outside PROJECT_EDIT_KEYS (the Project's tags, its Domain, its definition of done, its cadence).
+ */
+export function isProjectGatewayEdit(changes: unknown): boolean {
+  return (
+    isRecord(changes) &&
+    Object.keys(changes).length > 0 &&
+    !isProjectEdit(changes)
+  );
 }
 
 /** The one change update_task is answered for: the tick, `{ status: "completed" }` and nothing else. */
@@ -213,6 +230,8 @@ export function planWorkWrite(
       );
     }
     case "update_project": {
+      // Changes beyond the edit route's fields are the gateway's (companion-tools.ts).
+      if (isProjectGatewayEdit(args.changes)) return undefined;
       h.onlyKeys(args, ["project_id", "version", "idempotency_key", "changes"]);
       if (!isProjectEdit(args.changes)) return h.invalid();
       const projectId = h.uuidOf(args.project_id);

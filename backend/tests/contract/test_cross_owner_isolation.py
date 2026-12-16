@@ -367,6 +367,9 @@ COMPANION_PREFIX = "/companion/v1"
 COMPANION_NOT_CALLED: dict[str, str] = {
     "POST /tools/revoke_connection": "needs a ticket that only the caller's own list hands out; "
     "the other owner's connection is refused in tests/api/test_companion_control_tools.py",
+    "POST /tools/approve_automation": "needs a ticket that only a read of the caller's own "
+    "automation hands out; another owner's automation is refused in "
+    "tests/api/test_companion_automations.py",
     "POST /pair": "exchanges a pairing secret; no owner credential, no record id",
     "POST /pair/requests": "a device asks to be paired; no owner credential, no record id, and the "
     "owner is the one whose window is open; the sweep for two owners is "
@@ -438,6 +441,17 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "POST /tools/get_ai_usage": "reads the caller's own AI use; takes no id",
     "POST /tools/set_memory_settings": "changes the caller's own memory settings; takes no id",
     "POST /tools/list_connections": "lists the caller's own connections; takes no id",
+    "POST /tools/list_automations": "pages the caller's own automations; the cursor is owner-bound",
+    "POST /tools/get_automation_report": "reads the caller's own automations over a time "
+    "window; takes no id",
+    "POST /tools/mark_automation_report_seen": "moves the caller's own report mark by a time and "
+    "a version; takes no id",
+    "POST /tools/list_domains": "pages the caller's own Domains; takes no id",
+    "POST /tools/list_projects": "pages the caller's own Projects by status; takes no id",
+    "POST /tools/list_tags": "pages the caller's own tags; takes no id",
+    "POST /tools/list_saved_work_views": "lists the caller's own saved views; takes no id",
+    "POST /tools/create_domain": "creates the caller's own Domain from a name; takes no id",
+    "POST /tools/create_saved_work_view": "creates the caller's own view from a name and filters",
 }
 
 
@@ -467,6 +481,15 @@ def _reads(route: Any) -> bool:
 
     tool = _tool_of(route)
     return tool is not None and DEVICE_TOOLS[tool].capability_class == "read"
+
+
+def _refuses_foreign_record(route: Any, response: Any) -> bool:
+    """Whether a write on another owner's record was refused as it must be: a 404, or for a tool
+    that checks a whole set (`REFUSES_WITH_VALIDATION`) the 422 of a record outside that set."""
+
+    if response.status_code == 404:
+        return True
+    return response.status_code == 422 and _tool_of(route) in REFUSES_WITH_VALIDATION
 
 
 def _body_shape(route: Any, body: Any) -> ToolShape:
@@ -608,7 +631,7 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                             )
                         elif changed := _changed_tables(before_all, whole_digest(admin)):
                             violations.append(f"{label}: an answer still changed rows in {changed}")
-                    elif response.status_code != 404:
+                    elif not _refuses_foreign_record(route, response):
                         violations.append(
                             f"{label}: write answered {response.status_code} {response.text[:160]}"
                         )

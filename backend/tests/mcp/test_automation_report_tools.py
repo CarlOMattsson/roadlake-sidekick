@@ -14,6 +14,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from fastmcp import Client
 from fastmcp.client.client import CallToolResult
 from mcp.types import TextContent
 from sqlalchemy import text
@@ -22,9 +23,10 @@ from sqlalchemy.orm import Session
 from sidekick.api.app import Container, create_container
 from sidekick.automations.domain.report import MAX_HIGHLIGHTS
 from sidekick.mcp.change_source import requires_app
+from sidekick.mcp.server import Channel, create_mcp_server
 from sidekick.shared.types import Actor
 from tests.db import database_factory
-from tests.mcp.harness import SwitchableServer
+from tests.mcp.harness import ActorSwitch, SwitchableServer
 from tests.support.app_origin import AUTOMATION_REPORT_APP_TOOLS, origin_for
 from tests.support.automation_rows import Sql, insert_automation, insert_run, insert_suggestion
 from tests.support.mcp_logging import (
@@ -385,3 +387,50 @@ async def test_no_text_of_the_report_reaches_a_log_the_audit_trail_or_a_replay(
     for sentinel in ("SENTINEL-TITLE", SUMMARY, PAYLOAD_TITLE, RATIONALE):
         assert sentinel not in audit
         assert sentinel not in replays
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_the_apps_own_channel_stands_in_for_the_mark_only_on_a_tool_without_a_ticket() -> (
+    None
+):
+    world = _world()
+    until = (await _ok(world, world.app, "get_automation_report"))["window"]["until"]
+
+    def seen() -> dict[str, Any]:
+        return {
+            "seen_until": until,
+            "expected_version": 0,
+            "idempotency_key": f"channel-{uuid4().hex}",
+        }
+
+    # The device tool server: every caller is the owner's own phone, and no call carries the mark.
+    device = create_mcp_server(
+        world.container,
+        actor_provider=ActorSwitch(world.app),
+        enable_auth=False,
+        channel=Channel(change_source="you", http=False),
+    )
+    async with Client(device) as client:
+        marked = await client.call_tool("mark_automation_report_seen", seen(), raise_on_error=False)
+        assert not marked.is_error, marked.structured_content
+        # A tool that takes a ticket still needs its ticket from the phone.
+        approval = await client.call_tool(
+            "approve_automation",
+            {
+                "automation_id": str(uuid4()),
+                "spec_digest": "a" * 64,
+                "idempotency_key": f"channel-{uuid4().hex}",
+            },
+            raise_on_error=False,
+        )
+        assert approval.is_error and approval.structured_content is not None
+        assert approval.structured_content["reason"] == "app_only"
+
+    # The public MCP server has no app channel: the same call without the mark is still refused.
+    async with world.server.client(world.app) as client:
+        refused = await client.call_tool(
+            "mark_automation_report_seen", seen(), raise_on_error=False
+        )
+        assert refused.is_error and refused.structured_content is not None
+        assert refused.structured_content["reason"] == "app_only"

@@ -35,11 +35,16 @@ describe("the Start tools over the companion routes", () => {
       expect(transport.supportsTool(tool)).toBe(true);
     // The ready conversations are device tools (companion-tools.ts), not Start routes.
     expect(transport.supportsTool("skip_ready_conversation")).toBe(true);
-    // What the phone does not serve, a room hides by asking.
+    // The automations are device tools too; what the phone does not serve, a room hides by asking.
     for (const tool of [
       "list_automations",
       "get_automation",
       "approve_automation",
+    ])
+      expect(transport.supportsTool(tool)).toBe(true);
+    for (const tool of [
+      "start_automation_run",
+      "export_automation_report_html",
     ])
       expect(transport.supportsTool(tool)).toBe(false);
   });

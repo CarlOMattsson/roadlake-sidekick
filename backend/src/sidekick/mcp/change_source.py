@@ -166,6 +166,12 @@ class OwnerDecisionsFromTheApp(Middleware):
     is still accepted in its place, so nothing that works today stops working. A tool that takes no
     ticket (a photo tool, which no app card calls) needs the origin mark as before. A tool with
     `TICKET_REQUIRED_META` (the approval of a reply) takes nothing but a ticket.
+
+    A server whose every caller is the owner's own app (`app_channel`, the device tool server)
+    counts its calls as carrying the origin mark, because a paired phone is the owner's own
+    interface and never Claude. That holds only for a tool that takes no ticket; a tool that takes
+    tickets still needs its ticket from the phone, and the public MCP endpoint is never an app
+    channel.
     """
 
     def __init__(
@@ -174,11 +180,14 @@ class OwnerDecisionsFromTheApp(Middleware):
         tickets: DecisionTickets,
         actor_provider: Callable[[], Actor],
         client_id: Callable[[], str] | None = None,
+        *,
+        app_channel: bool = False,
     ) -> None:
         self._mcp = mcp
         self._tickets = tickets
         self._actor_provider = actor_provider
         self._client_id = client_id
+        self._app_channel = app_channel
 
     def _check_ticket(
         self, tool_meta: Mapping[str, object] | None, name: str, arguments: Mapping[str, object]
@@ -214,18 +223,22 @@ class OwnerDecisionsFromTheApp(Middleware):
             return await call_next(context)
         request = context.fastmcp_context.request_context if context.fastmcp_context else None
         marked = called_by_app(request.meta if request else None)
+        # The device channel stands in for the mark on a tool that takes no ticket, never on one
+        # that does: an approval or a revocation from a phone still proves itself with its ticket.
+        on_app_channel = self._app_channel and binding_of(tool.meta) is None
         proof = self._check_ticket(tool.meta, name, context.message.arguments or {})
         ui = client_ui_signal(context)
         if isinstance(proof, SpentTicket):
             return await self._decide(context, call_next, proof, marked=marked, ui=ui)
-        if marked and not ticket_required(tool.meta):
-            # The host kept the origin mark but no ticket holds: allowed for this release, logged.
+        if (marked or on_app_channel) and not ticket_required(tool.meta):
+            # The host kept the origin mark but no ticket holds (allowed for this release), or the
+            # call came over the app's own channel: logged either way.
             LOGGER.info(
                 "mcp_owner_decision",
                 extra=safe_log_fields(
                     {
                         "mcp_tool_name": name,
-                        "mcp_decision_via": "origin_mark",
+                        "mcp_decision_via": "origin_mark" if marked else "app_channel",
                         "mcp_error_code": proof,
                         "mcp_client_ui": ui,
                     }

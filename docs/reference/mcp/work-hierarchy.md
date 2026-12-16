@@ -10,7 +10,7 @@ Use this for the structure of the user's Work: Domains, Processes and Projects a
 
 Access: read
 
-Scopes: requires `projects:read`.
+Scopes: requires `projects:read`; some arguments or parts of the answer also use `tasks:read`.
 
 Returns: `HierarchyOutput` with `nodes` (array of HierarchyNodeRecord), `truncated` (boolean), `next_cursor` (string or null), `tasks` (array of HierarchyTaskRecord).
 
@@ -161,7 +161,7 @@ Get one owned project by its Sidekick UUID, including its current fields.
 
 Access: read
 
-Scopes: requires `projects:read`.
+Scopes: requires `projects:read`, `tasks:read`.
 
 Returns: `ProjectDetailOutput` with `project` (ProjectDetailRecord).
 

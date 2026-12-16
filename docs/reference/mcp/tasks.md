@@ -231,7 +231,7 @@ Use this for the Status view: one page of Work records, most overdue first, grou
 
 Access: read
 
-Scopes: requires `tasks:read`.
+Scopes: requires `tasks:read`; some arguments or parts of the answer also use `contacts:read`.
 
 Returns: `WorkBoardOutput` with `columns` (Columns), `column_totals` (object), `filters` (Filters), `manually_ordered` (array of string), `next_cursor` (string or null), `overdue_total` (integer).
 

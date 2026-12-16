@@ -189,6 +189,105 @@ describe("the device tool gateway of the companion transport (ADR-016)", () => {
     );
   });
 
+  it("sends the board read as a body and a column order or a batch with its key in the header", async () => {
+    const native = fakeNative((request) =>
+      wrapped(request.path.split("/").pop() ?? "", { items: [] }),
+    );
+    const transport = new CompanionRoomTransport(native);
+    const task = "019f0000-0000-7000-8000-0000000000a1";
+
+    await transport.call("get_work_board", { limit: 25, status: "todo" });
+    await transport.call("reorder_work_board_column", {
+      status: "todo",
+      items: [{ task_id: task, version: 2 }],
+      idempotency_key: KEY,
+    });
+    await transport.call("reschedule_tasks", {
+      items: [{ task_id: task, expected_version: 2, when: "tomorrow" }],
+      idempotency_key: KEY,
+    });
+
+    expect(native.requests).toEqual([
+      {
+        method: "POST",
+        path: "/companion/v1/tools/get_work_board",
+        body: { limit: 25, status: "todo" },
+      },
+      {
+        method: "POST",
+        path: "/companion/v1/tools/reorder_work_board_column",
+        body: { status: "todo", items: [{ task_id: task, version: 2 }] },
+        idempotencyKey: KEY,
+      },
+      {
+        method: "POST",
+        path: "/companion/v1/tools/reschedule_tasks",
+        body: {
+          items: [{ task_id: task, expected_version: 2, when: "tomorrow" }],
+        },
+        idempotencyKey: KEY,
+      },
+    ]);
+  });
+
+  it("keeps one key for a step action written without one, so its retry repeats it", async () => {
+    const native = fakeNative(() => {
+      throw nativeError("network");
+    });
+    const transport = new CompanionRoomTransport(native);
+    const args = {
+      step_id: "019f0000-0000-7000-8000-0000000000b1",
+      title: "Ring",
+    };
+
+    await transport.call("create_step_action", args).catch(() => undefined);
+    await transport.call("create_step_action", args).catch(() => undefined);
+
+    const [one, two] = native.requests;
+    expect(one?.idempotencyKey).toMatch(/.{8,}/);
+    expect(two?.idempotencyKey).toBe(one?.idempotencyKey);
+  });
+
+  it("offers every board and step tool, and leaves a task's references to their own route", async () => {
+    const native = fakeNative((request) =>
+      request.path.endsWith("/external-references")
+        ? ok({ items: [], next_cursor: null })
+        : ok({}),
+    );
+    const transport = new CompanionRoomTransport(native);
+
+    for (const name of [
+      "get_work_board",
+      "reorder_work_board_column",
+      "list_step_actions",
+      "create_step_action",
+      "update_step_action",
+      "complete_step_action",
+      "reorder_step_actions",
+      "reorder_task_steps",
+      "create_tasks",
+      "review_tasks",
+      "reschedule_tasks",
+      "link_external_reference_to_task",
+    ]) {
+      expect(GATEWAY_TOOLS).toContain(name);
+      expect(transport.supportsTool(name)).toBe(true);
+      expect(transport.supportsCall(name, {})).toBe(true);
+    }
+    // list_task_external_references is answered once, by the task route, not by the gateway.
+    expect(transport.supportsTool("list_task_external_references")).toBe(true);
+    expect(GATEWAY_TOOLS).not.toContain("list_task_external_references");
+    await transport.call("list_task_external_references", {
+      task_id: "019f0000-0000-7000-8000-0000000000a1",
+    });
+    expect(native.requests[0]?.path).toBe(
+      "/companion/v1/tasks/019f0000-0000-7000-8000-0000000000a1/external-references",
+    );
+    // The steps tools that have no row stay out.
+    for (const name of ["archive_step_action", "restore_step_action"])
+      expect(transport.supportsTool(name)).toBe(false);
+  });
+
   it("turns the server's closed problem into the room's error, with its code and reason", async () => {
     const native = fakeNative(() => ({
       status: 409,

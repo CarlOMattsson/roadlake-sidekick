@@ -20,6 +20,44 @@
     ],
     "type": "object"
   },
+  "approve_automation": {
+    "additionalProperties": false,
+    "properties": {
+      "auto_apply_confirmed": {
+        "default": false,
+        "description": "The owner confirmed that suggestions apply without a click.",
+        "type": "boolean"
+      },
+      "automation_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "decision_ticket": {
+        "anyOf": [
+          {
+            "maxLength": 160,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "App only. The proof the app got with the data it shows; never write one yourself."
+      },
+      "spec_digest": {
+        "maxLength": 64,
+        "minLength": 64,
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      }
+    },
+    "required": [
+      "automation_id",
+      "spec_digest"
+    ],
+    "type": "object"
+  },
   "archive_contact": {
     "additionalProperties": false,
     "properties": {
@@ -34,6 +72,96 @@
     "required": [
       "contact_id",
       "expected_version"
+    ],
+    "type": "object"
+  },
+  "archive_saved_work_view": {
+    "additionalProperties": false,
+    "properties": {
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "view_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "archive_step_action": {
+    "additionalProperties": false,
+    "properties": {
+      "action_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "action_id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "archive_task_step": {
+    "additionalProperties": false,
+    "properties": {
+      "step_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "step_id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "complete_step_action": {
+    "additionalProperties": false,
+    "properties": {
+      "action_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "action_id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "complete_task_step": {
+    "additionalProperties": false,
+    "properties": {
+      "step_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "step_id",
+      "version"
     ],
     "type": "object"
   },
@@ -172,6 +300,619 @@
     ],
     "type": "object"
   },
+  "create_domain": {
+    "additionalProperties": false,
+    "properties": {
+      "accent": {
+        "anyOf": [
+          {
+            "enum": [
+              "slate",
+              "blue",
+              "teal",
+              "green",
+              "amber",
+              "orange",
+              "rose",
+              "violet"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Colour accent shown next to the domain name: one of the eight names slate, blue, teal, green, amber, orange, rose or violet."
+      },
+      "description": {
+        "anyOf": [
+          {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "name": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "type": "object"
+  },
+  "create_process": {
+    "additionalProperties": false,
+    "properties": {
+      "description": {
+        "anyOf": [
+          {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "domain_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "name": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "domain_id",
+      "name"
+    ],
+    "type": "object"
+  },
+  "create_project": {
+    "additionalProperties": false,
+    "properties": {
+      "description": {
+        "anyOf": [
+          {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "domain_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "start_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "target_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "title": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "domain_id",
+      "title"
+    ],
+    "type": "object"
+  },
+  "create_saved_work_view": {
+    "additionalProperties": false,
+    "properties": {
+      "definition": {
+        "additionalProperties": false,
+        "description": "The closed set of fields a saved Work view may name; nothing executable.",
+        "properties": {
+          "actionable": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "now",
+                  "later"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "archive": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "archived",
+                  "all"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "attention": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "requested"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "context": {
+            "enum": [
+              "all",
+              "domain",
+              "process",
+              "project",
+              "task"
+            ],
+            "type": "string"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "estimated",
+                  "unestimated"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "kind",
+                  "status",
+                  "context"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "domain",
+                  "process",
+                  "project",
+                  "task",
+                  "step",
+                  "action"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "priorities": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high",
+                    "urgent"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low",
+                  "normal",
+                  "high",
+                  "urgent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "enum": [
+                  "updated_desc",
+                  "due_asc",
+                  "title_asc",
+                  "priority_desc",
+                  "not_before_asc",
+                  "estimate_asc"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "todo",
+                  "in_progress",
+                  "blocked",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "tag_match": {
+            "anyOf": [
+              {
+                "enum": [
+                  "any",
+                  "all"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "view": {
+            "enum": [
+              "dashboard",
+              "hierarchy",
+              "list",
+              "board",
+              "agenda"
+            ],
+            "type": "string"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "waiting",
+                  "not_waiting"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "view",
+          "context"
+        ],
+        "type": "object"
+      },
+      "name": {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "definition"
+    ],
+    "type": "object"
+  },
+  "create_step_action": {
+    "additionalProperties": false,
+    "properties": {
+      "due_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "step_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "step_id",
+      "title"
+    ],
+    "type": "object"
+  },
+  "create_task_step": {
+    "additionalProperties": false,
+    "properties": {
+      "due_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "task_id",
+      "title"
+    ],
+    "type": "object"
+  },
+  "create_tasks": {
+    "additionalProperties": false,
+    "properties": {
+      "domain_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "project_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "tasks": {
+        "items": {
+          "additionalProperties": false,
+          "description": "One Task of the batch; `steps` are step titles, created in the order given.\n\nA project_id or domain_id here sends the task there instead of where the call files the rest.",
+          "properties": {
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 10000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "domain_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "due_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "priority": {
+              "default": "normal",
+              "enum": [
+                "low",
+                "normal",
+                "high"
+              ],
+              "type": "string"
+            },
+            "project_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "steps": {
+              "items": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            },
+            "tags": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "title": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "type": "object"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "tasks"
+    ],
+    "type": "object"
+  },
   "exclude_from_memory": {
     "additionalProperties": false,
     "properties": {
@@ -202,6 +943,44 @@
   "get_ai_usage": {
     "additionalProperties": false,
     "properties": {},
+    "type": "object"
+  },
+  "get_automation": {
+    "additionalProperties": false,
+    "properties": {
+      "automation_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "automation_id"
+    ],
+    "type": "object"
+  },
+  "get_automation_report": {
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "default": 5,
+        "maximum": 10,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "since": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "ISO time with offset; omit for since the owner last looked."
+      }
+    },
     "type": "object"
   },
   "get_contact_context": {
@@ -257,6 +1036,19 @@
     ],
     "type": "object"
   },
+  "get_domain": {
+    "additionalProperties": false,
+    "properties": {
+      "domain_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "domain_id"
+    ],
+    "type": "object"
+  },
   "get_memory_status": {
     "additionalProperties": false,
     "properties": {},
@@ -274,6 +1066,221 @@
         "maximum": 20,
         "minimum": 1,
         "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "get_process": {
+    "additionalProperties": false,
+    "properties": {
+      "process_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "process_id"
+    ],
+    "type": "object"
+  },
+  "get_project": {
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "project_id"
+    ],
+    "type": "object"
+  },
+  "get_work_board": {
+    "additionalProperties": false,
+    "properties": {
+      "actionable": {
+        "default": "all",
+        "enum": [
+          "all",
+          "now",
+          "later"
+        ],
+        "type": "string"
+      },
+      "archive": {
+        "default": "active",
+        "enum": [
+          "active",
+          "archived",
+          "all"
+        ],
+        "type": "string"
+      },
+      "attention": {
+        "default": "all",
+        "enum": [
+          "all",
+          "requested"
+        ],
+        "type": "string"
+      },
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "estimate": {
+        "default": "all",
+        "enum": [
+          "all",
+          "estimated",
+          "unestimated"
+        ],
+        "type": "string"
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "priority": {
+        "anyOf": [
+          {
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              "urgent"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "project_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "q": {
+        "anyOf": [
+          {
+            "maxLength": 200,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "status": {
+        "anyOf": [
+          {
+            "enum": [
+              "todo",
+              "in_progress",
+              "blocked",
+              "completed"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "tag_match": {
+        "default": "any",
+        "enum": [
+          "any",
+          "all"
+        ],
+        "type": "string"
+      },
+      "tags": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "waiting": {
+        "default": "all",
+        "enum": [
+          "all",
+          "waiting",
+          "not_waiting"
+        ],
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "get_work_hierarchy": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include_tasks": {
+        "default": false,
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 100,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "process_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       }
     },
     "type": "object"
@@ -311,6 +1318,96 @@
     "required": [
       "contact_id",
       "task_id"
+    ],
+    "type": "object"
+  },
+  "link_external_reference_to_task": {
+    "additionalProperties": false,
+    "properties": {
+      "account_ref": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      },
+      "external_id": {
+        "maxLength": 500,
+        "minLength": 1,
+        "type": "string"
+      },
+      "instance_ref": {
+        "anyOf": [
+          {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "kind": {
+        "enum": [
+          "mail",
+          "calendar_event",
+          "document"
+        ],
+        "type": "string"
+      },
+      "occurs_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "provider": {
+        "enum": [
+          "google_gmail",
+          "google_calendar",
+          "google_drive",
+          "slack",
+          "microsoft",
+          "other"
+        ],
+        "type": "string"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+      },
+      "url": {
+        "anyOf": [
+          {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "task_id",
+      "kind",
+      "provider",
+      "account_ref",
+      "external_id",
+      "title"
     ],
     "type": "object"
   },
@@ -395,6 +1492,47 @@
     },
     "type": "object"
   },
+  "list_automations": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "state": {
+        "anyOf": [
+          {
+            "enum": [
+              "draft",
+              "active",
+              "paused",
+              "archived"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
   "list_connections": {
     "additionalProperties": false,
     "properties": {},
@@ -464,6 +1602,106 @@
     },
     "type": "object"
   },
+  "list_domains": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "list_processes": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "domain_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "list_projects": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "status": {
+        "anyOf": [
+          {
+            "enum": [
+              "active",
+              "paused",
+              "completed"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
   "list_ready_conversations": {
     "additionalProperties": false,
     "properties": {
@@ -492,6 +1730,75 @@
       "limit": {
         "default": 20,
         "maximum": 20,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "list_saved_work_views": {
+    "additionalProperties": false,
+    "properties": {
+      "include_archived": {
+        "default": false,
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  },
+  "list_step_actions": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 100,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "step_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "step_id"
+    ],
+    "type": "object"
+  },
+  "list_tags": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include_archived": {
+        "default": false,
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 50,
+        "maximum": 100,
         "minimum": 1,
         "type": "integer"
       }
@@ -529,6 +1836,86 @@
     ],
     "type": "object"
   },
+  "list_task_external_references": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "task_id"
+    ],
+    "type": "object"
+  },
+  "list_task_steps": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 100,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "task_id"
+    ],
+    "type": "object"
+  },
+  "mark_automation_report_seen": {
+    "additionalProperties": false,
+    "properties": {
+      "expected_version": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "seen_until": {
+        "format": "date-time",
+        "type": "string"
+      }
+    },
+    "required": [
+      "seen_until",
+      "expected_version"
+    ],
+    "type": "object"
+  },
   "remove_contact_alias": {
     "additionalProperties": false,
     "properties": {
@@ -551,6 +1938,172 @@
     ],
     "type": "object"
   },
+  "reorder_step_actions": {
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "version": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "version"
+          ],
+          "type": "object"
+        },
+        "maxItems": 100,
+        "minItems": 1,
+        "type": "array"
+      },
+      "step_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "step_id",
+      "items"
+    ],
+    "type": "object"
+  },
+  "reorder_task_steps": {
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "version": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "version"
+          ],
+          "type": "object"
+        },
+        "maxItems": 1000,
+        "minItems": 1,
+        "type": "array"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "task_id",
+      "items"
+    ],
+    "type": "object"
+  },
+  "reorder_work_board_column": {
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "task_id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "version": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "task_id",
+            "version"
+          ],
+          "type": "object"
+        },
+        "maxItems": 100,
+        "minItems": 1,
+        "type": "array"
+      },
+      "status": {
+        "enum": [
+          "todo",
+          "in_progress",
+          "blocked",
+          "completed"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "items"
+    ],
+    "type": "object"
+  },
+  "reschedule_tasks": {
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "description": "One Task to move; `when` is a relative day, `clear` (no due date), or a bare YYYY-MM-DD.",
+          "properties": {
+            "expected_version": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "task_id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "when": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "tomorrow",
+                    "next_week",
+                    "clear"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "format": "date",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "task_id",
+            "expected_version",
+            "when"
+          ],
+          "type": "object"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "type": "object"
+  },
   "restore_contact": {
     "additionalProperties": false,
     "properties": {
@@ -565,6 +2118,145 @@
     "required": [
       "contact_id",
       "expected_version"
+    ],
+    "type": "object"
+  },
+  "restore_saved_work_view": {
+    "additionalProperties": false,
+    "properties": {
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "view_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "restore_step_action": {
+    "additionalProperties": false,
+    "properties": {
+      "action_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "action_id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "restore_task_step": {
+    "additionalProperties": false,
+    "properties": {
+      "step_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "step_id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "review_tasks": {
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "description": "One confirmed decision: `when` belongs to `move` only, `follow_up` to `waiting`.",
+          "properties": {
+            "decision": {
+              "enum": [
+                "keep",
+                "done",
+                "move",
+                "waiting",
+                "flag",
+                "archive",
+                "ambition"
+              ],
+              "type": "string"
+            },
+            "expected_version": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "follow_up": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "tomorrow",
+                    "next_week"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "task_id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "when": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "tomorrow",
+                    "next_week",
+                    "clear"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "task_id",
+            "expected_version",
+            "decision"
+          ],
+          "type": "object"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
     ],
     "type": "object"
   },
@@ -600,6 +2292,334 @@
     "required": [
       "kind",
       "connection_id"
+    ],
+    "type": "object"
+  },
+  "save_automation": {
+    "additionalProperties": false,
+    "properties": {
+      "automation_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "changes": {
+        "additionalProperties": false,
+        "description": "Fields to change: omitted or null stays; to empty a field, list it in clear.",
+        "properties": {
+          "allowed_effects": {
+            "anyOf": [
+              {
+                "items": {
+                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
+                  "enum": [
+                    "create_task",
+                    "create_contact"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a suggestion may propose."
+          },
+          "apply_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "suggest",
+                  "auto_low_risk"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True archives it, false restores it."
+          },
+          "auto_effects": {
+            "anyOf": [
+              {
+                "items": {
+                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
+                  "enum": [
+                    "create_task",
+                    "create_contact"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "auto_threshold": {
+            "anyOf": [
+              {
+                "maximum": 99,
+                "minimum": 90,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bulk_threshold": {
+            "anyOf": [
+              {
+                "maximum": 99,
+                "minimum": 80,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cadence": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "description": "When a scheduled run is due: a recurrence rule plus the local time of day.",
+                "properties": {
+                  "day_of_month": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "frequency": {
+                    "type": "string"
+                  },
+                  "interval": {
+                    "default": 1,
+                    "type": "integer"
+                  },
+                  "last_weekday": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "local_time": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "weekdays": {
+                    "default": [],
+                    "items": {
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "frequency",
+                  "local_time"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it is due. Clear it for owner-started runs only."
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_suggestions_per_run": {
+            "anyOf": [
+              {
+                "maximum": 25,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_tier": {
+            "anyOf": [
+              {
+                "description": "Which model a server run uses: a very cheap one, or the configured Anthropic model.",
+                "enum": [
+                  "standard",
+                  "strong"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_budget_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claude",
+                  "claude_code",
+                  "server",
+                  "any"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "mail",
+                    "calendar",
+                    "chat",
+                    "web",
+                    "sidekick",
+                    "manual"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "const": "cadence",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "expected_version": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "changes"
     ],
     "type": "object"
   },
@@ -1195,6 +3215,24 @@
     ],
     "type": "object"
   },
+  "unlink_external_reference_from_task": {
+    "additionalProperties": false,
+    "properties": {
+      "reference_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "task_id",
+      "reference_id"
+    ],
+    "type": "object"
+  },
   "update_contact": {
     "additionalProperties": false,
     "properties": {
@@ -1349,6 +3387,940 @@
     "required": [
       "contact_id",
       "expected_version",
+      "changes"
+    ],
+    "type": "object"
+  },
+  "update_domain": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "additionalProperties": false,
+        "description": "Fields to change: omitted or null stays; to empty a field, list it in clear.",
+        "properties": {
+          "accent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "slate",
+                  "blue",
+                  "teal",
+                  "green",
+                  "amber",
+                  "orange",
+                  "rose",
+                  "violet"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Colour accent shown next to the domain name: one of the eight names slate, blue, teal, green, amber, orange, rose or violet. Clear it to remove."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_cadence": {
+            "anyOf": [
+              {
+                "description": "Declared rhythm, shared by Domain review, Process run, and Task blocked-reminder cadence.",
+                "enum": [
+                  "daily",
+                  "weekly",
+                  "biweekly",
+                  "monthly",
+                  "quarterly",
+                  "yearly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "archived"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "enum": [
+                "description",
+                "review_cadence",
+                "last_reviewed_at",
+                "accent"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "domain_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "domain_id",
+      "version",
+      "changes"
+    ],
+    "type": "object"
+  },
+  "update_process": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "additionalProperties": false,
+        "description": "Fields to change: omitted or null stays; to empty a field, list it in clear.",
+        "properties": {
+          "cadence": {
+            "anyOf": [
+              {
+                "description": "Declared rhythm, shared by Domain review, Process run, and Task blocked-reminder cadence.",
+                "enum": [
+                  "daily",
+                  "weekly",
+                  "biweekly",
+                  "monthly",
+                  "quarterly",
+                  "yearly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "domain_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "paused",
+                  "completed",
+                  "archived"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "enum": [
+                "description",
+                "cadence"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "process_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "process_id",
+      "version",
+      "changes"
+    ],
+    "type": "object"
+  },
+  "update_project": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "additionalProperties": false,
+        "description": "Fields to change: omitted or null stays; to empty a field, list it in clear.",
+        "properties": {
+          "definition_of_done": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "domain_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "paused",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "enum": [
+                "description",
+                "start_date",
+                "target_date",
+                "definition_of_done"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "project_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "project_id",
+      "version",
+      "changes"
+    ],
+    "type": "object"
+  },
+  "update_saved_work_view": {
+    "additionalProperties": false,
+    "properties": {
+      "definition": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "description": "The closed set of fields a saved Work view may name; nothing executable.",
+            "properties": {
+              "actionable": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "all",
+                      "now",
+                      "later"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "archive": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "active",
+                      "archived",
+                      "all"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "attention": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "all",
+                      "requested"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "context": {
+                "enum": [
+                  "all",
+                  "domain",
+                  "process",
+                  "project",
+                  "task"
+                ],
+                "type": "string"
+              },
+              "estimate": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "all",
+                      "estimated",
+                      "unestimated"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "group": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "kind",
+                      "status",
+                      "context"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "all",
+                      "domain",
+                      "process",
+                      "project",
+                      "task",
+                      "step",
+                      "action"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "priorities": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "enum": [
+                        "low",
+                        "normal",
+                        "high",
+                        "urgent"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 4,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "priority": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "low",
+                      "normal",
+                      "high",
+                      "urgent"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "q": {
+                "anyOf": [
+                  {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "sort": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "updated_desc",
+                      "due_asc",
+                      "title_asc",
+                      "priority_desc",
+                      "not_before_asc",
+                      "estimate_asc"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "todo",
+                      "in_progress",
+                      "blocked",
+                      "completed"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "tag_match": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "any",
+                      "all"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "tags": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "maxLength": 80,
+                      "type": "string"
+                    },
+                    "maxItems": 5,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "view": {
+                "enum": [
+                  "dashboard",
+                  "hierarchy",
+                  "list",
+                  "board",
+                  "agenda"
+                ],
+                "type": "string"
+              },
+              "waiting": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "all",
+                      "waiting",
+                      "not_waiting"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "view",
+              "context"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "name": {
+        "anyOf": [
+          {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "view_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "update_step_action": {
+    "additionalProperties": false,
+    "properties": {
+      "action_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "changes": {
+        "additionalProperties": false,
+        "properties": {
+          "attention_requested": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "enum": [
+                "due_at",
+                "note"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "action_id",
+      "version",
+      "changes"
+    ],
+    "type": "object"
+  },
+  "update_task_step": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "additionalProperties": false,
+        "properties": {
+          "attention_requested": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "todo",
+                  "in_progress",
+                  "blocked",
+                  "completed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "enum": [
+                "due_at",
+                "instruction"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "step_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "step_id",
+      "version",
       "changes"
     ],
     "type": "object"

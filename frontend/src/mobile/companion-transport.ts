@@ -66,7 +66,7 @@ import { TRASH_TOOLS, planTrash, trashCallSupported } from "./companion-trash";
 import {
   WORK_WRITE_TOOLS,
   isCompletingChange,
-  isProjectEdit,
+  isProjectChange,
   isReopeningChange,
   isTaskEdit,
   planWorkWrite,
@@ -394,7 +394,7 @@ export class CompanionRoomTransport implements RoomTransport {
     if (name === "update_project")
       return (
         this.supportsTool(name) &&
-        (!isArgs(args) || !("changes" in args) || isProjectEdit(args.changes))
+        (!isArgs(args) || !("changes" in args) || isProjectChange(args.changes))
       );
     if (name !== "update_task") return this.supportsTool(name);
     if (!isArgs(args)) return false;

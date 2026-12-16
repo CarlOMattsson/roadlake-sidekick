@@ -3,7 +3,6 @@ import { HostToolError } from "@/features/mcp-apps/bridge";
 import {
   CompanionNetworkError,
   CompanionRoomTransport,
-  NotInAppError,
 } from "@/mobile/companion-transport";
 import { fakeNative, ok } from "@tests/helpers/fake-native";
 import {
@@ -186,75 +185,10 @@ describe("update_task edits over the companion route", () => {
     expect(native.requests).toEqual([]);
   });
 
-  it.each([
-    ["tags", { tags: ["a"] }],
-    ["a repeat rule", { recurrence: null }],
-    ["an estimate", { estimated_minutes: 20 }],
-    ["a status other than done and open", { status: "in_progress" }],
-    ["a status next to an edit", { status: "completed", title: "x" }],
-    ["nothing", {}],
-  ])("does not answer an update with %s", async (_label, changes) => {
-    const native = fakeNative(() => ok(TASK));
-    const transport = new CompanionRoomTransport(native);
-
-    const error = await transport
-      .call("update_task", {
-        task_id: TASK_ID,
-        version: 1,
-        idempotency_key: KEY,
-        changes,
-      })
-      .catch((e: unknown) => e);
-
-    expect(error).toBeInstanceOf(NotInAppError);
-    expect(native.requests).toEqual([]);
-    expect(transport.supportsCall("update_task", { changes })).toBe(false);
-  });
-});
-
-describe("update_project over the companion route", () => {
-  it("posts title, status, description and dates and the version to POST .../update", async () => {
-    const native = fakeNative(() => ok({ project: { id: PROJECT_ID } }));
-    const transport = new CompanionRoomTransport(native);
-
-    await transport.call("update_project", {
-      project_id: PROJECT_ID,
-      version: 4,
-      idempotency_key: KEY,
-      changes: {
-        title: "Flytten",
-        status: "paused",
-        description: null,
-        start_date: "2026-12-01",
-        target_date: null,
-      },
-    });
-
-    expect(native.requests).toEqual([
-      {
-        method: "POST",
-        path: `/companion/v1/projects/${PROJECT_ID}/update`,
-        body: {
-          version: 4,
-          title: "Flytten",
-          status: "paused",
-          description: null,
-          start_date: "2026-12-01",
-          target_date: null,
-        },
-        idempotencyKey: KEY,
-      },
-    ]);
-  });
-
-  it.each([
-    ["tags", { tags: ["a"] }],
-    ["another domain", { domain_id: DOMAIN_ID }],
-    ["a definition of done", { definition_of_done: "x" }],
-    ["nothing", {}],
-  ])("refuses %s before anything is sent", async (_label, changes) => {
+  it("refuses an empty change before anything is sent", async () => {
     const native = fakeNative(() => ok({}));
     const transport = new CompanionRoomTransport(native);
+    const changes = {};
 
     const error = await transport
       .call("update_project", {
@@ -269,6 +203,43 @@ describe("update_project over the companion route", () => {
     expect(native.requests).toEqual([]);
     expect(transport.supportsCall("update_project", { changes })).toBe(false);
   });
+
+  it.each([
+    ["tags", { tags: ["a"] }],
+    ["another domain", { domain_id: DOMAIN_ID }],
+    ["a definition of done", { definition_of_done: "x" }],
+    ["an edit field and a tag", { title: "Nytt", tags: ["a"] }],
+  ])(
+    "sends %s to the device tool gateway, with the key in the header",
+    async (_label, changes) => {
+      const native = fakeNative(() =>
+        ok({
+          api_version: "companion.v1",
+          tool: "update_project",
+          structured: { project: { id: PROJECT_ID } },
+        }),
+      );
+      const transport = new CompanionRoomTransport(native);
+
+      const result = await transport.call("update_project", {
+        project_id: PROJECT_ID,
+        version: 1,
+        idempotency_key: KEY,
+        changes,
+      });
+
+      expect(result).toEqual({ project: { id: PROJECT_ID } });
+      expect(native.requests).toEqual([
+        {
+          method: "POST",
+          path: "/companion/v1/tools/update_project",
+          body: { project_id: PROJECT_ID, version: 1, changes },
+          idempotencyKey: KEY,
+        },
+      ]);
+      expect(transport.supportsCall("update_project", { changes })).toBe(true);
+    },
+  );
 
   it("refuses a title or a status that is null (they cannot be cleared) before anything is sent", async () => {
     const native = fakeNative(() => ok({}));

@@ -13,8 +13,8 @@
  * Deciding is the owner's act and needs the device capability `companion:suggestions:decide`; without it the server
  * answers 403 `forbidden`. The phone offers no edit of a card (`edits` is refused here, before anything is sent) and
  * no decision ticket (the group is approved by the device's own capability). Every write sends its key in the
- * Idempotency-Key header. Not in the app: the automation tools; the room hides what needs them (`toolOffered`). The ready
- * conversations (list, save, skip, start) go through the device tool gateway (companion-tools.ts).
+ * Idempotency-Key header. The automation tools and the ready conversations (list, save, skip, start) go through the
+ * device tool gateway (companion-tools.ts).
  */
 import {
   isRecord,

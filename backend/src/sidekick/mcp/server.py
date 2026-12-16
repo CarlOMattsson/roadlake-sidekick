@@ -257,7 +257,15 @@ def create_mcp_server(
     mcp.add_middleware(ToolChangeSource(mcp, channel.change_source))
     # One signer: the tools issue decision tickets with it and the middleware checks them.
     tickets = DecisionTickets(container.settings.cursor_signing_key)
-    mcp.add_middleware(OwnerDecisionsFromTheApp(mcp, tickets, actor_provider, channel.client_id))
+    mcp.add_middleware(
+        OwnerDecisionsFromTheApp(
+            mcp,
+            tickets,
+            actor_provider,
+            channel.client_id,
+            app_channel=channel.change_source == "you",
+        )
+    )
     install_validation_error_redaction(mcp)
     # After the NUL and schema checks, so malformed input is still answered as such.
     mcp.add_middleware(WriteReplyScopes(mcp, actor_provider))

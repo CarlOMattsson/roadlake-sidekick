@@ -65,12 +65,17 @@ def test_every_row_has_a_known_tool_a_known_capability_and_a_reason_for_the_rest
 
 
 def test_a_write_row_also_needs_the_read_capability_its_reply_needs() -> None:
+    # The Work write capability predates the device tools and its room reads with the capability
+    # that reads Tasks; every other room reads with `<its own name>:read`.
+    read_of_room = {"companion:work": "companion:tasks:read"}
     for tool in DEVICE_TOOLS.values():
         if tool.name in WRITE_REPLY_READ_SCOPES:
-            assert WRITE_REPLY_READ_SCOPES[tool.name].endswith(":read")
+            reply_scope = WRITE_REPLY_READ_SCOPES[tool.name]
+            assert reply_scope.endswith(":read")
             # The read capability of the row's own room (`companion:ready:read` for the room's
             # writes, whatever the application scope of its reply is called).
-            assert tool.also == f"{tool.capability.rsplit(':', 1)[0]}:read", tool.name
+            room = tool.capability.rsplit(":", 1)[0]
+            assert tool.also == read_of_room.get(room, f"{room}:read"), tool.name
 
 
 def _implied_class(tool: dict[str, Any]) -> str:
@@ -184,3 +189,26 @@ def test_a_row_that_works_per_kind_of_record_is_usable_only_with_a_capability_of
             device_tool_actor(_credential(*own), tool)
         kind = "companion:work:write" if tool.capability_class != "read" else "companion:tasks:read"
         assert device_tool_actor(_credential(*own, kind), tool).scopes
+
+
+def test_automation_scope_comes_only_with_the_automations_capability_not_the_inbox() -> None:
+    tool = DEVICE_TOOLS["start_ready_conversation"]
+    ready = {"companion:ready:read", "companion:ready:write"}
+    assert OPTIONAL_SCOPE_CAPABILITY["automation:read"] == "companion:automations:read"
+    # The inbox of suggestions is another capability: it opens no automation.
+    inbox = device_tool_actor(_credential(*ready, "companion:suggestions:read"), tool).scopes
+    assert "automation:read" not in inbox
+    own = device_tool_actor(_credential(*ready, "companion:automations:read"), tool).scopes
+    assert "automation:read" in own
+
+
+def test_approving_holds_the_write_scope_of_an_effect_only_with_that_rooms_capability() -> None:
+    tool = DEVICE_TOOLS["approve_automation"]
+    held = {tool.capability, "companion:automations:read"}
+    # The reply shows the automation, so the read scope comes with the write scope.
+    base = {"automation:read", "automation:write"}
+    assert device_tool_actor(_credential(*held), tool).scopes == base
+    full = device_tool_actor(
+        _credential(*held, "companion:work:write", "companion:contacts:write"), tool
+    ).scopes
+    assert full == base | {"tasks:write", "contacts:write"}

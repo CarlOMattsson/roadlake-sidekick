@@ -33,6 +33,9 @@ def test_operator_command_pairs_lists_and_revokes_without_printing_a_device_toke
     assert ticket["pairing_secret"].startswith("rspair_")
     assert ticket["device_lifetime_days"] == 7
     assert ticket["scopes"] == [
+        "companion:automations:decide",
+        "companion:automations:read",
+        "companion:automations:write",
         "companion:connections:admin",
         "companion:contacts:erase",
         "companion:contacts:read",

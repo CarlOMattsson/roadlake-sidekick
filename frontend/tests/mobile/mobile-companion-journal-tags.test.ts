@@ -12,8 +12,13 @@ function phone() {
 
 // The companion routes take no tags, so the Journal room must find no tag filter and no tag editing on the phone.
 describe("Journal tags over the companion transport", () => {
-  it("has no list_tags", () => {
-    expect(toolOffered(phone(), "list_tags")).toBe(false);
+  // The vocabulary is read for Work (the device tool gateway); the Journal's filter also needs the tagged read, which
+  // the phone does not answer, so the room still draws none.
+  it("offers list_tags for Work, but no Journal tag filter without the tagged read", () => {
+    expect(toolOffered(phone(), "list_tags")).toBe(true);
+    expect(toolOffered(phone(), "list_journal_entries", { tags: [] })).toBe(
+      false,
+    );
   });
 
   it("answers the tagged read and the tag write no, and the plain ones yes", () => {

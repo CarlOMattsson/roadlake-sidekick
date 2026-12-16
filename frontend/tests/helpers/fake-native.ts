@@ -331,3 +331,18 @@ export function fakeNative(
 }
 
 export const ok = (body: unknown): NativeResponse => ({ status: 200, body });
+
+/**
+ * Whether a request changes something. A read through the device tool gateway is a POST too, but carries no
+ * idempotency key; every write (to a route or to the gateway) does.
+ */
+export const isWrite = (request: NativeRequest): boolean =>
+  request.method !== "GET" &&
+  !(
+    request.path.startsWith("/companion/v1/tools/") &&
+    request.idempotencyKey === undefined
+  );
+
+/** The requests that change something, in order. */
+export const writesOf = (requests: readonly NativeRequest[]): NativeRequest[] =>
+  requests.filter(isWrite);

@@ -25,6 +25,13 @@ SET_PRIORITIES = "/companion/v1/tools/set_priorities"
 READ = {"companion:priorities:read"}
 WRITE_ONLY = {"companion:priorities:write"}
 FULL = {"companion:priorities:read", "companion:priorities:write"}
+# What the capability that reads Tasks opens besides the structure: the board and the steps.
+TASK_READS = (
+    "get_work_board",
+    "list_step_actions",
+    "list_task_external_references",
+    "list_task_steps",
+)
 SECRET_TITLE = "Hemlig prioritering om skilsmässan"
 
 
@@ -261,39 +268,101 @@ def test_only_post_reaches_a_tool_route(app: FastAPI) -> None:
             assert response.status_code in (404, 405)
 
 
+WORK_STRUCTURE_READS = [
+    "get_work_hierarchy",
+    "list_domains",
+    "get_domain",
+    "list_processes",
+    "get_process",
+    "list_projects",
+    "get_project",
+    "list_tags",
+    "list_saved_work_views",
+]
+
+
 @pytest.mark.integration
 def test_device_lists_the_tools_it_may_call_now(app: FastAPI) -> None:
     user_id = owner(app)
     with TestClient(app) as client:
         full = paired_token(client, app, user_id, scopes=FULL | {"companion:tasks:read"})
         listed = client.get("/companion/v1/device", headers=bearer(full)).json()["tools"]
-        assert listed == ["get_priorities", "set_priorities"]
+        assert listed == [
+            "get_priorities",
+            "set_priorities",
+            *WORK_STRUCTURE_READS,
+            *TASK_READS,
+        ]
         read = paired_token(client, app, user_id, scopes=READ)
         assert client.get("/companion/v1/device", headers=bearer(read)).json()["tools"] == [
             "get_priorities"
         ]
         narrow = paired_token(client, app, user_id, scopes={"companion:tasks:read"})
-        assert client.get("/companion/v1/device", headers=bearer(narrow)).json()["tools"] == []
+        # The capability that reads Tasks opens the reads of the Work structure, board and steps.
+        assert client.get("/companion/v1/device", headers=bearer(narrow)).json()["tools"] == [
+            *WORK_STRUCTURE_READS,
+            *TASK_READS,
+        ]
     assert set(DEVICE_TOOLS) == {
         "add_contact_alias",
+        "approve_automation",
         "archive_contact",
+        "archive_saved_work_view",
+        "archive_step_action",
+        "archive_task_step",
+        "complete_step_action",
+        "complete_task_step",
         "create_contact",
+        "create_domain",
+        "create_process",
+        "create_project",
+        "create_saved_work_view",
+        "create_step_action",
+        "create_task_step",
+        "create_tasks",
         "exclude_from_memory",
         "get_ai_usage",
+        "get_automation",
+        "get_automation_report",
         "get_contact_context",
+        "get_domain",
         "get_memory_status",
         "get_priorities",
+        "get_process",
+        "get_project",
+        "get_work_board",
+        "get_work_hierarchy",
         "link_contact_to_project",
         "link_contact_to_task",
+        "link_external_reference_to_task",
         "list_assistant_activity",
+        "list_automations",
         "list_connections",
         "list_contacts",
+        "list_domains",
+        "list_processes",
+        "list_projects",
         "list_ready_conversations",
         "list_recent_changes",
+        "list_saved_work_views",
+        "list_step_actions",
+        "list_tags",
         "list_task_contacts",
+        "list_task_external_references",
+        "list_task_steps",
+        "mark_automation_report_seen",
         "remove_contact_alias",
+        "reorder_step_actions",
+        "reorder_task_steps",
+        "reorder_work_board_column",
+        "reschedule_tasks",
         "restore_contact",
+        "restore_saved_work_view",
+        "restore_step_action",
+        "restore_task_step",
+        "review_tasks",
         "revoke_connection",
+        "save_automation",
         "save_ready_conversation",
         "set_memory_settings",
         "set_priorities",
@@ -302,7 +371,14 @@ def test_device_lists_the_tools_it_may_call_now(app: FastAPI) -> None:
         "start_ready_conversation",
         "unlink_contact_from_project",
         "unlink_contact_from_task",
+        "unlink_external_reference_from_task",
         "update_contact",
+        "update_domain",
+        "update_process",
+        "update_project",
+        "update_saved_work_view",
+        "update_step_action",
+        "update_task_step",
     }
 
 

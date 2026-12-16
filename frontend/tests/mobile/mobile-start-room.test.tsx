@@ -8,7 +8,12 @@ import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
 import { PairingGate } from "@/mobile/pairing-gate";
 import type { NativeRequest } from "@/mobile/sidekick-native";
-import { fakeNative, ok, type FakeNative } from "@tests/helpers/fake-native";
+import {
+  fakeNative,
+  isWrite,
+  ok,
+  type FakeNative,
+} from "@tests/helpers/fake-native";
 import { simulatedPlatform } from "@tests/helpers/mobile-platform";
 import { fullStart, homeIds, skipped } from "@tests/e2e/start-home-fixtures";
 import {
@@ -92,8 +97,18 @@ async function openStart(user: ReturnType<typeof userEvent.setup>) {
   );
 }
 
+/** The requests of this method; a POST means a write (a gateway read is a POST without a key, left out). */
 const calls = (native: FakeNative, method: string) =>
-  native.requests.filter((request) => request.method === method);
+  native.requests.filter(
+    (request) =>
+      request.method === method && (method !== "POST" || isWrite(request)),
+  );
+
+/** The POSTs that change something: the automation reads are POSTs too, through the device tool gateway. */
+const writes = (native: FakeNative) =>
+  calls(native, "POST").filter(
+    (request) => !/_automations?(_report)?$/.test(request.path),
+  );
 
 afterEach(() => cleanup());
 
@@ -134,14 +149,14 @@ describe("the Start room on the phone", () => {
     expect(
       screen.getByText("Starta det färdiga samtalet ”Morgonplan”"),
     ).toBeVisible();
-    // The automations are not on the phone: no entry to them.
-    expect(screen.queryByRole("button", { name: /^Automationer/ })).toBeNull();
-    expect(calls(native, "POST")).toEqual([]);
+    // The automations are device tools now: the room offers the way to them.
+    expect(screen.getByRole("button", { name: /^Automationer/ })).toBeVisible();
+    expect(writes(native)).toEqual([]);
 
     // Skipping is the device tool: its key in the header, the conversation in the body.
     await user.click(screen.getByRole("button", { name: /Hoppa över idag/ }));
-    await waitFor(() => expect(calls(native, "POST")).toHaveLength(1));
-    const [skip] = calls(native, "POST");
+    await waitFor(() => expect(writes(native)).toHaveLength(1));
+    const [skip] = writes(native);
     expect(skip?.path).toBe("/companion/v1/tools/skip_ready_conversation");
     expect(skip?.body).toEqual({ conversation_id: homeIds.evening });
     expect(skip?.idempotencyKey).toMatch(/.{8,}/);
@@ -162,8 +177,8 @@ describe("the Start room on the phone", () => {
       await screen.findByRole("button", { name: "Godkänn alla 2" }),
     );
 
-    await waitFor(() => expect(calls(native, "POST")).toHaveLength(1));
-    const [write] = calls(native, "POST");
+    await waitFor(() => expect(writes(native)).toHaveLength(1));
+    const [write] = writes(native);
     expect(write?.path).toBe("/companion/v1/suggestions/group-approvals");
     expect(write?.body).toEqual({
       group_digest: DIGEST,

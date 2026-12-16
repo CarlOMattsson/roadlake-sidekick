@@ -115,17 +115,26 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
     },
     "companion:work:write": {
         "sv": (
-            "skapa och ändra uppgifter, ändra projekt (titel, status, beskrivning, datum) och "
-            "lägga uppgifter i papperskorgen och ta tillbaka dem"
+            "skapa och ändra uppgifter, ändra projekt (titel, status, beskrivning, datum), "
+            "ordna tavlan, skriva stegen och ändra stegens åtgärder, flytta och gå igenom flera "
+            "uppgifter, länka externa referenser och lägga uppgifter i papperskorgen och ta "
+            "tillbaka dem"
         ),
         "en": (
-            "create and edit tasks, edit projects (title, status, description, dates), and move "
-            "tasks to the trash and restore them"
+            "create and edit tasks, edit projects (title, status, description, dates), order the "
+            "board, write the steps and change the actions of a step, move and review several "
+            "tasks, link external references, and move tasks to the trash and restore them"
         ),
     },
     "companion:work:erase": {
-        "sv": "radera uppgifter i papperskorgen för gott och tömma den (kräver även work:write)",
-        "en": "remove trashed tasks for good and empty the trash (also needs work:write)",
+        "sv": (
+            "radera uppgifter i papperskorgen för gott, tömma den och ta bort en extern "
+            "referens från en uppgift (papperskorgen kräver även work:write)"
+        ),
+        "en": (
+            "remove trashed tasks for good, empty the trash and take an external reference off "
+            "a task (the trash also needs work:write)"
+        ),
     },
     "companion:push": {
         "sv": "ta emot aviseringar (registrera telefonens pushadress)",
@@ -257,6 +266,30 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
         "en": (
             "list connections (personal tokens, paired devices, webhook tokens) and revoke one, "
             "a lost phone included; a revocation cannot be undone"
+        ),
+    },
+    "companion:automations:read": {
+        "sv": "läsa automationer (instruktion, tillstånd och godkännande) och deras rapport",
+        "en": "read automations (instruction, state and approval) and their report",
+    },
+    "companion:automations:write": {
+        "sv": (
+            "skriva utkast till och ändra automationer, arkivera dem och markera rapporten som "
+            "sedd (kräver även automations:read)"
+        ),
+        "en": (
+            "draft and change automations, archive them and mark the report as seen "
+            "(also needs automations:read)"
+        ),
+    },
+    "companion:automations:decide": {
+        "sv": (
+            "godkänna en automation för exakt den specifikation du ser; en automation körs bara "
+            "efter ditt godkännande (kräver även automations:read)"
+        ),
+        "en": (
+            "approve an automation for exactly the spec you see; an automation runs only after "
+            "your approval (also needs automations:read)"
         ),
     },
     "companion:review": {
@@ -415,7 +448,8 @@ def build_parser() -> argparse.ArgumentParser:
         "companion:suggestions:read + companion:suggestions:decide + "
         "companion:library:read/write + companion:review + companion:priorities:read/write + "
         "companion:ready:read/write + companion:contacts:read/write/erase + "
-        "companion:control:read + companion:memory:write/erase + companion:connections:admin); "
+        "companion:control:read + companion:memory:write/erase + companion:connections:admin + "
+        "companion:automations:read/write/decide); "
         "watch = today's tasks and the shopping list, read, tick off and move to another day "
         "(companion:today:read + companion:tasks:complete + companion:tasks:reschedule + "
         "companion:shopping:read/write)",

@@ -50,6 +50,28 @@ const NO_WRITES = [
   "unlink_contact_from_task",
   "link_contact_to_project",
   "unlink_contact_from_project",
+  // Nor the Work board and structure writes the real transport answers through the gateway.
+  "create_tasks",
+  "review_tasks",
+  "reschedule_tasks",
+  "reorder_work_board_column",
+  "reorder_task_steps",
+  "create_step_action",
+  "update_step_action",
+  "complete_step_action",
+  "reorder_step_actions",
+  // The Actions of a Step open its menu, so the read that lists them is left out as well.
+  "list_step_actions",
+  "link_external_reference_to_task",
+  "create_domain",
+  "update_domain",
+  "create_process",
+  "update_process",
+  "create_project",
+  "create_saved_work_view",
+  "update_saved_work_view",
+  "archive_saved_work_view",
+  "restore_saved_work_view",
 ];
 /** A host that answers reads, complete, update_task only for the tick and the Step tick, and nothing else that writes. */
 const APP = {

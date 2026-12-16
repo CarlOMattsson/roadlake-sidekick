@@ -131,6 +131,9 @@ def test_the_app_preset_grants_read_and_complete_only_when_written() -> None:
     shown, printed = output.split("\x00")
     ticket = json.loads(printed)
     assert ticket["scopes"] == [
+        "companion:automations:decide",
+        "companion:automations:read",
+        "companion:automations:write",
         "companion:connections:admin",
         "companion:contacts:erase",
         "companion:contacts:read",
@@ -201,6 +204,9 @@ def test_grant_adds_rights_to_a_paired_device_and_never_removes_any() -> None:
         assert _grant_reasons(app, user_id) == sorted(
             [
                 "companion:shopping:read",
+                "companion:automations:decide",
+                "companion:automations:read",
+                "companion:automations:write",
                 "companion:connections:admin",
                 "companion:contacts:erase",
                 "companion:contacts:read",

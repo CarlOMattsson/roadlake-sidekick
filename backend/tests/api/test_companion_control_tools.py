@@ -165,7 +165,14 @@ def test_the_tool_list_of_a_device_names_the_control_rows_it_may_call(app: FastA
     with TestClient(app) as client:
         reader = paired_token(client, app, user_id, scopes=CONTROL_READ | ADMIN | ROOM_READ)
         listed = client.get("/companion/v1/device", headers=bearer(reader)).json()["tools"]
-        assert set(listed) == {
+        # The capability that reads Tasks opens the reads of the Work rooms as well: they are not
+        # Control rows, so they are named apart from the seven that are.
+        task_reads = {
+            tool.name
+            for tool in DEVICE_TOOLS.values()
+            if tool.capability == "companion:tasks:read" and tool.also is None
+        }
+        assert set(listed) - task_reads == {
             "list_recent_changes",
             "show_work_changes",
             "list_assistant_activity",
@@ -174,6 +181,7 @@ def test_the_tool_list_of_a_device_names_the_control_rows_it_may_call(app: FastA
             "list_connections",
             "revoke_connection",
         }
+        assert task_reads <= set(listed)
 
 
 @pytest.mark.integration

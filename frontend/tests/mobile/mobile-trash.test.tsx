@@ -8,7 +8,12 @@ import { PairingGate } from "@/mobile/pairing-gate";
 import { PhoneTrash } from "@/mobile/phone-trash";
 import type { MobilePlatform } from "@/mobile/platform";
 import type { NativeRequest } from "@/mobile/sidekick-native";
-import { fakeNative, ok, type FakeNative } from "@tests/helpers/fake-native";
+import {
+  fakeNative,
+  ok,
+  writesOf,
+  type FakeNative,
+} from "@tests/helpers/fake-native";
 
 const TASK_ID = "019f0000-0000-7000-8000-000000000101";
 const NOTE_ID = "019f0000-0000-7000-8000-000000000102";
@@ -118,8 +123,7 @@ async function openTrash(user: ReturnType<typeof userEvent.setup>) {
   );
 }
 
-const writes = (native: FakeNative) =>
-  native.requests.filter((request) => request.method === "POST");
+const writes = (native: FakeNative) => writesOf(native.requests);
 
 afterEach(() => cleanup());
 

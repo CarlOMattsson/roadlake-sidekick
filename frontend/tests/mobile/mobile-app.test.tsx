@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
 import type { MobilePlatform } from "@/mobile/platform";
-import { fakeNative, ok, type FakeNative } from "@tests/helpers/fake-native";
+import {
+  fakeNative,
+  isWrite,
+  ok,
+  writesOf,
+  type FakeNative,
+} from "@tests/helpers/fake-native";
 import type { NativeRequest } from "@/mobile/sidekick-native";
 
 const TODAY_ID = "019f0000-0000-7000-8000-0000000000a2";
@@ -310,16 +316,14 @@ describe("MobileApp", () => {
 
     await waitFor(() =>
       expect(
-        native.requests.find((request) => request.method === "POST"),
+        writesOf(native.requests).find((request) => request.method === "POST"),
       ).toMatchObject({
         method: "POST",
         path: `/companion/v1/tasks/${TODAY_ID}/complete`,
         body: { version: 4 },
       }),
     );
-    const posts = native.requests.filter(
-      (request) => request.method === "POST",
-    );
+    const posts = writesOf(native.requests);
     expect(posts).toHaveLength(1);
     expect(posts[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
   });
@@ -327,7 +331,7 @@ describe("MobileApp", () => {
   it("reads the agenda again when a write is refused as a conflict, shows no error, and sends nothing else", async () => {
     const user = userEvent.setup();
     const native = fakeNative((request) =>
-      request.method === "POST"
+      isWrite(request)
         ? { status: 409, body: { code: "conflict" } }
         : answer(request),
     );
@@ -345,7 +349,7 @@ describe("MobileApp", () => {
         .length;
     await waitFor(() => expect(agendaReads()).toBeGreaterThan(1));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(native.requests.filter((r) => r.method === "POST")).toHaveLength(1);
+    expect(writesOf(native.requests)).toHaveLength(1);
   });
 
   it("opens a task from a valid hint, and Android Back leads to Today and then leaves", async () => {
@@ -397,17 +401,18 @@ describe("MobileApp", () => {
 });
 
 describe("MobileApp views", () => {
-  it("offers Agenda and Projekt as tabs: no Status tab to fail, and Projekt is not read before it is opened", async () => {
+  it("offers Agenda, Status and Projekt as tabs, and reads neither Status nor Projekt before it is opened", async () => {
     const native = fakeNative(answer);
     mount(native, platformFor());
 
     await screen.findByText("Skicka offert");
     expect(screen.getByRole("button", { name: "Agenda" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Status" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Projekt" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Status" })).toBeNull();
     expect(
       native.requests.some(
-        (r) => r.path.includes("/work/board") || r.path.includes("hierarchy"),
+        (r) =>
+          r.path.includes("get_work_board") || r.path.includes("hierarchy"),
       ),
     ).toBe(false);
   });
@@ -502,7 +507,7 @@ describe("MobileApp views", () => {
     });
   });
 
-  it("offers only the menu items whose tools the companion has: Uppdatera, not Sparade vyer", async () => {
+  it("offers the menu items whose tools the companion has: Uppdatera and Sparade vyer, read through the gateway", async () => {
     const user = userEvent.setup();
     const native = fakeNative(answer);
     mount(native, platformFor());
@@ -511,12 +516,11 @@ describe("MobileApp views", () => {
     await user.click(screen.getByRole("button", { name: "Fler val" }));
 
     expect(screen.getByRole("button", { name: "Uppdatera" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Sparade vyer" })).toBeNull();
-    // The hidden bar never read the saved views, so no read of a route the companion lacks was sent.
+    expect(screen.getByRole("button", { name: "Sparade vyer" })).toBeVisible();
     expect(
       native.requests.every((r) => r.path.startsWith("/companion/v1/")),
     ).toBe(true);
-    expect(native.requests.some((r) => /saved|views/.test(r.path))).toBe(false);
+    expect(writesOf(native.requests)).toEqual([]);
   });
 
   it("ends the menu with the phone's own settings, not the Control room, though the Control tools are answered", async () => {
@@ -591,7 +595,7 @@ describe("MobileApp views", () => {
     for (const name of [/^Ändra status/, "Lägg till steg"])
       expect(screen.queryByRole("button", { name })).toBeNull();
     // Nothing is written until the owner asks.
-    expect(native.requests.filter((r) => r.method !== "GET")).toHaveLength(0);
+    expect(writesOf(native.requests)).toHaveLength(0);
   });
 
   it("offers Today with +, and no bulk move of the overdue", async () => {
@@ -638,7 +642,7 @@ describe("MobileApp Projekt", () => {
       }),
     );
     // Reading never writes.
-    expect(native.requests.filter((r) => r.method !== "GET")).toHaveLength(0);
+    expect(writesOf(native.requests)).toHaveLength(0);
   });
 
   it("shows a Process's open Tasks in the list and lists them on its page, read through the hierarchy", async () => {
@@ -678,7 +682,7 @@ describe("MobileApp Projekt", () => {
     expect(
       native.requests.filter((r) => r.path.endsWith("/tasks")),
     ).toHaveLength(0);
-    expect(native.requests.filter((r) => r.method !== "GET")).toHaveLength(0);
+    expect(writesOf(native.requests)).toHaveLength(0);
   });
 
   it("opens a Project from its Task as the Project page: it reads the Project and its Tasks, and offers 'Redigera' and 'Ny uppgift'", async () => {
@@ -728,7 +732,7 @@ describe("MobileApp Projekt", () => {
     expect(
       screen.getByRole("button", { name: /^Fler val|^Redigera/ }),
     ).toBeVisible();
-    expect(native.requests.filter((r) => r.method !== "GET")).toHaveLength(0);
+    expect(writesOf(native.requests)).toHaveLength(0);
   });
 });
 
@@ -748,8 +752,7 @@ describe("MobileApp Step checks", () => {
     });
   }
 
-  const posts = (native: FakeNative) =>
-    native.requests.filter((request) => request.method === "POST");
+  const posts = (native: FakeNative) => writesOf(native.requests);
 
   it("ticks a Step through the Step complete route with its version and one idempotency key", async () => {
     const user = userEvent.setup();

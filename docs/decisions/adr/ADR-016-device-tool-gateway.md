@@ -70,6 +70,24 @@ or Claude approving something for itself.
 - Contacts: the thirteen contact tools (`companion:contacts:read|write|erase`). Taking an alias or a link away is `erase`,
   as the tools' destructive annotations require. A row that names a project or a task (a link, the context of a contact,
   the contacts of a task) also needs `companion:tasks:read`, the capability that reads the record on the other side.
+- Automations: `list_automations`, `get_automation`, `get_automation_report` (`companion:automations:read`),
+  `save_automation` (`companion:automations:write`) and `approve_automation` (`companion:automations:decide`). A write and
+  an approval also need the read capability. An approval takes the ticket the read of that automation hands the device,
+  bound to the device and to the digest it was shown, and holds the write scope of an effect the automation may propose
+  (a task, a contact) only when the device holds that room's capability. Running an automation is never a row.
+  `mark_automation_report_seen` (`companion:automations:write`, with the read capability) takes no ticket; the server
+  counts a call made through the gateway as the owner's own app, because a paired phone is the owner's interface and never
+  Claude. That holds only for an app-only tool that takes no ticket: a tool that takes tickets still needs its ticket from
+  the phone, and the public MCP endpoint is never an app channel. `export_automation_report_html` is a file for download
+  and stays off devices.
+- Work structure: Domains, Processes, Projects, tags and saved views (`get_work_hierarchy`, `list_domains`, `get_domain`,
+  `list_processes`, `get_process`, `list_projects`, `get_project`, `list_tags`, `list_saved_work_views`, and the writes
+  `create_domain`, `update_domain`, `create_process`, `update_process`, `create_project`, `update_project`,
+  `create_saved_work_view`, `update_saved_work_view`, `archive_saved_work_view`, `restore_saved_work_view`). They reuse the
+  phone's Work capabilities and add none: reads are `companion:tasks:read` (the hierarchy lists the tasks under its nodes,
+  and a Project's detail counts them), writes are `companion:work:write` with `companion:tasks:read`. Archiving is a
+  change of status or a saved view's own archive, never a deletion. None is queued offline; `update_project` for the
+  fields of the phone's edit route stays on that route, which is.
 - Control: `list_recent_changes`, `show_work_changes`, `list_assistant_activity`, `get_memory_status` and
   `get_ai_usage` (`companion:control:read`); `exclude_from_memory` (`companion:memory:write`); `set_memory_settings`
   (`companion:memory:erase`, because turning a domain off deletes its memory documents, and `companion:control:read` for
@@ -80,6 +98,20 @@ or Claude approving something for itself.
   from Claude, and a phone leaves on purpose by unpairing in its own settings. A revocation is logged as
   `mcp_connection_revoked` with `connection_actor` `companion:<device id>`, the kind, the connection's id and the request's
   correlation id, which is also on the audit row of the revocation; no token, digest or label is logged or answered.
+- Work board and steps: `get_work_board`, `list_step_actions` and `list_task_external_references`
+  (`companion:tasks:read`); the actions of a Step (`create_step_action`, `update_step_action`, `complete_step_action`), the
+  order of a board column, of Steps and of actions (`reorder_work_board_column`, `reorder_task_steps`,
+  `reorder_step_actions`), the batches of Tasks (`create_tasks`, `review_tasks`, `reschedule_tasks`) and
+  `link_external_reference_to_task` (`companion:work:write`, which already covers creating and editing a Task, and
+  `companion:tasks:read` for the record each answers with). No new capability. A batch holds what the tool allows (20 Tasks
+  at most, a whole column for an order) and is refused whole when one item is stale. A card on the board names the Contact it waits on only for a device that also holds
+  `companion:contacts:read`. The task screen keeps reading a task's references on `GET tasks/<id>/external-references`.
+
+- Steps of a Task: `list_task_steps` (`companion:tasks:read`); `create_task_step`, `update_task_step`,
+  `complete_task_step`, `archive_task_step`, `restore_task_step`, `archive_step_action` and `restore_step_action`
+  (`companion:work:write`, with `companion:tasks:read`); and `unlink_external_reference_from_task`
+  (`companion:work:erase`, with `companion:tasks:read`), the one of these that takes something away for good. No new
+  capability. The task screen keeps reading and checking off a Step over its own routes.
 
 ## What this does not change
 

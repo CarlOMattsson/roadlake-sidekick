@@ -110,6 +110,11 @@ COMPANION_ROOM_SCOPES = frozenset(
         "companion:memory:write",
         "companion:memory:erase",
         "companion:connections:admin",
+        # Automations (ADR-016): read them and their report, draft and mark the report seen, and
+        # approve one (the owner's decision, on the phone).
+        "companion:automations:read",
+        "companion:automations:write",
+        "companion:automations:decide",
     }
 )
 # `companion:start:read` reads the Start view and `companion:suggestions:read` the inbox of

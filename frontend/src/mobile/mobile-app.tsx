@@ -61,11 +61,12 @@ const MOBILE_FEATURES = {
 } as const;
 
 /**
- * The views the companion routes serve: Agenda (with Idag) and Projekt (the hierarchy, its Projects, Domains and
- * Processes). The Status board has no route yet. Tasks and Projects open as steps on the shell's stack, as in Claude.
+ * The views the companion serves: Agenda (with Idag), the Status board (its read and its column order go through the
+ * device tools of ADR-016) and Projekt (the hierarchy, its Projects, Domains and Processes). Tasks and Projects open
+ * as steps on the shell's stack, as in Claude.
  */
 const MOBILE_VIEWS: NonNullable<RoomHost["availableViews"]> = {
-  work: ["agenda", "hierarchy"],
+  work: ["agenda", "board", "hierarchy"],
 };
 
 /**

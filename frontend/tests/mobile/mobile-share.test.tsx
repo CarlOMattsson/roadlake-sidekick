@@ -15,6 +15,7 @@ import {
   fakeNative,
   nativeError,
   ok,
+  writesOf,
   type FakeNative,
 } from "@tests/helpers/fake-native";
 
@@ -541,9 +542,8 @@ describe("a share into the app", () => {
         screen.queryByRole("heading", { name: "Dela till Sidekick" }),
       ).toBeNull(),
     );
-    expect(native.requests.every((request) => request.method === "GET")).toBe(
-      true,
-    );
+    // Nothing was written: a read through the device tool gateway is a POST without a key.
+    expect(writesOf(native.requests)).toEqual([]);
   });
 
   it("opens the sheet for a share that arrives while the app runs", async () => {

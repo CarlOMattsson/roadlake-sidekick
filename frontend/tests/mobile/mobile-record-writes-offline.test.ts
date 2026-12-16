@@ -534,11 +534,15 @@ describe("what the transport answers for these tools", () => {
         changes: { title: "A" },
       }),
     ).toBe(true);
+    // The Project's tags are not on the edit route; the device tool gateway answers them.
     expect(
       supports("update_project", {
         project_id: PROJECT_ID,
         changes: { tags: ["a"] },
       }),
+    ).toBe(true);
+    expect(
+      supports("update_project", { project_id: PROJECT_ID, changes: {} }),
     ).toBe(false);
     expect(supports("write_journal_entry", { title: "A" })).toBe(true);
     expect(

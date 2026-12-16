@@ -75,6 +75,9 @@ APP_PRESET_SCOPES = frozenset(
         "companion:memory:write",
         "companion:memory:erase",
         "companion:connections:admin",
+        "companion:automations:read",
+        "companion:automations:write",
+        "companion:automations:decide",
     }
 )
 # What every version of the `app` preset held. A device that holds these and only things the preset

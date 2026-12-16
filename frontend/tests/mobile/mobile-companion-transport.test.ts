@@ -165,7 +165,7 @@ describe("CompanionRoomTransport mapping", () => {
 
   it.each([
     ["an unknown tool", "not_a_tool", {}],
-    ["a tool that writes elsewhere", "create_step_action", { title: "x" }],
+    ["a tool that writes elsewhere", "archive_step_action", { title: "x" }],
     [
       "update_task with another status",
       "update_task",
@@ -300,15 +300,13 @@ describe("CompanionRoomTransport mapping", () => {
       "complete_task",
       "update_task",
       "list_task_steps",
-    ])
-      expect(transport.supportsTool(name)).toBe(true);
-    // The menu items of the Work room whose routes the companion does not have.
-    for (const name of [
+      // The saved views of the Work room, through the device tool gateway.
       "list_saved_work_views",
       "archive_saved_work_view",
-      "get_control_overview",
-      "delete_task",
     ])
+      expect(transport.supportsTool(name)).toBe(true);
+    // Names no route and no device tool answers.
+    for (const name of ["get_control_overview", "delete_task"])
       expect(transport.supportsTool(name)).toBe(false);
   });
 

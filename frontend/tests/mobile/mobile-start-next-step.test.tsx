@@ -10,7 +10,12 @@ import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
 import { PairingGate } from "@/mobile/pairing-gate";
 import type { NativeRequest } from "@/mobile/sidekick-native";
-import { fakeNative, ok, type FakeNative } from "@tests/helpers/fake-native";
+import {
+  fakeNative,
+  ok,
+  writesOf,
+  type FakeNative,
+} from "@tests/helpers/fake-native";
 import { simulatedPlatform } from "@tests/helpers/mobile-platform";
 import { tasksOnly } from "@tests/e2e/next-step-fixtures";
 import { homeIds } from "@tests/e2e/start-home-fixtures";
@@ -86,9 +91,7 @@ describe("Nästa steg on the phone", () => {
     expect(
       screen.getByText("Överhoppad i den här omgången, inget är ändrat"),
     ).toBeVisible();
-    expect(
-      native.requests.filter((request) => request.method !== "GET"),
-    ).toEqual([]);
+    expect(writesOf(native.requests)).toEqual([]);
   });
 
   it("opens the card's Task in Work through the companion route", async () => {
@@ -109,8 +112,6 @@ describe("Nästa steg on the phone", () => {
         ),
       ).toBe(true),
     );
-    expect(
-      native.requests.filter((request) => request.method !== "GET"),
-    ).toEqual([]);
+    expect(writesOf(native.requests)).toEqual([]);
   });
 });

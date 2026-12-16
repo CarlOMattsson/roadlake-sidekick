@@ -106,6 +106,89 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
         DeviceTool("set_memory_settings", "companion:memory:erase", also="companion:control:read"),
         DeviceTool("list_connections", "companion:connections:admin"),
         DeviceTool("revoke_connection", "companion:connections:admin"),
+        # Automations. Approving is the owner's decision (a decide capability of its own) and
+        # needs the read capability to show the spec it approves; it holds the write scope of an
+        # effect the automation may propose only when the device holds that room's capability.
+        # Running one is never a row: `automation:run` is in `NEVER_ON_DEVICES`.
+        DeviceTool("list_automations", "companion:automations:read"),
+        DeviceTool("get_automation", "companion:automations:read"),
+        DeviceTool(
+            "save_automation", "companion:automations:write", also="companion:automations:read"
+        ),
+        DeviceTool(
+            "approve_automation",
+            "companion:automations:decide",
+            also="companion:automations:read",
+        ),
+        DeviceTool("get_automation_report", "companion:automations:read"),
+        # Marking the report seen takes no ticket. The gateway tells the server its caller is the
+        # owner's own app, which is what that tool asks for (`OwnerDecisionsFromTheApp`).
+        DeviceTool(
+            "mark_automation_report_seen",
+            "companion:automations:write",
+            also="companion:automations:read",
+        ),
+        # Work structure: Domains, Processes, Projects, tags and saved views. They reuse the
+        # capabilities the phone's own Work routes already hold: reading is `companion:tasks:read`
+        # (the hierarchy with its tasks and steps reads the tasks too), writing is
+        # `companion:work:write` with the read capability, because each write answers with the
+        # record it wrote. Archiving is a change of status or a saved view's own archive, never a
+        # deletion.
+        DeviceTool("get_work_hierarchy", "companion:tasks:read"),
+        DeviceTool("list_domains", "companion:tasks:read"),
+        DeviceTool("get_domain", "companion:tasks:read"),
+        DeviceTool("list_processes", "companion:tasks:read"),
+        DeviceTool("get_process", "companion:tasks:read"),
+        DeviceTool("list_projects", "companion:tasks:read"),
+        DeviceTool("get_project", "companion:tasks:read"),
+        DeviceTool("list_tags", "companion:tasks:read"),
+        DeviceTool("list_saved_work_views", "companion:tasks:read"),
+        DeviceTool("create_domain", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("update_domain", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("create_process", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("update_process", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("create_project", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("update_project", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("create_saved_work_view", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("update_saved_work_view", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("archive_saved_work_view", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("restore_saved_work_view", "companion:work:write", also="companion:tasks:read"),
+        # Work: the Status board, the actions of a Step, and the batches of Tasks. They work on
+        # Tasks, so the capability that reads Tasks is the row's second one, and the writes are the
+        # Work write capability the phone already has for creating and editing a Task. No row
+        # changes a Project, a Domain or a Process, or runs an AI step.
+        DeviceTool("get_work_board", "companion:tasks:read"),
+        DeviceTool("list_step_actions", "companion:tasks:read"),
+        DeviceTool("list_task_external_references", "companion:tasks:read"),
+        DeviceTool("create_step_action", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("update_step_action", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("complete_step_action", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("reorder_step_actions", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("reorder_task_steps", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool(
+            "reorder_work_board_column", "companion:work:write", also="companion:tasks:read"
+        ),
+        DeviceTool("create_tasks", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("review_tasks", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("reschedule_tasks", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool(
+            "link_external_reference_to_task", "companion:work:write", also="companion:tasks:read"
+        ),
+        # The Steps of a Task, written one at a time. Taking an external reference off a Task is
+        # the one destructive row and therefore an erase.
+        DeviceTool("list_task_steps", "companion:tasks:read"),
+        DeviceTool("create_task_step", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("update_task_step", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("complete_task_step", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("archive_task_step", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("restore_task_step", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("archive_step_action", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("restore_step_action", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool(
+            "unlink_external_reference_from_task",
+            "companion:work:erase",
+            also="companion:tasks:read",
+        ),
     )
 }
 
@@ -118,7 +201,7 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
 # tool requires are the row's own capabilities (`capability`, `also`) and need no entry. A room
 # that is switched off takes its scopes away on top of this (`create_mcp_server`).
 OPTIONAL_SCOPE_CAPABILITY: Final[Mapping[str, str]] = {
-    "automation:read": "companion:suggestions:read",
+    "automation:read": "companion:automations:read",
     "contacts:read": "companion:contacts:read",
     "contacts:write": "companion:contacts:write",
     "journal:read": "companion:journal:read",
@@ -143,6 +226,7 @@ DENIED_SCOPE: Final = (
     "Needs a scope no device holds (communications:deliver, ai:run, automation:run)."
 )
 PHOTO_BYTES: Final = "Photos go through the multipart photo routes, never through the gateway."
+FILE_EXPORT: Final = "A file for download in Claude's app; a phone has no download to give it to."
 UNREVIEWED: Final = "Not reviewed for devices yet; reviewed with its room, one room at a time."
 
 _DENIED_SCOPE_TOOLS: Final = (
@@ -196,54 +280,13 @@ _UNREVIEWED_WORK: Final = (
     "list_trash",
     "move_to_trash",
     "restore_from_trash",
-    "link_external_reference_to_task",
-    "unlink_external_reference_from_task",
-    "list_task_external_references",
     "search",
     "recall_memory",
     "set_license_key",
     "get_today_brief",
-    "reschedule_tasks",
     "get_review_queue",
-    "review_tasks",
-    "create_tasks",
-    "reorder_work_board_column",
-    "list_projects",
-    "get_project",
-    "create_project",
-    "update_project",
-    "list_domains",
-    "get_domain",
-    "create_domain",
-    "update_domain",
-    "create_process",
-    "update_process",
-    "list_processes",
-    "get_process",
-    "list_task_steps",
-    "list_step_actions",
-    "create_task_step",
-    "create_step_action",
-    "update_task_step",
-    "complete_task_step",
-    "archive_task_step",
-    "restore_task_step",
-    "reorder_task_steps",
-    "update_step_action",
-    "complete_step_action",
-    "archive_step_action",
-    "restore_step_action",
-    "reorder_step_actions",
-    "list_tags",
     "list_tasks",
-    "get_work_board",
     "get_work_agenda",
-    "get_work_hierarchy",
-    "list_saved_work_views",
-    "create_saved_work_view",
-    "update_saved_work_view",
-    "archive_saved_work_view",
-    "restore_saved_work_view",
     "get_task",
     "create_task",
     "update_task",
@@ -256,13 +299,6 @@ _UNREVIEWED_WORK: Final = (
     "cancel_ai_step_run",
     "review_ai_step_result",
     "get_ai_step_run",
-    "list_automations",
-    "get_automation",
-    "save_automation",
-    "approve_automation",
-    "get_automation_report",
-    "mark_automation_report_seen",
-    "export_automation_report_html",
     "list_suggestions",
     "get_suggestion",
     "decide_suggestions",
@@ -312,6 +348,7 @@ _UNREVIEWED_LIBRARY: Final = (
 NOT_ON_DEVICES: Final[Mapping[str, str]] = {
     **dict.fromkeys(_DENIED_SCOPE_TOOLS, DENIED_SCOPE),
     **dict.fromkeys(_PHOTO_TOOLS, PHOTO_BYTES),
+    "export_automation_report_html": FILE_EXPORT,
     **dict.fromkeys(
         (
             *_UNREVIEWED_JOURNAL,

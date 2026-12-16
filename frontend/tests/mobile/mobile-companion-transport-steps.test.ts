@@ -176,11 +176,7 @@ describe("CompanionRoomTransport tool lists", () => {
     for (const name of ["update_project", "create_task", "update_task"])
       expect(transport.supportsTool(name)).toBe(true);
     // Writes to a Project or a Task that have no route stay out.
-    for (const name of [
-      "archive_task_step",
-      "reorder_task_steps",
-      "add_task_step",
-    ])
+    for (const name of ["archive_task_step", "add_task_step"])
       expect(transport.supportsTool(name)).toBe(false);
   });
 

@@ -75,9 +75,10 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     "get_work_agenda": ToolScopes(("tasks:read",), optional=("priorities:read",)),
     # The card reads each record it was given; a task or a step needs `tasks:read` as well.
     "show_work_changes": ToolScopes(("projects:read",), optional=("tasks:read",)),
+    # A card that waits on a Contact names it only for a session that may read Contacts.
+    "get_work_board": ToolScopes(("tasks:read",), optional=("contacts:read",)),
     **_tools(
         ToolScopes(("tasks:read",)),
-        "get_work_board",
         "list_task_steps",
         "list_step_actions",
         "list_task_external_references",
@@ -149,16 +150,18 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     "set_license_key": ToolScopes(("license:write",)),
     # The owner's connections: seeing and ending the other credentials is administrative too.
     **_tools(ToolScopes((CONNECTIONS_SCOPE,)), "list_connections", "revoke_connection"),
-    # Work: Projects, Domains, Processes, tags and saved views.
+    # Work: Projects, Domains, Processes, tags and saved views. The hierarchy lists the tasks and
+    # steps under its nodes only with the read scope of Tasks.
+    "get_work_hierarchy": ToolScopes(("projects:read",), optional=("tasks:read",)),
+    # A Project's detail carries the counts of its Tasks.
+    "get_project": ToolScopes(("projects:read", "tasks:read")),
     **_tools(
         ToolScopes(("projects:read",)),
-        "get_work_hierarchy",
         "list_domains",
         "get_domain",
         "list_processes",
         "get_process",
         "list_projects",
-        "get_project",
         "list_tags",
         "list_saved_work_views",
     ),
