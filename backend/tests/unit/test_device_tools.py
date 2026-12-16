@@ -26,6 +26,7 @@ from sidekick.companion.device_tools import (
 )
 from sidekick.companion.operations import CapabilityMissing
 from sidekick.mcp.change_source import OWNER_DECISION_META, REQUIRES_APP_META
+from sidekick.mcp.connections import MAX_CAPABILITIES
 from sidekick.mcp.decision_ticket import TICKET_REQUIRED_META
 from sidekick.mcp.reply_scopes import WRITE_REPLY_READ_SCOPES
 from sidekick.mcp.rooms import TOOL_ROOM
@@ -43,12 +44,18 @@ def test_every_mcp_tool_is_in_exactly_one_of_the_two_tables() -> None:
 
 
 def test_a_tool_that_needs_a_scope_no_device_holds_is_never_a_row() -> None:
-    needs_one = {
-        name for name, scopes in TOOL_SCOPES.items() if scopes.everything() & NEVER_ON_DEVICES
-    }
+    # A tool that names such a scope as one of several it accepts (`any_of`) can be a row when
+    # another of them opens it for a device: only `list_ai_steps`, which `tasks:read` also opens.
+    either = {"list_ai_steps"}
+    named = {name for name, scopes in TOOL_SCOPES.items() if scopes.everything() & NEVER_ON_DEVICES}
+    needs_one = named - either
     assert needs_one
     assert needs_one <= set(NOT_ON_DEVICES)
     assert not needs_one & set(DEVICE_TOOLS)
+    for name in either:
+        assert set(TOOL_SCOPES[name].requires) & NEVER_ON_DEVICES == set()
+        assert set(TOOL_SCOPES[name].any_of) - NEVER_ON_DEVICES
+        assert set(TOOL_SCOPES[name].optional) & NEVER_ON_DEVICES == set()
     assert {"communications:deliver", "ai:run", "automation:run"} == NEVER_ON_DEVICES
 
 
@@ -147,16 +154,61 @@ def test_the_actor_of_a_row_holds_a_scope_it_only_may_use_when_a_capability_open
 
 
 def test_a_scope_with_no_device_capability_is_never_given_as_an_optional_part() -> None:
-    """Communications has no capability here yet, so a device holding every capability that
-    exists still gets no `communications:read` through a tool that only may use it."""
+    """A device holding every capability that exists still gets, beyond what a tool requires, only
+    scopes the table opens by a capability: none is handed out by default."""
 
     everything = _credential(*PRESETS["app"])
+    for tool in DEVICE_TOOLS.values():
+        extra = device_tool_actor(everything, tool).scopes - set(TOOL_SCOPES[tool.name].requires)
+        assert extra <= set(OPTIONAL_SCOPE_CAPABILITY), tool.name
+    unmapped = set(ALL_SCOPES) - set(OPTIONAL_SCOPE_CAPABILITY)
+    assert {"start:read", "automation:write", "license:write"} <= unmapped
+
+
+def test_a_communications_scope_reaches_a_tool_that_only_may_use_it_by_its_capability() -> None:
+    """A tool that only may use a Communications scope holds it when the device holds the
+    Communications capability, and no other room's capability opens it."""
+
+    comms = {"companion:communications:read", "companion:communications:write"}
+    assert OPTIONAL_SCOPE_CAPABILITY["communications:read"] == "companion:communications:read"
+    assert OPTIONAL_SCOPE_CAPABILITY["communications:write"] == "companion:communications:write"
+    everything = _credential(*PRESETS["app"])
+    others = _credential(*(PRESETS["app"] - comms))
     for scope in ("communications:read", "communications:write"):
-        if scope in OPTIONAL_SCOPE_CAPABILITY:
-            continue
         for tool in DEVICE_TOOLS.values():
-            if scope not in TOOL_SCOPES[tool.name].requires:
-                assert scope not in device_tool_actor(everything, tool).scopes
+            named = TOOL_SCOPES[tool.name]
+            if scope in named.requires:
+                continue
+            may_use = scope in (*named.any_of, *named.optional)
+            assert (scope in device_tool_actor(everything, tool).scopes) == may_use, tool.name
+            try:
+                held = device_tool_actor(others, tool).scopes
+            except CapabilityMissing:
+                continue  # a Communications row does not open without its own capability
+            assert scope not in held, tool.name
+
+
+def test_the_search_rows_open_with_their_own_capability_and_a_room_to_look_in() -> None:
+    """`search` and `recall_memory` work per kind of record: the row's capability alone opens
+    nothing, and the kinds they answer with are those of the rooms the device can read."""
+
+    for name in ("search", "recall_memory"):
+        tool = DEVICE_TOOLS[name]
+        with pytest.raises(CapabilityMissing):
+            device_tool_actor(_credential(tool.capability), tool)
+        with pytest.raises(CapabilityMissing):
+            device_tool_actor(_credential("companion:tasks:read"), tool)
+        scopes = device_tool_actor(
+            _credential(tool.capability, "companion:tasks:read", "companion:journal:read"), tool
+        ).scopes
+        assert scopes == {"tasks:read", "projects:read", "journal:read"}
+        full = device_tool_actor(_credential(*PRESETS["app"]), tool).scopes
+        assert full == {"tasks:read", "projects:read", "contacts:read", "journal:read"}
+    # The overview needs no room to open; it shows the parts of the rooms the device can read.
+    brief = DEVICE_TOOLS["get_today_brief"]
+    assert device_tool_actor(_credential(brief.capability), brief).scopes == frozenset()
+    with_shopping = _credential(brief.capability, "companion:shopping:read")
+    assert device_tool_actor(with_shopping, brief).scopes == {"shopping:read"}
 
 
 def test_a_board_reader_gets_the_links_of_another_room_only_with_that_rooms_capability() -> None:
@@ -212,3 +264,27 @@ def test_approving_holds_the_write_scope_of_an_effect_only_with_that_rooms_capab
         _credential(*held, "companion:work:write", "companion:contacts:write"), tool
     ).scopes
     assert full == base | {"tasks:write", "contacts:write"}
+
+
+def test_the_ai_rows_hold_the_tasks_scopes_and_never_the_right_to_run_a_step() -> None:
+    held = {"companion:tasks:read", "companion:work:write", "companion:work:decide"}
+    for name, expected in (
+        ("list_ai_steps", {"tasks:read"}),
+        ("get_ai_plan", {"tasks:read"}),
+        ("approve_ai_plan", {"tasks:write"}),
+        ("run_ai_plan", {"tasks:write"}),
+        ("review_ai_step_result", {"tasks:write"}),
+    ):
+        scopes = device_tool_actor(_credential(*held), DEVICE_TOOLS[name]).scopes
+        assert expected <= scopes, name
+        assert "ai:run" not in scopes, name
+    # `list_ai_steps` also accepts `ai:run`; a device without it reads the steps by `tasks:read`.
+    assert TOOL_SCOPES["list_ai_steps"].any_of == ("ai:run", "tasks:read")
+
+
+def test_the_connection_list_can_name_every_capability_a_device_may_hold() -> None:
+    """A phone holds the whole app preset, and `list_connections` answers with its capabilities:
+    a bound the preset has outgrown makes the answer fail for an owner who has a phone paired."""
+
+    assert len(COMPANION_SCOPES) <= MAX_CAPABILITIES - 8
+    assert len(PRESETS["app"]) <= MAX_CAPABILITIES - 8

@@ -26,7 +26,7 @@ Read one owned shopping list and open its interactive app.
 
 Access: read
 
-Scopes: requires `shopping:read`.
+Scopes: requires `shopping:read`; some arguments or parts of the answer also use `contacts:read`.
 
 Returns: `ListDetail` with `evaluated_on` (date), `items` (array of ItemRecord), `next_offset` (integer or null), `shopping_list` (ListRecord), `store` (string or null).
 
@@ -77,7 +77,7 @@ Commit 1-50 user-reviewed items to one owned active list, all or none.
 
 Access: write
 
-Scopes: requires `shopping:read`, `shopping:write`.
+Scopes: requires `shopping:read`, `shopping:write`; some arguments or parts of the answer also use `contacts:read`.
 
 Returns: `BatchResult` with `evaluated_on` (date), `items` (array of AddedItem), `list_name` (string), `merged_count` (integer), `open_count` (integer or null), `put_back_count` (integer).
 
@@ -115,7 +115,7 @@ Change one owned item at its current version.
 
 Access: write
 
-Scopes: requires `shopping:read`, `shopping:write`.
+Scopes: requires `shopping:read`, `shopping:write`; some arguments or parts of the answer also use `contacts:read`.
 
 Returns: `UpdatedItemResult` with `evaluated_on` (date), `item` (ItemRecord), `list_name` (string), `ignored_nulls` (array of string), `open_count` (integer or null).
 
@@ -171,7 +171,7 @@ Explicitly mark 1-50 owned shopping items purchased or wanted again in one atomi
 
 Access: write
 
-Scopes: requires `shopping:read`, `shopping:write`.
+Scopes: requires `shopping:read`, `shopping:write`; some arguments or parts of the answer also use `contacts:read`.
 
 Returns: `PurchasedBatchResult` with `evaluated_on` (date), `items` (array of ItemRecord), `open_count` (integer or null), `unchanged_item_ids` (array of uuid).
 

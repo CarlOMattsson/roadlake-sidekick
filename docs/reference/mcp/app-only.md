@@ -543,7 +543,7 @@ Use this only when the user asks to edit one pending journal draft.
 
 Access: write
 
-Scopes: requires `journal:read`, `journal:write`.
+Scopes: requires `journal:read`, `journal:write`; some arguments or parts of the answer also use `contacts:read`, `projects:read`, `tasks:read`.
 
 Returns: `JournalDraftStatusResult` with `draft` (JournalDraftStatusRecord).
 
@@ -585,7 +585,7 @@ Use this only when the user explicitly asks to reject one pending journal draft.
 
 Access: write (destructive)
 
-Scopes: requires `journal:read`, `journal:write`.
+Scopes: requires `journal:read`, `journal:write`; some arguments or parts of the answer also use `contacts:read`, `projects:read`, `tasks:read`.
 
 Returns: `JournalDraftStatusResult` with `draft` (JournalDraftStatusRecord).
 

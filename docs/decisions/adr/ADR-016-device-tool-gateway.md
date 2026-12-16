@@ -112,6 +112,46 @@ or Claude approving something for itself.
   (`companion:work:write`, with `companion:tasks:read`); and `unlink_external_reference_from_task`
   (`companion:work:erase`, with `companion:tasks:read`), the one of these that takes something away for good. No new
   capability. The task screen keeps reading and checking off a Step over its own routes.
+- Plan for AI steps: `get_ai_plan`, `list_ai_steps` and `get_ai_step_run` (`companion:tasks:read`); `set_ai_plan`,
+  `cancel_ai_step_run` and `review_ai_step_result` (`companion:work:write`, with `companion:tasks:read`); and
+  `approve_ai_plan` and `run_ai_plan` (the new `companion:work:decide`, with `companion:tasks:read`). Approving takes the
+  ticket the read of that plan hands the device, bound to the device and to the digest it was shown; running the plan
+  on the server spends the owner's AI budget, so it takes a ticket bound the same way, needs the server's model price, and
+  the use cases' cost caps and daily limit of starts apply unchanged. `list_ai_steps` accepts `tasks:read` as an
+  alternative to `ai:run`, so it is a row. `start_ai_step` and `report_ai_step_result` need `ai:run`, which no device
+  holds, and are not rows.
+- Journal: the reads (`list_journal_entries`, `get_journal_entry`, `get_journal_day`, `get_daily_journal_summary`,
+  `get_journal_source`, `list_pending_journal`, `get_journal_draft`) under `companion:journal:read`; the owner's own
+  writing (`create_journal_source`, `create_manual_journal_entry`, `write_journal_entry`, `update_journal_entry`,
+  `set_daily_journal_summary`, `update_journal_draft`) under `companion:journal:write` with the read capability; and
+  putting a draft aside or finishing it (`reject_journal_draft`, `finalize_journal_draft`) under the new
+  `companion:journal:erase`, with the read capability, because both are destructive. A draft names Projects, Tasks and
+  Contacts only to a device that holds the capability that reads them, and finishing one that changes a Task needs
+  `companion:work:write`. The words a phone writes wait encrypted in its outbox when no network answers (`QUEUE_ENCRYPTED`);
+  the outbox holds entries today and the other writes are refused offline until it has a kind for them. The photo tools
+  stay off devices.
+- Shopping: the two reads (`list_shopping_lists`, `get_shopping_list`) under the new `companion:shoppinglist:read`
+  and the six writes (`create_shopping_list`, `update_shopping_list`, `add_shopping_items`, `update_shopping_item`,
+  `set_shopping_item_purchased`, `set_shopping_items_purchased`) under `companion:shoppinglist:write` with the read
+  capability. The capabilities are new because the watch holds `companion:shopping:read|write` for its own routes and
+  no tool row is open to it. Naming a gift recipient, and seeing the name, also needs `companion:contacts:read`. Adding
+  items and ticking one off are queued offline.
+- Repetition: `get_review` under the new `companion:review:read`; `answer_review`, `update_review_settings` and
+  `suspend_review_card` under `companion:review:write` with the read capability; `get_review_card` under
+  `companion:review:write` with `companion:library:read`, because a card is library text and the tool is app-only,
+  which a plain read capability does not name. The older `companion:review` opens only the routes it already did.
+- Search, memory and the overview: `search`, `recall_memory` and `get_today_brief` (`companion:search:read`). The
+  capability opens the tool and no room's records: each answers with the kinds of record whose room the device also
+  holds a capability for (`companion:tasks:read`, `companion:contacts:read`, `companion:journal:read`, and for the
+  overview `companion:shopping:read` and `companion:priorities:read`), and a search that names a kind the device cannot
+  read is refused whole. `search` and `recall_memory` are not usable, and not listed in `/device`, without at least one
+  such room capability.
+- Communications: `get_communications` and `get_communication_item` (`companion:communications:read`);
+  `save_communication_items` and `save_communication_draft` (`companion:communications:write`, with the read capability).
+  A draft is saved as editing, ready for review or cancelled, never approved. Reading names the person, task or project a
+  matter links to only for a device that also holds that room's capability, and hands out no decision ticket, because the
+  device holds no decision capability. `decide_communication_draft`, `poll_communications`, `set_communication_context`
+  and `record_communication_review` are not rows yet, and `communications:deliver` is never held by a device.
 
 ## What this does not change
 

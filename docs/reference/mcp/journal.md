@@ -175,7 +175,7 @@ Use this only when the user wants to review one known owned AI-derived journal d
 
 Access: read
 
-Scopes: requires `journal:read`.
+Scopes: requires `journal:read`; some arguments or parts of the answer also use `contacts:read`, `projects:read`, `tasks:read`.
 
 Returns: `JournalDraftReadResult` with `draft` (JournalDraftRecord), `source` (JournalSourceReadRecord).
 

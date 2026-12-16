@@ -20,6 +20,335 @@
     ],
     "type": "object"
   },
+  "add_shopping_items": {
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "client_ref": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            "name": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "occasion": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "offer": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "checked_on": {
+                      "format": "date",
+                      "type": "string"
+                    },
+                    "currency": {
+                      "default": "SEK",
+                      "pattern": "^[A-Z]{3}$",
+                      "type": "string"
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "exclusiveMinimum": 0.0,
+                          "maximum": 99999999.99,
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "regular_price": {
+                      "anyOf": [
+                        {
+                          "exclusiveMinimum": 0.0,
+                          "maximum": 99999999.99,
+                          "type": "number"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
+                    },
+                    "source": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "source_url": {
+                      "anyOf": [
+                        {
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
+                    },
+                    "valid_from": {
+                      "format": "date",
+                      "type": "string"
+                    },
+                    "valid_until": {
+                      "format": "date",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "price",
+                    "valid_from",
+                    "valid_until",
+                    "source",
+                    "checked_on"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "product_url": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "quantity": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 999999.999,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "default": "1"
+            },
+            "recipient_contact_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "store": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "target_date": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "name",
+            "client_ref"
+          ],
+          "type": "object"
+        },
+        "maxItems": 50,
+        "minItems": 1,
+        "type": "array"
+      },
+      "list_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "merge_duplicates": {
+        "default": false,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "list_id",
+      "items"
+    ],
+    "type": "object"
+  },
+  "answer_review": {
+    "additionalProperties": false,
+    "properties": {
+      "card_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "corrects": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "duration_ms": {
+        "anyOf": [
+          {
+            "maximum": 600000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "grade": {
+        "enum": [
+          "again",
+          "good"
+        ],
+        "type": "string"
+      },
+      "reviewed_at": {
+        "format": "date-time",
+        "type": "string"
+      }
+    },
+    "required": [
+      "card_id",
+      "grade",
+      "reviewed_at"
+    ],
+    "type": "object"
+  },
+  "approve_ai_plan": {
+    "additionalProperties": false,
+    "properties": {
+      "decision": {
+        "default": "approve",
+        "enum": [
+          "approve",
+          "withdraw"
+        ],
+        "type": "string"
+      },
+      "decision_ticket": {
+        "anyOf": [
+          {
+            "maxLength": 160,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "App only. The proof the app got with the data it shows; never write one yourself."
+      },
+      "digest": {
+        "maxLength": 64,
+        "minLength": 64,
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "task_cap_usd": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0,
+            "maximum": 1000,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "task_id",
+      "digest"
+    ],
+    "type": "object"
+  },
   "approve_automation": {
     "additionalProperties": false,
     "properties": {
@@ -126,6 +455,24 @@
     "required": [
       "step_id",
       "version"
+    ],
+    "type": "object"
+  },
+  "cancel_ai_step_run": {
+    "additionalProperties": false,
+    "properties": {
+      "run_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "run_version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "run_id",
+      "run_version"
     ],
     "type": "object"
   },
@@ -345,6 +692,189 @@
     },
     "required": [
       "name"
+    ],
+    "type": "object"
+  },
+  "create_journal_source": {
+    "additionalProperties": false,
+    "properties": {
+      "journal_date": {
+        "format": "date",
+        "type": "string"
+      },
+      "language": {
+        "anyOf": [
+          {
+            "maxLength": 35,
+            "minLength": 2,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "occurred_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "raw_text": {
+        "maxLength": 100000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "replaces_source_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "source_recorded_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "source_type": {
+        "enum": [
+          "manual_text",
+          "transcript_text"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "source_type",
+      "journal_date",
+      "raw_text"
+    ],
+    "type": "object"
+  },
+  "create_manual_journal_entry": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_ids": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "maxItems": 25,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "key_points": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "fact",
+                "reflection",
+                "decision",
+                "commitment",
+                "question"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        "maxItems": 50,
+        "type": "array"
+      },
+      "project_ids": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "maxItems": 25,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "source_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tags": {
+        "anyOf": [
+          {
+            "description": "Complete tag set, e.g. 'important', 'waiting', 'family'; replaces the current set, [] clears it.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "task_ids": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "maxItems": 25,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "title": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "source_id",
+      "title",
+      "summary",
+      "key_points",
+      "project_ids",
+      "task_ids",
+      "contact_ids"
     ],
     "type": "object"
   },
@@ -713,6 +1243,20 @@
     ],
     "type": "object"
   },
+  "create_shopping_list": {
+    "additionalProperties": false,
+    "properties": {
+      "name": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "type": "object"
+  },
   "create_step_action": {
     "additionalProperties": false,
     "properties": {
@@ -940,6 +1484,406 @@
     ],
     "type": "object"
   },
+  "finalize_journal_draft": {
+    "additionalProperties": false,
+    "properties": {
+      "draft_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "key_points": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "fact",
+                "reflection",
+                "decision",
+                "commitment",
+                "question"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        "maxItems": 50,
+        "type": "array"
+      },
+      "relation_selection": {
+        "additionalProperties": false,
+        "properties": {
+          "contact_ids": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "model_suggested",
+                    "user_selected"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "origin"
+              ],
+              "type": "object"
+            },
+            "maxItems": 25,
+            "type": "array"
+          },
+          "project_ids": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "model_suggested",
+                    "user_selected"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "origin"
+              ],
+              "type": "object"
+            },
+            "maxItems": 25,
+            "type": "array"
+          },
+          "task_ids": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "origin": {
+                  "enum": [
+                    "model_suggested",
+                    "user_selected"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "origin"
+              ],
+              "type": "object"
+            },
+            "maxItems": 25,
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_ids",
+          "task_ids",
+          "contact_ids"
+        ],
+        "type": "object"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tags": {
+        "anyOf": [
+          {
+            "description": "Complete tag set, e.g. 'important', 'waiting', 'family'; replaces the current set, [] clears it.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "task_proposals": {
+        "items": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "The HTTP shape of a create-Task proposal decision.\n\n`sidekick.journal.domain.analysis.CreateTaskProposal` is `strict=True` on purpose: it\nvalidates untrusted AI model output, where a wrong type must never be silently coerced.\nFastAPI parses a JSON request body into a plain Python dict before that model ever sees\nit, so strict mode then refuses to coerce a JSON string into `UUID` or an enum \u2014 the\nexact values every JSON body contains. Reusing the domain's strict model here as the\nrequest schema meant finalize could never succeed over real HTTP with a task proposal\nattached; only calling the application service directly with real Python objects, as\nevery existing test did, worked. This class is the same non-strict shape and converts\nto the strict one explicitly.",
+              "properties": {
+                "contact_ids": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 25,
+                  "type": "array"
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "maxLength": 10000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "due_at": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "priority": {
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high",
+                    "urgent"
+                  ],
+                  "type": "string"
+                },
+                "project_id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "proposal_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": {
+                  "const": "create_task",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "proposal_id",
+                "type",
+                "title",
+                "description",
+                "project_id",
+                "priority",
+                "due_at",
+                "contact_ids"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "The HTTP shape of an update-Task proposal decision. See `CreateTaskProposalInput`.",
+              "properties": {
+                "description": {
+                  "anyOf": [
+                    {
+                      "maxLength": 10000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "due_at": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "expected_task_version": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "priority": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "low",
+                        "normal",
+                        "high",
+                        "urgent"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "project_id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "proposal_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "todo",
+                        "in_progress",
+                        "blocked",
+                        "completed"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "task_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "title": {
+                  "anyOf": [
+                    {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "type": {
+                  "const": "update_task",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "proposal_id",
+                "type",
+                "task_id",
+                "expected_task_version"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "maxItems": 20,
+        "type": "array"
+      },
+      "title": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "draft_id",
+      "expected_version",
+      "title",
+      "summary",
+      "key_points",
+      "relation_selection",
+      "task_proposals"
+    ],
+    "type": "object"
+  },
+  "get_ai_plan": {
+    "additionalProperties": false,
+    "properties": {
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "task_id"
+    ],
+    "type": "object"
+  },
+  "get_ai_step_run": {
+    "additionalProperties": false,
+    "properties": {
+      "include_content": {
+        "default": false,
+        "type": "boolean"
+      },
+      "run_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "run_id"
+    ],
+    "type": "object"
+  },
   "get_ai_usage": {
     "additionalProperties": false,
     "properties": {},
@@ -979,6 +1923,164 @@
         ],
         "default": null,
         "description": "ISO time with offset; omit for since the owner last looked."
+      }
+    },
+    "type": "object"
+  },
+  "get_communication_item": {
+    "additionalProperties": false,
+    "properties": {
+      "item_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "item_id"
+    ],
+    "type": "object"
+  },
+  "get_communications": {
+    "additionalProperties": false,
+    "properties": {
+      "attention": {
+        "anyOf": [
+          {
+            "enum": [
+              "needs_reply",
+              "needs_decision",
+              "needs_follow_up",
+              "fyi",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "contact_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "cursor": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "draft_state": {
+        "anyOf": [
+          {
+            "description": "Where a draft stands, from the first words to an honest outcome.",
+            "enum": [
+              "editing",
+              "ready_for_review",
+              "approved",
+              "delivery_pending",
+              "sent",
+              "failed",
+              "delivery_unknown",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "project_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "responsibility": {
+        "anyOf": [
+          {
+            "enum": [
+              "me",
+              "other",
+              "shared",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "source_kind": {
+        "anyOf": [
+          {
+            "description": "Where a matter lives. `manual` is a matter with no source; the others name a service.",
+            "enum": [
+              "manual",
+              "slack",
+              "gmail",
+              "outlook",
+              "teams",
+              "other"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "states": {
+        "anyOf": [
+          {
+            "items": {
+              "enum": [
+                "open",
+                "deferred",
+                "resolved"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       }
     },
     "type": "object"
@@ -1036,6 +2138,19 @@
     ],
     "type": "object"
   },
+  "get_daily_journal_summary": {
+    "additionalProperties": false,
+    "properties": {
+      "journal_date": {
+        "format": "date",
+        "type": "string"
+      }
+    },
+    "required": [
+      "journal_date"
+    ],
+    "type": "object"
+  },
   "get_domain": {
     "additionalProperties": false,
     "properties": {
@@ -1046,6 +2161,96 @@
     },
     "required": [
       "domain_id"
+    ],
+    "type": "object"
+  },
+  "get_journal_day": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include_archived": {
+        "default": false,
+        "type": "boolean"
+      },
+      "include_content": {
+        "default": true,
+        "type": "boolean"
+      },
+      "journal_date": {
+        "format": "date",
+        "type": "string"
+      },
+      "limit": {
+        "default": 10,
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "journal_date"
+    ],
+    "type": "object"
+  },
+  "get_journal_draft": {
+    "additionalProperties": false,
+    "properties": {
+      "draft_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "include_content": {
+        "default": true,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "draft_id"
+    ],
+    "type": "object"
+  },
+  "get_journal_entry": {
+    "additionalProperties": false,
+    "properties": {
+      "entry_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "include_content": {
+        "default": true,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "entry_id"
+    ],
+    "type": "object"
+  },
+  "get_journal_source": {
+    "additionalProperties": false,
+    "properties": {
+      "include_content": {
+        "default": true,
+        "type": "boolean"
+      },
+      "source_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "source_id"
     ],
     "type": "object"
   },
@@ -1094,6 +2299,78 @@
     "required": [
       "project_id"
     ],
+    "type": "object"
+  },
+  "get_review": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+  },
+  "get_review_card": {
+    "additionalProperties": false,
+    "properties": {
+      "card_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "card_id"
+    ],
+    "type": "object"
+  },
+  "get_shopping_list": {
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "default": 100,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "list_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "offset": {
+        "default": 0,
+        "maximum": 10000,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "on_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "store": {
+        "anyOf": [
+          {
+            "maxLength": 200,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "list_id"
+    ],
+    "type": "object"
+  },
+  "get_today_brief": {
+    "additionalProperties": false,
+    "properties": {},
     "type": "object"
   },
   "get_work_board": {
@@ -1411,6 +2688,60 @@
     ],
     "type": "object"
   },
+  "list_ai_steps": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "state": {
+        "anyOf": [
+          {
+            "enum": [
+              "ready",
+              "running",
+              "to_review",
+              "needs_input",
+              "failed"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "task_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
   "list_assistant_activity": {
     "additionalProperties": false,
     "properties": {
@@ -1626,6 +2957,129 @@
     },
     "type": "object"
   },
+  "list_journal_entries": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "from_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include_archived": {
+        "default": false,
+        "type": "boolean"
+      },
+      "include_content": {
+        "default": true,
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 10,
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "order": {
+        "default": "asc",
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "type": "string"
+      },
+      "tag_match": {
+        "default": "any",
+        "enum": [
+          "any",
+          "all"
+        ],
+        "type": "string"
+      },
+      "tags": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "to_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
+  "list_pending_journal": {
+    "additionalProperties": false,
+    "properties": {
+      "from_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 100,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "to_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
   "list_processes": {
     "additionalProperties": false,
     "properties": {
@@ -1742,6 +3196,28 @@
       "include_archived": {
         "default": false,
         "type": "boolean"
+      }
+    },
+    "type": "object"
+  },
+  "list_shopping_lists": {
+    "additionalProperties": false,
+    "properties": {
+      "include_archived": {
+        "default": false,
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 50,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "maximum": 10000,
+        "minimum": 0,
+        "type": "integer"
       }
     },
     "type": "object"
@@ -1912,6 +3388,66 @@
     },
     "required": [
       "seen_until",
+      "expected_version"
+    ],
+    "type": "object"
+  },
+  "recall_memory": {
+    "additionalProperties": false,
+    "properties": {
+      "kinds": {
+        "anyOf": [
+          {
+            "items": {
+              "enum": [
+                "journal_entry",
+                "contact",
+                "project",
+                "task"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 8,
+        "maximum": 20,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "query": {
+        "maxLength": 300,
+        "minLength": 2,
+        "type": "string"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "type": "object"
+  },
+  "reject_journal_draft": {
+    "additionalProperties": false,
+    "properties": {
+      "draft_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "draft_id",
       "expected_version"
     ],
     "type": "object"
@@ -2175,6 +3711,46 @@
     ],
     "type": "object"
   },
+  "review_ai_step_result": {
+    "additionalProperties": false,
+    "properties": {
+      "comment": {
+        "anyOf": [
+          {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "decision": {
+        "enum": [
+          "accept",
+          "redo",
+          "reject",
+          "answer"
+        ],
+        "type": "string"
+      },
+      "run_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "run_version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "run_id",
+      "run_version",
+      "decision"
+    ],
+    "type": "object"
+  },
   "review_tasks": {
     "additionalProperties": false,
     "properties": {
@@ -2292,6 +3868,39 @@
     "required": [
       "kind",
       "connection_id"
+    ],
+    "type": "object"
+  },
+  "run_ai_plan": {
+    "additionalProperties": false,
+    "properties": {
+      "decision_ticket": {
+        "anyOf": [
+          {
+            "maxLength": 160,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "App only. The proof the app got with the data it shows; never write one yourself."
+      },
+      "digest": {
+        "maxLength": 64,
+        "minLength": 64,
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "task_id",
+      "digest"
     ],
     "type": "object"
   },
@@ -2623,6 +4232,614 @@
     ],
     "type": "object"
   },
+  "save_communication_draft": {
+    "additionalProperties": false,
+    "properties": {
+      "body": {
+        "anyOf": [
+          {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "destination": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "description": "Omitted or null stays; an empty text or list clears the field. Another provider clears the\nother fields of the service it leaves.",
+            "properties": {
+              "account_label": {
+                "anyOf": [
+                  {
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "clear": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "enum": [
+                        "provider",
+                        "reply_reference"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 2,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "label": {
+                "anyOf": [
+                  {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Where the reply goes, for example 'Anna, e-mail'."
+              },
+              "provider": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "slack",
+                      "gmail",
+                      "outlook",
+                      "teams",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The service it is sent through."
+              },
+              "recipients": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "maxLength": 320,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Each in full, as it will be addressed."
+              },
+              "reply_reference": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "The thread or message a matter points to. Identity and a short label, never message text.",
+                    "properties": {
+                      "account_ref": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "external_id": {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "instance_ref": {
+                        "anyOf": [
+                          {
+                            "maxLength": 500,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "kind": {
+                        "enum": [
+                          "mail",
+                          "calendar_event",
+                          "document"
+                        ],
+                        "type": "string"
+                      },
+                      "provider": {
+                        "enum": [
+                          "google_gmail",
+                          "google_calendar",
+                          "google_drive",
+                          "slack",
+                          "microsoft",
+                          "other"
+                        ],
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "Own words, not a quote.",
+                        "maxLength": 300,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "url": {
+                        "anyOf": [
+                          {
+                            "maxLength": 2000,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "kind",
+                      "account_ref",
+                      "external_id",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The message or thread it answers."
+              },
+              "subject": {
+                "anyOf": [
+                  {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "E-mail only."
+              }
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "draft_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "expected_version": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "item_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "state": {
+        "anyOf": [
+          {
+            "enum": [
+              "editing",
+              "ready_for_review",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
+  "save_communication_items": {
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "changes": {
+              "additionalProperties": false,
+              "description": "Fields to set: omitted or null stays; to empty one, name it in clear.",
+              "properties": {
+                "account_label": {
+                  "anyOf": [
+                    {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "For example Slack work."
+                },
+                "attention": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "needs_reply",
+                        "needs_decision",
+                        "needs_follow_up",
+                        "fyi",
+                        "unknown"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "contact_id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "deferred_until": {
+                  "anyOf": [
+                    {
+                      "format": "date",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "With state deferred: the day it returns, from the day's start."
+                },
+                "follow_up_on": {
+                  "anyOf": [
+                    {
+                      "format": "date",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "maxLength": 4000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A work note in own words. Do not paste message text."
+                },
+                "project_id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "resolution": {
+                  "anyOf": [
+                    {
+                      "description": "How a resolved matter ended.",
+                      "enum": [
+                        "answered",
+                        "no_reply_needed",
+                        "handed_over",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "With state resolved only."
+                },
+                "responsibility": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "me",
+                        "other",
+                        "shared",
+                        "unknown"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "source_kind": {
+                  "anyOf": [
+                    {
+                      "description": "Where a matter lives. `manual` is a matter with no source; the others name a service.",
+                      "enum": [
+                        "manual",
+                        "slack",
+                        "gmail",
+                        "outlook",
+                        "teams",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "manual (default) has no source."
+                },
+                "source_reference": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "description": "The thread or message a matter points to. Identity and a short label, never message text.",
+                      "properties": {
+                        "account_ref": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "external_id": {
+                          "maxLength": 500,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "instance_ref": {
+                          "anyOf": [
+                            {
+                              "maxLength": 500,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null
+                        },
+                        "kind": {
+                          "enum": [
+                            "mail",
+                            "calendar_event",
+                            "document"
+                          ],
+                          "type": "string"
+                        },
+                        "provider": {
+                          "enum": [
+                            "google_gmail",
+                            "google_calendar",
+                            "google_drive",
+                            "slack",
+                            "microsoft",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "Own words, not a quote.",
+                          "maxLength": 300,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "url": {
+                          "anyOf": [
+                            {
+                              "maxLength": 2000,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "kind",
+                        "account_ref",
+                        "external_id",
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "open",
+                        "deferred",
+                        "resolved"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "task_id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "anyOf": [
+                    {
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A short label, own words."
+                }
+              },
+              "type": "object"
+            },
+            "clear": {
+              "anyOf": [
+                {
+                  "description": "Fields to empty, by name; not also in changes.",
+                  "items": {
+                    "enum": [
+                      "note",
+                      "follow_up_on",
+                      "contact_id",
+                      "project_id",
+                      "task_id",
+                      "account_label",
+                      "source_reference",
+                      "resolution"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "expected_version": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The matter's version you read; needed with item_id."
+            },
+            "item_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Leave out to create a matter."
+            }
+          },
+          "required": [
+            "changes"
+          ],
+          "type": "object"
+        },
+        "maxItems": 10,
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "items"
+    ],
+    "type": "object"
+  },
   "save_ready_conversation": {
     "additionalProperties": false,
     "properties": {
@@ -2829,6 +5046,315 @@
     },
     "required": [
       "changes"
+    ],
+    "type": "object"
+  },
+  "search": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "kinds": {
+        "anyOf": [
+          {
+            "items": {
+              "enum": [
+                "task",
+                "project",
+                "contact",
+                "journal"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 10,
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "query": {
+        "maxLength": 100,
+        "minLength": 2,
+        "type": "string"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "type": "object"
+  },
+  "set_ai_plan": {
+    "additionalProperties": false,
+    "properties": {
+      "steps": {
+        "items": {
+          "additionalProperties": false,
+          "description": "One step of a proposed plan: an existing step by `step_id`, or a new one by `title`.",
+          "properties": {
+            "ai_spec": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "description": "The instruction of one AI Step.",
+                  "properties": {
+                    "budget": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "max_turns": {
+                          "default": 8,
+                          "maximum": 12,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "max_usd": {
+                          "default": 1.0,
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000.0,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "capabilities": {
+                      "items": {
+                        "enum": [
+                          "web_search",
+                          "web_fetch",
+                          "read_task_context",
+                          "code"
+                        ],
+                        "type": "string"
+                      },
+                      "maxItems": 4,
+                      "type": "array"
+                    },
+                    "context": {
+                      "additionalProperties": false,
+                      "description": "Which linked records the brief may name; titles and names only, never contact details.",
+                      "properties": {
+                        "include_contacts": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "include_references": {
+                          "default": false,
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "done_when": {
+                      "items": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 5,
+                      "type": "array"
+                    },
+                    "effects": {
+                      "default": "none",
+                      "description": "What a step may do outside its own result. Nothing leaves Sidekick.",
+                      "enum": [
+                        "none",
+                        "draft"
+                      ],
+                      "type": "string"
+                    },
+                    "goal": {
+                      "maxLength": 500,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "output": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "format": {
+                          "default": "text",
+                          "enum": [
+                            "text",
+                            "markdown",
+                            "checklist",
+                            "table",
+                            "email_draft"
+                          ],
+                          "type": "string"
+                        },
+                        "max_chars": {
+                          "default": 8000,
+                          "maximum": 32000,
+                          "minimum": 1,
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "privacy": {
+                      "default": "normal",
+                      "enum": [
+                        "normal",
+                        "local_only"
+                      ],
+                      "type": "string"
+                    },
+                    "runner": {
+                      "default": "any",
+                      "enum": [
+                        "any",
+                        "claude_code",
+                        "server"
+                      ],
+                      "type": "string"
+                    },
+                    "spec_version": {
+                      "const": 1,
+                      "default": 1,
+                      "type": "integer"
+                    },
+                    "stop_and_ask": {
+                      "items": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 5,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "goal"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "instruction": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "performer": {
+              "enum": [
+                "owner",
+                "ai"
+              ],
+              "type": "string"
+            },
+            "step_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "performer"
+          ],
+          "type": "object"
+        },
+        "maxItems": 12,
+        "minItems": 1,
+        "type": "array"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "task_version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "task_id",
+      "task_version",
+      "steps"
+    ],
+    "type": "object"
+  },
+  "set_daily_journal_summary": {
+    "additionalProperties": false,
+    "properties": {
+      "expected_entry_fingerprint": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "expected_summary_version": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "journal_date": {
+        "format": "date",
+        "type": "string"
+      },
+      "summary_text": {
+        "maxLength": 20000,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "journal_date",
+      "summary_text",
+      "expected_entry_fingerprint"
     ],
     "type": "object"
   },
@@ -3100,6 +5626,64 @@
     ],
     "type": "object"
   },
+  "set_shopping_item_purchased": {
+    "additionalProperties": false,
+    "properties": {
+      "item_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "purchased": {
+        "type": "boolean"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "item_id",
+      "purchased",
+      "version"
+    ],
+    "type": "object"
+  },
+  "set_shopping_items_purchased": {
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "item_id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "version": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "item_id",
+            "version"
+          ],
+          "type": "object"
+        },
+        "maxItems": 50,
+        "minItems": 1,
+        "type": "array"
+      },
+      "purchased": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "items",
+      "purchased"
+    ],
+    "type": "object"
+  },
   "show_work_changes": {
     "additionalProperties": false,
     "properties": {
@@ -3176,6 +5760,23 @@
     },
     "required": [
       "conversation_id"
+    ],
+    "type": "object"
+  },
+  "suspend_review_card": {
+    "additionalProperties": false,
+    "properties": {
+      "card_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "suspended": {
+        "default": true,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "card_id"
     ],
     "type": "object"
   },
@@ -3541,6 +6142,489 @@
     ],
     "type": "object"
   },
+  "update_journal_draft": {
+    "additionalProperties": false,
+    "properties": {
+      "draft_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "key_points": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "fact",
+                "reflection",
+                "decision",
+                "commitment",
+                "question"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        "maxItems": 50,
+        "type": "array"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "task_proposals": {
+        "items": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "The HTTP shape of a create-Task proposal decision.\n\n`sidekick.journal.domain.analysis.CreateTaskProposal` is `strict=True` on purpose: it\nvalidates untrusted AI model output, where a wrong type must never be silently coerced.\nFastAPI parses a JSON request body into a plain Python dict before that model ever sees\nit, so strict mode then refuses to coerce a JSON string into `UUID` or an enum \u2014 the\nexact values every JSON body contains. Reusing the domain's strict model here as the\nrequest schema meant finalize could never succeed over real HTTP with a task proposal\nattached; only calling the application service directly with real Python objects, as\nevery existing test did, worked. This class is the same non-strict shape and converts\nto the strict one explicitly.",
+              "properties": {
+                "contact_ids": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 25,
+                  "type": "array"
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "maxLength": 10000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "due_at": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "priority": {
+                  "enum": [
+                    "low",
+                    "normal",
+                    "high",
+                    "urgent"
+                  ],
+                  "type": "string"
+                },
+                "project_id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "proposal_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "title": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": {
+                  "const": "create_task",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "proposal_id",
+                "type",
+                "title",
+                "description",
+                "project_id",
+                "priority",
+                "due_at",
+                "contact_ids"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "The HTTP shape of an update-Task proposal decision. See `CreateTaskProposalInput`.",
+              "properties": {
+                "description": {
+                  "anyOf": [
+                    {
+                      "maxLength": 10000,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "due_at": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "expected_task_version": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "priority": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "low",
+                        "normal",
+                        "high",
+                        "urgent"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "project_id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "proposal_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "todo",
+                        "in_progress",
+                        "blocked",
+                        "completed"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "task_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "title": {
+                  "anyOf": [
+                    {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "type": {
+                  "const": "update_task",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "proposal_id",
+                "type",
+                "task_id",
+                "expected_task_version"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "maxItems": 20,
+        "type": "array"
+      },
+      "title": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "draft_id",
+      "expected_version",
+      "title",
+      "summary",
+      "key_points",
+      "task_proposals"
+    ],
+    "type": "object"
+  },
+  "update_journal_entry": {
+    "additionalProperties": false,
+    "properties": {
+      "add_contact_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "add_project_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "append_key_points": {
+        "anyOf": [
+          {
+            "description": "Points added after the existing ones.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "fact",
+                    "reflection",
+                    "decision",
+                    "commitment",
+                    "question"
+                  ],
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "append_text": {
+        "anyOf": [
+          {
+            "description": "Her own words to add; kept as a new source.",
+            "maxLength": 100000,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "entry_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "key_points": {
+        "anyOf": [
+          {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "fact",
+                    "reflection",
+                    "decision",
+                    "commitment",
+                    "question"
+                  ],
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "remove_contact_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "remove_project_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "tags": {
+        "anyOf": [
+          {
+            "description": "Complete tag set, e.g. 'important', 'waiting', 'family'; replaces the current set, [] clears it.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "title": {
+        "anyOf": [
+          {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "entry_id",
+      "expected_version"
+    ],
+    "type": "object"
+  },
   "update_process": {
     "additionalProperties": false,
     "properties": {
@@ -3812,6 +6896,96 @@
       "version",
       "changes"
     ],
+    "type": "object"
+  },
+  "update_review_settings": {
+    "additionalProperties": false,
+    "properties": {
+      "enabled": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "expected_version": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include_library": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "max_reviews_per_day": {
+        "anyOf": [
+          {
+            "maximum": 1000,
+            "minimum": 10,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "new_per_day": {
+        "anyOf": [
+          {
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "push_enabled": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "push_local_time": {
+        "anyOf": [
+          {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "HH:MM"
+      }
+    },
     "type": "object"
   },
   "update_saved_work_view": {
@@ -4117,6 +7291,280 @@
     ],
     "type": "object"
   },
+  "update_shopping_item": {
+    "additionalProperties": false,
+    "properties": {
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "enum": [
+                "unit",
+                "note",
+                "store",
+                "product_url",
+                "recipient_contact_id",
+                "occasion",
+                "target_date",
+                "offer"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "item": {
+        "additionalProperties": false,
+        "description": "update_shopping_item input: an omitted or null field stays; `clear` empties one.",
+        "properties": {
+          "list_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "checked_on": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "currency": {
+                    "default": "SEK",
+                    "pattern": "^[A-Z]{3}$",
+                    "type": "string"
+                  },
+                  "price": {
+                    "anyOf": [
+                      {
+                        "exclusiveMinimum": 0.0,
+                        "maximum": 99999999.99,
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "regular_price": {
+                    "anyOf": [
+                      {
+                        "exclusiveMinimum": 0.0,
+                        "maximum": 99999999.99,
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "source": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "source_url": {
+                    "anyOf": [
+                      {
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "valid_from": {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  "valid_until": {
+                    "format": "date",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "price",
+                  "valid_from",
+                  "valid_until",
+                  "source",
+                  "checked_on"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 999999.999,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "recipient_contact_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "item_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "item_id",
+      "item",
+      "version"
+    ],
+    "type": "object"
+  },
+  "update_shopping_list": {
+    "additionalProperties": false,
+    "properties": {
+      "archived": {
+        "type": "boolean"
+      },
+      "list_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "name": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "list_id",
+      "name",
+      "archived",
+      "version"
+    ],
+    "type": "object"
+  },
   "update_step_action": {
     "additionalProperties": false,
     "properties": {
@@ -4322,6 +7770,172 @@
       "step_id",
       "version",
       "changes"
+    ],
+    "type": "object"
+  },
+  "write_journal_entry": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "journal_date": {
+        "format": "date",
+        "type": "string"
+      },
+      "key_points": {
+        "anyOf": [
+          {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "fact",
+                    "reflection",
+                    "decision",
+                    "commitment",
+                    "question"
+                  ],
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "language": {
+        "anyOf": [
+          {
+            "maxLength": 35,
+            "minLength": 2,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "occurred_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "project_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "source_text": {
+        "maxLength": 100000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "tags": {
+        "anyOf": [
+          {
+            "description": "Complete tag set, e.g. 'important', 'waiting', 'family'; replaces the current set, [] clears it.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "task_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 25,
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "title": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "journal_date",
+      "title",
+      "source_text"
     ],
     "type": "object"
   }

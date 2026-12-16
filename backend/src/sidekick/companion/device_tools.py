@@ -189,6 +189,149 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
             "companion:work:erase",
             also="companion:tasks:read",
         ),
+        # AI steps on a Task: the plan, the owner's approval of it and the review of a result.
+        # Reading is `companion:tasks:read`, writing is `companion:work:write` and approving is the
+        # owner's decision (`companion:work:decide`, with a ticket bound to the plan's digest). The
+        # server's cost caps and the plan's digest check are the use cases' own. Starting a step
+        # and reporting its result need `ai:run`, which is in `NEVER_ON_DEVICES`. Running the plan
+        # on the server spends the owner's budget, so it is the owner's decision as well: it takes
+        # a ticket bound to the plan's digest, the server's price, caps and daily starts apply, and
+        # no `ai:run` is given to the device.
+        DeviceTool("get_ai_plan", "companion:tasks:read"),
+        DeviceTool("list_ai_steps", "companion:tasks:read"),
+        DeviceTool("get_ai_step_run", "companion:tasks:read"),
+        DeviceTool("set_ai_plan", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("approve_ai_plan", "companion:work:decide", also="companion:tasks:read"),
+        DeviceTool("run_ai_plan", "companion:work:decide", also="companion:tasks:read"),
+        DeviceTool("cancel_ai_step_run", "companion:work:write", also="companion:tasks:read"),
+        DeviceTool("review_ai_step_result", "companion:work:write", also="companion:tasks:read"),
+        # Journal: reading days, entries, sources, summaries and drafts, and the owner's own writing
+        # (D-076: by hand, no AI). A write answers with the text it wrote, so it needs the read
+        # capability as well, and a text that cannot be sent is kept encrypted on the phone. Putting
+        # a draft aside or finishing it is a one-way change (destructive), so it is an erase.
+        # The photo tools stay off devices: they go through the multipart photo routes.
+        DeviceTool("list_journal_entries", "companion:journal:read"),
+        DeviceTool("get_journal_entry", "companion:journal:read"),
+        DeviceTool("get_journal_day", "companion:journal:read"),
+        DeviceTool("get_daily_journal_summary", "companion:journal:read"),
+        DeviceTool("get_journal_source", "companion:journal:read"),
+        DeviceTool("list_pending_journal", "companion:journal:read"),
+        DeviceTool("get_journal_draft", "companion:journal:read"),
+        DeviceTool(
+            "create_journal_source",
+            "companion:journal:write",
+            also="companion:journal:read",
+            offline=Offline.QUEUE_ENCRYPTED,
+        ),
+        DeviceTool(
+            "create_manual_journal_entry",
+            "companion:journal:write",
+            also="companion:journal:read",
+            offline=Offline.QUEUE_ENCRYPTED,
+        ),
+        DeviceTool(
+            "write_journal_entry",
+            "companion:journal:write",
+            also="companion:journal:read",
+            offline=Offline.QUEUE_ENCRYPTED,
+        ),
+        DeviceTool(
+            "update_journal_entry",
+            "companion:journal:write",
+            also="companion:journal:read",
+            offline=Offline.QUEUE_ENCRYPTED,
+        ),
+        DeviceTool(
+            "set_daily_journal_summary",
+            "companion:journal:write",
+            also="companion:journal:read",
+            offline=Offline.QUEUE_ENCRYPTED,
+        ),
+        DeviceTool(
+            "update_journal_draft",
+            "companion:journal:write",
+            also="companion:journal:read",
+            offline=Offline.QUEUE_ENCRYPTED,
+        ),
+        DeviceTool(
+            "reject_journal_draft", "companion:journal:erase", also="companion:journal:read"
+        ),
+        DeviceTool(
+            "finalize_journal_draft", "companion:journal:erase", also="companion:journal:read"
+        ),
+        # Shopping: the lists and their items. The watch holds `companion:shopping:read|write` for
+        # the few routes it uses, so the gateway has capabilities of its own that it does not hold.
+        # A write answers with the list, so it needs the read capability as well; adding items and
+        # ticking one off wait in the phone's outbox.
+        DeviceTool("list_shopping_lists", "companion:shoppinglist:read"),
+        DeviceTool("get_shopping_list", "companion:shoppinglist:read"),
+        DeviceTool(
+            "create_shopping_list",
+            "companion:shoppinglist:write",
+            also="companion:shoppinglist:read",
+        ),
+        DeviceTool(
+            "update_shopping_list",
+            "companion:shoppinglist:write",
+            also="companion:shoppinglist:read",
+        ),
+        DeviceTool(
+            "add_shopping_items",
+            "companion:shoppinglist:write",
+            also="companion:shoppinglist:read",
+            offline=Offline.QUEUE,
+        ),
+        DeviceTool(
+            "update_shopping_item",
+            "companion:shoppinglist:write",
+            also="companion:shoppinglist:read",
+        ),
+        DeviceTool(
+            "set_shopping_item_purchased",
+            "companion:shoppinglist:write",
+            also="companion:shoppinglist:read",
+            offline=Offline.QUEUE,
+        ),
+        DeviceTool(
+            "set_shopping_items_purchased",
+            "companion:shoppinglist:write",
+            also="companion:shoppinglist:read",
+        ),
+        # Repetition: the day's cards, the schedule and the settings. A card's two sides are library
+        # text, so reading one also needs `companion:library:read`. A card is app-only (it is hidden
+        # from the model), which a read capability does not name: opening one is the first half of
+        # answering it, so it needs the capability that answers.
+        DeviceTool("get_review", "companion:review:read"),
+        DeviceTool("get_review_card", "companion:review:write", also="companion:library:read"),
+        DeviceTool("answer_review", "companion:review:write", also="companion:review:read"),
+        DeviceTool(
+            "update_review_settings", "companion:review:write", also="companion:review:read"
+        ),
+        DeviceTool("suspend_review_card", "companion:review:write", also="companion:review:read"),
+        # Search, memory and the overview read across rooms. Each answers only with the kinds of
+        # record whose room the device holds a capability for (`OPTIONAL_SCOPE_CAPABILITY`), so a
+        # phone paired for the journal alone finds nothing in Work. The row's own capability
+        # (`companion:search:read`) opens the tool; it opens no room's records.
+        DeviceTool("search", "companion:search:read"),
+        DeviceTool("recall_memory", "companion:search:read"),
+        DeviceTool("get_today_brief", "companion:search:read"),
+        # Communications: reading the queue and a matter, saving matters and reply drafts. A draft
+        # is saved as editing, ready for review or cancelled, never approved: approving is the
+        # decision of the owner (`decide_communication_draft`) and is no row here, and sending is
+        # `communications:deliver`, which no device holds. The reads also name the linked person,
+        # task and project, each only when the device holds that room's capability.
+        DeviceTool("get_communications", "companion:communications:read"),
+        DeviceTool("get_communication_item", "companion:communications:read"),
+        DeviceTool(
+            "save_communication_items",
+            "companion:communications:write",
+            also="companion:communications:read",
+        ),
+        DeviceTool(
+            "save_communication_draft",
+            "companion:communications:write",
+            also="companion:communications:read",
+        ),
     )
 }
 
@@ -197,11 +340,13 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
 # of another room, an argument that needs a write scope). The actor of a call holds such a scope
 # only when the device holds the capability named here, so a phone paired for one room never reads
 # another room's records through a tool of the first. A scope that is not listed is never granted
-# this way: a room with no device capability yet (Communications) has none. The scopes a
+# this way: a room with no device capability yet has none. The scopes a
 # tool requires are the row's own capabilities (`capability`, `also`) and need no entry. A room
 # that is switched off takes its scopes away on top of this (`create_mcp_server`).
 OPTIONAL_SCOPE_CAPABILITY: Final[Mapping[str, str]] = {
     "automation:read": "companion:automations:read",
+    "communications:read": "companion:communications:read",
+    "communications:write": "companion:communications:write",
     "contacts:read": "companion:contacts:read",
     "contacts:write": "companion:contacts:write",
     "journal:read": "companion:journal:read",
@@ -212,8 +357,8 @@ OPTIONAL_SCOPE_CAPABILITY: Final[Mapping[str, str]] = {
     "priorities:write": "companion:priorities:write",
     "projects:read": "companion:tasks:read",
     "projects:write": "companion:work:write",
-    "review:read": "companion:review",
-    "review:write": "companion:review",
+    "review:read": "companion:review:read",
+    "review:write": "companion:review:write",
     "shopping:read": "companion:shopping:read",
     "shopping:write": "companion:shopping:write",
     "tasks:read": "companion:tasks:read",
@@ -232,7 +377,6 @@ UNREVIEWED: Final = "Not reviewed for devices yet; reviewed with its room, one r
 _DENIED_SCOPE_TOOLS: Final = (
     "begin_communication_delivery",
     "record_communication_delivery",
-    "list_ai_steps",
     "start_ai_step",
     "report_ai_step_result",
     "start_automation_run",
@@ -247,43 +391,11 @@ _PHOTO_TOOLS: Final = (
     "restore_journal_photo",
 )
 
-_UNREVIEWED_JOURNAL: Final = (
-    "list_journal_entries",
-    "get_journal_entry",
-    "get_journal_day",
-    "get_daily_journal_summary",
-    "get_journal_source",
-    "list_pending_journal",
-    "create_journal_source",
-    "create_manual_journal_entry",
-    "write_journal_entry",
-    "update_journal_entry",
-    "set_daily_journal_summary",
-    "get_journal_draft",
-    "update_journal_draft",
-    "reject_journal_draft",
-    "finalize_journal_draft",
-)
-
-_UNREVIEWED_SHOPPING: Final = (
-    "list_shopping_lists",
-    "get_shopping_list",
-    "create_shopping_list",
-    "update_shopping_list",
-    "add_shopping_items",
-    "update_shopping_item",
-    "set_shopping_item_purchased",
-    "set_shopping_items_purchased",
-)
-
 _UNREVIEWED_WORK: Final = (
     "list_trash",
     "move_to_trash",
     "restore_from_trash",
-    "search",
-    "recall_memory",
     "set_license_key",
-    "get_today_brief",
     "get_review_queue",
     "list_tasks",
     "get_work_agenda",
@@ -292,13 +404,6 @@ _UNREVIEWED_WORK: Final = (
     "update_task",
     "complete_task",
     "restore_task",
-    "set_ai_plan",
-    "get_ai_plan",
-    "approve_ai_plan",
-    "run_ai_plan",
-    "cancel_ai_step_run",
-    "review_ai_step_result",
-    "get_ai_step_run",
     "list_suggestions",
     "get_suggestion",
     "decide_suggestions",
@@ -306,20 +411,9 @@ _UNREVIEWED_WORK: Final = (
     "undo_suggestion",
 )
 
-_UNREVIEWED_START: Final = (
-    "get_start",
-    "get_review",
-    "get_review_card",
-    "answer_review",
-    "update_review_settings",
-    "suspend_review_card",
-)
+_UNREVIEWED_START: Final = ("get_start",)
 
 _UNREVIEWED_COMMUNICATIONS: Final = (
-    "get_communications",
-    "get_communication_item",
-    "save_communication_items",
-    "save_communication_draft",
     "set_communication_context",
     "record_communication_review",
     "poll_communications",
@@ -351,8 +445,6 @@ NOT_ON_DEVICES: Final[Mapping[str, str]] = {
     "export_automation_report_html": FILE_EXPORT,
     **dict.fromkeys(
         (
-            *_UNREVIEWED_JOURNAL,
-            *_UNREVIEWED_SHOPPING,
             *_UNREVIEWED_WORK,
             *_UNREVIEWED_START,
             *_UNREVIEWED_COMMUNICATIONS,

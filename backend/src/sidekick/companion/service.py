@@ -43,9 +43,10 @@ RENEWAL_GRACE = timedelta(minutes=10)
 MAX_RENEWALS_PER_DAY = 5
 RENEWED_VIA_PREVIOUS_REASON = "via_previous_token"
 GRANT_NO_CHANGE_REASON = "no_change"
-# The `app` preset (`sidekick-companion pair --preset app`), the phone's rights. The command line
-# imports it from here so the startup widening and the preset cannot drift apart.
-APP_PRESET_SCOPES = frozenset(
+# What the `app` preset held when a phone was first widened at server start. A phone that was
+# widened then holds all of these and `companion:today:read` (the then-complete device rights); a
+# watch or a narrow device does not hold them all, so this floor tells them apart.
+FIRST_WIDENED_PHONE_SCOPES = frozenset(
     {
         "companion:tasks:read",
         "companion:tasks:complete",
@@ -64,6 +65,12 @@ APP_PRESET_SCOPES = frozenset(
         "companion:library:read",
         "companion:library:write",
         "companion:review",
+    }
+)
+# The `app` preset (`sidekick-companion pair --preset app`), the phone's rights. The command line
+# imports it from here so the startup widening and the preset cannot drift apart.
+APP_PRESET_SCOPES = FIRST_WIDENED_PHONE_SCOPES | frozenset(
+    {
         "companion:priorities:read",
         "companion:priorities:write",
         "companion:ready:read",
@@ -78,6 +85,15 @@ APP_PRESET_SCOPES = frozenset(
         "companion:automations:read",
         "companion:automations:write",
         "companion:automations:decide",
+        "companion:work:decide",
+        "companion:shoppinglist:read",
+        "companion:shoppinglist:write",
+        "companion:journal:erase",
+        "companion:review:read",
+        "companion:review:write",
+        "companion:communications:read",
+        "companion:communications:write",
+        "companion:search:read",
     }
 )
 # What every version of the `app` preset held. A device that holds these and only things the preset
@@ -87,12 +103,22 @@ PHONE_CORE_SCOPES = frozenset(
 )
 # The audit reason of the startup widening (`CompanionDeviceService.widen_phones`).
 WIDENED_REASON = "default_all"
+TODAY_READ_SCOPE = "companion:today:read"
 
 
 def is_preset_phone(held: frozenset[str]) -> bool:
-    """Whether a device with these capabilities was paired as a phone (see `widen_phones`)."""
+    """Whether a device with these capabilities was paired as a phone (see `widen_phones`).
 
-    return PHONE_CORE_SCOPES <= held <= APP_PRESET_SCOPES
+    A phone holds the core and nothing outside the preset. One that was widened before holds
+    `companion:today:read` too, which the preset leaves out; it counts only when it also holds
+    everything the first widening gave, so a watch granted task reading stays narrow.
+    """
+
+    if not held >= PHONE_CORE_SCOPES:
+        return False
+    if TODAY_READ_SCOPE in held:
+        return FIRST_WIDENED_PHONE_SCOPES <= held <= APP_PRESET_SCOPES | {TODAY_READ_SCOPE}
+    return held <= APP_PRESET_SCOPES
 
 
 RENEWAL_RATE_WINDOW = timedelta(hours=24)
@@ -405,11 +431,12 @@ class CompanionDeviceService:
         Owner's decision 2026-12-16 (ADR-005 amendment): one owner, the phone holds all, so a phone
         paired before a room existed needs no `grant`. There is no marker column, so a phone is
         recognised by what it holds (`is_preset_phone`): the core of every version of the `app`
-        preset, nothing outside that preset, and no `companion:today:read`. A device that was
-        paired narrow on purpose (`--scope` without the core) and a watch are left alone. It only
-        adds, and a revoked or expired device is never touched, so revoking a lost device still
-        works. Idempotent: a device that already holds all leaves no audit row. Each changed
-        device gets one audit row with the reason `default_all`.
+        preset and nothing outside that preset; a phone widened before, which holds
+        `companion:today:read` as well, is recognised too (it still gets what has come since). A
+        device that was paired narrow on purpose (`--scope` without the core) and a watch are left
+        alone. It only adds, and a revoked or expired device is never touched, so revoking a lost
+        device still works. Idempotent: a device that already holds all leaves no audit row. Each
+        changed device gets one audit row with the reason `default_all`.
         """
 
         now = self._clock()

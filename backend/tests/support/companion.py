@@ -23,12 +23,12 @@ TITLE = "Ring tandläkaren companion-hemlig-titel"
 OWNER_SCOPES = frozenset(MCP_SCOPES)
 
 
-def companion_app(enabled_rooms: str = DEFAULT_ENABLED_ROOMS) -> FastAPI:
+def companion_app(enabled_rooms: str = DEFAULT_ENABLED_ROOMS, **settings: object) -> FastAPI:
     """The app of a fresh instance: by default the rooms it shows without being told, so the
     opt-in Communications room is off unless a test names it."""
 
     settings = make_settings().model_copy(
-        update={"companion_enabled": True, "enabled_rooms": enabled_rooms}
+        update={"companion_enabled": True, "enabled_rooms": enabled_rooms, **settings}
     )
     return create_app(settings, database_factory())
 

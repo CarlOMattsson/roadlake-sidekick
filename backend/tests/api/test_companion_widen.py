@@ -2,9 +2,9 @@
 (ADR-005 amendment 2026-12-16).
 
 The server widens a live phone when it starts. A phone is recognised by what it holds (the core of
-every version of the preset, nothing outside it, no `companion:today:read`), so a device paired
-narrow on purpose, a watch, a revoked device and an expired one keep what they had, and revoking a
-lost phone still works.
+every version of the preset and nothing outside it; one widened before also holds
+`companion:today:read`), so a device paired narrow on purpose, a watch, a revoked device and an
+expired one keep what they had, and revoking a lost phone still works.
 """
 
 from __future__ import annotations
@@ -19,7 +19,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from sidekick.companion.service import APP_PRESET_SCOPES, CompanionDeviceService, is_preset_phone
+from sidekick.companion.service import (
+    APP_PRESET_SCOPES,
+    FIRST_WIDENED_PHONE_SCOPES,
+    CompanionDeviceService,
+    is_preset_phone,
+)
 from sidekick.shared.auth import COMPANION_SCOPES
 from sidekick.shared.persistence.models import AuditEventRow, PersonalAccessTokenRow
 from tests.support.companion import bearer, companion_app, devices, owner
@@ -27,6 +32,8 @@ from tests.support.companion import bearer, companion_app, devices, owner
 # What a phone paired with the first `app` preset held.
 PHONE = {"companion:tasks:read", "companion:tasks:complete", "companion:push"}
 WATCH = {"companion:today:read", "companion:tasks:complete", "companion:shopping:read"}
+# What a phone widened by an earlier server holds: the first widening's rights and today's tasks.
+WIDENED_BEFORE = set(FIRST_WIDENED_PHONE_SCOPES | {"companion:today:read"})
 SHOPPING = "/companion/v1/shopping/lists"
 SENTINEL = "widen-secret-sentinel-42"
 
@@ -67,7 +74,10 @@ def test_the_phone_rule_names_the_core_the_preset_and_no_watch() -> None:
     assert not is_preset_phone(frozenset({"companion:tasks:read"}))
     # A watch that was also given `companion:tasks:read` still holds `companion:today:read`.
     assert not is_preset_phone(frozenset(PHONE | {"companion:today:read"}))
-    assert not is_preset_phone(COMPANION_SCOPES)
+    # A phone widened before holds `companion:today:read` and what the first widening gave.
+    assert is_preset_phone(frozenset(WIDENED_BEFORE))
+    assert is_preset_phone(COMPANION_SCOPES)
+    assert not is_preset_phone(frozenset(WIDENED_BEFORE | {"companion:ai:run"}))
 
 
 @pytest.mark.integration
@@ -95,6 +105,21 @@ def test_widening_is_idempotent_and_leaves_no_second_audit_row() -> None:
 
 
 @pytest.mark.integration
+def test_a_phone_widened_before_gets_what_has_come_since() -> None:
+    app = companion_app()
+    user_id = owner(app)
+    token = pair(app, user_id, WIDENED_BEFORE)
+    assert scopes_of(app, user_id) == [frozenset(WIDENED_BEFORE)]
+    with TestClient(app) as client:
+        assert scopes_of(app, user_id) == [COMPANION_SCOPES]
+        assert client.get(SHOPPING, headers=bearer(token)).status_code == 200
+    assert widened_rows(app, user_id) == 1
+    assert devices(app).widen_phones() == 0
+    assert scopes_of(app, user_id) == [COMPANION_SCOPES]
+    assert widened_rows(app, user_id) == 1
+
+
+@pytest.mark.integration
 def test_a_device_paired_narrow_on_purpose_and_a_watch_are_left_alone() -> None:
     app = companion_app()
     user_id = owner(app)
@@ -104,6 +129,8 @@ def test_a_device_paired_narrow_on_purpose_and_a_watch_are_left_alone() -> None:
         WATCH,
         WATCH | {"companion:tasks:read"},  # a watch that was granted task reading
         PHONE | {"companion:today:read"},
+        # A watch given some phone rights is not a phone widened before.
+        WATCH | PHONE,
     ]
     for scopes in narrow:
         pair(app, user_id, scopes)

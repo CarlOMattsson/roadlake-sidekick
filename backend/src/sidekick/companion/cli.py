@@ -126,6 +126,16 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
             "tasks, link external references, and move tasks to the trash and restore them"
         ),
     },
+    "companion:work:decide": {
+        "sv": (
+            "godkänna en plan för AI-steg för exakt den plan du ser; planen körs bara efter ditt "
+            "godkännande, inom kostnadstaken (kräver även tasks:read)"
+        ),
+        "en": (
+            "approve a plan for AI steps for exactly the plan you see; it runs only after your "
+            "approval, within the cost caps (also needs tasks:read)"
+        ),
+    },
     "companion:work:erase": {
         "sv": (
             "radera uppgifter i papperskorgen för gott, tömma den och ta bort en extern "
@@ -292,6 +302,68 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
             "your approval (also needs automations:read)"
         ),
     },
+    "companion:shoppinglist:read": {
+        "sv": "läsa inköpslistor och varor via verktygen (klockan har inte denna rättighet)",
+        "en": "read shopping lists and items through the tools (the watch does not hold this)",
+    },
+    "companion:shoppinglist:write": {
+        "sv": (
+            "skapa och ändra inköpslistor, lägga till och ändra varor och markera dem som köpta "
+            "via verktygen (kräver även shoppinglist:read; klockan har inte denna rättighet)"
+        ),
+        "en": (
+            "create and change shopping lists, add and change items and mark them bought through "
+            "the tools (also needs shoppinglist:read; the watch does not hold this)"
+        ),
+    },
+    "companion:journal:erase": {
+        "sv": (
+            "lägga ett dagboksutkast åt sidan eller slutföra det, vilket inte kan ångras "
+            "(kräver även journal:read)"
+        ),
+        "en": (
+            "put a journal draft aside or finish it, which cannot be undone "
+            "(also needs journal:read)"
+        ),
+    },
+    "companion:review:read": {
+        "sv": "läsa repetitionens antal och inställningar (korten är text från biblioteket)",
+        "en": "read the repetition counts and settings (a card is library text)",
+    },
+    "companion:review:write": {
+        "sv": (
+            "öppna och besvara repetitionskort, pausa ett kort och ändra repetitionens "
+            "inställningar (kräver även review:read, och library:read för korten)"
+        ),
+        "en": (
+            "open and answer repetition cards, pause a card and change the repetition settings "
+            "(also needs review:read, and library:read for the cards)"
+        ),
+    },
+    "companion:communications:read": {
+        "sv": "läsa Kommunikation: ärendena i kön och ett ärende med dess utkast",
+        "en": "read Communications: the matters in the queue, and one matter with its drafts",
+    },
+    "companion:communications:write": {
+        "sv": (
+            "spara ärenden och skriva utkast till svar; ett utkast godkänns inte härifrån "
+            "(kräver även communications:read)"
+        ),
+        "en": (
+            "save matters and write reply drafts; a draft is not approved from here "
+            "(also needs communications:read)"
+        ),
+    },
+    "companion:search:read": {
+        "sv": (
+            "söka, minnas och se dagens överblick, bara i de rum enheten också får läsa "
+            "(uppgifter, projekt, kontakter, dagbok)"
+        ),
+        "en": (
+            "search, recall from memory and see the day\u2019s overview, only in the rooms the "
+            "device may also read (tasks, projects, contacts, journal)"
+        ),
+    },
     "companion:review": {
         "sv": "repetera kort: läsa dagens kort och svara på dem (korten är text från biblioteket)",
         "en": "repeat cards: read the day\u2019s cards and answer them (a card is library text)",
@@ -449,7 +521,10 @@ def build_parser() -> argparse.ArgumentParser:
         "companion:library:read/write + companion:review + companion:priorities:read/write + "
         "companion:ready:read/write + companion:contacts:read/write/erase + "
         "companion:control:read + companion:memory:write/erase + companion:connections:admin + "
-        "companion:automations:read/write/decide); "
+        "companion:automations:read/write/decide + companion:work:decide + "
+        "companion:journal:erase + companion:shoppinglist:read/write + "
+        "companion:review:read/write + companion:communications:read/write + "
+        "companion:search:read); "
         "watch = today's tasks and the shopping list, read, tick off and move to another day "
         "(companion:today:read + companion:tasks:complete + companion:tasks:reschedule + "
         "companion:shopping:read/write)",

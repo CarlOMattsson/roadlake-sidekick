@@ -370,6 +370,10 @@ COMPANION_NOT_CALLED: dict[str, str] = {
     "POST /tools/approve_automation": "needs a ticket that only a read of the caller's own "
     "automation hands out; another owner's automation is refused in "
     "tests/api/test_companion_automations.py",
+    "POST /tools/approve_ai_plan": "needs a ticket that only a read of the caller's own plan "
+    "hands out; another owner's plan is refused in tests/api/test_companion_ai_plan_tools.py",
+    "POST /tools/run_ai_plan": "needs a ticket that only a read of the caller's own plan hands "
+    "out; another owner's plan is refused in tests/api/test_companion_ai_plan_tools.py",
     "POST /pair": "exchanges a pairing secret; no owner credential, no record id",
     "POST /pair/requests": "a device asks to be paired; no owner credential, no record id, and the "
     "owner is the one whose window is open; the sweep for two owners is "
@@ -387,6 +391,14 @@ COMPANION_NOT_CALLED: dict[str, str] = {
     "PUT /license": "an instance-wide setting; no owner data",
     "POST /journal/photos": "takes a multipart form, not JSON; the sweep for it is "
     "tests/api/test_companion_photos.py",
+}
+
+
+# Routes whose generated sample is refused for a reason of the sample, not of ownership: the call
+# is still made for B and checked for leaks and for changes to A.
+COMPANION_BASELINE_MAY_BE_REFUSED: dict[str, str] = {
+    "POST /tools/set_daily_journal_summary": "the sample fingerprint is not the day's current one "
+    "(conflict)",
 }
 
 
@@ -452,6 +464,20 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "POST /tools/list_saved_work_views": "lists the caller's own saved views; takes no id",
     "POST /tools/create_domain": "creates the caller's own Domain from a name; takes no id",
     "POST /tools/create_saved_work_view": "creates the caller's own view from a name and filters",
+    "POST /tools/list_journal_entries": "pages the caller's own entries by date range",
+    "POST /tools/get_journal_day": "addressed by a date inside the caller's own journal",
+    "POST /tools/get_daily_journal_summary": "addressed by a date inside the caller's own journal",
+    "POST /tools/list_pending_journal": "lists the caller's own pending sources by date range",
+    "POST /tools/set_daily_journal_summary": "writes the caller's own day, addressed by date and "
+    "fingerprint",
+    "POST /tools/list_shopping_lists": "pages the caller's own lists",
+    "POST /tools/create_shopping_list": "creates the caller's own list from a name",
+    "POST /tools/get_review": "counts the caller's own cards that are up today; names no card",
+    "POST /tools/update_review_settings": "the caller's own switch and limits; one row per owner, "
+    "no id",
+    "POST /tools/search": "searches the caller's own records by a text; takes no id",
+    "POST /tools/recall_memory": "recalls the caller's own facts by a text; takes no id",
+    "POST /tools/get_today_brief": "reads the caller's own day; takes no id",
 }
 
 
@@ -631,6 +657,11 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                             )
                         elif changed := _changed_tables(before_all, whole_digest(admin)):
                             violations.append(f"{label}: an answer still changed rows in {changed}")
+                    elif (
+                        _tool_of(route),
+                        str(slot.path[0]),
+                    ) in NOOP_SUCCESS and response.status_code == 200:
+                        pass
                     elif not _refuses_foreign_record(route, response):
                         violations.append(
                             f"{label}: write answered {response.status_code} {response.text[:160]}"
@@ -649,7 +680,13 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                 if method == "GET" or not (path_slots or body_slots):
                     scenarios += 1
                     response, sent = call(route, method, None, owner_b, owner_a)
-                    if not 200 <= response.status_code < 300 or leaked(
+                    # A sample that is refused for a reason of the sample, not of ownership, still
+                    # has to leak nothing (see `COMPANION_BASELINE_MAY_BE_REFUSED`).
+                    refused = key in COMPANION_BASELINE_MAY_BE_REFUSED and response.status_code in (
+                        409,
+                        422,
+                    )
+                    if not (200 <= response.status_code < 300 or refused) or leaked(
                         response.text, owner_a, sent
                     ):
                         violations.append(f"{key}@own: {response.status_code} or a leak")

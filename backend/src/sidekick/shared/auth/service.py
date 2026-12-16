@@ -115,6 +115,23 @@ COMPANION_ROOM_SCOPES = frozenset(
         "companion:automations:read",
         "companion:automations:write",
         "companion:automations:decide",
+        # Approving the plan for AI steps of a Task (ADR-016): the owner's decision, on the phone.
+        "companion:work:decide",
+        # The shopping lists through the device tools (ADR-016). The watch holds
+        # `companion:shopping:read|write`, which open its own routes, and not these.
+        "companion:shoppinglist:read",
+        "companion:shoppinglist:write",
+        # Journal drafts (ADR-016): putting a draft aside or finishing it cannot be undone.
+        "companion:journal:erase",
+        # Repetition (ADR-016): the day's counts and the cards, and answering them.
+        "companion:review:read",
+        "companion:review:write",
+        # Communications (ADR-016): read the queue and a matter, save matters and reply drafts.
+        # Approving a reply is a decision of its own and is not among these.
+        "companion:communications:read",
+        "companion:communications:write",
+        # Search, memory recall and the overview, each narrowed to the rooms the device can read.
+        "companion:search:read",
     }
 )
 # `companion:start:read` reads the Start view and `companion:suggestions:read` the inbox of

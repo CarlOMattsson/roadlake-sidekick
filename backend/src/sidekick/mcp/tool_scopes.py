@@ -209,8 +209,10 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         "get_daily_journal_summary",
         "get_journal_source",
         "list_pending_journal",
-        "get_journal_draft",
     ),
+    # A draft names Projects, Tasks and Contacts in its catalogue, suggestions and proposals, each
+    # only for a session that holds the read scope of that room.
+    "get_journal_draft": ToolScopes(("journal:read",), optional=_JOURNAL_RELATED_READS),
     # The day also lists the Communications matters touched on it, when the session may read them.
     "get_journal_day": ToolScopes(
         ("journal:read",), optional=("communications:read", "priorities:read")
@@ -222,7 +224,11 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         "update_journal_entry",
     ),
     **_tools(ToolScopes(("journal:write",)), "create_journal_source", "set_daily_journal_summary"),
-    **_tools(ToolScopes(("journal:write",)), "update_journal_draft", "reject_journal_draft"),
+    **_tools(
+        ToolScopes(("journal:write",), optional=_JOURNAL_RELATED_READS),
+        "update_journal_draft",
+        "reject_journal_draft",
+    ),
     # Journal photos (app-only): the reply of a write carries the stored record, like the others.
     "get_journal_photo": ToolScopes(("journal:read",)),
     **_tools(
@@ -236,15 +242,20 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         ToolScopes(("journal:write",), optional=(*_JOURNAL_RELATED_READS, "tasks:write")),
         "finalize_journal_draft",
     ),
-    # Shopping.
-    **_tools(ToolScopes(("shopping:read",)), "list_shopping_lists", "get_shopping_list"),
+    # Shopping. An item may name a gift recipient: naming one needs `contacts:read`, and the name
+    # shows in an answer only to a session that holds it.
+    "list_shopping_lists": ToolScopes(("shopping:read",)),
+    "get_shopping_list": ToolScopes(("shopping:read",), optional=("contacts:read",)),
     **_tools(
         ToolScopes(("shopping:write",)),
         "create_shopping_list",
         "update_shopping_list",
+        "set_shopping_item_purchased",
+    ),
+    **_tools(
+        ToolScopes(("shopping:write",), optional=("contacts:read",)),
         "add_shopping_items",
         "update_shopping_item",
-        "set_shopping_item_purchased",
         "set_shopping_items_purchased",
     ),
     # Overview, search and memory: each answers with the parts the session can read.

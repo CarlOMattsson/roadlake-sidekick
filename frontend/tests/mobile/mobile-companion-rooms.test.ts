@@ -29,8 +29,9 @@ describe("Shopping over the companion transport", () => {
       expect(COMPANION_TOOLS).toContain(tool);
       expect(transport.supportsTool(tool)).toBe(true);
     }
-    // The bulk purchase is not in the app.
-    expect(transport.supportsTool("set_shopping_items_purchased")).toBe(false);
+    // The bulk purchase has no route of its own: the device tool gateway answers it.
+    expect(transport.supportsTool("set_shopping_items_purchased")).toBe(true);
+    expect(SHOPPING_TOOLS).not.toContain("set_shopping_items_purchased");
     expect(Object.keys(SHOPPING_ROUTES).sort()).toEqual(
       [...SHOPPING_TOOLS].sort(),
     );
@@ -219,7 +220,7 @@ describe("Shopping over the companion transport", () => {
 });
 
 describe("Journal over the companion transport", () => {
-  it("lists the tools it answers, and the AI and review tools are not among them", () => {
+  it("lists the tools its own routes answer; the drafts and the summary go through the gateway", () => {
     const { transport } = setup();
     for (const tool of JOURNAL_TOOLS) {
       expect(COMPANION_TOOLS).toContain(tool);
@@ -235,8 +236,10 @@ describe("Journal over the companion transport", () => {
       "set_daily_journal_summary",
       "create_journal_source",
       "create_manual_journal_entry",
-    ])
-      expect(transport.supportsTool(tool)).toBe(false);
+    ]) {
+      expect(transport.supportsTool(tool)).toBe(true);
+      expect(JOURNAL_TOOLS).not.toContain(tool);
+    }
     expect(Object.keys(JOURNAL_ROUTES).sort()).toEqual(
       [...JOURNAL_TOOLS].sort(),
     );
@@ -508,12 +511,10 @@ describe("Shopping and Journal writes: keys and errors", () => {
   });
 
   it.each([
-    "set_shopping_items_purchased",
-    "list_pending_journal",
-    "get_journal_draft",
-    "finalize_journal_draft",
-    "set_daily_journal_summary",
-    "create_manual_journal_entry",
+    "search_library",
+    "decide_communication_draft",
+    "propose_review_facts",
+    "export_library_vault",
   ])("answers %s with NotInAppError and sends nothing", async (name) => {
     const { native, transport } = setup();
     await expect(transport.call(name, {})).rejects.toBeInstanceOf(

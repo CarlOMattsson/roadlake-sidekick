@@ -11,6 +11,10 @@
  *   the contact tools (CONTACT_TOOLS below), the same way; list_task_contacts keeps its own route (below)
  *   the structure tools (STRUCTURE_TOOLS below): Domains, Processes, Projects, tags and saved views, the same way
  *   the Work board and steps tools (BOARD_TOOLS below), the same way; list_task_external_references keeps its own route
+ *   the plan for AI steps (AI_PLAN_TOOLS below): read, set, approve and run (each with its ticket) and review; starting a step is not here
+ *   the Journal summary, pending sources and drafts (JOURNAL_TOOLS below), set_shopping_items_purchased and the
+ *   Repetition tools (REVIEW_TOOLS below), the same way; the rest of Journal and Shopping keep their own routes
+ *   search, recall_memory and get_today_brief (SEARCH_TOOLS) and the Communications reads and saves (COMMUNICATIONS_TOOLS)
  *
  * Still closed: the name must be in `GATEWAY_TOOLS`, which only grows with the server's table; no URL or path comes from
  * the caller, and a write carries its key in the Idempotency-Key header (never in the body, which the server refuses).
@@ -19,7 +23,7 @@
  *
  * The tool's answer is wrapped (`{ api_version, tool, structured, tickets? }`); `structuredOf` takes the content out.
  * `tickets` are the decision tickets the tool issued (decision-tickets.ts). `DeviceTickets` keeps them and puts the one a
- * decision tool needs (revoke_connection, approve_automation) into that call, once, as the bridge does in Claude.
+ * decision tool needs (revoke_connection, approve_automation, approve_ai_plan) into that call, once, as the bridge does in Claude.
  */
 import {
   decisionTool,
@@ -99,6 +103,69 @@ const BOARD_TOOLS = [
   "link_external_reference_to_task",
 ] as const;
 
+/**
+ * The plan for AI steps of a Task (companion:tasks:read to read, companion:work:write to write, companion:work:decide to
+ * approve): the plan and its steps, the runs, and the owner's review of a result. approve_ai_plan and run_ai_plan take the
+ * ticket get_ai_plan handed this phone. Starting a step and reporting its result are not device tools.
+ */
+const AI_PLAN_TOOLS = [
+  "get_ai_plan",
+  "set_ai_plan",
+  "approve_ai_plan",
+  "run_ai_plan",
+  "list_ai_steps",
+  "get_ai_step_run",
+  "cancel_ai_step_run",
+  "review_ai_step_result",
+] as const;
+
+/**
+ * The Journal tools the room's own routes (companion-journal.ts) do not answer: the daily summary, the sources that wait
+ * for review and their drafts, a source and a hand-made entry made from one (companion:journal:read|write|erase). The
+ * entries, the day, a source's text and the entry writes stay on their routes, which keep the outbox.
+ */
+const JOURNAL_TOOLS = [
+  "get_daily_journal_summary",
+  "set_daily_journal_summary",
+  "list_pending_journal",
+  "create_journal_source",
+  "create_manual_journal_entry",
+  "get_journal_draft",
+  "update_journal_draft",
+  "reject_journal_draft",
+  "finalize_journal_draft",
+] as const;
+
+/**
+ * The day's repetition (companion:review:read|write): the counts, a card, an answer, a pause and the settings. The
+ * counts and the card are reads; every other tool changes something.
+ */
+const REVIEW_TOOLS = [
+  "get_review",
+  "get_review_card",
+  "answer_review",
+  "suspend_review_card",
+  "update_review_settings",
+] as const;
+
+/**
+ * Search, memory recall and the day's overview (companion:search:read). Each answers with the kinds of record of the
+ * rooms this phone can also read, so the room gets nothing of a room the server did not open for it.
+ */
+const SEARCH_TOOLS = ["search", "recall_memory", "get_today_brief"] as const;
+
+/**
+ * Communications (companion:communications:read|write): the queue, one matter with its drafts, and saving matters and
+ * reply drafts. A draft is saved as editing, ready for review or cancelled; deciding on it and sending it are not in the
+ * list, so this phone offers no approval and no hand-over.
+ */
+const COMMUNICATIONS_TOOLS = [
+  "get_communications",
+  "get_communication_item",
+  "save_communication_items",
+  "save_communication_draft",
+] as const;
+
 /** The tools answered by the gateway. A name is added when the backend table lists it. */
 export const GATEWAY_TOOLS = [
   "get_priorities",
@@ -110,6 +177,11 @@ export const GATEWAY_TOOLS = [
   ...CONTACT_TOOLS,
   ...STRUCTURE_TOOLS,
   ...BOARD_TOOLS,
+  ...AI_PLAN_TOOLS,
+  ...JOURNAL_TOOLS,
+  ...REVIEW_TOOLS,
+  // Shopping: the batch tick-off; the lists and items have their own routes (companion-shopping.ts).
+  "set_shopping_items_purchased",
   // Control: changes, activity, memory, AI use and the connections of the owner (revoke_connection takes a ticket).
   "list_recent_changes",
   "show_work_changes",
@@ -126,6 +198,8 @@ export const GATEWAY_TOOLS = [
   "save_automation",
   "approve_automation",
   "get_automation_report",
+  ...SEARCH_TOOLS,
+  ...COMMUNICATIONS_TOOLS,
 ] as const;
 
 /** The gateway tools that change something: they are sent with an idempotency key. */
@@ -143,6 +217,20 @@ const GATEWAY_WRITES: ReadonlySet<string> = new Set([
   ...BOARD_TOOLS.filter(
     (name) => name !== "get_work_board" && name !== "list_step_actions",
   ),
+  ...AI_PLAN_TOOLS.filter(
+    (name) =>
+      name !== "get_ai_plan" &&
+      name !== "list_ai_steps" &&
+      name !== "get_ai_step_run",
+  ),
+  ...JOURNAL_TOOLS.filter(
+    (name) => !name.startsWith("get_") && !name.startsWith("list_"),
+  ),
+  ...REVIEW_TOOLS.filter(
+    (name) => name !== "get_review" && name !== "get_review_card",
+  ),
+  "set_shopping_items_purchased",
+  ...COMMUNICATIONS_TOOLS.filter((name) => name.startsWith("save_")),
 ]);
 
 const BASE = "/companion/v1/tools/";

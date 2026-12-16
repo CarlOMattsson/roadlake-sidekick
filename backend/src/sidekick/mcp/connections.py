@@ -76,13 +76,20 @@ _REQUIRES_APP = {REQUIRES_APP_META: True, **ticket_binding("connection_id", "kin
 REVOKE_ACTION = "revoke_connection"
 
 
+# A device holds every capability of the app preset, so the list of one connection must be able to
+# name all of them as the set grows; a test keeps the bound above the number that exist.
+MAX_CAPABILITIES = 64
+
+
 class ConnectionRecord(Output):
     """One connection. No token, key, hash or push endpoint exists in it."""
 
     kind: ConnectionKind
     id: UUID
     label: Annotated[str, Field(max_length=120)]
-    capabilities: Annotated[list[Annotated[str, Field(max_length=64)]], Field(max_length=32)]
+    capabilities: Annotated[
+        list[Annotated[str, Field(max_length=64)]], Field(max_length=MAX_CAPABILITIES)
+    ]
     status: Literal["active", "expired", "revoked"]
     created_at: datetime
     last_used_at: datetime | None
