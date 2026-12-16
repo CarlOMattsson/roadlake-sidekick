@@ -43,6 +43,8 @@ export type Planned = {
   queue?: Queueable;
   /** A photo for a day: sent with `SidekickNative.uploadJournalPhoto` (the native side builds the form), not as `request`. */
   photo?: PhotoUploadOptions;
+  /** The answer is a device tool's wrapped one (`{ structured }`, companion-tools.ts): the room gets the structured content. */
+  unwrap?: boolean;
 };
 
 /** The transport's own checks. Each refuses with the closed `validation_error` before anything is sent. */

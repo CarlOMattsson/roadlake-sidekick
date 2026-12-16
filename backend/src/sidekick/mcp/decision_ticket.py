@@ -251,14 +251,19 @@ def with_tickets(
     tickets: DecisionTickets | None,
     actor: Actor,
     entries: Iterable[TicketEntry],
+    client_id: Callable[[], str] | None = None,
 ) -> ToolResult:
     """Add the tickets for `entries` to the result's `_meta`, never to its content.
 
     A server built without a ticket signer (a test that registers one module) adds nothing.
+    `client_id` names who the tickets are for: the OAuth client of the request on the public
+    server, the paired device on the device tool server (`sidekick.companion.device_gateway`).
     """
 
     issued = (
-        tickets.issue_all(entries, owner=str(actor.user_id), client=request_client_id())
+        tickets.issue_all(
+            entries, owner=str(actor.user_id), client=(client_id or request_client_id)()
+        )
         if tickets is not None
         else {}
     )

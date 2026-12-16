@@ -16,6 +16,7 @@ import pytest
 
 from sidekick.api.companion import create_companion_router
 from sidekick.api.public_surface import COMPANION_ROUTES, is_companion_route
+from sidekick.companion.device_tools import DEVICE_TOOLS
 
 CADDYFILE = Path(__file__).resolve().parents[3] / "deploy" / "selfhost" / "Caddyfile.example"
 UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -131,3 +132,20 @@ def test_the_proxy_caps_every_body_but_never_below_what_the_api_reads() -> None:
         caps = [item.max_body for item in matchers if item.forwards(spec.method, path)]
         assert len(caps) == 1 and caps[0] is not None, f"{spec.method} {path}: {caps}"
         assert caps[0] >= spec.body.max_bytes * CAP_TOLERANCE, f"{spec.method} {path}: {caps[0]}"
+
+
+def test_the_tool_rule_lists_exactly_the_rows_of_the_device_tool_table() -> None:
+    """One generated rule for every device tool (ADR-016): a tool added to `DEVICE_TOOLS` and not
+    to the Caddy example is a 404 behind the owner's proxy."""
+
+    (matcher,) = [item for item in _matchers() if item.name == "companion_post_tools"]
+    assert matcher.pattern is not None
+    prefix = "^/companion/v1/tools/("
+    assert matcher.pattern.pattern.startswith(prefix) and matcher.pattern.pattern.endswith(")$")
+    listed = matcher.pattern.pattern.removeprefix(prefix).removesuffix(")$").split("|")
+    assert sorted(listed) == sorted(DEVICE_TOOLS)
+    assert matcher.methods == {"POST"} and matcher.max_body == 256 * 1024
+    for name in DEVICE_TOOLS:
+        assert is_companion_route("POST", f"/companion/v1/tools/{name}")
+    assert not is_companion_route("POST", "/companion/v1/tools/get_task")
+    assert not is_companion_route("GET", "/companion/v1/tools/get_priorities")

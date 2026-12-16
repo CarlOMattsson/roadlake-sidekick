@@ -125,6 +125,18 @@ def test_the_companion_routes_do_not_import_the_mcp_layer() -> None:
         assert _imports_package(_runtime_imports(path), "sidekick.mcp") == [], path.name
 
 
+def test_only_the_device_gateway_of_the_companion_package_imports_the_mcp_layer() -> None:
+    """ADR-016: the companion adapter reaches the registered MCP tools in one place. The routes
+    import that module, never `sidekick.mcp`, so the dependency has a single, reviewed entrance."""
+
+    importers = sorted(
+        path.name
+        for path in (SRC / "companion").rglob("*.py")
+        if _imports_package(_runtime_imports(path), "sidekick.mcp")
+    )
+    assert importers == ["device_gateway.py"]
+
+
 def test_the_shared_structured_layer_imports_neither_interface() -> None:
     paths = sorted((SRC / "structured").glob("*.py"))
     assert paths

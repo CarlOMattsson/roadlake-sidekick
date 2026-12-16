@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from sidekick.companion.cli import PRESETS, SCOPE_DESCRIPTIONS
+from sidekick.companion.device_tools import DEVICE_TOOLS
 from sidekick.companion.operations import OPERATIONS
 from sidekick.mcp.tool_scopes import TOOL_SCOPES
 from sidekick.shared.auth import COMPANION_SCOPES, MCP_SCOPES, OPT_IN_SCOPES
@@ -415,7 +416,9 @@ def _mcp_scope_rows() -> list[str]:
 
 def _companion_routes(scope: str) -> str:
     own = [operation.name for operation in OPERATIONS if operation.capability == scope]
+    own += [f"tool.{tool.name}" for tool in DEVICE_TOOLS.values() if tool.capability == scope]
     also = [operation.name for operation in OPERATIONS if operation.also == scope]
+    also += [f"tool.{tool.name}" for tool in DEVICE_TOOLS.values() if tool.also == scope]
     parts = [_code_list(own)] if own else []
     parts += [
         f"`{operation.name}` (in place of `{operation.capability}`)"

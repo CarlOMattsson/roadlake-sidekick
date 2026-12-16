@@ -1,0 +1,214 @@
+{
+  "get_priorities": {
+    "additionalProperties": false,
+    "properties": {
+      "include_history": {
+        "default": false,
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 20,
+        "maximum": 20,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "set_priorities": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "items": {
+          "additionalProperties": false,
+          "description": "One change. Each op names the fields it uses; a field it does not use is refused.\n\nThe published schema carries no defaults: a client that fills them in would send a null note on\na reword, which clears nothing and is refused.",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The priority, for every op but add."
+            },
+            "interpretation": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One line: what you read the entry as."
+            },
+            "link": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "domain",
+                        "project",
+                        "process",
+                        "contact",
+                        "task"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "links": {
+              "anyOf": [
+                {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "domain",
+                          "project",
+                          "process",
+                          "contact",
+                          "task"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "maxLength": 280,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What it means in practice."
+            },
+            "op": {
+              "enum": [
+                "add",
+                "reword",
+                "reorder",
+                "move",
+                "relink",
+                "verify_link",
+                "remove_link",
+                "remove",
+                "confirm"
+              ],
+              "type": "string"
+            },
+            "position": {
+              "anyOf": [
+                {
+                  "maximum": 3,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "replaces_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tier": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "top",
+                    "important",
+                    "not_now"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One short line."
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        "maxItems": 3,
+        "minItems": 1,
+        "type": "array"
+      },
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "expected_version",
+      "changes"
+    ],
+    "type": "object"
+  }
+}

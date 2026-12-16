@@ -32,6 +32,7 @@ from sidekick.api.companion import (
 )
 from sidekick.api.failed_auth import client_address
 from sidekick.api.pairing_budget import PairingBudget, PairingReservation
+from sidekick.companion.device_gateway import device_tool_names
 from sidekick.companion.service import (
     MAX_PAIRING_SECRET_LENGTH,
     CompanionDeviceService,
@@ -186,6 +187,8 @@ def make_device_status(
                 "enabled_rooms": enabled_rooms,
                 "timezone": _owner_timezone(request),
                 "push_enabled": _push_enabled(request),
+                # Additive: the tools of `/tools/<name>` this device may call now (ADR-016).
+                "tools": device_tool_names(credential, enabled_rooms),
             },
         )
 

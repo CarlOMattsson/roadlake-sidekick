@@ -50,6 +50,7 @@ The records are the files in [`adr/`](adr/); the [index](#adr-index) below lists
 | [ADR-013](adr/ADR-013-automations-and-suggestions.md)           | Accepted              | Automations propose, the owner decides, and an independent check gates only convenience |
 | [ADR-014](adr/ADR-014-journal-photo-storage.md)                 | Accepted              | Journal photos are content-addressed files with metadata in PostgreSQL                  |
 | [ADR-015](adr/ADR-015-communications-send-approval.md)          | Accepted              | Communications: the host sends, Sidekick holds the approved draft                       |
+| [ADR-016](adr/ADR-016-device-tool-gateway.md)                   | Accepted              | A paired device reaches the curated MCP tools through reviewed device tool routes       |
 
 ## Numbering
 

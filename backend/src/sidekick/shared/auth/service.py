@@ -96,6 +96,9 @@ COMPANION_ROOM_SCOPES = frozenset(
         "companion:journal:write",
         "companion:library:read",
         "companion:library:write",
+        # The device tools (ADR-016): the board of priorities, read and changed through the gateway.
+        "companion:priorities:read",
+        "companion:priorities:write",
     }
 )
 # `companion:start:read` reads the Start view and `companion:suggestions:read` the inbox of

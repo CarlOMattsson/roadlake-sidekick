@@ -175,6 +175,12 @@
 		method POST
 		path_regexp ^/companion/v1/suggestions/(decisions|group-approvals|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/undo)$
 	}
+	# The device tools (api/companion_tools.py): one POST route per row of companion/device_tools.py
+	# (ADR-016); a test compares this list with that table, so a tool added there is added here.
+	@companion_post_tools {
+		method POST
+		path_regexp ^/companion/v1/tools/(get_priorities|set_priorities)$
+	}
 	@companion_put {
 		method PUT
 		path /companion/v1/push/subscription
@@ -244,6 +250,13 @@
 		# Bodies here are a few suggestion ids, versions and a digest; the api caps them at 4 KiB.
 		request_body {
 			max_size 4KiB
+		}
+		reverse_proxy api:8000
+	}
+	handle @companion_post_tools {
+		# A tool's arguments as a JSON object; the api caps the body at 256 KiB.
+		request_body {
+			max_size 256KiB
 		}
 		reverse_proxy api:8000
 	}

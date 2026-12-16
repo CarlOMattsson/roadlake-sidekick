@@ -49,6 +49,8 @@ Device capabilities of a paired companion app (ADR-005). They are not applicatio
 | `companion:library:read` | read the reading library (saved sources and their text) | `library.list`, `library.item`; also needed by `library.capture`, `library.state` | off until named; in preset `app` |
 | `companion:library:write` | save a page or text to the reading library and mark a source read or read next (also needs library:read) | `library.capture`, `library.state` | off until named; in preset `app` |
 | `companion:license` | see the license status and enter the instance’s license key (owner only) | `license.show`, `license.set` | off until named; in preset `app` |
+| `companion:priorities:read` | read the priorities (the board of what matters most right now) | `tool.get_priorities`; also needed by `tool.set_priorities` | off until named; in preset `app` |
+| `companion:priorities:write` | change the priorities (also needs priorities:read) | `tool.set_priorities` | off until named; in preset `app` |
 | `companion:push` | receive notifications (register the phone’s push address) | `push.subscription`, `push.reminders` | off until named; in preset `app` |
 | `companion:review` | repeat cards: read the day’s cards and answer them (a card is library text) | `review.get`, `review.card`, `review.answer` | off until named; in preset `app` |
 | `companion:shopping:read` | read shopping lists and items | `shopping.lists`, `shopping.list`; also needed by `shopping.list_create`, `shopping.list_update`, `shopping.items_add`, `shopping.item_update`, `shopping.item_purchased`, `shopping.item_trash`, `shopping.item_untrash` | off until named; in preset `app`, `watch` |

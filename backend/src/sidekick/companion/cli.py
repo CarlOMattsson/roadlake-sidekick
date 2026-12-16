@@ -185,6 +185,14 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
             "(also needs library:read)"
         ),
     },
+    "companion:priorities:read": {
+        "sv": "läsa prioriteringarna (tavlan med vad som är viktigast just nu)",
+        "en": "read the priorities (the board of what matters most right now)",
+    },
+    "companion:priorities:write": {
+        "sv": "ändra prioriteringarna (kräver även priorities:read)",
+        "en": "change the priorities (also needs priorities:read)",
+    },
     "companion:review": {
         "sv": "repetera kort: läsa dagens kort och svara på dem (korten är text från biblioteket)",
         "en": "repeat cards: read the day\u2019s cards and answer them (a card is library text)",
@@ -339,7 +347,7 @@ def build_parser() -> argparse.ArgumentParser:
         "companion:shopping:read/write + "
         "companion:journal:read/write + companion:license + companion:start:read + "
         "companion:suggestions:read + companion:suggestions:decide + "
-        "companion:library:read/write + companion:review); "
+        "companion:library:read/write + companion:review + companion:priorities:read/write); "
         "watch = today's tasks and the shopping list, read, tick off and move to another day "
         "(companion:today:read + companion:tasks:complete + companion:tasks:reschedule + "
         "companion:shopping:read/write)",

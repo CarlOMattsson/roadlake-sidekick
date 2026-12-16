@@ -87,14 +87,21 @@ def source_of_call(
 class ToolChangeSource(Middleware):
     """Run each `tools/call` with the change source of the tool that was called."""
 
-    def __init__(self, mcp: FastMCP) -> None:
+    def __init__(self, mcp: FastMCP, fixed: ChangeSource | None = None) -> None:
         self._mcp = mcp
+        # A server whose every caller is the owner's own app (the device tool server) says so
+        # here instead of reading the tool's visibility or a request mark it never receives.
+        self._fixed: ChangeSource | None = fixed
 
     async def on_call_tool(
         self,
         context: MiddlewareContext[CallToolRequestParams],
         call_next: CallNext[CallToolRequestParams, ToolResult],
     ) -> ToolResult:
+        fixed = self._fixed
+        if fixed is not None:
+            with change_source(fixed):
+                return await call_next(context)
         tool = await self._mcp.get_tool(context.message.name)
         request = context.fastmcp_context.request_context if context.fastmcp_context else None
         source = source_of_call(
@@ -162,11 +169,16 @@ class OwnerDecisionsFromTheApp(Middleware):
     """
 
     def __init__(
-        self, mcp: FastMCP, tickets: DecisionTickets, actor_provider: Callable[[], Actor]
+        self,
+        mcp: FastMCP,
+        tickets: DecisionTickets,
+        actor_provider: Callable[[], Actor],
+        client_id: Callable[[], str] | None = None,
     ) -> None:
         self._mcp = mcp
         self._tickets = tickets
         self._actor_provider = actor_provider
+        self._client_id = client_id
 
     def _check_ticket(
         self, tool_meta: Mapping[str, object] | None, name: str, arguments: Mapping[str, object]
@@ -186,7 +198,9 @@ class OwnerDecisionsFromTheApp(Middleware):
             owner = str(self._actor_provider().user_id)
         except AuthenticationRequiredError:
             return "app_only"
-        verdict = self._tickets.verify(ticket, entry, owner=owner, client=request_client_id())
+        verdict = self._tickets.verify(
+            ticket, entry, owner=owner, client=(self._client_id or request_client_id)()
+        )
         return verdict if isinstance(verdict, SpentTicket) else f"decision_ticket_{verdict}"
 
     async def on_call_tool(

@@ -38,6 +38,8 @@ def test_operator_command_pairs_lists_and_revokes_without_printing_a_device_toke
         "companion:library:read",
         "companion:library:write",
         "companion:license",
+        "companion:priorities:read",
+        "companion:priorities:write",
         "companion:push",
         "companion:review",
         "companion:shopping:read",

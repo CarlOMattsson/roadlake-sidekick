@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from fastmcp import FastMCP
@@ -57,6 +58,7 @@ from sidekick.mcp.tool_context import ToolContext
 from sidekick.mcp.validation_errors import install_validation_error_redaction
 from sidekick.mcp.work_cards import register_work_card_tools
 from sidekick.mcp.work_tools import register_work_tools
+from sidekick.shared.change_source import ChangeSource
 from sidekick.shared.compat import local_provider_components
 from sidekick.shared.observability import register_trusted_mcp_names
 from sidekick.shared.observability.library_logs import withhold_record_content
@@ -106,11 +108,29 @@ TOOL_ARGUMENT_LOGGERS = (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class Channel:
+    """How one server instance reaches its callers, chosen when it is built and never read from a
+    global. The default is the public MCP endpoint: tickets are bound to the request's OAuth
+    client, the change source comes from the tool and the request, and the server is mounted on
+    HTTP. The device tool server (`sidekick.companion.device_gateway`) is called in process by a
+    paired device: its tickets are bound to the device, every change is the owner's own
+    (`you`), and no HTTP lookup is installed."""
+
+    client_id: Callable[[], str] | None = None
+    change_source: ChangeSource | None = None
+    http: bool = True
+
+
+PUBLIC_CHANNEL = Channel()
+
+
 def _register_tools(
     mcp: FastMCP,
     container: Container,
     actor_provider: Callable[[], Actor],
     tickets: DecisionTickets,
+    client_id: Callable[[], str] | None,
 ) -> None:
     """Register every tool module, in the order the tool list shows them."""
 
@@ -119,6 +139,7 @@ def _register_tools(
         actor_provider,
         lambda tool_name: instrument_mcp(container, tool_name),
         tickets,
+        client_id,
     )
     register_contacts_tools(mcp, ctx)
     register_journal_tools(mcp, ctx)
@@ -216,6 +237,7 @@ def create_mcp_server(
     *,
     actor_provider: Callable[[], Actor] = current_actor,
     enable_auth: bool = True,
+    channel: Channel = PUBLIC_CHANNEL,
 ) -> FastMCP:
     withhold_record_content(TOOL_ARGUMENT_LOGGERS, label="fastmcp tool")
     enabled = container.settings.enabled_room_set
@@ -232,15 +254,16 @@ def create_mcp_server(
         strict_input_validation=False,
     )
     mcp.add_middleware(McpRequestLogging())
-    mcp.add_middleware(ToolChangeSource(mcp))
+    mcp.add_middleware(ToolChangeSource(mcp, channel.change_source))
     # One signer: the tools issue decision tickets with it and the middleware checks them.
     tickets = DecisionTickets(container.settings.cursor_signing_key)
-    mcp.add_middleware(OwnerDecisionsFromTheApp(mcp, tickets, actor_provider))
+    mcp.add_middleware(OwnerDecisionsFromTheApp(mcp, tickets, actor_provider, channel.client_id))
     install_validation_error_redaction(mcp)
     # After the NUL and schema checks, so malformed input is still answered as such.
     mcp.add_middleware(WriteReplyScopes(mcp, actor_provider))
-    install_input_schema_lookup(mcp)
-    _register_tools(mcp, container, actor_provider, tickets)
+    if channel.http:
+        install_input_schema_lookup(mcp)
+    _register_tools(mcp, container, actor_provider, tickets, channel.client_id)
     _register_app_resources(mcp, container, actor_provider, enabled)
     # After every tool is registered: leave out the rooms that are switched off, give each tool its
     # title in the app language, then mirror that title into annotations.title.

@@ -94,8 +94,9 @@ before it is paired in `sidekick.api.companion_pairing`, push and reminders in
 (`/companion/v1/shopping/...`, `/companion/v1/journal/...`) in `sidekick.api.companion_rooms`, the
 reading library and repetition in `sidekick.api.companion_library` and
 `sidekick.api.companion_review`, and deleting with undo, the trash list and emptying it in
-`sidekick.api.companion_trash`. This module holds what they share: the problem envelope, the route
-class, authentication and the body helpers.
+`sidekick.api.companion_trash`, and the device tool routes (`/companion/v1/tools/<name>`, one per
+row of `sidekick.companion.device_tools`, ADR-016) in `sidekick.api.companion_tools`. This module
+holds what they share: the problem envelope, the route class, authentication and the body helpers.
 
 Every authenticated route verifies the bearer as a companion credential on each request (digest,
 purpose, expiry, revocation, active owner), checks the operation's device capability, and calls
@@ -644,6 +645,7 @@ def create_companion_router(
     from sidekick.api.companion_rooms import add_room_routes
     from sidekick.api.companion_start import add_start_routes
     from sidekick.api.companion_tasks import add_task_routes
+    from sidekick.api.companion_tools import add_tool_routes
     from sidekick.api.companion_trash import add_trash_routes
     from sidekick.api.companion_work import add_work_routes
     from sidekick.api.companion_work_writes import add_work_write_routes
@@ -665,4 +667,5 @@ def create_companion_router(
     add_start_routes(router, rooms)
     add_trash_routes(router, rooms)
     add_license_routes(router)
+    add_tool_routes(router)
     return router

@@ -22,6 +22,7 @@ from sidekick.api.public_surface import PublicSurfaceAllowlistMiddleware
 from sidekick.api.schemas import Health
 from sidekick.api.unexpected_errors import UnexpectedErrorMiddleware
 from sidekick.api.webhooks import create_webhooks_router
+from sidekick.companion.device_gateway import DeviceToolGateway
 from sidekick.composition import Container, SessionFactory, create_container
 from sidekick.mcp import MCP_MOUNT_PATH
 from sidekick.mcp.request_log import McpTransportLogging
@@ -293,6 +294,7 @@ def create_app(
     _install_exception_handlers(app)
 
     if resolved.companion_enabled:
+        app.state.device_gateway = DeviceToolGateway(container)
         app.include_router(create_companion_router(rooms=resolved.enabled_room_set))
     if resolved.webhooks_enabled:
         app.include_router(create_webhooks_router())

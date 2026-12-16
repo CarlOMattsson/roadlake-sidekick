@@ -64,6 +64,8 @@ APP_PRESET_SCOPES = frozenset(
         "companion:library:read",
         "companion:library:write",
         "companion:review",
+        "companion:priorities:read",
+        "companion:priorities:write",
     }
 )
 # What every version of the `app` preset held. A device that holds these and only things the preset

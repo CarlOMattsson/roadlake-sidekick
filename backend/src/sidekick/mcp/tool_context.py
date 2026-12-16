@@ -34,8 +34,10 @@ class ToolContext:
     instrument: Instrument
     # Signs the decision tickets a card result carries; `None` where a test registers one module.
     tickets: DecisionTickets | None = None
+    # Who the tickets are for: the request's OAuth client, or the device on the device server.
+    client_id: Callable[[], str] | None = None
 
     def with_tickets(self, result: ToolResult, entries: Iterable[TicketEntry]) -> ToolResult:
         """Add the decision tickets for `entries` to the result `_meta` (see `decision_ticket`)."""
 
-        return with_tickets(result, self.tickets, self.actor_provider(), entries)
+        return with_tickets(result, self.tickets, self.actor_provider(), entries, self.client_id)

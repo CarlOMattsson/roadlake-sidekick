@@ -358,6 +358,8 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
         "companion:library:read",
         "companion:library:write",
         "companion:review",
+        "companion:priorities:read",
+        "companion:priorities:write",
     } == COMPANION_SCOPES
     for application_scopes in (ALL_SCOPES, TOKEN_SCOPES, OPT_IN_SCOPES, frozenset(MCP_SCOPES)):
         assert not COMPANION_SCOPES & application_scopes

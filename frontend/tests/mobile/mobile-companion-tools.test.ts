@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import { HostToolError } from "@/features/mcp-apps/bridge";
+import { createPrioritiesTransport } from "@/features/start-app/priorities/transport";
+import {
+  CompanionNetworkError,
+  CompanionRoomTransport,
+  NotInAppError,
+} from "@/mobile/companion-transport";
+import { GATEWAY_TOOLS } from "@/mobile/companion-tools";
+import { fakeNative, nativeError, ok } from "@tests/helpers/fake-native";
+
+const KEY = "prio-key-0000001";
+const BOARD = { version: 3, top: [], important: [], not_now: [] };
+
+/** What the server answers for a device tool: the tool's structured content in the wrapper. */
+function wrapped(tool: string, structured: unknown) {
+  return ok({ api_version: "companion.v1", tool, structured });
+}
+
+describe("the device tool gateway of the companion transport (ADR-016)", () => {
+  it("answers get_priorities with the tool's structured content from POST /tools/get_priorities", async () => {
+    const native = fakeNative(() => wrapped("get_priorities", BOARD));
+    const transport = new CompanionRoomTransport(native);
+
+    const result = await transport.call("get_priorities", {});
+
+    expect(result).toEqual(BOARD);
+    expect(native.requests).toEqual([
+      {
+        method: "POST",
+        path: "/companion/v1/tools/get_priorities",
+        body: {},
+      },
+    ]);
+  });
+
+  it("sends the arguments of a read as the body and nothing as a path or query", async () => {
+    const native = fakeNative(() => wrapped("get_priorities", BOARD));
+    const transport = new CompanionRoomTransport(native);
+
+    await transport.call("get_priorities", {
+      include_history: true,
+      limit: 20,
+    });
+
+    expect(native.requests[0]).toEqual({
+      method: "POST",
+      path: "/companion/v1/tools/get_priorities",
+      body: { include_history: true, limit: 20 },
+    });
+  });
+
+  it("moves the idempotency key of a write into the header and out of the body", async () => {
+    const native = fakeNative(() => wrapped("set_priorities", BOARD));
+    const transport = new CompanionRoomTransport(native);
+    const args = {
+      expected_version: 3,
+      changes: [{ op: "add", tier: "top", title: "Ring mamma" }],
+      idempotency_key: KEY,
+    };
+
+    await transport.call("set_priorities", args);
+
+    expect(native.requests).toEqual([
+      {
+        method: "POST",
+        path: "/companion/v1/tools/set_priorities",
+        body: { expected_version: 3, changes: args.changes },
+        idempotencyKey: KEY,
+      },
+    ]);
+  });
+
+  it("keeps one key for a write that came without one, so its retry repeats it", async () => {
+    const native = fakeNative(() => {
+      throw nativeError("network");
+    });
+    const transport = new CompanionRoomTransport(native);
+    const args = {
+      expected_version: 3,
+      changes: [{ op: "remove", id: "0192f0e0-1234-7abc-8def-0123456789ab" }],
+    };
+
+    const first = await transport
+      .call("set_priorities", args)
+      .catch((e: unknown) => e);
+    await transport.call("set_priorities", args).catch(() => undefined);
+
+    expect(first).toBeInstanceOf(CompanionNetworkError);
+    expect(native.requests).toHaveLength(2);
+    const [one, two] = native.requests;
+    expect(one?.idempotencyKey).toMatch(/.{8,}/);
+    expect(two?.idempotencyKey).toBe(one?.idempotencyKey);
+  });
+
+  it("refuses a key that is too short before anything is sent", async () => {
+    const native = fakeNative(() => ok({}));
+    const transport = new CompanionRoomTransport(native);
+
+    const error = await transport
+      .call("set_priorities", {
+        expected_version: 1,
+        changes: [],
+        idempotency_key: "short",
+      })
+      .catch((e: unknown) => e);
+
+    expect((error as HostToolError).code).toBe("validation_error");
+    expect(native.requests).toEqual([]);
+  });
+
+  it("offers exactly the listed tools, and answers any other name as not in the app", async () => {
+    const native = fakeNative(() => ok({}));
+    const transport = new CompanionRoomTransport(native);
+
+    for (const name of GATEWAY_TOOLS)
+      expect(transport.supportsTool(name)).toBe(true);
+    for (const name of ["decide_communication_draft", "get_contact", "execute"])
+      expect(transport.supportsTool(name)).toBe(false);
+    const error = await transport
+      .call("begin_communication_delivery", {})
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NotInAppError);
+    expect(native.requests).toEqual([]);
+  });
+
+  it("turns the server's closed problem into the room's error, with its code and reason", async () => {
+    const native = fakeNative(() => ({
+      status: 409,
+      body: {
+        code: "conflict",
+        reason: "stale_version",
+        api_version: "companion.v1",
+      },
+    }));
+    const transport = new CompanionRoomTransport(native);
+
+    const error = await transport
+      .call("set_priorities", {
+        expected_version: 1,
+        changes: [],
+        idempotency_key: KEY,
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(HostToolError);
+    expect((error as HostToolError).code).toBe("conflict");
+  });
+
+  it("treats an answer without structured content as a failed call", async () => {
+    const native = fakeNative(() => ok({ api_version: "companion.v1" }));
+    const transport = new CompanionRoomTransport(native);
+
+    const error = await transport
+      .call("get_priorities", {})
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(HostToolError);
+  });
+
+  it("is what the priorities card reads and writes through on the phone", async () => {
+    const native = fakeNative((request) =>
+      wrapped(request.path.split("/").pop() ?? "", BOARD),
+    );
+    const transport = new CompanionRoomTransport(native);
+
+    const api = createPrioritiesTransport(transport);
+
+    expect(api.offered).toBe(true);
+    expect(api.write).toBeDefined();
+    expect(await api.read()).toEqual(BOARD);
+    expect(native.requests[0]?.path).toBe("/companion/v1/tools/get_priorities");
+  });
+});

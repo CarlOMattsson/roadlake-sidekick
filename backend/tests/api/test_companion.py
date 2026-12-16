@@ -86,6 +86,8 @@ def test_pairing_exchanges_once_and_the_device_credential_works() -> None:
             "companion:library:read",
             "companion:library:write",
             "companion:license",
+            "companion:priorities:read",
+            "companion:priorities:write",
             "companion:push",
             "companion:review",
             "companion:shopping:read",

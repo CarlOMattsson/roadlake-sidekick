@@ -131,6 +131,9 @@ Delivery order is set by proving coherent navigation, editing and review in real
 hosts early, then covering every domain and the owner controls. A missing app path needs a reviewed
 authorization contract, not a generic executor or a permanent own-UI fallback.
 
+Amended 2026-12-16 ([ADR-016](adr/ADR-016-device-tool-gateway.md)): a reviewed table of device tools served by
+one gateway is such a contract per tool; a paired device calls only the tools in that table.
+
 ### D-054 - Self-hosting is a product requirement
 
 Status: Accepted requirement; implementation continues.

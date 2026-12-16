@@ -377,6 +377,11 @@ COMPANION_EXTRA: dict[str, dict[str, Any]] = {
     "POST /library/captures": {"text": "A capture of my own."},
     "POST /library/{item_id}/state": {"read_next": True},
     "POST /tasks/{task_id}/reschedule": {"day": "2031-03-04"},
+    # A device tool route takes its tool's own arguments: the caller's own board, from version 1.
+    "POST /tools/set_priorities": {
+        "expected_version": 1,
+        "changes": [{"op": "add", "tier": "top", "title": "My own priority"}],
+    },
 }
 
 # A batch of answers is answered 200 with an outcome for each, so another owner's card is not a 404
@@ -401,6 +406,8 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "GET /library": "pages the caller's own sources by view (the cursor is owner-bound)",
     "POST /library/captures": "saves the caller's own capture from a text and an address",
     "GET /review": "counts the caller's own cards that are up today; names no card",
+    "POST /tools/get_priorities": "reads the caller's own board; takes no id",
+    "POST /tools/set_priorities": "changes the caller's own board; the owner is the credential's",
 }
 
 
@@ -489,6 +496,9 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                     )
                     if "version" in body:
                         body["version"] = versions[0] if versions else 1
+                    if "expected_version" in body:
+                        # A tool route: the version of the caller's own board, as seeded.
+                        body["expected_version"] = caller.records["priority"].version
                     kwargs["json"] = body
             query_names = {field.name for field in route.dependant.query_params}
             query = {name: MARKER_A for name in ("q",) if name in query_names}

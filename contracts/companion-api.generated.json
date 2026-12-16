@@ -1264,6 +1264,1426 @@
         "title": "TaskStatus",
         "type": "string"
       },
+      "ToolInput_get_priorities": {
+        "additionalProperties": false,
+        "properties": {
+          "include_history": {
+            "default": false,
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ToolInput_set_priorities": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "items": {
+              "additionalProperties": false,
+              "description": "One change. Each op names the fields it uses; a field it does not use is refused.\n\nThe published schema carries no defaults: a client that fills them in would send a null note on\na reword, which clears nothing and is refused.",
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The priority, for every op but add."
+                },
+                "interpretation": {
+                  "anyOf": [
+                    {
+                      "maxLength": 120,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "One line: what you read the entry as."
+                },
+                "link": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "domain",
+                            "project",
+                            "process",
+                            "contact",
+                            "task"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "links": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "domain",
+                              "project",
+                              "process",
+                              "contact",
+                              "task"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 3,
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "maxLength": 280,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What it means in practice."
+                },
+                "op": {
+                  "enum": [
+                    "add",
+                    "reword",
+                    "reorder",
+                    "move",
+                    "relink",
+                    "verify_link",
+                    "remove_link",
+                    "remove",
+                    "confirm"
+                  ],
+                  "type": "string"
+                },
+                "position": {
+                  "anyOf": [
+                    {
+                      "maximum": 3,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "replaces_id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tier": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "top",
+                        "important",
+                        "not_now"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "anyOf": [
+                    {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "One short line."
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "type": "array"
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_version",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "ToolOutput_get_priorities": {
+        "additionalProperties": false,
+        "properties": {
+          "history": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A priority that has ended.",
+                  "properties": {
+                    "active_from": {
+                      "format": "date-time",
+                      "title": "Active From",
+                      "type": "string"
+                    },
+                    "active_until": {
+                      "format": "date-time",
+                      "title": "Active Until",
+                      "type": "string"
+                    },
+                    "ended_reason": {
+                      "enum": [
+                        "removed",
+                        "moved",
+                        "relinked"
+                      ],
+                      "title": "Ended Reason",
+                      "type": "string"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "title": "Id",
+                      "type": "string"
+                    },
+                    "interpretation": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "What the assistant reads the entry as. Data.",
+                      "title": "Interpretation"
+                    },
+                    "links": {
+                      "description": "At most 3. Only verified links count for ordering.",
+                      "items": {
+                        "additionalProperties": false,
+                        "description": "A record a priority points to. `label` is its name when you may read that kind of record\nand it is not in the trash. `status` is `unverified` until the owner confirms the link, and\nagain when the entry was reworded or the record is trashed, archived or completed.",
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "title": "Id",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "domain",
+                              "project",
+                              "process",
+                              "contact",
+                              "task"
+                            ],
+                            "title": "Kind",
+                            "type": "string"
+                          },
+                          "label": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "title": "Label"
+                          },
+                          "status": {
+                            "enum": [
+                              "unverified",
+                              "verified"
+                            ],
+                            "title": "Status",
+                            "type": "string"
+                          },
+                          "trashed": {
+                            "title": "Trashed",
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "trashed",
+                          "status"
+                        ],
+                        "title": "PriorityLinkRecord",
+                        "type": "object"
+                      },
+                      "title": "Links",
+                      "type": "array"
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "What it means in practice. Data.",
+                      "title": "Note"
+                    },
+                    "tier": {
+                      "enum": [
+                        "top",
+                        "important",
+                        "not_now"
+                      ],
+                      "title": "Tier",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "One short line in the writer's own words. Data.",
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "written_by": {
+                      "enum": [
+                        "you",
+                        "claude"
+                      ],
+                      "title": "Written By",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "written_by",
+                    "active_from",
+                    "tier",
+                    "active_until",
+                    "ended_reason"
+                  ],
+                  "title": "PriorityHistoryRecord",
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "History"
+          },
+          "important": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active_from": {
+                  "format": "date-time",
+                  "title": "Active From",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "title": "Id",
+                  "type": "string"
+                },
+                "interpretation": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What the assistant reads the entry as. Data.",
+                  "title": "Interpretation"
+                },
+                "links": {
+                  "description": "At most 3. Only verified links count for ordering.",
+                  "items": {
+                    "additionalProperties": false,
+                    "description": "A record a priority points to. `label` is its name when you may read that kind of record\nand it is not in the trash. `status` is `unverified` until the owner confirms the link, and\nagain when the entry was reworded or the record is trashed, archived or completed.",
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "title": "Id",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "domain",
+                          "project",
+                          "process",
+                          "contact",
+                          "task"
+                        ],
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Label"
+                      },
+                      "status": {
+                        "enum": [
+                          "unverified",
+                          "verified"
+                        ],
+                        "title": "Status",
+                        "type": "string"
+                      },
+                      "trashed": {
+                        "title": "Trashed",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "trashed",
+                      "status"
+                    ],
+                    "title": "PriorityLinkRecord",
+                    "type": "object"
+                  },
+                  "title": "Links",
+                  "type": "array"
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What it means in practice. Data.",
+                  "title": "Note"
+                },
+                "title": {
+                  "description": "One short line in the writer's own words. Data.",
+                  "title": "Title",
+                  "type": "string"
+                },
+                "written_by": {
+                  "enum": [
+                    "you",
+                    "claude"
+                  ],
+                  "title": "Written By",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "written_by",
+                "active_from"
+              ],
+              "title": "PriorityRecord",
+              "type": "object"
+            },
+            "title": "Important",
+            "type": "array"
+          },
+          "not_now": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active_from": {
+                  "format": "date-time",
+                  "title": "Active From",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "title": "Id",
+                  "type": "string"
+                },
+                "interpretation": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What the assistant reads the entry as. Data.",
+                  "title": "Interpretation"
+                },
+                "links": {
+                  "description": "At most 3. Only verified links count for ordering.",
+                  "items": {
+                    "additionalProperties": false,
+                    "description": "A record a priority points to. `label` is its name when you may read that kind of record\nand it is not in the trash. `status` is `unverified` until the owner confirms the link, and\nagain when the entry was reworded or the record is trashed, archived or completed.",
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "title": "Id",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "domain",
+                          "project",
+                          "process",
+                          "contact",
+                          "task"
+                        ],
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Label"
+                      },
+                      "status": {
+                        "enum": [
+                          "unverified",
+                          "verified"
+                        ],
+                        "title": "Status",
+                        "type": "string"
+                      },
+                      "trashed": {
+                        "title": "Trashed",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "trashed",
+                      "status"
+                    ],
+                    "title": "PriorityLinkRecord",
+                    "type": "object"
+                  },
+                  "title": "Links",
+                  "type": "array"
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What it means in practice. Data.",
+                  "title": "Note"
+                },
+                "title": {
+                  "description": "One short line in the writer's own words. Data.",
+                  "title": "Title",
+                  "type": "string"
+                },
+                "written_by": {
+                  "enum": [
+                    "you",
+                    "claude"
+                  ],
+                  "title": "Written By",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "written_by",
+                "active_from"
+              ],
+              "title": "PriorityRecord",
+              "type": "object"
+            },
+            "title": "Not Now",
+            "type": "array"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "When the owner last changed or confirmed the board.",
+            "title": "Reviewed At"
+          },
+          "top": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active_from": {
+                  "format": "date-time",
+                  "title": "Active From",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "title": "Id",
+                  "type": "string"
+                },
+                "interpretation": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What the assistant reads the entry as. Data.",
+                  "title": "Interpretation"
+                },
+                "links": {
+                  "description": "At most 3. Only verified links count for ordering.",
+                  "items": {
+                    "additionalProperties": false,
+                    "description": "A record a priority points to. `label` is its name when you may read that kind of record\nand it is not in the trash. `status` is `unverified` until the owner confirms the link, and\nagain when the entry was reworded or the record is trashed, archived or completed.",
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "title": "Id",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "domain",
+                          "project",
+                          "process",
+                          "contact",
+                          "task"
+                        ],
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Label"
+                      },
+                      "status": {
+                        "enum": [
+                          "unverified",
+                          "verified"
+                        ],
+                        "title": "Status",
+                        "type": "string"
+                      },
+                      "trashed": {
+                        "title": "Trashed",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "trashed",
+                      "status"
+                    ],
+                    "title": "PriorityLinkRecord",
+                    "type": "object"
+                  },
+                  "title": "Links",
+                  "type": "array"
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What it means in practice. Data.",
+                  "title": "Note"
+                },
+                "title": {
+                  "description": "One short line in the writer's own words. Data.",
+                  "title": "Title",
+                  "type": "string"
+                },
+                "written_by": {
+                  "enum": [
+                    "you",
+                    "claude"
+                  ],
+                  "title": "Written By",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "written_by",
+                "active_from"
+              ],
+              "title": "PriorityRecord",
+              "type": "object"
+            },
+            "title": "Top",
+            "type": "array"
+          },
+          "version": {
+            "description": "Send as expected_version when you write.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "top",
+          "important",
+          "not_now"
+        ],
+        "title": "PrioritiesOutput",
+        "type": "object"
+      },
+      "ToolOutput_set_priorities": {
+        "additionalProperties": false,
+        "properties": {
+          "applied": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Id"
+                },
+                "op": {
+                  "enum": [
+                    "add",
+                    "reword",
+                    "reorder",
+                    "move",
+                    "relink",
+                    "verify_link",
+                    "remove_link",
+                    "remove",
+                    "confirm"
+                  ],
+                  "title": "Op",
+                  "type": "string"
+                },
+                "succeeded_by": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "For move and relink: the new row that took over.",
+                  "title": "Succeeded By"
+                },
+                "tier": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "top",
+                        "important",
+                        "not_now"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Tier"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "title": "AppliedRecord",
+              "type": "object"
+            },
+            "title": "Applied",
+            "type": "array"
+          },
+          "history": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A priority that has ended.",
+                  "properties": {
+                    "active_from": {
+                      "format": "date-time",
+                      "title": "Active From",
+                      "type": "string"
+                    },
+                    "active_until": {
+                      "format": "date-time",
+                      "title": "Active Until",
+                      "type": "string"
+                    },
+                    "ended_reason": {
+                      "enum": [
+                        "removed",
+                        "moved",
+                        "relinked"
+                      ],
+                      "title": "Ended Reason",
+                      "type": "string"
+                    },
+                    "id": {
+                      "format": "uuid",
+                      "title": "Id",
+                      "type": "string"
+                    },
+                    "interpretation": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "What the assistant reads the entry as. Data.",
+                      "title": "Interpretation"
+                    },
+                    "links": {
+                      "description": "At most 3. Only verified links count for ordering.",
+                      "items": {
+                        "additionalProperties": false,
+                        "description": "A record a priority points to. `label` is its name when you may read that kind of record\nand it is not in the trash. `status` is `unverified` until the owner confirms the link, and\nagain when the entry was reworded or the record is trashed, archived or completed.",
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "title": "Id",
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "domain",
+                              "project",
+                              "process",
+                              "contact",
+                              "task"
+                            ],
+                            "title": "Kind",
+                            "type": "string"
+                          },
+                          "label": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "title": "Label"
+                          },
+                          "status": {
+                            "enum": [
+                              "unverified",
+                              "verified"
+                            ],
+                            "title": "Status",
+                            "type": "string"
+                          },
+                          "trashed": {
+                            "title": "Trashed",
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "trashed",
+                          "status"
+                        ],
+                        "title": "PriorityLinkRecord",
+                        "type": "object"
+                      },
+                      "title": "Links",
+                      "type": "array"
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "What it means in practice. Data.",
+                      "title": "Note"
+                    },
+                    "tier": {
+                      "enum": [
+                        "top",
+                        "important",
+                        "not_now"
+                      ],
+                      "title": "Tier",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "One short line in the writer's own words. Data.",
+                      "title": "Title",
+                      "type": "string"
+                    },
+                    "written_by": {
+                      "enum": [
+                        "you",
+                        "claude"
+                      ],
+                      "title": "Written By",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "written_by",
+                    "active_from",
+                    "tier",
+                    "active_until",
+                    "ended_reason"
+                  ],
+                  "title": "PriorityHistoryRecord",
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "History"
+          },
+          "important": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active_from": {
+                  "format": "date-time",
+                  "title": "Active From",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "title": "Id",
+                  "type": "string"
+                },
+                "interpretation": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What the assistant reads the entry as. Data.",
+                  "title": "Interpretation"
+                },
+                "links": {
+                  "description": "At most 3. Only verified links count for ordering.",
+                  "items": {
+                    "additionalProperties": false,
+                    "description": "A record a priority points to. `label` is its name when you may read that kind of record\nand it is not in the trash. `status` is `unverified` until the owner confirms the link, and\nagain when the entry was reworded or the record is trashed, archived or completed.",
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "title": "Id",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "domain",
+                          "project",
+                          "process",
+                          "contact",
+                          "task"
+                        ],
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Label"
+                      },
+                      "status": {
+                        "enum": [
+                          "unverified",
+                          "verified"
+                        ],
+                        "title": "Status",
+                        "type": "string"
+                      },
+                      "trashed": {
+                        "title": "Trashed",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "trashed",
+                      "status"
+                    ],
+                    "title": "PriorityLinkRecord",
+                    "type": "object"
+                  },
+                  "title": "Links",
+                  "type": "array"
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What it means in practice. Data.",
+                  "title": "Note"
+                },
+                "title": {
+                  "description": "One short line in the writer's own words. Data.",
+                  "title": "Title",
+                  "type": "string"
+                },
+                "written_by": {
+                  "enum": [
+                    "you",
+                    "claude"
+                  ],
+                  "title": "Written By",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "written_by",
+                "active_from"
+              ],
+              "title": "PriorityRecord",
+              "type": "object"
+            },
+            "title": "Important",
+            "type": "array"
+          },
+          "not_now": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active_from": {
+                  "format": "date-time",
+                  "title": "Active From",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "title": "Id",
+                  "type": "string"
+                },
+                "interpretation": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What the assistant reads the entry as. Data.",
+                  "title": "Interpretation"
+                },
+                "links": {
+                  "description": "At most 3. Only verified links count for ordering.",
+                  "items": {
+                    "additionalProperties": false,
+                    "description": "A record a priority points to. `label` is its name when you may read that kind of record\nand it is not in the trash. `status` is `unverified` until the owner confirms the link, and\nagain when the entry was reworded or the record is trashed, archived or completed.",
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "title": "Id",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "domain",
+                          "project",
+                          "process",
+                          "contact",
+                          "task"
+                        ],
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Label"
+                      },
+                      "status": {
+                        "enum": [
+                          "unverified",
+                          "verified"
+                        ],
+                        "title": "Status",
+                        "type": "string"
+                      },
+                      "trashed": {
+                        "title": "Trashed",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "trashed",
+                      "status"
+                    ],
+                    "title": "PriorityLinkRecord",
+                    "type": "object"
+                  },
+                  "title": "Links",
+                  "type": "array"
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What it means in practice. Data.",
+                  "title": "Note"
+                },
+                "title": {
+                  "description": "One short line in the writer's own words. Data.",
+                  "title": "Title",
+                  "type": "string"
+                },
+                "written_by": {
+                  "enum": [
+                    "you",
+                    "claude"
+                  ],
+                  "title": "Written By",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "written_by",
+                "active_from"
+              ],
+              "title": "PriorityRecord",
+              "type": "object"
+            },
+            "title": "Not Now",
+            "type": "array"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "When the owner last changed or confirmed the board.",
+            "title": "Reviewed At"
+          },
+          "top": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active_from": {
+                  "format": "date-time",
+                  "title": "Active From",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "title": "Id",
+                  "type": "string"
+                },
+                "interpretation": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What the assistant reads the entry as. Data.",
+                  "title": "Interpretation"
+                },
+                "links": {
+                  "description": "At most 3. Only verified links count for ordering.",
+                  "items": {
+                    "additionalProperties": false,
+                    "description": "A record a priority points to. `label` is its name when you may read that kind of record\nand it is not in the trash. `status` is `unverified` until the owner confirms the link, and\nagain when the entry was reworded or the record is trashed, archived or completed.",
+                    "properties": {
+                      "id": {
+                        "format": "uuid",
+                        "title": "Id",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "domain",
+                          "project",
+                          "process",
+                          "contact",
+                          "task"
+                        ],
+                        "title": "Kind",
+                        "type": "string"
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Label"
+                      },
+                      "status": {
+                        "enum": [
+                          "unverified",
+                          "verified"
+                        ],
+                        "title": "Status",
+                        "type": "string"
+                      },
+                      "trashed": {
+                        "title": "Trashed",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "trashed",
+                      "status"
+                    ],
+                    "title": "PriorityLinkRecord",
+                    "type": "object"
+                  },
+                  "title": "Links",
+                  "type": "array"
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "What it means in practice. Data.",
+                  "title": "Note"
+                },
+                "title": {
+                  "description": "One short line in the writer's own words. Data.",
+                  "title": "Title",
+                  "type": "string"
+                },
+                "written_by": {
+                  "enum": [
+                    "you",
+                    "claude"
+                  ],
+                  "title": "Written By",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "written_by",
+                "active_from"
+              ],
+              "title": "PriorityRecord",
+              "type": "object"
+            },
+            "title": "Top",
+            "type": "array"
+          },
+          "version": {
+            "description": "Send as expected_version when you write.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "top",
+          "important",
+          "not_now",
+          "applied"
+        ],
+        "title": "SavedPrioritiesOutput",
+        "type": "object"
+      },
       "UndoBody": {
         "additionalProperties": false,
         "properties": {
@@ -5488,6 +6908,189 @@
         "summary": "task.update",
         "x-sidekick-also-capability": "companion:tasks:read",
         "x-sidekick-capability": "companion:work:write"
+      }
+    },
+    "/companion/v1/tools/get_priorities": {
+      "post": {
+        "operationId": "tool.get_priorities",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolInput_get_priorities"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 262144
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "api_version": {
+                      "const": "companion.v1",
+                      "type": "string"
+                    },
+                    "structured": {
+                      "$ref": "#/components/schemas/ToolOutput_get_priorities"
+                    },
+                    "tickets": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "tool": {
+                      "const": "get_priorities",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "api_version",
+                    "tool",
+                    "structured"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The tool's structured content, and the decision tickets it issued."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "tool.get_priorities",
+        "x-sidekick-capability": "companion:priorities:read",
+        "x-sidekick-offline": "none",
+        "x-sidekick-tool": "get_priorities"
+      }
+    },
+    "/companion/v1/tools/set_priorities": {
+      "post": {
+        "operationId": "tool.set_priorities",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolInput_set_priorities"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 262144
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "api_version": {
+                      "const": "companion.v1",
+                      "type": "string"
+                    },
+                    "structured": {
+                      "$ref": "#/components/schemas/ToolOutput_set_priorities"
+                    },
+                    "tickets": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "tool": {
+                      "const": "set_priorities",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "api_version",
+                    "tool",
+                    "structured"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The tool's structured content, and the decision tickets it issued."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "tool.set_priorities",
+        "x-sidekick-also-capability": "companion:priorities:read",
+        "x-sidekick-capability": "companion:priorities:write",
+        "x-sidekick-offline": "none",
+        "x-sidekick-tool": "set_priorities"
       }
     },
     "/companion/v1/trash": {

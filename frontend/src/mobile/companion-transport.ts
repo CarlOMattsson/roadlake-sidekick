@@ -15,6 +15,7 @@
  * (companion-queued-records.ts): the room shows what the user wrote, and `offline.queuedRecordIds` names those that still wait.
  *
  * Shopping, Journal, license, Work writes, trash, Start and Library: companion-{shopping,journal,license,work,trash,start,library}.ts.
+ * Every tool the server lists as a device tool (priorities so far) goes through the one gateway branch of companion-tools.ts.
  *
  * Offline: a call that got no answer because of the connection (the native codes `network` and `timeout`) fails with
  * CompanionNetworkError, so the room says `network`. A shopping purchase that got no answer is put in
@@ -54,6 +55,7 @@ import {
 } from "./companion-journal";
 import { LIBRARY_TOOLS, planLibrary } from "./companion-library";
 import { LICENSE_TOOLS, planLicense } from "./companion-license";
+import { GATEWAY_TOOLS, planGateway, structuredOf } from "./companion-tools";
 import { START_TOOLS, planStart } from "./companion-start";
 import { TRASH_TOOLS, planTrash, trashCallSupported } from "./companion-trash";
 import {
@@ -134,6 +136,7 @@ export const COMPANION_TOOLS = [
   ...TRASH_TOOLS,
   ...START_TOOLS,
   ...LIBRARY_TOOLS,
+  ...GATEWAY_TOOLS,
 ] as const;
 
 /** The arguments get_work_agenda takes (contracts/mcp-tools.generated.json); anything else is refused. */
@@ -312,6 +315,11 @@ export class CompanionRoomTransport implements RoomTransport {
       throw new HostToolError(errorCodeOf(status, body));
     if (!isArgs(body)) throw new HostToolError(undefined);
     let page: Args = body;
+    if (plan.unwrap) {
+      const structured = structuredOf(body);
+      if (!structured) throw new HostToolError(undefined);
+      page = structured;
+    }
     if (name === "get_shopping_list")
       page = await this.outbox.withAdds(args as Args, body);
     else if (name === "list_tasks" && "process_id" in args)
@@ -534,7 +542,8 @@ export class CompanionRoomTransport implements RoomTransport {
           planLicense(name, rawArgs, helpers) ??
           planTrash(name, rawArgs, helpers) ??
           planStart(name, rawArgs, helpers) ??
-          planLibrary(name, rawArgs, helpers);
+          planLibrary(name, rawArgs, helpers) ??
+          planGateway(name, rawArgs, helpers);
         if (!planned) throw new NotInAppError();
         return planned;
       }
