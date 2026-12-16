@@ -9,6 +9,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 from types import ModuleType
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -94,8 +95,9 @@ def test_the_corpus_names_no_real_address() -> None:
 
     for address in re.findall(r"[\w.+-]+@([\w.-]+\.[a-z]{2,})", text, flags=re.IGNORECASE):
         assert address.lower().endswith(("example.se", "example.com", "example.net"))
-    for host in re.findall(r"https?://([\w.-]+)", text):
-        assert host.endswith("example.net")
+    for url in re.findall(r"https?://[^\s\"'<>\\]+", text):
+        host = urlsplit(url).hostname or ""
+        assert host == "example.net" or host.endswith(".example.net")
 
 
 def test_a_corpus_with_a_repeated_id_or_an_unknown_label_is_refused(tmp_path: Path) -> None:

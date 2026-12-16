@@ -20,7 +20,7 @@ from uuid import UUID
 
 from fsrs import Card, Rating, Scheduler, State
 
-FSRS_VERSION = "6.3.3"
+FSRS_VERSION = "6.3.4"
 DEFAULT_RETENTION = 0.90
 MIN_RETENTION = 0.80
 MAX_RETENTION = 0.97

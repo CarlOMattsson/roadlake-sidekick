@@ -36,7 +36,9 @@ or Claude approving something for itself.
 4. **The actor.** The device's owner, holding the scopes the tool needs (`TOOL_SCOPES`) minus `communications:deliver`,
    `ai:run` and `automation:run`, which no device holds, and minus the scopes of rooms the instance switches off. A tool
    that needs one of those scopes is never a row (a test), so a phone neither sends a reply nor runs AI work or an
-   automation.
+   automation. Of the scopes a tool only may use (a part of its answer, an argument), the actor holds one only when the
+   device holds the capability of that scope's room (`OPTIONAL_SCOPE_CAPABILITY`); a scope with no entry is never given
+   that way, so a device paired for one room reads no other room's records through a tool of the first.
 5. **Capabilities.** One per room and class: read, write, decide, erase, admin (`companion:priorities:read`,
    `companion:priorities:write`, and so on). A row's class is at least what its annotations and meta imply (a test).
    Capability names are stored on devices and clipped to `COMPANION_SCOPES` when a credential is verified, so they are only
@@ -59,6 +61,25 @@ or Claude approving something for itself.
 10. **What stays hand-written.** The routes native code uses (pairing, device, push, reminders, Today, the widget, the
     watch, the photo routes, share capture, licence) and the room routes that already exist. A room route that duplicates
     a listed tool is retired after one release in which `/device` names the tool.
+
+## Rooms on devices
+
+- Priorities: `get_priorities`, `set_priorities` (`companion:priorities:read`, `companion:priorities:write`).
+- Ready conversations of Start: `list_ready_conversations`, `save_ready_conversation`, `skip_ready_conversation`,
+  `start_ready_conversation` (`companion:ready:read`, `companion:ready:write`).
+- Contacts: the thirteen contact tools (`companion:contacts:read|write|erase`). Taking an alias or a link away is `erase`,
+  as the tools' destructive annotations require. A row that names a project or a task (a link, the context of a contact,
+  the contacts of a task) also needs `companion:tasks:read`, the capability that reads the record on the other side.
+- Control: `list_recent_changes`, `show_work_changes`, `list_assistant_activity`, `get_memory_status` and
+  `get_ai_usage` (`companion:control:read`); `exclude_from_memory` (`companion:memory:write`); `set_memory_settings`
+  (`companion:memory:erase`, because turning a domain off deletes its memory documents, and `companion:control:read` for
+  the version it takes); `list_connections` and `revoke_connection` (`companion:connections:admin`). None is queued
+  offline. A device lists its owner's connections and revokes one with the ticket that list hands it, bound to that
+  device (`revoke_connection` is app-only and refuses a call without it). A device never revokes itself: that is a 409
+  `conflict` with the reason `own_device` and the ticket is not spent, so a lost phone is revoked from another phone or
+  from Claude, and a phone leaves on purpose by unpairing in its own settings. A revocation is logged as
+  `mcp_connection_revoked` with `connection_actor` `companion:<device id>`, the kind, the connection's id and the request's
+  correlation id, which is also on the audit row of the revocation; no token, digest or label is logged or answered.
 
 ## What this does not change
 
@@ -98,9 +119,18 @@ KNOWN (proved by `tests/mcp/test_device_gateway.py` and `tests/api/test_companio
 
 OPEN:
 
-- The number of API worker processes in P1 and self-hosted installs (the in-memory ticket set) is not yet read; it matters
-  at the first row with a ticketed tool.
+- The in-memory ticket set assumes one API process. P1, Sandlåda, the self-hosted compose file and the image's default
+  command all start uvicorn without `--workers`, so it holds today (`revoke_connection` is the first ticketed row); a
+  deployment that runs more than one API process must move the set to a shared store before it relies on that row.
 - `GET /device` does not yet carry a hash of the input schemas; it needs the Kotlin plugin to hand `tools` to the web side
   too, so the frontend lists the gateway tools statically until then (an older server answers 404 for them).
 - Presence for decide, erase and admin rows (screen lock or biometrics) is designed and not built.
+- `revoke_connection` on a phone should require the screen lock (biometrics, with the device PIN as the fallback)
+  before the app sends the call, so a stolen unlocked phone cannot end the owner's other connections. It is built in the
+  Android app; the server cannot tell it from a call without it, so until then any paired device that holds
+  `companion:connections:admin` can revoke.
+- The audit row of a revocation records the owner and the correlation id, not which client made the call; the actor is
+  in the `mcp_connection_revoked` log line with the same correlation id.
+- The Control room is not mounted in the phone's shell (the phone's own settings stand in its place), so the phone has
+  no screen that lists connections yet; the tools answer, and the room's transport holds and sends the tickets.
 - The baseline is the schemas as first listed. It is advanced at a release, not per change.

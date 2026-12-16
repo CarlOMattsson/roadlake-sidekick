@@ -21,7 +21,7 @@ move and this file does not.
 | aiofile | 3.12.3 | Apache-2.0 | Dmitry Orlov (https://github.com/mosquito/aiofile) |
 | annotated-doc | 0.0.4 | MIT | Sebastián Ramírez (https://github.com/fastapi/annotated-doc) |
 | annotated-types | 0.7.0 | MIT License | Adrian Garcia Badaracco (https://github.com/annotated-types/annotated-types) |
-| anthropic | 2.10.0 | Apache-2.0 | Anthropic (https://github.com/anthropics/anthropic-sdk-python) |
+| anthropic | 2.17.0 | Apache-2.0 | Anthropic (https://github.com/anthropics/anthropic-sdk-python) |
 | anyio | 4.16.0 | MIT | Alex Grönholm (https://github.com/agronholm/anyio) |
 | attrs | 26.1.0 | MIT | Hynek Schlawack (https://www.attrs.org/) |
 | authlib | 1.9.5 | BSD-3-Clause | Hsiaoming Yang (https://github.com/authlib/authlib) |
@@ -37,16 +37,16 @@ move and this file does not.
 | docstring-parser | 0.18.0 | MIT | Marcin Kurczewski (https://github.com/rr-/docstring_parser) |
 | email-validator | 2.3.0 | Unlicense | Joshua Tauberer (https://github.com/JoshData/python-email-validator) |
 | exceptiongroup | 1.3.1 | MIT License | Alex Grönholm (https://github.com/agronholm/exceptiongroup) |
-| fastapi | 0.165.0 | MIT | Sebastián Ramírez (https://github.com/fastapi/fastapi) |
+| fastapi | 0.165.2 | MIT | Sebastián Ramírez (https://github.com/fastapi/fastapi) |
 | fastmcp | 4.1.6 | Apache-2.0 | Jeremiah Lowin, Nate Nowack (https://gofastmcp.com) |
 | fastmcp-slim | 4.1.6 | Apache-2.0 | Jeremiah Lowin, Nate Nowack (https://gofastmcp.com) |
-| fsrs | 6.3.3 | MIT License | Jarrett Ye (https://github.com/open-spaced-repetition/py-fsrs) |
+| fsrs | 6.3.4 | MIT License | Jarrett Ye (https://github.com/open-spaced-repetition/py-fsrs) |
 | griffelib | 2.1.0 | ISC | Timothée Mazzucotelli (https://pypi.org/project/griffelib/) |
 | h11 | 0.16.0 | MIT | Nathaniel J. Smith (https://github.com/python-hyper/h11) |
 | httpcore | 1.0.9 | BSD-3-Clause | Tom Christie (https://www.encode.io/httpcore/) |
-| httpcore2 | 2.16.2 | BSD-3-Clause | Tom Christie (https://github.com/pydantic/httpx2) |
-| httpx | 0.28.1 | BSD-3-Clause | Tom Christie (https://github.com/encode/httpx) |
-| httpx2 | 2.16.2 | BSD-3-Clause | Tom Christie (https://github.com/pydantic/httpx2) |
+| httpcore2 | 2.18.0 | BSD-3-Clause | Tom Christie (https://github.com/pydantic/httpx2) |
+| httpx | 0.29.0 | BSD-3-Clause | Tom Christie (https://github.com/encode/httpx) |
+| httpx2 | 2.18.0 | BSD-3-Clause | Tom Christie (https://github.com/pydantic/httpx2) |
 | idna | 3.18 | BSD-3-Clause | Kim Davies (https://github.com/kjd/idna) |
 | importlib-metadata | 8.7.1 | Apache-2.0 | Jason R. Coombs (https://github.com/python/importlib_metadata) |
 | jiter | 0.19.0 | MIT | Samuel Colvin (https://github.com/pydantic/jiter/) |
@@ -72,20 +72,20 @@ move and this file does not.
 | pycparser | 3.0 | BSD-3-Clause | Eli Bendersky (https://github.com/eliben/pycparser) |
 | pydantic | 2.14.4 | MIT | Samuel Colvin (https://github.com/pydantic/pydantic) |
 | pydantic-core | 2.50.5 | MIT | Samuel Colvin (https://github.com/pydantic/pydantic) |
-| pydantic-settings | 2.16.3 | MIT | Samuel Colvin (https://github.com/pydantic/pydantic-settings) |
+| pydantic-settings | 2.16.4 | MIT | Samuel Colvin (https://github.com/pydantic/pydantic-settings) |
 | pygments | 2.20.0 | BSD-2-Clause | Georg Brandl (https://pygments.org) |
 | pyjwt | 2.15.1 | MIT | Jose Padilla (https://github.com/jpadilla/pyjwt) |
 | pyperclip | 1.11.0 | BSD | Al Sweigart (https://github.com/asweigart/pyperclip) |
 | python-dotenv | 1.2.2 | BSD-3-Clause | Saurabh Kumar (https://github.com/theskumar/python-dotenv) |
 | python-json-logger | 4.2.0 | BSD-2-Clause | Zakaria Zajac (https://nhairs.github.io/python-json-logger) |
 | python-multipart | 0.0.32 | Apache-2.0 | Andrew Dunham (https://github.com/Kludex/python-multipart) |
-| pyyaml | 6.0.3 | MIT | Kirill Simonov (https://pyyaml.org/) |
+| pyyaml | 6.0.4 | MIT | Kirill Simonov (https://pyyaml.org/) |
 | referencing | 0.37.0 | MIT | Julian Berman (https://github.com/python-jsonschema/referencing) |
 | rich | 15.0.0 | MIT | Will McGugan (https://github.com/Textualize/rich) |
 | rich-rst | 2.1.0 | MIT | Wasi Master (https://wasi-master.github.io/rich-rst) |
 | rpds-py | 2026.6.3 | MIT | Julian Berman (https://github.com/crate-py/rpds) |
 | sniffio | 1.3.1 | MIT OR Apache-2.0 | Nathaniel J. Smith (https://github.com/python-trio/sniffio) |
-| sqlalchemy | 2.1.9 | MIT | Mike Bayer (https://www.sqlalchemy.org) |
+| sqlalchemy | 2.1.10 | MIT | Mike Bayer (https://www.sqlalchemy.org) |
 | sqlparse | 0.6.1 | BSD License | Andi Albrecht (https://github.com/andialbrecht/sqlparse) |
 | sse-starlette | 3.4.5 | BSD-3-Clause | sysid (https://github.com/sysid/sse-starlette) |
 | starlette | 1.10.0 | BSD-3-Clause | Tom Christie (https://github.com/Kludex/starlette) |
@@ -94,7 +94,7 @@ move and this file does not.
 | typing-extensions | 4.16.0 | PSF-2.0 | Guido van Rossum (https://github.com/python/typing_extensions) |
 | typing-inspection | 0.4.5 | MIT | Victorien Plot (https://github.com/pydantic/typing-inspection) |
 | uncalled-for | 0.4.2 | MIT | Chris Guidry (https://github.com/chrisguidry/uncalled-for) |
-| uvicorn | 0.54.0 | BSD-3-Clause | Tom Christie (https://uvicorn.dev/) |
+| uvicorn | 0.55.0 | BSD-3-Clause | Tom Christie (https://uvicorn.dev/) |
 | watchfiles | 1.2.0 | MIT | Samuel Colvin (https://github.com/samuelcolvin/watchfiles) |
 | websockets | 16.1.1 | BSD-3-Clause | Aymeric Augustin (https://github.com/python-websockets/websockets) |
 | yoyo-migrations | 9.0.0 | Apache | Oliver Cope (https://ollycope.com/software/yoyo/latest/) |
@@ -108,7 +108,7 @@ move and this file does not.
 | @capacitor/android | 8.6.2 | MIT | https://www.npmjs.com/package/@capacitor/android |
 | @capacitor/app | 8.1.2 | MIT | https://www.npmjs.com/package/@capacitor/app |
 | @capacitor/core | 8.6.2 | MIT | https://www.npmjs.com/package/@capacitor/core |
-| preact | 11.2.0 | MIT | https://www.npmjs.com/package/preact |
+| preact | 11.3.0 | MIT | https://www.npmjs.com/package/preact |
 | react | 19.3.1 | MIT | https://www.npmjs.com/package/react |
 | react-dom | 19.3.1 | MIT | https://www.npmjs.com/package/react-dom |
 | scheduler | 0.28.0 | MIT | https://www.npmjs.com/package/scheduler |
@@ -292,8 +292,8 @@ Licenses are checked by hand against each artifact's published POM (Gradle canno
 | com.google.guava:listenablefuture | 1.0 | Apache-2.0 | https://github.com/google/guava |
 | com.google.protobuf:protobuf-java | 4.33.6 | BSD-3-Clause | https://github.com/protocolbuffers/protobuf |
 | org.apache.cordova:framework | 14.0.1 | Apache-2.0 | https://cordova.apache.org |
-| org.jetbrains.kotlin:kotlin-stdlib | 2.4.21 | Apache-2.0 | https://kotlinlang.org |
-| org.jetbrains.kotlin:kotlin-stdlib-common | 2.4.21 | Apache-2.0 | https://kotlinlang.org |
+| org.jetbrains.kotlin:kotlin-stdlib | 2.5.0 | Apache-2.0 | https://kotlinlang.org |
+| org.jetbrains.kotlin:kotlin-stdlib-common | 2.5.0 | Apache-2.0 | https://kotlinlang.org |
 | org.jetbrains.kotlin:kotlin-stdlib-jdk7 | 1.8.0 | Apache-2.0 | https://kotlinlang.org |
 | org.jetbrains.kotlin:kotlin-stdlib-jdk8 | 1.8.0 | Apache-2.0 | https://kotlinlang.org |
 | org.jetbrains.kotlinx:kotlinx-coroutines-android | 1.6.4, 1.8.1, 1.9.0 | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |

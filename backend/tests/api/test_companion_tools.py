@@ -274,7 +274,36 @@ def test_device_lists_the_tools_it_may_call_now(app: FastAPI) -> None:
         ]
         narrow = paired_token(client, app, user_id, scopes={"companion:tasks:read"})
         assert client.get("/companion/v1/device", headers=bearer(narrow)).json()["tools"] == []
-    assert set(DEVICE_TOOLS) == {"get_priorities", "set_priorities"}
+    assert set(DEVICE_TOOLS) == {
+        "add_contact_alias",
+        "archive_contact",
+        "create_contact",
+        "exclude_from_memory",
+        "get_ai_usage",
+        "get_contact_context",
+        "get_memory_status",
+        "get_priorities",
+        "link_contact_to_project",
+        "link_contact_to_task",
+        "list_assistant_activity",
+        "list_connections",
+        "list_contacts",
+        "list_ready_conversations",
+        "list_recent_changes",
+        "list_task_contacts",
+        "remove_contact_alias",
+        "restore_contact",
+        "revoke_connection",
+        "save_ready_conversation",
+        "set_memory_settings",
+        "set_priorities",
+        "show_work_changes",
+        "skip_ready_conversation",
+        "start_ready_conversation",
+        "unlink_contact_from_project",
+        "unlink_contact_from_task",
+        "update_contact",
+    }
 
 
 @pytest.mark.integration

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HostToolError } from "@/features/mcp-apps/bridge";
+import { createHomeTransport } from "@/features/start-app/home/transport";
 import { createPrioritiesTransport } from "@/features/start-app/priorities/transport";
 import {
   CompanionNetworkError,
@@ -124,6 +125,70 @@ describe("the device tool gateway of the companion transport (ADR-016)", () => {
     expect(native.requests).toEqual([]);
   });
 
+  it("sends a contact read as a body and a contact write with its key in the header", async () => {
+    const native = fakeNative((request) =>
+      wrapped(request.path.split("/").pop() ?? "", { contacts: [] }),
+    );
+    const transport = new CompanionRoomTransport(native);
+    const contact = "019f0000-0000-7000-8000-0000000000e1";
+    const project = "019f0000-0000-7000-8000-0000000000f1";
+
+    await transport.call("list_contacts", { q: "Anna", limit: 25 });
+    await transport.call("link_contact_to_project", {
+      contact_id: contact,
+      project_id: project,
+      idempotency_key: KEY,
+    });
+
+    expect(native.requests).toEqual([
+      {
+        method: "POST",
+        path: "/companion/v1/tools/list_contacts",
+        body: { q: "Anna", limit: 25 },
+      },
+      {
+        method: "POST",
+        path: "/companion/v1/tools/link_contact_to_project",
+        body: { contact_id: contact, project_id: project },
+        idempotencyKey: KEY,
+      },
+    ]);
+  });
+
+  it("offers every contact tool, and leaves a contact's tasks to their own route", async () => {
+    const native = fakeNative((request) =>
+      request.path.endsWith("/contacts")
+        ? ok({ items: [], next_cursor: null })
+        : ok({}),
+    );
+    const transport = new CompanionRoomTransport(native);
+
+    for (const name of [
+      "list_contacts",
+      "get_contact_context",
+      "create_contact",
+      "update_contact",
+      "archive_contact",
+      "restore_contact",
+      "add_contact_alias",
+      "remove_contact_alias",
+      "link_contact_to_project",
+      "unlink_contact_from_project",
+      "link_contact_to_task",
+      "unlink_contact_from_task",
+    ])
+      expect(transport.supportsTool(name)).toBe(true);
+    // list_task_contacts is answered once, by the task route, not by the gateway.
+    expect(transport.supportsTool("list_task_contacts")).toBe(true);
+    expect(GATEWAY_TOOLS).not.toContain("list_task_contacts");
+    await transport.call("list_task_contacts", {
+      task_id: "019f0000-0000-7000-8000-0000000000a1",
+    });
+    expect(native.requests[0]?.path).toBe(
+      "/companion/v1/tasks/019f0000-0000-7000-8000-0000000000a1/contacts",
+    );
+  });
+
   it("turns the server's closed problem into the room's error, with its code and reason", async () => {
     const native = fakeNative(() => ({
       status: 409,
@@ -156,6 +221,74 @@ describe("the device tool gateway of the companion transport (ADR-016)", () => {
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(HostToolError);
+  });
+
+  it("sends the ready conversations of Start through the gateway, writes with a key in the header", async () => {
+    const native = fakeNative((request) =>
+      wrapped(request.path.split("/").pop() ?? "", { conversations: [] }),
+    );
+    const transport = new CompanionRoomTransport(native);
+    const id = "0192f0e0-1234-7abc-8def-0123456789ab";
+
+    await transport.call("list_ready_conversations", { state: "active" });
+    await transport.call("skip_ready_conversation", {
+      conversation_id: id,
+      undo: true,
+      idempotency_key: KEY,
+    });
+    await transport.call("start_ready_conversation", {
+      conversation_id: id,
+      idempotency_key: KEY,
+    });
+
+    expect(native.requests).toEqual([
+      {
+        method: "POST",
+        path: "/companion/v1/tools/list_ready_conversations",
+        body: { state: "active" },
+      },
+      {
+        method: "POST",
+        path: "/companion/v1/tools/skip_ready_conversation",
+        body: { conversation_id: id, undo: true },
+        idempotencyKey: KEY,
+      },
+      {
+        method: "POST",
+        path: "/companion/v1/tools/start_ready_conversation",
+        body: { conversation_id: id },
+        idempotencyKey: KEY,
+      },
+    ]);
+  });
+
+  it("is what Start skips a ready conversation through on the phone", async () => {
+    const native = fakeNative(() => wrapped("skip_ready_conversation", {}));
+    const transport = new CompanionRoomTransport(native);
+
+    const home = createHomeTransport(transport);
+
+    expect(home.skip).toBeDefined();
+    await home.skip?.("0192f0e0-1234-7abc-8def-0123456789ab", false, KEY);
+    expect(native.requests[0]?.path).toBe(
+      "/companion/v1/tools/skip_ready_conversation",
+    );
+    expect(native.requests[0]?.idempotencyKey).toBe(KEY);
+  });
+
+  it("keeps one key for a ready conversation save that came without one", async () => {
+    const native = fakeNative(() => {
+      throw nativeError("network");
+    });
+    const transport = new CompanionRoomTransport(native);
+    const args = { changes: { title: "Morgon" } };
+
+    await transport.call("save_ready_conversation", args).catch(() => 0);
+    await transport.call("save_ready_conversation", args).catch(() => 0);
+
+    const [one, two] = native.requests;
+    expect(one?.idempotencyKey).toMatch(/.{8,}/);
+    expect(two?.idempotencyKey).toBe(one?.idempotencyKey);
   });
 
   it("is what the priorities card reads and writes through on the phone", async () => {

@@ -46,6 +46,7 @@ SidekickErrorReason = Literal[
     "answer_too_old",
     "answer_not_changeable",
     "review_off",
+    "own_device",
 ]
 
 

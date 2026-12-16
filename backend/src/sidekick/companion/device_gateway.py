@@ -8,8 +8,10 @@ provider that reads only the call this module sets. So the middleware chain of t
 logging) runs for a device exactly as for Claude, and a device token has no way into `/mcp`: the
 public instance never reads this module's call.
 
-The actor of a call is the device's owner holding the scopes the tool itself needs
-(`TOOL_SCOPES`) minus `NEVER_ON_DEVICES`, and only when the device holds the row's capability.
+The actor of a call is the device's owner holding the scopes the tool requires (`TOOL_SCOPES`) and,
+of the scopes it only may use, those whose room the device holds a capability for
+(`OPTIONAL_SCOPE_CAPABILITY`), minus `NEVER_ON_DEVICES`, and only when the device holds the row's
+capability. The rooms the instance has switched off take their scopes away on the private server.
 """
 
 from __future__ import annotations
@@ -25,7 +27,12 @@ from uuid import UUID
 import anyio.to_thread
 from fastmcp.exceptions import FastMCPError, NotFoundError
 
-from sidekick.companion.device_tools import DEVICE_TOOLS, NEVER_ON_DEVICES, DeviceTool
+from sidekick.companion.device_tools import (
+    DEVICE_TOOLS,
+    NEVER_ON_DEVICES,
+    OPTIONAL_SCOPE_CAPABILITY,
+    DeviceTool,
+)
 from sidekick.companion.operations import CapabilityMissing
 from sidekick.companion.push_outbox_store import acting_device
 from sidekick.mcp.correlation import ambient_correlation_id
@@ -41,6 +48,10 @@ if TYPE_CHECKING:
 
     from sidekick.composition import Container
     from sidekick.shared.auth import CompanionCredential
+
+
+# The argument a write carries its idempotency key in; the device route fills it from the header.
+IDEMPOTENCY_ARGUMENT = "idempotency_key"
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,14 +91,35 @@ def _device_call(call: _DeviceCall) -> Generator[None]:
         _CALL.reset(token)
 
 
+def _usable(credential: CompanionCredential, tool: DeviceTool) -> bool:
+    """Whether the device may call `tool` at all: it holds the row's capabilities, and for a tool
+    that works per kind of record (`any_of`) a capability that opens at least one of those kinds,
+    so a tool that could only be refused is neither listed nor started."""
+
+    if tool.capability not in credential.scopes:
+        return False
+    if tool.also is not None and tool.also not in credential.scopes:
+        return False
+    any_of = TOOL_SCOPES[tool.name].any_of
+    return not any_of or any(
+        OPTIONAL_SCOPE_CAPABILITY.get(scope) in credential.scopes for scope in any_of
+    )
+
+
 def device_tool_actor(credential: CompanionCredential, tool: DeviceTool) -> Actor:
     """The actor for one call of `tool`, or `CapabilityMissing` when a capability is missing."""
 
-    if tool.capability not in credential.scopes:
+    if not _usable(credential, tool):
         raise CapabilityMissing(tool.name)
-    if tool.also is not None and tool.also not in credential.scopes:
-        raise CapabilityMissing(tool.name)
-    return Actor(credential.user_id, TOOL_SCOPES[tool.name].everything() - NEVER_ON_DEVICES)
+    named = TOOL_SCOPES[tool.name]
+    # What the tool requires is what the row's capabilities open. What it only may use (a part of
+    # the answer, an argument) is added scope by scope, when the device holds the room's capability.
+    scopes = set(named.requires)
+    for scope in (*named.any_of, *named.optional):
+        capability = OPTIONAL_SCOPE_CAPABILITY.get(scope)
+        if capability is not None and capability in credential.scopes:
+            scopes.add(scope)
+    return Actor(credential.user_id, frozenset(scopes) - NEVER_ON_DEVICES)
 
 
 def device_tool_names(credential: CompanionCredential, enabled_rooms: Collection[str]) -> list[str]:
@@ -96,9 +128,7 @@ def device_tool_names(credential: CompanionCredential, enabled_rooms: Collection
     return [
         tool.name
         for tool in DEVICE_TOOLS.values()
-        if tool.capability in credential.scopes
-        and (tool.also is None or tool.also in credential.scopes)
-        and TOOL_ROOM.get(tool.name) in enabled_rooms
+        if _usable(credential, tool) and TOOL_ROOM.get(tool.name) in enabled_rooms
     ]
 
 
@@ -138,6 +168,18 @@ class DeviceToolGateway:
                     channel=Channel(client_id=device_client_id, change_source="you", http=False),
                 )
             return self._server
+
+    async def takes_idempotency_key(self, tool: DeviceTool) -> bool:
+        """Whether the tool's own input has an `idempotency_key`: a write without one (the memory
+        settings, a revocation) has nothing to keep and ignores the header."""
+
+        server = await anyio.to_thread.run_sync(self.server)
+        registered = await server.get_tool(tool.name)
+        if registered is None:
+            # Not registered on this instance: the call answers `not_found`; a key goes to a write.
+            return tool.capability_class != "read"
+        parameters: dict[str, Any] = registered.parameters
+        return IDEMPOTENCY_ARGUMENT in parameters.get("properties", {})
 
     async def call(
         self,

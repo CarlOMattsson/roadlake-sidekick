@@ -1,4 +1,267 @@
 {
+  "add_contact_alias": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "expected_version": {
+        "type": "integer"
+      },
+      "value": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "contact_id",
+      "value",
+      "expected_version"
+    ],
+    "type": "object"
+  },
+  "archive_contact": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "expected_version": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "contact_id",
+      "expected_version"
+    ],
+    "type": "object"
+  },
+  "create_contact": {
+    "additionalProperties": false,
+    "properties": {
+      "address": {
+        "anyOf": [
+          {
+            "maxLength": 500,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "aliases": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "context_note": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "email": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "organization": {
+        "anyOf": [
+          {
+            "maxLength": 200,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "phone": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "relationship": {
+        "anyOf": [
+          {
+            "maxLength": 80,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "role": {
+        "anyOf": [
+          {
+            "maxLength": 120,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "slack": {
+        "anyOf": [
+          {
+            "maxLength": 300,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "tags": {
+        "anyOf": [
+          {
+            "description": "Complete tag set, e.g. 'important', 'waiting', 'family'; replaces the current set, [] clears it.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "display_name"
+    ],
+    "type": "object"
+  },
+  "exclude_from_memory": {
+    "additionalProperties": false,
+    "properties": {
+      "excluded": {
+        "default": true,
+        "type": "boolean"
+      },
+      "id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "journal_entry",
+          "contact",
+          "project",
+          "task"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "kind",
+      "id"
+    ],
+    "type": "object"
+  },
+  "get_ai_usage": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+  },
+  "get_contact_context": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "include_completed": {
+        "default": false,
+        "type": "boolean"
+      },
+      "project_cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "project_limit": {
+        "default": 10,
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "task_cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "task_limit": {
+        "default": 10,
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "contact_id"
+    ],
+    "type": "object"
+  },
+  "get_memory_status": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+  },
   "get_priorities": {
     "additionalProperties": false,
     "properties": {
@@ -13,6 +276,612 @@
         "type": "integer"
       }
     },
+    "type": "object"
+  },
+  "link_contact_to_project": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "project_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "contact_id",
+      "project_id"
+    ],
+    "type": "object"
+  },
+  "link_contact_to_task": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "contact_id",
+      "task_id"
+    ],
+    "type": "object"
+  },
+  "list_assistant_activity": {
+    "additionalProperties": false,
+    "properties": {
+      "aggregate_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "aggregate_type": {
+        "anyOf": [
+          {
+            "pattern": "^[a-z_]{1,40}$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "category": {
+        "anyOf": [
+          {
+            "maxLength": 48,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include_content": {
+        "default": true,
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "state": {
+        "anyOf": [
+          {
+            "enum": [
+              "applied",
+              "review",
+              "failed",
+              "reverted"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
+  "list_connections": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+  },
+  "list_contacts": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include_archived": {
+        "default": false,
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "q": {
+        "anyOf": [
+          {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "tag_match": {
+        "default": "any",
+        "enum": [
+          "any",
+          "all"
+        ],
+        "type": "string"
+      },
+      "tags": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
+  "list_ready_conversations": {
+    "additionalProperties": false,
+    "properties": {
+      "state": {
+        "anyOf": [
+          {
+            "enum": [
+              "active",
+              "paused",
+              "archived"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "type": "object"
+  },
+  "list_recent_changes": {
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "default": 20,
+        "maximum": 20,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "list_task_contacts": {
+    "additionalProperties": false,
+    "properties": {
+      "cursor": {
+        "anyOf": [
+          {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 20,
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "task_id"
+    ],
+    "type": "object"
+  },
+  "remove_contact_alias": {
+    "additionalProperties": false,
+    "properties": {
+      "alias_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "expected_version": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "contact_id",
+      "alias_id",
+      "expected_version"
+    ],
+    "type": "object"
+  },
+  "restore_contact": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "expected_version": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "contact_id",
+      "expected_version"
+    ],
+    "type": "object"
+  },
+  "revoke_connection": {
+    "additionalProperties": false,
+    "properties": {
+      "connection_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "decision_ticket": {
+        "anyOf": [
+          {
+            "maxLength": 160,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "App only. The proof the app got with the data it shows; never write one yourself."
+      },
+      "kind": {
+        "enum": [
+          "personal_token",
+          "companion_device",
+          "webhook_token"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "kind",
+      "connection_id"
+    ],
+    "type": "object"
+  },
+  "save_ready_conversation": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "additionalProperties": false,
+        "description": "Fields to change: omitted or null stays; to empty the instruction, list it in clear.",
+        "properties": {
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True archives it, false restores it."
+          },
+          "cadence": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "description": "When a scheduled run is due: a recurrence rule plus the local time of day.",
+                "properties": {
+                  "day_of_month": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "frequency": {
+                    "type": "string"
+                  },
+                  "interval": {
+                    "default": 1,
+                    "type": "integer"
+                  },
+                  "last_weekday": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "local_time": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "anyOf": [
+                      {
+                        "format": "date",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "weekdays": {
+                    "default": [],
+                    "items": {
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "frequency",
+                  "local_time"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The days it is ready and the local time it becomes so."
+          },
+          "ingredients": {
+            "anyOf": [
+              {
+                "items": {
+                  "description": "What a start may read. The set is closed; each one needs its own read scope.",
+                  "enum": [
+                    "tasks_done_today",
+                    "tasks_due_today",
+                    "tasks_due_tomorrow",
+                    "overdue",
+                    "waiting",
+                    "suggestions",
+                    "journal_today",
+                    "review",
+                    "automation_report",
+                    "shopping_open"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a start reads; send an empty list for none."
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner's own words for Claude when the conversation starts."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "evening_review",
+                  "morning_plan",
+                  "weekly_review",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "const": "instruction",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "conversation_id": {
+        "anyOf": [
+          {
+            "format": "uuid",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "expected_version": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "changes"
+    ],
+    "type": "object"
+  },
+  "set_memory_settings": {
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "default": false,
+        "type": "boolean"
+      },
+      "contacts": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "expected_version": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "journal": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "paused": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "projects": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "tasks": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "expected_version"
+    ],
     "type": "object"
   },
   "set_priorities": {
@@ -206,6 +1075,279 @@
       }
     },
     "required": [
+      "expected_version",
+      "changes"
+    ],
+    "type": "object"
+  },
+  "show_work_changes": {
+    "additionalProperties": false,
+    "properties": {
+      "refs": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "domain",
+                "project",
+                "task",
+                "step"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        "maxItems": 25,
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "refs"
+    ],
+    "type": "object"
+  },
+  "skip_ready_conversation": {
+    "additionalProperties": false,
+    "properties": {
+      "conversation_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "day": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "undo": {
+        "default": false,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "conversation_id"
+    ],
+    "type": "object"
+  },
+  "start_ready_conversation": {
+    "additionalProperties": false,
+    "properties": {
+      "conversation_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "conversation_id"
+    ],
+    "type": "object"
+  },
+  "unlink_contact_from_project": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "project_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "contact_id",
+      "project_id"
+    ],
+    "type": "object"
+  },
+  "unlink_contact_from_task": {
+    "additionalProperties": false,
+    "properties": {
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "task_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "contact_id",
+      "task_id"
+    ],
+    "type": "object"
+  },
+  "update_contact": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context_note": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "relationship": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slack": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "description": "Complete tag set, e.g. 'important', 'waiting', 'family'; replaces the current set, [] clears it.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "enum": [
+                "context_note",
+                "email",
+                "phone",
+                "relationship",
+                "organization",
+                "role",
+                "address",
+                "slack"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "contact_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "expected_version": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "contact_id",
       "expected_version",
       "changes"
     ],

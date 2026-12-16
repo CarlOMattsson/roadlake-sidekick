@@ -15,7 +15,7 @@ import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import { ShoppingRoom } from "@/features/shopping-app/room";
 
 // The rooms leave out what the host cannot answer, by asking the transport (`toolOffered`). A host without a tool list
-// (Claude) keeps every control. The mobile app's list lacks list_contacts and the Journal's draft tools; it has the original text (get_journal_source).
+// (Claude) keeps every control. COMPANION_LIKE stands in for a host whose list lacks list_contacts and the Journal's draft tools; it has the original text (get_journal_source).
 
 const LIST_ID = "019f0000-0000-7000-8000-0000000000b1";
 const ITEM_ID = "019f0000-0000-7000-8000-0000000000c1";

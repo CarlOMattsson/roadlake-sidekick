@@ -10,23 +10,27 @@ import json
 import re
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 
 from sidekick.companion.cli import PRESETS, SCOPE_DESCRIPTIONS
+from sidekick.companion.device_gateway import device_tool_actor
 from sidekick.companion.device_tools import (
     CAPABILITY_CLASSES,
     DEVICE_TOOLS,
     NEVER_ON_DEVICES,
     NOT_ON_DEVICES,
+    OPTIONAL_SCOPE_CAPABILITY,
     DeviceTool,
 )
+from sidekick.companion.operations import CapabilityMissing
 from sidekick.mcp.change_source import OWNER_DECISION_META, REQUIRES_APP_META
 from sidekick.mcp.decision_ticket import TICKET_REQUIRED_META
 from sidekick.mcp.reply_scopes import WRITE_REPLY_READ_SCOPES
 from sidekick.mcp.rooms import TOOL_ROOM
 from sidekick.mcp.tool_scopes import TOOL_SCOPES
-from sidekick.shared.auth import COMPANION_SCOPES
+from sidekick.shared.auth import ALL_SCOPES, COMPANION_SCOPES, CompanionCredential
 
 REPO = Path(__file__).resolve().parents[3]
 CONTRACT = json.loads((REPO / "contracts" / "mcp-tools.generated.json").read_text(encoding="utf-8"))
@@ -63,9 +67,10 @@ def test_every_row_has_a_known_tool_a_known_capability_and_a_reason_for_the_rest
 def test_a_write_row_also_needs_the_read_capability_its_reply_needs() -> None:
     for tool in DEVICE_TOOLS.values():
         if tool.name in WRITE_REPLY_READ_SCOPES:
-            read_scope = WRITE_REPLY_READ_SCOPES[tool.name]
-            assert tool.also is not None, tool.name
-            assert tool.also.endswith(":read") and read_scope.split(":")[0] in tool.also
+            assert WRITE_REPLY_READ_SCOPES[tool.name].endswith(":read")
+            # The read capability of the row's own room (`companion:ready:read` for the room's
+            # writes, whatever the application scope of its reply is called).
+            assert tool.also == f"{tool.capability.rsplit(':', 1)[0]}:read", tool.name
 
 
 def _implied_class(tool: dict[str, Any]) -> str:
@@ -98,3 +103,84 @@ def test_a_tool_that_is_a_row_is_not_also_a_second_row_under_another_name() -> N
     names = [tool.name for tool in DEVICE_TOOLS.values()]
     assert len(names) == len(set(names))
     assert all(re.fullmatch(r"[a-z][a-z0-9_]{1,63}", name) for name in names)
+
+
+def _credential(*capabilities: str) -> CompanionCredential:
+    return CompanionCredential(uuid4(), uuid4(), frozenset(capabilities))
+
+
+def test_the_optional_scope_table_names_real_scopes_and_capabilities_and_no_denied_scope() -> None:
+    for scope, capability in OPTIONAL_SCOPE_CAPABILITY.items():
+        assert scope in ALL_SCOPES and scope not in NEVER_ON_DEVICES
+        assert capability in COMPANION_SCOPES and capability in PRESETS["app"]
+
+
+@pytest.mark.parametrize("tool", sorted(DEVICE_TOOLS.values(), key=lambda row: row.name))
+def test_the_actor_of_a_row_holds_a_scope_it_only_may_use_when_a_capability_opens_it(
+    tool: DeviceTool,
+) -> None:
+    named = TOOL_SCOPES[tool.name]
+    maybe = set(named.any_of) | set(named.optional)
+    own = {tool.capability, *([tool.also] if tool.also else [])}
+    for held in (own, set(PRESETS["app"]), own | {"companion:tasks:read"}):
+        if named.any_of and not any(
+            OPTIONAL_SCOPE_CAPABILITY.get(scope) in held for scope in named.any_of
+        ):
+            # A tool that works per kind of record needs a capability of one kind (see below).
+            with pytest.raises(CapabilityMissing):
+                device_tool_actor(_credential(*held), tool)
+            continue
+        scopes = device_tool_actor(_credential(*held), tool).scopes
+        assert set(named.requires) <= scopes
+        assert not scopes & NEVER_ON_DEVICES
+        for scope in scopes - set(named.requires):
+            assert scope in maybe
+            assert OPTIONAL_SCOPE_CAPABILITY[scope] in held, (tool.name, scope)
+        for scope in maybe & set(OPTIONAL_SCOPE_CAPABILITY):
+            if OPTIONAL_SCOPE_CAPABILITY[scope] in held:
+                assert scope in scopes, (tool.name, scope)
+
+
+def test_a_scope_with_no_device_capability_is_never_given_as_an_optional_part() -> None:
+    """Communications has no capability here yet, so a device holding every capability that
+    exists still gets no `communications:read` through a tool that only may use it."""
+
+    everything = _credential(*PRESETS["app"])
+    for scope in ("communications:read", "communications:write"):
+        if scope in OPTIONAL_SCOPE_CAPABILITY:
+            continue
+        for tool in DEVICE_TOOLS.values():
+            if scope not in TOOL_SCOPES[tool.name].requires:
+                assert scope not in device_tool_actor(everything, tool).scopes
+
+
+def test_a_board_reader_gets_the_links_of_another_room_only_with_that_rooms_capability() -> None:
+    tool = DEVICE_TOOLS["get_priorities"]
+    alone = device_tool_actor(_credential("companion:priorities:read"), tool).scopes
+    assert alone == {"priorities:read"}
+    with_tasks = device_tool_actor(
+        _credential("companion:priorities:read", "companion:tasks:read"), tool
+    ).scopes
+    assert with_tasks == {"priorities:read", "tasks:read", "projects:read"}
+
+
+def test_a_board_reader_on_the_app_preset_gets_the_names_of_its_contacts_tasks_and_projects() -> (
+    None
+):
+    tool = DEVICE_TOOLS["get_priorities"]
+    scopes = device_tool_actor(_credential(*PRESETS["app"]), tool).scopes
+    assert {"priorities:read", "contacts:read", "tasks:read", "projects:read"} <= scopes
+    only_contacts = device_tool_actor(
+        _credential("companion:priorities:read", "companion:contacts:read"), tool
+    ).scopes
+    assert only_contacts == {"priorities:read", "contacts:read"}
+
+
+def test_a_row_that_works_per_kind_of_record_is_usable_only_with_a_capability_of_one_kind() -> None:
+    for name in ("get_memory_status", "exclude_from_memory", "set_memory_settings"):
+        tool = DEVICE_TOOLS[name]
+        own = {tool.capability, *([tool.also] if tool.also else [])}
+        with pytest.raises(CapabilityMissing):
+            device_tool_actor(_credential(*own), tool)
+        kind = "companion:work:write" if tool.capability_class != "read" else "companion:tasks:read"
+        assert device_tool_actor(_credential(*own, kind), tool).scopes

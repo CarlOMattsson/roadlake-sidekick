@@ -107,7 +107,13 @@ describe("the rooms of the server in the mobile app", () => {
     mount(phone(undefined, []), platformFor());
 
     await waitFor(() =>
-      expect(stripLabels()).toEqual(["Start", "Arbete", "Dagbok", "Inköp"]),
+      expect(stripLabels()).toEqual([
+        "Start",
+        "Arbete",
+        "Dagbok",
+        "Inköp",
+        "Mer",
+      ]),
     );
   });
 
@@ -135,7 +141,7 @@ describe("the rooms of the server in the mobile app", () => {
 
   it("names no Library for a server that does not say, and none for one that leaves it out", async () => {
     mount(phone(undefined, []), platformFor());
-    await waitFor(() => expect(stripLabels()).toHaveLength(4));
+    await waitFor(() => expect(stripLabels()).toHaveLength(5));
     expect(roomNamed("library")).toBe(false);
     cleanup();
 
@@ -163,7 +169,9 @@ describe("the rooms of the server in the mobile app", () => {
     native.deviceStatus.mockImplementation(() => new Promise(() => undefined));
     mount(native, platformFor());
 
-    await waitFor(() => expect(stripLabels()).toEqual(["Arbete", "Dagbok"]));
+    await waitFor(() =>
+      expect(stripLabels()).toEqual(["Arbete", "Dagbok", "Mer"]),
+    );
   });
 
   it("draws no strip at all when Arbete is the only room", async () => {

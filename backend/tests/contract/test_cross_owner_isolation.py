@@ -23,6 +23,7 @@ until it is looked at. The same holds for the companion routes.
 from __future__ import annotations
 
 import asyncio
+import functools
 import itertools
 import os
 from collections.abc import Callable
@@ -36,6 +37,8 @@ from fastmcp.client.client import CallToolResult
 
 from sidekick.api.app import create_container
 from sidekick.api.companion import create_companion_router
+from sidekick.api.export_companion_contract import device_tool_inputs
+from sidekick.companion.device_tools import DEVICE_TOOLS
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.rooms import ROOMS
 from tests.db import _cleanup_factory_for, database_factory
@@ -193,6 +196,30 @@ def _output(result: CallToolResult) -> Any:
     return [result.structured_content, [getattr(part, "text", "") for part in result.content]]
 
 
+def _tool_extra(tool: str, foreign: Slot | None, caller: OwnerSeed) -> dict[str, Any]:
+    """The fields that make a tool's generated call well formed, for the slot tried as foreign."""
+
+    extra = EXTRA_ARGUMENTS.get(tool, {}) | EXTRA_FOR_SLOT.get(
+        (tool, str(foreign.path[0]) if foreign else ""), {}
+    )
+    if foreign is not None and (
+        beside_caller := EXTRA_FROM_CALLER.get((tool, str(foreign.path[0])))
+    ):
+        extra = extra | beside_caller(caller)
+    return extra
+
+
+def _complete_change(
+    tool: str, foreign: Slot | None, caller: OwnerSeed, arguments: dict[str, Any]
+) -> None:
+    """The rest of the change a foreign identifier sits in (see `CHANGE_FOR_SLOT`)."""
+
+    if foreign is not None and (
+        beside := CHANGE_FOR_SLOT.get((tool, ".".join(map(str, foreign.path))))
+    ):
+        arguments["changes"][0].update(beside(caller))
+
+
 @pytest.mark.asyncio
 @pytest.mark.integration
 async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
@@ -233,18 +260,8 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
             record = owner.records[key]
             return record.id, record.version
 
-        extra = EXTRA_ARGUMENTS.get(tool, {}) | EXTRA_FOR_SLOT.get(
-            (tool, str(foreign.path[0]) if foreign else ""), {}
-        )
-        if foreign is not None and (
-            beside_caller := EXTRA_FROM_CALLER.get((tool, str(foreign.path[0])))
-        ):
-            extra = extra | beside_caller(caller)
-        arguments = shape.arguments(choice, reference, foreign, extra)
-        if foreign is not None and (
-            beside := CHANGE_FOR_SLOT.get((tool, ".".join(map(str, foreign.path))))
-        ):
-            arguments["changes"][0].update(beside(caller))
+        arguments = shape.arguments(choice, reference, foreign, _tool_extra(tool, foreign, caller))
+        _complete_change(tool, foreign, caller, arguments)
         if "idempotency_key" in arguments:
             arguments["idempotency_key"] = f"sweep-{scenarios}-{caller.name}-{os.urandom(4).hex()}"
         # Also one who holds a ticket for exactly this call must not find another owner's record.
@@ -348,6 +365,8 @@ COMPANION_PREFIX = "/companion/v1"
 # Routes that are not called by the sweep, with the reason. They act on the calling device itself
 # (its pairing, credential, push endpoint or licence view) and take no record of an owner.
 COMPANION_NOT_CALLED: dict[str, str] = {
+    "POST /tools/revoke_connection": "needs a ticket that only the caller's own list hands out; "
+    "the other owner's connection is refused in tests/api/test_companion_control_tools.py",
     "POST /pair": "exchanges a pairing secret; no owner credential, no record id",
     "POST /pair/requests": "a device asks to be paired; no owner credential, no record id, and the "
     "owner is the one whose window is open; the sweep for two owners is "
@@ -377,11 +396,15 @@ COMPANION_EXTRA: dict[str, dict[str, Any]] = {
     "POST /library/captures": {"text": "A capture of my own."},
     "POST /library/{item_id}/state": {"read_next": True},
     "POST /tasks/{task_id}/reschedule": {"day": "2031-03-04"},
-    # A device tool route takes its tool's own arguments: the caller's own board, from version 1.
-    "POST /tools/set_priorities": {
-        "expected_version": 1,
-        "changes": [{"op": "add", "tier": "top", "title": "My own priority"}],
+    # A new ready conversation of the caller's own (it needs a title and a cadence).
+    "POST /tools/save_ready_conversation": {
+        "changes": {
+            "title": "My own ready conversation",
+            "cadence": {"frequency": "daily", "local_time": "18:00"},
+        }
     },
+    # The caller's memory settings are at version 0 until its first change.
+    "POST /tools/set_memory_settings": {"expected_version": 0, "paused": False},
 }
 
 # A batch of answers is answered 200 with an outcome for each, so another owner's card is not a 404
@@ -407,7 +430,14 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "POST /library/captures": "saves the caller's own capture from a text and an address",
     "GET /review": "counts the caller's own cards that are up today; names no card",
     "POST /tools/get_priorities": "reads the caller's own board; takes no id",
-    "POST /tools/set_priorities": "changes the caller's own board; the owner is the credential's",
+    "POST /tools/list_ready_conversations": "lists the caller's own conversations; takes no id",
+    "POST /tools/list_contacts": "pages the caller's own contacts by a search text; takes no id",
+    "POST /tools/create_contact": "creates the caller's own contact from a name; takes no id",
+    "POST /tools/list_recent_changes": "reads the caller's own changes; takes a limit only",
+    "POST /tools/get_memory_status": "reads the caller's own memory settings; takes no id",
+    "POST /tools/get_ai_usage": "reads the caller's own AI use; takes no id",
+    "POST /tools/set_memory_settings": "changes the caller's own memory settings; takes no id",
+    "POST /tools/list_connections": "lists the caller's own connections; takes no id",
 }
 
 
@@ -421,6 +451,37 @@ def _changed_tables(before: dict[str, str], after: dict[str, str]) -> list[str]:
 
 def _route_key(method: str, path: str) -> str:
     return f"{method} {path.removeprefix(COMPANION_PREFIX)}"
+
+
+def _tool_of(route: Any) -> str | None:
+    """The MCP tool a device tool route runs, or None for any other route."""
+
+    prefix = f"{COMPANION_PREFIX}/tools/"
+    name = route.path.removeprefix(prefix)
+    return name if route.path.startswith(prefix) and name in DEVICE_TOOLS else None
+
+
+def _reads(route: Any) -> bool:
+    """Whether a device tool route only reads: it is a POST for its arguments, and like a GET it
+    answers a foreign record with nothing of it (a 200 that leaves it out, or a 404)."""
+
+    tool = _tool_of(route)
+    return tool is not None and DEVICE_TOOLS[tool].capability_class == "read"
+
+
+def _body_shape(route: Any, body: Any) -> ToolShape:
+    """The arguments of a route's body. A device tool route takes the arguments of its MCP tool,
+    so its shape is that tool's input schema (as a device sends it, without the key that travels in
+    the header): every record it names is then pointed at another owner like any other route's."""
+
+    if (tool := _tool_of(route)) is not None:
+        return ToolShape(tool, _tool_inputs()[tool])
+    return ToolShape("route", body.model.model_json_schema())
+
+
+@functools.cache
+def _tool_inputs() -> dict[str, Any]:
+    return device_tool_inputs()
 
 
 def _path_kind(key: str, name: str) -> str:
@@ -485,20 +546,18 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
             if method != "GET":
                 kwargs["headers"] |= {"Idempotency-Key": f"sweep-{uuid4().hex}"}
                 if body_spec is not None:
-                    shape = ToolShape("route", body_spec.model.model_json_schema())
+                    shape = _body_shape(route, body_spec)
                     body_choice = shape.kind_choices()[0]
                     body_slot = foreign[1] if foreign and foreign[0] == "body" else None
-                    body = shape.arguments(
-                        body_choice,
-                        reference,
-                        body_slot,
-                        COMPANION_EXTRA.get(_route_key(method, route.path), {}),
-                    )
+                    tool = _tool_of(route)
+                    extra = COMPANION_EXTRA.get(_route_key(method, route.path), {})
+                    if tool is not None:
+                        extra = _tool_extra(tool, body_slot, caller) | extra
+                    body = shape.arguments(body_choice, reference, body_slot, extra)
+                    if tool is not None:
+                        _complete_change(tool, body_slot, caller, body)
                     if "version" in body:
                         body["version"] = versions[0] if versions else 1
-                    if "expected_version" in body:
-                        # A tool route: the version of the caller's own board, as seeded.
-                        body["expected_version"] = caller.records["priority"].version
                     kwargs["json"] = body
             query_names = {field.name for field in route.dependant.query_params}
             query = {name: MARKER_A for name in ("q",) if name in query_names}
@@ -513,7 +572,7 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                     continue
                 body_spec = body_of(route)
                 body_slots = (
-                    ToolShape("route", body_spec.model.model_json_schema()).slots({})
+                    _body_shape(route, body_spec).slots({})
                     if body_spec is not None and method != "GET"
                     else []
                 )
@@ -538,7 +597,7 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                     found = leaked(response.text, owner_a, sent)
                     if found:
                         violations.append(f"{label}: the answer holds owner A's data {found}")
-                    if method == "GET":
+                    if method == "GET" or _reads(route):
                         if response.status_code not in (200, 404):
                             violations.append(f"{label}: read answered {response.status_code}")
                     elif key in COMPANION_ANSWERS_PER_CARD:

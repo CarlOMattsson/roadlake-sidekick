@@ -66,6 +66,15 @@ APP_PRESET_SCOPES = frozenset(
         "companion:review",
         "companion:priorities:read",
         "companion:priorities:write",
+        "companion:ready:read",
+        "companion:ready:write",
+        "companion:contacts:read",
+        "companion:contacts:write",
+        "companion:contacts:erase",
+        "companion:control:read",
+        "companion:memory:write",
+        "companion:memory:erase",
+        "companion:connections:admin",
     }
 )
 # What every version of the `app` preset held. A device that holds these and only things the preset

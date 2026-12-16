@@ -30,8 +30,8 @@ from tests.selfhost.work_package.support import (
 )
 from tests.support.polling import wait_until
 
-# Registry manifest lists, checked 2026-11-09 (haproxy 3.4.7-alpine, the LTS line).
-HAPROXY_DIGEST = "sha256:b9fe316f718d5015c5cfebd8ca019591f3e44656f61d93cb8b59a1028961e530"
+# Registry manifest list of haproxy 3.4.8-alpine (LTS line), as pinned in deploy/work/compose.yaml.
+HAPROXY_DIGEST = "sha256:8aa6458a9d22a8364a2d2ee9ce93de0cc4a2789e3cf63f0b44adc972863724d7"
 
 
 def _strings(node: Any) -> Iterator[str]:

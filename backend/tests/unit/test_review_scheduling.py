@@ -96,8 +96,8 @@ def test_a_lapse_is_counted_only_when_a_known_card_is_forgotten() -> None:
 
 def test_the_library_version_is_the_one_the_rules_name() -> None:
     assert importlib.metadata.version("fsrs") == scheduling.FSRS_VERSION
-    assert CONFIG.scheduler_version == "fsrs-6.3.3/r0.90/s10m/v1"
-    assert ReviewConfig(0.85).scheduler_version == "fsrs-6.3.3/r0.85/s10m/v1"
+    assert CONFIG.scheduler_version == "fsrs-6.3.4/r0.90/s10m/v1"
+    assert ReviewConfig(0.85).scheduler_version == "fsrs-6.3.4/r0.85/s10m/v1"
 
 
 @pytest.mark.parametrize("retention", [0.79, 0.98, 1.0, 0.0])

@@ -99,8 +99,8 @@ com.google.errorprone:error_prone_annotations 2.41.0 (Apache-2.0): https://githu
 com.google.guava:listenablefuture 1.0 (Apache-2.0): https://github.com/google/guava
 com.google.protobuf:protobuf-java 4.33.6 (BSD-3-Clause): https://github.com/protocolbuffers/protobuf
 org.apache.cordova:framework 14.0.1 (Apache-2.0): https://cordova.apache.org
-org.jetbrains.kotlin:kotlin-stdlib 2.4.21 (Apache-2.0): https://kotlinlang.org
-org.jetbrains.kotlin:kotlin-stdlib-common 2.4.21 (Apache-2.0): https://kotlinlang.org
+org.jetbrains.kotlin:kotlin-stdlib 2.5.0 (Apache-2.0): https://kotlinlang.org
+org.jetbrains.kotlin:kotlin-stdlib-common 2.5.0 (Apache-2.0): https://kotlinlang.org
 org.jetbrains.kotlin:kotlin-stdlib-jdk7 1.8.0 (Apache-2.0): https://kotlinlang.org
 org.jetbrains.kotlin:kotlin-stdlib-jdk8 1.8.0 (Apache-2.0): https://kotlinlang.org
 org.jetbrains.kotlinx:kotlinx-coroutines-android 1.6.4, 1.8.1, 1.9.0 (Apache-2.0): https://github.com/Kotlin/kotlinx.coroutines

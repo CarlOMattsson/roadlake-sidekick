@@ -260,11 +260,11 @@ describe("MobileApp", () => {
       path: "/companion/v1/work/agenda",
       query: { limit: "25" },
     });
-    // The strip names the rooms the companion serves, and leaves out Contacts (no route yet) and Kontroll.
+    // The strip names the rooms the companion serves, with Contacts under Mer, and leaves out Kontroll.
     const strip = screen.getByRole("navigation", { name: "Rum" });
     expect(
       Array.from(strip.querySelectorAll("button")).map((b) => b.textContent),
-    ).toEqual(["Start", "Arbete", "Dagbok", "Inköp"]);
+    ).toEqual(["Start", "Arbete", "Dagbok", "Inköp", "Mer"]);
     expect(screen.getByRole("button", { name: "Arbete" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -502,7 +502,7 @@ describe("MobileApp views", () => {
     });
   });
 
-  it("offers only the menu items whose tools the companion has: Uppdatera, not Sparade vyer or Kontroll", async () => {
+  it("offers only the menu items whose tools the companion has: Uppdatera, not Sparade vyer", async () => {
     const user = userEvent.setup();
     const native = fakeNative(answer);
     mount(native, platformFor());
@@ -512,14 +512,32 @@ describe("MobileApp views", () => {
 
     expect(screen.getByRole("button", { name: "Uppdatera" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Sparade vyer" })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Minne och kontroll" }),
-    ).toBeNull();
     // The hidden bar never read the saved views, so no read of a route the companion lacks was sent.
     expect(
       native.requests.every((r) => r.path.startsWith("/companion/v1/")),
     ).toBe(true);
     expect(native.requests.some((r) => /saved|views/.test(r.path))).toBe(false);
+  });
+
+  it("ends the menu with the phone's own settings, not the Control room, though the Control tools are answered", async () => {
+    const user = userEvent.setup();
+    const native = fakeNative(answer);
+    render(
+      <MobileApp
+        transport={new CompanionRoomTransport(native)}
+        platform={platformFor()}
+        locale="sv"
+        native={native}
+      />,
+    );
+    await screen.findByText("Skicka offert");
+
+    await user.click(screen.getByRole("button", { name: "Fler val" }));
+
+    expect(screen.getByRole("button", { name: "Inställningar" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Minne och kontroll" }),
+    ).toBeNull();
   });
 
   it("keeps every menu item on a host without a tool list (the Claude behaviour)", async () => {
@@ -565,8 +583,12 @@ describe("MobileApp views", () => {
       screen.getByRole("button", { name: /^Lägg till datum|^Ändra datum/ }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Fler val" })).toBeVisible();
+    // The contact link is a device tool (companion:contacts:write), so it is offered.
+    expect(
+      screen.getByRole("button", { name: "Koppla kontakt" }),
+    ).toBeVisible();
     // Everything else that writes has no route and is not drawn.
-    for (const name of [/^Ändra status/, "Lägg till steg", "Koppla kontakt"])
+    for (const name of [/^Ändra status/, "Lägg till steg"])
       expect(screen.queryByRole("button", { name })).toBeNull();
     // Nothing is written until the owner asks.
     expect(native.requests.filter((r) => r.method !== "GET")).toHaveLength(0);

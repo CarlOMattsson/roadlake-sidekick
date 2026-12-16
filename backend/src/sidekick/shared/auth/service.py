@@ -99,6 +99,17 @@ COMPANION_ROOM_SCOPES = frozenset(
         # The device tools (ADR-016): the board of priorities, read and changed through the gateway.
         "companion:priorities:read",
         "companion:priorities:write",
+        # The ready conversations of Start: list, save, skip and start one.
+        "companion:ready:read",
+        "companion:ready:write",
+        # Contacts (ADR-016): read, write, and take away an alias or a link.
+        "companion:contacts:read",
+        "companion:contacts:write",
+        "companion:contacts:erase",
+        "companion:control:read",
+        "companion:memory:write",
+        "companion:memory:erase",
+        "companion:connections:admin",
     }
 )
 # `companion:start:read` reads the Start view and `companion:suggestions:read` the inbox of

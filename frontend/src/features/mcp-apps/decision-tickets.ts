@@ -80,7 +80,13 @@ export function ticketKeyOf(
 export function ticketsFromMeta(meta: unknown): [string, string][] {
   if (typeof meta !== "object" || meta === null || Array.isArray(meta))
     return [];
-  const tickets = (meta as Record<string, unknown>)[DECISION_TICKETS_META_KEY];
+  return validTickets(
+    (meta as Record<string, unknown>)[DECISION_TICKETS_META_KEY],
+  );
+}
+
+/** The same checks for a ticket map that is not in a `_meta` (the `tickets` of a device tool answer). */
+export function validTickets(tickets: unknown): [string, string][] {
   if (typeof tickets !== "object" || tickets === null || Array.isArray(tickets))
     return [];
   const entries = Object.entries(tickets);

@@ -6,8 +6,9 @@ call when no network answers. The server registers one route per row
 (`POST /companion/v1/tools/<name>`, `sidekick.api.companion_tools`), so a name that is not a row
 is a 404 before anything runs. Every other tool is in `NOT_ON_DEVICES` with the reason, and a
 test fails for a tool that is in neither or in both, so a new tool cannot reach a phone by being
-added to the server. The scopes a call holds are the tool's own (`TOOL_SCOPES`) minus
-`NEVER_ON_DEVICES`.
+added to the server. The scopes a call holds are the tool's required ones (`TOOL_SCOPES`) and, of
+the ones it only may use, those whose room the device holds a capability for
+(`OPTIONAL_SCOPE_CAPABILITY`), minus `NEVER_ON_DEVICES`.
 
 Capability names are stored on devices and clipped against `COMPANION_SCOPES` when a credential is
 verified: they are only ever added, never renamed. The class of a capability (read, write, decide,
@@ -61,7 +62,79 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
         DeviceTool(
             "set_priorities", "companion:priorities:write", also="companion:priorities:read"
         ),
+        DeviceTool("list_ready_conversations", "companion:ready:read"),
+        DeviceTool("save_ready_conversation", "companion:ready:write", also="companion:ready:read"),
+        DeviceTool("skip_ready_conversation", "companion:ready:write", also="companion:ready:read"),
+        DeviceTool(
+            "start_ready_conversation", "companion:ready:write", also="companion:ready:read"
+        ),
+        # Contacts. A read that names a Contact's projects or tasks also needs the capability that
+        # reads them, and a link names the capability that reads the record it links to: the
+        # scopes the tool holds come from its own table, the device's rights are named here.
+        DeviceTool("list_contacts", "companion:contacts:read"),
+        DeviceTool("get_contact_context", "companion:contacts:read", also="companion:tasks:read"),
+        DeviceTool("list_task_contacts", "companion:contacts:read", also="companion:tasks:read"),
+        DeviceTool("create_contact", "companion:contacts:write", also="companion:contacts:read"),
+        DeviceTool("update_contact", "companion:contacts:write", also="companion:contacts:read"),
+        DeviceTool("archive_contact", "companion:contacts:write", also="companion:contacts:read"),
+        DeviceTool("restore_contact", "companion:contacts:write", also="companion:contacts:read"),
+        DeviceTool("add_contact_alias", "companion:contacts:write", also="companion:contacts:read"),
+        DeviceTool(
+            "remove_contact_alias", "companion:contacts:erase", also="companion:contacts:read"
+        ),
+        DeviceTool(
+            "link_contact_to_project", "companion:contacts:write", also="companion:tasks:read"
+        ),
+        DeviceTool(
+            "unlink_contact_from_project", "companion:contacts:erase", also="companion:tasks:read"
+        ),
+        DeviceTool("link_contact_to_task", "companion:contacts:write", also="companion:tasks:read"),
+        DeviceTool(
+            "unlink_contact_from_task", "companion:contacts:erase", also="companion:tasks:read"
+        ),
+        # Control: what changed, the assistant's activity, memory and the AI budget. Turning a
+        # memory domain off deletes its documents (erase); a connection can only be revoked, never
+        # created or widened, and listing and revoking share one admin capability.
+        DeviceTool("list_recent_changes", "companion:control:read"),
+        DeviceTool("show_work_changes", "companion:control:read", also="companion:tasks:read"),
+        DeviceTool(
+            "list_assistant_activity", "companion:control:read", also="companion:tasks:read"
+        ),
+        DeviceTool("get_memory_status", "companion:control:read"),
+        DeviceTool("get_ai_usage", "companion:control:read"),
+        DeviceTool("exclude_from_memory", "companion:memory:write"),
+        DeviceTool("set_memory_settings", "companion:memory:erase", also="companion:control:read"),
+        DeviceTool("list_connections", "companion:connections:admin"),
+        DeviceTool("revoke_connection", "companion:connections:admin"),
     )
+}
+
+# The device capability that opens each application scope a tool only *may* use: the scopes in the
+# `any_of` and `optional` columns of `TOOL_SCOPES` (the parts of an answer that need the read scope
+# of another room, an argument that needs a write scope). The actor of a call holds such a scope
+# only when the device holds the capability named here, so a phone paired for one room never reads
+# another room's records through a tool of the first. A scope that is not listed is never granted
+# this way: a room with no device capability yet (Communications) has none. The scopes a
+# tool requires are the row's own capabilities (`capability`, `also`) and need no entry. A room
+# that is switched off takes its scopes away on top of this (`create_mcp_server`).
+OPTIONAL_SCOPE_CAPABILITY: Final[Mapping[str, str]] = {
+    "automation:read": "companion:suggestions:read",
+    "contacts:read": "companion:contacts:read",
+    "contacts:write": "companion:contacts:write",
+    "journal:read": "companion:journal:read",
+    "journal:write": "companion:journal:write",
+    "library:read": "companion:library:read",
+    "library:write": "companion:library:write",
+    "priorities:read": "companion:priorities:read",
+    "priorities:write": "companion:priorities:write",
+    "projects:read": "companion:tasks:read",
+    "projects:write": "companion:work:write",
+    "review:read": "companion:review",
+    "review:write": "companion:review",
+    "shopping:read": "companion:shopping:read",
+    "shopping:write": "companion:shopping:write",
+    "tasks:read": "companion:tasks:read",
+    "tasks:write": "companion:work:write",
 }
 
 # The reasons a tool is not on a device. The unreviewed rooms are taken one room at a time: a tool
@@ -90,22 +163,6 @@ _PHOTO_TOOLS: Final = (
     "restore_journal_photo",
 )
 
-_UNREVIEWED_CONTACTS: Final = (
-    "list_contacts",
-    "get_contact_context",
-    "list_task_contacts",
-    "create_contact",
-    "update_contact",
-    "archive_contact",
-    "restore_contact",
-    "add_contact_alias",
-    "remove_contact_alias",
-    "link_contact_to_project",
-    "unlink_contact_from_project",
-    "link_contact_to_task",
-    "unlink_contact_from_task",
-)
-
 _UNREVIEWED_JOURNAL: Final = (
     "list_journal_entries",
     "get_journal_entry",
@@ -122,17 +179,6 @@ _UNREVIEWED_JOURNAL: Final = (
     "update_journal_draft",
     "reject_journal_draft",
     "finalize_journal_draft",
-)
-
-_UNREVIEWED_CONTROL: Final = (
-    "list_assistant_activity",
-    "list_connections",
-    "revoke_connection",
-    "get_memory_status",
-    "set_memory_settings",
-    "exclude_from_memory",
-    "list_recent_changes",
-    "get_ai_usage",
 )
 
 _UNREVIEWED_SHOPPING: Final = (
@@ -156,7 +202,6 @@ _UNREVIEWED_WORK: Final = (
     "search",
     "recall_memory",
     "set_license_key",
-    "show_work_changes",
     "get_today_brief",
     "reschedule_tasks",
     "get_review_queue",
@@ -227,10 +272,6 @@ _UNREVIEWED_WORK: Final = (
 
 _UNREVIEWED_START: Final = (
     "get_start",
-    "list_ready_conversations",
-    "save_ready_conversation",
-    "start_ready_conversation",
-    "skip_ready_conversation",
     "get_review",
     "get_review_card",
     "answer_review",
@@ -273,9 +314,7 @@ NOT_ON_DEVICES: Final[Mapping[str, str]] = {
     **dict.fromkeys(_PHOTO_TOOLS, PHOTO_BYTES),
     **dict.fromkeys(
         (
-            *_UNREVIEWED_CONTACTS,
             *_UNREVIEWED_JOURNAL,
-            *_UNREVIEWED_CONTROL,
             *_UNREVIEWED_SHOPPING,
             *_UNREVIEWED_WORK,
             *_UNREVIEWED_START,

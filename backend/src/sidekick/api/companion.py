@@ -221,6 +221,7 @@ PROBLEMS: tuple[ProblemKind, ...] = (
             "no_subscription",
             "renewal_not_due",
             "pairing_closed",
+            "own_device",
         ),
         extra_fields=("renew_after",),
     ),

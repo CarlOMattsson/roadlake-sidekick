@@ -139,6 +139,10 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
     "ai_budget_reached": (
         "The spending cap of the task or of the month is reached, so the step was not run."
     ),
+    "own_device": (
+        "A device does not revoke itself. Revoke it from another device or from Claude, "
+        "or unpair it in its own settings."
+    ),
 }
 
 # A stale version on a named record: the spoken first line names it and says what to do.

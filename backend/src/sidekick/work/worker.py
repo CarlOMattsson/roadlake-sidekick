@@ -145,9 +145,9 @@ async def run_worker(*, once: bool = False) -> bool:
         vault.check()
 
     def prune() -> None:
-        pruned = prune_idempotency_records(store)
-        if pruned:
-            LOGGER.info("idempotency records pruned", extra={"idempotency_pruned_count": pruned})
+        # Only the fact is logged: replay records hold request data, so their number stays out too.
+        if prune_idempotency_records(store):
+            LOGGER.info("idempotency records pruned")
 
     def run_processes() -> None:
         container.process_runs.recover_stalled_outbox()

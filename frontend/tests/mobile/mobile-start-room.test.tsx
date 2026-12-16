@@ -10,7 +10,7 @@ import { PairingGate } from "@/mobile/pairing-gate";
 import type { NativeRequest } from "@/mobile/sidekick-native";
 import { fakeNative, ok, type FakeNative } from "@tests/helpers/fake-native";
 import { simulatedPlatform } from "@tests/helpers/mobile-platform";
-import { fullStart } from "@tests/e2e/start-home-fixtures";
+import { fullStart, homeIds, skipped } from "@tests/e2e/start-home-fixtures";
 import {
   groupItems,
   inboxPage,
@@ -40,6 +40,12 @@ function server(options: { decideRefused?: boolean } = {}) {
     if (request.path === "/companion/v1/work/agenda") return ok(AGENDA);
     if (request.path === "/companion/v1/start") return ok(fullStart);
     if (request.path === "/companion/v1/suggestions") return ok(SMALL_GROUP);
+    if (request.path === "/companion/v1/tools/skip_ready_conversation")
+      return ok({
+        api_version: "companion.v1",
+        tool: "skip_ready_conversation",
+        structured: skipped,
+      });
     if (
       options.decideRefused &&
       request.path === "/companion/v1/suggestions/decisions"
@@ -98,7 +104,7 @@ describe("the Start room on the phone", () => {
     const strip = await screen.findByRole("navigation", { name: "Rum" });
     expect(
       Array.from(strip.querySelectorAll("button")).map((b) => b.textContent),
-    ).toEqual(["Start", "Arbete", "Dagbok", "Inköp"]);
+    ).toEqual(["Start", "Arbete", "Dagbok", "Inköp", "Mer"]);
   });
 
   it("reads get_start through the transport and shows the day's rows", async () => {
@@ -115,7 +121,7 @@ describe("the Start room on the phone", () => {
     );
   });
 
-  it("shows a ready conversation as a phrase to ask Claude, with nothing to press that fails", async () => {
+  it("shows a ready conversation as a phrase to ask Claude, and skips it through the device tool gateway", async () => {
     const user = userEvent.setup();
     const native = fakeNative(server());
     app(native);
@@ -123,15 +129,22 @@ describe("the Start room on the phone", () => {
     await openStart(user);
     await screen.findByText("Morgonplan");
 
-    // The phone has no message to send and no skip tool: the card offers neither start nor skip.
+    // The phone has no message to send: the card has no Starta button, only the phrase to ask Claude.
     expect(screen.queryByRole("button", { name: "Starta" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Hoppa över/ })).toBeNull();
     expect(
       screen.getByText("Starta det färdiga samtalet ”Morgonplan”"),
     ).toBeVisible();
     // The automations are not on the phone: no entry to them.
     expect(screen.queryByRole("button", { name: /^Automationer/ })).toBeNull();
     expect(calls(native, "POST")).toEqual([]);
+
+    // Skipping is the device tool: its key in the header, the conversation in the body.
+    await user.click(screen.getByRole("button", { name: /Hoppa över idag/ }));
+    await waitFor(() => expect(calls(native, "POST")).toHaveLength(1));
+    const [skip] = calls(native, "POST");
+    expect(skip?.path).toBe("/companion/v1/tools/skip_ready_conversation");
+    expect(skip?.body).toEqual({ conversation_id: homeIds.evening });
+    expect(skip?.idempotencyKey).toMatch(/.{8,}/);
   });
 
   it("approves the server's group through the transport with its digest and a key", async () => {

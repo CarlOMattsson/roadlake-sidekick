@@ -164,7 +164,7 @@ describe("CompanionRoomTransport mapping", () => {
   });
 
   it.each([
-    ["an unknown tool", "list_contacts", {}],
+    ["an unknown tool", "not_a_tool", {}],
     ["a tool that writes elsewhere", "create_step_action", { title: "x" }],
     [
       "update_task with another status",

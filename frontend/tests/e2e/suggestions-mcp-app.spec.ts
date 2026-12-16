@@ -139,7 +139,7 @@ test("a suspicious card has no Godkänn; Granska opens its detail with the quote
     app.getByText("Ur mejlet, inte skrivet av Sidekick"),
   ).toBeVisible();
   // A web address in the quote is its domain name in plain text, never a link.
-  await expect(app.getByText(/pay\.example\.net/)).toBeVisible();
+  await expect(app.locator("blockquote")).toContainText("pay.example.net");
   await expect(app.locator("blockquote a")).toHaveCount(0);
   await expect(app.getByText(/Inte bland de säkra:/)).toBeVisible();
   await shot(page, "detail-390-suspicious");

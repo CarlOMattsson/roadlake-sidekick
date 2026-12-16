@@ -34,7 +34,7 @@ Call this at most once, as the last tool call, after a series of Work writes (do
 
 Access: read
 
-Scopes: requires `projects:read`.
+Scopes: requires `projects:read`; some arguments or parts of the answer also use `tasks:read`.
 
 Returns: `WorkChangesOutput` with `card` (WorkCard).
 

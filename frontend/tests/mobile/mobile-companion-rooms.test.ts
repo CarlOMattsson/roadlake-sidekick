@@ -29,8 +29,7 @@ describe("Shopping over the companion transport", () => {
       expect(COMPANION_TOOLS).toContain(tool);
       expect(transport.supportsTool(tool)).toBe(true);
     }
-    // The recipient search and the bulk purchase are not in the app.
-    expect(transport.supportsTool("list_contacts")).toBe(false);
+    // The bulk purchase is not in the app.
     expect(transport.supportsTool("set_shopping_items_purchased")).toBe(false);
     expect(Object.keys(SHOPPING_ROUTES).sort()).toEqual(
       [...SHOPPING_TOOLS].sort(),
@@ -509,7 +508,6 @@ describe("Shopping and Journal writes: keys and errors", () => {
   });
 
   it.each([
-    "list_contacts",
     "set_shopping_items_purchased",
     "list_pending_journal",
     "get_journal_draft",

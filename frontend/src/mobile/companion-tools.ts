@@ -6,6 +6,8 @@
  *
  *   get_priorities  -> POST /companion/v1/tools/get_priorities  ({} or { include_history, limit })
  *   set_priorities  -> POST /companion/v1/tools/set_priorities  ({ expected_version, changes } + Idempotency-Key)
+ *   list/save/skip/start_ready_conversation -> POST /companion/v1/tools/<name>  (the ready conversations of Start)
+ *   the contact tools (CONTACT_TOOLS below), the same way; list_task_contacts keeps its own route (below)
  *
  * Still closed: the name must be in `GATEWAY_TOOLS`, which only grows with the server's table; no URL or path comes from
  * the caller, and a write carries its key in the Idempotency-Key header (never in the body, which the server refuses).
@@ -13,8 +15,14 @@
  * and the server checks every one against the tool's own schema. A later room adds its names here and nothing else.
  *
  * The tool's answer is wrapped (`{ api_version, tool, structured, tickets? }`); `structuredOf` takes the content out.
- * `tickets` are the decision tickets the tool issued; no room uses them yet (decision-tickets.ts).
+ * `tickets` are the decision tickets the tool issued (decision-tickets.ts). `DeviceTickets` keeps them and puts the one a
+ * decision tool needs (revoke_connection so far) into that call, once, as the bridge does in Claude.
  */
+import {
+  decisionTool,
+  ticketKeyOf,
+  validTickets,
+} from "@/features/mcp-apps/decision-tickets";
 import {
   isRecord,
   type Args,
@@ -22,11 +30,57 @@ import {
   type Planned,
 } from "./companion-plan";
 
+/**
+ * The Contacts room's tools (companion:contacts:read|write|erase). list_task_contacts is a device tool too, but the
+ * task screen already reads it over `/tasks/<id>/contacts` (companion-transport.ts), so the gateway does not answer it
+ * a second time; that route is retired with the other rooms' routes.
+ */
+const CONTACT_TOOLS = [
+  "list_contacts",
+  "get_contact_context",
+  "create_contact",
+  "update_contact",
+  "archive_contact",
+  "restore_contact",
+  "add_contact_alias",
+  "remove_contact_alias",
+  "link_contact_to_project",
+  "unlink_contact_from_project",
+  "link_contact_to_task",
+  "unlink_contact_from_task",
+] as const;
+
 /** The tools answered by the gateway. A name is added when the backend table lists it. */
-export const GATEWAY_TOOLS = ["get_priorities", "set_priorities"] as const;
+export const GATEWAY_TOOLS = [
+  "get_priorities",
+  "list_ready_conversations",
+  "save_ready_conversation",
+  "set_priorities",
+  "skip_ready_conversation",
+  "start_ready_conversation",
+  ...CONTACT_TOOLS,
+  // Control: changes, activity, memory, AI use and the connections of the owner (revoke_connection takes a ticket).
+  "list_recent_changes",
+  "show_work_changes",
+  "list_assistant_activity",
+  "get_memory_status",
+  "get_ai_usage",
+  "exclude_from_memory",
+  "set_memory_settings",
+  "list_connections",
+  "revoke_connection",
+] as const;
 
 /** The gateway tools that change something: they are sent with an idempotency key. */
-const GATEWAY_WRITES: ReadonlySet<string> = new Set(["set_priorities"]);
+const GATEWAY_WRITES: ReadonlySet<string> = new Set([
+  "save_ready_conversation",
+  "set_priorities",
+  "skip_ready_conversation",
+  "start_ready_conversation",
+  ...CONTACT_TOOLS.filter(
+    (name) => name !== "list_contacts" && name !== "get_contact_context",
+  ),
+]);
 
 const BASE = "/companion/v1/tools/";
 
@@ -63,4 +117,49 @@ export function structuredOf(body: unknown): Args | undefined {
   if (!isRecord(body)) return undefined;
   const { structured } = body;
   return isRecord(structured) ? structured : undefined;
+}
+
+/** The decision tool a gateway call is, when it needs a ticket; undefined for every other tool. */
+function ticketTool(name: string) {
+  return isGatewayTool(name) ? decisionTool(name) : undefined;
+}
+
+/**
+ * The one-shot decision tickets the server handed this device, by "<tool>:<object id>" (the `tickets` of an answer).
+ * Internal to the transport: never rendered, logged or forwarded. A ticket is used once, so it is taken out when sent.
+ */
+export class DeviceTickets {
+  private readonly held = new Map<string, string>();
+
+  /** Keeps the tickets of a gateway answer. */
+  remember(body: unknown): void {
+    if (!isRecord(body)) return;
+    for (const [key, ticket] of validTickets(body.tickets))
+      this.held.set(key, ticket);
+  }
+
+  /** The read that hands out fresh tickets for this call, when it is a decision tool and none is held. */
+  refreshFor(
+    name: string,
+    args: Args,
+  ): { tool: string; args: Args } | undefined {
+    const decision = ticketTool(name);
+    if (!decision?.refresh) return undefined;
+    if (this.held.has(ticketKeyOf(name, decision, args))) return undefined;
+    return {
+      tool: decision.refresh.tool,
+      args: decision.refresh.args(args[decision.objectArg]) as Args,
+    };
+  }
+
+  /** The arguments with the held ticket of this decision added (and removed from here); as given when there is none. */
+  attach(name: string, args: Args): Args {
+    const decision = ticketTool(name);
+    if (!decision) return args;
+    const key = ticketKeyOf(name, decision, args);
+    const ticket = this.held.get(key);
+    if (ticket === undefined) return args;
+    this.held.delete(key);
+    return { ...args, decision_ticket: ticket };
+  }
 }

@@ -115,6 +115,12 @@ def test_an_unchanged_schema_and_an_additive_one_pass() -> None:
     assert breaking_changes(_schema(), _changed(widen)) == []
 
 
+def test_a_list_of_distinct_items_may_stop_being_one_but_not_become_one() -> None:
+    distinct = _changed(lambda s: s["properties"]["items"].update(uniqueItems=True))
+    assert breaking_changes(distinct, distinct) == []
+    assert breaking_changes(distinct, _schema()) == []
+
+
 @pytest.mark.parametrize(
     ("edit", "finding"),
     [
@@ -128,6 +134,7 @@ def test_an_unchanged_schema_and_an_additive_one_pass() -> None:
         (lambda s: s["properties"]["version"].update(type="string"), "type"),
         (lambda s: s["$defs"]["Item"]["properties"]["op"]["enum"].pop(), "enum narrowed"),
         (lambda s: s["properties"]["title"].update(pattern="^a"), "pattern changed"),
+        (lambda s: s["properties"]["items"].update(uniqueItems=True), "uniqueItems added"),
     ],
 )
 def test_a_breaking_change_is_found(edit: Any, finding: str) -> None:

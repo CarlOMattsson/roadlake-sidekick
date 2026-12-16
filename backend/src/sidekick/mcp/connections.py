@@ -17,6 +17,7 @@ hands the app one ticket for each connection that is not revoked, bound to its i
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Literal
 from uuid import UUID
@@ -35,10 +36,14 @@ from sidekick.mcp.results import output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.text import flat
 from sidekick.mcp.tool_context import ToolContext
+from sidekick.shared.errors import ConflictError
+from sidekick.shared.observability import safe_log_fields
 from sidekick.structured.base import Output
 
 if TYPE_CHECKING:
     from sidekick.connections.service import Connection
+
+LOGGER = logging.getLogger("sidekick.mcp.tool")
 
 CONNECTION_TOOL_NAMES = ("list_connections", "revoke_connection")
 CONNECTION_TOOL_SCOPES = {name: {CONNECTIONS_SCOPE} for name in CONNECTION_TOOL_NAMES}
@@ -163,6 +168,13 @@ def register_connection_tools(mcp: FastMCP, ctx: ToolContext) -> None:
     ) -> ToolResult:
         actor = ctx.actor_provider()
         service = ctx.container.connections
+        # Who is calling when it is not Claude: the paired device on the device tool server.
+        caller = ctx.client_id() if ctx.client_id is not None else None
+        if kind == "companion_device" and caller == f"companion:{connection_id}":
+            # A device that revokes itself by a mistaken tap loses its own credential with no way
+            # back. Another device, Claude or the command line revokes it; the device's own
+            # settings unpair it on purpose.
+            raise ConflictError("a device does not revoke itself", reason="own_device")
         current = service.get_connection(actor, kind, connection_id)
         if current.status == "revoked":
             # Nothing to do, and nothing written: not even a device's push endpoint is touched.
@@ -170,14 +182,26 @@ def register_connection_tools(mcp: FastMCP, ctx: ToolContext) -> None:
             return result(
                 output.model_dump(mode="json"), f"The {_subject(current)} was already revoked."
             )
-        revocation = service.revoke(
-            actor, kind, connection_id, correlation_id=request_correlation_id_or_new()
-        )
+        correlation_id = request_correlation_id_or_new()
+        revocation = service.revoke(actor, kind, connection_id, correlation_id=correlation_id)
         output = RevokeConnectionResult(
             status="already_revoked" if revocation.was_already_revoked else "revoked",
             connection=_record(revocation.connection),
         )
         subject = _subject(revocation.connection)
+        if not revocation.was_already_revoked:
+            LOGGER.info(
+                "mcp_connection_revoked",
+                extra=safe_log_fields(
+                    {
+                        "correlation_id": correlation_id,
+                        "mcp_tool_name": REVOKE_ACTION,
+                        "connection_kind": kind,
+                        "connection_id": str(connection_id),
+                        "connection_actor": caller if caller is not None else "app",
+                    }
+                ),
+            )
         if revocation.was_already_revoked:
             return result(output.model_dump(mode="json"), f"The {subject} was already revoked.")
         return result(

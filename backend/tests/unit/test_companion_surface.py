@@ -349,6 +349,8 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
         "companion:push",
         "companion:shopping:read",
         "companion:shopping:write",
+        "companion:connections:admin",
+        "companion:control:read",
         "companion:journal:read",
         "companion:journal:write",
         "companion:license",
@@ -358,8 +360,15 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
         "companion:library:read",
         "companion:library:write",
         "companion:review",
+        "companion:memory:erase",
+        "companion:memory:write",
         "companion:priorities:read",
         "companion:priorities:write",
+        "companion:ready:read",
+        "companion:ready:write",
+        "companion:contacts:read",
+        "companion:contacts:write",
+        "companion:contacts:erase",
     } == COMPANION_SCOPES
     for application_scopes in (ALL_SCOPES, TOKEN_SCOPES, OPT_IN_SCOPES, frozenset(MCP_SCOPES)):
         assert not COMPANION_SCOPES & application_scopes

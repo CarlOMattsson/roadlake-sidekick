@@ -1,6 +1,7 @@
 """`sidekick-automation-worker --once` exits non-zero when its single iteration fails."""
 
 import asyncio
+import logging
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -70,6 +71,29 @@ def _process_runs(monkeypatch: pytest.MonkeyPatch) -> FakeProcessRuns:
     monkeypatch.setattr(process_run_worker, "configure_worker_logging", lambda: None)
     monkeypatch.setattr(sys, "argv", ["sidekick-automation-worker", "--once"])
     return runs
+
+
+PRUNED = 41729
+
+
+def test_the_idempotency_prune_logs_the_fact_and_never_the_count(
+    process_runs: FakeProcessRuns,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(process_run_worker, "prune_idempotency_records", lambda _store: PRUNED)
+    sidekick_logger = logging.getLogger("sidekick")
+    sidekick_logger.addHandler(caplog.handler)
+    try:
+        with caplog.at_level(logging.INFO, "sidekick"):
+            assert asyncio.run(process_run_worker.run_worker(once=True)) is True
+    finally:
+        sidekick_logger.removeHandler(caplog.handler)
+
+    records = [r for r in caplog.records if r.getMessage() == "idempotency records pruned"]
+    assert len(records) == 1
+    assert not hasattr(records[0], "idempotency_pruned_count")
+    assert str(PRUNED) not in caplog.text
 
 
 def test_once_returns_true_when_the_iteration_succeeds(process_runs: FakeProcessRuns) -> None:

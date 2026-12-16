@@ -185,6 +185,30 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
             "(also needs library:read)"
         ),
     },
+    "companion:contacts:read": {
+        "sv": "läsa kontakter (namn, kontaktvägar och, med tasks:read, vad de är kopplade till)",
+        "en": "read contacts (names, contact details and, with tasks:read, links to work)",
+    },
+    "companion:contacts:write": {
+        "sv": (
+            "skapa och ändra kontakter, arkivera dem, lägga till alias och koppla dem till projekt "
+            "och uppgifter (kräver även contacts:read, och tasks:read för kopplingarna)"
+        ),
+        "en": (
+            "create and change contacts, archive them, add aliases and link them to projects and "
+            "tasks (also needs contacts:read, and tasks:read for the links)"
+        ),
+    },
+    "companion:contacts:erase": {
+        "sv": (
+            "ta bort ett alias eller en koppling mellan kontakt och projekt eller uppgift "
+            "(kräver även contacts:read, och tasks:read för kopplingarna)"
+        ),
+        "en": (
+            "remove an alias or a link between a contact and a project or task "
+            "(also needs contacts:read, and tasks:read for the links)"
+        ),
+    },
     "companion:priorities:read": {
         "sv": "läsa prioriteringarna (tavlan med vad som är viktigast just nu)",
         "en": "read the priorities (the board of what matters most right now)",
@@ -192,6 +216,48 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
     "companion:priorities:write": {
         "sv": "ändra prioriteringarna (kräver även priorities:read)",
         "en": "change the priorities (also needs priorities:read)",
+    },
+    "companion:ready:read": {
+        "sv": "läsa färdiga samtal (titel, instruktion, ingredienser och när de körs)",
+        "en": "read the ready conversations (title, instruction, ingredients and schedule)",
+    },
+    "companion:ready:write": {
+        "sv": "spara, arkivera, hoppa över och starta färdiga samtal (kräver även ready:read)",
+        "en": "save, archive, skip and start ready conversations (also needs ready:read)",
+    },
+    "companion:control:read": {
+        "sv": (
+            "läsa Kontroll: senaste ändringar, assistentens aktivitet, minnesstatus och "
+            "AI-användning"
+        ),
+        "en": (
+            "read Control: recent changes, the assistant\u2019s activity, memory status and "
+            "AI usage"
+        ),
+    },
+    "companion:memory:write": {
+        "sv": "undanta en post från minnet eller ta tillbaka den",
+        "en": "keep a record out of memory, or bring it back",
+    },
+    "companion:memory:erase": {
+        "sv": (
+            "ändra minnesinställningarna; att stänga av ett område raderar dess minnesdokument "
+            "(kräver även control:read)"
+        ),
+        "en": (
+            "change the memory settings; turning a domain off deletes its memory documents "
+            "(also needs control:read)"
+        ),
+    },
+    "companion:connections:admin": {
+        "sv": (
+            "lista anslutningar (personliga tokens, parade enheter, webhook-tokens) och "
+            "återkalla en, också en förlorad telefon; återkallelsen kan inte ångras"
+        ),
+        "en": (
+            "list connections (personal tokens, paired devices, webhook tokens) and revoke one, "
+            "a lost phone included; a revocation cannot be undone"
+        ),
     },
     "companion:review": {
         "sv": "repetera kort: läsa dagens kort och svara på dem (korten är text från biblioteket)",
@@ -347,7 +413,9 @@ def build_parser() -> argparse.ArgumentParser:
         "companion:shopping:read/write + "
         "companion:journal:read/write + companion:license + companion:start:read + "
         "companion:suggestions:read + companion:suggestions:decide + "
-        "companion:library:read/write + companion:review + companion:priorities:read/write); "
+        "companion:library:read/write + companion:review + companion:priorities:read/write + "
+        "companion:ready:read/write + companion:contacts:read/write/erase + "
+        "companion:control:read + companion:memory:write/erase + companion:connections:admin); "
         "watch = today's tasks and the shopping list, read, tick off and move to another day "
         "(companion:today:read + companion:tasks:complete + companion:tasks:reschedule + "
         "companion:shopping:read/write)",

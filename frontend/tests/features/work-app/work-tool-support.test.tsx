@@ -44,6 +44,12 @@ const NO_WRITES = [
   "update_project",
   "move_to_trash",
   "restore_from_trash",
+  // The real transport answers the contact writes now (ADR-016); this host does not.
+  "create_contact",
+  "link_contact_to_task",
+  "unlink_contact_from_task",
+  "link_contact_to_project",
+  "unlink_contact_from_project",
 ];
 /** A host that answers reads, complete, update_task only for the tick and the Step tick, and nothing else that writes. */
 const APP = {

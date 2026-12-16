@@ -30,6 +30,7 @@ _HANDLED = frozenset(
         "oneOf",
         "pattern",
         "format",
+        "uniqueItems",
         "$ref",
         *_UPPER_BOUNDS,
         *_LOWER_BOUNDS,
@@ -128,6 +129,9 @@ class _Checker:
         for keyword in ("pattern", "format"):
             if keyword in new and old.get(keyword) != new[keyword]:
                 self.findings.append(f"{path}: {keyword} changed")
+        # Requiring distinct items narrows what is valid; no longer requiring it only widens.
+        if new.get("uniqueItems") and not old.get("uniqueItems"):
+            self.findings.append(f"{path}: uniqueItems added")
 
 
 def breaking_changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:

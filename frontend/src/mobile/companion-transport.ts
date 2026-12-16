@@ -55,7 +55,12 @@ import {
 } from "./companion-journal";
 import { LIBRARY_TOOLS, planLibrary } from "./companion-library";
 import { LICENSE_TOOLS, planLicense } from "./companion-license";
-import { GATEWAY_TOOLS, planGateway, structuredOf } from "./companion-tools";
+import {
+  DeviceTickets,
+  GATEWAY_TOOLS,
+  planGateway,
+  structuredOf,
+} from "./companion-tools";
 import { START_TOOLS, planStart } from "./companion-start";
 import { TRASH_TOOLS, planTrash, trashCallSupported } from "./companion-trash";
 import {
@@ -276,6 +281,8 @@ export class CompanionRoomTransport implements RoomTransport {
   private readonly copies = new WeakMap<object, number>();
   /** What waits in the phone's outbox, and what is kept in it. */
   private readonly outbox: TransportOutbox;
+  /** The decision tickets the server handed this device, kept for the decision they are for (companion-tools.ts). */
+  private readonly tickets = new DeviceTickets();
 
   constructor(private readonly native: NativeForTransport) {
     this.outbox = new TransportOutbox(native);
@@ -285,6 +292,13 @@ export class CompanionRoomTransport implements RoomTransport {
   call = async <T>(name: string, args: object): Promise<T> => {
     if (name === "get_task" && isArgs(args) && isQueuedRecordId(args.task_id))
       return (await this.outbox.task(args.task_id)) as T;
+    if (isArgs(args)) {
+      // A decision tool without a held ticket first reads what hands one out, as the bridge does in Claude.
+      const refresh = this.tickets.refreshFor(name, args);
+      if (refresh)
+        await this.call(refresh.tool, refresh.args).catch(() => undefined);
+      args = this.tickets.attach(name, args);
+    }
     const plan = this.plan(name, args);
     let answer;
     try {
@@ -316,6 +330,7 @@ export class CompanionRoomTransport implements RoomTransport {
     if (!isArgs(body)) throw new HostToolError(undefined);
     let page: Args = body;
     if (plan.unwrap) {
+      this.tickets.remember(body);
       const structured = structuredOf(body);
       if (!structured) throw new HostToolError(undefined);
       page = structured;

@@ -35,6 +35,7 @@ from sidekick.api.companion import (
     no_store_headers,
 )
 from sidekick.companion.device_gateway import (
+    IDEMPOTENCY_ARGUMENT,
     DeviceToolGateway,
     ToolRefusal,
     device_tool_actor,
@@ -43,7 +44,6 @@ from sidekick.companion.device_tools import DEVICE_TOOLS, DeviceTool
 from sidekick.shared.errors.core import InternalFaultError
 
 MAX_TOOL_BODY_BYTES = 256 * 1024
-IDEMPOTENCY_ARGUMENT = "idempotency_key"
 
 
 class ToolArguments(RootModel[dict[str, Any]]):
@@ -68,7 +68,7 @@ _REFUSALS: dict[str, tuple[int, str, str]] = {
     "library_off": (422, "validation_error", "Request validation failed"),
     "review_off": (422, "validation_error", "Request validation failed"),
 }
-_CONFLICT_REASONS = ("stale_version", "not_completed")
+_CONFLICT_REASONS = ("stale_version", "not_completed", "own_device")
 
 
 def _problem(refusal: ToolRefusal) -> CompanionProblem:
@@ -96,10 +96,11 @@ def _handler(tool: DeviceTool) -> Callable[..., Awaitable[JSONResponse]]:
         arguments = dict((await TOOL_BODY.read(request)).root)
         if IDEMPOTENCY_ARGUMENT in arguments:
             raise CompanionProblem(422, "validation_error", "Request validation failed")
-        # A read has no key to keep: the header is ignored there, as on the other companion reads.
-        if idempotency_key is not None and tool.capability_class != "read":
-            arguments[IDEMPOTENCY_ARGUMENT] = idempotency_key
         gateway: DeviceToolGateway = request.app.state.device_gateway
+        # A tool with no idempotency key of its own (a read, the memory settings, a revocation) has
+        # none to keep: the header is ignored there, as on the other companion reads.
+        if idempotency_key is not None and await gateway.takes_idempotency_key(tool):
+            arguments[IDEMPOTENCY_ARGUMENT] = idempotency_key
         answer = await gateway.call(
             tool,
             arguments,

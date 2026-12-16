@@ -81,14 +81,23 @@ def test_pairing_exchanges_once_and_the_device_credential_works() -> None:
         assert body["token_type"] == "Bearer"
         assert body["device"]["label"] == "Samsung"
         assert body["device"]["scopes"] == [
+            "companion:connections:admin",
+            "companion:contacts:erase",
+            "companion:contacts:read",
+            "companion:contacts:write",
+            "companion:control:read",
             "companion:journal:read",
             "companion:journal:write",
             "companion:library:read",
             "companion:library:write",
             "companion:license",
+            "companion:memory:erase",
+            "companion:memory:write",
             "companion:priorities:read",
             "companion:priorities:write",
             "companion:push",
+            "companion:ready:read",
+            "companion:ready:write",
             "companion:review",
             "companion:shopping:read",
             "companion:shopping:write",

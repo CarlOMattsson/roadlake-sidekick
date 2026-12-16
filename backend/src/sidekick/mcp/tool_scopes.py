@@ -73,6 +73,8 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     # The queue names each Task's Project and Domain only for a session that may read them.
     "get_review_queue": ToolScopes(("tasks:read",), optional=("priorities:read", "projects:read")),
     "get_work_agenda": ToolScopes(("tasks:read",), optional=("priorities:read",)),
+    # The card reads each record it was given; a task or a step needs `tasks:read` as well.
+    "show_work_changes": ToolScopes(("projects:read",), optional=("tasks:read",)),
     **_tools(
         ToolScopes(("tasks:read",)),
         "get_work_board",
@@ -159,7 +161,6 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         "get_project",
         "list_tags",
         "list_saved_work_views",
-        "show_work_changes",
     ),
     **_tools(
         ToolScopes(("projects:write",)),
