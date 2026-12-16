@@ -43,7 +43,7 @@ import { useQueuedRecords } from "../shared/use-queued-records";
 import { WaitingLine } from "../shared/waiting-line";
 import { aiLabelsFor } from "../ai/ai-labels";
 import { AiPlanCard } from "../ai/ai-plan-card";
-import { AiStepRun } from "../ai/ai-step-run";
+import { aiStepExtra } from "../ai/ai-step-run";
 import { AwaitingApproval } from "../ai/awaiting-approval";
 import { useAiPlan } from "../ai/use-ai-plan";
 
@@ -102,14 +102,25 @@ export function TaskFrame({
     contactsOn,
     unlinkOffered,
   } = useTaskOffers(transport, task);
-  const ai = useAiPlan(transport, task);
+  // Writing a plan marks the Task as possible with AI, so the Task is read again once it is saved.
+  const ai = useAiPlan(transport, task, () => reloadTask());
   const aiWords = aiLabelsFor(t.dateLocale);
+  // Where the mark cannot be set (the phone), the ⋯ menu starts the plan form on a Task not yet marked.
+  const planMenu = ai.write.menuChoice(
+    !aiMarkOffered,
+    aiWords.writePlanMenu,
+    () => setMenuOpen(false),
+  );
   const tags = useWorkTags(transport, "task");
   const waiting = useQueuedRecords(transport, task).has(id.toLowerCase());
   // Only an ambition is lifted to a priority (design §6.1); an older server sends no `ambition`.
   const priority = useAmbitionShortcut(transport, t, onNavigate, task);
   const menuOffered =
-    editOffered || trashOffered || aiMarkOffered || priority.offered;
+    editOffered ||
+    trashOffered ||
+    aiMarkOffered ||
+    Boolean(planMenu) ||
+    priority.offered;
   // Every stored change is confirmed in the bar at the view's foot; the controls keep their place (designsystem §0.6).
   const bar = useReceipt(id);
   // After a `markDone` or its Ångra, focus returns to the done control once it is drawn with its new state.
@@ -313,6 +324,7 @@ export function TaskFrame({
                 }
               : undefined
           }
+          plan={planMenu}
           extra={priority.choice(
             { kind: "task", id: task.id, label: task.title },
             () => setMenuOpen(false),
@@ -467,7 +479,7 @@ export function TaskFrame({
               transport={transport}
             />
           )}
-          {ai.shown && (
+          {ai.drawn && (
             <AiPlanCard
               ai={ai}
               title={task.title}
@@ -482,19 +494,7 @@ export function TaskFrame({
               labels={t}
               receipt={bar}
               refreshKey={refreshKey + ai.stepsKey + stepWrites}
-              stepExtra={(step) => {
-                const entry = ai.byStep.get(step.id);
-                return entry?.step.performer === "ai" ? (
-                  <AiStepRun
-                    entry={entry}
-                    transport={transport}
-                    server={ai.server}
-                    labels={aiWords}
-                    locale={t.dateLocale}
-                    onReviewed={ai.reviewed}
-                  />
-                ) : null;
-              }}
+              stepExtra={aiStepExtra(ai, transport, aiWords, t.dateLocale)}
             />
           </AwaitingApproval>
           <TaskReferences taskId={task.id} transport={transport} labels={t} />

@@ -117,11 +117,17 @@ describe("the rooms of the server in the mobile app", () => {
     );
   });
 
-  it("never draws Kontroll: the phone has no routes for it, whatever the server lists", async () => {
+  it("draws Kontroll under Mer when the server lists it", async () => {
     mount(phone(["work", "journal", "control"]), platformFor());
 
-    await waitFor(() => expect(stripLabels()).toEqual(["Arbete", "Dagbok"]));
-    expect(enabledRooms()).toEqual(["work", "journal"]);
+    await waitFor(() =>
+      expect(stripLabels()).toEqual(["Arbete", "Dagbok", "Mer"]),
+    );
+    expect(enabledRooms()).toEqual(["work", "journal", "control"]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Mer" }));
+    expect(
+      await screen.findByRole("button", { name: "Kontroll" }),
+    ).toBeVisible();
   });
 
   it("draws the Library under Mer when the server names it, and keeps its name for the share sheet", async () => {

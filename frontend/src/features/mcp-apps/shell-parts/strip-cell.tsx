@@ -10,6 +10,7 @@ import {
   NotebookIcon,
   OpenBookIcon,
   PeopleIcon,
+  ShieldIcon,
   TilesIcon,
   type RoomIconProps,
 } from "@/features/mcp-apps/ui/icons";
@@ -23,6 +24,7 @@ const ROOM_GLYPHS: Record<StripRoomId, (props: RoomIconProps) => ReactNode> = {
   contacts: PeopleIcon,
   communications: BubblesIcon,
   library: OpenBookIcon,
+  control: ShieldIcon,
 };
 
 /**

@@ -15,6 +15,7 @@ import { START_ROUTES } from "@/mobile/companion-start";
 import { fakeNative, ok } from "@tests/helpers/fake-native";
 import {
   KEY,
+  TASK_ID,
   PROJECT_ID,
   DOMAIN_ID,
   PROCESS_ID,
@@ -170,13 +171,17 @@ describe("CompanionRoomTransport tool lists", () => {
       "get_process",
       "complete_task_step",
       "update_task_step",
+      // The Step writes that go through the device tool gateway (companion:work:write).
+      "create_task_step",
+      "archive_task_step",
+      "restore_task_step",
     ])
       expect(transport.supportsTool(name)).toBe(true);
     // The Work writes the app answers (companion-work.ts) are in the list too.
     for (const name of ["update_project", "create_task", "update_task"])
       expect(transport.supportsTool(name)).toBe(true);
-    // Writes to a Project or a Task that have no route stay out.
-    for (const name of ["archive_task_step", "add_task_step"])
+    // A write that is no tool of the server stays out.
+    for (const name of ["add_task_step"])
       expect(transport.supportsTool(name)).toBe(false);
   });
 
@@ -389,5 +394,55 @@ describe("companion route tables against the published contract", () => {
         !nativeOnly.includes(route),
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe("CompanionRoomTransport Step writes through the device tool gateway", () => {
+  const gatewayAnswer = (tool: string) =>
+    ok({
+      api_version: "companion.v1",
+      tool,
+      structured: { step: { id: STEP_ID, version: 2 } },
+    });
+
+  it.each([
+    ["create_task_step", { task_id: TASK_ID, title: "Ring Anna" }],
+    ["archive_task_step", { step_id: STEP_ID, version: 3 }],
+    ["restore_task_step", { step_id: STEP_ID, version: 3 }],
+  ])(
+    "sends %s as a tool call with the room's key in the header and answers with the tool's own content",
+    async (name, args) => {
+      const native = fakeNative(() => gatewayAnswer(name));
+      const transport = new CompanionRoomTransport(native);
+
+      const result = await transport.call(name, {
+        ...args,
+        idempotency_key: KEY,
+      });
+
+      expect(result).toEqual({ step: { id: STEP_ID, version: 2 } });
+      expect(native.requests).toEqual([
+        {
+          method: "POST",
+          path: `/companion/v1/tools/${name}`,
+          body: args,
+          idempotencyKey: KEY,
+        },
+      ]);
+    },
+  );
+
+  it("keeps the same key for a retry of the same Step write and takes a new one for another", async () => {
+    const native = fakeNative(() => ({ status: 503, body: null }));
+    const transport = new CompanionRoomTransport(native);
+    const archive = { step_id: STEP_ID, version: 3 };
+
+    await transport.call("archive_task_step", archive).catch(() => undefined);
+    await transport.call("archive_task_step", archive).catch(() => undefined);
+    await transport.call("restore_task_step", archive).catch(() => undefined);
+
+    const keys = native.requests.map((request) => request.idempotencyKey);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 });

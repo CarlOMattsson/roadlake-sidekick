@@ -71,12 +71,17 @@ const MOBILE_VIEWS: NonNullable<RoomHost["availableViews"]> = {
 
 /**
  * The rooms the strip and the room picker offer: Start, then the three rooms as before (the order of PRIMARY_ROOM_IDS),
- * and Contacts, the Library and Communications under Mer (the device tools of companion:contacts:*, companion:library:* and
- * companion:communications:*, ADR-016).
+ * and Contacts, the Library, Communications and Control under Mer (the device tools of companion:contacts:*,
+ * companion:library:*, companion:communications:* and companion:control:*, ADR-016).
  * The Mer cell is there when the server shows one of them.
  */
 const MOBILE_STRIP_ROOMS = ["start", "work", "journal", "shopping"] as const;
-const MOBILE_MORE_ROOMS = ["contacts", "library", "communications"] as const;
+const MOBILE_MORE_ROOMS = [
+  "contacts",
+  "library",
+  "communications",
+  "control",
+] as const;
 
 /** Coming back to the foreground reads again only when the last read is older than this. */
 export const RESUME_REFRESH_AFTER_MS = 30_000;

@@ -10,10 +10,10 @@
  * backend declares it in the app document (app-timezone.ts), so every date the phone draws is in the owner's zone and not
  * in Stockholm's default or the phone's own. A change of zone starts the shell again, like a change of rooms.
  *
- * Control (`control`) is never on in the phone: the companion API has no history or memory routes, so two of its three
- * views could only fail. The trash it holds has its own screen in the phone's settings (phone-trash.tsx). Every link to
- * it disappears, and the shell sends the license entry to Inställningar instead. Start is served (companion-start.ts:
- * its home view and the suggestion inbox).
+ * Control (`control`) is served by the device tools (ADR-016: changes, assistant activity, memory, connections) and the
+ * trash route, and stands under Mer when the server names it. The phone's settings stay at the end of every ⋯ menu, and
+ * the trash also has its own screen there (phone-trash.tsx); the license entry leads to Inställningar. Start is served
+ * (companion-start.ts: its home view and the suggestion inbox).
  */
 import { useEffect, useState } from "react";
 
@@ -33,19 +33,15 @@ export type ServerRoomsNative = Pick<
 const ALL_ROOMS = "all";
 
 /**
- * The rooms the companion API does not serve: Control (the phone's settings stand in its place). The Library and
- * Communications are served by the device tools (ADR-016) and stand under Mer.
- */
-const PHONE_WITHOUT: readonly (typeof ROOM_IDS)[number][] = ["control"];
-
-/**
- * The rooms the phone draws: the server's list, or every room that is on without being asked for when it did not say
- * (the opt-in rooms, the Library among them, need the server to name them), without those the phone cannot serve.
+ * The rooms the phone draws: the server's list, or when it did not say (an older server, which has no device tools for
+ * them) every room that is on without being asked for, leaving out the opt-in rooms, the Library among them, and Control.
  */
 function phoneRooms(rooms: readonly string[] | undefined): string[] {
-  return (
-    rooms ?? ROOM_IDS.filter((room) => !OPT_IN_ROOM_IDS.includes(room))
-  ).filter((room) => !(PHONE_WITHOUT as readonly string[]).includes(room));
+  return rooms === undefined
+    ? ROOM_IDS.filter(
+        (room) => !OPT_IN_ROOM_IDS.includes(room) && room !== "control",
+      )
+    : [...rooms];
 }
 
 /**
@@ -70,7 +66,7 @@ export function useServerRooms(
       zone: string | undefined,
     ) => {
       const shown = phoneRooms(rooms);
-      // The share sheet asks whether the server names the Library, drawn or not.
+      // The share sheet asks whether the server itself names the Library, which an older server never does.
       declareEnabledRooms(shown, document, rooms);
       declareOwnerTimeZone(zone);
       const roomsKey = rooms === undefined ? ALL_ROOMS : shown.join(",");

@@ -11,6 +11,7 @@ import {
   type WorkTransport,
   type WriteFailure,
 } from "../transport/transport";
+import { useAiPlanWrite } from "./use-ai-plan-write";
 import { serverRunActive, useAiServerRun } from "./use-ai-server-run";
 
 export type AiPlanPhase = "loading" | "ready" | "error";
@@ -23,11 +24,14 @@ export type AiApproval = "idle" | "busy" | "approved" | WriteFailure;
  * reviewed, and on Try again; a re-read keeps the plan on screen until the answer comes. `approve` sends exactly the
  * digest the view shows; a retry of the same click keeps its key. While the server holds a run (queued or running) the
  * plan is read again in the background, so its result turns up to review without a new message to Claude; the reads
- * stop when no run is under way or the view closes.
+ * stop when no run is under way or the view closes. `write` is the owner writing the plan by hand, where there is no
+ * Claude to ask (use-ai-plan-write.ts); `onTaskChanged` reads the Task again, because writing a plan marks it as
+ * possible with AI.
  */
 export function useAiPlan(
   transport: WorkTransport,
   task: WorkTask | undefined,
+  onTaskChanged?: () => void,
 ) {
   const offers = useToolSupport(transport);
   const shown = Boolean(task?.ai_possible) && offers("get_ai_plan");
@@ -182,9 +186,23 @@ export function useAiPlan(
   }, [plan]);
 
   const server = useAiServerRun(transport, plan, take, refresh);
+  const write = useAiPlanWrite(
+    transport,
+    task,
+    (written) => {
+      shownPlan.current = written;
+      setPlan(written);
+      setPhase("ready");
+      setApproval("idle");
+      onTaskChanged?.();
+    },
+    () => onTaskChanged?.(),
+  );
 
   return {
     shown,
+    /** The plan card is drawn: the Task has a plan to show, or the owner is writing one. */
+    drawn: shown || write.open,
     phase,
     plan: shown ? plan : undefined,
     readError,
@@ -197,6 +215,7 @@ export function useAiPlan(
     stepsKey,
     server,
     finished,
+    write,
   };
 }
 export type AiPlanState = ReturnType<typeof useAiPlan>;

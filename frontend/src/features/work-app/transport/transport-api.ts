@@ -16,6 +16,7 @@ import type {
   WorkAction,
   WorkActionPage,
   WorkAiPlan,
+  WorkAiPlanItem,
   WorkAiReview,
   WorkAiRun,
   WorkBoardPlacement,
@@ -346,6 +347,16 @@ export type WorkTransport = ToolSupport & {
   getProcess: (processId: string) => Promise<{ process: WorkProcessRecord }>;
   /** The Task's plan for AI steps (get_ai_plan): its state, the digest to approve, and each AI Step's status. */
   getAiPlan: (taskId: string) => Promise<{ plan: WorkAiPlan }>;
+  /**
+   * Writes the plan as a proposal (set_ai_plan) at the Task's `taskVersion`: the listed Steps in order, each for the owner
+   * or for AI. It marks the Task as possible with AI and takes back an earlier approval, so the owner approves it again.
+   */
+  setAiPlan: (
+    taskId: string,
+    taskVersion: number,
+    steps: WorkAiPlanItem[],
+    idempotencyKey: string,
+  ) => Promise<{ plan: WorkAiPlan }>;
   /**
    * The owner's approval of exactly the plan the view shows (approve_ai_plan, app only): `digest` is the one get_ai_plan
    * returned, and the server answers conflict when the plan has changed since.

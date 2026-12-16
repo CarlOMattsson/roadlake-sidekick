@@ -45,7 +45,11 @@ type StripRow = readonly RoomId[] & { readonly length: 1 | 2 | 3 | 4 };
 export const MORE_ROOM_IDS = ["contacts", "communications", "library"] as const;
 /** Every room the strip leads to: its cells, then the rows of Mer (the narrow room picker lists them in this order). */
 export const STRIP_ROOM_IDS = [...PRIMARY_ROOM_IDS, ...MORE_ROOM_IDS] as const;
-export type StripRoomId = (typeof STRIP_ROOM_IDS)[number];
+/**
+ * A room a strip can name. Control is one only for a host that lists it in `moreRooms` (the phone, which has no ⋯ entry
+ * to it: its own settings stand there); Claude's strip never draws it.
+ */
+export type StripRoomId = (typeof STRIP_ROOM_IDS)[number] | "control";
 
 /** The view of a room that was not opened by a tool result (or by one that reads the room's home): the room shows its own home. */
 export const ROOT_VIEW = "root";

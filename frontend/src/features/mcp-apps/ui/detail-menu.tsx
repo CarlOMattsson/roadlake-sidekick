@@ -17,6 +17,7 @@ export function DetailMenu({
   busy,
   edit,
   toggle,
+  plan,
   extra,
   archive,
   remove,
@@ -30,6 +31,8 @@ export function DetailMenu({
   edit?: MenuChoice;
   /** A mark the record carries or not (a Task's "Möjlig med AI"): pressed while it is set, ticked at the entry's end. */
   toggle?: MenuToggle;
+  /** Where the mark cannot be set (the phone), a Task's "Skriv AI-plan": opens the plan form, and writing it sets the mark. */
+  plan?: MenuChoice;
   /** A plain entry that leads out of the record (a shortcut into another room), after the mark and before `archive`. */
   extra?: MenuChoice;
   /** An `archive`, or a `restore` for an archived record; no question first, because Restore and `undo` undo it. */
@@ -55,6 +58,9 @@ export function DetailMenu({
           disabled={busy}
           pressed={toggle.pressed}
         />
+      )}
+      {plan && (
+        <MenuItem label={plan.label} onChoose={plan.onChoose} disabled={busy} />
       )}
       {extra && (
         <MenuItem

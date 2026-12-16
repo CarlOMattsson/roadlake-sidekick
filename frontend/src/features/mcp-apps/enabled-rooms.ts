@@ -29,9 +29,9 @@ export function enabledRooms(doc: Document = document): readonly RoomId[] {
  * writes the same meta from the server's `enabled_rooms` and every `roomEnabled` reads it. `undefined` (the server did
  * not say) removes the meta: every room.
  *
- * `named` is what the server itself lists, when that is more than the rooms the host draws: the phone has no screen for
- * Control or Communications, so it leaves them out of `rooms` (no strip cell, picker row or link) but keeps their names
- * in `named`, which `roomNamed` reads (the share sheet asks for the Library). It defaults to `rooms`.
+ * `named` is what the server itself lists, when that is more than the rooms the host draws: an older
+ * server names no rooms, and the share sheet asks `roomNamed` whether the server itself names the Library. It defaults
+ * to `rooms`.
  */
 export function declareEnabledRooms(
   rooms: readonly string[] | undefined,

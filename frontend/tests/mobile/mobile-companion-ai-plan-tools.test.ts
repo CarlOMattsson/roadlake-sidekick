@@ -210,4 +210,36 @@ describe("the AI plan tools of the device tool gateway (ADR-016)", () => {
     // Running the plan is the owner's spend on the server: it goes through the gateway like an approval.
     expect(transport.supportsTool("run_ai_plan")).toBe(true);
   });
+  it("writes the plan the Work room's form sends as set_ai_plan, in the gateway body with its key in the header", async () => {
+    const native = fakeNative((request) =>
+      wrapped(request.path.split("/").pop() ?? "", { plan: {} }),
+    );
+    const transport = new CompanionRoomTransport(native);
+    const work = createWorkTransport(transport.call, {
+      supportsTool: transport.supportsTool,
+      supportsCall: transport.supportsCall,
+    });
+
+    await work.setAiPlan?.(
+      TASK_ID,
+      3,
+      [{ title: "Slå upp", performer: "ai", ai_spec: { goal: "x" } }],
+      KEY,
+    );
+
+    expect(native.requests).toEqual([
+      {
+        method: "POST",
+        path: "/companion/v1/tools/set_ai_plan",
+        body: {
+          task_id: TASK_ID,
+          task_version: 3,
+          steps: [
+            { title: "Slå upp", performer: "ai", ai_spec: { goal: "x" } },
+          ],
+        },
+        idempotencyKey: KEY,
+      },
+    ]);
+  });
 });

@@ -172,3 +172,32 @@
   color: var(--sk-fg-2);
   font: var(--sk-type-label);
 }
+
+/* The form where the owner writes a plan (ai-plan-editor.tsx; fields and sizes come from .work-edit): one block per Step,
+   its title (or the existing Step's title) and Du/AI on one line that wraps at 320 px, what an AI Step will do below. */
+.sidekick-work .work-ai-edit-steps {
+  display: grid;
+  gap: var(--sk-s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sidekick-work .work-ai-edit-step {
+  display: grid;
+  gap: var(--sk-s2);
+}
+.sidekick-work .work-ai-edit-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s2);
+}
+.sidekick-work .work-ai-edit-line > input,
+.sidekick-work .work-ai-edit-line > .work-ai-step-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.sidekick-work .work-ai-edit-line > select {
+  flex: 0 0 auto;
+  width: auto;
+}

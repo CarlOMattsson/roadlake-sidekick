@@ -197,6 +197,7 @@ export function transport(
       .fn()
       .mockResolvedValue({ contact: { ...anna, version: 2 } }),
     getAiPlan: vi.fn(),
+    setAiPlan: vi.fn(),
     approveAiPlan: vi.fn(),
     runAiPlan: vi.fn(),
     cancelAiStepRun: vi.fn(),

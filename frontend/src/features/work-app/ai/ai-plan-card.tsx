@@ -13,6 +13,7 @@ import {
   needsApproval,
   type AiLabels,
 } from "./ai-labels";
+import { AiPlanEditor } from "./ai-plan-editor";
 import type { AiPlanState } from "./use-ai-plan";
 import "./ai.css";
 
@@ -40,10 +41,30 @@ export function AiPlanCard({
   const a = aiLabelsFor(locale);
   const send = useContext(RoomMessageContext);
   const [stepsOpen, setStepsOpen] = useState(false);
-  const { plan, phase, approval, server } = ai;
+  const { plan, phase, approval, server, write } = ai;
+  // Where there is no Claude to ask (the phone), the owner writes the plan here.
+  const writeOffered = write.offered;
+  if (write.open)
+    return (
+      <section className="work-ai-plan">
+        <h3>{a.heading}</h3>
+        <AiPlanEditor
+          plan={plan}
+          labels={a}
+          status={write.status}
+          onSave={write.save}
+          onCancel={write.stop}
+        />
+      </section>
+    );
   return (
     <section className="work-ai-plan">
       <h3>{a.heading}</h3>
+      {write.status === "saved" && plan && needsApproval(plan) && (
+        <p role="status" className="work-ai-meta">
+          {a.planSaved}
+        </p>
+      )}
       {phase === "loading" && (
         <p role="status" className="work-ai-meta">
           {a.loading}
@@ -67,6 +88,15 @@ export function AiPlanCard({
               onClick={() => void send(a.askPlanMessage(title, plan.task_id))}
             >
               {a.askPlan}
+            </button>
+          )}
+          {writeOffered && (
+            <button
+              type="button"
+              className="sk-btn--secondary sk-btn--compact"
+              onClick={write.start}
+            >
+              {a.writePlan}
             </button>
           )}
         </div>
@@ -142,6 +172,15 @@ export function AiPlanCard({
                 onClick={() => void send(a.changeMessage(title, plan.task_id))}
               >
                 {a.change}
+              </button>
+            )}
+            {writeOffered && (
+              <button
+                type="button"
+                className="sk-btn--quiet sk-btn--compact"
+                onClick={write.start}
+              >
+                {a.editPlan}
               </button>
             )}
           </div>

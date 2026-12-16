@@ -85,7 +85,7 @@ const STRUCTURE_TOOLS = [
 
 /**
  * The Work board and the steps (companion:tasks:read, companion:work:write): the Status board and its column order, the
- * actions of a Step and the order of Steps and actions, the batches of Tasks (create, review, reschedule) and the link
+ * actions of a Step, the order of Steps and actions, a new Step, archiving a Step and restoring it, the batches of Tasks (create, review, reschedule) and the link
  * of an external reference. list_task_external_references is a device tool too, but the task screen already reads it
  * over `/tasks/<id>/external-references` (companion-transport.ts), so the gateway does not answer it a second time.
  */
@@ -98,6 +98,9 @@ const BOARD_TOOLS = [
   "complete_step_action",
   "reorder_step_actions",
   "reorder_task_steps",
+  "create_task_step",
+  "archive_task_step",
+  "restore_task_step",
   "create_tasks",
   "review_tasks",
   "reschedule_tasks",

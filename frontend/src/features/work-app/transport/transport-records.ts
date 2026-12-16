@@ -417,6 +417,8 @@ export type WorkRescheduleResult = Pick<
  */
 export type WorkAiPlan = Results["get_ai_plan"]["plan"];
 export type WorkAiPlanStep = Item<WorkAiPlan["steps"]>;
+/** One Step of the plan the owner writes (set_ai_plan): an existing Step by `step_id`, or a new one by `title`. */
+export type WorkAiPlanItem = Inputs["set_ai_plan"]["steps"][number];
 /** One run of an AI Step (get_ai_step_run, review_ai_step_result); `content` only when it was asked for. */
 export type WorkAiRun = Results["get_ai_step_run"];
 export type WorkAiReview = Inputs["review_ai_step_result"]["decision"];

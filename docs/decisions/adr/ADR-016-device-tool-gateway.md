@@ -115,7 +115,9 @@ or Claude approving something for itself.
   `complete_task_step`, `archive_task_step`, `restore_task_step`, `archive_step_action` and `restore_step_action`
   (`companion:work:write`, with `companion:tasks:read`); and `unlink_external_reference_from_task`
   (`companion:work:erase`, with `companion:tasks:read`), the one of these that takes something away for good. No new
-  capability. The task screen keeps reading and checking off a Step over its own routes.
+  capability. The task screen keeps reading and checking off a Step over its own routes. The phone's Work room adds a
+  Step, archives one and restores it through the gateway, and writes a plan for AI steps with its own form (below),
+  because there is no Claude on the phone to ask.
 - Plan for AI steps: `get_ai_plan`, `list_ai_steps` and `get_ai_step_run` (`companion:tasks:read`); `set_ai_plan`,
   `cancel_ai_step_run` and `review_ai_step_result` (`companion:work:write`, with `companion:tasks:read`); and
   `approve_ai_plan` and `run_ai_plan` (the new `companion:work:decide`, with `companion:tasks:read`). Approving takes the
@@ -225,6 +227,8 @@ OPEN:
   `companion:connections:admin` can revoke.
 - The audit row of a revocation records the owner and the correlation id, not which client made the call; the actor is
   in the `mcp_connection_revoked` log line with the same correlation id.
-- The Control room is not mounted in the phone's shell (the phone's own settings stand in its place), so the phone has
-  no screen that lists connections yet; the tools answer, and the room's transport holds and sends the tickets.
+- The Control room stands under Mer in the phone when the server names it: the trash over its own route, the history,
+  memory and connections over the device tools, with the room's transport holding and sending the tickets. Revoking a
+  connection and turning a memory domain off with its documents ask for the fingerprint first, and a phone that tries to
+  revoke itself is told so (the 409 reason `own_device`). The phone's own settings stay at the end of every ⋯ menu.
 - The baseline is the schemas as first listed. It is advanced at a release, not per change.

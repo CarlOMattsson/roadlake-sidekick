@@ -375,6 +375,13 @@ export function createWorkTransport(
     getDomain: (domainId) => call("get_domain", { domain_id: domainId }),
     getProcess: (processId) => call("get_process", { process_id: processId }),
     getAiPlan: (taskId) => call("get_ai_plan", { task_id: taskId }),
+    setAiPlan: (taskId, taskVersion, steps, idempotencyKey) =>
+      call("set_ai_plan", {
+        task_id: taskId,
+        task_version: taskVersion,
+        steps,
+        idempotency_key: idempotencyKey,
+      }),
     approveAiPlan: (taskId, digest, idempotencyKey) =>
       call("approve_ai_plan", {
         task_id: taskId,

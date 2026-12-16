@@ -591,9 +591,14 @@ describe("MobileApp views", () => {
     expect(
       screen.getByRole("button", { name: "Koppla kontakt" }),
     ).toBeVisible();
-    // Everything else that writes has no route and is not drawn.
-    for (const name of [/^Ändra status/, "Lägg till steg"])
-      expect(screen.queryByRole("button", { name })).toBeNull();
+    // A new Step is a device tool (companion:work:write), so it is offered; the status choice has no route and is not drawn.
+    expect(
+      screen.getByRole("button", { name: "Lägg till steg" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Ändra status/ })).toBeNull();
+    // Writing an AI plan is a device tool too: the phone has no Claude to ask, so the ⋯ menu offers the plan form.
+    await userEvent.click(screen.getByRole("button", { name: "Fler val" }));
+    expect(screen.getByRole("button", { name: "Skriv AI-plan" })).toBeVisible();
     // Nothing is written until the owner asks.
     expect(writesOf(native.requests)).toHaveLength(0);
   });

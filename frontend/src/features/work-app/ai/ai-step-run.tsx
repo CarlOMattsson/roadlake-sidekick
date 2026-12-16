@@ -4,13 +4,37 @@ import { ErrorNotice } from "../../mcp-apps/ui/states";
 import type {
   WorkAiPlanStep,
   WorkAiReview,
+  WorkStep,
   WorkTransport,
 } from "../transport/transport";
 import type { AiLabels } from "./ai-labels";
 import { AiRunReview } from "./ai-run-review";
 import { confirmationText } from "../../mcp-apps/ui/confirmation-text";
+import type { AiPlanState } from "./use-ai-plan";
 import { serverRunActive, type AiServerRun } from "./use-ai-server-run";
 import "./ai.css";
+
+/** What the Task's Step list draws under a Step the plan gives to AI (TaskSteps `stepExtra`): its run, or nothing. */
+export function aiStepExtra(
+  ai: AiPlanState,
+  transport: WorkTransport,
+  labels: AiLabels,
+  locale: string,
+) {
+  return (step: WorkStep) => {
+    const entry = ai.byStep.get(step.id);
+    return entry?.step.performer === "ai" ? (
+      <AiStepRun
+        entry={entry}
+        transport={transport}
+        server={ai.server}
+        labels={labels}
+        locale={locale}
+        onReviewed={ai.reviewed}
+      />
+    ) : null;
+  };
+}
 
 /**
  * Under an AI Step: what the server is doing with it, why it did not run it, and its latest run to look at. A run the
