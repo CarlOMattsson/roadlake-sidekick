@@ -289,6 +289,9 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     # Adds when an edit took a draft's approval away and what it changed: a trace for the app,
     # never exported (it describes an approval that no longer stands). No exported column changes.
     ("135_draft_approval_withdrawn", True),
+    # Adds who an edit added to and removed from a draft's recipients since its approval: the same
+    # trace, never exported. No exported column changes.
+    ("136_draft_withdrawn_recipients", True),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -454,7 +457,13 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
     ExportSource(
         "communication_drafts",
         CommunicationDraftRow,
-        redacted_fields=frozenset({"approval_withdrawn_at", "approval_withdrawn_fields"}),
+        redacted_fields=frozenset(
+            {
+                "approval_withdrawn_at",
+                "approval_withdrawn_fields",
+                "approval_withdrawn_recipients",
+            }
+        ),
     ),
     # An attempt to send names its draft; it holds an outcome and a digest, never any text.
     ExportSource("communication_deliveries", CommunicationDeliveryRow),

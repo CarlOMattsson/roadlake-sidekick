@@ -177,17 +177,20 @@ export type JournalEntryInput = Pick<
   "journal_date" | "title" | "source_text" | "occurred_at"
 >;
 
+/** A day with entries and how many it holds; the count is 1 when the server did not say. */
+export type EntryDay = { date: string; count: number };
+
 type JournalCalls = {
   /** The phone's outbox (the mobile app only): which entries wait to be sent. Absent in Claude. */
   offline?: RoomTransport["offline"];
   /** One day with entry content and summary status; the view reads it for its own navigation. */
   getDay: (journalDate: string) => Promise<JournalDay>;
   /**
-   * The days from `from` to `to` (YYYY-MM-DD, inclusive) that have at least one entry, for the dots in the day
-   * strip. One list_journal_entries read for the whole range, without content: dates only. Optional, so a
+   * The days from `from` to `to` (YYYY-MM-DD, inclusive) that have at least one entry, with how many each holds, for
+   * the dots in the day strip. One list_journal_entries read for the whole range, without content. Optional, so a
    * transport without it shows a dot only for the day it has read.
    */
-  listEntryDates?: (from: string, to: string) => Promise<string[]>;
+  listEntryDates?: (from: string, to: string) => Promise<EntryDay[]>;
   /** One owned entry; the app asks for content because the user opened their own entry. */
   getEntry: (entryId: string) => Promise<{ entry: JournalEntry }>;
   /**
@@ -327,21 +330,18 @@ export function createJournalTransport(
           throw error;
         },
       ),
-    // One read for the strip's seven days. 50 is the tool's ceiling; a week with more entries than that marks
-    // the days of the first 50 (oldest first), and the day view adds the day it has read.
+    // One read for the strip's seven days. `day_counts` covers the whole range; an older server without it is read
+    // from the first 50 entries (oldest first, the tool's ceiling), and the day view adds the day it has read.
     listEntryDates: (from, to) =>
-      call<{ entries: { journal_date: string }[] }>("list_journal_entries", {
+      call<{
+        entries?: { journal_date: string }[];
+        day_counts?: { journal_date: string; entry_count: number }[];
+      }>("list_journal_entries", {
         from_date: from,
         to_date: to,
         include_content: false,
         limit: 50,
-      }).then((page) => [
-        ...new Set(
-          (page.entries ?? [])
-            .map((entry) => entry.journal_date)
-            .filter((date) => typeof date === "string"),
-        ),
-      ]),
+      }).then((page) => entryDays(page.day_counts, page.entries)),
     getEntry: (entryId) =>
       call<{ entry: JournalEntry }>("get_journal_entry", {
         entry_id: entryId,
@@ -599,4 +599,28 @@ function isPendingItem(value: unknown): value is JournalPendingItem {
 /** The owner's zone the server named on a day result; anything but a non-empty string is left out. */
 function withOwnerTimezone(value: unknown): { owner_timezone?: string } {
   return typeof value === "string" && value ? { owner_timezone: value } : {};
+}
+
+/**
+ * The days with entries from a list read: `day_counts` (every day of the range with how many entries it holds) when the
+ * server sends it, else the days of the entries read, one each. Anything malformed is left out, not drawn.
+ */
+function entryDays(
+  counts:
+    readonly { journal_date: unknown; entry_count: unknown }[] | undefined,
+  entries: readonly { journal_date: unknown }[] | undefined,
+): EntryDay[] {
+  if (Array.isArray(counts)) {
+    return counts.flatMap(({ journal_date: date, entry_count: count }) =>
+      typeof date === "string" && typeof count === "number" && count > 0
+        ? [{ date, count }]
+        : [],
+    );
+  }
+  const dates = new Set(
+    (entries ?? []).flatMap(({ journal_date: date }) =>
+      typeof date === "string" ? [date] : [],
+    ),
+  );
+  return [...dates].map((date) => ({ date, count: 1 }));
 }

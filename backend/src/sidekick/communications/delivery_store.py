@@ -7,7 +7,7 @@ caller checked; both answer as a conflict here. An attempt never holds any of th
 """
 
 import logging
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from datetime import datetime
 from enum import StrEnum
@@ -104,6 +104,34 @@ class DeliveryStore:
             )
         )
         return [delivery_from_row(row) for row in rows]
+
+    @staticmethod
+    def latest_evidence(
+        session: Session, owner_id: UUID, draft_ids: Iterable[UUID]
+    ) -> dict[UUID, Evidence]:
+        """What the newest attempt of each draft rests on; a draft without an attempt that has an
+        outcome is left out. One query for the page, owner-filtered."""
+
+        ids = list(draft_ids)
+        if not ids:
+            return {}
+        rows = session.execute(
+            select(CommunicationDeliveryRow.draft_id, CommunicationDeliveryRow.evidence)
+            .where(
+                CommunicationDeliveryRow.owner_id == owner_id,
+                CommunicationDeliveryRow.draft_id.in_(ids),
+            )
+            .distinct(CommunicationDeliveryRow.draft_id)
+            .order_by(
+                CommunicationDeliveryRow.draft_id,
+                CommunicationDeliveryRow.started_at.desc(),
+                CommunicationDeliveryRow.id.desc(),
+            )
+        ).tuples()
+        known = {
+            draft_id: _known(Evidence, stored, Evidence.AGENT_REPORTED) for draft_id, stored in rows
+        }
+        return {draft_id: found for draft_id, found in known.items() if found is not None}
 
     @staticmethod
     def get_attempt(

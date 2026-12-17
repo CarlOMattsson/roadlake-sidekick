@@ -272,6 +272,156 @@ async def test_an_item_changes_by_partial_changes_and_clear_and_a_stale_version_
     assert marked["reading_state"] == "read" and marked["read_at"] is not None
 
 
+async def _queue(world: World, *titles: str) -> list[dict[str, Any]]:
+    """Sources saved as read next, in the order given."""
+
+    return [await _save(world, title=title, read_next=True) for title in titles]
+
+
+async def _read_next_ids(world: World) -> list[str]:
+    listed = await ok(world, "list_library", view="read_next")
+    return [row["id"] for row in listed["items"] if row["read_next"]]
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_undoing_read_gives_the_source_its_exact_place_in_read_next() -> None:
+    world = make_world(review=False)
+    first, second, third = await _queue(world, "First", "Second", "Third")
+    skimmed = (
+        await ok(
+            world,
+            "update_library_item",
+            item_id=first["id"],
+            expected_version=first["version"],
+            changes={"reading_state": "skimmed"},
+        )
+    )["item"]
+    assert await _read_next_ids(world) == [first["id"], second["id"], third["id"]]
+    assert skimmed["read_next_at"] == first["read_next_at"]
+
+    read = (
+        await ok(
+            world,
+            "update_library_item",
+            item_id=first["id"],
+            expected_version=skimmed["version"],
+            changes={"reading_state": "read"},
+        )
+    )["item"]
+    assert read["read_next"] is False and read["read_next_at"] is None
+    assert await _read_next_ids(world) == [second["id"], third["id"]]
+
+    key = f"undo-{uuid4().hex}"
+    undo: dict[str, Any] = {
+        "item_id": first["id"],
+        "expected_version": read["version"],
+        "idempotency_key": key,
+        "changes": {
+            "reading_state": "skimmed",
+            "read_next": True,
+            "restore_skimmed_at": skimmed["skimmed_at"],
+            "restore_read_next_at": skimmed["read_next_at"],
+        },
+    }
+    undone = (await ok(world, "update_library_item", **undo))["item"]
+
+    assert undone["reading_state"] == "skimmed" and undone["read_at"] is None
+    assert undone["read_next_at"] == skimmed["read_next_at"]
+    assert undone["skimmed_at"] == skimmed["skimmed_at"]
+    assert await _read_next_ids(world) == [first["id"], second["id"], third["id"]]
+    # A retry of the same undo answers as the first did and changes nothing more.
+    retried = (await ok(world, "update_library_item", **undo))["item"]
+    assert retried == undone and retried["version"] == read["version"] + 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_an_undo_with_times_that_cannot_be_true_is_refused_and_changes_nothing() -> None:
+    world = make_world(review=False)
+    item = await _save(world)
+    future = "2999-01-01T00:00:00+00:00"
+    refused = [
+        ({"read_next": True, "restore_read_next_at": future}, "restored_time_in_future"),
+        (
+            {"reading_state": "skimmed", "restore_skimmed_at": future},
+            "restored_time_in_future",
+        ),
+        (
+            {"reading_state": "added", "restore_skimmed_at": "2020-01-01T00:00:00+00:00"},
+            "reading_times_inconsistent",
+        ),
+    ]
+    for changes, reason in refused:
+        result = refusal(
+            await call(
+                world,
+                "update_library_item",
+                item_id=item["id"],
+                expected_version=1,
+                changes=changes,
+            )
+        )
+        assert result["code"] == "library_refused", result
+        assert reason in str(result), result
+    # A time that names no state or place to put it with is refused before anything is read.
+    for changes in (
+        {"title": "T", "restore_read_next_at": "2020-01-01T00:00:00+00:00"},
+        {"title": "T", "restore_skimmed_at": "2020-01-01T00:00:00+00:00"},
+        {"read_next": False, "restore_read_next_at": "2020-01-01T00:00:00+00:00"},
+    ):
+        result = refusal(
+            await call(
+                world,
+                "update_library_item",
+                item_id=item["id"],
+                expected_version=1,
+                changes=changes,
+            )
+        )
+        assert result["code"] == "validation_error", result
+    # A time without a zone is not a time.
+    _invalid(
+        await call(
+            world,
+            "update_library_item",
+            item_id=item["id"],
+            expected_version=1,
+            changes={"read_next": True, "restore_read_next_at": "2020-01-01T00:00:00"},
+        )
+    )
+    read = (await ok(world, "get_library_item", item_id=item["id"]))["item"]
+    assert read["version"] == 1 and read["read_next_at"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_an_undo_is_the_owners_alone_and_needs_the_version_it_read() -> None:
+    world = make_world(review=False)
+    (item,) = await _queue(world, "Mine")
+    undo = {
+        "reading_state": "added",
+        "read_next": True,
+        "restore_read_next_at": item["read_next_at"],
+    }
+    strangers = await call(
+        world,
+        "update_library_item",
+        actor=world.stranger,
+        item_id=item["id"],
+        expected_version=1,
+        changes=undo,
+    )
+    assert refusal(strangers)["code"] == "not_found"
+    stale = refusal(
+        await call(
+            world, "update_library_item", item_id=item["id"], expected_version=7, changes=undo
+        )
+    )
+    assert (stale["code"], stale["reason"]) == ("conflict", "stale_version")
+    assert (await ok(world, "get_library_item", item_id=item["id"]))["item"]["version"] == 1
+
+
 @pytest.mark.asyncio
 @pytest.mark.integration
 async def test_memorised_cannot_be_set_by_any_argument() -> None:

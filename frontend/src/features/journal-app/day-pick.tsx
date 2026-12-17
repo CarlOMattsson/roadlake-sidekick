@@ -58,6 +58,19 @@ export type DayPickToggle = {
 };
 
 /**
+ * What a marked day says in its name: "has entries", or its count ("3 entries") when it holds more than one. Nothing
+ * for a day without entries.
+ */
+export function entriesName(
+  hasEntries: boolean,
+  count: number | undefined,
+  t: DayStripLabels,
+): string | undefined {
+  if (!hasEntries) return undefined;
+  return count !== undefined && count > 1 ? t.entryCount(count) : t.withEntries;
+}
+
+/**
  * The week as a list of whole rows, one 48 px row a day ("Tisdag 3 november", `today` and the entry dot at the end): the
  * narrow head's picker, where seven days side by side would be narrower than a finger. The chosen day is filled as in
  * the strip, days after today cannot be chosen, and `unmarked` (a tag list) fills no row and shows no dots.
@@ -68,6 +81,7 @@ export function DayPickList({
   unmarked,
   today,
   marked,
+  entryCounts,
   labels: t,
   disabled,
   onChoose,
@@ -77,6 +91,7 @@ export function DayPickList({
   unmarked: boolean;
   today: string;
   marked: ReadonlySet<string>;
+  entryCounts?: Readonly<Record<string, number>>;
   labels: DayStripLabels;
   disabled: boolean;
   onChoose: (date: string) => void;
@@ -88,12 +103,13 @@ export function DayPickList({
         const isToday = date === today;
         const hasEntries = marked.has(date);
         const title = formatDayHeading(date, t.dateLocale, today);
-        // The name starts with the row's own words (WCAG 2.5.3), then what the marks at its end say.
+        // The name starts with the row's own words (WCAG 2.5.3), then the marks at its end in the order they are drawn
+        // (today, the count), then the selection.
         const name = [
           title,
           isToday ? t.todayMarker : undefined,
+          entriesName(hasEntries, entryCounts?.[date], t),
           active ? t.selected : undefined,
-          hasEntries ? t.withEntries : undefined,
         ]
           .filter(Boolean)
           .join(", ");
@@ -113,6 +129,11 @@ export function DayPickList({
               <span className="sk-day-pick-marks" aria-hidden="true">
                 {isToday ? (
                   <span className="sk-day-pick-today">{t.todayMarker}</span>
+                ) : null}
+                {hasEntries && (entryCounts?.[date] ?? 0) > 1 ? (
+                  <span className="sk-day-pick-count">
+                    {entryCounts?.[date]}
+                  </span>
                 ) : null}
                 {hasEntries ? <span className="sk-day-strip-dot" /> : null}
               </span>

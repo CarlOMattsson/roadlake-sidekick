@@ -22,7 +22,7 @@ from enum import Enum
 from typing import Any, Final, Protocol
 from uuid import UUID
 
-from sidekick.communications.delivery import DraftView, delivery_as_of, draft_view
+from sidekick.communications.delivery import DraftView, Evidence, delivery_as_of, draft_view
 from sidekick.communications.delivery_service import DeliveryService, DeliveryStoreProtocol
 from sidekick.communications.domain import (
     DETAIL_DRAFTS,
@@ -112,6 +112,9 @@ DEFAULT_STATES: Final = (ItemState.OPEN, ItemState.DEFERRED)
 
 
 class CommunicationStoreProtocol(DeliveryStoreProtocol, Protocol):
+    def latest_evidence(
+        self, session: TxSession, owner_id: UUID, draft_ids: Iterable[UUID]
+    ) -> dict[UUID, Evidence]: ...
     def count_live_items(self, session: TxSession, owner_id: UUID) -> int: ...
     def ensure_links(
         self,
@@ -289,11 +292,12 @@ class CommunicationService:
     def _views(
         self, session: TxSession, actor: Actor, items: Sequence[Item], now: datetime
     ) -> list[ItemView]:
+        open_drafts = self.store.open_drafts_of(session, actor.user_id, [item.id for item in items])
+        evidence = self.store.latest_evidence(
+            session, actor.user_id, [draft.id for draft in open_drafts]
+        )
         drafts = {
-            draft.item_id: draft_view(draft, now)
-            for draft in self.store.open_drafts_of(
-                session, actor.user_id, [item.id for item in items]
-            )
+            draft.item_id: draft_view(draft, now, evidence.get(draft.id)) for draft in open_drafts
         }
         titles = self._link_titles(session, actor, items)
         context = self.store.context_counts(
@@ -436,16 +440,7 @@ class CommunicationService:
             item = self.store.get_item(session, actor.user_id, item_id)
             drafts = self.store.drafts_of(session, actor.user_id, item_id, DETAIL_DRAFTS)
             [links] = self._link_titles(session, actor, [item])
-            details = tuple(
-                DraftDetail(
-                    draft_view(draft, now),
-                    tuple(
-                        delivery_as_of(attempt, now)
-                        for attempt in self.store.attempts_of(session, actor.user_id, draft.id)
-                    ),
-                )
-                for draft in drafts
-            )
+            details = tuple(self._draft_detail(session, actor, draft, now) for draft in drafts)
             reference_id = item.source_reference_id
             named = {
                 delivery.message_reference_id
@@ -470,6 +465,16 @@ class CommunicationService:
             )
 
         return self.store.transaction(read)
+
+    def _draft_detail(
+        self, session: TxSession, actor: Actor, draft: Draft, now: datetime
+    ) -> DraftDetail:
+        attempts = tuple(
+            delivery_as_of(attempt, now)
+            for attempt in self.store.attempts_of(session, actor.user_id, draft.id)
+        )
+        evidence = attempts[0].evidence if attempts else None
+        return DraftDetail(draft_view(draft, now, evidence), attempts)
 
     def _poll_cursor(self, owner_id: UUID, now: datetime) -> str:
         return self.cursor_codec.encode_position(owner_id, now.isoformat(), _POLL_QUERY)
@@ -499,10 +504,13 @@ class CommunicationService:
             if len(changed) > POLL_LIMIT or len(drafts) > POLL_LIMIT:
                 return PollResult(cursor=marker, counts=counts, resync=True)
             live = [item for item in changed if item.trashed_at is None]
+            evidence = self.store.latest_evidence(
+                session, actor.user_id, [draft.id for draft in drafts]
+            )
             return PollResult(
                 cursor=marker,
                 items=self._views(session, actor, live, now),
-                drafts=[draft_view(draft, now) for draft in drafts],
+                drafts=[draft_view(draft, now, evidence.get(draft.id)) for draft in drafts],
                 removed=[item.id for item in changed if item.trashed_at is not None],
                 counts=counts,
             )

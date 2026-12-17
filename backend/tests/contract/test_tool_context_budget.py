@@ -117,7 +117,11 @@ CHARS_PER_TOKEN = 3.5
 # destination of `save_communication_draft` (service, account, recipients, subject and the message
 # answered); measured 38 993, rounded up. `decide_communication_draft` is app-only, and the
 # Communications room is opt-in.
-TOKEN_BUDGET = 39_000
+# 2026-12-17: raised to 39 100 for the undo of Read in the Library (`restore_skimmed_at` and
+# `restore_read_next_at` on `update_library_item`: the earlier times the app sends back so an undone
+# source keeps its place in Read next, about 70 tokens with the line that says they are the app's);
+# measured 39 068, rounded up. The Library room is opt-in.
+TOKEN_BUDGET = 39_100
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -220,7 +224,15 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # output that carries a draft); measured 394 287, rounded up. One timestamp and one short list.
 # 2026-12-17: raised to 395 000 for `day_counts` on a journal entry page (how many entries each day
 # of the requested range holds, for the calendar); measured 394 737, rounded up. One short list.
-OUTPUT_SCHEMA_CHAR_CAP = 395_000
+# 2026-12-17: raised to 397 600 for `evidence` (what the newest attempt to send rests on) on a draft
+# record, in every output that carries a draft, and `approval_withdrawn_recipients` (who an edit
+# added to and removed from the recipients since the approval) on the full draft record of
+# `get_communication_item` only; measured 397 562, rounded up. Short one-line descriptions.
+# 2026-12-17: raised to 398 700 for `read_next_at` on a library source record (its place in Read
+# next, which an undo of Read sends back so the source keeps that place; in every output that
+# carries a source), on top of the draft fields above; measured 398 618, rounded up. One nullable
+# timestamp.
+OUTPUT_SCHEMA_CHAR_CAP = 398_700
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

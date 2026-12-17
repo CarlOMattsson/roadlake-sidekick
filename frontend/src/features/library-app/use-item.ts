@@ -51,7 +51,11 @@ export function useItemChange(
 
   return {
     /** The source as the owner's tap left it. */
-    shown: item && { ...item, ...pending },
+    shown: item && {
+      ...item,
+      ...(pending?.reading_state && { reading_state: pending.reading_state }),
+      ...(pending?.read_next !== undefined && { read_next: pending.read_next }),
+    },
     busy: pending !== undefined,
     notice,
     change,

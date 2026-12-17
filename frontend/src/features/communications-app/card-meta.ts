@@ -24,7 +24,7 @@ export function lostApproval(draft: ItemRow["draft"]): boolean {
 }
 
 /**
- * The draft's part of a row's meta: its state, or "review again" while the server marks an approval a change took
+ * The draft's part of a row's meta: its state (a sent reply as sent only when its evidence is `source_verified`), or "review again" while the server marks an approval a change took
  * (until the next approval); null without a draft.
  */
 export function draftMeta(
@@ -32,8 +32,10 @@ export function draftMeta(
   labels: CommunicationsLabels,
 ): string | null {
   if (!draft || draft.state === "cancelled") return null;
-  return lostApproval(draft)
-    ? labels.draftShortWithdrawn
+  if (lostApproval(draft)) return labels.draftShortWithdrawn;
+  // "Sent" only once the service has been checked; a sending only Claude reported stays "reported sent".
+  return draft.state === "sent" && draft.evidence === "source_verified"
+    ? labels.approval.rowSent
     : labels.draftShort[draft.state];
 }
 

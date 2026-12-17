@@ -26,6 +26,9 @@ export type LibraryRow = {
   summary: string | null;
   reading_state: ReadingState;
   read_next: boolean;
+  /** When the source was skimmed and its place in Read next: what an Undo gives back. Absent from older servers. */
+  skimmed_at?: string | null;
+  read_next_at?: string | null;
   /** True when every card made from the source sits. Shown, never set. */
   memorised: boolean;
   /** How many fact cards the owner has kept from the source. */

@@ -224,7 +224,9 @@ describe("the Journal's day in a wide frame", () => {
   it("chooses a day from the calendar and shows it, with its dot decided by what was read", async () => {
     const user = userEvent.setup();
     const transport = transportMock({
-      listEntryDates: vi.fn(() => Promise.resolve(["2026-10-24"])),
+      listEntryDates: vi.fn(() =>
+        Promise.resolve([{ date: "2026-10-24", count: 1 }]),
+      ),
     });
     const { container } = renderRail(transport);
 

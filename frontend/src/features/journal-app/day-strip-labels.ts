@@ -20,6 +20,8 @@ export const dayStripLabelsEn = {
    * «Gjort»), so the dot always means the same thing.
    */
   withEntries: "has entries",
+  /** The same for a day with several notes, said in its name: "3 notes". */
+  entryCount: (n: number): string => `${n} notes`,
   calendar: "Calendar",
   previousMonth: "Previous month",
   nextMonth: "Next month",
@@ -39,6 +41,7 @@ export const dayStripLabelsSv: DayStripLabels = {
   todayMarker: "Idag",
   selected: "vald",
   withEntries: "har anteckningar",
+  entryCount: (n: number): string => `${n} anteckningar`,
   calendar: "Kalender",
   previousMonth: "Föregående månad",
   nextMonth: "Nästa månad",

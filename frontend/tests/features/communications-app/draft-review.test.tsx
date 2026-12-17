@@ -373,6 +373,32 @@ describe("the reply before it is approved", () => {
     },
   );
 
+  it("names who was added and removed from the server's own trace after a reload, with nothing held on this screen", () => {
+    show(
+      {
+        recipients: ["anna@example.org", "Kim Berg <kim@example.org>"],
+        approval_withdrawn_at: "2026-12-11T09:12:00Z",
+        approval_withdrawn_fields: ["recipients"],
+        approval_withdrawn_recipients: {
+          added: ["Kim Berg <kim@example.org>"],
+          removed: ["board@example.org"],
+        },
+      },
+      { labels: communicationsEn },
+    );
+    expect(
+      screen.getByText(
+        "Recipient added: Kim Berg. Recipient removed: board@example.org. Read the draft and approve again.",
+      ),
+    ).toBeTruthy();
+    const letter = document.querySelector(".comm-letter") as HTMLElement;
+    expect(
+      [...letter.querySelectorAll("[data-mark]")].map((one) =>
+        one.getAttribute("data-mark"),
+      ),
+    ).toEqual(["added", "removed"]);
+  });
+
   it("says when the text is another than the one last seen", () => {
     show({}, { editor: { notice: "changed" } });
     expect(screen.getByText("Läs det igen innan du godkänner.")).toBeTruthy();

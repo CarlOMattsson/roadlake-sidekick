@@ -18,7 +18,12 @@ import {
   shiftDate,
   weekDates,
 } from "./dates";
-import { DayPickList, type DayPickToggle, useCompact } from "./day-pick";
+import {
+  DayPickList,
+  type DayPickToggle,
+  entriesName,
+  useCompact,
+} from "./day-pick";
 import type { DayStripLabels } from "./day-strip-labels";
 import "./journal.css";
 
@@ -44,6 +49,8 @@ export type DayStripProps = {
   today: string;
   /** Days (YYYY-MM-DD) with at least one entry. Days outside the shown seven are ignored. */
   daysWithEntries: readonly string[];
+  /** How many entries each of those days holds. Shown beside the dot, and said in the day's name, only above 1. */
+  entryCounts?: Readonly<Record<string, number>>;
   labels: DayStripLabels;
   disabled?: boolean;
   onSelect: (date: string) => void;
@@ -142,6 +149,7 @@ export function DayStrip({
   unmarked = false,
   today,
   daysWithEntries,
+  entryCounts,
   labels: t,
   disabled = false,
   onSelect,
@@ -393,6 +401,7 @@ export function DayStrip({
               unmarked={unmarked}
               today={today}
               marked={marked}
+              entryCounts={entryCounts}
               labels={t}
               disabled={disabled}
               onChoose={choosePick}
@@ -428,7 +437,7 @@ export function DayStrip({
                 `${weekdayShort(date, t.dateLocale)} ${dayOfMonth(date)} ${monthLong(date, t.dateLocale)}`,
                 isToday ? t.todayMarker : undefined,
                 active ? t.selected : undefined,
-                hasEntries ? t.withEntries : undefined,
+                entriesName(hasEntries, entryCounts?.[date], t),
               ]
                 .filter(Boolean)
                 .join(", ");
@@ -461,6 +470,12 @@ export function DayStrip({
                     <span className="sk-day-strip-marker" aria-hidden="true">
                       {hasEntries ? (
                         <span className="sk-day-strip-dot" />
+                      ) : null}
+                      {hasEntries && (entryCounts?.[date] ?? 0) > 1 ? (
+                        <span
+                          className="sk-day-strip-count"
+                          data-count={entryCounts?.[date]}
+                        />
                       ) : null}
                     </span>
                   </button>

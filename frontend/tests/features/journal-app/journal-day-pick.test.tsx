@@ -84,6 +84,29 @@ describe("the narrow day head", () => {
     expect(onSelect).toHaveBeenLastCalledWith("2026-10-22");
   });
 
+  it("shows a day's count in the list, only above one, and names it", async () => {
+    narrow();
+    render(
+      <DayStrip
+        {...props({
+          daysWithEntries: ["2026-10-20", "2026-10-22"],
+          entryCounts: { "2026-10-20": 2, "2026-10-22": 1 },
+        })}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /Choose a day$/ }),
+    );
+    const row = (date: string) =>
+      document.querySelector<HTMLElement>(`button[data-date="${date}"]`)!;
+    expect(row("2026-10-20")).toHaveAccessibleName(/2 notes$/);
+    expect(
+      row("2026-10-20").querySelector(".sk-day-pick-count"),
+    ).toHaveTextContent("2");
+    expect(row("2026-10-22")).toHaveAccessibleName(/has entries$/);
+    expect(row("2026-10-22").querySelector(".sk-day-pick-count")).toBeNull();
+  });
+
   it("offers no step past today", async () => {
     narrow();
     const onSelect = vi.fn();

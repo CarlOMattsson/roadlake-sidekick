@@ -982,8 +982,20 @@ button.journal-entry-card {
 .sidekick-journal .sk-day-strip-marker {
   display: grid;
   place-items: center;
+  grid-auto-flow: column;
+  gap: var(--sk-s1);
   width: 100%;
-  height: 0.5rem;
+  min-height: 0.5rem;
+}
+/* The count of a day with several notes: small and muted beside the dot, drawn only above 1. The row grows with it. */
+.sidekick-journal .sk-day-strip-count {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+/* Drawn from the attribute, not as text, so the cell's text stays the weekday and the number its name begins with
+   (WCAG 2.5.3); the name says the count. */
+.sidekick-journal .sk-day-strip-count::before {
+  content: attr(data-count);
 }
 /* Muted: inside the chosen day it is not a second mark beside the outline. */
 .sidekick-journal .sk-day-strip-dot {
@@ -1387,6 +1399,9 @@ button.journal-entry-card {
   gap: var(--sk-s2);
   font: var(--sk-type-meta);
   color: var(--sk-muted);
+}
+.sidekick-journal .sk-day-pick-count {
+  font: var(--sk-type-meta);
 }
 .sidekick-journal .sk-day-pick-today {
   font-weight: var(--sk-weight-semibold);

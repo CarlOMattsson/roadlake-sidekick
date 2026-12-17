@@ -287,6 +287,7 @@ class CommunicationDraftRow(Base):
     body_purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approval_withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approval_withdrawn_fields: Mapped[list[str] | None] = mapped_column(JSONB)
+    approval_withdrawn_recipients: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB)
 
 
 class CommunicationDeliveryRow(Base):

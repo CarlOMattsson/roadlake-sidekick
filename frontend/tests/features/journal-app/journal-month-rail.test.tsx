@@ -22,7 +22,10 @@ function props(overrides: Partial<MonthRailProps> = {}): MonthRailProps {
   return {
     transport: transportMock({
       listEntryDates: vi.fn(() =>
-        Promise.resolve(["2026-11-03", "2026-11-18"]),
+        Promise.resolve([
+          { date: "2026-11-03", count: 1 },
+          { date: "2026-11-18", count: 1 },
+        ]),
       ),
     }),
     selected: "2026-11-18",
@@ -135,7 +138,9 @@ describe("the month calendar", () => {
 
   it("draws no dot and no chosen day while a tag is chosen", async () => {
     const transport = transportMock({
-      listEntryDates: vi.fn(() => Promise.resolve(["2026-11-03"])),
+      listEntryDates: vi.fn(() =>
+        Promise.resolve([{ date: "2026-11-03", count: 1 }]),
+      ),
     });
     render(<MonthRail {...props({ transport, unmarked: true })} />);
 

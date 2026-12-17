@@ -7,7 +7,14 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from sidekick.library.domain.errors import LibraryRefusedError
-from sidekick.library.domain.reading import Reading, ReadingState, with_read_next, with_state
+from sidekick.library.domain.reading import (
+    Reading,
+    ReadingState,
+    ReadingTimes,
+    with_read_next,
+    with_restored_times,
+    with_state,
+)
 
 NOW = datetime(2026, 12, 11, 9, tzinfo=UTC)
 LATER = NOW + timedelta(hours=1)
@@ -68,3 +75,68 @@ def test_times_that_disagree_with_the_state_are_refused(
 ) -> None:
     with pytest.raises(LibraryRefusedError):
         Reading(state, skimmed_at, read_at)
+
+
+EARLIER = NOW - timedelta(days=3)
+
+
+def test_an_undo_of_read_gives_back_the_skim_and_the_place_in_read_next() -> None:
+    before = Reading(ReadingState.SKIMMED, skimmed_at=EARLIER, read_next_at=EARLIER)
+    read = with_state(before, ReadingState.READ, NOW)
+    assert read.read_next_at is None
+
+    back = with_state(read, ReadingState.SKIMMED, LATER)
+    back = with_read_next(back, True, LATER)
+    assert back.read_next_at == LATER
+    restored = with_restored_times(
+        back, ReadingTimes(skimmed_at=EARLIER, read_next_at=EARLIER), LATER
+    )
+
+    assert restored == before
+
+
+def test_an_undo_of_a_step_back_gives_back_the_skim() -> None:
+    before = Reading(ReadingState.READ, skimmed_at=EARLIER, read_at=EARLIER)
+    stepped = with_state(before, ReadingState.ADDED, NOW)
+    again = with_state(stepped, ReadingState.READ, LATER)
+
+    restored = with_restored_times(again, ReadingTimes(skimmed_at=EARLIER), LATER)
+
+    assert restored == Reading(ReadingState.READ, skimmed_at=EARLIER, read_at=LATER)
+
+
+def test_nothing_to_restore_changes_nothing() -> None:
+    reading = Reading(ReadingState.SKIMMED, skimmed_at=NOW)
+
+    assert with_restored_times(reading, ReadingTimes(), LATER) is reading
+
+
+@pytest.mark.parametrize(
+    ("reading", "restored", "refusal"),
+    [
+        (
+            Reading(),
+            ReadingTimes(read_next_at=LATER + timedelta(seconds=1)),
+            "restored_time_in_future",
+        ),
+        (
+            Reading(ReadingState.SKIMMED, skimmed_at=NOW),
+            ReadingTimes(skimmed_at=LATER + timedelta(seconds=1)),
+            "restored_time_in_future",
+        ),
+        (Reading(), ReadingTimes(read_next_at=EARLIER), "restored_time_without_state"),
+        (Reading(), ReadingTimes(skimmed_at=EARLIER), "reading_times_inconsistent"),
+        (
+            Reading(ReadingState.READ, read_at=EARLIER),
+            ReadingTimes(skimmed_at=NOW),
+            "restored_time_out_of_order",
+        ),
+    ],
+)
+def test_an_undo_cannot_claim_a_time_that_does_not_fit(
+    reading: Reading, restored: ReadingTimes, refusal: str
+) -> None:
+    with pytest.raises(LibraryRefusedError) as raised:
+        with_restored_times(reading, restored, LATER)
+
+    assert raised.value.refusal == refusal

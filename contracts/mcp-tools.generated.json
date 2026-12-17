@@ -19562,6 +19562,24 @@
                         "title": "Digest",
                         "type": "string"
                       },
+                      "evidence": {
+                        "anyOf": [
+                          {
+                            "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                            "enum": [
+                              "agent_reported",
+                              "source_verified"
+                            ],
+                            "title": "Evidence",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "What the newest attempt rests on, as on its delivery; null without one."
+                      },
                       "id": {
                         "format": "uuid",
                         "title": "Id",
@@ -20041,6 +20059,40 @@
                 "title": "Approval Withdrawn Fields",
                 "type": "array"
               },
+              "approval_withdrawn_recipients": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "added": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "title": "Added",
+                        "type": "array"
+                      },
+                      "removed": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "title": "Removed",
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "added",
+                      "removed"
+                    ],
+                    "title": "WithdrawnRecipientsRecord",
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Recipients added and removed since the approval, netted; null if unknown."
+              },
               "body": {
                 "description": "Empty when the text was erased after it was sent.",
                 "title": "Body",
@@ -20271,6 +20323,24 @@
                 "description": "64 hex characters; changes when text or destination do.",
                 "title": "Digest",
                 "type": "string"
+              },
+              "evidence": {
+                "anyOf": [
+                  {
+                    "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                    "enum": [
+                      "agent_reported",
+                      "source_verified"
+                    ],
+                    "title": "Evidence",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "What the newest attempt rests on, as on its delivery; null without one."
               },
               "id": {
                 "format": "uuid",
@@ -20711,6 +20781,24 @@
                       "description": "64 hex characters; changes when text or destination do.",
                       "title": "Digest",
                       "type": "string"
+                    },
+                    "evidence": {
+                      "anyOf": [
+                        {
+                          "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                          "enum": [
+                            "agent_reported",
+                            "source_verified"
+                          ],
+                          "title": "Evidence",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "What the newest attempt rests on, as on its delivery; null without one."
                     },
                     "id": {
                       "format": "uuid",
@@ -21647,6 +21735,24 @@
                             "title": "Digest",
                             "type": "string"
                           },
+                          "evidence": {
+                            "anyOf": [
+                              {
+                                "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                                "enum": [
+                                  "agent_reported",
+                                  "source_verified"
+                                ],
+                                "title": "Evidence",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "What the newest attempt rests on, as on its delivery; null without one."
+                          },
                           "id": {
                             "format": "uuid",
                             "title": "Id",
@@ -22349,6 +22455,24 @@
               "title": "Digest",
               "type": "string"
             },
+            "evidence": {
+              "anyOf": [
+                {
+                  "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                  "enum": [
+                    "agent_reported",
+                    "source_verified"
+                  ],
+                  "title": "Evidence",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "What the newest attempt rests on, as on its delivery; null without one."
+            },
             "id": {
               "format": "uuid",
               "title": "Id",
@@ -23044,6 +23168,24 @@
                 "title": "Digest",
                 "type": "string"
               },
+              "evidence": {
+                "anyOf": [
+                  {
+                    "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                    "enum": [
+                      "agent_reported",
+                      "source_verified"
+                    ],
+                    "title": "Evidence",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "What the newest attempt rests on, as on its delivery; null without one."
+              },
               "id": {
                 "format": "uuid",
                 "title": "Id",
@@ -23325,6 +23467,24 @@
                         "description": "64 hex characters; changes when text or destination do.",
                         "title": "Digest",
                         "type": "string"
+                      },
+                      "evidence": {
+                        "anyOf": [
+                          {
+                            "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                            "enum": [
+                              "agent_reported",
+                              "source_verified"
+                            ],
+                            "title": "Evidence",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "What the newest attempt rests on, as on its delivery; null without one."
                       },
                       "id": {
                         "format": "uuid",
@@ -23822,6 +23982,24 @@
               "title": "Digest",
               "type": "string"
             },
+            "evidence": {
+              "anyOf": [
+                {
+                  "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                  "enum": [
+                    "agent_reported",
+                    "source_verified"
+                  ],
+                  "title": "Evidence",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "What the newest attempt rests on, as on its delivery; null without one."
+            },
             "id": {
               "format": "uuid",
               "title": "Id",
@@ -24203,6 +24381,24 @@
               "description": "64 hex characters; changes when text or destination do.",
               "title": "Digest",
               "type": "string"
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                  "enum": [
+                    "agent_reported",
+                    "source_verified"
+                  ],
+                  "title": "Evidence",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "What the newest attempt rests on, as on its delivery; null without one."
             },
             "id": {
               "format": "uuid",
@@ -24809,6 +25005,24 @@
               "description": "64 hex characters; changes when text or destination do.",
               "title": "Digest",
               "type": "string"
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "description": "What a reported outcome rests on: the assistant's word, or a look in the source.",
+                  "enum": [
+                    "agent_reported",
+                    "source_verified"
+                  ],
+                  "title": "Evidence",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "What the newest attempt rests on, as on its delivery; null without one."
             },
             "id": {
               "format": "uuid",
@@ -26514,6 +26728,19 @@
               "title": "Read Next",
               "type": "boolean"
             },
+            "read_next_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Read Next At"
+            },
             "reading_minutes": {
               "anyOf": [
                 {
@@ -26795,6 +27022,19 @@
             "read_next": {
               "title": "Read Next",
               "type": "boolean"
+            },
+            "read_next_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Read Next At"
             },
             "reading_minutes": {
               "anyOf": [
@@ -27144,6 +27384,19 @@
               "title": "Read Next",
               "type": "boolean"
             },
+            "read_next_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Read Next At"
+            },
             "reading_minutes": {
               "anyOf": [
                 {
@@ -27294,7 +27547,7 @@
       "readOnlyHint": false,
       "title": "\u00c4ndra sparad k\u00e4lla"
     },
-    "description": "Change a saved source: title, summary, topics (the whole list), reading_state (added, skimmed, read) or read_next. Set reading_state and read_next only when the user says so, never because you read it; in voice at most three sources per yes. Whether it is memorised is computed from the owner's answers and cannot be set. Null in changes means not sent; to empty a field, list it in clear.",
+    "description": "Change a saved source: title, summary, topics (the whole list), reading_state (added, skimmed, read) or read_next. Set reading_state and read_next only when the user says so, never because you read it; in voice at most three sources per yes. Whether it is memorised is computed from the owner's answers and cannot be set. restore_* belong to the app's undo; never set them. Null in changes means not sent; to empty a field, list it in clear.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -27319,6 +27572,28 @@
                     "skimmed",
                     "read"
                   ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "restore_read_next_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "restore_skimmed_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
                   "type": "string"
                 },
                 {
@@ -27485,6 +27760,19 @@
             "read_next": {
               "title": "Read Next",
               "type": "boolean"
+            },
+            "read_next_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Read Next At"
             },
             "reading_minutes": {
               "anyOf": [
@@ -27762,6 +28050,19 @@
               "read_next": {
                 "title": "Read Next",
                 "type": "boolean"
+              },
+              "read_next_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Read Next At"
               },
               "reading_minutes": {
                 "anyOf": [
@@ -28091,6 +28392,19 @@
               "read_next": {
                 "title": "Read Next",
                 "type": "boolean"
+              },
+              "read_next_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Read Next At"
               },
               "reading_minutes": {
                 "anyOf": [
@@ -28479,6 +28793,19 @@
             "read_next": {
               "title": "Read Next",
               "type": "boolean"
+            },
+            "read_next_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Read Next At"
             },
             "reading_minutes": {
               "anyOf": [
@@ -28916,6 +29243,19 @@
                 "title": "Read Next",
                 "type": "boolean"
               },
+              "read_next_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Read Next At"
+              },
               "reading_minutes": {
                 "anyOf": [
                   {
@@ -29335,6 +29675,19 @@
               "read_next": {
                 "title": "Read Next",
                 "type": "boolean"
+              },
+              "read_next_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Read Next At"
               },
               "reading_minutes": {
                 "anyOf": [

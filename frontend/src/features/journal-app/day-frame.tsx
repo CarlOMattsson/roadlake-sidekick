@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { formatDayHeading, formatLongDate, shiftDate } from "./dates";
 import { DayEmpty } from "./day-empty";
-import { rereadDay, useDayRefresh, useEntryDates } from "./day-frame-hooks";
+import { rereadDay, useDayRefresh, useStripEntries } from "./day-frame-hooks";
 import { DayHeading } from "./day-heading";
 import { useDayPhotos } from "./day-photos";
 import { DayMoreButton, DayMorePanel, useDayMore } from "./day-more";
@@ -231,15 +231,12 @@ export function DayFrame({
   const shownDays = stripDays(shownDate);
   const rangeFrom = shownDays[0];
   const rangeTo = shownDays[shownDays.length - 1];
-  // The day the view has read is newer than the range read, so it decides its own dot. The rail's calendar reads its
-  // own month, so the strip's week is not read there.
-  const daysWithEntries = useEntryDates(
+  const { days: daysWithEntries, counts: entryCounts } = useStripEntries(
     transport,
-    rail ? undefined : rangeFrom,
-    rail ? undefined : rangeTo,
+    rail ? undefined : { from: rangeFrom, to: rangeTo },
     refreshKey,
-  ).filter((date) => date !== page.journal_date);
-  if (page.entries.length > 0) daysWithEntries.push(page.journal_date);
+    page,
+  );
 
   // The summary section shows with a summary or a note about one; an empty summary is not shown.
   const summaryShown = hasDaySummary(page.summary);
@@ -466,6 +463,7 @@ export function DayFrame({
         unmarked={dayTags.filtered}
         today={today}
         daysWithEntries={daysWithEntries}
+        entryCounts={entryCounts}
         labels={dayStripLabels}
         disabled={phase === "loading"}
         onSelect={go}

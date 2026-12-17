@@ -157,14 +157,16 @@ class DraftView:
     state: DraftState
     approval_expires_at: datetime | None
     """When the approval ends; None unless it holds now."""
+    evidence: Evidence | None = None
+    """What the newest attempt to send the draft rests on, when the read looked for it."""
 
 
-def draft_view(draft: Draft, now: datetime) -> DraftView:
+def draft_view(draft: Draft, now: datetime, evidence: Evidence | None = None) -> DraftView:
     state = effective_draft_state(draft, now)
     ends = None
     if state is DraftState.APPROVED and draft.approved_at is not None:
         ends = draft.approved_at + APPROVAL_TTL
-    return DraftView(draft, state, ends)
+    return DraftView(draft, state, ends, evidence)
 
 
 def can_be_approved(draft: Draft) -> bool:
@@ -203,6 +205,7 @@ def approve(draft: Draft, *, shown_digest: str, by: Performer, now: datetime) ->
         approved_at=now,
         approval_withdrawn_at=None,
         approval_withdrawn_fields=(),
+        approval_withdrawn_recipients=None,
     )
 
 

@@ -60,6 +60,7 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
     approval_expires_at: null,
     approval_withdrawn_at: null,
     approval_withdrawn_fields: [],
+    evidence: null,
     destination: { label: LABEL, provider: null, account_label: null },
     digest: "digest-2",
     last_edited_by: "owner",
@@ -623,6 +624,53 @@ describe("draftReducer: an approval the draft has lost", () => {
     const again = loaded(after, approvedAgain);
     expect(again.approvedRecipients).toBeNull();
     expect(recipientChange(again, approvedAgain)).toBeNull();
+  });
+
+  it("names who changed from the recipients the server kept, and prefers what this screen saw", () => {
+    const named = {
+      ...mark,
+      recipients: { added: ["bo@example.org"], removed: ["anna@example.org"] },
+    };
+    const read = server({
+      recipients: ["bo@example.org"],
+      state: "ready_for_review",
+      withdrawn: named,
+    });
+    // A fresh read names them: after a reload nothing was held on this screen.
+    expect(recipientChange(clean(read), read)).toEqual(named.recipients);
+    // Approved again: the server's mark is gone, and so are the names.
+    expect(
+      recipientChange(clean(read), {
+        ...read,
+        state: "approved",
+        withdrawn: null,
+      }),
+    ).toBeNull();
+    // The server names nobody (an empty trace, or none): only that the recipients changed.
+    const empty = server({
+      ...read,
+      withdrawn: mark,
+    });
+    expect(recipientChange(clean(empty), empty)).toBeNull();
+  });
+
+  it("reads the recipients of a withdrawn approval from the full draft, and none from an empty trace", () => {
+    const recipients = { added: ["Bo <bo@example.org>"], removed: [] };
+    const lost = {
+      approval_withdrawn_at: "2026-12-01T10:05:00.000Z",
+      approval_withdrawn_fields: ["recipients" as const],
+    };
+    expect(
+      withdrawnOf({ ...lost, approval_withdrawn_recipients: recipients })
+        ?.recipients,
+    ).toEqual(recipients);
+    expect(
+      withdrawnOf({
+        ...lost,
+        approval_withdrawn_recipients: { added: [], removed: [] },
+      })?.recipients,
+    ).toBeUndefined();
+    expect(withdrawnOf(lost)?.recipients).toBeUndefined();
   });
 
   it("does not know who changed from a fresh read: only that the recipients did", () => {

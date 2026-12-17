@@ -45,7 +45,10 @@ export function useEntryNeighbours(
       pick: (dates: string[]) => string | undefined,
     ): Promise<Neighbour | undefined> {
       if (!reach) return undefined;
-      const dates = await reach(from, to).catch(() => []);
+      const dates = await reach(from, to).then(
+        (days) => days.map((one) => one.date),
+        () => [],
+      );
       const day = pick(dates);
       return day ? { date: day } : undefined;
     }

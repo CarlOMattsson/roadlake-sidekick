@@ -9,7 +9,7 @@ there.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
@@ -32,7 +32,14 @@ from sidekick.library.domain.errors import LibraryRefusedError
 from sidekick.library.domain.facts import one_line
 from sidekick.library.domain.markdown_safety import neutralise
 from sidekick.library.domain.naming import SourceUrl, parse_source_url, slugify
-from sidekick.library.domain.reading import Reading, ReadingState, with_read_next, with_state
+from sidekick.library.domain.reading import (
+    Reading,
+    ReadingState,
+    ReadingTimes,
+    with_read_next,
+    with_restored_times,
+    with_state,
+)
 from sidekick.library.domain.records import (
     MAX_SUMMARY_CHARS,
     MAX_TITLE_CHARS,
@@ -360,14 +367,21 @@ class LibraryItemService(LibraryUseCases):
         topics: Sequence[str] | UnsetType | None = UNSET,
         reading_state: ReadingState | UnsetType = UNSET,
         read_next: bool | UnsetType = UNSET,
+        restore: ReadingTimes | None = None,
         correlation_id: str | None = None,
     ) -> ItemView:
-        """Change the fields that were sent. Marking a source read takes it out of "read next"."""
+        """Change the fields that were sent. Marking a source read takes it out of "read next".
+
+        `restore` is the undo of such a change: the times the source had before, given back with
+        the state and the place they belong to, so it keeps its exact place in "read next".
+        """
 
         names = UNSET if isinstance(topics, UnsetType) else _topic_titles(topics or ())
         fields = (title, summary, topics, reading_state, read_next)
         if all(isinstance(value, UnsetType) for value in fields):
             raise ValidationError("a change names at least one field")
+        restored = restore or ReadingTimes()
+        _check_restore_is_named(restored, reading_state, read_next)
         now = self.clock.now()
 
         def execute(session: TxSession) -> dict[str, Any]:
@@ -377,6 +391,7 @@ class LibraryItemService(LibraryUseCases):
                 reading = with_state(reading, reading_state, now)
             if not isinstance(read_next, UnsetType):
                 reading = with_read_next(reading, read_next, now)
+            reading = with_restored_times(reading, restored, now)
             changed = replace(
                 item,
                 title=item.title if isinstance(title, UnsetType) else _title(title),
@@ -404,6 +419,12 @@ class LibraryItemService(LibraryUseCases):
         }
         if not isinstance(read_next, UnsetType):
             payload["read_next"] = read_next
+        if not restored.empty:
+            payload["restore"] = {
+                name: value.isoformat()
+                for name, value in asdict(restored).items()
+                if value is not None
+            }
         return self.write(
             actor,
             "update_library_item",
@@ -576,6 +597,18 @@ def _filled(existing: LibraryItem, new: LibraryItem, now: datetime) -> LibraryIt
         version=existing.version + 1,
         updated_at=now,
     )
+
+
+def _check_restore_is_named(
+    restored: ReadingTimes, reading_state: ReadingState | UnsetType, read_next: bool | UnsetType
+) -> None:
+    """An undo gives times back together with the state or the place they belong to."""
+
+    names_state = not isinstance(reading_state, UnsetType)
+    if restored.skimmed_at and not names_state:
+        raise ValidationError("restoring a reading time names the reading state")
+    if restored.read_next_at and read_next is not True:
+        raise ValidationError("restoring a read next time names read_next as true")
 
 
 def _body(value: str) -> str:

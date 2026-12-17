@@ -105,6 +105,12 @@ export function ItemView({
             latestChange.current.change({
               reading_state: before.reading_state,
               read_next: true,
+              ...(before.reading_state === "skimmed" && before.skimmed_at
+                ? { restore_skimmed_at: before.skimmed_at }
+                : {}),
+              ...(before.read_next_at
+                ? { restore_read_next_at: before.read_next_at }
+                : {}),
             }),
         },
       });

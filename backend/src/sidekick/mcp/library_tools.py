@@ -18,7 +18,7 @@ from uuid import UUID
 from fastmcp import FastMCP
 from fastmcp.apps import AppConfig
 from fastmcp.tools import ToolResult
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from sidekick.library.application import SourceInput, TextPage
 from sidekick.library.application.items import MAX_LIST_ITEMS, MAX_SEARCH_HITS
@@ -30,7 +30,7 @@ from sidekick.library.domain.capture import (
     split_lines,
 )
 from sidekick.library.domain.naming import MAX_URL_CHARS
-from sidekick.library.domain.reading import ReadingState
+from sidekick.library.domain.reading import ReadingState, ReadingTimes
 from sidekick.library.domain.records import (
     MAX_SUMMARY_CHARS,
     MAX_TITLE_CHARS,
@@ -102,7 +102,8 @@ UPDATE_DESCRIPTION = (
     "Change a saved source: title, summary, topics (the whole list), reading_state (added, "
     "skimmed, read) or read_next. Set reading_state and read_next only when the user says so, "
     "never because you read it; in voice at most three sources per yes. Whether it is memorised "
-    "is computed from the owner's answers and cannot be set. " + CLEAR_SENTENCE
+    "is computed from the owner's answers and cannot be set. restore_* belong to the app's undo; "
+    "never set them. " + CLEAR_SENTENCE
 )
 LIST_DESCRIPTION = (
     "Use when the user opens the library or asks what to read. Views: read_next (default: what "
@@ -128,13 +129,29 @@ class KeepLines(Output):
 
 
 class LibraryItemChanges(PartialChanges):
-    fixed_fields = frozenset({"title", "reading_state", "read_next"})
+    fixed_fields = frozenset(
+        {
+            "title",
+            "reading_state",
+            "read_next",
+            "restore_skimmed_at",
+            "restore_read_next_at",
+        }
+    )
 
     title: Title | None = None
     summary: Summary | None = None
     topics: Topics | None = None
     reading_state: ReadingState | None = None
     read_next: bool | None = None
+    restore_skimmed_at: AwareDatetime | None = None
+    restore_read_next_at: AwareDatetime | None = None
+
+    def restore(self) -> ReadingTimes:
+        return ReadingTimes(
+            skimmed_at=self.restore_skimmed_at,
+            read_next_at=self.restore_read_next_at,
+        )
 
 
 def _line(item: LibraryItemRecord) -> str:
@@ -279,6 +296,7 @@ def _register_update(mcp: FastMCP, ctx: ToolContext) -> None:
             topics=sent(changes, "topics", changes.topics),
             reading_state=present(changes.reading_state),
             read_next=present(changes.read_next),
+            restore=changes.restore(),
             correlation_id=request_correlation_id_or_new(),
         )
         output = LibraryItemUpdateOutput(

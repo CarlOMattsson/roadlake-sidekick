@@ -23,7 +23,9 @@ describe("journal day strip dots and Tell Claude more", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-02T12:00:00Z"));
     try {
-      const listEntryDates = vi.fn(() => Promise.resolve(["2026-10-21"]));
+      const listEntryDates = vi.fn(() =>
+        Promise.resolve([{ date: "2026-10-21", count: 1 }]),
+      );
       const transport = transportMock({ listEntryDates });
       render(
         <JournalView

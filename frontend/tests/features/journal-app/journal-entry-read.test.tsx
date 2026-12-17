@@ -345,7 +345,9 @@ describe("the neighbouring entries", () => {
     open(firstId, {
       listEntryDates: vi.fn((from: string, to: string) =>
         Promise.resolve(
-          [otherDay, day].filter((date) => date >= from && date <= to),
+          [otherDay, day]
+            .filter((date) => date >= from && date <= to)
+            .map((date) => ({ date, count: 1 })),
         ),
       ),
     });

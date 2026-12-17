@@ -1,16 +1,43 @@
 /**
  * Who a change added to and removed from a reply's recipients since the owner approved it. Pure, no React.
  *
- * The server keeps which parts of the reply a change touched until the next approval (`approval_withdrawn_fields`), not
- * who was added or removed: that is known only while this screen held the approved copy as the change came
- * (DraftEditor.approvedRecipients). A fresh read says that the recipients changed, and no more.
+ * The full draft names who a change added and removed since the approval (`approval_withdrawn_recipients`), so the
+ * names survive a reload. Where the server names nobody (a list, a poll, or a server that keeps no trace), the notice
+ * falls back to what this screen saw while it held the approved copy (DraftEditor.approvedRecipients), and without
+ * either says only that the recipients changed.
  */
-import { draftNotice, type DraftEditor, type ServerDraft } from "./draft-state";
+import {
+  draftNotice,
+  type DraftPart,
+  type DraftEditor,
+  type ServerDraft,
+} from "./draft-state";
+import type { Draft } from "./transport";
 
 /** Recipients a change added and removed since the approval, as the server wrote them. */
 export type RecipientChange = {
   added: readonly string[];
   removed: readonly string[];
+};
+
+/** What a draft record says of a lost approval. */
+export type WithdrawnFacts = Pick<
+  Draft,
+  | "approval_withdrawn_at"
+  | "approval_withdrawn_fields"
+  | "approval_withdrawn_recipients"
+>;
+
+/**
+ * When a change took the owner's approval, the parts that change touched (`approval_withdrawn_at`,
+ * `approval_withdrawn_fields`) and, on the full draft, who it added to and removed from the recipients
+ * (`approval_withdrawn_recipients`; absent when the server names nobody). The server keeps it until the draft is approved
+ * again, so a reload and the phone say it too.
+ */
+export type Withdrawn = {
+  at: string;
+  parts: readonly DraftPart[];
+  recipients?: RecipientChange;
 };
 
 /** "Anna Andersson <anna@example>" as its name and address, without the brackets; anything else as an address alone. */
@@ -31,18 +58,21 @@ function addressOf(recipient: string): string {
 
 /**
  * Who was added to and removed from the recipients since the approval, while the server's mark of the lost approval
- * stands and this screen held the approved copy; null when it is not known or nobody changed.
+ * stands: what this screen saw against the approved copy it held, else what the server names; null when it is not
+ * known or nobody changed.
  */
 export function recipientChange(
   editor: Pick<DraftEditor, "approvedRecipients">,
   draft: ServerDraft,
 ): RecipientChange | null {
+  if (draftNotice({ notice: null }, draft) !== "withdrawn") return null;
   const before = editor.approvedRecipients;
-  if (before === null || draftNotice({ notice: null }, draft) !== "withdrawn")
-    return null;
+  if (before === null) return draft.withdrawn?.recipients ?? null;
   const had = new Set(before.map(addressOf));
   const has = new Set(draft.recipients.map(addressOf));
   const added = draft.recipients.filter((one) => !had.has(addressOf(one)));
   const removed = before.filter((one) => !has.has(addressOf(one)));
-  return added.length + removed.length > 0 ? { added, removed } : null;
+  return added.length + removed.length > 0
+    ? { added, removed }
+    : (draft.withdrawn?.recipients ?? null);
 }

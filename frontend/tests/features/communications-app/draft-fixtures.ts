@@ -26,6 +26,7 @@ export const NO_DESTINATION = {
 /** The same as the fields a read carries beside the summary. */
 export const NO_DETAILS = {
   recipients: [],
+  approval_withdrawn_recipients: null,
   subject: null,
   reply_target: null,
   body_erased_at: null,
@@ -68,6 +69,8 @@ export function draftRecord(overrides: Partial<Draft> = {}): Draft {
     approval_expires_at: null,
     approval_withdrawn_at: null,
     approval_withdrawn_fields: [],
+    approval_withdrawn_recipients: null,
+    evidence: null,
     digest: "a".repeat(64),
     body_length: 60,
     closed_at: null,
@@ -95,6 +98,7 @@ export function summaryOf(draft: Draft): DraftSummary {
     approval_expires_at,
     approval_withdrawn_at,
     approval_withdrawn_fields,
+    evidence,
     digest,
     body_length,
     closed_at,
@@ -111,6 +115,7 @@ export function summaryOf(draft: Draft): DraftSummary {
     approval_expires_at,
     approval_withdrawn_at,
     approval_withdrawn_fields,
+    evidence,
     digest,
     body_length,
     closed_at,

@@ -41,6 +41,35 @@ async function openEditor(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("the tool calls of the tag parts", () => {
+  it("reads the days with entries and their counts from day_counts, else from the entries", async () => {
+    const call = vi
+      .fn()
+      .mockResolvedValueOnce({
+        entries: [],
+        day_counts: [
+          { journal_date: "2026-10-20", entry_count: 3 },
+          { journal_date: "2026-10-21", entry_count: 0 },
+          { journal_date: "2026-10-22", entry_count: 1 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        entries: [
+          { journal_date: "2026-10-20" },
+          { journal_date: "2026-10-20" },
+          { journal_date: "2026-10-23" },
+        ],
+      });
+    const t = createJournalTransport(call);
+    expect(await t.listEntryDates!("2026-10-19", "2026-10-25")).toEqual([
+      { date: "2026-10-20", count: 3 },
+      { date: "2026-10-22", count: 1 },
+    ]);
+    expect(await t.listEntryDates!("2026-10-19", "2026-10-25")).toEqual([
+      { date: "2026-10-20", count: 1 },
+      { date: "2026-10-23", count: 1 },
+    ]);
+  });
+
   it("maps the vocabulary, the tagged read and the tag write to their tools", async () => {
     const call = vi.fn().mockResolvedValue({ tags: [], entry, entries: [] });
     const t = createJournalTransport(call, true, true, false, false, {

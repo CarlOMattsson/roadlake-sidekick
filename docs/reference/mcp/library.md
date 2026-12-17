@@ -68,6 +68,8 @@ Returns: `LibraryItemUpdateOutput` with `item` (LibraryItemRecord), `ignored_nul
 | `changes` | object | yes | - |
 | `changes.read_next` | boolean | no | may be null |
 | `changes.reading_state` | string | no | one of `added`, `skimmed`, `read`; may be null |
+| `changes.restore_read_next_at` | date-time | no | ISO 8601 date and time; may be null |
+| `changes.restore_skimmed_at` | date-time | no | ISO 8601 date and time; may be null |
 | `changes.summary` | string | no | up to 1200 characters; may be null |
 | `changes.title` | string | no | up to 200 characters; may be null |
 | `changes.topics` | array of string | no | up to 10 items; may be null |

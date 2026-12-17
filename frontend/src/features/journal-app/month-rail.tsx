@@ -94,7 +94,7 @@ export function MonthRail({
   const fromDay = days[0];
   const toDay = days[GRID_DAYS - 1];
   const read = useEntryDates(transport, fromDay, toDay, refreshKey);
-  const marked = new Set(unmarked ? [] : read);
+  const marked = new Set(unmarked ? [] : read.map((day) => day.date));
   if (known) {
     marked.delete(known.date);
     if (known.hasEntries && !unmarked) marked.add(known.date);

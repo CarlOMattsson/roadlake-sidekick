@@ -14,6 +14,7 @@
 import type { ConfirmationRefusal } from "../mcp-apps/ui/confirmation-text";
 import { hiddenIn } from "./hidden-text";
 import { draftIsNews, stateAfter } from "./queue-state";
+import type { Withdrawn, WithdrawnFacts } from "./recipient-change";
 import type {
   Decision,
   Delivery,
@@ -55,13 +56,6 @@ export type ServerDraft = {
   /** What can be decided from here, as the read of this very copy said; absent until that read has come. */
   decisions?: readonly Decision[];
 };
-
-/**
- * When a change took the owner's approval, and the parts that change touched (`approval_withdrawn_at`,
- * `approval_withdrawn_fields`). The server keeps it until the draft is approved again, so a reload and the phone say it
- * too.
- */
-export type Withdrawn = { at: string; parts: readonly DraftPart[] };
 
 /** The forms the draft's card takes (design 2.5, 2.6): written, to approve, and what became of it. */
 export type DraftForm =
@@ -145,14 +139,19 @@ const SERVER_PARTS: Record<
 
 /** The server's mark of a lost approval. A summary from a server that keeps none reads as none. */
 export function withdrawnOf(
-  summary: Partial<
-    Pick<DraftSummary, "approval_withdrawn_at" | "approval_withdrawn_fields">
-  >,
+  summary: Partial<WithdrawnFacts>,
 ): Withdrawn | null {
   const at = summary.approval_withdrawn_at;
   if (!at) return null;
   const fields = summary.approval_withdrawn_fields ?? [];
-  return { at, parts: inOrder(fields.map((field) => SERVER_PARTS[field])) };
+  const named = summary.approval_withdrawn_recipients;
+  return {
+    at,
+    parts: inOrder(fields.map((field) => SERVER_PARTS[field])),
+    ...(named && named.added.length + named.removed.length > 0
+      ? { recipients: { added: named.added, removed: named.removed } }
+      : {}),
+  };
 }
 
 /** `parts` once each, in the letter's order. */
@@ -271,6 +270,7 @@ function wholeDraft(draft: Draft): ServerDraft {
     replyTarget: draft.reply_target,
     deliveries: draft.deliveries,
     erased: draft.body_erased_at !== null,
+    withdrawn: withdrawnOf(draft),
   };
 }
 

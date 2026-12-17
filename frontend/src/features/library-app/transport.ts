@@ -13,8 +13,16 @@ import type {
 /** Rows one read of a list asks for (the server's own most). */
 export const LIST_PAGE = 25;
 
-/** What the owner can change on a source with one tap. */
-export type ItemChange = { reading_state?: ReadingState; read_next?: boolean };
+/**
+ * What the owner can change on a source with one tap. The `restore_*` times are an Undo's: the times the source had
+ * before the tap, sent with the state they belong to, so it keeps its place in Read next.
+ */
+export type ItemChange = {
+  reading_state?: ReadingState;
+  read_next?: boolean;
+  restore_skimmed_at?: string;
+  restore_read_next_at?: string;
+};
 
 /** What the + sends: a web address, a pasted text, or both. */
 export type Capture = { url?: string; text?: string };

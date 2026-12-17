@@ -43,6 +43,8 @@ from tests.support.settings import make_settings
 BODY = "SENTINEL-BODY thank you, we accept the offer"
 RECIPIENT = "sentinel-recipient@example.test"
 SUBJECT = "SENTINEL-SUBJECT the offer"
+ANNA = "sentinel-anna@example.test"
+ADDED = "sentinel-added@example.test"
 DECIDE = "decide_communication_draft"
 BEGIN = "begin_communication_delivery"
 RECORD = "record_communication_delivery"
@@ -1076,6 +1078,7 @@ async def test_the_key_of_an_attempt_does_not_stand_for_another_text(world: Worl
 async def test_no_text_recipient_or_digest_reaches_a_log_audit_row_or_replay_record(
     world: World, all_logs: _Collector
 ) -> None:
+    await _traced(world)
     draft, begun = await world.begun()
     await world.call(world.claude, BEGIN, **_begin(draft))
     await world.call(world.stranger, BEGIN, **_begin(draft))
@@ -1106,13 +1109,108 @@ async def test_no_text_recipient_or_digest_reaches_a_log_audit_row_or_replay_rec
 
 
 async def test_lists_and_polls_carry_no_recipient_subject_or_text(world: World) -> None:
-    draft = await world.ready()
+    draft = await world.approved(recipients=[RECIPIENT, ANNA])
     page = await world.ok("get_communications")
+    saved = await _edit_recipients(world, draft, [ADDED, ANNA])
+    poll = await world.ok("poll_communications", True, cursor=page["poll_cursor"])
+    listed = await world.ok("get_communications")
+
+    assert saved["approval_withdrawn_fields"] == ["recipients"]
+    assert [entry["id"] for entry in poll["drafts"]] == [draft["id"]]
+    assert (await world.shown(draft))["approval_withdrawn_recipients"] == {
+        "added": [ADDED],
+        "removed": [RECIPIENT],
+    }
+    for secret in (BODY, RECIPIENT, SUBJECT, ANNA, ADDED):
+        assert secret not in json.dumps([page, poll, listed, saved])
+    for answer in (poll["drafts"][0], listed["items"][0]["draft"], saved):
+        assert "approval_withdrawn_recipients" not in answer
+
+
+async def test_a_list_and_a_poll_carry_the_evidence_of_the_newest_attempt(world: World) -> None:
+    draft, begun = await world.begun()
+    page = await world.ok("get_communications")
+    [waiting] = [row["draft"] for row in page["items"]]
+    assert waiting["evidence"] is None
+    failed = {
+        "delivery_id": begun["delivery"]["id"],
+        "outcome": "failed",
+        "error_code": "provider_error",
+    }
+    await world.ok(RECORD, **failed, evidence="agent_reported")
+
+    listed = await world.ok("get_communications")
+    [row] = [row["draft"] for row in listed["items"]]
+    assert (row["state"], row["evidence"]) == ("failed", "agent_reported")
+    detail = await world.shown(draft)
+    assert detail["evidence"] == "agent_reported"
+    assert [attempt["evidence"] for attempt in detail["deliveries"]] == ["agent_reported"]
+    # Another owner sees neither the matter nor its evidence.
+    assert (await world.call(world.stranger, "get_communications")).structured_content[
+        "items"
+    ] == []
+
+
+async def test_a_poll_says_a_reply_was_verified_only_when_the_source_was_checked(
+    world: World,
+) -> None:
+    page = await world.ok("get_communications")
+    draft, begun = await world.begun()
+    report = {"delivery_id": begun["delivery"]["id"], "outcome": "sent"}
+    await world.ok(RECORD, **report, evidence="source_verified")
+
     poll = await world.ok("poll_communications", True, cursor=page["poll_cursor"])
 
-    assert [entry["id"] for entry in poll["drafts"]] == [draft["id"]]
-    for secret in (BODY, RECIPIENT, SUBJECT):
-        assert secret not in json.dumps([page, poll])
+    assert [(entry["state"], entry["evidence"]) for entry in poll["drafts"]] == [
+        ("sent", "source_verified")
+    ]
+    assert (await world.shown(draft))["evidence"] == "source_verified"
+    stranger = await world.call(world.stranger, "poll_communications", True)
+    assert stranger.structured_content["drafts"] == []
+
+
+async def test_the_recipients_an_edit_changed_are_kept_netted_until_the_next_approval(
+    world: World,
+) -> None:
+    draft = await world.approved(recipients=[RECIPIENT, ANNA])
+    assert (await world.shown(draft))["approval_withdrawn_recipients"] is None
+
+    first = await _edit_recipients(world, draft, [RECIPIENT, "bo@example.test"])
+    assert first["approval_withdrawn_fields"] == ["recipients"]
+    shown = await world.shown(draft)
+    assert shown["approval_withdrawn_recipients"] == {
+        "added": ["bo@example.test"],
+        "removed": [ANNA],
+    }
+    await _edit_recipients(world, draft, [RECIPIENT, ANNA])
+    assert (await world.shown(draft))["approval_withdrawn_recipients"] == {
+        "added": [],
+        "removed": [],
+    }
+    stranger = await world.call(world.stranger, "get_communication_item", item_id=draft["item_id"])
+    assert _refusal(stranger) == ("not_found", None)
+
+
+async def _edit_recipients(
+    world: World, draft: dict[str, Any], recipients: list[str]
+) -> dict[str, Any]:
+    """The summary `save_communication_draft` answers after the recipients of the draft change."""
+
+    current = await world.shown(draft)
+    saved = await world.ok(
+        "save_communication_draft",
+        draft_id=draft["id"],
+        expected_version=current["version"],
+        destination={"recipients": recipients},
+    )
+    return saved["draft"]
+
+
+async def _traced(world: World) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A draft whose approval an edit took away, with one recipient added and one removed."""
+
+    draft = await world.approved(recipients=[RECIPIENT, ANNA])
+    return draft, await _edit_recipients(world, draft, [ADDED, ANNA])
 
 
 async def _change_matter(world: World, draft: dict[str, Any], changes: dict[str, Any]) -> None:

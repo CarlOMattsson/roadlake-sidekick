@@ -23,12 +23,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Final, Literal
+from typing import Final, Literal, cast
 from uuid import UUID
 
 from sidekick.shared.errors import (
@@ -331,6 +332,14 @@ class ReplyTarget:
 
 
 @dataclass(frozen=True, slots=True)
+class RecipientChange:
+    """Recipients added to and removed from a reply, each as written, in the order they came."""
+
+    added: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Draft:
     """A reply. `approved_digest` and `approved_at` are written by the owner's approval only and
     mean nothing on their own: `delivery.approval_is_valid` is the one test of an approval."""
@@ -360,6 +369,11 @@ class Draft:
     """When an edit took the owner's approval away, and which parts of the reply it changed. Kept
     until the owner approves the draft again; an edit of a draft that was never approved sets
     neither."""
+    approval_withdrawn_recipients: RecipientChange | None = None
+    """Who the edits since the approval added to and removed from the recipients, netted: someone
+    added and removed again, or removed and added back, is in neither list. None when no edit has
+    touched the recipients (or the trace was written before this was kept); cleared with the
+    rest of the trace by the next approval."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -842,6 +856,15 @@ def apply_draft_change(
                 updates["approval_withdrawn_fields"] = _withdrawn_union(
                     current.approval_withdrawn_fields, withdrawn
                 )
+                # A row from before migration 136 has "recipients" in its fields but no trace
+                # (None); laying this edit on it gives an incomplete trace, and the app reads
+                # None as "who is unknown".
+                if "recipients" in withdrawn:
+                    updates["approval_withdrawn_recipients"] = net_recipient_change(
+                        current.approval_withdrawn_recipients,
+                        current.recipients,
+                        cast("tuple[str, ...]", updates["recipients"]),
+                    )
     if state is DraftState.CANCELLED:
         updates["closed_at"] = now
     changed = {name: value for name, value in updates.items() if getattr(current, name) != value}
@@ -861,6 +884,46 @@ def _withdrawn_by(current: Draft, updates: Mapping[str, object]) -> tuple[Withdr
         if name in _WITHDRAWING_UPDATE and getattr(current, name) != value
     }
     return tuple(part for part in WITHDRAWN_FIELDS if part in touched)
+
+
+_ADDRESS: Final = re.compile(r"<([^<>\s]+)>\s*$")
+
+
+def _recipient_key(recipient: str) -> str:
+    """The address a recipient goes to, compared without case: `Anna <a@x>` and `a@x` are one."""
+
+    found = _ADDRESS.search(recipient)
+    return (found.group(1) if found else recipient).strip().lower()
+
+
+def net_recipient_change(
+    earlier: RecipientChange | None, before: tuple[str, ...], after: tuple[str, ...]
+) -> RecipientChange:
+    """`earlier` with the move from `before` to `after` laid on top. Who an earlier edit added and
+    this one removes (or the other way round) drops out, so the result always compares the
+    recipients at the approval with the recipients now."""
+
+    added = list((earlier or RecipientChange()).added)
+    removed = list((earlier or RecipientChange()).removed)
+    kept_before = {_recipient_key(one) for one in before}
+    kept_after = {_recipient_key(one) for one in after}
+    for one in after:
+        key = _recipient_key(one)
+        if key in kept_before:
+            continue
+        if any(_recipient_key(gone) == key for gone in removed):
+            removed = [gone for gone in removed if _recipient_key(gone) != key]
+        elif all(_recipient_key(came) != key for came in added):
+            added.append(one)
+    for one in before:
+        key = _recipient_key(one)
+        if key in kept_after:
+            continue
+        if any(_recipient_key(came) == key for came in added):
+            added = [came for came in added if _recipient_key(came) != key]
+        elif all(_recipient_key(gone) != key for gone in removed):
+            removed.append(one)
+    return RecipientChange(added=tuple(added), removed=tuple(removed))
 
 
 def _withdrawn_union(

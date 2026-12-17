@@ -39,10 +39,12 @@ from sidekick.communications.domain import (
     DraftChange,
     DraftState,
     ItemState,
+    RecipientChange,
     ReplyTarget,
     SourceKind,
     apply_draft_change,
     draft_digest,
+    net_recipient_change,
 )
 from sidekick.communications.sources import ContextPolicy
 from sidekick.shared.errors import ConflictError, PermissionDeniedError, ValidationError
@@ -197,6 +199,98 @@ def test_each_later_change_before_the_next_approval_adds_its_part_to_the_trace()
         approved_again.approval_withdrawn_at,
         approved_again.approval_withdrawn_fields,
     ) == (None, ())
+
+
+def test_the_recipients_an_edit_added_and_removed_are_kept_until_the_next_approval() -> None:
+    later = NOW + timedelta(minutes=5)
+    approved = _approve(_draft(recipients=("landlord@example.test", "anna@example.test")))
+    assert approved.approval_withdrawn_recipients is None
+
+    edited = _edit(
+        approved,
+        DraftChange(recipients=("landlord@example.test", "bo@example.test")),
+        later,
+    )
+    assert edited.approval_withdrawn_recipients == RecipientChange(
+        added=("bo@example.test",), removed=("anna@example.test",)
+    )
+    more = _edit(
+        edited,
+        DraftChange(recipients=("landlord@example.test", "bo@example.test", "cy@example.test")),
+        later + SECOND,
+    )
+    assert more.approval_withdrawn_recipients == RecipientChange(
+        added=("bo@example.test", "cy@example.test"), removed=("anna@example.test",)
+    )
+
+    ready = _edit(more, DraftChange(state=DraftState.READY_FOR_REVIEW), later + 2 * SECOND)
+    assert ready.approval_withdrawn_recipients == more.approval_withdrawn_recipients
+    assert _approve(ready, later + 3 * SECOND).approval_withdrawn_recipients is None
+
+
+def test_a_recipient_added_and_removed_again_or_the_other_way_round_nets_out() -> None:
+    later = NOW + timedelta(minutes=5)
+    approved = _approve(_draft(recipients=("landlord@example.test", "anna@example.test")))
+
+    added = _edit(
+        approved,
+        DraftChange(recipients=("landlord@example.test", "anna@example.test", "bo@example.test")),
+        later,
+    )
+    back = _edit(
+        added,
+        DraftChange(recipients=("landlord@example.test", "anna@example.test")),
+        later + SECOND,
+    )
+    assert back.approval_withdrawn_recipients == RecipientChange()
+    assert back.approval_withdrawn_fields == ("recipients",)
+
+    removed = _edit(approved, DraftChange(recipients=("landlord@example.test",)), later)
+    restored = _edit(
+        removed,
+        DraftChange(recipients=("landlord@example.test", "ANNA@example.test")),
+        later + SECOND,
+    )
+    assert restored.approval_withdrawn_recipients == RecipientChange()
+
+
+def test_the_same_address_with_or_without_a_name_is_one_recipient() -> None:
+    change = net_recipient_change(
+        None,
+        ("anna@example.test",),
+        ("Anna Andersson <ANNA@example.test>", "bo@example.test"),
+    )
+
+    assert change == RecipientChange(added=("bo@example.test",), removed=())
+
+
+def test_an_edit_that_leaves_the_recipients_alone_adds_no_recipient_trace() -> None:
+    later = NOW + timedelta(minutes=5)
+    approved = _approve(_draft())
+
+    body = _edit(approved, DraftChange(body="Something else"), later)
+    assert body.approval_withdrawn_fields == ("body",)
+    assert body.approval_withdrawn_recipients is None
+    reordered = _edit(
+        _approve(_draft(recipients=("a@example.test", "b@example.test"))),
+        DraftChange(recipients=("b@example.test", "a@example.test")),
+        later,
+    )
+    assert reordered.approval_withdrawn_fields == ("recipients",)
+    assert reordered.approval_withdrawn_recipients == RecipientChange()
+    assert (
+        _edit(_draft(), DraftChange(recipients=("x@example.test",)), later)
+    ).approval_withdrawn_recipients is None
+
+
+def test_leaving_the_service_removes_every_recipient_in_the_trace() -> None:
+    approved = _approve(_draft(recipients=("landlord@example.test",)))
+
+    edited = _edit(approved, DraftChange(provider=SourceKind.SLACK), NOW + timedelta(minutes=5))
+
+    assert edited.approval_withdrawn_recipients == RecipientChange(
+        added=(), removed=("landlord@example.test",)
+    )
 
 
 def test_an_approval_is_bound_to_the_text_the_owner_was_shown() -> None:

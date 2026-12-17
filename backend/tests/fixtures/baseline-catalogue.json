@@ -226,6 +226,7 @@
 "communication_drafts.account_label character varying(60) notnull=false generated= identity= default=",
 "communication_drafts.approval_withdrawn_at timestamp with time zone notnull=false generated= identity= default=",
 "communication_drafts.approval_withdrawn_fields jsonb notnull=false generated= identity= default=",
+"communication_drafts.approval_withdrawn_recipients jsonb notnull=false generated= identity= default=",
 "communication_drafts.approved_at timestamp with time zone notnull=false generated= identity= default=",
 "communication_drafts.approved_digest character varying(64) notnull=false generated= identity= default=",
 "communication_drafts.body character varying(10000) notnull=true generated= identity= default=''::character varying",

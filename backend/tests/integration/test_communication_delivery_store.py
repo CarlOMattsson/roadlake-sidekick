@@ -34,6 +34,7 @@ from sidekick.communications.domain import (
     DraftChange,
     DraftState,
     Item,
+    RecipientChange,
     SourceKind,
     apply_draft_change,
     create_draft,
@@ -256,6 +257,68 @@ def test_the_trace_of_a_withdrawn_approval_is_stored_and_cleared_by_the_next_app
     stored = world.save(again, ready.version)
     assert stored.state is DraftState.APPROVED
     assert (stored.approval_withdrawn_at, stored.approval_withdrawn_fields) == (None, ())
+
+
+@pytest.mark.integration
+def test_the_recipients_of_a_withdrawn_approval_are_stored_netted_and_cleared_by_the_next_one(
+    world: World,
+) -> None:
+    draft = world.approved()
+    first = apply_draft_change(
+        draft,
+        DraftChange(recipients=("landlord@example.test", "bo@example.test")),
+        editor="owner",
+        now=world.now,
+    )
+    after = world.save(first, draft.version)
+    assert after.approval_withdrawn_recipients == RecipientChange(
+        added=("bo@example.test",), removed=("anna@example.test",)
+    )
+    undone = apply_draft_change(
+        after,
+        DraftChange(recipients=("landlord@example.test", "anna@example.test")),
+        editor="owner",
+        now=world.now,
+    )
+    netted = world.save(undone, after.version)
+    assert netted.approval_withdrawn_recipients == RecipientChange()
+    ready = world.save(
+        apply_draft_change(
+            netted, DraftChange(state=DraftState.READY_FOR_REVIEW), editor="owner", now=world.now
+        ),
+        netted.version,
+    )
+    again = approve(ready, shown_digest=draft_digest(ready), by="owner", now=world.now)
+
+    assert world.save(again, ready.version).approval_withdrawn_recipients is None
+
+
+@pytest.mark.integration
+def test_the_newest_attempts_evidence_is_read_per_draft_and_never_across_owners(
+    world: World,
+) -> None:
+    sent = world.begin(world.approved())
+    world.report(sent, replace(SENT, evidence=Evidence.SOURCE_VERIFIED))
+    waiting = world.begin(_second_draft(world))
+    with world.factory.begin() as session:
+        found = CommunicationStore.latest_evidence(
+            session, world.owner, [sent.draft_id, waiting.draft_id, uuid4()]
+        )
+        hidden = CommunicationStore.latest_evidence(session, world.other, [sent.draft_id])
+        nothing = CommunicationStore.latest_evidence(session, world.owner, [])
+
+    assert found == {sent.draft_id: Evidence.SOURCE_VERIFIED}
+    assert hidden == {}
+    assert nothing == {}
+
+
+def _second_draft(world: World) -> Draft:
+    """An approved draft of another matter of the owner whose attempt has no outcome yet."""
+
+    with world.factory.begin() as session:
+        item_id = UUID(insert_item(session.connection(), str(world.owner), source_kind="gmail"))
+    world.item = item_id
+    return world.approved()
 
 
 @pytest.mark.integration

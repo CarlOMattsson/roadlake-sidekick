@@ -540,6 +540,42 @@ describe("DayStrip labels", () => {
     expect(dayButton("2026-10-22")).toHaveAccessibleName("tors 22 oktober");
   });
 
+  it("says how many notes a day holds beside its dot and in its name, only above one", () => {
+    render(
+      <DayStrip
+        {...props({
+          entryCounts: { "2026-10-20": 3, "2026-10-23": 1 },
+        })}
+      />,
+    );
+    expect(dayButton("2026-10-20")).toHaveAccessibleName(
+      "Tue 20 October, 3 notes",
+    );
+    expect(
+      dayButton("2026-10-20").querySelector(".sk-day-strip-count"),
+    ).toHaveAttribute("data-count", "3");
+    expect(dayButton("2026-10-23")).toHaveAccessibleName(
+      "Fri 23 October, has entries",
+    );
+    expect(
+      dayButton("2026-10-23").querySelector(".sk-day-strip-count"),
+    ).toBeNull();
+  });
+
+  it("says the count in Swedish", () => {
+    render(
+      <DayStrip
+        {...props({
+          labels: dayStripLabelsSv,
+          entryCounts: { "2026-10-20": 3 },
+        })}
+      />,
+    );
+    expect(dayButton("2026-10-20")).toHaveAccessibleName(
+      "tis 20 oktober, 3 anteckningar",
+    );
+  });
+
   it("uses English texts for en", () => {
     render(<DayStrip {...props()} />);
     expect(screen.getByRole("group", { name: "Week" })).toBeInTheDocument();

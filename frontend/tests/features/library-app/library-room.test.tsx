@@ -359,6 +359,62 @@ describe("the reading tab's groups", () => {
     expect(screen.getByRole("switch", { name: "Läs härnäst" })).toBeChecked();
   });
 
+  it("sends the earlier times with Ångra so the source keeps its place in Läs härnäst", async () => {
+    const skimmed = {
+      ...rows.sleep,
+      reading_state: "skimmed" as const,
+      read_next: true,
+      skimmed_at: "2026-12-10T08:00:00Z",
+      read_next_at: "2026-12-09T07:00:00Z",
+    };
+    const { of } = setup(
+      {
+        update_library_item: (args) => ({
+          item: {
+            ...skimmed,
+            reading_state: (args.changes as { reading_state: string })
+              .reading_state,
+            read_next: false,
+            read_next_at: null,
+            version: (args.expected_version as number) + 1,
+          },
+        }),
+      },
+      { view: "item", initial: itemResult(skimmed) },
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Läst" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ångra" }));
+    await waitFor(() => expect(of("update_library_item")).toHaveLength(2));
+    expect(of("update_library_item")[0]!.args.changes).toEqual({
+      reading_state: "read",
+    });
+    expect(of("update_library_item")[1]!.args.changes).toEqual({
+      reading_state: "skimmed",
+      read_next: true,
+      restore_skimmed_at: "2026-12-10T08:00:00Z",
+      restore_read_next_at: "2026-12-09T07:00:00Z",
+    });
+  });
+
+  it("sends no restore time for a time the source did not have", async () => {
+    const { of } = item("sleep", {
+      update_library_item: (args) => ({
+        item: {
+          ...rows.sleep,
+          read_next: false,
+          version: (args.expected_version as number) + 1,
+        },
+      }),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Läst" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ångra" }));
+    await waitFor(() => expect(of("update_library_item")).toHaveLength(2));
+    expect(of("update_library_item")[1]!.args.changes).toEqual({
+      reading_state: "added",
+      read_next: true,
+    });
+  });
+
   it("gives back Skummad, not Oläst, when Ångra follows Läst on a skimmed source", async () => {
     const skimmed = { ...rows.sleep, reading_state: "skimmed" as const };
     const { of } = setup(

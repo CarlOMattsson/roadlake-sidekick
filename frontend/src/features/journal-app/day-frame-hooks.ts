@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { JournalDay, JournalFrame, JournalTransport } from "./transport";
+import type {
+  EntryDay,
+  JournalDay,
+  JournalFrame,
+  JournalTransport,
+} from "./transport";
 
 type DayFrameValue = Extract<JournalFrame, { kind: "day" }>;
 
@@ -55,7 +60,31 @@ export function useDayRefresh(
 }
 
 /**
- * The days with entries behind the dots in the strip: one list_journal_entries read (dates only) per shown seven
+ * The days that hold entries in the strip's week, and how many each holds: the range read, with the day the view has
+ * read deciding its own. The rail's calendar reads its own month, so the strip's week is not read there.
+ */
+export function useStripEntries(
+  transport: JournalTransport,
+  range: { from: string | undefined; to: string | undefined } | undefined,
+  refreshKey: number | undefined,
+  page: { journal_date: string; entries: readonly unknown[] },
+): { days: string[]; counts: Record<string, number> } {
+  const read = useEntryDates(
+    transport,
+    range?.from,
+    range?.to,
+    refreshKey,
+  ).filter((day) => day.date !== page.journal_date);
+  if (page.entries.length > 0)
+    read.push({ date: page.journal_date, count: page.entries.length });
+  return {
+    days: read.map((day) => day.date),
+    counts: Object.fromEntries(read.map((day) => [day.date, day.count])),
+  };
+}
+
+/**
+ * The days with entries (and how many each holds) behind the dots in the strip: one list_journal_entries read per shown seven
  * days, again on a refresh. Kept per range, so stepping back to seven days already read shows their dots at once
  * while they are read again.
  */
@@ -64,20 +93,20 @@ export function useEntryDates(
   rangeFrom: string | undefined,
   rangeTo: string | undefined,
   refreshKey: number | undefined,
-): string[] {
+): EntryDay[] {
   const latestTransport = useRef(transport);
   useEffect(() => {
     latestTransport.current = transport;
   });
-  const [entryDates, setEntryDates] = useState<Record<string, string[]>>({});
+  const [entryDates, setEntryDates] = useState<Record<string, EntryDay[]>>({});
   useEffect(() => {
     const list = latestTransport.current.listEntryDates;
     if (!list || !rangeFrom || !rangeTo) return;
     const range = `${rangeFrom}/${rangeTo}`;
     let current = true;
     list(rangeFrom, rangeTo).then(
-      (dates) => {
-        if (current) setEntryDates((known) => ({ ...known, [range]: dates }));
+      (days) => {
+        if (current) setEntryDates((known) => ({ ...known, [range]: days }));
       },
       // A failed read leaves the dots as they were: the day the view has read still gets its own.
       () => undefined,

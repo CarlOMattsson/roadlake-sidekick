@@ -38,6 +38,7 @@ from sidekick.communications.domain import (
     Item,
     ItemState,
     LinkNames,
+    RecipientChange,
     ReplyTarget,
     Resolution,
     Responsibility,
@@ -133,6 +134,14 @@ def _withdrawn_fields(stored: list[str] | None) -> tuple[WithdrawnField, ...]:
     return tuple(part for part in WITHDRAWN_FIELDS if part in kept)
 
 
+def _withdrawn_recipients(stored: dict[str, list[str]] | None) -> RecipientChange | None:
+    """The stored lists; a value without both reads as no trace."""
+
+    if stored is None or "added" not in stored or "removed" not in stored:
+        return None
+    return RecipientChange(added=tuple(stored["added"]), removed=tuple(stored["removed"]))
+
+
 def _reply_target(row: ExternalReferenceRow | None) -> ReplyTarget | None:
     if row is None:
         return None
@@ -176,6 +185,7 @@ def draft_from_row(row: CommunicationDraftRow, target: ExternalReferenceRow | No
         body_purged_at=row.body_purged_at,
         approval_withdrawn_at=row.approval_withdrawn_at,
         approval_withdrawn_fields=_withdrawn_fields(row.approval_withdrawn_fields),
+        approval_withdrawn_recipients=_withdrawn_recipients(row.approval_withdrawn_recipients),
     )
 
 
@@ -244,6 +254,10 @@ def _apply_draft(row: CommunicationDraftRow, draft: Draft) -> None:
     row.approval_withdrawn_at = draft.approval_withdrawn_at
     row.approval_withdrawn_fields = (
         list(draft.approval_withdrawn_fields) if draft.approval_withdrawn_fields else None
+    )
+    change = draft.approval_withdrawn_recipients
+    row.approval_withdrawn_recipients = (
+        None if change is None else {"added": list(change.added), "removed": list(change.removed)}
     )
 
 

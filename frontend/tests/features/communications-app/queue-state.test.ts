@@ -81,6 +81,7 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
     approval_expires_at: null,
     approval_withdrawn_at: null,
     approval_withdrawn_fields: [],
+    evidence: null,
     destination: {
       label: "Anna, e-mail",
       provider: null,
@@ -601,6 +602,29 @@ describe("groupByTurn", () => {
 describe("rowMetaParts", () => {
   const now = new Date("2026-12-01T10:00:00Z");
   const texts = (parts: { text: string }[]) => parts.map((part) => part.text);
+
+  it("says a sent reply as sent only when the service confirmed it, else as reported", () => {
+    const meta = (
+      evidence: DraftSummary["evidence"],
+      labels = communicationsEn,
+    ) =>
+      texts(
+        rowMetaParts(
+          row({ draft: summary({ state: "sent", evidence }) }),
+          labels,
+          "mine",
+          now,
+        ),
+      ).join(" · ");
+    expect(meta("source_verified")).toContain("reply sent");
+    expect(meta("source_verified")).not.toContain("reported");
+    expect(meta("agent_reported")).toContain("reply reported sent");
+    expect(meta(null)).toContain("reply reported sent");
+    expect(meta("source_verified", communicationsSv)).toContain("svar skickat");
+    expect(meta("agent_reported", communicationsSv)).toContain(
+      "svar rapporterat skickat",
+    );
+  });
 
   it("reads time · person · need · draft · project, the need only under Waiting on me", () => {
     const full = row({

@@ -139,6 +139,8 @@ export const approvalEn = {
   resolvedDraftStays: "The draft stays, nothing was sent.",
   /** A sent reply that only Claude reported: "Sent" is said only once the service has been checked. */
   reportedSent: "Reported as sent",
+  /** The queue row of a sent reply the service itself confirmed; `draftShort.sent` is only reported. */
+  rowSent: "reply sent",
   /** On its way, and what became of it. */
   taken: (when: string) => `Claude took the text ${when}`,
   sendingHint: (service: string) =>
@@ -317,6 +319,7 @@ export const approvalSv: ApprovalLabels = {
   resolveSendsNothing: "Svaret skickas inte.",
   resolvedDraftStays: "Utkastet ligger kvar, inget skickades.",
   reportedSent: "Rapporterat som skickat",
+  rowSent: "svar skickat",
   taken: (when) => `Claude hämtade texten ${when}`,
   sendingHint: (service) =>
     `Inget utfall är rapporterat än. Dröjer det, titta i ${service} innan du försöker igen.`,

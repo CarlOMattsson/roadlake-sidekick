@@ -67,6 +67,7 @@ class LibraryItemRecord(Output):
     skimmed_at: datetime | None = None
     read_at: datetime | None = None
     read_next: bool
+    read_next_at: datetime | None = None
     memorised: bool = Field(description="Computed from the owner's answers; never set.")
     facts: int = Field(description="Accepted facts to remember.")
     facts_proposed: int = Field(description="Facts that wait for the owner's yes or no.")
@@ -266,6 +267,7 @@ def _item_fields(view: ItemView) -> dict[str, object]:
         skimmed_at=head.reading.skimmed_at,
         read_at=head.reading.read_at,
         read_next=head.reading.read_next,
+        read_next_at=head.reading.read_next_at,
         memorised=extras.memorised,
         facts=extras.facts,
         facts_proposed=extras.facts_proposed,

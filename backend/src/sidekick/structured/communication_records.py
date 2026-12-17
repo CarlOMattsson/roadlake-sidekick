@@ -42,6 +42,7 @@ from sidekick.communications.domain import (
     Item,
     ItemState,
     LinkTitles,
+    RecipientChange,
     ReplyTarget,
     Resolution,
     Responsibility,
@@ -171,6 +172,11 @@ class DeliveryRecord(Output):
     message: SourcePointerRecord | None = None
 
 
+class WithdrawnRecipientsRecord(Output):
+    added: list[str]
+    removed: list[str]
+
+
 class DraftSummaryRecord(Output):
     """A draft without its text."""
 
@@ -191,6 +197,10 @@ class DraftSummaryRecord(Output):
         default_factory=list[WithdrawnField],
         description="The parts that edit changed: recipients, account, subject, thread, body.",
     )
+    evidence: Evidence | None = Field(
+        default=None,
+        description="What the newest attempt rests on, as on its delivery; null without one.",
+    )
     digest: str = Field(description="64 hex characters; changes when text or destination do.")
     body_length: int
     closed_at: datetime | None = None
@@ -203,6 +213,10 @@ class DraftRecord(DraftSummaryRecord):
 
     body: str = Field(description="Empty when the text was erased after it was sent.")
     recipients: list[str]
+    approval_withdrawn_recipients: WithdrawnRecipientsRecord | None = Field(
+        default=None,
+        description="Recipients added and removed since the approval, netted; null if unknown.",
+    )
     subject: str | None = None
     reply_target: DraftReplyTargetRecord | None = None
     body_erased_at: datetime | None = None
@@ -386,12 +400,19 @@ def draft_summary(view: DraftView) -> DraftSummaryRecord:
         approval_expires_at=view.approval_expires_at,
         approval_withdrawn_at=draft.approval_withdrawn_at,
         approval_withdrawn_fields=list(draft.approval_withdrawn_fields),
+        evidence=view.evidence,
         digest=draft_digest(draft),
         body_length=len(draft.body),
         closed_at=draft.closed_at,
         created_at=draft.created_at,
         updated_at=draft.updated_at,
     )
+
+
+def _withdrawn_recipients(change: RecipientChange | None) -> WithdrawnRecipientsRecord | None:
+    if change is None:
+        return None
+    return WithdrawnRecipientsRecord(added=list(change.added), removed=list(change.removed))
 
 
 def draft_record(
@@ -405,6 +426,7 @@ def draft_record(
         **dict(draft_summary(detail.view)),
         body=draft.body,
         recipients=list(draft.recipients),
+        approval_withdrawn_recipients=_withdrawn_recipients(draft.approval_withdrawn_recipients),
         subject=draft.subject,
         reply_target=None
         if target is None

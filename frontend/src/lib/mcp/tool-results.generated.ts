@@ -239,6 +239,10 @@ export type ToolResults = {
       approval_withdrawn_fields: Array<
         "recipients" | "account" | "subject" | "thread" | "body"
       >;
+      approval_withdrawn_recipients: {
+        added: Array<string>;
+        removed: Array<string>;
+      } | null;
       body: string;
       body_erased_at: string | null;
       body_length: number;
@@ -247,6 +251,7 @@ export type ToolResults = {
       deliveries: Array<DeliveryRecord>;
       destination: DestinationRecord;
       digest: string;
+      evidence: "agent_reported" | "source_verified" | null;
       id: string;
       item_id: string;
       last_edited_by: "owner" | "assistant";
@@ -557,6 +562,7 @@ export type ToolResults = {
       processing: "unprocessed" | "processed";
       read_at: string | null;
       read_next: boolean;
+      read_next_at: string | null;
       reading_minutes: number | null;
       reading_state: "added" | "skimmed" | "read";
       skimmed_at: string | null;
@@ -1499,6 +1505,7 @@ export type ToolResults = {
       processing: "unprocessed" | "processed";
       read_at: string | null;
       read_next: boolean;
+      read_next_at: string | null;
       reading_minutes: number | null;
       reading_state: "added" | "skimmed" | "read";
       skimmed_at: string | null;
@@ -3251,6 +3258,8 @@ export type ToolInputs = {
     changes: {
       read_next?: boolean | null;
       reading_state?: "added" | "skimmed" | "read" | null;
+      restore_read_next_at?: string | null;
+      restore_skimmed_at?: string | null;
       summary?: string | null;
       title?: string | null;
       topics?: Array<string> | null;
@@ -3866,6 +3875,7 @@ export type DraftSummaryRecord = {
   created_at: string;
   destination: DestinationRecord;
   digest: string;
+  evidence: "agent_reported" | "source_verified" | null;
   id: string;
   item_id: string;
   last_edited_by: "owner" | "assistant";
@@ -4087,6 +4097,7 @@ export type LibraryItemRecord = {
   processing: "unprocessed" | "processed";
   read_at: string | null;
   read_next: boolean;
+  read_next_at: string | null;
   reading_minutes: number | null;
   reading_state: "added" | "skimmed" | "read";
   skimmed_at: string | null;
