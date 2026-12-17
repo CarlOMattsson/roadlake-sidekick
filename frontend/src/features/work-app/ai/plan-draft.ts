@@ -245,6 +245,7 @@ function isRow(value: unknown): value is PlanRow {
 /** The drafts, by Task id, kept for the session (task-session-store.ts). Never sent to the server. */
 const drafts = taskSessionStore<PlanDraft>(
   "sidekick.work.aiPlanDraft:",
+  "plan-drafts",
   (value) => {
     const draft = value as Partial<PlanDraft> | null;
     return typeof draft?.base === "string" &&

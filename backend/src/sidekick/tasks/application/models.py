@@ -87,6 +87,20 @@ class UpdateTaskCommand:
 
 
 @dataclass(frozen=True, slots=True)
+class TaskUpdate:
+    """An updated Task and the Steps its completion closed or its reopening opened again.
+
+    Only the Steps the cascade itself moved are listed: a Step that was already done before the
+    Task was completed is not in `steps_closed`, and one done by hand is not in `steps_reopened`.
+    Both are empty when the update moved no Step, and on a replayed write, which is not re-run.
+    """
+
+    task: Task
+    steps_closed: tuple[UUID, ...] = ()
+    steps_reopened: tuple[UUID, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class TaskDetailRead:
     """One owned Task with what its detail view names, read in a single transaction."""
 

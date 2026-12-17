@@ -49,7 +49,7 @@ export type PlanComparison = {
  * A Task's plan for AI steps, read while the Task is marked as possible with AI and the host answers get_ai_plan. The
  * plan is read again when the Task's version moves (an edit can change what the owner approves), when a run is
  * reviewed, and on Try again; a re-read keeps the plan on screen until the answer comes. `approve` sends exactly the
- * digest the view shows; a retry of the same click keeps its key. While the server holds a run (queued or running) the
+ * digest and the task cap the view shows; a retry of the same click keeps its key. While the server holds a run (queued or running) the
  * plan is read again in the background, so its result turns up to review without a new message to Claude; the reads
  * stop when no run is under way or the view closes. `write` is the owner writing the plan by hand, where there is no
  * Claude to ask (use-ai-plan-write.ts); `onTaskChanged` reads the Task again, because writing a plan marks it as
@@ -217,7 +217,7 @@ export function useAiPlan(
     if (!plan || review.changedFrom || !flight.enter()) return;
     const claimed = keyFor(
       pending.current,
-      JSON.stringify([plan.task_id, plan.digest]),
+      JSON.stringify([plan.task_id, plan.digest, plan.task_cap_usd]),
     );
     pending.current = claimed;
     setApproval("busy");
@@ -225,7 +225,7 @@ export function useAiPlan(
     // screen lock is shown, never taken as approved in silence.
     const clicked = plan;
     transport
-      .approveAiPlan(plan.task_id, plan.digest, claimed.key)
+      .approveAiPlan(plan.task_id, plan.digest, plan.task_cap_usd, claimed.key)
       .then(
         (result) => {
           pending.current = undefined;

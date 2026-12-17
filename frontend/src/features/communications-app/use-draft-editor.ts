@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
-import { settledOf } from "../mcp-apps/operation-status";
+import { settledOf, statusRefused } from "../mcp-apps/operation-status";
 import {
   checkUncertain,
   forgetWrite,
@@ -289,17 +289,23 @@ export function useDraftEditor({
       readAgain();
       return;
     }
-    // Without the status question (the phone) the matter is read, a few seconds after the decision went out at the
-    // earliest: moved on, it was recorded; the same version then says it was not made.
+    // Without the status question (an older host), or when this phone is refused it (403), the matter is read, a few
+    // seconds after the decision went out at the earliest: moved on, it was recorded; the same version then says it was
+    // not made. Any other failure of the question leaves the decision open.
+    const readMatter = async (held: UncertainWrite) => {
+      await readAfterWrite(held);
+      const read = await transport.item(id);
+      return movedOn(openDraft(read.drafts, read.decisions), held.mark)
+        ? ("recorded" as const)
+        : ("not_done" as const);
+    };
     const resolve = status
-      ? (held: UncertainWrite) => status(held.key).then(settledOf)
-      : async (held: UncertainWrite) => {
-          await readAfterWrite(held);
-          const read = await transport.item(id);
-          return movedOn(openDraft(read.drafts, read.decisions), held.mark)
-            ? ("recorded" as const)
-            : ("not_done" as const);
-        };
+      ? (held: UncertainWrite) =>
+          status(held.key).then(settledOf, (error: unknown) => {
+            if (statusRefused(error)) return readMatter(held);
+            throw error;
+          })
+      : readMatter;
     void checkUncertain(DECIDE, id, resolve).then((found) => {
       if (found !== "none" && found !== "in_progress") deps.current.reload();
     });

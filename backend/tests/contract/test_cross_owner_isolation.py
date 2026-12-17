@@ -492,6 +492,8 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "POST /tools/search": "searches the caller's own records by a text; takes no id",
     "POST /tools/recall_memory": "recalls the caller's own facts by a text; takes no id",
     "POST /tools/get_today_brief": "reads the caller's own day; takes no id",
+    "POST /tools/get_operation_status": "reads the caller's own replay record by a key header "
+    "and a closed operation",
 }
 
 

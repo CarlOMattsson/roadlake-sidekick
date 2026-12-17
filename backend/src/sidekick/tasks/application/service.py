@@ -5,12 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, tzinfo
-from typing import Any
 from uuid import UUID
 
 from sidekick.shared.cadence import Cadence, parse_cadence
 from sidekick.shared.config import DEFAULT_OWNER_TIMEZONE, parse_owner_timezone
-from sidekick.shared.errors import ConflictError, InvalidInputError, ValidationError
+from sidekick.shared.errors import ConflictError, InvalidInputError
 from sidekick.shared.replay import id_replay_record
 from sidekick.shared.types import (
     TIMED_KEY,
@@ -25,13 +24,21 @@ from sidekick.shared.types import (
     paginate,
     validate_limit,
 )
-from sidekick.tasks.application.models import TaskDetailRead, UpdateTaskCommand
+from sidekick.tasks.application.models import TaskDetailRead, TaskUpdate, UpdateTaskCommand
 from sidekick.tasks.application.store import TaskStore
+from sidekick.tasks.application.update_rules import (
+    Moved,
+    completed_a_cycle,
+    moved_evidence,
+    recurrence_rule,
+    require_uuid,
+    with_ai_possible,
+    with_ambition,
+)
 from sidekick.tasks.domain import (
     NewTaskPayload,
     Priority,
     RecurrenceRule,
-    StepsMoved,
     Task,
     TaskActivityRecorder,
     TaskStatus,
@@ -40,7 +47,6 @@ from sidekick.tasks.domain import (
     derive_domain_id,
 )
 from sidekick.tasks.domain.recurrence import RecurrenceData
-from sidekick.tasks.domain.task import SCHEDULING_FIELDS
 from sidekick.work.domain.tag_assignment import apply_record_tags
 
 DEFAULT_OWNER_ZONE = parse_owner_timezone(DEFAULT_OWNER_TIMEZONE)
@@ -399,6 +405,70 @@ class TaskService:
             )
         return task
 
+    def update_with_steps(
+        self,
+        actor: Actor,
+        task_id: UUID,
+        *,
+        version: int,
+        idempotency_key: str,
+        command: UpdateTaskCommand,
+        correlation_id: str | None = None,
+        only_if_status: TaskStatus | None = None,
+    ) -> TaskUpdate:
+        """Update one Task under optimistic concurrency and an idempotency key.
+
+        `only_if_status` is a guard on the Task's current status, checked on the row locked in the
+        same transaction as the write (a reopen is only for a completed Task). It runs only when
+        the key is not a replay, so a replay still answers with the stored result.
+
+        Also reports the Steps a completion closed or a reopening opened again, for the caller's
+        undo. A replay is not re-run and reports none.
+        """
+
+        actor.require("tasks:write")
+        changes = command.changes()
+        if "blocked_reminder_cadence" in changes:
+            changes["blocked_reminder_cadence"] = parse_cadence(changes["blocked_reminder_cadence"])
+        if "recurrence" in changes:
+            changes["recurrence"] = recurrence_rule(changes["recurrence"])
+        if not command.has_changes():
+            raise InvalidInputError("at least one change is required")
+        payload: dict[str, object] = {"task_id": str(task_id), "version": version, **changes}
+        recurrence = changes.get("recurrence")
+        if isinstance(recurrence, RecurrenceRule):
+            payload["recurrence"] = recurrence.to_data()
+        if command.tags is not UNSET:
+            payload["tags"] = list(command.tags)
+
+        ran: list[Moved | None] = []
+
+        def run(session: TxSession) -> Task:
+            task, moved = self._update_in_session(
+                session,
+                actor,
+                task_id,
+                version,
+                command,
+                correlation_id,
+                only_if_status=only_if_status,
+            )
+            ran.append(moved)
+            return task
+
+        task = self.store.transaction(
+            lambda session: self._write(
+                session, actor, "update_task", idempotency_key, payload, lambda: run(session)
+            )
+        )
+        # A replay never ran, so nothing was moved by this call.
+        moved = ran[-1] if ran else None
+        return TaskUpdate(
+            task,
+            steps_closed=moved.moved.step_ids if moved and moved.verb == "closed" else (),
+            steps_reopened=moved.moved.step_ids if moved and moved.verb == "reopened" else (),
+        )
+
     def update(
         self,
         actor: Actor,
@@ -410,46 +480,17 @@ class TaskService:
         correlation_id: str | None = None,
         only_if_status: TaskStatus | None = None,
     ) -> Task:
-        """Update one Task under optimistic concurrency and an idempotency key.
+        """`update_with_steps`, answering with the Task alone."""
 
-        `only_if_status` is a guard on the Task's current status, checked on the row locked in the
-        same transaction as the write (a reopen is only for a completed Task). It runs only when
-        the key is not a replay, so a replay still answers with the stored result.
-        """
-
-        actor.require("tasks:write")
-        changes = command.changes()
-        if "blocked_reminder_cadence" in changes:
-            changes["blocked_reminder_cadence"] = parse_cadence(changes["blocked_reminder_cadence"])
-        if "recurrence" in changes:
-            changes["recurrence"] = _recurrence_rule(changes["recurrence"])
-        if not command.has_changes():
-            raise InvalidInputError("at least one change is required")
-        payload: dict[str, object] = {"task_id": str(task_id), "version": version, **changes}
-        recurrence = changes.get("recurrence")
-        if isinstance(recurrence, RecurrenceRule):
-            payload["recurrence"] = recurrence.to_data()
-        if command.tags is not UNSET:
-            payload["tags"] = list(command.tags)
-
-        return self.store.transaction(
-            lambda session: self._write(
-                session,
-                actor,
-                "update_task",
-                idempotency_key,
-                payload,
-                lambda: self.update_in_session(
-                    session,
-                    actor,
-                    task_id,
-                    version,
-                    command,
-                    correlation_id,
-                    only_if_status=only_if_status,
-                ),
-            )
-        )
+        return self.update_with_steps(
+            actor,
+            task_id,
+            version=version,
+            idempotency_key=idempotency_key,
+            command=command,
+            correlation_id=correlation_id,
+            only_if_status=only_if_status,
+        ).task
 
     def update_in_session(
         self,
@@ -467,6 +508,28 @@ class TaskService:
         The body of `update`, also run per item by the bulk reschedule.
         """
 
+        return self._update_in_session(
+            session,
+            actor,
+            task_id,
+            version,
+            command,
+            correlation_id,
+            actor_type,
+            only_if_status,
+        )[0]
+
+    def _update_in_session(
+        self,
+        session: TxSession,
+        actor: Actor,
+        task_id: UUID,
+        version: int,
+        command: UpdateTaskCommand,
+        correlation_id: str | None,
+        actor_type: str = "user",
+        only_if_status: TaskStatus | None = None,
+    ) -> tuple[Task, Moved | None]:
         guarded = only_if_status is not None
         task = self.store.get_task(session, actor.user_id, task_id, for_update=guarded)
         if guarded and task.status is not only_if_status:
@@ -475,22 +538,22 @@ class TaskService:
         if "blocked_reminder_cadence" in changes:
             changes["blocked_reminder_cadence"] = parse_cadence(changes["blocked_reminder_cadence"])
         if "recurrence" in changes:
-            changes["recurrence"] = _recurrence_rule(changes["recurrence"])
+            changes["recurrence"] = recurrence_rule(changes["recurrence"])
         if "project_id" in changes and changes["project_id"] is not None:
             project_id = changes["project_id"]
-            project_id = _require_uuid(project_id)
+            project_id = require_uuid(project_id)
             self.store.get_project(session, actor.user_id, project_id)
         if "domain_id" in changes and changes["domain_id"] is not None:
             domain_id = changes["domain_id"]
-            domain_id = _require_uuid(domain_id)
+            domain_id = require_uuid(domain_id)
             self.store.get_domain(session, actor.user_id, domain_id)
         if "process_id" in changes and changes["process_id"] is not None:
             process_id = changes["process_id"]
-            process_id = _require_uuid(process_id)
+            process_id = require_uuid(process_id)
             self.store.get_process(session, actor.user_id, process_id)
         if "waiting_on_contact_id" in changes and changes["waiting_on_contact_id"] is not None:
             contact_id = changes["waiting_on_contact_id"]
-            contact_id = _require_uuid(contact_id)
+            contact_id = require_uuid(contact_id)
             # Owner check first, so a cross-owner Contact is a safe not-found.
             self.store.get_contact(session, actor.user_id, contact_id)
         now = self.clock.now()
@@ -503,11 +566,11 @@ class TaskService:
         )
         ai_possible = changes.pop("ai_possible", UNSET)
         if isinstance(ambition, bool):
-            updated = _with_ambition(task, ambition, changes, now, reviewed_at)
+            updated = with_ambition(task, ambition, changes, now, reviewed_at)
         else:
             updated = task.update(now=now, **changes) if changes else task
         if isinstance(ai_possible, bool):
-            updated = _with_ai_possible(task, updated, ai_possible, changes, now)
+            updated = with_ai_possible(task, updated, ai_possible, changes, now)
         if (
             updated.status is TaskStatus.COMPLETED
             and updated.recurrence is not None
@@ -557,9 +620,9 @@ class TaskService:
                 occurred_at=now,
                 correlation_id=correlation_id,
                 changed_fields=frozenset(changes) | ({"tags"} if tags_changed else set[str]()),
-                evidence=moved,
+                evidence=moved_evidence(moved),
             )
-        return updated
+        return updated, moved
 
     def history(self, actor: Actor, task_id: UUID, *, limit: int = 100) -> list[TaskStatusHistory]:
         actor.require("tasks:read")
@@ -578,7 +641,7 @@ class TaskService:
         after: Task,
         now: datetime,
         correlation_id: str | None,
-    ) -> dict[str, int] | None:
+    ) -> Moved | None:
         """Carry the Task's Steps and Actions along when it becomes completed or leaves it.
 
         A repeating Task that is completed is open again for its next run, so its Steps and
@@ -587,7 +650,7 @@ class TaskService:
 
         if self.step_closer is None:
             return None
-        if _completed_a_cycle(before, after, now):
+        if completed_a_cycle(before, after, now):
             moved = self.step_closer.reset(
                 session,
                 actor_id=actor.user_id,
@@ -595,7 +658,7 @@ class TaskService:
                 now=now,
                 correlation_id=correlation_id,
             )
-            return _moved_evidence(moved, "reset")
+            return Moved("reset", moved) if moved else None
         if before.status is not TaskStatus.COMPLETED and after.status is TaskStatus.COMPLETED:
             moved = self.step_closer.close(
                 session,
@@ -604,7 +667,7 @@ class TaskService:
                 now=now,
                 correlation_id=correlation_id,
             )
-            return _moved_evidence(moved, "closed")
+            return Moved("closed", moved) if moved else None
         if before.status is TaskStatus.COMPLETED and after.status is not TaskStatus.COMPLETED:
             moved = self.step_closer.reopen(
                 session,
@@ -613,7 +676,7 @@ class TaskService:
                 now=now,
                 correlation_id=correlation_id,
             )
-            return _moved_evidence(moved, "reopened")
+            return Moved("reopened", moved) if moved else None
         return None
 
     def _record_status_transition(
@@ -626,7 +689,7 @@ class TaskService:
         *,
         source: str,
     ) -> None:
-        if _completed_a_cycle(before, after, changed_at):
+        if completed_a_cycle(before, after, changed_at):
             # A recurring completion is represented as two visible lifecycle events,
             # even though the row is immediately reopened for its next occurrence.
             self.store.append_task_status_history(
@@ -750,7 +813,7 @@ class TaskService:
                     occurred_at=now,
                     correlation_id=correlation_id,
                     changed_fields=frozenset({"status"}),
-                    evidence=moved,
+                    evidence=moved_evidence(moved),
                 )
         return completed
 
@@ -882,86 +945,3 @@ class TaskService:
                     changed_fields=frozenset({"archived_at"}),
                 )
         return restored
-
-
-def _completed_a_cycle(before: Task, after: Task, changed_at: datetime) -> bool:
-    """Whether this change completed a repeating Task, which is open again for its next run."""
-
-    return (
-        after.recurrence is not None
-        and before.status is not TaskStatus.COMPLETED
-        and after.last_completed_at == changed_at
-        and before.last_completed_at != after.last_completed_at
-    )
-
-
-def _moved_evidence(moved: StepsMoved, verb: str) -> dict[str, int] | None:
-    if not moved:
-        return None
-    return {f"steps_{verb}": moved.steps, f"actions_{verb}": moved.actions}
-
-
-def _with_ambition(
-    before: Task,
-    ambition: bool,
-    changes: dict[str, Any],
-    now: datetime,
-    reviewed_at: datetime | UnsetType | None,
-) -> Task:
-    """`before` with `changes` applied, kept as an ambition or made a task again, in one version.
-
-    A command that both asks for an ambition and dates, flags or schedules the Task contradicts
-    itself and is refused, rather than one half silently winning. A command that makes an
-    ambition a task again clears the ambition first, so it can date or flag the Task in the same
-    call. `changes` gains the fields this sets, for the activity entry.
-    """
-
-    if ambition:
-        asked = {name for name, value in changes.items() if value not in (None, False)}
-        if asked & (SCHEDULING_FIELDS | {"waiting_on_contact_id"}):
-            raise ValidationError(
-                "an ambition has no due date, start, waiting, flag, repeat or reminder"
-            )
-        updated = before.update(now=now, **changes) if changes else before
-        fields = updated.ambition_change(True, now=now)
-    else:
-        fields = before.ambition_change(False, now=now)
-        updated = replace(before, **fields) if fields else before
-        updated = updated.update(now=now, **changes) if changes else updated
-    if not fields:
-        return updated
-    changes["ambition_since"] = fields["ambition_since"]
-    if not isinstance(reviewed_at, UnsetType):
-        fields["last_reviewed_at"] = reviewed_at
-        changes["last_reviewed_at"] = reviewed_at
-    return replace(updated, **fields, updated_at=now, version=before.version + 1)
-
-
-def _with_ai_possible(
-    before: Task, updated: Task, possible: bool, changes: dict[str, Any], now: datetime
-) -> Task:
-    """`updated` marked as possible with AI, or with the mark (and an approved plan) removed.
-
-    The marking rides along with the command's other changes in one version; alone it is the
-    version's only change. `changes` gains the fields this sets, for the activity entry.
-    """
-
-    fields = updated.ai_possible_change(possible, now=now)
-    if not fields:
-        return updated
-    changes.update(fields)
-    if updated is before:
-        return replace(updated, **fields, updated_at=now, version=before.version + 1)
-    return replace(updated, **fields)
-
-
-def _require_uuid(value: object) -> UUID:
-    if not isinstance(value, UUID):
-        raise TypeError(f"expected a UUID, got {type(value).__name__}")
-    return value
-
-
-def _recurrence_rule(value: RecurrenceRule | dict[str, Any] | None) -> RecurrenceRule | None:
-    """A command's recurrence as a domain rule: a rule stays, a dict is validated, null clears."""
-
-    return value if isinstance(value, RecurrenceRule) else RecurrenceRule.from_data(value)

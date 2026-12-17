@@ -7,6 +7,7 @@ fixed; the owner's zone is Stockholm so that "tomorrow" is the owner's day.
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -828,3 +829,14 @@ def test_a_failing_tier_read_keeps_the_rows_and_names_the_part() -> None:
 
     assert [r.priority_tier for r in _today_rows(view)] == [None]
     assert ("priorities", error) in failures
+
+
+def test_a_task_row_carries_its_open_steps_and_another_kind_of_row_carries_null() -> None:
+    task = replace(_item("today", "Pack", None), open_steps=3)
+    plain = _item("overdue", "Nothing to open", None)
+    step = replace(_item("today", "A step", None), kind="step", open_steps=2)
+
+    view = _compose(frozenset({"tasks:read"}), agenda=FakeAgenda([task, plain, step]))
+
+    rows = {row.title: row.open_steps for row in _today_rows(view)}
+    assert rows == {"Pack": 3, "Nothing to open": 0, "A step": None}

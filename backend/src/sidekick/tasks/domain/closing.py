@@ -16,10 +16,11 @@ from .task import Task
 
 @dataclass(frozen=True, slots=True)
 class StepsMoved:
-    """How many Steps and Actions a command closed, opened again or reset."""
+    """How many Steps and Actions a command closed, opened again or reset, and which Steps."""
 
     steps: int = 0
     actions: int = 0
+    step_ids: tuple[UUID, ...] = ()
 
     def __bool__(self) -> bool:
         return bool(self.steps or self.actions)

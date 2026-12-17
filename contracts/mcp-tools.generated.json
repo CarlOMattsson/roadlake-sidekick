@@ -17445,6 +17445,18 @@
                         "title": "Kind",
                         "type": "string"
                       },
+                      "open_steps": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Open Steps"
+                      },
                       "priority_tier": {
                         "anyOf": [
                           {
@@ -33061,7 +33073,7 @@
                 "anyOf": [
                   {
                     "additionalProperties": false,
-                    "description": "The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it.",
+                    "description": "The stored recurrence rule.",
                     "properties": {
                       "day_of_month": {
                         "anyOf": [
@@ -35954,7 +35966,7 @@
         "items": {
           "items": {
             "additionalProperties": false,
-            "description": "A Step as `list_task_steps` returns it, with the number of its active Actions.",
+            "description": "A Step with its Action counts.",
             "properties": {
               "action_count": {
                 "minimum": 0,
@@ -36008,6 +36020,18 @@
                 "default": false,
                 "title": "Attention Requested",
                 "type": "boolean"
+              },
+              "completed_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Completed At"
               },
               "due_at": {
                 "anyOf": [
@@ -36090,7 +36114,8 @@
               "due_at",
               "version",
               "action_count",
-              "action_done_count"
+              "action_done_count",
+              "completed_at"
             ],
             "title": "ListedStepRecord",
             "type": "object"
@@ -39205,7 +39230,7 @@
                   "anyOf": [
                     {
                       "additionalProperties": false,
-                      "description": "The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it.",
+                      "description": "The stored recurrence rule.",
                       "properties": {
                         "day_of_month": {
                           "anyOf": [
@@ -39972,7 +39997,7 @@
                 "anyOf": [
                   {
                     "additionalProperties": false,
-                    "description": "The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it.",
+                    "description": "The stored recurrence rule.",
                     "properties": {
                       "day_of_month": {
                         "anyOf": [
@@ -42791,7 +42816,7 @@
               "anyOf": [
                 {
                   "additionalProperties": false,
-                  "description": "The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it.",
+                  "description": "The stored recurrence rule.",
                   "properties": {
                     "day_of_month": {
                       "anyOf": [
@@ -43361,7 +43386,7 @@
               "anyOf": [
                 {
                   "additionalProperties": false,
-                  "description": "The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it.",
+                  "description": "The stored recurrence rule.",
                   "properties": {
                     "day_of_month": {
                       "anyOf": [
@@ -43868,7 +43893,6 @@
     "name": "update_task",
     "outputSchema": {
       "additionalProperties": false,
-      "description": "update_task's reply: the Task and the nulls that were not applied.",
       "properties": {
         "ignored_nulls": {
           "description": "Fields sent as null and ignored; to empty a field, name it in clear.",
@@ -43876,6 +43900,22 @@
             "type": "string"
           },
           "title": "Ignored Nulls",
+          "type": "array"
+        },
+        "steps_closed": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Steps Closed",
+          "type": "array"
+        },
+        "steps_reopened": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Steps Reopened",
           "type": "array"
         },
         "task": {
@@ -44121,7 +44161,7 @@
               "anyOf": [
                 {
                   "additionalProperties": false,
-                  "description": "The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it.",
+                  "description": "The stored recurrence rule.",
                   "properties": {
                     "day_of_month": {
                       "anyOf": [
@@ -44556,7 +44596,7 @@
               "anyOf": [
                 {
                   "additionalProperties": false,
-                  "description": "The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it.",
+                  "description": "The stored recurrence rule.",
                   "properties": {
                     "day_of_month": {
                       "anyOf": [
@@ -46284,7 +46324,7 @@
       "readOnlyHint": false,
       "title": "Godk\u00e4nn AI-plan"
     },
-    "description": "App-only. The owner approves the plan with this digest, or withdraws an approval. The approval holds only for exactly that plan: a plan changed afterwards is not run until it is approved again.",
+    "description": "App-only. The owner approves the plan with this digest, or withdraws an approval. The approval holds only for exactly that plan: a plan changed afterwards is not run until it is approved again. Send seen_task_cap_usd (the plan's task_cap_usd as shown) to refuse the approval when the cap has changed since.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -46319,6 +46359,19 @@
           "maxLength": 128,
           "minLength": 8,
           "type": "string"
+        },
+        "seen_task_cap_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "task_cap_usd": {
           "anyOf": [

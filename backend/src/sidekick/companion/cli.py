@@ -269,11 +269,13 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
     "companion:control:read": {
         "sv": (
             "läsa Kontroll: senaste ändringar, assistentens aktivitet, minnesstatus och "
-            "AI-användning"
+            "AI-användning, och om ett sparande utan svar kom fram (bara för de rum enheten "
+            "också får läsa)"
         ),
         "en": (
             "read Control: recent changes, the assistant\u2019s activity, memory status and "
-            "AI usage"
+            "AI usage, and whether a save that got no answer was recorded (only in the rooms "
+            "the device may also read)"
         ),
     },
     "companion:memory:write": {

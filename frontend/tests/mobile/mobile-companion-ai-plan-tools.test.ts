@@ -198,7 +198,7 @@ describe("the AI plan tools of the device tool gateway (ADR-016)", () => {
     });
 
     await work.getAiPlan?.(TASK_ID);
-    await work.approveAiPlan?.(TASK_ID, DIGEST, KEY);
+    await work.approveAiPlan?.(TASK_ID, DIGEST, 2.35, KEY);
     await work.reviewAiStepResult?.(RUN_ID, 2, "accept", null, KEY);
 
     expect(
@@ -206,6 +206,7 @@ describe("the AI plan tools of the device tool gateway (ADR-016)", () => {
     ).toEqual(["get_ai_plan", "approve_ai_plan", "review_ai_step_result"]);
     expect(native.requests[1]?.body).toMatchObject({
       decision_ticket: TICKET,
+      seen_task_cap_usd: 2.35,
     });
     // Running the plan is the owner's spend on the server: it goes through the gateway like an approval.
     expect(transport.supportsTool("run_ai_plan")).toBe(true);

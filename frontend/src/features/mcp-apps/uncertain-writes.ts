@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
+import { keptTextSync } from "./kept-text";
 import type { OperationName, Settled } from "./operation-status";
 
 /**
@@ -38,8 +39,9 @@ export type UncertainWrite = {
 
 /**
  * The open writes live in the page's memory, as the journal's unsaved drafts do (journal-app/draft-store.ts): they
- * outlive a switch of room and a view closing, so a matter or a day opened again elsewhere still knows. They are never
- * stored or logged, and they are forgotten when the phone's pairing ends (`forgetAllWrites`).
+ * outlive a switch of room and a view closing, so a matter or a day opened again elsewhere still knows. On the phone they
+ * are also handed to its encrypted store (kept-text.ts), so they outlive the app being closed. They are never put in
+ * localStorage, sessionStorage or a log, and they are forgotten when the phone's pairing ends (`forgetAllWrites`).
  */
 let writes: readonly UncertainWrite[] = [];
 const listeners = new Set<() => void>();
@@ -52,6 +54,84 @@ function changed(next: readonly UncertainWrite[]) {
 function same(write: UncertainWrite, operation: OperationName, object: string) {
   return write.operation === operation && write.object === object;
 }
+
+const STATES: readonly UncertainState[] = [
+  "unknown",
+  "in_progress",
+  "not_done",
+];
+
+const isStrings = (list: unknown) =>
+  Array.isArray(list) && list.every((entry) => typeof entry === "string");
+
+const isOptionalString = (field: unknown) =>
+  field === undefined || typeof field === "string";
+
+/** The writes in a text the phone kept; anything that is not one is left out, and none of them is under a check. */
+export function writesOf(text: string | undefined): UncertainWrite[] {
+  if (!text) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const items: unknown[] = parsed;
+  return items.flatMap((value) => {
+    if (typeof value !== "object" || value === null) return [];
+    const item = value as Record<string, unknown>;
+    if (
+      typeof item.operation !== "string" ||
+      typeof item.key !== "string" ||
+      typeof item.object !== "string" ||
+      typeof item.at !== "number" ||
+      !STATES.includes(item.state as UncertainState) ||
+      !isOptionalString(item.action) ||
+      !isOptionalString(item.mark) ||
+      !isOptionalString(item.title) ||
+      !(item.before === undefined || isStrings(item.before))
+    )
+      return [];
+    return [
+      {
+        operation: item.operation as OperationName,
+        key: item.key,
+        object: item.object,
+        ...(item.action !== undefined ? { action: item.action } : {}),
+        ...(item.mark !== undefined ? { mark: item.mark } : {}),
+        ...(item.before !== undefined ? { before: item.before } : {}),
+        ...(item.title !== undefined ? { title: item.title } : {}),
+        at: item.at,
+        state: item.state as UncertainState,
+        checking: false,
+        checkFailed: false,
+      },
+    ];
+  });
+}
+
+/** What is kept of an open write: not whether a check is under way. */
+function kept({ checking, checkFailed, ...rest }: UncertainWrite) {
+  void checking;
+  void checkFailed;
+  return rest;
+}
+
+const sync = keptTextSync("uncertain-writes", {
+  // An open write in memory wins over the one the store held for the same object.
+  merge: (text) => {
+    const restored = writesOf(text).filter(
+      (write) =>
+        !writes.some((held) => same(held, write.operation, write.object)),
+    );
+    if (restored.length > 0) changed([...writes, ...restored]);
+  },
+  snapshot: () => (writes.length > 0 ? JSON.stringify(writes.map(kept)) : ""),
+  clear: () => {
+    if (writes.length > 0) changed([]);
+  },
+});
 
 function update(
   operation: OperationName,
@@ -66,6 +146,8 @@ function update(
         : write,
     ),
   );
+  // Only what is known of the write is kept; that a check is under way is not.
+  if (change.state !== undefined) sync.keepNow();
 }
 
 /** Keeps a write whose answer never came; it takes the place of an earlier one about the same object. */
@@ -85,11 +167,12 @@ export function rememberUncertain(
       checkFailed: false,
     },
   ]);
+  sync.keepNow();
 }
 
-/** Forgets every open write: the pairing they belong to ended. */
+/** Forgets every open write: the pairing they belong to ended. Nothing of them is written to the phone again. */
 export function forgetAllWrites() {
-  if (writes.length > 0) changed([]);
+  sync.forget();
 }
 
 /**
@@ -111,6 +194,7 @@ export function readAfterWrite(write: UncertainWrite): Promise<void> {
 export function forgetWrite(operation: OperationName, object: string) {
   if (!writes.some((write) => same(write, operation, object))) return;
   changed(writes.filter((write) => !same(write, operation, object)));
+  sync.keepNow();
 }
 
 /** The object's open write, if any. */
@@ -200,6 +284,6 @@ export function useUncertainWrites(
 
 /** Forgets every open write, and sets how long a read waits after a write (none unless a test asks); for tests. */
 export function resetUncertainWritesForTest(readAfter = 0) {
-  changed([]);
+  sync.reset();
   readAfterMs = readAfter;
 }

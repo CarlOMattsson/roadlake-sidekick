@@ -59,6 +59,9 @@ const homeEn = {
   /** The ring of a task of today: its accessible name, the receipt after it, Ångra's receipt and the failures. */
   completeTask: (title: string) => `Mark ${title} as done`,
   taskDone: (title: string) => `Done: ${title}`,
+  /** The receipt of a tick that also marked the task's open steps done (`n` > 0, as the answer or the row counts them). */
+  taskDoneWithSteps: (title: string, n: number) =>
+    `Done: ${title} · ${n} ${n === 1 ? "step was" : "steps were"} marked as done at the same time`,
   taskReopened: (title: string) => `Reopened: ${title}`,
   completeFailed: "Could not mark it as done. Try again.",
   reopenFailed: "Could not undo. Try again.",
@@ -227,6 +230,8 @@ const homeSv: HomeLabels = {
   suggestionsWaiting: (pending) => `${pending} väntar på ditt svar`,
   completeTask: (title) => `Markera ${title} som klar`,
   taskDone: (title) => `Klar: ${title}`,
+  taskDoneWithSteps: (title, n) =>
+    `Klar: ${title} · ${n} steg markerades samtidigt som ${n === 1 ? "klart" : "klara"}`,
   taskReopened: (title) => `Öppen igen: ${title}`,
   completeFailed: "Det gick inte att markera som klar. Försök igen.",
   reopenFailed: "Det gick inte att ångra. Försök igen.",

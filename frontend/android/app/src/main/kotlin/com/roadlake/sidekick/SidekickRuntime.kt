@@ -32,7 +32,8 @@ import com.roadlake.sidekick.today.AesGcmCipher
 import com.roadlake.sidekick.today.ClearingPairingStore
 import com.roadlake.sidekick.today.EncryptedTextStore
 import com.roadlake.sidekick.today.FileTextStore
-import com.roadlake.sidekick.today.JournalDrafts
+import com.roadlake.sidekick.today.KeptText
+import com.roadlake.sidekick.today.KeptTexts
 import com.roadlake.sidekick.today.KeystoreAesKeys
 import com.roadlake.sidekick.today.OfflineReads
 import com.roadlake.sidekick.today.Outbox
@@ -98,18 +99,24 @@ class SidekickRuntime private constructor(context: Context) {
     )
 
     /**
-     * The journal entry the user has begun and not saved. Encrypted at rest with its own Keystore key (the queue's key is
-     * deleted whenever the queue empties); erased, key included, with the rest of the pairing's data.
+     * What the page keeps on the phone so that it survives the app being killed, one slot per kind ([KEPT_SLOTS]): the
+     * journal entry begun and not saved, the writes whose answer never came, and an AI plan's review and unsaved changes.
+     * Each slot is encrypted at rest with its own Keystore key (the queue's key is deleted whenever the queue empties) and
+     * erased, key included, with the rest of the pairing's data.
      */
-    private val journalDraftKeys = KeystoreAesKeys("sidekick_journal_drafts_v1")
-    val journalDrafts = JournalDrafts(
-        EncryptedTextStore(
-            textStore("journal-drafts.enc"),
-            AesGcmCipher(journalDraftKeys, "sidekick.journal-drafts.v1".toByteArray(Charsets.UTF_8)),
-            journalDraftKeys,
-        ),
-        generation,
-    )
+    val keptTexts = KeptTexts(KEPT_SLOTS.associateWith(::keptText))
+
+    private fun keptText(slot: String): KeptText {
+        val keys = KeystoreAesKeys("sidekick_${slot.replace('-', '_')}_v1")
+        return KeptText(
+            EncryptedTextStore(
+                textStore("$slot.enc"),
+                AesGcmCipher(keys, "sidekick.$slot.v1".toByteArray(Charsets.UTF_8)),
+                keys,
+            ),
+            generation,
+        )
+    }
 
     private val pairings = ClearingPairingStore(
         delegate = KeystorePairingStore(appContext),
@@ -119,7 +126,7 @@ class SidekickRuntime private constructor(context: Context) {
                 cache::erase,
                 outbox::erase,
                 journalOutbox::erase,
-                journalDrafts::erase,
+                keptTexts::erase,
                 offlineReads::erase,
                 push::clearLocal,
                 renewal::clearLocal,
@@ -245,6 +252,12 @@ class SidekickRuntime private constructor(context: Context) {
     }
 
     companion object {
+        /**
+         * The slots of [keptTexts] the page may name. A slot's name is its file (`<slot>.enc`) and the name of its key, so
+         * an existing slot is never renamed.
+         */
+        val KEPT_SLOTS = listOf("journal-drafts", "uncertain-writes", "plan-reviews", "plan-drafts")
+
         @Volatile
         private var instance: SidekickRuntime? = null
 

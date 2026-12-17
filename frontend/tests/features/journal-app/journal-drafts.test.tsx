@@ -15,7 +15,7 @@ import type {
   JournalTransport,
 } from "@/features/journal-app/transport";
 import type {
-  DraftKeeper,
+  TextKeeper,
   OfflineSupport,
 } from "@/features/mcp-apps/room-types";
 
@@ -59,11 +59,11 @@ function keeper(kept?: string) {
       text = next === "" ? undefined : next;
       return Promise.resolve(true);
     }),
-  } satisfies DraftKeeper;
+  } satisfies TextKeeper;
   return store;
 }
 
-function offline(journalDrafts?: DraftKeeper): OfflineSupport {
+function offline(journalDrafts?: TextKeeper): OfflineSupport {
   return {
     readAt: () => undefined,
     queuedPurchases: () => Promise.resolve(new Map()),

@@ -128,3 +128,102 @@ it("after Ångra of a tick a failed count read leaves the row's count as it was 
   await waitFor(() => expect(mock.getTask).toHaveBeenCalled());
   expect(stepsPartOf(task.title)).toBe(workEn.stepsLeft(2));
 });
+
+// The server's answer to the tick lists the Steps it closed, and the answer to Ångra the ones it opened again
+// (`steps_closed`, `steps_reopened`); the receipt and the row count them from that list. A replay of the same key lists
+// none, and a host that sends no lists leaves them out: the count the row held at the press stands in, never "0 steps".
+
+/** The answer of a status write: the Task at the next version, with the Steps the write itself moved. */
+function answerWith(moved: string[]) {
+  return (id: string, version: number, changes: { status: string }) =>
+    Promise.resolve({
+      task: {
+        id,
+        title: "",
+        status: changes.status,
+        due_at: null,
+        version: version + 1,
+      },
+      steps_closed: changes.status === "completed" ? moved : [],
+      steps_reopened: changes.status === "completed" ? [] : moved,
+    });
+}
+
+async function tick(user: ReturnType<typeof userEvent.setup>, steps: number) {
+  await user.click(
+    screen.getByRole("button", {
+      name: fillLabel(workEn.agendaCompleteWithSteps(steps), {
+        title: task.title,
+      }),
+    }),
+  );
+}
+
+it("the receipt counts the Steps the answer lists, not the count the row held", async () => {
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  mock.updateTask.mockImplementation(answerWith(["s1", "s2", "s3"]));
+  renderAgenda([{ ...task, open_steps: 2 }], transport);
+  await tick(user, 2);
+  await waitFor(() =>
+    expect(receiptBar()).toHaveTextContent(workEn.doneWithSteps(3)),
+  );
+});
+
+it("a replay that lists no Steps falls back to the count the row held", async () => {
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  mock.updateTask.mockImplementation(answerWith([]));
+  renderAgenda([{ ...task, open_steps: 2 }], transport);
+  await tick(user, 2);
+  await waitFor(() =>
+    expect(receiptBar()).toHaveTextContent(workEn.doneWithSteps(2)),
+  );
+});
+
+it("a tick with no counted and no listed Steps keeps the plain receipt, never '0 steps'", async () => {
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  mock.updateTask.mockImplementation(answerWith([]));
+  renderAgenda([{ ...task, open_steps: 0 }], transport);
+  await user.click(
+    screen.getByRole("button", {
+      name: fillLabel(workEn.agendaComplete, { title: task.title }),
+    }),
+  );
+  await waitFor(() =>
+    expect(receiptBar()).toHaveTextContent(`Done: ${task.title}`),
+  );
+  expect(receiptBar().textContent).not.toMatch(/0 steps|No steps/);
+});
+
+it("Ångra counts the Steps the answer says it opened, without reading the Task again", async () => {
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  mock.updateTask.mockImplementation(answerWith(["s1", "s2"]));
+  renderAgenda([{ ...task, open_steps: 2 }], transport);
+  await tick(user, 2);
+  const bar = receiptBar();
+  await user.click(await within(bar).findByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    expect(stepsPartOf(task.title)).toBe(workEn.stepsLeft(2)),
+  );
+  expect(mock.getTask).not.toHaveBeenCalled();
+});
+
+it("Ångra whose answer lists no Steps (a replay) reads the Task for the count, as before", async () => {
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  mock.updateTask.mockImplementation(answerWith([]));
+  mock.getTask.mockResolvedValue({
+    task: { ...task, steps_total: 4, steps_done: 1 },
+  });
+  renderAgenda([{ ...task, open_steps: 2 }], transport);
+  await tick(user, 2);
+  const bar = receiptBar();
+  await user.click(await within(bar).findByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    expect(stepsPartOf(task.title)).toBe(workEn.stepsLeft(3)),
+  );
+  expect(mock.getTask).toHaveBeenCalledWith(TASK_ID);
+});

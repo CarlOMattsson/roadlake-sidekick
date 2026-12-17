@@ -24,6 +24,12 @@ from sidekick.work.domain.task_closing import (
 STEP_BATCH = 1000
 
 
+def _moved(changed: StepsChanged) -> StepsMoved:
+    return StepsMoved(
+        len(changed.steps), len(changed.actions), tuple(step.id for step in changed.steps)
+    )
+
+
 class TaskClosingStore(StepsStore, Protocol):
     """The Step and Action reads and writes, plus the run rows an AI Step may have."""
 
@@ -77,7 +83,7 @@ class TaskStepClosing:
             action_event="action.completed",
         )
         self._cancel_active_runs(session, actor_id, changed.steps, now, correlation_id)
-        return StepsMoved(len(changed.steps), len(changed.actions))
+        return _moved(changed)
 
     def reopen(
         self,
@@ -103,7 +109,7 @@ class TaskStepClosing:
             step_event="step.updated",
             action_event="action.reopened",
         )
-        return StepsMoved(len(changed.steps), len(changed.actions))
+        return _moved(changed)
 
     def reset(
         self,
@@ -132,7 +138,7 @@ class TaskStepClosing:
             action_event="action.reopened",
         )
         self._cancel_active_runs(session, actor_id, steps, now, correlation_id)
-        return StepsMoved(len(changed.steps), len(changed.actions))
+        return _moved(changed)
 
     def _load(self, session: TxSession, task: Task) -> tuple[list[Step], dict[UUID, list[Action]]]:
         steps: list[Step] = []

@@ -72,7 +72,8 @@ SET_PLAN_DESCRIPTION = (
 APPROVE_DESCRIPTION = (
     "App-only. The owner approves the plan with this digest, or withdraws an approval. The "
     "approval holds only for exactly that plan: a plan changed afterwards is not run until it is "
-    "approved again."
+    "approved again. Send seen_task_cap_usd (the plan's task_cap_usd as shown) to refuse the "
+    "approval when the cap has changed since."
 )
 RUN_PLAN_DESCRIPTION = (
     "App-only. The owner runs the next step of an approved plan on the server, with their own "
@@ -217,6 +218,7 @@ def _register_approve_ai_plan(mcp: FastMCP, ctx: ToolContext) -> None:
         idempotency_key: IdempotencyKey,
         decision: Literal["approve", "withdraw"] = "approve",
         task_cap_usd: _TaskCap = None,
+        seen_task_cap_usd: _TaskCap = None,
         decision_ticket: DecisionTicket = None,
     ) -> ToolResult:
         view = ctx.container.ai_plans.approve_plan(
@@ -225,6 +227,7 @@ def _register_approve_ai_plan(mcp: FastMCP, ctx: ToolContext) -> None:
             digest=digest,
             decision=decision,
             task_cap_usd=task_cap_usd,
+            seen_task_cap_usd=seen_task_cap_usd,
             idempotency_key=idempotency_key,
             correlation_id=request_correlation_id_or_new(),
         )

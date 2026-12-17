@@ -86,7 +86,12 @@ def propose(client: TestClient, token: str, task: Any) -> dict[str, Any]:
 
 
 def approve(
-    client: TestClient, token: str, plan: dict[str, Any], *, ticket: str | None = None
+    client: TestClient,
+    token: str,
+    plan: dict[str, Any],
+    *,
+    ticket: str | None = None,
+    seen_task_cap_usd: float | None = None,
 ) -> Any:
     """Approve the plan as the phone does: with the ticket the plan's read handed it (bound to the
     phone and to the digest it was shown), unless one is given."""
@@ -96,7 +101,9 @@ def approve(
         read = read_plan(client, token, UUID(task_id))
         assert read.status_code == 200, read.text
         ticket = read.json()["tickets"][f"approve_ai_plan:{task_id}"]
-    body = {"task_id": task_id, "digest": plan["digest"], "decision_ticket": ticket}
+    body: dict[str, Any] = {"task_id": task_id, "digest": plan["digest"], "decision_ticket": ticket}
+    if seen_task_cap_usd is not None:
+        body["seen_task_cap_usd"] = seen_task_cap_usd
     return call(client, token, "approve_ai_plan", body)
 
 
@@ -305,6 +312,25 @@ def test_an_approval_needs_the_ticket_and_holds_only_for_the_exact_plan(app: Fas
         stale = approve(client, token, plan, ticket=shown)
         assert stale.status_code in (403, 409, 422), stale.text
         assert structured(read_plan(client, token, task.id))["plan"]["state"] != "approved"
+
+
+@pytest.mark.integration
+def test_an_approval_holds_only_for_the_task_cap_the_phone_showed(app: FastAPI) -> None:
+    user_id = owner(app)
+    task = create_task(app, user_id, SECRET_TASK)
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id, scopes={READ, WRITE, DECIDE})
+        plan = propose(client, token, task)
+        seen = plan["task_cap_usd"]
+        refused = approve(client, token, plan, seen_task_cap_usd=seen + 1)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["reason"] == "plan_changed"
+        for secret in SECRETS:
+            assert secret not in refused.text
+        assert structured(read_plan(client, token, task.id))["plan"]["state"] == "draft"
+
+        approved = approve(client, token, plan, seen_task_cap_usd=seen)
+        assert structured(approved)["plan"]["state"] == "approved"
 
 
 @pytest.mark.integration

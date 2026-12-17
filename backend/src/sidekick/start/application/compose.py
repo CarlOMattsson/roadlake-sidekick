@@ -94,6 +94,8 @@ class AgendaItem:
     agenda_group: AgendaGroupName | None
     due_at: datetime | None
     project_title: str | None
+    open_steps: int = 0
+    """Steps of a Task that are not done; 0 for other kinds."""
 
 
 @dataclass(frozen=True, slots=True)

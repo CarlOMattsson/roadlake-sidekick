@@ -75,6 +75,7 @@ class WorkAgendaSource:
                     agenda_group=row.agenda_group,
                     due_at=row.due_at,
                     project_title=row.project_title,
+                    open_steps=row.open_steps,
                 )
                 for row in page.items
             ],

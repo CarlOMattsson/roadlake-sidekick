@@ -3,6 +3,7 @@
  * from contracts/mcp-tools.generated.json through the generated tool types. Extra fields are allowed.
  */
 import type { Item, WithOptional } from "../../../lib/mcp/derived";
+import type { StepMoves } from "../../mcp-apps/step-moves";
 import type {
   ToolInputs,
   ToolResults,
@@ -70,6 +71,8 @@ export type WorkTask = WithOptional<
   | "ai_possible"
   | "ambition"
 >;
+/** What update_task answers: the Task, and the Steps the write itself moved (see `StepMoves`). */
+export type WorkTaskUpdate = StepMoves & { task: WorkTask };
 /**
  * Fields update_task accepts. An omitted key is left unchanged; null clears due_at, domain_id or
  * description.

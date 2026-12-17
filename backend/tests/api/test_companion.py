@@ -1301,12 +1301,17 @@ async def test_reopen_undoes_only_a_completion_like_update_task() -> None:
             },
         )
     # The same `update_task` use case and idempotency record as the MCP undo.
-    # (The MCP reply also lists the nulls it ignored, which the companion reply does not.)
+    # (The MCP reply also lists the nulls it ignored and the Steps its status change moved, which
+    # the companion reply does not carry: the phone's reply is the Task alone.)
+    mcp_only = {"ignored_nulls", "steps_closed", "steps_reopened"}
     assert same.structured_content is not None
-    assert {k: v for k, v in same.structured_content.items() if k != "ignored_nulls"} == (
+    assert {k: v for k, v in same.structured_content.items() if k not in mcp_only} == (
         reopened.json()
     )
+    assert mcp_only.isdisjoint(reopened.json())
     assert same.structured_content["ignored_nulls"] == []
+    assert same.structured_content["steps_closed"] == []
+    assert same.structured_content["steps_reopened"] == []
 
 
 @pytest.mark.integration

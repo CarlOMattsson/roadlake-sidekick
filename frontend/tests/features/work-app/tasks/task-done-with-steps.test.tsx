@@ -376,3 +376,51 @@ it("after Ångra of a Task done with three Steps, exactly the Step that was done
   ).not.toBeChecked();
   expect(host.listTaskSteps).toHaveBeenCalledTimes(3);
 });
+
+describe("the Steps a Task's done answer lists", () => {
+  const twoOpen = [
+    step(1, "completed"),
+    step(2, "todo"),
+    step(3, "in_progress"),
+  ];
+
+  /** A host whose update_task answer lists these Steps as closed by the write. */
+  function listing(closed: string[]) {
+    const host = work(twoOpen);
+    vi.mocked(host.updateTask).mockImplementation(
+      (_id: string, version: number, changes: WorkTaskChanges) =>
+        Promise.resolve({
+          task: { ...taskA, ...changes, version: version + 1 } as WorkTask,
+          steps_closed: closed,
+          steps_reopened: [],
+        }),
+    );
+    return host;
+  }
+
+  async function markDone(host: WorkTransport) {
+    render(
+      <WorkView
+        transport={host}
+        initial={{ kind: "task", id: taskA.id }}
+        labels={workEn}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", {
+        name: workEn.markDoneWithSteps(2),
+      }),
+    );
+  }
+
+  it("counts the Steps the answer lists in the receipt", async () => {
+    await markDone(listing(["a", "b", "c"]));
+    await waitFor(() => expect(receiptText()).toBe(workEn.doneWithSteps(3)));
+  });
+
+  it("counts the Steps open at the press when the answer lists none, as on a replay", async () => {
+    await markDone(listing([]));
+    await waitFor(() => expect(receiptText()).toBe(workEn.doneWithSteps(2)));
+  });
+});

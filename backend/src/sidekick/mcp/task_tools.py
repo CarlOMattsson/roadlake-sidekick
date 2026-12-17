@@ -34,7 +34,7 @@ from sidekick.structured.base import CLEAR_FIELDS, Output
 from sidekick.structured.work import (
     complete_task_structured,
     task_detail_structured,
-    update_task_structured,
+    update_task_with_steps_structured,
 )
 from sidekick.structured.work_records import (
     DueAtInput,
@@ -179,7 +179,7 @@ def _register_update_task(mcp: FastMCP, ctx: ToolContext) -> None:
         clear: Annotated[list[TaskClear], CLEAR_FIELDS] | None = None,
     ) -> ToolResult:
         changes.resolve(clear or ())
-        structured = update_task_structured(
+        structured = update_task_with_steps_structured(
             ctx.container,
             ctx.actor_provider(),
             task_id,

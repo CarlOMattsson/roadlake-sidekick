@@ -286,6 +286,8 @@ export class CompanionRoomTransport implements RoomTransport {
 
   constructor(private readonly native: NativeForTransport) {
     this.outbox = new TransportOutbox(native);
+    // The journal's unsaved draft is kept by the phone too, where the phone has a store for it.
+    this.offline.journalDrafts = this.outbox.keeper("journal-drafts");
   }
 
   /** Arrow properties, so a room may take `transport.call` out of the object (WorkRoom does). */
@@ -425,11 +427,6 @@ export class CompanionRoomTransport implements RoomTransport {
     // The Tasks, Projects and journal entries with a write still waiting, and the stand-ins of the new ones: drawn as waiting.
     queuedRecordIds: () => this.outbox.recordIds(),
     onQueueChanged: (listener) => this.outbox.listen(listener),
-    journalDrafts: {
-      read: () => this.outbox.readDrafts(),
-      keep: (text) => this.outbox.keepDrafts(text),
-      onEnded: (listener) => this.outbox.onPairingEnded(listener),
-    },
     pairingEnded: () => this.outbox.pairingEnded(),
   };
 

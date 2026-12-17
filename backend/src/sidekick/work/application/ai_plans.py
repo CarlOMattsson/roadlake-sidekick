@@ -333,16 +333,20 @@ class AiPlanService:
         digest: str,
         decision: PlanDecision,
         task_cap_usd: float | None = None,
+        seen_task_cap_usd: float | None = None,
         idempotency_key: str,
         correlation_id: str | None = None,
     ) -> AiPlanView:
         """Approve the plan whose digest is `digest`, or withdraw an approval.
 
-        The digest is what the owner saw; a plan that changed since is refused.
+        The digest is what the owner saw; a plan that changed since is refused. So is an approval
+        that names the task cap the owner saw (`seen_task_cap_usd`) when the cap that applies now
+        is another: the cap is not part of the digest, because the owner's approval sets it.
         """
 
         actor.require("tasks:write")
         cap = self._cap_microusd(task_cap_usd)
+        seen_cap = self._cap_microusd(seen_task_cap_usd, within_monthly_cap=False)
 
         def operation(session: TxSession) -> dict[str, str]:
             task = self.store.get_task(session, actor.user_id, task_id)
@@ -352,7 +356,7 @@ class AiPlanService:
             if decision == "withdraw":
                 self._withdraw(session, actor, task, correlation_id)
             else:
-                self._approve(session, actor, view, digest, cap, correlation_id)
+                self._approve(session, actor, view, digest, cap, seen_cap, correlation_id)
             return id_result(task_id)
 
         def replayed(session: TxSession) -> AiPlanView:
@@ -366,6 +370,8 @@ class AiPlanService:
                     "digest": digest,
                     "decision": decision,
                     "task_cap_microusd": cap,
+                    # Only when named, so a key kept before this field existed still replays.
+                    **({"seen_task_cap_microusd": seen_cap} if seen_cap is not None else {}),
                 },
                 execute=lambda: operation(session),
                 replay=id_replay_record,
@@ -374,11 +380,15 @@ class AiPlanService:
 
         return self.store.transaction(replayed)
 
-    def _cap_microusd(self, task_cap_usd: float | None) -> int | None:
+    def _cap_microusd(
+        self, task_cap_usd: float | None, *, within_monthly_cap: bool = True
+    ) -> int | None:
         if task_cap_usd is None:
             return None
         cap = round(task_cap_usd * MICROUSD_PER_USD)
-        if not 0 < cap <= self.limits.monthly_cap_microusd:
+        # A cap the owner saw is only compared with the cap that applies now, even if the monthly
+        # cap has been lowered since: the comparison then refuses it as changed.
+        if cap <= 0 or (within_monthly_cap and cap > self.limits.monthly_cap_microusd):
             raise ValidationError("the task cap must be above zero and within the monthly cap")
         return cap
 
@@ -389,11 +399,14 @@ class AiPlanService:
         view: AiPlanView,
         digest: str,
         cap: int | None,
+        seen_cap: int | None,
         correlation_id: str | None,
     ) -> None:
         task = view.task
         if digest != view.digest:
             raise ConflictError("the plan changed", reason="plan_changed")
+        if seen_cap is not None and seen_cap != view.task_cap_microusd:
+            raise ConflictError("the task cap changed", reason="plan_changed")
         if task.ai_possible_since is None:
             raise ValidationError("the task is not marked as possible with AI")
         if task.ai_plan_digest == digest and (cap is None or cap == task.ai_task_cap_microusd):

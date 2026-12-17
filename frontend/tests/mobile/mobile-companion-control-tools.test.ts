@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createConnectionsTransport } from "@/features/control-app/connections-transport";
 import { HostToolError } from "@/features/mcp-apps/bridge";
+import {
+  createOperationStatusCheck,
+  statusRefused,
+} from "@/features/mcp-apps/operation-status";
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { GATEWAY_TOOLS } from "@/mobile/companion-tools";
 import { fakeNative, ok } from "@tests/helpers/fake-native";
@@ -43,6 +47,7 @@ describe("the Control tools of the device tool gateway (ADR-016)", () => {
       "list_assistant_activity",
       "get_memory_status",
       "get_ai_usage",
+      "get_operation_status",
       "exclude_from_memory",
       "set_memory_settings",
       "list_connections",
@@ -187,5 +192,41 @@ describe("the Control tools of the device tool gateway (ADR-016)", () => {
         body: { expected_version: 2, paused: true },
       },
     ]);
+  });
+
+  it("asks whether a write was recorded with its key in the header, and the status as the answer", async () => {
+    const native = fakeNative(() =>
+      wrapped("get_operation_status", { status: "recorded", result_ref: null }),
+    );
+    const transport = new CompanionRoomTransport(native);
+
+    const check = createOperationStatusCheck(
+      transport.call,
+      transport.supportsTool("get_operation_status"),
+    );
+    await expect(
+      check?.("status-key-0001", "write_journal_entry"),
+    ).resolves.toBe("recorded");
+
+    expect(native.requests).toEqual([
+      {
+        method: "POST",
+        path: "/companion/v1/tools/get_operation_status",
+        body: { operation: "write_journal_entry" },
+        idempotencyKey: "status-key-0001",
+      },
+    ]);
+  });
+
+  it("refuses the question with the closed forbidden code when the phone lacks the room's capability", async () => {
+    const transport = new CompanionRoomTransport(fakeNative(() => FORBIDDEN));
+    const check = createOperationStatusCheck(transport.call, true);
+
+    const error = await check?.(
+      "status-key-0001",
+      "decide_communication_draft",
+    ).catch((e: unknown) => e);
+
+    expect(statusRefused(error)).toBe(true);
   });
 });

@@ -157,6 +157,7 @@ Returns: `AiPlanOutput` with `plan` (AiPlanRecord).
 | `task_id` | uuid | yes | - |
 | `decision` | string | no | default `"approve"`; one of `approve`, `withdraw` |
 | `decision_ticket` | string | no | up to 160 characters; may be null; App only. |
+| `seen_task_cap_usd` | number | no | above 0; up to 1000; may be null |
 | `task_cap_usd` | number | no | above 0; up to 1000; may be null |
 
 ### `run_ai_plan`

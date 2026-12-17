@@ -17,6 +17,8 @@
  */
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
+import type { KeptSlot } from "@/features/mcp-apps/kept-text";
+
 /** PUT is the license key's (companion-license.ts); the native side must allow it for that route. */
 export type NativeMethod = "GET" | "POST" | "PUT";
 /** Query values are strings or lists of strings; the transport has already turned numbers and booleans into text. */
@@ -346,17 +348,21 @@ export interface SidekickNativePlugin {
     options: QueueRecordWriteOptions,
   ): Promise<{ queued: boolean }>;
   /**
-   * The unsaved journal draft kept with `keepJournalDrafts`: `{ text }`, or `{}` when there is none. The text is opaque
-   * (the page owns its shape). It is encrypted on the phone and erased when the phone is unpaired. Rejects when the
-   * phone's key store cannot answer, which is not the same as no draft. Absent from an older phone build.
+   * The text the page kept in `slot` with `keepText`: `{ text }`, or `{}` when there is none. The text is opaque (the page
+   * owns its shape: the unsaved journal draft, the open writes, an AI plan's review and changes). It is encrypted on the
+   * phone and erased when the phone is unpaired. Rejects when the phone's key store cannot answer, which is not the same as
+   * no text. Absent from an older phone build.
    */
-  readJournalDrafts?(): Promise<{ text?: string }>;
+  readText?(options: { slot: KeptSlot }): Promise<{ text?: string }>;
   /**
-   * Keeps the unsaved journal draft encrypted on the phone so that it survives the app being killed; it replaces the
-   * earlier one, and an empty text erases it. `kept: false` when the text is too large (the earlier draft stays) or the
-   * write failed. Absent from an older phone build.
+   * Keeps the text in `slot` encrypted on the phone so that it survives the app being killed; it replaces the slot's
+   * earlier text, and an empty text erases it. `kept: false` when the text is too large (the earlier text stays), the
+   * write failed or the pairing has ended. Absent from an older phone build.
    */
-  keepJournalDrafts?(options: { text: string }): Promise<{ kept: boolean }>;
+  keepText?(options: {
+    slot: KeptSlot;
+    text: string;
+  }): Promise<{ kept: boolean }>;
   /** Puts a failed write back in the outbox to be sent again with its own key. `retried: false`: it was not there. */
   retryQueuedWrite(options: { key: string }): Promise<{ retried: boolean }>;
   /** Removes a failed write for good. `removed: false`: it was not there. */

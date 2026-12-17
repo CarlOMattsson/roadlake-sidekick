@@ -87,7 +87,11 @@ def test_the_control_rows_are_the_reviewed_ones_and_never_wait_in_the_outbox() -
         for name, tool in DEVICE_TOOLS.items()
         if tool.capability.split(":")[1] in {"control", "memory", "connections"}
     }
-    assert set(control) == set(ROWS) | {"revoke_connection"}
+    # `get_operation_status` is a Control read that needs the `Idempotency-Key` of the write it asks
+    # about, so it has no row in `ROWS`; test_companion_operation_status.py answers for it.
+    assert set(control) == set(ROWS) | {"revoke_connection", "get_operation_status"}
+    assert control["get_operation_status"].capability == "companion:control:read"
+    assert control["get_operation_status"].capability_class == "read"
     # A revocation, a memory change and a read of the connections are never put off for later.
     assert {tool.offline for tool in control.values()} == {Offline.NONE}
     assert control["revoke_connection"].capability == "companion:connections:admin"

@@ -45,6 +45,7 @@ import type {
   WorkTaskChanges,
   WorkTaskCreate,
   WorkTaskSummaryPage,
+  WorkTaskUpdate,
   WorkUnlinkReferenceResult,
   WorkUnsortedPage,
 } from "./transport-records";
@@ -89,7 +90,7 @@ export type WorkTransport = ToolSupport & {
     version: number,
     changes: WorkTaskChanges,
     idempotencyKey: string,
-  ) => Promise<{ task: WorkTask }>;
+  ) => Promise<WorkTaskUpdate>;
   /**
    * Moves 1 to 20 Tasks to a new due date in one call (`reschedule_tasks`). `when` is "tomorrow", "next_week",
    * a YYYY-MM-DD date or "clear". The whole call fails if one version is stale.
@@ -369,11 +370,13 @@ export type WorkTransport = ToolSupport & {
   ) => Promise<{ plan: WorkAiPlan }>;
   /**
    * The owner's approval of exactly the plan the view shows (approve_ai_plan, app only): `digest` is the one get_ai_plan
-   * returned, and the server answers conflict when the plan has changed since.
+   * returned and `seenTaskCapUsd` the cap it showed, sent as it was read; the server answers conflict (plan_changed)
+   * when the plan or the cap has changed since.
    */
   approveAiPlan: (
     taskId: string,
     digest: string,
+    seenTaskCapUsd: number,
     idempotencyKey: string,
   ) => Promise<{ plan: WorkAiPlan }>;
   /**

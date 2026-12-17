@@ -632,6 +632,113 @@ describe("the Start room's home view", () => {
     ).toBeTruthy();
   });
 
+  /** The day with two open steps on the first task of today (get_start's `open_steps`). */
+  const withOpenSteps = (count: number | null) => ({
+    ...fullStart,
+    today: fullStart.today && {
+      ...fullStart.today,
+      items: fullStart.today.items.map((row) =>
+        row.id === homeIds.overdueOld ? { ...row, open_steps: count } : row,
+      ),
+    },
+  });
+
+  it("names the steps the tick closed with the task, by the answer's list", async () => {
+    const { transport } = transportOf({
+      get_start: () => withOpenSteps(2),
+      update_task: () => ({
+        ...taskReply(homeIds.overdueOld, "completed", 3),
+        steps_closed: ["a", "b", "c"],
+        steps_reopened: [],
+      }),
+    });
+    render(<StartRoom mode="full" transport={transport} />);
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
+    fireEvent.click(ring("Boka tid hos tandläkaren"));
+    expect(
+      await screen.findByText(
+        "Klar: Boka tid hos tandläkaren · 3 steg markerades samtidigt som klara",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("falls back to the row's open steps when the answer lists none, as on a replay", async () => {
+    const { transport } = transportOf({
+      get_start: () => withOpenSteps(2),
+      update_task: () => ({
+        ...taskReply(homeIds.overdueOld, "completed", 3),
+        steps_closed: [],
+        steps_reopened: [],
+      }),
+    });
+    render(<StartRoom mode="full" transport={transport} />);
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
+    fireEvent.click(ring("Boka tid hos tandläkaren"));
+    expect(
+      await screen.findByText(
+        "Klar: Boka tid hos tandläkaren · 2 steg markerades samtidigt som klara",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says nothing of steps for a task with none, never '0 steg'", async () => {
+    const { transport } = transportOf({
+      get_start: () => withOpenSteps(0),
+      update_task: () => ({
+        ...taskReply(homeIds.overdueOld, "completed", 3),
+        steps_closed: [],
+        steps_reopened: [],
+      }),
+    });
+    render(<StartRoom mode="full" transport={transport} />);
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
+    fireEvent.click(ring("Boka tid hos tandläkaren"));
+    expect(
+      await screen.findByText("Klar: Boka tid hos tandläkaren"),
+    ).toBeTruthy();
+  });
+
+  it("names no steps for a recurring task, which comes back open with its steps reset", async () => {
+    const { transport } = transportOf({
+      get_start: () => withOpenSteps(3),
+      update_task: () => ({
+        ...taskReply(homeIds.overdueOld, "todo", 3),
+        steps_closed: [],
+        steps_reopened: [],
+      }),
+    });
+    render(<StartRoom mode="full" transport={transport} />);
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
+    fireEvent.click(ring("Boka tid hos tandläkaren"));
+    expect(
+      await screen.findByText("Klar: Boka tid hos tandläkaren"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/markerades samtidigt/)).toBeNull();
+  });
+
+  it("says the closed steps in English, one step in the singular", async () => {
+    setLocale("en");
+    const { transport } = transportOf({
+      get_start: () => withOpenSteps(1),
+      update_task: () => ({
+        ...taskReply(homeIds.overdueOld, "completed", 3),
+        steps_closed: ["a"],
+        steps_reopened: [],
+      }),
+    });
+    render(<StartRoom mode="full" transport={transport} />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Mark Boka tid hos tandläkaren as done",
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "Done: Boka tid hos tandläkaren · 1 step was marked as done at the same time",
+      ),
+    ).toBeTruthy();
+  });
+
   it("shows a failed read with Försök igen, which reads again", async () => {
     let reads = 0;
     const { transport } = transportOf({

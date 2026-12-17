@@ -10,10 +10,11 @@ import {
   writeFailure,
   type TaskStatusValue,
   type WorkItemRecord,
-  type WorkTask,
   type WorkTaskChanges,
+  type WorkTaskUpdate,
   type WorkTransport,
 } from "../../transport/transport";
+import { stepsClosedBy, stepsReopenedBy } from "../../../mcp-apps/step-moves";
 import { cardKey } from "../../shared/work-items";
 import { sameDue } from "./agenda-helpers";
 import type { AgendaSession } from "./use-agenda-session";
@@ -90,7 +91,12 @@ export function useRowWrites({
         const signature = JSON.stringify([item.id, version, wanted]);
         const attempt = keyFor(pending.current.get(key), signature);
         pending.current.set(key, attempt);
-        const done = (task: WorkTask) => {
+        const done = (answer: WorkTaskUpdate) => {
+          const { task } = answer;
+          const closedSteps =
+            wanted.status === "completed" && item.status !== "completed"
+              ? stepsClosedBy(answer, item.open_steps ?? 0)
+              : undefined;
           pending.current.delete(key);
           unsure.current.delete(key);
           if (!mounted.current) return;
@@ -103,12 +109,9 @@ export function useRowWrites({
                   to: task.status,
                   version: task.version,
                   completed: wanted.status === "completed",
-                  // Ticked done with open Steps: the server marked them done with the Task, and the receipt names them.
-                  ...(wanted.status === "completed" &&
-                  item.status !== "completed" &&
-                  (item.open_steps ?? 0) > 0
-                    ? { closedSteps: item.open_steps }
-                    : {}),
+                  // Ticked done with open Steps: the server marked them done with the Task, and the receipt names them
+                  // by the answer's own list, or by the count the row held where the answer has none (a replay).
+                  ...(closedSteps !== undefined ? { closedSteps } : {}),
                   ...(due
                     ? { due: { from: item.due_at ?? null, label: dueLabel } }
                     : {}),
@@ -129,8 +132,7 @@ export function useRowWrites({
         };
         replay = async () =>
           done(
-            (await transport.updateTask(item.id, version, wanted, attempt.key))
-              .task,
+            await transport.updateTask(item.id, version, wanted, attempt.key),
           );
         await replay();
       } catch (error) {
@@ -258,12 +260,13 @@ export function useRowWrites({
       let answered = false;
       // Kept as the row's unsure change when no answer comes: the next write of the row replays Undo with its key first.
       const replay = async () => {
-        const { task } = await transport.updateTask(
+        const answer = await transport.updateTask(
           entry.taskId,
           version,
           changes,
           attempt.key,
         );
+        const { task } = answer;
         answered = true;
         pending.current.delete(undoKey);
         unsure.current.delete(entry.key);
@@ -277,9 +280,15 @@ export function useRowWrites({
         }
         if (!mounted.current) return;
         rows.applyOverride(entry.key, task, due);
-        // Ångra of a marking opened the Steps it closed again: the row counts them as the server does now.
-        if (entry.completed && !due && task.status !== "completed")
-          void readOpenSteps(entry.key, entry.taskId);
+        // Ångra of a marking opened the Steps it closed again: the row counts the ones the answer lists. Where the
+        // answer lists none (a replay, or a host that sends no lists) and Steps were closed, the Task is read for the
+        // count the server holds now.
+        if (entry.completed && !due && task.status !== "completed") {
+          const reopened = stepsReopenedBy(answer);
+          if (reopened !== undefined) rows.setOpenSteps(entry.key, reopened);
+          else if (answer.steps_reopened === undefined || entry.closedSteps)
+            void readOpenSteps(entry.key, entry.taskId);
+        }
         // A row that had left its group for Klar idag, opened again and now done again, goes back there, not to its group.
         if (entry.hadLeft && task.status === "completed")
           rows.markLeft(entry.key);

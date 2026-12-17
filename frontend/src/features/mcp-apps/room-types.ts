@@ -135,13 +135,13 @@ export type OfflineSupport = {
    * Where the journal keeps what is begun and not saved, encrypted on the phone (journal-app/draft-store.ts), so it
    * outlives the app being closed. The text is opaque here. Absent where the phone build has no such store.
    */
-  journalDrafts?: DraftKeeper;
+  journalDrafts?: TextKeeper;
   /** The page's pairing ended because the owner disconnected the phone: what belonged to it is forgotten. */
   pairingEnded?: () => void;
 };
 
 /** An encrypted place for one opaque text: `read` gives undefined when none is kept; `keep("")` erases it. */
-export type DraftKeeper = {
+export type TextKeeper = {
   read: () => Promise<string | undefined>;
   keep: (text: string) => Promise<boolean>;
   /**

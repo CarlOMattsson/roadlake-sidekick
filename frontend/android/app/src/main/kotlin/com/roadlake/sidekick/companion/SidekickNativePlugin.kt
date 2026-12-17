@@ -12,6 +12,7 @@ import com.roadlake.sidekick.SidekickRuntime
 import com.roadlake.sidekick.SystemLinks
 import com.roadlake.sidekick.push.PushChannels
 import com.roadlake.sidekick.share.SharedContent
+import com.roadlake.sidekick.today.KeptText
 import com.roadlake.sidekick.today.Outbox
 import com.roadlake.sidekick.today.OutboxEntry
 import com.roadlake.sidekick.today.OutboxKind
@@ -260,27 +261,33 @@ class SidekickNativePlugin : Plugin() {
     }
 
     /**
-     * The journal draft the page kept with [keepJournalDrafts]: `{ text }`, or `{}` when there is none. The text is opaque
-     * here. It is read from a file encrypted with a Keystore key, so a Keystore that cannot answer rejects the call (it is
-     * not "no draft"). Nothing of it is logged.
+     * The text the page kept in `slot` with [keepText]: `{ text }`, or `{}` when there is none. The text is opaque here
+     * (the page owns its shape: journal drafts, open writes, an AI plan's review). It is read from a file encrypted with a
+     * Keystore key, so a Keystore that cannot answer rejects the call (it is not "no text"). Nothing of it is logged.
      */
     @PluginMethod
-    fun readJournalDrafts(call: PluginCall) = runBound(call) { generation ->
-        val text = SidekickRuntime.get(context).journalDrafts.read(generation)
+    fun readText(call: PluginCall) = runBound(call) { generation ->
+        val text = keptSlot(call).read(generation)
         if (text == null) JSObject() else JSObject().put("text", text)
     }
 
     /**
-     * Keeps `{ text }` as the journal draft, encrypted on the phone and erased with the pairing's data; it replaces the
-     * earlier draft. Empty text erases the draft and its key. Resolves `{ kept }`: false when the text is over the size limit
-     * (the earlier draft is then untouched), the write failed, or the pairing the call arrived under has ended since. Bound
-     * like [queueRecordWrite]: a keep that waited in the pool never writes the file, or makes its key, again after the
-     * pairing's data was erased. Nothing of the text is logged.
+     * Keeps `{ text }` in `slot`, encrypted on the phone and erased with the pairing's data; it replaces the slot's earlier
+     * text. Empty text erases it and its key. Resolves `{ kept }`: false when the text is over the size limit (the earlier
+     * text is then untouched), the write failed, or the pairing the call arrived under has ended since. Bound like
+     * [queueRecordWrite]: a keep that waited in the pool never writes the file, or makes its key, again after the pairing's
+     * data was erased. Nothing of the text is logged.
      */
     @PluginMethod
-    fun keepJournalDrafts(call: PluginCall) = runBound(call) { generation ->
+    fun keepText(call: PluginCall) = runBound(call) { generation ->
         val text = call.getString("text") ?: throw CompanionException("bad_request")
-        JSObject().put("kept", SidekickRuntime.get(context).journalDrafts.keep(text, generation))
+        JSObject().put("kept", keptSlot(call).keep(text, generation))
+    }
+
+    /** The slot the call names; one that does not exist is a bad request. */
+    private fun keptSlot(call: PluginCall): KeptText {
+        val slot = SidekickRuntime.get(context).keptTexts.slot(call.getString("slot") ?: "")
+        return slot ?: throw CompanionException("bad_request")
     }
 
     /**

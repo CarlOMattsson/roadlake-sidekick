@@ -376,12 +376,15 @@ describe("writing a new entry", () => {
     expect(writeEntry.mock.calls[1]![1]).toBe(writeEntry.mock.calls[0]![1]);
   });
 
-  it("reads the day as before when the status question itself fails", async () => {
-    const user = userEvent.setup();
+  async function saveThenCheck(
+    user: ReturnType<typeof userEvent.setup>,
+    writeStatus: (
+      key: string,
+    ) => Promise<"unknown" | "in_progress" | "recorded">,
+  ) {
     const writeEntry = vi
       .fn()
       .mockRejectedValueOnce(new Error("Host request failed"));
-    const writeStatus = vi.fn().mockRejectedValue(new Error("unknown tool"));
     const found: JournalEntry = {
       ...entry,
       id: "019f0000-0000-7000-8000-0000000000e8",
@@ -404,9 +407,33 @@ describe("writing a new entry", () => {
     await user.click(
       await screen.findByRole("button", { name: journalEn.checkStatus }),
     );
+    return getDay;
+  }
+
+  it("reads the day instead when the phone is refused the status question (403)", async () => {
+    const user = userEvent.setup();
+    const writeStatus = vi
+      .fn()
+      .mockRejectedValue(new HostToolError("forbidden"));
+    await saveThenCheck(user, writeStatus);
     await waitFor(() =>
       expect(screen.queryByLabelText(journalEn.entryTextLabel)).toBeNull(),
     );
+    expect(writeStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the save open, and reads nothing, when the status question fails for another reason", async () => {
+    const user = userEvent.setup();
+    const writeStatus = vi.fn().mockRejectedValue(new Error("offline"));
+    const getDay = await saveThenCheck(user, writeStatus);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      journalEn.entryCheckFailed,
+    );
+    expect(screen.getByLabelText(journalEn.entryTextLabel)).toHaveValue(
+      "Words",
+    );
+    // The day is not read to stand in for a question that could not be made.
+    expect(getDay).toHaveBeenCalledTimes(0);
   });
 
   it("closes at once without text, and keeps written text as a draft to continue", async () => {

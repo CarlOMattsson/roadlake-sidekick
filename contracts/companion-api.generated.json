@@ -1597,6 +1597,19 @@
             "pattern": "^[0-9a-f]{64}$",
             "type": "string"
           },
+          "seen_task_cap_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 1000,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "task_cap_usd": {
             "anyOf": [
               {
@@ -3693,6 +3706,22 @@
       "ToolInput_get_memory_status": {
         "additionalProperties": false,
         "properties": {},
+        "type": "object"
+      },
+      "ToolInput_get_operation_status": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "enum": [
+              "write_journal_entry",
+              "decide_communication_draft"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation"
+        ],
         "type": "object"
       },
       "ToolInput_get_priorities": {
@@ -14665,7 +14694,7 @@
                   "anyOf": [
                     {
                       "additionalProperties": false,
-                      "description": "The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it.",
+                      "description": "The stored recurrence rule.",
                       "properties": {
                         "day_of_month": {
                           "anyOf": [
@@ -23670,6 +23699,69 @@
         "title": "MemoryStatusResult",
         "type": "object"
       },
+      "ToolOutput_get_operation_status": {
+        "additionalProperties": false,
+        "properties": {
+          "result_ref": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "format": "uuid",
+                    "title": "Id",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "journal_entry",
+                      "communication_draft"
+                    ],
+                    "title": "Kind",
+                    "type": "string"
+                  },
+                  "version": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Version"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "version"
+                ],
+                "title": "ResultRefRecord",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "status": {
+            "enum": [
+              "recorded",
+              "unknown",
+              "in_progress"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "OperationStatusResult",
+        "type": "object"
+      },
       "ToolOutput_get_priorities": {
         "additionalProperties": false,
         "properties": {
@@ -25656,7 +25748,7 @@
                     "anyOf": [
                       {
                         "additionalProperties": false,
-                        "description": "The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it.",
+                        "description": "The stored recurrence rule.",
                         "properties": {
                           "day_of_month": {
                             "anyOf": [
@@ -29646,7 +29738,7 @@
           "items": {
             "items": {
               "additionalProperties": false,
-              "description": "A Step as `list_task_steps` returns it, with the number of its active Actions.",
+              "description": "A Step with its Action counts.",
               "properties": {
                 "action_count": {
                   "minimum": 0,
@@ -29700,6 +29792,18 @@
                   "default": false,
                   "title": "Attention Requested",
                   "type": "boolean"
+                },
+                "completed_at": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Completed At"
                 },
                 "due_at": {
                   "anyOf": [
@@ -29782,7 +29886,8 @@
                 "due_at",
                 "version",
                 "action_count",
-                "action_done_count"
+                "action_done_count",
+                "completed_at"
               ],
               "title": "ListedStepRecord",
               "type": "object"
@@ -49125,6 +49230,97 @@
         "x-sidekick-capability": "companion:control:read",
         "x-sidekick-offline": "none",
         "x-sidekick-tool": "get_memory_status"
+      }
+    },
+    "/companion/v1/tools/get_operation_status": {
+      "post": {
+        "operationId": "tool.get_operation_status",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolInput_get_operation_status"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 262144
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "api_version": {
+                      "const": "companion.v1",
+                      "type": "string"
+                    },
+                    "structured": {
+                      "$ref": "#/components/schemas/ToolOutput_get_operation_status"
+                    },
+                    "tickets": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "tool": {
+                      "const": "get_operation_status",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "api_version",
+                    "tool",
+                    "structured"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The tool's structured content, and the decision tickets it issued."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "tool.get_operation_status",
+        "x-sidekick-capability": "companion:control:read",
+        "x-sidekick-offline": "none",
+        "x-sidekick-tool": "get_operation_status"
       }
     },
     "/companion/v1/tools/get_priorities": {

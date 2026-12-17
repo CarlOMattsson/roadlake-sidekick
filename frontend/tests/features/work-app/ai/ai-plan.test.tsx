@@ -255,11 +255,65 @@ it("approves exactly the digest it read, then shows the approval time and drops 
   expect(approveAiPlan).toHaveBeenCalledWith(
     taskA.id,
     DIGEST,
+    plan().task_cap_usd,
     expect.stringMatching(KEY),
   );
   expect(await screen.findByText(/^Approved \d{2}:\d{2}$/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: a.approve })).toBeNull();
   expect(screen.getByText(a.approvedNext)).toBeInTheDocument();
+});
+
+it("sends the task cap it read, as it was read, with the approval", async () => {
+  const user = userEvent.setup();
+  const approveAiPlan = vi.fn().mockResolvedValue({
+    plan: plan({
+      state: "approved",
+      approved_at: new Date().toISOString(),
+      task_cap_usd: 2.35,
+    }),
+  });
+  render(
+    rootTask(
+      aiTransport({
+        getAiPlan: vi
+          .fn()
+          .mockResolvedValue({ plan: plan({ task_cap_usd: 2.35 }) }),
+        approveAiPlan,
+      }),
+    ),
+  );
+  await user.click(await screen.findByRole("button", { name: a.approve }));
+  await waitFor(() => expect(approveAiPlan).toHaveBeenCalledTimes(1));
+  expect(approveAiPlan.mock.calls[0]?.[2]).toBe(2.35);
+});
+
+it("shows the plan-changed notice when the cap moved, and approves again with the cap it reads next, under a new key", async () => {
+  const user = userEvent.setup();
+  const getAiPlan = vi
+    .fn()
+    .mockResolvedValueOnce({ plan: plan({ task_cap_usd: 2 }) })
+    .mockResolvedValue({ plan: plan({ task_cap_usd: 5 }) });
+  const approveAiPlan = vi
+    .fn()
+    .mockRejectedValueOnce(new HostToolError("conflict", "plan_changed"))
+    .mockResolvedValue({
+      plan: plan({
+        state: "approved",
+        approved_at: new Date().toISOString(),
+        task_cap_usd: 5,
+      }),
+    });
+  render(rootTask(aiTransport({ getAiPlan, approveAiPlan })));
+  await user.click(await screen.findByRole("button", { name: a.approve }));
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByText(a.approveConflict)).toBeInTheDocument();
+  await user.click(within(alert).getByRole("button", { name: a.reload }));
+  await user.click(await screen.findByRole("button", { name: a.showChange }));
+  await user.click(await screen.findByRole("button", { name: a.approve }));
+  await waitFor(() => expect(approveAiPlan).toHaveBeenCalledTimes(2));
+  expect(approveAiPlan.mock.calls[0]?.[2]).toBe(2);
+  expect(approveAiPlan.mock.calls[1]?.[2]).toBe(5);
+  expect(keyOf(approveAiPlan, 1)).not.toBe(keyOf(approveAiPlan, 0));
 });
 
 it("retries a failed approval with the same key", async () => {

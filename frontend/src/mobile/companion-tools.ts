@@ -217,6 +217,8 @@ export const GATEWAY_TOOLS = [
   "list_assistant_activity",
   "get_memory_status",
   "get_ai_usage",
+  // Whether a write that got no answer was recorded: the key it asks about rides in the Idempotency-Key header.
+  "get_operation_status",
   "exclude_from_memory",
   "set_memory_settings",
   "list_connections",

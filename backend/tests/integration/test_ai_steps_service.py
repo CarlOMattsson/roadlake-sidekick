@@ -4,6 +4,8 @@ The runs of a plan (start, report, review, isolation, deletion and the audit tra
 `test_ai_steps_service_runs.py`; both files share the helpers below.
 """
 
+from dataclasses import replace
+
 import pytest
 
 from sidekick.shared.errors import ConflictError, PermissionDeniedError, ValidationError
@@ -250,6 +252,114 @@ def test_a_task_cap_below_a_step_budget_is_refused() -> None:
             task_cap_usd=1.0,
             idempotency_key=key(),
         )
+
+
+def _usd(microusd: int) -> float:
+    return microusd / 1_000_000
+
+
+def test_an_approval_with_the_task_cap_the_owner_saw_goes_through() -> None:
+    container = container_with()
+    actor = owner_actor(container)
+    drafted = plan(container, actor, [ai_item("Look it up")])
+
+    approved = container.ai_plans.approve_plan(
+        actor,
+        drafted.task.id,
+        digest=drafted.digest,
+        decision="approve",
+        seen_task_cap_usd=_usd(drafted.task_cap_microusd),
+        idempotency_key=key(),
+    )
+
+    assert approved.state is PlanState.APPROVED
+    assert approved.task_cap_microusd == drafted.task_cap_microusd
+
+
+def test_an_approval_with_an_old_task_cap_is_refused_and_changes_nothing() -> None:
+    container = container_with()
+    actor = owner_actor(container)
+    drafted = plan(container, actor, [ai_item("Look it up")])
+    seen = _usd(drafted.task_cap_microusd)
+    # The task's cap moves on after the owner looked: another approval chose a higher one.
+    container.ai_plans.approve_plan(
+        actor,
+        drafted.task.id,
+        digest=drafted.digest,
+        decision="approve",
+        task_cap_usd=seen + 1,
+        idempotency_key=key(),
+    )
+    before = container.ai_plans.get_plan(actor, drafted.task.id)
+
+    with pytest.raises(ConflictError) as raised:
+        container.ai_plans.approve_plan(
+            actor,
+            drafted.task.id,
+            digest=drafted.digest,
+            decision="approve",
+            task_cap_usd=seen + 0.5,
+            seen_task_cap_usd=seen,
+            idempotency_key=key(),
+        )
+
+    assert raised.value.reason == "plan_changed"
+    after = container.ai_plans.get_plan(actor, drafted.task.id)
+    assert after.task.version == before.task.version
+    assert after.task_cap_microusd == before.task_cap_microusd
+
+
+def test_an_approval_is_refused_when_the_default_cap_changed_since_the_owner_looked() -> None:
+    container = container_with(ai_default_task_cap_usd=1.5)
+    actor = owner_actor(container)
+    drafted = plan(container, actor, [ai_item("Look it up")])
+    seen = _usd(drafted.task_cap_microusd)
+    assert seen == 1.5
+
+    # The instance's default moves on (a setting changed and the server restarted).
+    limits = container.ai_plans.limits
+    container.ai_plans.limits = replace(limits, default_task_cap_microusd=2_500_000)
+    with pytest.raises(ConflictError) as raised:
+        container.ai_plans.approve_plan(
+            actor,
+            drafted.task.id,
+            digest=drafted.digest,
+            decision="approve",
+            seen_task_cap_usd=seen,
+            idempotency_key=key(),
+        )
+
+    assert raised.value.reason == "plan_changed"
+    assert container.ai_plans.get_plan(actor, drafted.task.id).state is PlanState.DRAFT
+    # Reading the plan again shows the new cap, and approving with it goes through.
+    now = container.ai_plans.get_plan(actor, drafted.task.id)
+    assert _usd(now.task_cap_microusd) == 2.5
+    approved = container.ai_plans.approve_plan(
+        actor,
+        drafted.task.id,
+        digest=now.digest,
+        decision="approve",
+        seen_task_cap_usd=_usd(now.task_cap_microusd),
+        idempotency_key=key(),
+    )
+    assert approved.state is PlanState.APPROVED
+
+
+def test_withdrawing_does_not_look_at_the_task_cap() -> None:
+    container = container_with()
+    actor = owner_actor(container)
+    approved = approved_plan(container, actor, [ai_item("Look it up")])
+
+    withdrawn = container.ai_plans.approve_plan(
+        actor,
+        approved.task.id,
+        digest=approved.digest,
+        decision="withdraw",
+        seen_task_cap_usd=0.01,
+        idempotency_key=key(),
+    )
+
+    assert withdrawn.state is PlanState.DRAFT
 
 
 def test_approving_the_same_key_twice_changes_nothing_the_second_time() -> None:

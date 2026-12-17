@@ -384,10 +384,11 @@ export function createWorkTransport(
         steps,
         idempotency_key: idempotencyKey,
       }),
-    approveAiPlan: (taskId, digest, idempotencyKey) =>
+    approveAiPlan: (taskId, digest, seenTaskCapUsd, idempotencyKey) =>
       call("approve_ai_plan", {
         task_id: taskId,
         digest,
+        seen_task_cap_usd: seenTaskCapUsd,
         idempotency_key: idempotencyKey,
       }),
     runAiPlan: (taskId, digest, idempotencyKey) =>

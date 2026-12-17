@@ -92,6 +92,8 @@ class StartTodayRow(BriefTaskRecord):
 
     priority_tier: Literal["top", "important", "not_now"] | None = None
     """Only with `priorities:read`, and only for a Task the board reaches; null otherwise."""
+    open_steps: int | None = None
+    """On a Task: how many of its Steps are not done; null on any other row."""
 
 
 class StartToday(ClosedRecord):
@@ -371,13 +373,18 @@ class _Composer:
         if brief.overdue_count or brief.today_count:
             rows = _today_rows(items, show_project="projects:read" in self.actor.scopes)
             tiers = self._tiers_of(rows)
+            open_steps = {item.id: item.open_steps for item in items if item.kind == "task"}
             self.parts["today"] = StartToday(
                 overdue_count=brief.overdue_count,
                 today_count=brief.today_count,
                 today_total=brief.today_count,
                 items=[
                     StartTodayRow.model_validate(
-                        {**row.model_dump(), "priority_tier": tiers.get(row.id)}
+                        {
+                            **row.model_dump(),
+                            "priority_tier": tiers.get(row.id),
+                            "open_steps": open_steps.get(row.id),
+                        }
                     )
                     for row in rows
                 ],

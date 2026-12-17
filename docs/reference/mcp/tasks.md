@@ -98,7 +98,7 @@ Access: write
 
 Scopes: requires `projects:read`, `tasks:read`, `tasks:write`.
 
-Returns: `UpdatedTaskOutput` with `task` (TaskRecord), `ignored_nulls` (array of string).
+Returns: `UpdatedTaskOutput` with `task` (TaskRecord), `ignored_nulls` (array of string), `steps_closed` (array of uuid), `steps_reopened` (array of uuid).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |

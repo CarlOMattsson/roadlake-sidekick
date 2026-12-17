@@ -4,6 +4,7 @@ import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeEach } from "vitest";
 
 import { resetDraftsForTest } from "../src/features/journal-app/draft-store";
+import { resetKeptTextsForTest } from "../src/features/mcp-apps/kept-text";
 import { resetUncertainWritesForTest } from "../src/features/mcp-apps/uncertain-writes";
 
 /*
@@ -55,7 +56,8 @@ afterEach(() => {
   localStorage.clear();
   // The journal's unsaved drafts live in module memory for the page's lifetime; each test starts without one.
   resetDraftsForTest();
-  // Writes whose answer never came live there too.
+  // Writes whose answer never came and an AI plan's review live there too, with the phone stores they were handed.
+  resetKeptTextsForTest();
   resetUncertainWritesForTest();
 });
 

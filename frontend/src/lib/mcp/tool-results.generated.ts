@@ -768,6 +768,7 @@ export type ToolResults = {
         due_at: string | null;
         id: string;
         kind: string;
+        open_steps: number | null;
         priority_tier: "top" | "important" | "not_now" | null;
         project_title: string | null;
         title: string;
@@ -1295,6 +1296,7 @@ export type ToolResults = {
         | null;
       archived_at: string | null;
       attention_requested: boolean;
+      completed_at: string | null;
       due_at: string | null;
       id: string;
       instruction: string | null;
@@ -1752,6 +1754,8 @@ export type ToolResults = {
   };
   update_task: {
     ignored_nulls: Array<string>;
+    steps_closed: Array<string>;
+    steps_reopened: Array<string>;
     task: TaskRecord;
   };
   update_task_step: {
@@ -1824,6 +1828,7 @@ export type ToolInputs = {
     decision_ticket?: string | null;
     digest: string;
     idempotency_key: string;
+    seen_task_cap_usd?: number | null;
     task_cap_usd?: number | null;
     task_id: string;
   };

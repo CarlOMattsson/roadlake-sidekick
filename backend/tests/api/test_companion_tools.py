@@ -352,6 +352,7 @@ def test_device_lists_the_tools_it_may_call_now(app: FastAPI) -> None:
         "get_library_item",
         "get_library_page",
         "get_memory_status",
+        "get_operation_status",
         "get_priorities",
         "get_process",
         "get_project",

@@ -105,9 +105,10 @@ def test_the_class_of_a_capability_is_at_least_what_the_tools_annotations_imply(
 ) -> None:
     implied = _implied_class(TOOLS[tool.name])
     assert CAPABILITY_CLASSES.index(tool.capability_class) >= CAPABILITY_CLASSES.index(implied)
-    # An app-only decision is never a plain write, whatever the annotations say.
+    # An app-only decision is never a plain write, whatever the annotations say. The status of a
+    # write is the one app-only read that decides nothing and opens no record by its own row.
     meta = TOOLS[tool.name].get("_meta") or {}
-    if meta.get(REQUIRES_APP_META):
+    if meta.get(REQUIRES_APP_META) and tool.name != "get_operation_status":
         assert tool.capability_class != "read"
 
 

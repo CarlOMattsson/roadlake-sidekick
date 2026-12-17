@@ -85,7 +85,7 @@ class ProjectListRecord(_ProjectFields):
 
 
 class RecurrenceRecord(Output):
-    """The stored recurrence rule, as `RecurrenceRule.to_data()` serialises it."""
+    """The stored recurrence rule."""
 
     frequency: Literal["daily", "weekly", "monthly", "yearly"]
     interval: int = 1
@@ -228,7 +228,9 @@ class TaskOutput(Output):
 
 
 class UpdatedTaskOutput(TaskOutput, WithIgnoredNulls):
-    """update_task's reply: the Task and the nulls that were not applied."""
+    # The Steps a completion closed (not those already done) and a reopening opened again, for undo.
+    steps_closed: list[UUID] = Field(default_factory=list[UUID])
+    steps_reopened: list[UUID] = Field(default_factory=list[UUID])
 
 
 class TaskPageOutput(Output):
@@ -413,10 +415,11 @@ class ActionRecord(Output):
 
 
 class ListedStepRecord(StepRecord):
-    """A Step as `list_task_steps` returns it, with the number of its active Actions."""
+    """A Step with its Action counts."""
 
     action_count: int = Field(ge=0)
     action_done_count: int = Field(ge=0, description="How many of the active Actions are done.")
+    completed_at: datetime | None
     ai_status: StepStatusName | None = Field(
         default=None,
         description="Where an AI Step stands, such as running; absent for an owner Step.",

@@ -1,11 +1,19 @@
 import type { RoomTransport } from "../../mcp-apps/room-types";
+import type { StepMoves } from "../../mcp-apps/step-moves";
 import { toolOffered } from "../../mcp-apps/tool-support";
 import type { ToolResults } from "@/lib/mcp/tool-results.generated";
 import type { StartHome, WaitingAgendaItem } from "./model";
 import type { MatterRead } from "./next-step-model";
 
-/** What update_task answers: the Task as the server holds it now. */
-export type TaskReply = ToolResults["update_task"];
+/**
+ * What update_task answers: the Task as the server holds it now, and the Steps the write closed with it. A host that
+ * sends no lists (the phone's routes, an older server) leaves them out.
+ */
+export type TaskReply = Omit<
+  ToolResults["update_task"],
+  "steps_closed" | "steps_reopened"
+> &
+  StepMoves;
 
 /**
  * The home view's reads and writes, each an existing tool called through the room's transport (the host's

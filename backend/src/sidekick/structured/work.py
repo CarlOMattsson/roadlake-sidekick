@@ -42,12 +42,13 @@ from sidekick.structured.work_records import (
     TaskOutput,
     TaskPageOutput,
     TaskRecord,
+    UpdatedTaskOutput,
     WorkItemPageOutput,
     WorkItemRecord,
     end_of_day_due_at,
 )
 from sidekick.tasks.application import RescheduleTaskItem, UpdateTaskCommand
-from sidekick.tasks.application.models import TaskDetailRead
+from sidekick.tasks.application.models import TaskDetailRead, TaskUpdate
 from sidekick.tasks.application.serialization import task_public_data
 from sidekick.tasks.domain import Priority, Task, TaskStatus
 from sidekick.work.application.models import HierarchyNode, WorkQuery, WorkRow
@@ -357,11 +358,63 @@ def update_task_structured(
     correlation_id: str | None = None,
     only_if_status: TaskStatus | None = None,
 ) -> TaskOutput:
-    """Update one Task through `TaskService.update`; the structured content of `update_task`.
+    """Update one Task through `TaskService.update`; the structured content of the companion's
+    task update.
 
     `only_if_status` is the use case's own atomic status guard (the companion's reopen).
     """
 
+    return _updated_task(
+        container,
+        actor,
+        task_id,
+        version=version,
+        idempotency_key=idempotency_key,
+        changes=changes,
+        correlation_id=correlation_id,
+        only_if_status=only_if_status,
+    )[0]
+
+
+def update_task_with_steps_structured(
+    container: Container,
+    actor: Actor,
+    task_id: UUID,
+    *,
+    version: int,
+    idempotency_key: str,
+    changes: TaskChanges,
+    correlation_id: str | None = None,
+) -> UpdatedTaskOutput:
+    """The structured content of `update_task`: the Task and the Steps its status change moved."""
+
+    output, update = _updated_task(
+        container,
+        actor,
+        task_id,
+        version=version,
+        idempotency_key=idempotency_key,
+        changes=changes,
+        correlation_id=correlation_id,
+    )
+    return UpdatedTaskOutput(
+        task=output.task,
+        steps_closed=list(update.steps_closed),
+        steps_reopened=list(update.steps_reopened),
+    )
+
+
+def _updated_task(
+    container: Container,
+    actor: Actor,
+    task_id: UUID,
+    *,
+    version: int,
+    idempotency_key: str,
+    changes: TaskChanges,
+    correlation_id: str | None,
+    only_if_status: TaskStatus | None = None,
+) -> tuple[TaskOutput, TaskUpdate]:
     # The reply lists the record's tags (projects:read); refuse before anything is written.
     container.work_tags.require_record_tags_readable(actor, "task")
     patch = changes.model_dump(exclude_unset=True)
@@ -371,7 +424,7 @@ def update_task_structured(
         patch["tags"] = tuple(patch["tags"] or ())
     if patch.get("priority") is not None:
         patch["priority"] = Priority(patch["priority"])
-    task = container.tasks.update(
+    update = container.tasks.update_with_steps(
         actor,
         task_id,
         version=version,
@@ -381,7 +434,7 @@ def update_task_structured(
         only_if_status=only_if_status,
     )
     slugs = [tag.slug for tag in container.work_tags.for_record(actor, "task", task_id)]
-    return TaskOutput(task=task_record(task, slugs))
+    return TaskOutput(task=task_record(update.task, slugs)), update
 
 
 def _ai_statuses(container: Container, actor: Actor, task_id: UUID) -> dict[UUID, StepStatusName]:
@@ -416,6 +469,7 @@ def task_steps_structured(
                 **step_record(step).model_dump(),
                 action_count=action_counts.get(step.id, no_actions).active,
                 action_done_count=action_counts.get(step.id, no_actions).completed,
+                completed_at=step.completed_at,
                 ai_status=ai_statuses.get(step.id),
             )
             for step in page.items

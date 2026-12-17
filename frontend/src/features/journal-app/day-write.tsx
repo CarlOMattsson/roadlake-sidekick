@@ -5,7 +5,7 @@ import { KeyScope } from "../mcp-apps/ui/key-scope";
 import { PlusIcon } from "../mcp-apps/ui/icons";
 import type { RoomHeadButton } from "../mcp-apps/ui/room-head";
 import { ownerNoon } from "../mcp-apps/app-timezone";
-import { settledOf } from "../mcp-apps/operation-status";
+import { settledOf, statusRefused } from "../mcp-apps/operation-status";
 import {
   checkUncertain,
   forgetWrite,
@@ -184,7 +184,7 @@ export function useDayWrite({
   /**
    * A save of a new entry on `date` whose answer never came, looked for on the server (uncertain-writes.ts keeps it).
    * Where the host answers get_operation_status the server is asked by the save's key: recorded, never recorded (a new
-   * save is safe) or still being saved. Otherwise, or when that question fails, the day is read and an entry with the
+   * save is safe) or still being saved. Otherwise, or when the phone is refused the question (403), the day is read and an entry with the
    * written title that the day did not hold before the save is that save (the day read names titles only, so the text
    * itself is not compared). Found, the draft is dropped, and on the day shown the form closes as after a save. A check
    * that cannot be made rejects, and the save stays open.
@@ -193,7 +193,11 @@ export function useDayWrite({
     let read: JournalDay | undefined;
     const found = await checkUncertain(NEW_ENTRY, date, async (held) => {
       const status = transport.writeStatus
-        ? await transport.writeStatus(held.key).then(settledOf, () => undefined)
+        ? await transport.writeStatus(held.key).then(settledOf, (error) => {
+            // Only a refusal sends the check to the day's own read; a question that could not be made leaves the save open.
+            if (statusRefused(error)) return undefined;
+            throw error;
+          })
         : undefined;
       if (status === "not_done" || status === "in_progress") return status;
       // Read by the day alone, it may say "not made" only a few seconds after the save went out.

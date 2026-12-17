@@ -325,6 +325,19 @@
         "pattern": "^[0-9a-f]{64}$",
         "type": "string"
       },
+      "seen_task_cap_usd": {
+        "anyOf": [
+          {
+            "exclusiveMinimum": 0,
+            "maximum": 1000,
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
       "task_cap_usd": {
         "anyOf": [
           {
@@ -2421,6 +2434,22 @@
   "get_memory_status": {
     "additionalProperties": false,
     "properties": {},
+    "type": "object"
+  },
+  "get_operation_status": {
+    "additionalProperties": false,
+    "properties": {
+      "operation": {
+        "enum": [
+          "write_journal_entry",
+          "decide_communication_draft"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "operation"
+    ],
     "type": "object"
   },
   "get_priorities": {

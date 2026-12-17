@@ -6,7 +6,7 @@ import {
   putDraft,
   useJournalDrafts,
 } from "@/features/journal-app/draft-store";
-import type { DraftKeeper } from "@/features/mcp-apps/room-types";
+import type { TextKeeper } from "@/features/mcp-apps/room-types";
 import {
   rememberUncertain,
   uncertainWrite,
@@ -40,7 +40,7 @@ function controlled() {
       ended.add(listener);
       return () => void ended.delete(listener);
     },
-  } satisfies DraftKeeper;
+  } satisfies TextKeeper;
   return {
     store,
     reads,
@@ -86,7 +86,7 @@ describe("the draft store and the phone's encrypted store", () => {
     const first = controlled();
     const second = controlled();
     const { result, rerender } = renderHook(
-      ({ store }: { store: DraftKeeper }) => useJournalDrafts(store),
+      ({ store }: { store: TextKeeper }) => useJournalDrafts(store),
       { initialProps: { store: first.store } },
     );
     first.reads[0]!.resolve(undefined);

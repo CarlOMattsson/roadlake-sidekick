@@ -1,5 +1,7 @@
 import { vi } from "vitest";
 
+import type { KeptSlot } from "@/features/mcp-apps/kept-text";
+
 import type {
   ConfirmReason,
   ConfirmResult,
@@ -43,6 +45,8 @@ type MockedMethod =
   | "retryQueuedWrite"
   | "removeQueuedWrite"
   | "takeShare"
+  | "readText"
+  | "keepText"
   | "confirmDecision";
 
 export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
@@ -119,6 +123,17 @@ export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
     typeof vi.fn<(options: { key: string }) => Promise<{ removed: boolean }>>
   >;
   takeShare: ReturnType<typeof vi.fn<() => Promise<{ share?: SharedText }>>>;
+  /** What the page kept on the phone, by slot (the encrypted store): a slot is absent when nothing is kept in it. */
+  texts: Map<KeptSlot, string>;
+  readText: ReturnType<
+    typeof vi.fn<(options: { slot: KeptSlot }) => Promise<{ text?: string }>>
+  >;
+  /** Every keep, in order; an empty text erases the slot, as on the phone. `keepText.mockResolvedValueOnce` fails one. */
+  keepText: ReturnType<
+    typeof vi.fn<
+      (options: { slot: KeptSlot; text: string }) => Promise<{ kept: boolean }>
+    >
+  >;
   /**
    * The question the phone puts before a guarded decision (decision-confirm.ts). Answers yes unless a test says no with
    * `mockResolvedValueOnce({ confirmed: false, reason: "canceled" })`; every call is kept for `expect`.
@@ -273,6 +288,17 @@ export function fakeNative(
     return Promise.resolve(share ? { share } : {});
   });
 
+  const texts = new Map<KeptSlot, string>();
+  const readText = vi.fn((options: { slot: KeptSlot }) => {
+    const text = texts.get(options.slot);
+    return Promise.resolve(text === undefined ? {} : { text });
+  });
+  const keepText = vi.fn((options: { slot: KeptSlot; text: string }) => {
+    if (options.text === "") texts.delete(options.slot);
+    else texts.set(options.slot, options.text);
+    return Promise.resolve({ kept: true });
+  });
+
   const confirmDecision = vi.fn<
     (options: { reason: ConfirmReason }) => Promise<ConfirmResult>
   >(() => Promise.resolve({ confirmed: true }));
@@ -286,6 +312,9 @@ export function fakeNative(
     uploadJournalPhoto,
     confirmDecision,
     takeShare,
+    texts,
+    readText,
+    keepText,
     receiveShare: (share) => {
       sharedText = share;
       for (const listener of shareListeners) listener();
@@ -368,6 +397,7 @@ export function fakeNative(
     requests,
     losePairing: () => {
       state = { paired: false };
+      texts.clear();
       for (const listener of listeners) listener();
     },
   };

@@ -351,21 +351,34 @@ describe("a decision about the reply", () => {
     await waitFor(() => expect(room.uncertain()).toBeUndefined());
   });
 
-  it("reads the matter again when the host cannot answer the status question", async () => {
+  it("reads the matter when the phone is refused the status question (403), and it moved on", async () => {
     const room = open(
       draftRecord(),
       () => Promise.reject(new Error("the answer was lost")),
-      () => Promise.reject(new Error("unknown tool")),
+      () => Promise.reject(new HostToolError("forbidden")),
     );
     await room.ready();
     room.tap();
     await room.settled();
-    const reads = room.reads.mock.calls.length;
+    expect(room.uncertain()?.state).toBe("unknown");
+    room.server.draft = draftRecord(approved);
     room.checkDecision();
-    await waitFor(() =>
-      expect(room.reads.mock.calls.length).toBeGreaterThan(reads),
+    await waitFor(() => expect(room.uncertain()).toBeUndefined());
+  });
+
+  it("leaves the decision open when the status question fails for another reason", async () => {
+    const room = open(
+      draftRecord(),
+      () => Promise.reject(new Error("the answer was lost")),
+      () => Promise.reject(new Error("offline")),
     );
-    expect(room.check()).toBe("idle");
+    await room.ready();
+    room.tap();
+    await room.settled();
+    room.checkDecision();
+    await waitFor(() => expect(room.uncertain()?.checkFailed).toBe(true));
+    // Whether it was recorded is as open as before: the matter read again, at the same version, does not say it was not.
+    expect(room.uncertain()?.state).toBe("unknown");
   });
 
   it("shows the new text and asks for a new tap when the draft changed in between", async () => {

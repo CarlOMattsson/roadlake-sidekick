@@ -7,8 +7,10 @@ import {
   type TaskStatusValue,
   type WorkTask,
   type WorkTaskChanges,
+  type WorkTaskUpdate,
   type WorkTransport,
 } from "../transport/transport";
+import { stepsClosedBy } from "../../mcp-apps/step-moves";
 import { detailDate } from "../view/parts/detail-date";
 import type { DetailFrame } from "../view/parts/use-detail-frame";
 import type { DoneReceipt } from "./task-cycle";
@@ -128,7 +130,7 @@ export function useTaskWrites({
    */
   function saveTask(
     changes: WorkTaskChanges,
-    then?: (next: WorkTask) => void,
+    then?: (next: WorkTask, answer: WorkTaskUpdate) => void,
     receipt = false,
   ) {
     if (!task || frame.flight.isRunning()) return;
@@ -148,7 +150,7 @@ export function useTaskWrites({
         setTask(withCarried(task, result.task));
         if (changes.status !== undefined) onStepsChanged();
         if (changes.project_id) readTaskAgain();
-        then?.(result.task);
+        then?.(result.task, result);
         frame.setEditing(false);
         onSaved();
         if (receipt) onDoneWritten();
@@ -234,15 +236,16 @@ export function useTaskWrites({
     const before = task.due_at ?? null;
     const lastCompleted = task.last_completed_at ?? null;
     const was = task.status;
-    const steps = openSteps;
     saveTask(
       { status },
-      (next) => {
+      (next, answer) => {
         if (status !== "completed") return;
+        // The Steps the server closed with the Task, by the answer's list; the count at the press where it lists none.
+        const steps = stepsClosedBy(answer, openSteps);
         const done: DoneReceipt | undefined = isRecurringCycle(next, before)
           ? { kind: "cycle", from: before, lastCompleted }
           : isTaskStatus(was)
-            ? { kind: "finished", was, ...(steps > 0 ? { steps } : {}) }
+            ? { kind: "finished", was, ...(steps ? { steps } : {}) }
             : undefined;
         if (onDone) onDone({ task: next, was, receipt: done });
         else if (done) setReceipt(done);

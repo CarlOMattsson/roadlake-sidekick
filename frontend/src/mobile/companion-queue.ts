@@ -6,7 +6,11 @@
  */
 import { HostToolError } from "@/features/mcp-apps/bridge";
 
-import type { TakeBackResult } from "@/features/mcp-apps/room-types";
+import { offerTextKeepers, type KeptSlot } from "@/features/mcp-apps/kept-text";
+import type {
+  TakeBackResult,
+  TextKeeper,
+} from "@/features/mcp-apps/room-types";
 import { forgetAllWrites } from "@/features/mcp-apps/uncertain-writes";
 
 import { isRecord } from "./companion-plan";
@@ -38,12 +42,16 @@ export type NativeForTransport = Pick<SidekickNativePlugin, "request"> &
       | "queueShoppingAdd"
       | "queueRecordWrite"
       | "queuedWrites"
-      | "readJournalDrafts"
-      | "keepJournalDrafts"
+      | "readText"
+      | "keepText"
       | "confirmDecision"
       | "addListener"
     >
   >;
+
+/** The slots the transport hands to the page's own state; the journal's draft is taken by the journal room (`offline`). */
+const PAGE_SLOTS = ["uncertain-writes", "plan-reviews", "plan-drafts"] as const;
+const KEPT_SLOTS: readonly KeptSlot[] = [...PAGE_SLOTS, "journal-drafts"];
 
 const NOTHING_QUEUED = {
   purchases: [],
@@ -65,9 +73,20 @@ export class TransportOutbox {
   private readonly listeners = new Set<() => void>();
   private readonly endListeners = new Set<() => void>();
 
+  /** The phone's encrypted places for the page's own text, by slot; none from an older phone build. */
+  private readonly keepers = new Map<KeptSlot, TextKeeper>();
+
   constructor(private readonly native: NativeForTransport) {
     // Writes whose answer never came belong to this pairing: they are forgotten with it.
     this.onPairingEnded(forgetAllWrites);
+    if (!native.readText || !native.keepText) return;
+    for (const slot of KEPT_SLOTS) this.keepers.set(slot, this.keeperOf(slot));
+    // What the page keeps for itself on the phone: the open writes and an AI plan's review and changes.
+    offerTextKeepers(
+      Object.fromEntries(
+        PAGE_SLOTS.map((slot) => [slot, this.keepers.get(slot)]),
+      ),
+    );
   }
 
   /** The outbox as the phone holds it; nothing when it cannot be read. */
@@ -301,15 +320,21 @@ export class TransportOutbox {
   }
 
   /**
-   * The journal's unsaved draft, kept encrypted by the phone (room-types.ts `DraftKeeper`). An older phone build has no
-   * such store: nothing is read and nothing is kept, and the draft lives in the page only.
+   * The phone's encrypted place for the page's own text in `slot` (room-types.ts `TextKeeper`): the journal's unsaved draft,
+   * the writes whose answer never came, an AI plan's review and changes. Undefined from an older phone build, which has no
+   * such store: the state then lives in the page only.
    */
-  async readDrafts(): Promise<string | undefined> {
-    return (await this.native.readJournalDrafts?.())?.text;
+  keeper(slot: KeptSlot): TextKeeper | undefined {
+    return this.keepers.get(slot);
   }
 
-  async keepDrafts(text: string): Promise<boolean> {
-    return (await this.native.keepJournalDrafts?.({ text }))?.kept === true;
+  private keeperOf(slot: KeptSlot): TextKeeper {
+    return {
+      read: async () => (await this.native.readText?.({ slot }))?.text,
+      keep: async (text) =>
+        (await this.native.keepText?.({ slot, text }))?.kept === true,
+      onEnded: (listener) => this.onPairingEnded(listener),
+    };
   }
 
   /** The stand-in of a journal entry written without a network, for the room that opens it; not found once it is sent. */

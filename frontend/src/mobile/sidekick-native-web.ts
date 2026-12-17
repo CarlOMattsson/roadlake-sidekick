@@ -92,11 +92,11 @@ export class SidekickNativeWeb implements SidekickNativePlugin {
       records: [],
     });
   }
-  /** A browser keeps no journal draft: the page's own state is all there is. */
-  readJournalDrafts(): Promise<{ text?: string }> {
+  /** A browser keeps no text for the page: the page's own state is all there is. */
+  readText(): Promise<{ text?: string }> {
     return Promise.resolve({});
   }
-  keepJournalDrafts(): Promise<{ kept: boolean }> {
+  keepText(): Promise<{ kept: boolean }> {
     return Promise.resolve({ kept: false });
   }
   retryQueuedWrite(): Promise<{ retried: boolean }> {

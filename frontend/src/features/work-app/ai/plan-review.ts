@@ -282,6 +282,7 @@ function isPlan(value: unknown): value is WorkAiPlan {
  */
 const reviews = taskSessionStore<PlanReview>(
   "sidekick.work.aiPlanReview:",
+  "plan-reviews",
   (value) => {
     if (typeof value !== "object" || value === null) return undefined;
     const kept: PlanReview = {};

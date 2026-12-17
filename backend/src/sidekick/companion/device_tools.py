@@ -102,6 +102,13 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
         ),
         DeviceTool("get_memory_status", "companion:control:read"),
         DeviceTool("get_ai_usage", "companion:control:read"),
+        # Whether a write this device sent without an answer was recorded. The key it asks about is
+        # the `Idempotency-Key` header, as for a write. It is a change report, so it sits with the
+        # Control reads and adds no capability. The row opens no record: the call holds the read
+        # scope of the write's room only when the device holds that room's capability, so a phone
+        # without the Journal capability gets no answer about a journal write, and the owner's id
+        # bounds the lookup, so another owner's key is `unknown`.
+        DeviceTool("get_operation_status", "companion:control:read"),
         DeviceTool("exclude_from_memory", "companion:memory:write"),
         DeviceTool("set_memory_settings", "companion:memory:erase", also="companion:control:read"),
         DeviceTool("list_connections", "companion:connections:admin"),
@@ -454,7 +461,7 @@ _UNREVIEWED_WORK: Final = (
     "undo_suggestion",
 )
 
-_UNREVIEWED_START: Final = ("get_start", "get_operation_status")
+_UNREVIEWED_START: Final = ("get_start",)
 
 _UNREVIEWED_COMMUNICATIONS: Final = (
     "set_communication_context",

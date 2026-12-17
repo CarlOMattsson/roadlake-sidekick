@@ -286,6 +286,30 @@ async def test_approving_a_plan_that_changed_since_the_owner_saw_it_is_refused()
 
 @pytest.mark.asyncio
 @pytest.mark.integration
+async def test_approving_with_a_task_cap_other_than_the_one_the_owner_saw_is_refused() -> None:
+    world = _world()
+    task, plan = await _planned(world)
+    seen = plan["task_cap_usd"]
+    result = await _call(
+        world, world.full, "approve_ai_plan",
+        task_id=task["id"], digest=plan["digest"], seen_task_cap_usd=seen + 1,
+    )  # fmt: skip
+    assert result.is_error
+    assert result.structured_content is not None
+    assert result.structured_content["code"] == "conflict"
+    assert result.structured_content["reason"] == "plan_changed"
+    still = await _ok(world, world.full, "get_ai_plan", task_id=task["id"])
+    assert still["plan"]["state"] == "draft"
+    approved = await _ok(
+        world, world.full, "approve_ai_plan",
+        task_id=task["id"], digest=plan["digest"], seen_task_cap_usd=seen,
+    )  # fmt: skip
+    assert approved["plan"]["state"] == "approved"
+    assert approved["plan"]["task_cap_usd"] == seen
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
 async def test_a_draft_plan_can_be_rewritten_before_approval() -> None:
     world = _world()
     task, plan = await _planned(world)

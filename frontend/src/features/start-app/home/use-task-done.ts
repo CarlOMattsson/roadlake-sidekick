@@ -1,6 +1,7 @@
 import { useRef, useState, type RefObject } from "react";
 
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
+import { stepsClosedBy } from "../../mcp-apps/step-moves";
 import type { useReceipt } from "../../mcp-apps/ui/receipt";
 import type { HomeLabels } from "./labels";
 import type { StartTodayRow } from "./model";
@@ -95,8 +96,16 @@ export function useTaskDone({
           api.reopen && task.status === "completed"
             ? { label: t.undo, onUndo: () => reopen(row, task.version) }
             : undefined;
+        // The steps the tick closed with the task: the answer's own list, else the count the row held (a replay). A
+        // recurring task comes back open with its steps reset, so no step was closed and the row's count says nothing.
+        const steps = stepsClosedBy(
+          reply,
+          task.status === "completed" ? (row.open_steps ?? 0) : 0,
+        );
         receipt.show({
-          message: t.taskDone(row.title),
+          message: steps
+            ? t.taskDoneWithSteps(row.title, steps)
+            : t.taskDone(row.title),
           ...(back ? { undo: back } : {}),
         });
         reload();
