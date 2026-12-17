@@ -107,7 +107,7 @@ describe("the draft editor", () => {
     await userEvent.click(ready);
     expect(draft.save).toHaveBeenCalledWith("ready_for_review");
     expect(screen.getByText("Sparat")).toBeTruthy();
-    expect(standing()).toMatch(/^Utkast · Claude skrev senast/);
+    expect(standing()).toMatch(/^Utkast · Claude skrev \d\d:\d\d$/);
     expect(
       screen.getByText(
         "Inget skickas härifrån. Du godkänner texten när den är klar, och Claude skickar när du ber om det.",
@@ -121,16 +121,14 @@ describe("the draft editor", () => {
     ).toBeTruthy();
   });
 
-  it("offers Keep writing once the draft is ready to review", async () => {
+  it("offers Edit once the draft is ready to review", async () => {
     const draft = api(editorFrom(server({ state: "ready_for_review" })));
     render(<DraftPane labels={sv} draft={draft} />);
     expect(standing()).toMatch(/^Klart att granska · /);
     // The text is read now, not written.
     expect(screen.queryByRole("textbox")).toBeNull();
     await settle();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Fortsätt skriva" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Redigera" }));
     expect(draft.save).toHaveBeenCalledWith("editing");
   });
 

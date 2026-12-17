@@ -184,7 +184,7 @@ for (const [width, theme] of [
     await expect(next.locator("h4")).toHaveCount(1);
     // The rest of Start is still there under it.
     await expect(
-      app.getByRole("heading", { level: 3, name: "Idag (4)" }),
+      app.getByRole("heading", { level: 3, name: "Att göra idag (4)" }),
     ).toBeVisible();
     await expectFits(next);
     await shot(page, `forsta-kort-${width}-${theme}-sv`);

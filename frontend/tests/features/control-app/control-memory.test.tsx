@@ -250,6 +250,51 @@ describe("MemoryView status", () => {
     expect(pause.previousElementSibling).toHaveClass("control-headrow");
   });
 
+  it("says what pausing does before it is pressed, and what stands while it is paused, as the server does it", () => {
+    const { unmount } = render(
+      <MemoryView
+        initial={status}
+        transport={makeTransport(vi.fn())}
+        labels={controlSv}
+      />,
+    );
+    // Pausing stops new updates; recall answers "paused", so Claude cannot ask about what is kept.
+    expect(screen.getByText(controlSv.pauseNote)).toBeVisible();
+    expect(controlSv.pauseNote).toMatch(/stoppar nya uppdateringar/);
+    expect(controlSv.pauseNote).toMatch(/Claude kan inte fråga/);
+    expect(screen.queryByText(controlSv.pausedNote)).toBeNull();
+    unmount();
+    render(
+      <MemoryView
+        initial={{ ...status, settings: { ...settings, paused: true } }}
+        transport={makeTransport(vi.fn())}
+        labels={controlSv}
+      />,
+    );
+    expect(screen.getByText(controlSv.pausedNote)).toBeVisible();
+    expect(screen.queryByText(controlSv.pauseNote)).toBeNull();
+  });
+
+  it("says what Off means under Källor, and never calls the memory deleted, gone or permanent in its new lines", () => {
+    for (const labels of [controlSv, controlEn]) {
+      for (const text of [
+        labels.pauseNote,
+        labels.pausedNote,
+        labels.sourcesNote,
+        labels.memoryExplain,
+        labels.memoryExplainModel,
+      ])
+        expect(text).not.toMatch(/rader|borta|för gott|permanent|delet|gone/i);
+    }
+    expect(controlEn.pauseNote).toMatch(/Claude can’t ask/);
+    expect(controlEn.sourcesNote).toMatch(/^Off:/);
+  });
+
+  it("keeps the 'N på väg' form for the records on their way", () => {
+    expect(controlSv.countWaiting(2)).toBe("2 på väg");
+    expect(controlEn.countWaiting(2)).toBe("2 on the way");
+  });
+
   it("names the modes in both languages (locale parity)", () => {
     expect(controlSv.domainOn).toBe("På");
     expect(controlSv.domainOnPaused).toBe("På · pausad");
@@ -263,7 +308,7 @@ describe("MemoryView status", () => {
       />,
     );
     expect(
-      screen.getByText(metaLine("On · 12 entries in memory · 2 being added")),
+      screen.getByText(metaLine("On · 12 entries in memory · 2 on the way")),
     ).toBeVisible();
     const sw = screen.getByRole("switch", { name: "Journal: on" });
     expect(sw.textContent).toBe("");
@@ -475,7 +520,12 @@ describe("MemoryView changes", () => {
           name: labels === controlSv ? "Pausa minnet" : "Pause memory",
         }),
       );
-      expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+      const note = await screen.findByText(sentence);
+      // The owner's own "no" is a calm note; a phone without a lock is a caution.
+      expect(note).toHaveAttribute(
+        "data-refusal",
+        code === "confirmation_declined" ? "declined" : "no_lock",
+      );
       expect(
         screen.queryByRole("button", {
           name: labels === controlSv ? "Försök igen" : "Try again",
@@ -728,7 +778,9 @@ describe("MemoryView sources heading", () => {
     );
     const section = screen.getByRole("heading", { level: 3, name: "Källor" });
     expect(section).toHaveClass("control-section");
-    expect(section.nextElementSibling?.tagName).toBe("UL");
+    // A short line says what Off means for a source, then the list.
+    expect(section.nextElementSibling).toHaveTextContent(controlSv.sourcesNote);
+    expect(section.nextElementSibling?.nextElementSibling?.tagName).toBe("UL");
     unmount();
     render(
       <MemoryView

@@ -21,9 +21,10 @@ export type ConnectionsLabels = {
   noneActive: string;
   usedWhen: (when: string) => string;
   neverUsed: string;
-  expiresOn: (date: string) => string;
-  /** A personal token issued without an end date. */
-  noEnd: string;
+  /** The row's own line under the meta line: until when the access holds ("Gäller till 2 okt 2027"). */
+  validUntil: (date: string) => string;
+  /** The same line for a credential without an end date: it holds until it is revoked. */
+  validUntilRevoked: string;
   expiredOn: (date: string) => string;
   revokedWhen: (when: string) => string;
   /** The toggle of a row's permissions: its count. */
@@ -36,13 +37,13 @@ export type ConnectionsLabels = {
   revokeLabel: (title: string) => string;
   revoking: string;
   revokeQuestion: (title: string) => string;
-  /** What revoking does to this kind: it stops at once, how to get it back, and that it cannot be undone. */
+  /** What revoking does to this kind: access ends at once, how to get it back, and that it cannot be undone. */
   revokeDetail: Record<Kind, string>;
   revokeWatchDetail: string;
   revokeYes: string;
   revokeNo: string;
-  /** The receipt after a revoke ("Återkallad: Pixel 8", see `receiptText`). */
-  revokedReceipt: string;
+  /** The receipt after a revoke, naming the connection ("Åtkomsten för Pixel 8 är återkallad"). */
+  revokedReceipt: (title: string) => string;
   revokeForbidden: string;
   /** A phone is not revoked from itself: the server refuses with the reason `own_device`. */
   revokeOwnDevice: string;
@@ -107,8 +108,8 @@ export const connectionsEn: ConnectionsLabels = {
   noneActive: "No connection is active right now.",
   usedWhen: (when) => `used ${when}`,
   neverUsed: "never used",
-  expiresOn: (date) => `expires ${date}`,
-  noEnd: "no end date",
+  validUntil: (date) => `Valid until ${date}`,
+  validUntilRevoked: "Valid until it is revoked",
   expiredOn: (date) => `expired ${date}`,
   revokedWhen: (when) => `revoked ${when}`,
   capabilitiesCount: (count) =>
@@ -119,20 +120,20 @@ export const connectionsEn: ConnectionsLabels = {
   revoke: "Revoke",
   revokeLabel: (title) => `Revoke ${title}`,
   revoking: "Revoking…",
-  revokeQuestion: (title) => `Revoke “${title}”?`,
+  revokeQuestion: (title) => `Revoke access for ${title}?`,
   revokeDetail: {
     companion_device:
-      "The phone stops reaching Sidekick at once and has to be paired again. This can’t be undone.",
+      "The phone loses access to Sidekick at once. To connect again you have to pair it again. This can’t be undone.",
     personal_token:
-      "The token stops working at once and a new one has to be created. This can’t be undone.",
+      "The token loses access to Sidekick at once. To connect again you have to create a new token. This can’t be undone.",
     webhook_token:
-      "The webhook stops working at once and a new token has to be created. This can’t be undone.",
+      "The webhook loses access to Sidekick at once. To connect again you have to create a new token. This can’t be undone.",
   },
   revokeWatchDetail:
-    "The watch stops reaching Sidekick at once and has to be paired again. This can’t be undone.",
+    "The watch loses access to Sidekick at once. To connect again you have to pair it again. This can’t be undone.",
   revokeYes: "Revoke",
   revokeNo: "Cancel",
-  revokedReceipt: "Revoked",
+  revokedReceipt: (title) => `Access for ${title} is revoked`,
   revokeForbidden: "This connection may not revoke other connections.",
   revokeOwnDevice:
     "A phone can’t revoke itself. Revoke it from another device, or disconnect it in its own settings.",
@@ -142,7 +143,8 @@ export const connectionsEn: ConnectionsLabels = {
     "This connection may not manage other connections, but you can do it on the server’s command line with sidekick-admin, sidekick-companion and sidekick-webhooks.",
   connectionsTruncated:
     "The list is cut short: the oldest ended connections aren’t shown.",
-  connectorNote: "The Claude connector itself is managed in Claude’s settings.",
+  connectorNote:
+    "Here you revoke access for phones, personal tokens and webhooks. The connection to Claude is managed in Claude’s settings.",
   capabilityAreas: CAPABILITY_AREAS_EN,
   capabilityVerbs: {
     read: "read",
@@ -172,8 +174,8 @@ export const connectionsSv: ConnectionsLabels = {
   noneActive: "Ingen anslutning är aktiv just nu.",
   usedWhen: (when) => `använd ${when}`,
   neverUsed: "aldrig använd",
-  expiresOn: (date) => `går ut ${date}`,
-  noEnd: "inget slutdatum",
+  validUntil: (date) => `Gäller till ${date}`,
+  validUntilRevoked: "Gäller tills den återkallas",
   expiredOn: (date) => `gick ut ${date}`,
   revokedWhen: (when) => `återkallad ${when}`,
   capabilitiesCount: (count) =>
@@ -184,20 +186,20 @@ export const connectionsSv: ConnectionsLabels = {
   revoke: "Återkalla",
   revokeLabel: (title) => `Återkalla ${title}`,
   revoking: "Återkallar…",
-  revokeQuestion: (title) => `Återkalla ”${title}”?`,
+  revokeQuestion: (title) => `Återkalla åtkomsten för ${title}?`,
   revokeDetail: {
     companion_device:
-      "Telefonen slutar nå Sidekick direkt och måste paras ihop igen. Det går inte att ångra.",
+      "Telefonen förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du para ihop den på nytt. Det går inte att ångra.",
     personal_token:
-      "Token slutar fungera direkt och en ny måste skapas. Det går inte att ångra.",
+      "Token förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du skapa en ny token. Det går inte att ångra.",
     webhook_token:
-      "Webhooken slutar fungera direkt och en ny token måste skapas. Det går inte att ångra.",
+      "Webhooken förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du skapa en ny token. Det går inte att ångra.",
   },
   revokeWatchDetail:
-    "Klockan slutar nå Sidekick direkt och måste paras ihop igen. Det går inte att ångra.",
+    "Klockan förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du para ihop den på nytt. Det går inte att ångra.",
   revokeYes: "Återkalla",
   revokeNo: "Avbryt",
-  revokedReceipt: "Återkallad",
+  revokedReceipt: (title) => `Åtkomsten för ${title} är återkallad`,
   revokeForbidden:
     "Den här anslutningen får inte återkalla andra anslutningar.",
   revokeOwnDevice:
@@ -209,7 +211,7 @@ export const connectionsSv: ConnectionsLabels = {
   connectionsTruncated:
     "Listan är avkortad: de äldsta avslutade anslutningarna visas inte.",
   connectorNote:
-    "Själva kopplingen till Claude hanteras i Claudes inställningar.",
+    "Här återkallar du åtkomst för telefoner, personliga token och webhooks. Kopplingen till Claude hanteras i Claudes inställningar.",
   capabilityAreas: CAPABILITY_AREAS_SV,
   capabilityVerbs: {
     read: "läsa",

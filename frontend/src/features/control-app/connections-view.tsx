@@ -14,7 +14,7 @@ import {
   type Notice,
 } from "./control-parts";
 import { focusRowNear } from "./focus-row";
-import { receiptText, type ControlLabels } from "./labels";
+import type { ControlLabels } from "./labels";
 import {
   CONNECTIONS_REFUSED,
   errorReason,
@@ -34,7 +34,7 @@ const INLINE_CONNECTIONS = 2;
 
 type ConnectionsTransport = Pick<
   ControlTransport,
-  "connections" | "revokeConnection"
+  "connections" | "revokeConnection" | "confirmsOnPhone"
 >;
 
 /**
@@ -42,9 +42,15 @@ type ConnectionsTransport = Pick<
  * ones first, each with its kind, when it was last used and when it ends, and its permissions behind a toggle. The
  * revoked and expired ones are folded away under "Avslutade (n)", quiet and without actions.
  *
- * One action per active row, Återkalla. It asks first, in the row, naming the connection, what revoking costs and that it
- * cannot be undone; only the owner's yes calls revoke_connection (the app's call, proved by a decision ticket). A revoked row stays where it was,
- * quiet and marked revoked, while the view is open; the receipt bar says what happened.
+ * One action per active row, Återkalla. It asks first, in the row and in its place (the row's own button gives way to the
+ * question while it is open), naming the connection, what revoking costs and that it cannot be undone; on the phone it
+ * also says that the phone asks for its own confirmation next. Only the owner's yes calls revoke_connection (the app's
+ * call, proved by a decision ticket). A revoked row stays where it was, quiet and marked revoked, while the view is open;
+ * the receipt bar says "Åtkomsten för Pixel 8 är återkallad".
+ *
+ * Which row is this very phone is not known to the page (the list names no current device and the pairing keeps its id
+ * native), so no row is marked "Den här telefonen"; the server refuses a phone's revoke of itself (`own_device`) and the
+ * row says so.
  *
  * Where this connection may not read the list (it lacks the owner scope), the view is one calm sentence that points to
  * the server's command line, with no Try again: asking again cannot change the answer.
@@ -153,7 +159,7 @@ export function ConnectionsView({
             },
       );
       onModelContext?.(labels.modelNote.revoked);
-      receipt.show({ message: receiptText(labels.revokedReceipt, item.label) });
+      receipt.show({ message: labels.revokedReceipt(item.label) });
     } catch (error) {
       setConfirming(null);
       setFailedRow(item.id);
@@ -213,7 +219,7 @@ export function ConnectionsView({
     active.some((row) => row.id === failedRow);
   const locale = labels.locale;
 
-  /** The kind, then when it was last used and when it ends (or ended), in the app's words for times. */
+  /** The kind, then when it was last used (or when it ended), in the app's words for times. */
   function metaOf(row: ConnectionRecord): string {
     const kind = isWatch(row)
       ? labels.watchKind
@@ -225,10 +231,18 @@ export function ConnectionsView({
     const used = row.last_used_at
       ? labels.usedWhen(whenText(row.last_used_at, now(), locale))
       : labels.neverUsed;
-    const ends = row.expires_at
-      ? labels.expiresOn(dateText(row.expires_at, now(), locale))
-      : labels.noEnd;
-    return `${kind} · ${used} · ${ends}`;
+    return `${kind} · ${used}`;
+  }
+
+  /**
+   * Until when an active connection holds, a line of its own so a date is never cut across two lines: its end date, or
+   * "until it is revoked" when it has none (a credential without an end date holds until the owner revokes it).
+   */
+  function validityOf(row: ConnectionRecord): string | undefined {
+    if (row.status !== "active") return undefined;
+    return row.expires_at
+      ? labels.validUntil(dateText(row.expires_at, now(), locale))
+      : labels.validUntilRevoked;
   }
 
   function toggleCaps(id: string) {
@@ -244,6 +258,8 @@ export function ConnectionsView({
     const count = row.capabilities.length;
     const capsOpen = live && openCaps.has(row.id);
     const regionId = `${capsId}-${index}`;
+    const asking = confirming === row.id;
+    const validity = validityOf(row);
     const actions = live ? (
       <>
         {count > 0 ? (
@@ -259,7 +275,7 @@ export function ConnectionsView({
             <ChevronDownIcon size={16} />
           </button>
         ) : null}
-        {transport.revokeConnection ? (
+        {transport.revokeConnection && !asking ? (
           <button
             type="button"
             className="sk-btn--secondary sk-btn--compact control-row-btn control-erase-btn control-revoke-btn"
@@ -269,7 +285,12 @@ export function ConnectionsView({
               if (node) revokeButtons.current.set(row.id, node);
               else revokeButtons.current.delete(row.id);
             }}
-            onClick={() => setConfirming(row.id)}
+            onClick={() => {
+              // An answer to an earlier try does not stand over the new question.
+              setNotice(undefined);
+              setFailedRow(null);
+              setConfirming(row.id);
+            }}
           >
             {labels.revoke}
           </button>
@@ -289,7 +310,7 @@ export function ConnectionsView({
             ))}
           </ul>
         ) : null}
-        {confirming === row.id ? (
+        {asking ? (
           <ConfirmErase
             question={labels.revokeQuestion(row.label)}
             detail={
@@ -297,6 +318,9 @@ export function ConnectionsView({
                 ? labels.revokeWatchDetail
                 : labels.revokeDetail[row.kind]
             }
+            {...(transport.confirmsOnPhone
+              ? { note: labels.confirmOnPhone }
+              : {})}
             yes={busy === row.id ? labels.revoking : labels.revokeYes}
             no={labels.revokeNo}
             busy={busy !== null}
@@ -312,6 +336,7 @@ export function ConnectionsView({
       <ControlRow
         primary={row.label}
         secondary={metaOf(row)}
+        {...(validity ? { note: validity } : {})}
         quiet={!live}
         stackedAction
         action={actions}

@@ -17,6 +17,7 @@ import {
   communicationsTarget,
   dueCards,
   failedParts,
+  insightSource,
   isQuiet,
   readyRows,
   recordTarget,
@@ -38,7 +39,9 @@ import type { TaskDoneState } from "./use-task-done";
 /**
  * The page under its title: the blocks get_start sent, in their order, or the quiet day's one line. "Nästa steg" (one
  * card at a time, next-step.tsx) stands first under the day's sentences; everything the page showed before it is
- * still there under it.
+ * still there under it. The order is fixed; the weight follows what asks for the owner (astra §8): the day's sentence
+ * opens what it speaks of, the ready card is compact with its act first, the ways on are one line each, and today's
+ * work list comes high on the first screen.
  */
 export function HomeBlocks({
   start: served,
@@ -92,6 +95,15 @@ export function HomeBlocks({
   const quiet = isQuiet(start, ready.hidden);
 
   const insight = start.insight?.text.trim() ? start.insight : undefined;
+  // The sentence opens the waiting Task it speaks of, when that row is known (astra S03, S20).
+  const source = insight ? insightSource(start) : undefined;
+  const moreToday = today ? todayMore(today) : 0;
+  const openReview =
+    review && onNavigate && dueCards(start) > 0
+      ? () => onNavigate(review)
+      : undefined;
+  const openSuggestions =
+    suggestions && onNavigate ? () => onNavigate(suggestions) : undefined;
   const suggestionsLine = suggestionsMeta(start, t);
   const automationsLine = automationsMeta(start, t);
   const communicationsLine = communicationsMeta(start, t);
@@ -102,7 +114,16 @@ export function HomeBlocks({
   return (
     <>
       {stale}
-      {insight ? (
+      {insight && source && onNavigate ? (
+        <ul className="start-home-insight start-home-insight--row">
+          <Row
+            primary={insight.text}
+            secondary={<span className="start-home-meta">{source.title}</span>}
+            navigates
+            onOpen={() => onNavigate(waitingTarget(source))}
+          />
+        </ul>
+      ) : insight ? (
         <div className="start-home-insight">
           <InsightLine text={insight.text} locale={t.dateLocale} />
           {insight.written_by === "ai" ? (
@@ -140,7 +161,10 @@ export function HomeBlocks({
       ) : null}
 
       {rows.length > 0 || failed.has("ready") ? (
-        <section className="start-home-block" aria-labelledby={`${ids}-ready`}>
+        <section
+          className="start-home-block start-home-block--ready"
+          aria-labelledby={`${ids}-ready`}
+        >
           <h3 className="start-inbox-section" id={`${ids}-ready`}>
             {t.readyHeading}
           </h3>
@@ -162,37 +186,40 @@ export function HomeBlocks({
         </section>
       ) : null}
 
-      {/* The count alone: a card is asked in the review, never on the home view. */}
-      {review && onNavigate && dueCards(start) > 0 ? (
-        <div className="start-home-block">
-          <ul className="start-home-links" aria-label={t.review}>
-            <Row
-              primary={t.review}
-              secondary={
-                <span data-waiting="true">{t.reviewDue(dueCards(start))}</span>
-              }
-              navigates
-              onOpen={() => onNavigate(review)}
-            />
-          </ul>
-        </div>
-      ) : null}
-
-      {suggestions && onNavigate ? (
-        <div className="start-home-block">
+      {/* The two ways on share one block, one line each where they fit (astra S10, S11): the name, then its count
+          on the right. The suggestions' count is in the text colour (they wait on the owner's answer, S13); the
+          review's is muted (it is there for the day, S04). A review card is asked in the review, never here. */}
+      {openReview || openSuggestions ? (
+        <div className="start-home-block start-home-block--ways">
           {notice("suggestions")}
-          <ul className="start-home-links" aria-label={t.suggestions}>
-            <Row
-              primary={t.suggestions}
-              secondary={
-                suggestionsLine ? (
-                  <span data-waiting="true">{suggestionsLine}</span>
-                ) : undefined
-              }
-              navigates
-              onOpen={() => onNavigate(suggestions)}
-            />
-          </ul>
+          {openReview ? (
+            <ul className="start-home-links" aria-label={t.review}>
+              <Row
+                primary={t.review}
+                secondary={
+                  <span className="start-home-meta">
+                    {t.reviewDue(dueCards(start))}
+                  </span>
+                }
+                navigates
+                onOpen={openReview}
+              />
+            </ul>
+          ) : null}
+          {openSuggestions ? (
+            <ul className="start-home-links" aria-label={t.suggestions}>
+              <Row
+                primary={t.suggestions}
+                secondary={
+                  suggestionsLine ? (
+                    <span data-waiting="true">{suggestionsLine}</span>
+                  ) : undefined
+                }
+                navigates
+                onOpen={openSuggestions}
+              />
+            </ul>
+          ) : null}
         </div>
       ) : (
         notice("suggestions")
@@ -245,6 +272,14 @@ export function HomeBlocks({
                           >
                             {meta.due}
                           </span>
+                          {meta.time ? (
+                            <>
+                              {" "}
+                              <span className="start-home-time">
+                                {meta.time}
+                              </span>
+                            </>
+                          ) : null}
                           {meta.project ? ` · ${meta.project}` : null}
                         </span>
                       }
@@ -258,14 +293,22 @@ export function HomeBlocks({
                   );
                 })}
               </ul>
+              {/* The list's way on is a row like the other ways on (astra S19): "Öppna Agenda", how many more, ›. */}
               {onNavigate ? (
-                <OpenButton
-                  label={t.openAgenda}
-                  more={
-                    todayMore(today) > 0 ? t.more(todayMore(today)) : undefined
-                  }
-                  onOpen={() => onNavigate(agenda)}
-                />
+                <ul className="start-home-links start-home-agenda">
+                  <Row
+                    primary={t.openAgenda}
+                    secondary={
+                      moreToday > 0 ? (
+                        <span className="start-home-meta">
+                          {t.moreTasks(moreToday)}
+                        </span>
+                      ) : undefined
+                    }
+                    navigates
+                    onOpen={() => onNavigate(agenda)}
+                  />
+                </ul>
               ) : null}
             </>
           ) : null}
@@ -294,7 +337,7 @@ export function HomeBlocks({
                     primary={row.title}
                     secondary={
                       <span className="start-home-meta">
-                        {waitingMeta(row, now, t)}
+                        {waitingMeta(row, t)}
                       </span>
                     }
                     navigates={Boolean(onNavigate)}
@@ -362,14 +405,12 @@ export function HomeBlocks({
   );
 }
 
-/** A list's way on in the full view: "Öppna Agenda · 1 till ›", a tertiary button on the rows' text edge. */
+/** The quiet day's way on: "Öppna Agenda ›", a tertiary button on the rows' text edge. */
 export function OpenButton({
   label,
-  more,
   onOpen,
 }: {
   label: string;
-  more?: string;
   onOpen: () => void;
 }) {
   return (
@@ -378,15 +419,7 @@ export function OpenButton({
       className="sk-btn--open start-home-open"
       onClick={onOpen}
     >
-      <span>
-        {label}
-        {more ? (
-          <>
-            {" "}
-            <span className="start-home-open-more">{`· ${more}`}</span>
-          </>
-        ) : null}
-      </span>
+      <span>{label}</span>
       <ChevronRightIcon />
     </button>
   );

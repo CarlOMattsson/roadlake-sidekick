@@ -123,7 +123,7 @@ describe("a bought row holds its place and its Ångra is in the receipt bar", ()
     // The one status (role="status") tells assistive technology what happened.
     expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
     expect(container.querySelector('[role="status"]')).toHaveTextContent(
-      `${shoppingEn.bought}: Milk`,
+      shoppingEn.boughtReceipt("Milk"),
     );
     expect(container.querySelector(".shopping-undo-item")).toBeNull();
   });

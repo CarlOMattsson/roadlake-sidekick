@@ -7,6 +7,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "../../mcp-apps/ui/icons";
 import { KeyScope } from "../../mcp-apps/ui/key-scope";
 import {
   moveDueToDay,
+  relativeDue,
   ownerClockTime,
   ownerDueAt,
   ownerDayPlus,
@@ -16,6 +17,18 @@ import { triageDueAt } from "../shared/work-items";
 import { useUndoHold } from "../../mcp-apps/ui/undo-hold";
 import { PropLabel } from "../../mcp-apps/ui/chip-choices";
 import { taskPlaceLabelsFor } from "./task-place-labels";
+import type { WorkTask } from "../transport/transport";
+
+/** How late an open Task is, for the detail's meta line under the title (undefined for a done Task or one with no date). */
+export function lateLine(task: WorkTask, t: WorkLabels) {
+  return task.due_at && task.status !== "completed"
+    ? relativeDue(
+        task.due_at,
+        new Date(),
+        t.dateLocale.startsWith("sv") ? "sv" : "en",
+      )
+    : undefined;
+}
 
 /** The ⋯ is the one shared glyph of mcp-apps/ui/icons.tsx. */
 export { MoreIcon } from "../../mcp-apps/ui/icons";

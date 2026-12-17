@@ -921,8 +921,10 @@ if [ "$PARALLEL" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
     group_pids+=($!)
   done
   echo "check-all: ${#PARALLEL_GROUPS[@]} groups of stages run at the same time; their output follows, group by group"
+  # A group that exits non-zero has failed a stage outside record's reach: its status counts as a failure too.
+  group_failed=0
   for pid in "${group_pids[@]}"; do
-    wait "$pid" || true
+    wait "$pid" || group_failed=1
   done
   group_index=0
   for group in "${PARALLEL_GROUPS[@]}"; do
@@ -947,6 +949,9 @@ if [ "$PARALLEL" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
   for line in "${RESULTS[@]}"; do
     case "$line" in FAILED*) FAILED=1 ;; esac
   done
+  if [ "$group_failed" -eq 1 ]; then
+    FAILED=1
+  fi
   rm -rf -- "$STAGE_DIR"
 else
   for name in "${STAGE_ORDER[@]}"; do run_named "$name"; done

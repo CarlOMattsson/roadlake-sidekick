@@ -151,7 +151,11 @@ test("sandboxed MCP App initializes, reads and writes through the host on a mobi
   await expect(heldRow.locator(".shopping-held")).toBeVisible();
   const bar = app.locator(".sk-receipt-slot .sk-receipt");
   await expect(bar).toBeVisible();
-  await expect(bar.locator(".sk-receipt__message")).toContainText("Bought:");
+  await expect(bar.locator(".sk-receipt__message")).toContainText(
+    "marked as bought.",
+  );
+  // The item name is an XSS string: its markup must stay text in the receipt, never become an element.
+  await expect(bar.locator(".sk-receipt__message img")).toHaveCount(0);
   await expect(bar.getByRole("button", { name: "Undo" })).toBeVisible();
   // The row has no Undo of its own any more.
   await expect(app.getByRole("button", { name: /^Undo bought / })).toHaveCount(

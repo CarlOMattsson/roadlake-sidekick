@@ -23,11 +23,14 @@ export function useRowState({
   items,
   root,
   mounted,
+  onShift,
 }: {
   /** The records of the page, to find the row an expired Undo belongs to. */
   items: WorkItemRecord[];
   root: RefObject<HTMLElement | null>;
   mounted: RefObject<boolean>;
+  /** Runs when a row starts to fold away and when it is gone: the rows under the thumb move (see `useTapGuard`). */
+  onShift?: () => void;
 }) {
   const [overrides, setOverrides] = useState<Record<string, Override>>({});
   // The changes still offered as Undo, one per row (UNDO_MS each), by row key; the ref holds the latest at once, so a
@@ -162,6 +165,7 @@ export function useRowState({
     const finish = () => {
       leaveTimers.current.delete(key);
       if (!mounted.current) return;
+      onShift?.();
       setLeaving((all) => {
         const rest = { ...all };
         delete rest[key];
@@ -187,6 +191,7 @@ export function useRowState({
       typeof matchMedia === "function" &&
       matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (still || !row) return finish();
+    onShift?.();
     setLeaving((all) => ({ ...all, [key]: row.offsetHeight }));
     leaveTimers.current.set(key, window.setTimeout(finish, LEAVE_MS));
   }

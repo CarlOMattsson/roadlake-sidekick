@@ -170,7 +170,9 @@ export const communicationsEn = {
   body: "Text",
   unsaved: "Not saved yet",
   markReady: "Mark as ready",
-  backToEditing: "Keep writing",
+  backToEditing: "Edit",
+  /** The draft card's action while a ready draft waits for the owner's decision. */
+  reviewDraft: "Review draft",
   discard: "Discard draft",
   discardAsk: "Discard the draft? It can’t be brought back.",
   discardYes: "Discard",
@@ -187,8 +189,8 @@ export const communicationsEn = {
     owner: (time: string) => `You wrote ${time}`,
   },
   wroteLast: {
-    assistant: (time: string) => `Claude wrote last at ${time}`,
-    owner: (time: string) => `You wrote last at ${time}`,
+    assistant: (time: string) => `Claude wrote ${time}`,
+    owner: (time: string) => `You wrote ${time}`,
   },
   draftNoSending:
     "Nothing is sent from here. You approve the text when it is ready, and Claude sends it when you ask.",
@@ -422,7 +424,8 @@ export const communicationsSv: CommunicationsLabels = {
   body: "Text",
   unsaved: "Inte sparat än",
   markReady: "Markera som klart",
-  backToEditing: "Fortsätt skriva",
+  backToEditing: "Redigera",
+  reviewDraft: "Granska utkast",
   discard: "Kasta utkastet",
   discardAsk: "Kasta utkastet? Det går inte att få tillbaka.",
   discardYes: "Kasta",
@@ -438,8 +441,8 @@ export const communicationsSv: CommunicationsLabels = {
     owner: (time: string) => `Du skrev ${time}`,
   },
   wroteLast: {
-    assistant: (time: string) => `Claude skrev senast ${time}`,
-    owner: (time: string) => `Du skrev senast ${time}`,
+    assistant: (time: string) => `Claude skrev ${time}`,
+    owner: (time: string) => `Du skrev ${time}`,
   },
   draftNoSending:
     "Inget skickas härifrån. Du godkänner texten när den är klar, och Claude skickar när du ber om det.",

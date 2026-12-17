@@ -765,6 +765,25 @@
   margin-bottom: 0;
 }
 
+/* The phone's own confirmation said no (ConfirmationNote, confirmation-note.tsx). A declined fingerprint is the owner's
+   choice, not a failure: a neutral box in the body colour, never the danger red. A missing screen lock keeps the caution
+   tone. The doubled class beats the rooms' generic [role="alert"] box above, which it otherwise matches. */
+.sk-refused.sk-refused {
+  box-sizing: border-box;
+  margin: var(--sk-s2) 0;
+  padding: var(--sk-s2) var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: var(--sk-surface);
+  color: var(--sk-fg);
+  font: var(--sk-type-meta);
+}
+.sk-refused.sk-refused[data-refusal="no_lock"] {
+  border-color: var(--sk-warning-line);
+  background: var(--sk-warning-bg);
+  color: var(--sk-warning-fg);
+}
+
 /* A failed read (ErrorNotice, placement card, designsystem §3 Tillstånd): no box and no second line. It stands
    where the list starts, in the row system: the 24 px ⚠ in the danger line colour, centred in the 36 px leading column
    (mid x 34), and at x 52 the heading (the row type at 600) with the primary "Försök igen" under it. The tripled class

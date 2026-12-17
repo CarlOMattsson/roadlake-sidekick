@@ -262,7 +262,7 @@ describe("control entry shows the card for each answer", () => {
       screen.getByRole("heading", { name: "Borttaget" }),
     ).toBeInTheDocument();
     expect(document.querySelector("p.control-meta")).toHaveTextContent(
-      /^\d+ (borttagen|borttagna) · kan återställas$/,
+      /^\d+ (post|poster) kan återställas$/,
     );
     expect(screen.getByText("Förbered pitchen")).toBeInTheDocument();
   });

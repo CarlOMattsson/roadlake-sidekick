@@ -19,6 +19,27 @@ export function useBoardFocus(
   },
 ) {
   const { page, preview, busy, undos, expanded } = enabledBy;
+  /**
+   * The Undo of a card has run out and the card goes where its new status puts it. Focus that stands on the card goes
+   * to the next card of the column it stood in, else the one before, else the card itself where it is still drawn,
+   * else the heading: the reader stays in the column and is not dropped on the page. Focus elsewhere stays.
+   */
+  function keepInColumn(taskId: string | undefined) {
+    if (!taskId) return;
+    const cards = Array.from(
+      rootRef.current?.querySelectorAll<HTMLElement>("[data-card-id]") ?? [],
+    );
+    const card = cards.find((node) => node.dataset.cardId === taskId);
+    if (!card || !card.contains(document.activeElement)) return;
+    const column = Array.from(
+      card
+        .closest("section")
+        ?.querySelectorAll<HTMLElement>("[data-card-id]") ?? [],
+    );
+    const at = column.indexOf(card);
+    const near = column[at + 1] ?? (at > 0 ? column[at - 1] : undefined);
+    wantedRef.current = { kind: "card", id: near?.dataset.cardId ?? taskId };
+  }
   useEffect(() => {
     const want = wantedRef.current;
     if (want === undefined) return;
@@ -35,4 +56,5 @@ export function useBoardFocus(
     (target ?? headingRef.current)?.focus();
     // `page`, `preview`, `busy`, `undos` and `expanded` are not read inside: they are the triggers that run the effect again.
   }, [wantedRef, rootRef, headingRef, page, preview, busy, undos, expanded]);
+  return { keepInColumn };
 }

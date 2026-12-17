@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "../../mcp-apps/ui/states";
 import { copyTime } from "../../mcp-apps/app-timezone";
+import { useTapGuard } from "../../mcp-apps/tap-guard";
 import { useDoneHandoff } from "../shared/done-handoff";
 import { WorkEmpty } from "../shared/work-empty";
 import { type WorkLabels } from "../shared/labels";
@@ -117,7 +118,14 @@ export function AgendaView({
   const root = useRef<HTMLElement>(null);
   const mounted = useMounted();
   const { page } = frame;
-  const rows = useRowState({ items: page.items, root, mounted });
+  // Taps wait a moment after the rows under the thumb moved (a done row folds away, the list comes back under a Task).
+  const guard = useTapGuard();
+  const rows = useRowState({
+    items: page.items,
+    root,
+    mounted,
+    onShift: guard.shifted,
+  });
   const menu = useRowMenu(root);
   const { query, setQuery, clearSearch } = useAgendaQuery(controls);
   // The `doneToday` fold last in the Agenda is folded until opened, as the Work room's `completed` fold.
@@ -128,6 +136,8 @@ export function AgendaView({
   }, [moves]);
   // A Task marked done in its own view comes back here on its row, `completed` with its Ångra, as after a tick here.
   useDoneHandoff("agenda", ({ task, undo }) => {
+    // The list is back under the thumb that pressed "Markera klar": that tap's second half must not tick a row.
+    guard.shifted();
     const record = page.items.find(
       (item) => item.kind === "task" && item.id === task.id,
     );
@@ -254,6 +264,7 @@ export function AgendaView({
     sending,
     waiting,
     doneTasks,
+    guard,
   };
   // Every change of a row is confirmed in the receipt bar at the agenda's foot, with Ångra; the row keeps its new state
   // and its height until the bar's time is up (designsystem §0.6).

@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { buttonClass } from "../mcp-apps/ui/button";
-import { confirmationText } from "../mcp-apps/ui/confirmation-text";
+import { ConfirmationNote } from "../mcp-apps/ui/confirmation-note";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { DraftLetter, OutLink } from "./draft-letter";
 import { draftForm, missingFor, type ServerDraft } from "./draft-state";
@@ -204,6 +204,13 @@ function ReviewFoot({
   const question = useAskClaude(sendMessage);
   const asked = question.state === "asked";
   const held = saving || deciding !== null || stale || behind;
+  // A line that appears over the buttons pushes them down: after the phone's own dialog they are brought back into
+  // view with the line, moving the page as little as it must (astra 2026-12-16, 41).
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const shown = Boolean((confirmation || refused || failed) && !held);
+  useEffect(() => {
+    if (shown) actionsRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [shown]);
   // Until the read of this copy has come, it is not known what can be decided: the button waits instead of vanishing.
   const can = (decision: Decision) =>
     server.decisions?.includes(decision) ?? true;
@@ -261,6 +268,8 @@ function ReviewFoot({
   );
 
   let hint: string | null = null;
+  /** The one sentence over the hint the owner must not miss: what the button does and does not do. */
+  let lead: string | null = null;
   let actions: ReactNode[] = [];
   switch (form) {
     case "ready": {
@@ -278,12 +287,14 @@ function ReviewFoot({
         actions.push(ask("primary", t.askRewrite, t.askRewriteText));
       } else if (!can("approve")) hint = t.notHere;
       else {
+        lead = t.approveLead;
         hint = t.approveHint(service);
         actions.push(decide("approve", "primary", t.approve, t.approving));
       }
       break;
     }
     case "approved":
+      lead = t.approvedLead;
       hint = t.sendHint(service);
       actions = [
         // Taking an approval back needs no proof of who asks: without one it goes as a plain change of the draft.
@@ -346,11 +357,20 @@ function ReviewFoot({
     case "draft":
       break;
   }
-  if (asked) hint = t.asked;
+  if (asked) {
+    lead = null;
+    hint = t.asked;
+  }
   return (
     <>
       {hint ? (
-        <p className="comm-hint" role={asked ? "status" : undefined}>
+        <p
+          className="comm-hint"
+          data-lead={lead ? "" : undefined}
+          role={asked ? "status" : undefined}
+        >
+          {lead ? <strong className="comm-hint__lead">{lead}</strong> : null}
+          {lead ? " " : null}
           {hint}
         </p>
       ) : null}
@@ -360,9 +380,7 @@ function ReviewFoot({
         </p>
       ) : null}
       {confirmation && !held ? (
-        <p className="comm-row-error" role="alert">
-          {confirmationText(confirmation, labels.dateLocale)}
-        </p>
+        <ConfirmationNote refusal={confirmation} locale={labels.dateLocale} />
       ) : null}
       {refused && !held ? (
         <p className="comm-row-error" role="alert">
@@ -374,7 +392,9 @@ function ReviewFoot({
           {t.askFailed}
         </p>
       ) : null}
-      <div className="comm-draft__actions">{actions}</div>
+      <div className="comm-draft__actions" ref={actionsRef}>
+        {actions}
+      </div>
     </>
   );
 }

@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 
@@ -119,9 +125,23 @@ describe("Radera för gott on a task row", () => {
     );
 
     const question = screen.getByRole("group", {
-      name: "Radera ”Förbered pitchen” för gott? Det går inte att ångra.",
+      name: "Radera uppgiften för gott? Förbered pitchen",
     });
     expect(question).toHaveFocus();
+    // It names the task, says it cannot be restored and that the phone asks next, in a neutral box.
+    expect(within(question).getByText("Förbered pitchen")).toBeVisible();
+    expect(
+      within(question).getByText("Den kan inte återställas efteråt."),
+    ).toBeVisible();
+    expect(
+      within(question).getByText("Telefonen ber dig bekräfta i nästa steg."),
+    ).toBeVisible();
+    expect(
+      within(question).getByRole("button", { name: "Radera för gott" }),
+    ).toBeEnabled();
+    expect(
+      within(question).getByRole("button", { name: "Avbryt" }),
+    ).toHaveClass("sk-btn--secondary");
     expect(erase).not.toHaveBeenCalled();
     // The other buttons wait while the question stands open.
     expect(
@@ -129,7 +149,7 @@ describe("Radera för gott on a task row", () => {
     ).toBeDisabled();
   });
 
-  it("calls erase with the row and one key only after Radera", async () => {
+  it("calls erase with the row and one key only after Radera för gott", async () => {
     const user = userEvent.setup();
     const { transport, erase } = makeTransport();
     renderTrash([task], transport);
@@ -137,7 +157,7 @@ describe("Radera för gott on a task row", () => {
     await user.click(
       screen.getByRole("button", { name: "Radera Förbered pitchen för gott" }),
     );
-    await user.click(screen.getByRole("button", { name: "Radera" }));
+    await user.click(screen.getByRole("button", { name: "Radera för gott" }));
 
     await waitFor(() => expect(erase).toHaveBeenCalledTimes(1));
     expect(erase).toHaveBeenCalledWith(task, expect.any(String));
@@ -190,7 +210,7 @@ describe("Radera för gott on a task row", () => {
     await user.click(
       screen.getByRole("button", { name: "Radera Förbered pitchen för gott" }),
     );
-    await user.click(screen.getByRole("button", { name: "Radera" }));
+    await user.click(screen.getByRole("button", { name: "Radera för gott" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Kan inte raderas: uppgiften har steg eller länkar kvar, eller ändrades. Ta bort dem i Claude.",
@@ -217,10 +237,13 @@ describe("Radera för gott on a task row", () => {
     );
     expect(
       screen.getByRole("group", {
-        name: "Delete “Förbered pitchen” permanently? This can’t be undone.",
+        name: "Delete the task permanently? Förbered pitchen",
       }),
     ).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getByText("It can’t be restored afterwards.")).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Delete permanently" }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Can’t delete: the task still has steps or links, or it was changed. Remove them in Claude.",
@@ -254,11 +277,20 @@ describe("Radera för gott on a task row", () => {
       );
       await user.click(
         screen.getByRole("button", {
-          name: labels === controlSv ? "Radera" : "Delete",
+          name: labels === controlSv ? "Radera för gott" : "Delete permanently",
         }),
       );
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+      const note = await screen.findByText(sentence);
+      // The owner's own "no" is a calm note, not an error; a phone without a lock keeps the caution tone.
+      expect(note).toHaveAttribute(
+        "data-refusal",
+        code === "confirmation_declined" ? "declined" : "no_lock",
+      );
+      expect(note).toHaveAttribute(
+        "role",
+        code === "confirmation_declined" ? "status" : "alert",
+      );
       expect(screen.getByText("Förbered pitchen")).toBeVisible();
       expect(screen.queryByRole("button", { name: labels.retry })).toBeNull();
       expect(erase).toHaveBeenCalledTimes(1);
@@ -275,7 +307,7 @@ describe("Radera för gott on a task row", () => {
     await user.click(
       screen.getByRole("button", { name: "Radera Förbered pitchen för gott" }),
     );
-    await user.click(screen.getByRole("button", { name: "Radera" }));
+    await user.click(screen.getByRole("button", { name: "Radera för gott" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Det gick inte att radera.",
@@ -287,7 +319,7 @@ describe("Radera för gott on a task row", () => {
 });
 
 describe("what cannot be deleted for good", () => {
-  it("gives a journal entry and a shopping item no delete button, and says why", () => {
+  it("gives a journal entry and a shopping item no delete button, and says why on their own rows", () => {
     const { transport } = makeTransport();
     renderTrash([note, goods, task], transport);
 
@@ -301,11 +333,47 @@ describe("what cannot be deleted for good", () => {
     expect(
       screen.getByRole("button", { name: "Radera Förbered pitchen för gott" }),
     ).toBeVisible();
-    expect(
-      screen.getByText(
-        "Dagboksinlägg och varor kan inte raderas för gott, bara återställas.",
-      ),
-    ).toBeVisible();
+    // The reason stands on the rows it holds for, once each, and the foot says nothing about "dagboksinlägg".
+    const rows = screen.getAllByRole("listitem");
+    expect(within(rows[0]!).getByText("Kan bara återställas")).toBeVisible();
+    expect(within(rows[1]!).getByText("Kan bara återställas")).toBeVisible();
+    expect(within(rows[2]!).queryByText("Kan bara återställas")).toBeNull();
+    expect(screen.queryByText(/Dagboksinlägg/i)).toBeNull();
+    // Every Återställ stands under its row's text, on the left, whatever else the row offers.
+    for (const row of rows)
+      expect(row.querySelector(".control-row-action--stacked")).not.toBeNull();
+  });
+
+  it("says in the summary how many can be restored and how many can be deleted for good, when they differ", () => {
+    const { transport } = makeTransport();
+    renderTrash([task, second, note], transport);
+
+    expect(screen.getByText("3 poster kan återställas")).toBeVisible();
+    expect(screen.getByText("2 kan raderas för gott")).toBeVisible();
+  });
+
+  it("leaves the second summary line out when every row can be deleted for good", () => {
+    const { transport } = makeTransport();
+    renderTrash([task, second], transport);
+
+    expect(screen.getByText("2 poster kan återställas")).toBeVisible();
+    expect(screen.queryByText(/kan raderas för gott/)).toBeNull();
+  });
+
+  it("says that none can be deleted for good when the trash holds only other records", () => {
+    const { transport } = makeTransport();
+    renderTrash([note, goods], transport);
+
+    expect(screen.getByText("Ingen kan raderas för gott")).toBeVisible();
+  });
+
+  it("says it in English too", () => {
+    const { transport } = makeTransport();
+    renderTrash([task, note], transport, controlEn);
+
+    expect(screen.getByText("2 items can be restored")).toBeVisible();
+    expect(screen.getByText("1 can be deleted permanently")).toBeVisible();
+    expect(screen.getByText("Can only be restored")).toBeVisible();
   });
 
   it("offers no deleting at all where the transport has none (Claude)", () => {
@@ -314,7 +382,8 @@ describe("what cannot be deleted for good", () => {
 
     expect(screen.queryByRole("button", { name: /Radera/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Töm/ })).toBeNull();
-    expect(screen.queryByText(/kan inte raderas för gott/)).toBeNull();
+    expect(screen.queryByText(/kan raderas för gott/)).toBeNull();
+    expect(screen.queryByText("Kan bara återställas")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Återställ Förbered pitchen" }),
     ).toBeVisible();
@@ -355,11 +424,15 @@ describe("Töm papperskorgen", () => {
       );
       await user.click(
         screen.getByRole("button", {
-          name: labels === controlSv ? "Radera" : "Delete",
+          name: labels === controlSv ? "Radera för gott" : "Delete permanently",
         }),
       );
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+      const note = await screen.findByText(sentence);
+      expect(note).toHaveAttribute(
+        "data-refusal",
+        code === "confirmation_declined" ? "declined" : "no_lock",
+      );
       expect(screen.queryByRole("button", { name: labels.retry })).toBeNull();
       expect(empty).toHaveBeenCalledTimes(1);
     },
@@ -372,12 +445,45 @@ describe("Töm papperskorgen", () => {
 
     await user.click(screen.getByRole("button", { name: "Töm papperskorgen" }));
 
+    const question = screen.getByRole("group", {
+      name: "Radera 2 uppgifter för gott?",
+    });
+    expect(question).toHaveFocus();
+    // It says how many records of which kind stay, the one exception and that it cannot be undone.
     expect(
-      screen.getByRole("group", {
-        name: "Radera 2 uppgifter för gott? Dagboksinlägg och varor ligger kvar. Det går inte att ångra.",
-      }),
-    ).toHaveFocus();
+      within(question).getByText(
+        "Kvar blir 1 post: Dagboksanteckning (1). Uppgifter som fortfarande har steg eller länkar blir också kvar. Det går inte att ångra.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(question).getByText("Telefonen ber dig bekräfta i nästa steg."),
+    ).toBeVisible();
     expect(empty).not.toHaveBeenCalled();
+  });
+
+  it("stands after the list, not before it", () => {
+    const { transport } = makeTransport();
+    renderTrash([task, second, note], transport);
+
+    const list = screen.getByRole("list", { name: "Borttaget" });
+    const button = screen.getByRole("button", { name: "Töm papperskorgen" });
+    expect(
+      list.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("names every other kind that stays, with its count", async () => {
+    const user = userEvent.setup();
+    const { transport } = makeTransport();
+    renderTrash([task, note, goods, { ...note, id: "x1" }], transport);
+
+    await user.click(screen.getByRole("button", { name: "Töm papperskorgen" }));
+
+    expect(
+      screen.getByText(
+        /^Kvar blir 3 poster: Dagboksanteckning \(2\), Inköpsvara \(1\)\./,
+      ),
+    ).toBeVisible();
   });
 
   it("says at least N while the server holds more rows", async () => {
@@ -415,7 +521,7 @@ describe("Töm papperskorgen", () => {
     renderTrash([task, second, note], transport);
 
     await user.click(screen.getByRole("button", { name: "Töm papperskorgen" }));
-    await user.click(screen.getByRole("button", { name: "Radera" }));
+    await user.click(screen.getByRole("button", { name: "Radera för gott" }));
 
     await waitFor(() => expect(empty).toHaveBeenCalledTimes(1));
     expect(empty).toHaveBeenCalledWith(expect.any(String));
@@ -436,11 +542,16 @@ describe("Töm papperskorgen", () => {
 
     await user.click(screen.getByRole("button", { name: "Empty the trash" }));
     expect(
-      screen.getByRole("group", {
-        name: "Delete 2 tasks permanently? Journal entries and shopping items stay. This can’t be undone.",
-      }),
+      screen.getByRole("group", { name: "Delete 2 tasks permanently?" }),
     ).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(
+      screen.getByText(
+        "Tasks that still have steps or links stay too. This can’t be undone.",
+      ),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Delete permanently" }),
+    );
 
     expect(await screen.findByText("2 deleted")).toBeVisible();
   });

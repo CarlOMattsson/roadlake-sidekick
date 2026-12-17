@@ -622,6 +622,22 @@
   height: 16px;
   color: var(--sk-muted);
 }
+.sidekick-communications .comm-paper__cta {
+  display: flex;
+  align-items: center;
+  gap: var(--sk-s1);
+  justify-self: start;
+  min-height: var(--sk-tap);
+  margin-block-end: calc(var(--sk-s2) * -1);
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-communications .comm-paper__cta > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
 .sidekick-communications .comm-paper__state {
   flex: 1;
   min-width: 0;
@@ -704,6 +720,68 @@
 }
 .sidekick-communications .comm-letter__id {
   color: var(--sk-muted);
+}
+/* The recipients get the whole width under "Till (2)": a name over its address, and a step of air between two
+   recipients so the second is not read as part of the first (astra 2026-12-16, 25, 26). */
+.sidekick-communications .comm-letter__fact[data-wide] {
+  display: grid;
+  gap: 2px;
+}
+.sidekick-communications .comm-letter__fact[data-wide] > dd {
+  gap: var(--sk-s2);
+  margin-block-end: var(--sk-s1);
+}
+/* The matter's own thread and its fold share a line; opened, the ids take the next one. */
+.sidekick-communications .comm-letter__fact > dd:has(> .comm-letter__more) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sk-s3);
+}
+.sidekick-communications .comm-letter__more[open] {
+  flex-basis: 100%;
+}
+/* The fold's summary is a whole tap high: the name beside it lines up with the link's words, not the row's top. */
+.sidekick-communications .comm-letter__fact:has(> dd > .comm-letter__more) {
+  align-items: baseline;
+}
+.sidekick-communications .comm-letter__who {
+  display: grid;
+  min-width: 0;
+  font: var(--sk-type-row);
+  overflow-wrap: anywhere;
+}
+.sidekick-communications .comm-letter__address {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+/* The subject names this reply among the others waiting: the row's size at the medium weight. */
+.sidekick-communications .comm-letter__subject {
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-semibold);
+}
+/* The ids that prove the matter's own thread, one tap away. The summary is a full tap target. */
+.sidekick-communications .comm-letter__more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s1);
+  min-height: var(--sk-tap);
+  color: var(--sk-muted);
+  cursor: pointer;
+  list-style: none;
+}
+.sidekick-communications .comm-letter__more > summary::-webkit-details-marker {
+  display: none;
+}
+.sidekick-communications .comm-letter__more[open] > summary > svg {
+  transform: rotate(180deg);
+}
+/* What the approve button does and does not do, in the body's colour and with its first sentence in bold. */
+.sidekick-communications .comm-hint[data-lead] {
+  color: var(--sk-fg);
+}
+.sidekick-communications .comm-hint__lead {
+  font-weight: var(--sk-weight-semibold);
 }
 .sidekick-communications .comm-letter__body {
   font: var(--sk-type-body);

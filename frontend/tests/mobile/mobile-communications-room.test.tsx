@@ -106,7 +106,7 @@ async function openMatterAndDraft(user: ReturnType<typeof userEvent.setup>) {
   const card = await screen.findByText(/Svarsutkast/);
   await user.click(card.closest("button") ?? card);
   // The room ignores a press on text that has only just come, so that nothing is approved on a glance.
-  await screen.findByRole("button", { name: /^Godkänn$/ });
+  await screen.findByRole("button", { name: /^Godkänn utkast$/ });
   await new Promise((done) => setTimeout(done, 800));
 }
 
@@ -162,7 +162,9 @@ describe("the Communications room on the phone", () => {
 
     await openCommunications(user);
     await openMatterAndDraft(user);
-    await user.click(await screen.findByRole("button", { name: /^Godkänn$/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /^Godkänn utkast$/ }),
+    );
 
     await waitFor(() =>
       expect(
@@ -201,7 +203,9 @@ describe("the Communications room on the phone", () => {
 
     await openCommunications(user);
     await openMatterAndDraft(user);
-    await user.click(await screen.findByRole("button", { name: /^Godkänn$/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /^Godkänn utkast$/ }),
+    );
 
     expect(
       await screen.findByText("Inte bekräftat. Inget har ändrats."),

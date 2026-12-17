@@ -11,10 +11,20 @@
   outline: none;
 }
 
-/* The insight: the sentence, then who wrote it when a model did. */
+/* The insight: the sentence, then who wrote it when a model did. It belongs to the day's title (astra S05): about 12
+   under the title's words rather than the grid's 20, and the usual 24 to the next block. */
 .sidekick-start .start-home-insight {
   display: grid;
   gap: var(--sk-s1);
+  margin-top: calc(var(--sk-s2) * -1);
+}
+/* The sentence as a row that opens the waiting Task it speaks of: the sentence wraps, the Task's title is its meta line.
+   The row's own 6 of air is taken back, so its words stand where the plain sentence's would. */
+.sidekick-start .start-home-insight--row {
+  display: block;
+  margin: calc(var(--sk-s4) * -1) 0 0;
+  padding: 0;
+  list-style: none;
 }
 .sidekick-start .start-home-ai {
   margin: 0;
@@ -30,6 +40,16 @@
 .sidekick-start .sk-empty + .start-home-block,
 .sidekick-start .start-home-insight + .start-home-block {
   margin-top: var(--sk-s3);
+}
+
+/* The ways on right under the ready card: they answer the same question (what waits on me), so 12 apart, not 24; the
+   row's own 13 of air over its words keeps them clear of the card's edge. */
+.sidekick-start .start-home-block--ready + .start-home-block--ways {
+  margin-top: 0;
+}
+/* Repetition and Förslag read as one short list: row on row, as the rows of a list stand. */
+.sidekick-start .start-home-block--ways {
+  gap: 0;
 }
 
 .sidekick-start .start-home-rows,
@@ -52,6 +72,11 @@
 .sidekick-start .start-home-meta [data-tone="overdue"] {
   color: var(--sk-overdue-fg);
 }
+/* Today's clock time in the text colour: "Idag 16:00" says what comes next (astra S15); the red stays for what is late. */
+.sidekick-start .start-home-meta .start-home-time {
+  color: var(--sk-fg);
+  font-weight: var(--sk-weight-medium);
+}
 .sidekick-start .start-home-meta[data-tone="warning"] {
   color: var(--sk-warning-fg);
   font-weight: var(--sk-weight-medium);
@@ -61,6 +86,23 @@
   color: var(--sk-fg);
   font-weight: var(--sk-weight-medium);
 }
+/* A way on in one line where it fits (astra S10, S11): the name on the left, its count on the right before the ›,
+   both on one baseline, so the row is 48 rather than 70. When the two do not fit (320, large text, a long line of the
+   automations) the count wraps under the name and starts on its edge, as a meta line does. */
+.sidekick-start .start-home-links .sk-row-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--sk-s3);
+}
+.sidekick-start .start-home-links .sk-row-secondary {
+  max-width: 100%;
+}
+/* "Öppna Agenda" is the list's way on: the name a step above a row title, so it is not read as a task without a ring. */
+.sidekick-start .start-home-agenda .sk-row-primary {
+  font-weight: var(--sk-weight-medium);
+}
 
 /* The ring of a task of today: its 48 px target hangs 12 px into the page margin, so the 24 px ring starts on the
    margin, under the heading's own edge, as the Agenda's ring does; the text follows 12 px after it. */
@@ -68,40 +110,64 @@
   margin-left: calc(var(--sk-s3) * -1);
 }
 
-/* "Öppna Agenda · 1 till ›": the tertiary way on, on the margin's edge under the rings; the count muted. */
+/* The quiet day's "Öppna Agenda ›": the tertiary way on, on the margin's edge. */
 .sidekick-start .start-home-open {
   justify-self: start;
   gap: var(--sk-s1);
-}
-.sidekick-start .start-home-open-more {
-  color: var(--sk-muted);
-  font-weight: 400;
 }
 .sidekick-start .start-home-more {
   margin: 0;
 }
 
-/* The phrase to say where the card cannot send it: the lead muted, the phrase in the text colour. Text, never a control. */
+/* A ready conversation (ready.tsx, astra S06–S08): the family's card at 12 inside rather than 16, the title and
+   "sedan 07:00" on one line (the time wraps under a long title), the phrase, then the answers in one row. About 135
+   high at 375 with the phrase and 95 without it; it grows with the text. */
+.sidekick-start .start-ready {
+  gap: var(--sk-s1);
+  padding: var(--sk-s3);
+}
+.sidekick-start .start-ready__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--sk-s3);
+  min-width: 0;
+}
+.sidekick-start .start-ready__title {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.sidekick-start .start-ready__since {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The act first and the way out beside it: a compact primary and a tertiary, 8 apart, each 48 to tap. The tertiary's
+   words keep its 16 of padding, so its target never meets the primary's. They wrap under each other when narrow. */
+.sidekick-start .start-ready__answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s2);
+  margin-top: var(--sk-s2);
+}
+
+/* The phrase to say where the card cannot send it (astra S08): "Säg till Claude" muted on a line of its own, the exact
+   phrase under it in the text colour. Text, never a control. */
 .sidekick-start .start-home-say {
   margin: 0;
   font: var(--sk-type-meta);
   color: var(--sk-muted);
   overflow-wrap: anywhere;
 }
+.sidekick-start .start-home-say-lead {
+  display: block;
+}
 .sidekick-start .start-home-say-phrase {
   color: var(--sk-fg);
-}
-
-/* A ready card in a narrow card shares the width by what each answer's words need, so "Hoppa över idag" keeps its
-   padding beside "Starta" at 320. */
-@container (max-width: 30rem) {
-  .sidekick-start
-    .start-home-card
-    .sk-decision--full
-    .sk-decision__answers
-    .sk-decision__answer {
-    flex: 1 1 auto;
-  }
 }
 
 /* The inbox beside the page in a wide frame. */

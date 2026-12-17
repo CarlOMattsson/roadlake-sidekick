@@ -221,7 +221,10 @@ export function HistoryView({
       await transport.restore(item, pending.current.key);
       pending.current = undefined;
       onModelContext?.(labels.modelNote.restored);
-      receipt.show({ message: receiptText(labels.restored, change.title) });
+      const room = roomOfKind(change.kind);
+      receipt.show({
+        message: labels.restored(change.title, room && labels.rooms[room]),
+      });
       await reload();
     } catch (error) {
       setFailedRow(rowId);

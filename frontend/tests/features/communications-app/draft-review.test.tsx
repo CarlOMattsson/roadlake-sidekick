@@ -113,22 +113,29 @@ describe("the reply before it is approved", () => {
     show({ body });
     const letter = document.querySelector(".comm-letter") as HTMLElement;
     for (const text of [
-      "Anna Andersson <anna@example.org>",
+      "Anna Andersson",
+      "anna@example.org",
       "styrelsen@example.org",
       "Gmail · Privat",
       "Offerten",
     ])
       expect(within(letter).getByText(text)).toBeTruthy();
+    // Two recipients: the count is said, and a name stands over its address without the brackets.
+    expect(within(letter).getByText("Till (2)")).toBeTruthy();
+    expect(letter.querySelector(".comm-letter__who")?.textContent).toBe(
+      "Anna Anderssonanna@example.org",
+    );
+    expect(letter.textContent).not.toContain("<anna@example.org>");
     expect(within(letter).getByRole("link").textContent).toBe(
-      "Ärendets tråd: Tråden om offerten",
+      "Tråden om offerten",
     );
     expect(letter.querySelector("[data-draft-body]")?.textContent).toBe(body);
-    const approve = button("Godkänn");
+    const approve = button("Godkänn utkast");
     expect(
       letter.compareDocumentPosition(approve) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(screen.getByText(/^Inget skickas när du godkänner\./)).toBeTruthy();
+    expect(screen.getByText(/^Inget skickas nu\./)).toBeTruthy();
   });
 
   it("never shows the writer's own label as the recipient once a service is named", () => {
@@ -147,8 +154,12 @@ describe("the reply before it is approved", () => {
     show();
     const id = screen.getByText(TARGET.external_id);
     expect(id.tagName).toBe("BDI");
+    // Folded under "Detaljer"; the line says the matter's own thread first.
+    expect(id.closest("details")?.querySelector("summary")?.textContent).toBe(
+      "Detaljer",
+    );
     expect(id.closest(".comm-letter__id")?.textContent).toBe(
-      "Id: thread-17 · Konto: privat",
+      "Ärendets tråd · Id: thread-17 · Konto: privat",
     );
     expect(screen.queryByText(/annan tråd/)).toBeNull();
   });
@@ -203,20 +214,20 @@ describe("the reply before it is approved", () => {
 
   it("approves on one tap, but not on one that comes as the text changes", async () => {
     const { api } = show();
-    await user().click(button("Godkänn"));
+    await user().click(button("Godkänn utkast"));
     expect(api.decide).not.toHaveBeenCalled();
     await settle();
-    await user().click(button("Godkänn"));
+    await user().click(button("Godkänn utkast"));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith("approve");
   });
 
   it("holds the button, with the focus on it, while the copy is old or the choice is on its way", async () => {
     const { api, update } = show();
     await settle();
-    button("Godkänn").focus();
+    button("Godkänn utkast").focus();
     update({ stale: true });
-    await user().click(button("Godkänn"));
-    expect(button("Godkänn").getAttribute("aria-disabled")).toBe("true");
+    await user().click(button("Godkänn utkast"));
+    expect(button("Godkänn utkast").getAttribute("aria-disabled")).toBe("true");
     update({ deciding: "approve" });
     await user().click(button("Godkänner…"));
     expect(document.activeElement).toBe(button("Godkänner…"));
@@ -227,25 +238,38 @@ describe("the reply before it is approved", () => {
     const onReload = vi.fn();
     const { api } = show({}, { around: { behind: true, onReload } });
     await settle();
-    await user().click(button("Godkänn"));
+    await user().click(button("Godkänn utkast"));
     expect(api.decide).not.toHaveBeenCalled();
     await user().click(button("Försök igen"));
     expect(onReload).toHaveBeenCalledOnce();
   });
 
   it.each([
-    [communicationsSv, "declined", "Inte bekräftat. Inget har ändrats."],
+    [
+      communicationsSv,
+      "declined",
+      "status",
+      "Inte bekräftat. Inget har ändrats.",
+    ],
     [
       communicationsSv,
       "no_lock",
+      "alert",
       "Telefonen saknar skärmlås. Lägg in ett för att kunna bekräfta.",
     ],
-    [communicationsEn, "declined", "Not confirmed. Nothing was changed."],
+    [
+      communicationsEn,
+      "declined",
+      "status",
+      "Not confirmed. Nothing was changed.",
+    ],
   ] as const)(
     "says its own sentence, not the generic refusal, when the phone's confirmation gave no yes (%#)",
-    (labels, confirmation, sentence) => {
+    (labels, confirmation, role, sentence) => {
       show({}, { labels, editor: { confirmation } });
-      expect(screen.getByRole("alert").textContent).toBe(sentence);
+      const note = screen.getByText(sentence);
+      expect(note.getAttribute("role")).toBe(role);
+      expect(note.getAttribute("data-refusal")).toBe(confirmation);
       expect(screen.queryByText(labels.approval.approveFailed)).toBeNull();
     },
   );
@@ -262,7 +286,7 @@ describe("the reply before it is approved", () => {
       { body: `Hej${ZERO_WIDTH} Anna${REVERSED}` },
       { decisions: [] },
     );
-    expect(screen.queryByRole("button", { name: "Godkänn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Godkänn utkast" })).toBeNull();
     expect(screen.getByText("Texten innehåller osynliga tecken")).toBeTruthy();
     expect(screen.getByText(/U\+200B, U\+202E/)).toBeTruthy();
     expect(screen.queryByText(/stöder det inte/)).toBeNull();
@@ -285,13 +309,13 @@ describe("the reply before it is approved", () => {
     cleanup();
     show({}, { around: { item: item({ state: "resolved" }) } });
     expect(screen.getByText(/^Ärendet är löst\./)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Godkänn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Godkänn utkast" })).toBeNull();
   });
 
   it("says so when the host or the connection gives no way to approve", () => {
     show({}, { decisions: [] });
     expect(screen.getByText(/^Det går inte att godkänna här\./)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Godkänn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Godkänn utkast" })).toBeNull();
   });
 });
 
@@ -306,7 +330,9 @@ describe("the reply after it was approved", () => {
     expect(document.querySelector(".comm-draft__meta")?.textContent).toMatch(
       /^Godkänt · gäller till .*10:20$/,
     );
-    expect(screen.getByText(/^Inte skickat än\./)).toBeTruthy();
+    expect(
+      screen.getByText(/^Utkastet är godkänt\. Inget är skickat än\./),
+    ).toBeTruthy();
     await settle();
     await user().click(button("Återkalla"));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith("revoke");
@@ -322,7 +348,7 @@ describe("the reply after it was approved", () => {
 
   it("moves the focus to the line that says the new state when the button that was pressed is gone", () => {
     const { update } = show();
-    button("Godkänn").focus();
+    button("Godkänn utkast").focus();
     update({ server: openDraft([draftRecord(approved)], ALL) });
     expect(document.activeElement).toBe(
       document.querySelector(".comm-draft__meta"),
@@ -469,7 +495,7 @@ describe("hidden characters", () => {
 
 it("says every state in English too", () => {
   const states = [
-    ["ready_for_review", "Ready to review", "Approve"],
+    ["ready_for_review", "Ready to review", "Approve draft"],
     ["approved", "Approved", "Withdraw approval"],
     ["delivery_pending", "Being sent", null],
     ["delivery_unknown", "Unclear if it was sent", "Open again"],

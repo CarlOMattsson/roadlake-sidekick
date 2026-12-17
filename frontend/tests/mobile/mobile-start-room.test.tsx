@@ -136,7 +136,7 @@ describe("the Start room on the phone", () => {
     );
   });
 
-  it("shows a ready conversation as a phrase to ask Claude, and skips it through the device tool gateway", async () => {
+  it("copies a ready conversation's phrase for Claude, and skips it through the device tool gateway", async () => {
     const user = userEvent.setup();
     const native = fakeNative(server());
     app(native);
@@ -144,10 +144,16 @@ describe("the Start room on the phone", () => {
     await openStart(user);
     await screen.findByText("Morgonplan");
 
-    // The phone has no message to send: the card has no Starta button, only the phrase to ask Claude.
+    // The phone has no message to send: no Starta. Its main answer copies the exact phrase (with the conversation's
+    // id, as a sent one has) to paste in Claude, and copying writes nothing to the server.
     expect(screen.queryByRole("button", { name: "Starta" })).toBeNull();
+    expect(screen.getByText("Starta samtalet i Claude.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Kopiera startfras" }));
+    expect(await navigator.clipboard.readText()).toBe(
+      `Starta det färdiga samtalet ”Morgonplan” (${homeIds.evening}).`,
+    );
     expect(
-      screen.getByText("Starta det färdiga samtalet ”Morgonplan”"),
+      await screen.findByText("Kopierad. Klistra in i Claude."),
     ).toBeVisible();
     // The automations are device tools now: the room offers the way to them.
     expect(screen.getByRole("button", { name: /^Automationer/ })).toBeVisible();

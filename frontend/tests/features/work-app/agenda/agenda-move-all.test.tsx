@@ -203,9 +203,10 @@ it("words the question, the confirming button and the done line in Swedish and E
   expect(workSv.moveAllConfirm(3)).toBe("Flytta 3 till imorgon?");
   expect(workEn.moveAllConfirm(3)).toBe("Move 3 tasks to tomorrow?");
   expect(workSv.moveAllConfirmYes).toBe("Flytta");
-  expect(workSv.moveAllDone(3)).toBe("3 flyttade till imorgon");
-  expect(workSv.moveAllDone(1)).toBe("1 flyttad till imorgon");
-  expect(workEn.moveAllDone(3)).toBe("Moved 3 tasks to tomorrow");
+  expect(workSv.moveAllDone(3)).toBe("3 uppgifter flyttades till imorgon.");
+  expect(workSv.moveAllDone(1)).toBe("1 uppgift flyttades till imorgon.");
+  expect(workEn.moveAllDone(3)).toBe("3 tasks were moved to tomorrow.");
+  expect(workEn.moveAllDone(1)).toBe("1 task was moved to tomorrow.");
   expect(workSv.moveAllFailed).toBe("Det gick inte att flytta de försenade.");
   expect(workEn.moveAllFailed).toBe("Couldn’t move the overdue tasks.");
 });

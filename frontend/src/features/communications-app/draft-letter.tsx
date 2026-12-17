@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { WebLink } from "../library-app/markdown-view";
-import { LeaveIcon } from "../mcp-apps/ui/icons";
+import { ChevronDownIcon, LeaveIcon } from "../mcp-apps/ui/icons";
 import type { ServerDraft } from "./draft-state";
 import type { CommunicationsLabels } from "./labels";
 import { sourceUrl } from "./sources";
@@ -93,12 +93,25 @@ function Target({
       : [],
   );
   if (target.is_matter_thread)
+    // The server has checked that it is the matter's own thread, so its name is enough to read; the ids that prove it
+    // wait one tap away and the recipients and the text keep the first screen (astra 2026-12-16, 28, 29, 36).
     return (
       <>
-        {link(own ? `${t.matterThread}: ${own.title}` : t.matterThread)}
-        <span className="comm-letter__id">
-          {named.flatMap((one, index) => (index > 0 ? [" · ", one] : [one]))}
-        </span>
+        {link(own ? own.title : t.matterThread)}
+        {named.length > 0 ? (
+          <details className="comm-letter__more">
+            <summary>
+              {t.threadDetails}
+              <ChevronDownIcon size={16} />
+            </summary>
+            <span className="comm-letter__id">
+              {[
+                ...(own ? [<span key="own">{t.matterThread}</span>] : []),
+                ...named,
+              ].flatMap((one, index) => (index > 0 ? [" · ", one] : [one]))}
+            </span>
+          </details>
+        ) : null}
       </>
     );
   return (
@@ -110,12 +123,33 @@ function Target({
 }
 
 /** One row over the text: what it is, and its value in full. */
-function Fact({ name, children }: { name: string; children: ReactNode }) {
+function Fact({
+  name,
+  wide = false,
+  children,
+}: {
+  name: string;
+  /** The value takes the whole width under its name: addresses must not break mid-word on a narrow phone. */
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="comm-letter__fact">
+    <div className="comm-letter__fact" data-wide={wide || undefined}>
       <dt>{name}</dt>
       <dd>{children}</dd>
     </div>
+  );
+}
+
+/** "Anna Andersson <anna@example>" as the name over its address, without the brackets; anything else as it stands. */
+function Recipient({ value }: { value: string }) {
+  const match = /^\s*"?([^"<]*?)"?\s*<([^<>\s]+)>\s*$/.exec(value);
+  if (!match?.[1]) return <bdi className="comm-letter__who">{value}</bdi>;
+  return (
+    <span className="comm-letter__who">
+      <bdi>{match[1]}</bdi>
+      <bdi className="comm-letter__address">{match[2]}</bdi>
+    </span>
   );
 }
 
@@ -141,10 +175,13 @@ export function LetterHead({
     provider && provider !== "other" ? labels.source.names[provider] : "";
   return (
     <dl className="comm-letter__head">
-      <Fact name={t.to}>
+      <Fact
+        name={recipients.length > 1 ? t.toCount(recipients.length) : t.to}
+        wide={recipients.length > 0}
+      >
         {recipients.length > 0
           ? recipients.map((recipient, index) => (
-              <bdi key={index}>{recipient}</bdi>
+              <Recipient key={index} value={recipient} />
             ))
           : replyTarget
             ? t.toThread
@@ -158,7 +195,13 @@ export function LetterHead({
         </Fact>
       ) : null}
       {draft.subject || (provider && EMAIL.includes(provider)) ? (
-        <Fact name={t.subject}>{draft.subject ?? t.noSubject}</Fact>
+        <Fact name={t.subject}>
+          {draft.subject ? (
+            <strong className="comm-letter__subject">{draft.subject}</strong>
+          ) : (
+            t.noSubject
+          )}
+        </Fact>
       ) : null}
       {replyTarget || provider ? (
         <Fact name={t.about}>

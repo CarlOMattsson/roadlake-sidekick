@@ -1,4 +1,4 @@
-import { useContext, useMemo, type Ref } from "react";
+import { useContext, useMemo, useState, type Ref } from "react";
 import { RoomSurfaceContext } from "../../mcp-apps/ui/room-context";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
 import type { ReceiptState } from "../../mcp-apps/ui/receipt";
@@ -23,10 +23,14 @@ import {
 import type { useTaskOffers } from "./use-task-offers";
 import type { TaskDone } from "./use-task-writes";
 
-/** What the last `markDone` left to undo: a recurring Task's cycle, or the status any other Task had before. */
+/**
+ * What the last `markDone` left to undo: a recurring Task's cycle, or the status any other Task had before, with how
+ * many open Steps the completion closed with it (`steps`, the count the button named before the press; absent when the
+ * view did not know it). The server opens exactly those Steps again when the status is written back.
+ */
 export type DoneReceipt =
   | ({ kind: "cycle" } & RecurringCycle)
-  | { kind: "finished"; was: TaskStatusValue };
+  | { kind: "finished"; was: TaskStatusValue; steps?: number };
 
 /**
  * What Ångra of the last `markDone` writes back, or nothing where the host cannot answer that write: a recurring
@@ -68,7 +72,15 @@ export function doneHandoff(
     receipt.kind === "cycle"
       ? { due: receipt.from, lastCompleted: receipt.lastCompleted ?? null }
       : { due: null, lastCompleted: null };
-  return { task, undo: statusUndo(t, was, task, before, true) };
+  return {
+    task,
+    undo: {
+      ...statusUndo(t, was, task, before, true),
+      ...(receipt.kind === "finished" && receipt.steps
+        ? { closedSteps: receipt.steps }
+        : {}),
+    },
+  };
 }
 
 /**
@@ -86,7 +98,9 @@ export function doneBarReceipt(
   const message =
     receipt.kind === "cycle"
       ? recurringDoneText(t, task.due_at, new Date())
-      : rowReceipt(taskStatusLabel(t, "completed"), task.title);
+      : receipt.steps
+        ? t.doneWithSteps(receipt.steps)
+        : rowReceipt(taskStatusLabel(t, "completed"), task.title);
   const changes = receiptUndo(receipt, offers);
   return {
     message,
@@ -132,6 +146,21 @@ export function useDoneReceipt({
 }
 
 /**
+ * How many open Steps completing the Task completes with it, and the setter the Steps list reports its count to
+ * (undefined until it is read): the list's count, else the Task's own (get_task), else none known. None once it is done.
+ */
+export function useOpenSteps(
+  task: WorkTask | undefined,
+): [number, (count: number | undefined) => void] {
+  const [listed, setListed] = useState<number>();
+  const own =
+    task?.steps_total !== undefined
+      ? Math.max(0, task.steps_total - (task.steps_done ?? 0))
+      : 0;
+  return [task?.status === "completed" ? 0 : (listed ?? own), setListed];
+}
+
+/**
  * How the Task's done control is drawn: beside its list in a wide frame (a detail or drawer pane) the list's ring before
  * the title, else "Markera klar" (desktop spec 3.1).
  */
@@ -153,10 +182,16 @@ export function TaskDoneControl({
   onChoose,
   buttonRef,
   form = "button",
+  openSteps = 0,
 }: {
   task: WorkTask;
   labels: WorkLabels;
   disabled: boolean;
+  /**
+   * How many open Steps the press also completes (the server completes them with the Task): named on the control before
+   * the press, "Markera klar (och 2 steg)", so the consequence is not first found further down the page.
+   */
+  openSteps?: number;
   onChoose: (status: TaskStatusValue) => void;
   buttonRef?: Ref<HTMLButtonElement>;
   /**
@@ -166,13 +201,14 @@ export function TaskDoneControl({
   form?: "button" | "ring";
 }) {
   const finished = task.status === "completed";
+  const doneWord = openSteps > 0 ? t.markDoneWithSteps(openSteps) : t.markDone;
   if (form === "ring")
     return (
       <button
         ref={buttonRef}
         type="button"
         className="work-agenda-glyph work-task-ring"
-        aria-label={finished ? t.reopenTask : t.markDone}
+        aria-label={finished ? t.reopenTask : doneWord}
         disabled={disabled}
         onClick={() => onChoose(finished ? "todo" : "completed")}
       >
@@ -191,7 +227,7 @@ export function TaskDoneControl({
       disabled={disabled}
       onClick={() => onChoose(finished ? "todo" : "completed")}
     >
-      {finished ? t.reopenTask : t.markDone}
+      {finished ? t.reopenTask : doneWord}
     </button>
   );
 }

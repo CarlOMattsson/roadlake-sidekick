@@ -1,3 +1,4 @@
+import type { TapGuard } from "../../../mcp-apps/tap-guard";
 import type { RowQueue } from "../../../mcp-apps/ui/row-queue";
 import type { WorkLabels } from "../../shared/labels";
 import type { WorkFrame } from "../../transport/transport";
@@ -31,4 +32,6 @@ export type AgendaRowContext = {
   waiting: ReadonlySet<string>;
   /** The ids (lower case) of the Tasks this agenda draws done: their Steps say so instead of their dates. */
   doneTasks: ReadonlySet<string>;
+  /** Refuses a tap while the rows have just moved under the thumb (a row folded away, the list came back). */
+  guard: TapGuard;
 };

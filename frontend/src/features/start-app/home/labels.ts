@@ -25,11 +25,18 @@ const homeEn = {
   /** Under an insight a model wrote (the latest automation run's own summary). */
   aiWritten: "Written by AI in an automation",
   readyHeading: "Ready to talk",
-  readySince: (time: string) => `Ready since ${time}`,
+  /** Beside the conversation's title: when it became ready ("since 07:00"). */
+  readySince: (time: string) => `since ${time}`,
   start: "Start",
   skip: "Skip today",
-  /** What the card says where it cannot send the phrase itself (the phone app has no chat). */
-  sayInClaude: "Ask Claude in the Claude app:",
+  /** What the card says where it cannot send the phrase itself (the phone app has no chat), on a line of its own. */
+  sayInClaude: "Say to Claude",
+  /** Where the card cannot send the phrase: the primary answer puts it on the clipboard, and the receipt says so. */
+  copyPhrase: "Copy start phrase",
+  /** The one line over "Copy start phrase": the exact phrase is what the button copies. */
+  copyHint: "Start the conversation in Claude.",
+  copied: "Copied. Paste it in Claude.",
+  copyFailed: "Couldn’t copy. Say the phrase to Claude.",
   /** The phrase shown as text; the one sent also names the conversation's id. */
   startPhrase: (title: string) => `Start the ready conversation “${title}”`,
   startMessage: (title: string, id: string) =>
@@ -50,15 +57,19 @@ const homeEn = {
   taskReopened: (title: string) => `Reopened: ${title}`,
   completeFailed: "Could not mark it as done. Try again.",
   reopenFailed: "Could not undo. Try again.",
-  todayTitle: "Today",
-  todayHeading: (count: number) => `Today (${count})`,
+  /** Today's work list: the tasks due today and the late ones, so not "Today" alone. */
+  todayTitle: "To do today",
+  todayHeading: (count: number) => `To do today (${count})`,
   openAgenda: "Open Agenda",
-  more: (count: number) => `${count} more`,
+  /** Beside "Open Agenda": how many of today's tasks the list does not show. */
+  moreTasks: (count: number) =>
+    count === 1 ? "1 more task" : `${count} more tasks`,
   dueToday: "Today",
   waitingTitle: "Waiting on others",
   waitingHeading: (count: number) => `Waiting on others (${count})`,
-  /** "Erik Sjöstrand · since 13 Nov"; without a name only the date. */
-  waitingSince: (date: string) => `since ${date}`,
+  /** "Erik Sjöstrand · 10 days": how long it has waited; without a name only that. */
+  waitedDays: (days: number) =>
+    days <= 0 ? "since today" : days === 1 ? "1 day" : `${days} days`,
   waitingMore: (count: number, capped: boolean) =>
     capped
       ? `${count}+ more wait`
@@ -176,10 +187,14 @@ const homeSv: HomeLabels = {
   refresh: "Uppdatera",
   aiWritten: "Skrivet av AI i en automation",
   readyHeading: "Redo att prata",
-  readySince: (time) => `Redo sedan ${time}`,
+  readySince: (time) => `sedan ${time}`,
   start: "Starta",
   skip: "Hoppa över idag",
-  sayInClaude: "Be Claude i Claude-appen:",
+  sayInClaude: "Säg till Claude",
+  copyPhrase: "Kopiera startfras",
+  copyHint: "Starta samtalet i Claude.",
+  copied: "Kopierad. Klistra in i Claude.",
+  copyFailed: "Det gick inte att kopiera. Säg frasen till Claude.",
   startPhrase: (title) => `Starta det färdiga samtalet ”${title}”`,
   startMessage: (title, id) =>
     `Starta det färdiga samtalet ”${title}” (${id}).`,
@@ -195,14 +210,16 @@ const homeSv: HomeLabels = {
   taskReopened: (title) => `Öppen igen: ${title}`,
   completeFailed: "Det gick inte att markera som klar. Försök igen.",
   reopenFailed: "Det gick inte att ångra. Försök igen.",
-  todayTitle: "Idag",
-  todayHeading: (count) => `Idag (${count})`,
+  todayTitle: "Att göra idag",
+  todayHeading: (count) => `Att göra idag (${count})`,
   openAgenda: "Öppna Agenda",
-  more: (count) => `${count} till`,
+  moreTasks: (count) =>
+    count === 1 ? "1 uppgift till" : `${count} uppgifter till`,
   dueToday: "Idag",
   waitingTitle: "Väntar på andra",
   waitingHeading: (count) => `Väntar på andra (${count})`,
-  waitingSince: (date) => `sedan ${date}`,
+  waitedDays: (days) =>
+    days <= 0 ? "sedan idag" : days === 1 ? "1 dag" : `${days} dagar`,
   waitingMore: (count, capped) =>
     capped ? `${count}+ till väntar` : `${count} till väntar`,
   communications: "Kommunikation",

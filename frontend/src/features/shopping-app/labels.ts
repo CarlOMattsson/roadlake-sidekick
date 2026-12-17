@@ -181,6 +181,9 @@ export const shoppingEn = {
   bought: "Bought",
   /** The meta line of an item ticked off as not bought while its Undo holds: "Not bought · Undo". */
   notBought: "Not bought",
+  /** The receipt of a tick, with its Undo: the item is named. */
+  boughtReceipt: (name: string) => `${name} marked as bought.`,
+  notBoughtReceipt: (name: string) => `${name} marked as not bought.`,
   /** The circle's name: the circle ticks, the rest of the row opens the change form. */
   markBought: (name: string) => `Mark ${name} as bought`,
   markOpen: (name: string) => `Mark ${name} as not bought`,
@@ -360,6 +363,8 @@ export const shoppingSv: ShoppingLabels = {
   offlineCopy: (time: string) => `Ingen anslutning · senast hämtad ${time}`,
   bought: "Köpt",
   notBought: "Inte köpt",
+  boughtReceipt: (name: string) => `${name} markerad som köpt.`,
+  notBoughtReceipt: (name: string) => `${name} markerad som ej köpt.`,
   markBought: (name: string) => `Markera ${name} som köpt`,
   markOpen: (name: string) => `Markera ${name} som ej köpt`,
   holdTip: "Tryck på ringen när du köpt något, eller på varan för att ändra.",

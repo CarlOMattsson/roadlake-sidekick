@@ -158,7 +158,11 @@ async function revokeFirst(user: ReturnType<typeof userEvent.setup>) {
   await user.click(
     await screen.findByRole("button", { name: "Återkalla Pixel 8" }),
   );
-  await screen.findByText("Återkalla ”Pixel 8”?");
+  await screen.findByText("Återkalla åtkomsten för Pixel 8?");
+  // The phone's own confirmation follows the room's question, and the question says so.
+  expect(
+    screen.getByText("Telefonen ber dig bekräfta i nästa steg."),
+  ).toBeVisible();
   await user.click(await screen.findByRole("button", { name: "Återkalla" }));
 }
 

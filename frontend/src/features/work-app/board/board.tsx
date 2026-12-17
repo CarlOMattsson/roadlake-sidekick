@@ -188,7 +188,7 @@ export function BoardView({
     }
     core.placeTask(task, offered !== undefined);
   });
-  useBoardFocus(core.focusWanted, boardRoot, heading, {
+  const focus = useBoardFocus(core.focusWanted, boardRoot, heading, {
     page,
     preview,
     busy,
@@ -207,14 +207,23 @@ export function BoardView({
       if (!card) return undefined;
       // A recurring Task marked done reopens for its next date; the bar still says "Klar", the card says the date.
       return {
-        message: rowReceipt(
-          workStatusLabel(t, entry.lastCompleted ? "completed" : entry.to),
-          card.title,
-        ),
+        message:
+          entry.completed && entry.closedSteps && !entry.lastCompleted
+            ? t.doneWithSteps(entry.closedSteps)
+            : rowReceipt(
+                workStatusLabel(
+                  t,
+                  entry.lastCompleted ? "completed" : entry.to,
+                ),
+                card.title,
+              ),
         undo: { label: t.agendaUndo, onUndo: () => writes.undoMove(entry) },
       };
     },
-    onEnd: writes.forget,
+    onEnd: (key) => {
+      focus.keepInColumn(undos[key]?.taskId);
+      writes.forget(key);
+    },
   });
   /** The state line of one card in place of its meta line, while its change can be undone. */
   function undoOf(item: WorkItemRecord) {

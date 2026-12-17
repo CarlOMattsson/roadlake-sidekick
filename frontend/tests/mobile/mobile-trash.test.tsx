@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -162,11 +168,10 @@ describe("the phone's trash screen", () => {
     expect(
       screen.getByRole("button", { name: "Töm papperskorgen" }),
     ).toBeVisible();
-    expect(
-      screen.getByText(
-        "Dagboksinlägg och varor kan inte raderas för gott, bara återställas.",
-      ),
-    ).toBeVisible();
+    // The reason stands on the row it holds for (the journal entry), not in a note at the foot.
+    expect(screen.getByText("Kan bara återställas")).toBeVisible();
+    expect(screen.getByText("2 poster kan återställas")).toBeVisible();
+    expect(screen.getByText("1 kan raderas för gott")).toBeVisible();
   });
 
   it("offers no deleting for good or emptying to a device without the right", async () => {
@@ -202,7 +207,7 @@ describe("the phone's trash screen", () => {
     );
     expect(writes(native)[0]?.body).toEqual({ version: 4 });
     expect(
-      await screen.findByText("Återställd: Förbered pitchen"),
+      await screen.findByText("”Förbered pitchen” har återställts i Arbete"),
     ).toBeVisible();
   });
 
@@ -224,7 +229,16 @@ describe("the phone's trash screen", () => {
     await user.click(
       screen.getByRole("button", { name: "Radera Förbered pitchen för gott" }),
     );
-    await user.click(screen.getByRole("button", { name: "Radera" }));
+    // The question names the task and says the phone asks next; only then the red button sends confirm.
+    const question = screen.getByRole("group", {
+      name: "Radera uppgiften för gott? Förbered pitchen",
+    });
+    expect(
+      within(question).getByText("Telefonen ber dig bekräfta i nästa steg."),
+    ).toBeVisible();
+    await user.click(
+      within(question).getByRole("button", { name: "Radera för gott" }),
+    );
 
     await waitFor(() => expect(writes(native)).toHaveLength(1));
     expect(writes(native)[0]).toMatchObject({

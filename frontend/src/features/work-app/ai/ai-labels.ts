@@ -50,6 +50,12 @@ export const aiLabelsSv = {
   changeMessage: (title: string, id: string) =>
     `Jag vill ändra AI-planen för uppgiften "${title}" (id ${id}).`,
   approve: "Godkänn plan",
+  /** Over the approve button: what approving does and does not start, bold first sentence then the rest. */
+  approveLead: "Inget körs nu.",
+  approveRunner:
+    "Godkänner du kan du sedan köra AI-stegen ett i taget med Kör nästa steg. Ändras planen behöver den godkännas igen.",
+  approveClaude:
+    "Godkänner du gör Claude AI-stegen först när du ber om det. Ändras planen behöver den godkännas igen.",
   draft: "Väntar på ditt godkännande",
   approvedAt: (when: string) => `Godkänd ${when}`,
   changed: "Planen har ändrats – godkänn igen",
@@ -193,6 +199,11 @@ export const aiLabelsEn: AiLabels = {
   changeMessage: (title, id) =>
     `I want to change the AI plan for the task "${title}" (id ${id}).`,
   approve: "Approve plan",
+  approveLead: "Nothing runs now.",
+  approveRunner:
+    "Once approved, you run the AI steps one at a time with Run the next step. If the plan changes, it must be approved again.",
+  approveClaude:
+    "Once approved, Claude does the AI steps only when you ask. If the plan changes, it must be approved again.",
   draft: "Waiting for your approval",
   approvedAt: (when) => `Approved ${when}`,
   changed: "The plan has changed – approve it again",

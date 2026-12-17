@@ -81,9 +81,12 @@ describe("the delete texts", () => {
     for (const labels of [controlSv, controlEn]) {
       const texts = [
         labels.erase,
-        labels.eraseQuestion("x"),
+        labels.eraseQuestion,
+        labels.eraseDetail,
+        labels.restoreOnly,
+        labels.confirmOnPhone,
         labels.eraseConflict,
-        labels.eraseHelp,
+        labels.emptyDetail(["x (1)"], 1),
         labels.emptyTrash,
         labels.emptyQuestion(2, true),
         labels.emptyDone(1, 1),

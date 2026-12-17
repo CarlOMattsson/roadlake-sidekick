@@ -102,7 +102,10 @@ it("shows both Steps done after Mark done, keeps the Project's name, and the nex
   expect(
     await screen.findByRole("heading", { name: workEn.stepsProgress(1, 2) }),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: workEn.markDone }));
+  // One Step is open: the button says it will be completed too.
+  await user.click(
+    screen.getByRole("button", { name: workEn.markDoneWithSteps(1) }),
+  );
 
   expect(
     await screen.findByRole("heading", { name: workEn.stepsProgress(2, 2) }),

@@ -1,6 +1,7 @@
 import { activityEn, activitySv } from "./activity-labels";
 import { connectionsEn, connectionsSv } from "./connections-labels";
 import { eraseEn, eraseSv } from "./erase-labels";
+import { memoryNotesEn, memoryNotesSv } from "./memory-labels";
 import { tableEn, tableSv } from "./table-labels";
 import type { ChangeRecord, MemoryDomain } from "./transport";
 
@@ -72,7 +73,12 @@ export const controlEn = {
    * a meta line or went). No retention period exists, so none is named.
    */
   trashMeta: (count: number, more = false) =>
-    `${more ? `${count}+ deleted` : count === 1 ? "1 deleted" : `${count} deleted`} · can be restored`,
+    `${more ? `${count}+` : count} ${count === 1 && !more ? "item can" : "items can"} be restored`,
+  /** The second line when only some of the rows can be deleted for good (the phone): how many, so the rest is no surprise. */
+  trashEraseMeta: (count: number, more = false) =>
+    count === 0
+      ? "None can be deleted permanently"
+      : `${more ? `${count}+` : count} can be deleted permanently`,
   historyMeta: "What you and Claude have done, newest first",
   /** The meta of "Memory is on": how many of the sources are on. */
   sourcesOn: (on: number, all: number) => `${on} of ${all} sources on`,
@@ -87,8 +93,9 @@ export const controlEn = {
   restore: "Restore",
   restoreLabel: (title: string) => `Restore ${title}`,
   restoring: "Restoring…",
-  /** The receipt after a restore ("Restored: Milk", see `receiptText`). */
-  restored: "Restored",
+  /** The receipt after a restore: the record and where it is now ("“Kalle” was restored to Contacts"). */
+  restored: (title: string | null, room: string | undefined) =>
+    `${title ? `“${title}”` : "The item"} was restored${room ? ` to ${room}` : ""}`,
   /** The receipt's way on to the restored record. */
   show: "Show",
   restoreConflict: (title: string | null) =>
@@ -99,6 +106,7 @@ export const controlEn = {
   ...eraseEn,
   ...tableEn,
   ...connectionsEn,
+  ...memoryNotesEn,
   // History: changes (with Undo/Restore) and activity (read only) in one list
   historyEmpty: "No history yet.",
   historyEmptyHint: "Changes made by you or Claude show up here.",
@@ -138,7 +146,7 @@ export const controlEn = {
   countStored: (count: number, domain: MemoryDomain) =>
     `${count} ${count === 1 ? EN_RECORD_NOUNS[domain][0] : EN_RECORD_NOUNS[domain][1]} in memory`,
   countWaiting: (count: number, held = false) =>
-    held ? `${count} waiting` : `${count} being added`,
+    held ? `${count} waiting` : `${count} on the way`,
   countStuck: (count: number) => `${count} waiting for memory`,
   countUnknown: "Count unknown",
   countOff: "not in memory",
@@ -162,9 +170,6 @@ export const controlEn = {
   memoryConflict: "Memory settings were changed elsewhere. Refreshing.",
   memoryForbidden: "You don’t have permission to change this.",
   memoryFailed: "Couldn’t save.",
-  /** Where memory text goes: to the model the owner connected (Hindsight's LLM), the facts stay on the owner's server. */
-  memoryExplain:
-    "Sidekick remembers context between your conversations, and Claude can ask Sidekick about it. The text of records that are included goes to the language model you connected to memory, which picks out facts. The facts are stored on your Sidekick server.",
   // What Sidekick remembers: a read only sample per source, a free text search and "Forget the <record>"
   recallShow: "Show what Sidekick remembers",
   recallHide: "Hide",
@@ -291,7 +296,11 @@ export const controlSv: ControlLabels = {
     memory: "Sidekicks minne",
   },
   trashMeta: (count, more = false) =>
-    `${more ? `${count}+ borttagna` : count === 1 ? "1 borttagen" : `${count} borttagna`} · kan återställas`,
+    `${more ? `${count}+` : count} ${count === 1 && !more ? "post kan" : "poster kan"} återställas`,
+  trashEraseMeta: (count, more = false) =>
+    count === 0
+      ? "Ingen kan raderas för gott"
+      : `${more ? `${count}+` : count} kan raderas för gott`,
   historyMeta: "Det du och Claude har gjort, senaste först",
   sourcesOn: (on, all) => `${on} av ${all} källor på`,
   sourcesTitle: "Källor",
@@ -304,7 +313,8 @@ export const controlSv: ControlLabels = {
   restore: "Återställ",
   restoreLabel: (title) => `Återställ ${title}`,
   restoring: "Återställer…",
-  restored: "Återställd",
+  restored: (title, room) =>
+    `${title ? `”${title}”` : "Posten"} har återställts${room ? ` i ${room}` : ""}`,
   show: "Visa",
   restoreConflict: (title) =>
     `${title ? `”${title}”` : "Posten"} har ändrats på annat håll. Listan är uppdaterad – tryck Återställ igen.`,
@@ -314,6 +324,7 @@ export const controlSv: ControlLabels = {
   ...eraseSv,
   ...tableSv,
   ...connectionsSv,
+  ...memoryNotesSv,
   historyEmpty: "Ingen historik ännu.",
   historyEmptyHint: "Det du eller Claude ändrar visas här.",
   historyAskExample: "Lägg till mjölk på inköpslistan",
@@ -370,8 +381,6 @@ export const controlSv: ControlLabels = {
     "Minnesinställningarna har ändrats på annat håll. De uppdateras.",
   memoryForbidden: "Du saknar behörighet att ändra det.",
   memoryFailed: "Det gick inte att spara.",
-  memoryExplain:
-    "Sidekick minns sammanhang mellan dina samtal, och Claude kan fråga Sidekick om det. Texten i poster som är med skickas till den språkmodell du har kopplat till minnet, som plockar ut fakta. Fakta sparas på din Sidekick-server.",
   recallShow: "Visa vad Sidekick minns",
   recallHide: "Dölj",
   recallShowLabel: (name) => `Visa vad Sidekick minns från ${name}`,

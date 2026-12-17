@@ -75,7 +75,8 @@ describe("Nästa steg on the phone", () => {
         name: "Boka tid hos tandläkaren",
       }),
     ).toBeVisible();
-    expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(1);
+    // One Next step card at a time (the ready card's title is the other h4 on the page).
+    expect(document.querySelectorAll(".start-next__card h4")).toHaveLength(1);
     // No draft to read on the phone: it has no Communications.
     expect(screen.queryByRole("button", { name: "Läs förslaget" })).toBeNull();
 

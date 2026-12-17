@@ -3,7 +3,7 @@
  * invents a part: a block is drawn only when the server sent it, and no count of nothing is shown.
  */
 import type { RoomTarget } from "../../mcp-apps/room-types";
-import { ownerClockTime, relativeDue, workDate } from "../../mcp-apps/ui/due";
+import { ownerClockTime, relativeDue } from "../../mcp-apps/ui/due";
 import type { RowPriorityTier } from "../../mcp-apps/ui/priority-mark";
 import type { ToolResults } from "@/lib/mcp/tool-results.generated";
 import type { HomeLabels } from "./labels";
@@ -170,41 +170,47 @@ export function waitingTarget(row: StartWaitingRow): RoomTarget {
 }
 
 /**
- * The meta line of a row of today: how late it is ("8 dagar försenad", the overdue tone) or "Idag" with its time, then
- * the project when the scope gave it.
+ * The meta line of a row of today: how late it is ("8 dagar försenad", the overdue tone) or "Idag" and, apart, its time
+ * (the view draws the time in the text colour: it says what comes next), then the project when the scope gave it.
  */
 export function todayMeta(
   row: StartTodayRow,
   now: Date,
   t: HomeLabels,
-): { due: string; overdue: boolean; project?: string } {
+): { due: string; time?: string; overdue: boolean; project?: string } {
   const sv = t.dateLocale.startsWith("sv");
   const project = row.project_title ?? undefined;
   if (row.agenda_group === "overdue") {
     const due = relativeDue(row.due_at, now, sv ? "sv" : "en");
     return { due: due.text || t.dueToday, overdue: due.text !== "", project };
   }
-  const time = ownerClockTime(row.due_at);
-  return {
-    due: time ? `${t.dueToday} ${time}` : t.dueToday,
-    overdue: false,
-    project,
-  };
+  const time = ownerClockTime(row.due_at) || undefined;
+  return { due: t.dueToday, time, overdue: false, project };
 }
 
-/** "Erik Sjöstrand · sedan 13 nov", or "sedan 13 nov" when the contact's name was not readable. */
-export function waitingMeta(
-  row: StartWaitingRow,
-  now: Date,
-  t: HomeLabels,
-): string {
-  const since = t.waitingSince(
-    workDate(row.waiting_since, now, t.dateLocale, {
-      inline: true,
-      weekday: false,
-    }),
-  );
-  return row.contact_name ? `${row.contact_name} · ${since}` : since;
+/**
+ * "Erik Sjöstrand · 10 dagar": who it waits on and for how long (the date is in the Task), or only how long when the
+ * contact's name was not readable.
+ */
+export function waitingMeta(row: StartWaitingRow, t: HomeLabels): string {
+  const waited = t.waitedDays(row.days);
+  return row.contact_name ? `${row.contact_name} · ${waited}` : waited;
+}
+
+/**
+ * The waiting Task the insight speaks of, when that is known: "Du har väntat på Erik Sjöstrand i 10 dagar." is written
+ * from the first waiting Task with a named contact (get_start's composer), so the row with that name and that count of
+ * days is its source, and the sentence can open it. Any other insight, or no such row on the page, gives undefined.
+ */
+export function insightSource(start: StartHome): StartWaitingRow | undefined {
+  const insight = start.insight;
+  if (insight?.code !== "waiting_long") return undefined;
+  const named = start.waiting?.items.find((row) => row.contact_name !== null);
+  if (!named?.contact_name) return undefined;
+  const text = insight.text;
+  return text.includes(named.contact_name) && text.includes(String(named.days))
+    ? named
+    : undefined;
 }
 
 /** How many waiting tasks the rows do not show. */

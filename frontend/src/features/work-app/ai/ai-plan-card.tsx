@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import { aiUsageShown } from "../../mcp-apps/ai-usage-shown";
-import { confirmationText } from "../../mcp-apps/ui/confirmation-text";
+import { ConfirmationNote } from "../../mcp-apps/ui/confirmation-note";
 import { AiStepMark } from "../../mcp-apps/ui/ai-step-mark";
 import { ChevronDownIcon } from "../../mcp-apps/ui/icons";
 import { RoomMessageContext } from "../../mcp-apps/ui/room-context";
@@ -127,6 +127,15 @@ export function AiPlanCard({
               )}
             </>
           )}
+          {needsApproval(plan) && approveOffered && approval !== "approved" && (
+            // What the approval starts and what it does not, before the button (astra 2026-12-16, punkt 1).
+            <p className="work-ai-consequence">
+              <strong>{a.approveLead}</strong>{" "}
+              {plan.server_runner === "available"
+                ? a.approveRunner
+                : a.approveClaude}
+            </p>
+          )}
           <ApprovalNotice ai={ai} labels={a} locale={locale} />
           {ai.finished && (
             <p role="status" className="work-visually-hidden">
@@ -147,7 +156,7 @@ export function AiPlanCard({
             {needsApproval(plan) && approveOffered && (
               <button
                 type="button"
-                className="sk-btn--secondary sk-btn--compact"
+                className="sk-btn--primary sk-btn--compact"
                 disabled={approval === "busy"}
                 onClick={ai.approve}
               >
@@ -248,11 +257,7 @@ function ApprovalNotice({
   if (approval === "idle" || approval === "busy") return null;
   // The phone's confirmation gave no yes: nothing was sent, so no retry; the owner presses "Godkänn plan" again.
   if (approval === "declined" || approval === "no_lock")
-    return (
-      <p role="status" className="work-ai-meta">
-        {confirmationText(approval, locale)}
-      </p>
-    );
+    return <ConfirmationNote refusal={approval} locale={locale} />;
   return (
     <ErrorNotice
       placement="row"

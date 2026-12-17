@@ -1,7 +1,7 @@
-import { useRef, useState, type RefObject } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
-import { DecisionCard } from "../../mcp-apps/ui/decision-card";
+import { buttonClass } from "../../mcp-apps/ui/button";
 import type { useReceipt } from "../../mcp-apps/ui/receipt";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import type { HomeLabels } from "./labels";
@@ -11,10 +11,18 @@ import type { HomeTransport } from "./transport";
 
 export type ReadyState = ReturnType<typeof useReady>;
 
+/** Puts text on the clipboard where the frame may; undefined where it has no clipboard to write to. */
+function clipboardWriter(): ((text: string) => Promise<void>) | undefined {
+  const clipboard =
+    typeof navigator === "undefined" ? undefined : navigator.clipboard;
+  return clipboard?.writeText ? (text) => clipboard.writeText(text) : undefined;
+}
+
 /**
  * The ready conversations' answers. Skipping is the one write: it is sent once per press (a retry of the same press
  * reuses its idempotency key), the card leaves at once, and the receipt offers Ångra. Starting sends the phrase; where
- * the host could not send it the card shows the phrase as text instead.
+ * the host could not send it the card shows the phrase as text instead, and copying puts the phrase (with the
+ * conversation's id, as the sent one has) on the clipboard to paste in Claude. Copying writes nothing to the server.
  */
 export function useReady({
   api,
@@ -108,6 +116,14 @@ export function useReady({
     );
   };
 
+  const writeClipboard = clipboardWriter();
+  const copy = (row: StartReadyRow) => {
+    writeClipboard?.(t.startMessage(phraseTitle(row.title), row.id)).then(
+      () => receipt.show({ message: t.copied }),
+      () => receipt.show({ message: t.copyFailed }),
+    );
+  };
+
   return {
     hidden,
     busy,
@@ -115,12 +131,18 @@ export function useReady({
     unsent,
     skip: api.skip ? skip : undefined,
     start,
+    copy: writeClipboard ? copy : undefined,
   };
 }
 
 /**
- * One conversation that is ready now, as a decision card: when it became ready, its title, and "Hoppa över idag" and
- * "Starta". Without the host's messages (or after a send that failed) the phrase to say stands as text under it.
+ * One conversation that is ready now, as a compact card (astra S01, S06–S08): its title with "sedan 07:00" on the same
+ * line, then the one thing to do and the way out. Where the host can send a message, "Starta" sends the phrase. Where
+ * it cannot (the phone has no chat) and the frame has a clipboard, one line says where it starts and the primary answer
+ * "Kopiera startfras" copies the exact phrase. With neither, "Säg till Claude" stands on a line of its own over the
+ * exact phrase, to say or type. "Hoppa över idag" is a tertiary text button
+ * beside it with its full 48 target: skipping is the way out, never the main act, and the receipt offers Ångra.
+ * The answers share one row and wrap under each other when the card is too narrow for both.
  */
 export function ReadyCard({
   row,
@@ -133,29 +155,61 @@ export function ReadyCard({
   ready: ReadyState;
   sendMessage?: (text: string) => Promise<boolean>;
 }) {
+  const titleId = useId();
   const send =
     sendMessage && !ready.unsent.has(row.id) ? sendMessage : undefined;
   const phrase = t.startPhrase(phraseTitle(row.title));
+  const busy = ready.busy.has(row.id);
+  const held = busy ? { "aria-disabled": true as const } : {};
+  const primary = send
+    ? { label: t.start, onPress: () => ready.start(row, send) }
+    : ready.copy
+      ? { label: t.copyPhrase, onPress: () => ready.copy?.(row) }
+      : undefined;
   return (
-    <div aria-busy={ready.busy.has(row.id) || undefined}>
-      <DecisionCard
-        locale={t.dateLocale}
-        density="full"
-        kicker={t.readySince(readyTime(row.local_time))}
-        title={row.title}
-        actions={{
-          approve: send ? () => ready.start(row, send) : undefined,
-          dismiss: ready.skip ? () => ready.skip?.(row) : undefined,
-        }}
-        answerLabels={{ approve: t.start, dismiss: t.skip }}
-      >
-        {send ? null : (
+    <div aria-busy={busy || undefined}>
+      <article className="sk-card start-ready" aria-labelledby={titleId}>
+        <div className="start-ready__head">
+          <h4 className="sk-card__title start-ready__title" id={titleId}>
+            {row.title}
+          </h4>
+          <span className="start-ready__since">
+            {t.readySince(readyTime(row.local_time))}
+          </span>
+        </div>
+        {send ? null : ready.copy ? (
+          <p className="start-home-say">{t.copyHint}</p>
+        ) : (
           <p className="start-home-say">
             <span className="start-home-say-lead">{t.sayInClaude}</span>{" "}
             <span className="start-home-say-phrase">{phrase}</span>
           </p>
         )}
-      </DecisionCard>
+        {primary || ready.skip ? (
+          <div className="start-ready__answers">
+            {primary ? (
+              <button
+                type="button"
+                className={buttonClass("primary", "sk-btn--compact")}
+                {...held}
+                onClick={busy ? undefined : primary.onPress}
+              >
+                {primary.label}
+              </button>
+            ) : null}
+            {ready.skip ? (
+              <button
+                type="button"
+                className={buttonClass("quiet", "sk-btn--compact")}
+                {...held}
+                onClick={busy ? undefined : () => ready.skip?.(row)}
+              >
+                {t.skip}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </article>
       {ready.failed.has(row.id) ? (
         <ErrorNotice
           locale={t.dateLocale}

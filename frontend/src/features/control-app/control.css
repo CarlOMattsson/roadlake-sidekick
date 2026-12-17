@@ -210,14 +210,15 @@
   color: var(--sk-muted);
 }
 
-/* The question before a destructive switch. It sits in the flow, under the domain rows. */
+/* The question before a destructive step. It sits in the flow, under the row it is about. The box is neutral: the owner
+   asked for this, so it must not read as an error. Only the red button is the destructive act. */
 .sidekick-control .control-confirm {
   display: grid;
   gap: var(--sk-s2);
   padding: var(--sk-s3);
-  border: var(--sk-hairline) solid var(--sk-danger-line);
+  border: var(--sk-hairline) solid var(--sk-border);
   border-radius: var(--sk-radius);
-  background: var(--sk-bg);
+  background: var(--sk-surface);
 }
 
 .sidekick-control .control-confirm p {
@@ -232,6 +233,23 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sk-s2);
+}
+/* Both answers are real buttons, 48 to tap, the red one with its own edge so it reads as the act. */
+.sidekick-control .control-confirm-actions > button {
+  min-height: var(--sk-tap-lg);
+}
+.sidekick-control .control-confirm-actions > .control-confirm-yes {
+  border-color: var(--sk-danger-line);
+}
+/* The record the question is about (its title), medium, so it can be checked at a glance. */
+.sidekick-control .control-confirm-subject {
+  font-weight: var(--sk-weight-medium);
+  overflow-wrap: anywhere;
+}
+/* The last line: the phone asks next. Quiet, the meta type. */
+.sidekick-control .control-confirm .control-confirm-note {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
 }
 
 /* Cancel is first in the DOM; the red button keeps its place on the left of the row. */
@@ -278,7 +296,7 @@
   }
 
   .sidekick-control .control-row-action {
-    grid-area: 3 / 1 / 4 / -1;
+    grid-area: 4 / 1 / 5 / -1;
   }
 
   .sidekick-control :is(.control-row-primary, .control-row-secondary) {
@@ -316,7 +334,7 @@
    text, on the text's left edge, and the text has the whole row. */
 @container sk-control (max-width: 26.25rem) {
   .sidekick-control .control-recall .control-row-action {
-    grid-area: 3 / 1 / 4 / -1;
+    grid-area: 4 / 1 / 5 / -1;
     justify-self: start;
     margin-block-start: var(--sk-s1);
   }
@@ -360,7 +378,7 @@
 
 /* Full-width content under a row's text and action: the recall toggle, its sample and a confirmation. */
 .sidekick-control .control-row-below {
-  grid-area: 4 / 1 / 5 / -1;
+  grid-area: 5 / 1 / 6 / -1;
   display: grid;
   gap: var(--sk-s2);
   min-width: 0;
@@ -410,7 +428,7 @@
    neither squeezes the title into a sliver, and they wrap onto a second line when the card is narrow. Each keeps its
    44 to tap. */
 .sidekick-control .control-row .control-row-action.control-row-action--stacked {
-  grid-area: 3 / 1 / 4 / -1;
+  grid-area: 4 / 1 / 5 / -1;
   flex-wrap: wrap;
   gap: var(--sk-s2);
   margin-top: var(--sk-s1);
@@ -719,4 +737,77 @@
 /* The line on the Claude connector closes the list, with a little air above it. */
 .sidekick-control .control-connector-note {
   margin-top: var(--sk-s2);
+}
+
+/* ---- Borttaget and Anslutningar: the row's own line, the divided list, the foot (control-parts.tsx) ---- */
+
+/* A line of its own under the meta line: "Kan bara återställas", "Gäller till 2 okt 2027". */
+.sidekick-control .control-row-note {
+  grid-area: 3 / 1 / 4 / -1;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+
+/* The summary of Borttaget: how many can be restored and, when fewer, how many can be deleted for good. Two lines, never
+   cut; the second follows the first closely. */
+.sidekick-control .control-meta.control-meta--wrap {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+.sidekick-control .control-meta.control-meta--follow {
+  margin-top: calc(-1 * var(--sk-s1));
+}
+
+/* Rows that carry their own buttons (Borttaget on the phone): a thin line between them, the title a little heavier,
+   Återställ under the content on the left on every row, Radera för gott beside it as quiet red text. */
+.sidekick-control .control-list-divided > .control-row {
+  padding-block: var(--sk-s3);
+}
+.sidekick-control .control-list-divided > .control-row + .control-row {
+  border-top: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-control .control-list-divided .control-row-primary {
+  font-weight: var(--sk-weight-medium);
+}
+.sidekick-control
+  .control-list-divided
+  .control-row
+  .control-row-action.control-row-action--stacked {
+  margin-top: var(--sk-s2);
+}
+/* "Radera för gott" in a row: red text with no edge, the same 40 drawn and 48 to tap as the Återställ beside it. */
+.sidekick-control
+  .control-row
+  .control-row-action
+  > .control-row-btn.sk-btn--danger.sk-btn--compact {
+  height: var(--sk-compact);
+  min-height: var(--sk-compact);
+  margin: 0;
+  padding: 0 calc(var(--sk-s4) - var(--sk-hairline));
+  font: var(--sk-type-button);
+}
+
+/* A question under a row or a button keeps air from what it belongs to. */
+.sidekick-control .control-list-divided .control-row-below,
+.sidekick-control .control-connections .control-row-below {
+  margin-top: var(--sk-s2);
+}
+
+/* "Töm papperskorgen" closes the list: after the rows, apart from them. */
+.sidekick-control .control-list-divided ~ .control-empty-trash,
+.sidekick-control .control-page-more ~ .control-empty-trash {
+  margin-top: var(--sk-s3);
+}
+
+/* A meta line that wraps (Anslutningar, memory rows) breaks between its parts, never inside a date. */
+.sidekick-control .control-list-wrap .control-row-secondary > span {
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* Memory: what pausing and Off mean, under the pause row and under "Källor". */
+.sidekick-control .control-pause-note,
+.sidekick-control .control-sources-note {
+  margin: 0;
 }

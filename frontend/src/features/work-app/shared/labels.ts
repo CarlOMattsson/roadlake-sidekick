@@ -1,3 +1,4 @@
+import { doneStepsEn, doneStepsSv } from "./done-steps-labels";
 import { moveAllEn, moveAllSv } from "./move-all-labels";
 
 export const workEn = {
@@ -29,6 +30,7 @@ export const workEn = {
   /** The Task detail's button in place of "Mark done" when the Task is done. */
   reopenTask: "Reopen",
   ...moveAllEn,
+  ...doneStepsEn,
   priority: "Priority",
   priorityLevel: {
     low: "Low",
@@ -284,6 +286,7 @@ export const workSv: WorkLabels = {
   addDue: "Lägg till datum",
   reopenTask: "Återöppna",
   ...moveAllSv,
+  ...doneStepsSv,
   priority: "Prioritet",
   priorityLevel: {
     low: "Låg",

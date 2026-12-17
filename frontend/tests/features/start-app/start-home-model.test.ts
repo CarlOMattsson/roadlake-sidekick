@@ -7,6 +7,7 @@ import {
   communicationsTarget,
   failedParts,
   homeHeading,
+  insightSource,
   isQuiet,
   isStartHome,
   phraseTitle,
@@ -144,10 +145,12 @@ describe("the rows of today", () => {
 
   it("say today with the owner's clock time", () => {
     expect(todayMeta(due!, now, sv)).toEqual({
-      due: "Idag 16:00",
+      due: "Idag",
+      time: "16:00",
       overdue: false,
       project: undefined,
     });
+    expect(todayMeta({ ...due!, due_at: null }, now, sv).time).toBeUndefined();
     expect(todayMeta({ ...due!, due_at: null }, now, en).due).toBe("Today");
   });
 
@@ -173,13 +176,51 @@ describe("the rows of today", () => {
 describe("what waits on others", () => {
   const [erik, nobody] = fullStart.waiting!.items;
 
-  it("names the contact and the day it began", () => {
-    expect(waitingMeta(erik!, now, sv)).toBe("Erik Sjöstrand · sedan 13 nov");
-    expect(waitingMeta(erik!, now, en)).toBe("Erik Sjöstrand · since 13 Nov");
+  it("names the contact and how long it has waited", () => {
+    expect(waitingMeta(erik!, sv)).toBe("Erik Sjöstrand · 10 dagar");
+    expect(waitingMeta(erik!, en)).toBe("Erik Sjöstrand · 10 days");
+    expect(waitingMeta({ ...erik!, days: 1 }, sv)).toBe(
+      "Erik Sjöstrand · 1 dag",
+    );
+    expect(waitingMeta({ ...erik!, days: 0 }, en)).toBe(
+      "Erik Sjöstrand · since today",
+    );
   });
 
-  it("gives only the day when the name could not be read", () => {
-    expect(waitingMeta(nobody!, now, sv)).toBe("sedan 18 nov");
+  it("gives only how long when the name could not be read", () => {
+    expect(waitingMeta(nobody!, sv)).toBe("5 dagar");
+  });
+
+  it("finds the waiting Task the insight speaks of, and nothing it cannot tie", () => {
+    expect(insightSource(fullStart)?.id).toBe(homeIds.waitingErik);
+    // Another kind of insight, another count of days, or no named row: no tie.
+    expect(
+      insightSource({
+        ...fullStart,
+        insight: { ...fullStart.insight!, code: "overdue_backlog" },
+      }),
+    ).toBeUndefined();
+    expect(
+      insightSource({
+        ...fullStart,
+        insight: {
+          ...fullStart.insight!,
+          text: "Du har väntat på Erik Sjöstrand i 12 dagar.",
+        },
+      }),
+    ).toBeUndefined();
+    expect(
+      insightSource({
+        ...fullStart,
+        waiting: {
+          ...fullStart.waiting!,
+          items: fullStart.waiting!.items.map((row) => ({
+            ...row,
+            contact_name: null,
+          })),
+        },
+      }),
+    ).toBeUndefined();
   });
 
   it("counts the rest", () => {

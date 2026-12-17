@@ -248,7 +248,9 @@ describe("HistoryView rows", () => {
     );
     expect(transport.undoPurchase).not.toHaveBeenCalled();
     // The receipt bar says it; the row's own line says nothing new.
-    expect(await screen.findByText("Återställd: Ring Bo")).toBeInTheDocument();
+    expect(
+      await screen.findByText("”Ring Bo” har återställts i Arbete"),
+    ).toBeInTheDocument();
   });
 
   it("shows nothing at the end of a row with no action", () => {

@@ -66,6 +66,7 @@ export function useTaskWrites({
   onTrashStart,
   onDone,
   onDoneWritten,
+  openSteps = 0,
 }: {
   frame: DetailFrame;
   transport: WorkTransport;
@@ -91,6 +92,11 @@ export function useTaskWrites({
    * on the done control once it is drawn with its new state.
    */
   onDoneWritten: () => void;
+  /**
+   * How many open Steps the Task has now: a completion closes them with the Task, so the receipt of a `markDone` names
+   * the count the done control showed at the press.
+   */
+  openSteps?: number;
 }) {
   // What the last `markDone` left to undo: the line under the button and the earlier value its Ångra puts back.
   const [receipt, setReceipt] = useState<DoneReceipt>();
@@ -228,6 +234,7 @@ export function useTaskWrites({
     const before = task.due_at ?? null;
     const lastCompleted = task.last_completed_at ?? null;
     const was = task.status;
+    const steps = openSteps;
     saveTask(
       { status },
       (next) => {
@@ -235,7 +242,7 @@ export function useTaskWrites({
         const done: DoneReceipt | undefined = isRecurringCycle(next, before)
           ? { kind: "cycle", from: before, lastCompleted }
           : isTaskStatus(was)
-            ? { kind: "finished", was }
+            ? { kind: "finished", was, ...(steps > 0 ? { steps } : {}) }
             : undefined;
         if (onDone) onDone({ task: next, was, receipt: done });
         else if (done) setReceipt(done);

@@ -34,6 +34,11 @@ export type AgendaUndo = {
   completed?: boolean;
   /** The row had left its group (stood in Klar idag) when the change was made; Undo puts it back there. */
   hadLeft?: boolean;
+  /**
+   * The Task view marked the Task done with this many open Steps, which the server completed with it; the list's receipt
+   * names them ("Uppgiften och 2 steg är klara."). Undo writes the status back and the server opens exactly those again.
+   */
+  closedSteps?: number;
   /** The title of the Task the change was made to (the Task view's step Undo names it). */
   title?: string;
 };

@@ -9,9 +9,13 @@ import type { Delivery, SourceKind } from "./transport";
 export const approvalEn = {
   /** What the reply goes with, over its text. */
   to: "To",
+  /** Two or more recipients: the count is said, so a second address is not read as part of the first. */
+  toCount: (count: number) => `To (${count})`,
   from: "From",
   subject: "Subject",
   about: "Reply to",
+  /** The fold under the matter's own thread that holds its id and account. */
+  threadDetails: "Details",
   toThread: "The reply goes in the thread",
   noSubject: "None given",
   noAccount: "account not given",
@@ -41,10 +45,12 @@ export const approvalEn = {
   askRewriteText:
     "Write the reply in the matter I have open in Communications again without invisible characters, and set it to ready for review.",
   /** Waiting for the owner. */
-  approve: "Approve",
+  approve: "Approve draft",
   approving: "Approving…",
+  /** Said in bold over the approve button: in many apps the last dark button sends. */
+  approveLead: "Nothing is sent now.",
   approveHint: (service: string) =>
-    `Approving sends nothing. Claude sends when you ask, through your connection to ${service}. The approval lasts 24 hours.`,
+    `The approval lasts 24 hours. Claude sends through ${service} only when you ask.`,
   resolved: "The matter is resolved. Open it again to approve the reply.",
   notHere:
     "You can’t approve here. This app doesn’t support it, or the connection may not change anything.",
@@ -74,8 +80,10 @@ export const approvalEn = {
   reopenFailed: "The draft couldn’t be opened. Try again.",
   /** Approved. */
   until: (when: string) => `holds until ${when}`,
+  /** Said in bold once approved: the approval is not the sending, so the work is not done yet. */
+  approvedLead: "The draft is approved. Not sent yet.",
   sendHint: (service: string) =>
-    `Not sent yet. Claude sends when you ask, through your connection to ${service}.`,
+    `Ask Claude to send it through ${service} while the approval holds.`,
   revoke: "Withdraw approval",
   revoking: "Withdrawing…",
   askSend: "Ask Claude to send",
@@ -147,9 +155,11 @@ export type ApprovalLabels = typeof approvalEn;
 
 export const approvalSv: ApprovalLabels = {
   to: "Till",
+  toCount: (count) => `Till (${count})`,
   from: "Från",
   subject: "Ämne",
   about: "Svar på",
+  threadDetails: "Detaljer",
   toThread: "Svaret går i tråden",
   noSubject: "Inget angivet",
   noAccount: "kontot är inte angivet",
@@ -176,10 +186,11 @@ export const approvalSv: ApprovalLabels = {
   askRewrite: "Be Claude skriva om",
   askRewriteText:
     "Skriv om svaret i ärendet jag har öppet i Kommunikation utan osynliga tecken, och markera det som klart att granska.",
-  approve: "Godkänn",
+  approve: "Godkänn utkast",
   approving: "Godkänner…",
+  approveLead: "Inget skickas nu.",
   approveHint: (service) =>
-    `Inget skickas när du godkänner. Claude skickar när du ber om det, via din koppling till ${service}. Godkännandet gäller i 24 timmar.`,
+    `Godkännandet gäller i 24 timmar. Claude skickar via ${service} först när du ber om det.`,
   resolved: "Ärendet är löst. Öppna det igen för att godkänna svaret.",
   notHere:
     "Det går inte att godkänna här. Appen stöder det inte, eller så får anslutningen inte ändra något.",
@@ -203,8 +214,9 @@ export const approvalSv: ApprovalLabels = {
   revokeFailed: "Godkännandet finns kvar. Försök igen.",
   reopenFailed: "Utkastet kunde inte öppnas. Försök igen.",
   until: (when) => `gäller till ${when}`,
+  approvedLead: "Utkastet är godkänt. Inget är skickat än.",
   sendHint: (service) =>
-    `Inte skickat än. Claude skickar när du ber om det, via din koppling till ${service}.`,
+    `Be Claude skicka det via ${service} medan godkännandet gäller.`,
   revoke: "Återkalla",
   revoking: "Återkallar…",
   askSend: "Be Claude skicka",

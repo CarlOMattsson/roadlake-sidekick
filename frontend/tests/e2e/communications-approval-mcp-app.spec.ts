@@ -332,7 +332,10 @@ test("the owner approves the reply on screen with its ticket, and the room says 
     },
   });
   // The last line of the text is above the button: what is approved has been scrolled past.
-  const approve = app.getByRole("button", { name: "Godkänn", exact: true });
+  const approve = app.getByRole("button", {
+    name: "Godkänn utkast",
+    exact: true,
+  });
   const text = await app.locator(".comm-letter").boundingBox();
   const below = await approve.boundingBox();
   expect(below!.y).toBeGreaterThanOrEqual(text!.y + text!.height);
@@ -372,7 +375,9 @@ test("an answer that decided nothing is not shown as an approval", async ({
     },
   });
   await page.waitForTimeout(700);
-  await app.getByRole("button", { name: "Godkänn", exact: true }).click();
+  await app
+    .getByRole("button", { name: "Godkänn utkast", exact: true })
+    .click();
   await expect(app.getByRole("alert")).toHaveText(
     "Godkännandet sparades inte. Försök igen.",
   );
@@ -414,7 +419,10 @@ test("a text that changed before the tap is shown, and asks for a new one; offli
     ),
   );
   await page.waitForTimeout(700);
-  const approve = app.getByRole("button", { name: "Godkänn", exact: true });
+  const approve = app.getByRole("button", {
+    name: "Godkänn utkast",
+    exact: true,
+  });
   await approve.click();
   await expect(app.getByText("Utkastet har ändrats")).toBeVisible();
   await expect(app.locator(".comm-letter")).toContainText("Vi tackar nej");
@@ -514,7 +522,10 @@ for (const width of [320, 390])
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/text200-${width}.png` });
     // At 320 the room strip's own name is wider than the frame at this size; that is the shell's, not the reply's.
     await fitsWidth(app, width > 320);
-    const approve = app.getByRole("button", { name: "Godkänn", exact: true });
+    const approve = app.getByRole("button", {
+      name: "Godkänn utkast",
+      exact: true,
+    });
     await approve.scrollIntoViewIfNeeded();
     await expect(approve).toBeInViewport();
     if (SHOTS)

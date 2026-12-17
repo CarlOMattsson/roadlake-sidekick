@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { relativeDue } from "../../mcp-apps/ui/due";
 import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import { inlineSummaryLabelsFor } from "../inline/inline-summary-labels";
 import { DetailMenu } from "../../mcp-apps/ui/detail-menu";
 import { DetailMoreButton } from "../view/parts/detail-more";
-import { TaskProps } from "./task-detail-controls";
+import { lateLine, TaskProps } from "./task-detail-controls";
 import { useLinkUndo } from "./task-contacts";
 import { TaskEditor } from "./task-edit";
 import { TaskPlace } from "./task-place";
@@ -18,6 +17,7 @@ import {
   TaskDoneControl,
   useDoneForm,
   useDoneReceipt,
+  useOpenSteps,
 } from "./task-cycle";
 import type { DoneHandoff } from "../shared/done-handoff";
 import type { WorkContact, WorkTask } from "../transport/transport";
@@ -113,6 +113,8 @@ export function TaskFrame({
   );
   const tags = useWorkTags(transport, "task");
   const waiting = useQueuedRecords(transport, task).has(id.toLowerCase());
+  // Completing the Task completes its open Steps: "Markera klar" and its receipt name them.
+  const [openSteps, setListedOpen] = useOpenSteps(task);
   // Only an ambition is lifted to a priority (design §6.1); an older server sends no `ambition`.
   const priority = useAmbitionShortcut(transport, t, onNavigate, task);
   const menuOffered =
@@ -154,6 +156,7 @@ export function TaskFrame({
     onDoneWritten: () => {
       refocusDone.current = true;
     },
+    openSteps,
   });
   useDoneReceipt({
     done: doneReceipt,
@@ -192,14 +195,7 @@ export function TaskFrame({
       : transport.unlinkContactFromTask(id, contactId, key),
   );
   // The detail's meta line under the title: how late it is, only while the open Task is late.
-  const late =
-    task?.due_at && task.status !== "completed"
-      ? relativeDue(
-          task.due_at,
-          new Date(),
-          t.dateLocale.startsWith("sv") ? "sv" : "en",
-        )
-      : undefined;
+  const late = task && lateLine(task, t);
   useEffect(() => {
     if (contacts.phase === "ready" && contactsRefocus.current) {
       contactsRefocus.current = false;
@@ -257,6 +253,7 @@ export function TaskFrame({
       onChoose={chooseStatus}
       buttonRef={doneButton}
       form={doneForm}
+      openSteps={openSteps}
     />
   );
   return (
@@ -495,6 +492,7 @@ export function TaskFrame({
               receipt={bar}
               refreshKey={refreshKey + ai.stepsKey + stepWrites}
               stepExtra={aiStepExtra(ai, transport, aiWords, t.dateLocale)}
+              onOpenCount={setListedOpen}
             />
           </AwaitingApproval>
           <TaskReferences taskId={task.id} transport={transport} labels={t} />

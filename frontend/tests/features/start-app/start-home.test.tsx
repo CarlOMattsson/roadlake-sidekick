@@ -103,7 +103,7 @@ describe("the Start room's home view", () => {
       "Måndag 23 november",
       "Redo att prata",
       "Morgonplan",
-      "Idag (4)",
+      "Att göra idag (4)",
       "Väntar på andra (3)",
     ]);
     expect(
@@ -120,7 +120,9 @@ describe("the Start room's home view", () => {
       }),
     ).toBeTruthy();
     expect(screen.getByText("8 dagar försenad")).toBeTruthy();
-    expect(screen.getByText("Erik Sjöstrand · sedan 13 nov")).toBeTruthy();
+    expect(screen.getByText("Erik Sjöstrand · 10 dagar")).toBeTruthy();
+    // Today's clock time stands apart from "Idag", in the text colour.
+    expect(screen.getByText("16:00").className).toBe("start-home-time");
     expect(screen.getByText("1 till väntar")).toBeTruthy();
     // No count of nothing anywhere on the page.
     expect(document.body.textContent).not.toMatch(/\(0\)|\b0 /);
@@ -143,11 +145,23 @@ describe("the Start room's home view", () => {
       expect.objectContaining({ room: "start", view: "automations" }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Öppna Agenda · 1 till" }),
+      screen.getByRole("button", { name: /^Öppna Agenda.*1 uppgift till$/ }),
     );
     expect(onNavigate).toHaveBeenLastCalledWith({
       room: "work",
       view: "agenda",
+    });
+    // The day's sentence opens the waiting Task it speaks of.
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /^Du har väntat på Erik Sjöstrand i 10 dagar\..*Besked om hyresgästen$/,
+      }),
+    );
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      room: "work",
+      view: "task",
+      id: homeIds.waitingErik,
+      label: "Besked om hyresgästen",
     });
     fireEvent.click(
       screen.getByRole("button", { name: /^Boka tid hos tandläkaren/ }),
@@ -184,9 +198,9 @@ describe("the Start room's home view", () => {
       <StartRoom mode="full" transport={transport} sendMessage={sendMessage} />,
     );
     const card = (
-      await screen.findByRole("heading", { level: 3, name: "Morgonplan" })
+      await screen.findByRole("heading", { level: 4, name: "Morgonplan" })
     ).closest("article")!;
-    expect(within(card).getByText("Redo sedan 07:00")).toBeTruthy();
+    expect(within(card).getByText("sedan 07:00")).toBeTruthy();
     fireEvent.click(within(card).getByRole("button", { name: "Starta" }));
     expect(sendMessage).toHaveBeenCalledWith(
       `Starta det färdiga samtalet ”Morgonplan” (${homeIds.evening}).`,
@@ -203,16 +217,69 @@ describe("the Start room's home view", () => {
     const { transport } = transportOf({ get_start: () => fullStart });
     render(<StartRoom mode="full" transport={transport} />);
     const card = (
-      await screen.findByRole("heading", { level: 3, name: "Morgonplan" })
+      await screen.findByRole("heading", { level: 4, name: "Morgonplan" })
     ).closest("article")!;
     expect(within(card).queryByRole("button", { name: "Starta" })).toBeNull();
-    expect(within(card).getByText("Be Claude i Claude-appen:")).toBeTruthy();
+    expect(within(card).getByText("Säg till Claude")).toBeTruthy();
     expect(
       within(card).getByText("Starta det färdiga samtalet ”Morgonplan”"),
     ).toBeTruthy();
     expect(
       within(card).getByRole("button", { name: "Hoppa över idag" }),
     ).toBeTruthy();
+  });
+
+  it("copies the phrase where the host has no messages but the frame has a clipboard, and says when it could not", async () => {
+    const writeText = vi
+      .fn<(text: string) => Promise<void>>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("denied"));
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    try {
+      const { transport, call } = transportOf({ get_start: () => fullStart });
+      render(<StartRoom mode="full" transport={transport} />);
+      const card = (
+        await screen.findByRole("heading", { level: 4, name: "Morgonplan" })
+      ).closest("article")!;
+      // One line says where it starts; the exact phrase is what the primary answer copies.
+      expect(within(card).getByText("Starta samtalet i Claude.")).toBeTruthy();
+      expect(within(card).queryByText("Säg till Claude")).toBeNull();
+      const answers = within(card).getAllByRole("button");
+      expect(answers.map((button) => button.textContent)).toEqual([
+        "Kopiera startfras",
+        "Hoppa över idag",
+      ]);
+      expect(answers[0]!.className).toContain("sk-btn--primary");
+      expect(answers[1]!.className).toContain("sk-btn--quiet");
+
+      fireEvent.click(answers[0]!);
+      expect(writeText).toHaveBeenLastCalledWith(
+        `Starta det färdiga samtalet ”Morgonplan” (${homeIds.evening}).`,
+      );
+      expect(
+        await screen.findByText("Kopierad. Klistra in i Claude."),
+      ).toBeTruthy();
+      fireEvent.click(answers[0]!);
+      expect(
+        await screen.findByText(
+          "Det gick inte att kopiera. Säg frasen till Claude.",
+        ),
+      ).toBeTruthy();
+      // Copying is not starting: nothing goes to the server.
+      expect(call).not.toHaveBeenCalledWith(
+        "skip_ready_conversation",
+        expect.anything(),
+      );
+      expect(call).not.toHaveBeenCalledWith(
+        "start_ready_conversation",
+        expect.anything(),
+      );
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 
   it("skips a conversation once per press, and Ångra takes the skip back", async () => {
@@ -315,7 +382,7 @@ describe("the Start room's home view", () => {
     render(
       <StartRoom mode="full" transport={transport} onNavigate={vi.fn()} />,
     );
-    await screen.findByRole("heading", { name: /^Idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
     const tick = ring("Boka tid hos tandläkaren");
     expect(tick.className).toContain("sk-row-lead");
     fireEvent.click(tick);
@@ -326,11 +393,11 @@ describe("the Start room's home view", () => {
       ).toBeNull(),
     );
     expect(
-      screen.getByRole("heading", { name: /^Idag\s*\(3\)$/ }),
+      screen.getByRole("heading", { name: /^Att göra idag\s*\(3\)$/ }),
     ).toBeTruthy();
     expect(screen.getByText("Klar: Boka tid hos tandläkaren")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Öppna Agenda · 1 till" }),
+      screen.getByRole("button", { name: /^Öppna Agenda.*1 uppgift till$/ }),
     ).toBeTruthy();
     expect(
       screen.getByRole("heading", { level: 2, name: "Måndag 23 november" }),
@@ -355,7 +422,7 @@ describe("the Start room's home view", () => {
     });
     expect(second.idempotency_key).not.toBe(first[0]!.idempotency_key);
     expect(
-      await screen.findByRole("heading", { name: /^Idag\s*\(4\)$/ }),
+      await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ }),
     ).toBeTruthy();
     expect(ring("Boka tid hos tandläkaren")).toBeTruthy();
     expect(
@@ -374,7 +441,7 @@ describe("the Start room's home view", () => {
       },
     });
     render(<StartRoom mode="full" transport={transport} />);
-    await screen.findByRole("heading", { name: /^Idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
     fireEvent.click(ring("Boka tid hos tandläkaren"));
     expect(
       await screen.findByText(
@@ -382,7 +449,7 @@ describe("the Start room's home view", () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getByRole("heading", { name: /^Idag\s*\(4\)$/ }),
+      screen.getByRole("heading", { name: /^Att göra idag\s*\(4\)$/ }),
     ).toBeTruthy();
     await waitFor(() =>
       expect(
@@ -401,7 +468,7 @@ describe("the Start room's home view", () => {
       update_task: () => taskReply(homeIds.overdueOld, "todo", 3),
     });
     render(<StartRoom mode="full" transport={transport} />);
-    await screen.findByRole("heading", { name: /^Idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
     fireEvent.click(ring("Boka tid hos tandläkaren"));
     expect(
       await screen.findByText("Klar: Boka tid hos tandläkaren"),
@@ -417,7 +484,7 @@ describe("the Start room's home view", () => {
     const first = render(
       <StartRoom mode="full" transport={without.transport} />,
     );
-    await screen.findByRole("heading", { name: /^Idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
     expect(
       screen.queryByRole("button", { name: /^Markera .* som klar$/ }),
     ).toBeNull();
@@ -435,7 +502,7 @@ describe("the Start room's home view", () => {
         "completed",
     );
     render(<StartRoom mode="full" transport={completing.transport} />);
-    await screen.findByRole("heading", { name: /^Idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
     fireEvent.click(ring("Boka tid hos tandläkaren"));
     expect(
       await screen.findByText("Klar: Boka tid hos tandläkaren"),
@@ -561,7 +628,7 @@ describe("the Start room's home view", () => {
     expect(
       await screen.findByText("Kunde inte uppdatera Kommunikation"),
     ).toBeTruthy();
-    expect(headingTexts()).toContain("Idag (4)");
+    expect(headingTexts()).toContain("Att göra idag (4)");
   });
 
   it("says the Communications row in English", async () => {
@@ -597,10 +664,12 @@ describe("the Start room's home view", () => {
     ).toBeTruthy();
     expect(screen.getByText("Ready to talk")).toBeTruthy();
     expect(screen.getByText("Waiting on others")).toBeTruthy();
-    expect(screen.getByText("Ask Claude in the Claude app:")).toBeTruthy();
+    expect(screen.getByText("Say to Claude")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Skip today" })).toBeTruthy();
+    expect(screen.getByText("To do today")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Open Agenda · 1 more" }),
+      screen.getByRole("button", { name: /^Open Agenda.*1 more task$/ }),
     ).toBeTruthy();
+    expect(screen.getByText("Erik Sjöstrand · 10 days")).toBeTruthy();
   });
 });

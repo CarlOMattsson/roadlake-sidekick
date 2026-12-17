@@ -74,12 +74,12 @@ test("Control app lists the trash and restores an item through the host on a mob
     ],
     has_more: false,
   });
-  await expect(app.getByText("1 borttagen · kan återställas")).toBeVisible();
+  await expect(app.getByText("1 post kan återställas")).toBeVisible();
   await expect(app.getByText("Skicka offert", { exact: true })).toBeVisible();
   await app.getByRole("button", { name: "Återställ Skicka offert" }).click();
   // A saved restore takes the row out at once; the receipt bar says what happened (no full stop, no row receipt).
   await expect(app.getByRole("status")).toContainText(
-    "Återställd: Skicka offert",
+    "”Skicka offert” har återställts i Arbete",
   );
   await expect(app.getByText("Skicka offert", { exact: true })).toHaveCount(0);
   await expect(app.getByText("Inget borttaget.")).toBeVisible();

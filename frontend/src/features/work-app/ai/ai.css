@@ -6,6 +6,15 @@
   color: var(--sk-muted);
   font: var(--sk-type-meta);
 }
+/* What approving starts and does not: in the body's colour over the buttons, its first sentence in bold. */
+.sidekick-work .work-ai-consequence {
+  margin: var(--sk-s2) 0 0;
+  color: var(--sk-fg);
+  font: var(--sk-type-meta);
+}
+.sidekick-work .work-ai-consequence > strong {
+  font-weight: var(--sk-weight-semibold);
+}
 .sidekick-work .work-ai-state--changed {
   margin: var(--sk-s1) 0 0;
   padding: var(--sk-s2) var(--sk-s3);

@@ -150,7 +150,7 @@ describe("trash: a saved restore tells the host model once", () => {
     );
 
     expect(
-      await screen.findByText("Återställd: Förbered pitchen"),
+      await screen.findByText("”Förbered pitchen” har återställts i Arbete"),
     ).toBeInTheDocument();
   });
 });

@@ -240,7 +240,7 @@ it("ticking an item holds the row in its place as 'Bought'; the bar's Undo marks
   // The Ångra is in the bar: a compact quiet button next to the message.
   const undoButton = await findReceiptUndo("Undo");
   expect(undoButton).toHaveClass("sk-btn--quiet", "sk-btn--compact");
-  expect(receiptText()).toBe(`${shoppingEn.bought}: Milk`);
+  expect(receiptText()).toBe(shoppingEn.boughtReceipt("Milk"));
   expect(undoButton.closest(".sk-notice")).toBeNull();
   const [, firstKey] = vi.mocked(transport.purchase).mock.calls[0]!;
   await waitFor(() => expect(undoButton).toBeEnabled());
@@ -525,7 +525,7 @@ it("two purchases hold both rows under one bar; its Ångra buys back only the la
   await heldRow("Bread");
   // One receipt at a time: the bar names the last tick and has one Ångra; both rows are still held in their places.
   await waitFor(() =>
-    expect(receiptText()).toBe(`${shoppingEn.bought}: Bread`),
+    expect(receiptText()).toBe(shoppingEn.boughtReceipt("Bread")),
   );
   expect(
     document.querySelectorAll(".shopping-group .shopping-held-item"),

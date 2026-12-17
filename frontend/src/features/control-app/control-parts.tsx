@@ -1,8 +1,10 @@
 import { Fragment, type ReactNode } from "react";
 import { OpenLink } from "../mcp-apps/ui/open-link";
+import { ConfirmationNote } from "../mcp-apps/ui/confirmation-note";
 import {
   confirmationRefusalOf,
   confirmationText,
+  type ConfirmationRefusal,
 } from "../mcp-apps/ui/confirmation-text";
 import { ErrorNotice } from "../mcp-apps/ui/states";
 import type { ControlLabels } from "./labels";
@@ -15,21 +17,29 @@ export const INLINE_ROWS = 3;
 export type Notice = {
   text: string;
   retry?: (() => void) | undefined;
+  /** Set when the phone's own confirmation gave no yes: not a failure, so it is told in the neutral note. */
+  refusal?: ConfirmationRefusal | undefined;
 };
 
 /**
  * What a write says when the phone's own confirmation did not give a yes (the owner declined, or the phone has no screen
- * lock). Nothing was sent, so there is no retry; undefined for any other failure.
+ * lock). Nothing was sent, so there is no retry; undefined for any other failure. The `text` is the refusal's sentence
+ * (`NoticeLine` draws it with `ConfirmationNote`, which carries the refusal's tone).
  */
 export function confirmationNotice(
   failure: WriteFailure,
   locale: string,
 ): Notice | undefined {
   const refusal = confirmationRefusalOf(failure);
-  return refusal ? { text: confirmationText(refusal, locale) } : undefined;
+  return refusal
+    ? { text: confirmationText(refusal, locale), refusal }
+    : undefined;
 }
 
-/** A failure is the family's write error row (role="alert"). A saved write is not a notice but a receipt (ui/receipt). */
+/**
+ * A failure is the family's write error row (role="alert"); a refused confirmation is the neutral note (the owner's own
+ * "no" is not a failure). A saved write is not a notice but a receipt (ui/receipt).
+ */
 export function NoticeLine({
   notice,
   locale,
@@ -38,6 +48,8 @@ export function NoticeLine({
   locale: string;
 }) {
   if (!notice) return null;
+  if (notice.refusal)
+    return <ConfirmationNote refusal={notice.refusal} locale={locale} />;
   return (
     <ErrorNotice
       placement="row"
@@ -59,10 +71,13 @@ export function ControlRow({
   action,
   stackedAction = false,
   quiet = false,
+  note,
   below,
 }: {
   primary: string;
   secondary?: string;
+  /** A line of its own under the meta line, in the same quiet type: what holds for this row ("Kan bara återställas"). */
+  note?: string;
   action?: ReactNode;
   /** Several buttons: the action stands under the text, side by side, not in the end column that fits one word. */
   stackedAction?: boolean;
@@ -86,6 +101,7 @@ export function ControlRow({
             ))}
           </span>
         ) : null}
+        {note ? <span className="control-row-note">{note}</span> : null}
       </div>
       {action ? (
         <div
@@ -115,6 +131,7 @@ export function RowList<T>({
   label,
   limit,
   wrapMeta = false,
+  divided = false,
 }: {
   items: readonly T[];
   keyOf: (item: T) => string;
@@ -123,13 +140,19 @@ export function RowList<T>({
   limit?: number;
   /** Break a row's meta line onto more lines instead of cutting it with an ellipsis (the time must be read whole). */
   wrapMeta?: boolean;
+  /** A thin line between the rows, for rows that carry their own buttons (Borttaget). */
+  divided?: boolean;
 }) {
   const shown = limit === undefined ? items : items.slice(0, limit);
+  const classes = [
+    "control-list",
+    wrapMeta ? "control-list-wrap" : "",
+    divided ? "control-list-divided" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <ul
-      className={wrapMeta ? "control-list control-list-wrap" : "control-list"}
-      aria-label={label}
-    >
+    <ul className={classes} aria-label={label}>
       {shown.map((item) => (
         <Fragment key={keyOf(item)}>{renderRow(item)}</Fragment>
       ))}

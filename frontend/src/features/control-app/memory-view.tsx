@@ -236,7 +236,10 @@ export function MemoryView({
             {/* What the memory is and where it goes: in the full view, beside what it holds. The inline card stays one
               phone screen of status and switches (owner's rule); Öppna leads here. */}
             {recall && (
-              <p className="control-explain">{labels.memoryExplain}</p>
+              <>
+                <p className="control-explain">{labels.memoryExplain}</p>
+                <p className="control-explain">{labels.memoryExplainModel}</p>
+              </>
             )}
           </div>
         </div>
@@ -255,8 +258,21 @@ export function MemoryView({
                 : labels.pause}
           </button>
         ) : null}
+        {/* What pausing does, before the owner presses it (and while it stands): it stops new updates, and recall
+          answers "paused" while it does, so Claude cannot ask about what is kept. The full view only; the inline card
+          stays one phone screen. */}
+        {anyOn && recall ? (
+          <p className="control-explain control-pause-note">
+            {settings.paused ? labels.pausedNote : labels.pauseNote}
+          </p>
+        ) : null}
         <NoticeLine notice={notice} locale={labels.locale} />
         <h3 className="control-section">{labels.sourcesTitle}</h3>
+        {recall ? (
+          <p className="control-explain control-sources-note">
+            {labels.sourcesNote}
+          </p>
+        ) : null}
         <ul
           className={
             settings.paused
@@ -327,7 +343,7 @@ export function MemoryView({
               {/* Cancel comes first in the DOM, so Tab reaches the safe button before the red one. */}
               <button
                 type="button"
-                className="sk-btn--quiet"
+                className="sk-btn--secondary"
                 disabled={busy}
                 onClick={() => setConfirming(undefined)}
               >

@@ -13,7 +13,8 @@ export const moveAllEn = {
     `Move ${n} overdue ${n === 1 ? "task" : "tasks"} to tomorrow`,
   moveAllConfirm: (n: number) => `Move ${taskCountEn(n)} to tomorrow?`,
   moveAllConfirmYes: "Move",
-  moveAllDone: (n: number) => `Moved ${taskCountEn(n)} to tomorrow`,
+  moveAllDone: (n: number) =>
+    `${taskCountEn(n)} ${n === 1 ? "was" : "were"} moved to tomorrow.`,
   moveAllFailed: "Couldn’t move the overdue tasks.",
 };
 
@@ -23,6 +24,6 @@ export const moveAllSv: typeof moveAllEn = {
   moveAllConfirm: (n: number) => `Flytta ${n} till imorgon?`,
   moveAllConfirmYes: "Flytta",
   moveAllDone: (n: number) =>
-    `${n} ${n === 1 ? "flyttad" : "flyttade"} till imorgon`,
+    `${n} ${n === 1 ? "uppgift flyttades" : "uppgifter flyttades"} till imorgon.`,
   moveAllFailed: "Det gick inte att flytta de försenade.",
 };

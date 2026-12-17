@@ -34,6 +34,7 @@ export function DraftCard({
   onOpen: () => void;
 }) {
   const [first, ...others] = draft.recipients;
+  const ready = draftForm(draft.state) === "ready";
   // The name is enough on the card: the address stands in full where the reply is approved.
   const name = first?.replace(/(?<=\S)\s*<[^<>]*>$/, "");
   const recipient = name
@@ -69,8 +70,15 @@ export function DraftCard({
       </span>
       <span className="comm-paper__foot">
         <DraftStatus draft={draft} labels={labels} words={labels.wrote} />
-        <ChevronRightIcon />
+        {ready ? null : <ChevronRightIcon />}
       </span>
+      {/* A reply waiting for the owner is the matter's main business: the card says what a tap does (astra 15). */}
+      {ready ? (
+        <span className="comm-paper__cta">
+          {labels.reviewDraft}
+          <ChevronRightIcon />
+        </span>
+      ) : null}
     </button>
   );
 }

@@ -58,7 +58,9 @@ function RowGlyph({
           disabled ||
           (ctx.waiting.has(item.id.toLowerCase()) && isStandIn(item.id))
         }
-        onClick={() => writes.toggleDone(record)}
+        onClick={() => {
+          if (ctx.guard.allows()) writes.toggleDone(record);
+        }}
       >
         <StatusGlyph kind="task" status={item.status} label={statusText} />
       </button>
@@ -138,7 +140,12 @@ export function rowUndo(
     })
   )
     action = () => writes.undoWrite(entry, item.title);
-  return { text, receipt: rowReceipt(what, item.title), action };
+  // A Task marked done in its own view with open Steps says so: the Steps went with it, and Ångra opens them again.
+  const receipt =
+    !cycle && entry.completed && entry.closedSteps
+      ? t.doneWithSteps(entry.closedSteps)
+      : rowReceipt(what, item.title);
+  return { text, receipt, action };
 }
 
 /**
@@ -228,7 +235,9 @@ export function AgendaRow({
           <RecordTitle
             item={item}
             disabled={disabled}
-            onOpen={ctx.onOpen}
+            onOpen={(frame) => {
+              if (ctx.guard.allows()) ctx.onOpen(frame);
+            }}
             hint={choices ? rowMenuHint(t) : undefined}
             locale={t.dateLocale}
           />

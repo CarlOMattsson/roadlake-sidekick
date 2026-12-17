@@ -145,7 +145,10 @@ function makeTransport(
 
 function renderView(
   initial: ConnectionsRead,
-  transport: Pick<ControlTransport, "connections" | "revokeConnection">,
+  transport: Pick<
+    ControlTransport,
+    "connections" | "revokeConnection" | "confirmsOnPhone"
+  >,
   extra: {
     labels?: ControlLabels;
     onModelContext?: (summary: string) => void;
@@ -188,10 +191,11 @@ describe("the list of connections", () => {
 
     expect(screen.getByText("Telefon")).toBeVisible();
     expect(screen.getByText("· använd för 30 min sedan")).toBeVisible();
-    expect(screen.getByText("· går ut 1 feb 2027")).toBeVisible();
+    // Until when it holds is a line of its own, so a date is never cut across two lines.
+    expect(screen.getByText("Gäller till 1 feb 2027")).toBeVisible();
     expect(screen.getByText("Personlig token")).toBeVisible();
     expect(screen.getByText("· aldrig använd")).toBeVisible();
-    expect(screen.getByText("· inget slutdatum")).toBeVisible();
+    expect(screen.getByText("Gäller tills den återkallas")).toBeVisible();
     expect(screen.getByText("2 aktiva · 2 avslutade")).toBeVisible();
     // The connector note ends the view.
     expect(screen.getByText(controlSv.connectorNote)).toBeVisible();
@@ -295,7 +299,8 @@ describe("the list of connections", () => {
     expect(screen.getByText("Phone")).toBeVisible();
     expect(screen.getByText("Personal token")).toBeVisible();
     expect(screen.getByText("· never used")).toBeVisible();
-    expect(screen.getByText("· no end date")).toBeVisible();
+    expect(screen.getByText("Valid until it is revoked")).toBeVisible();
+    expect(screen.getByText("Valid until 1 Feb 2027")).toBeVisible();
     expect(
       screen.getByRole("button", { name: "6 permissions for Pixel 8" }),
     ).toBeVisible();
@@ -373,10 +378,21 @@ describe("Återkalla", () => {
     await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
 
     const question = screen.getByRole("group", {
-      name: "Återkalla ”Pixel 8”?",
+      name: "Återkalla åtkomsten för Pixel 8?",
     });
     expect(question).toHaveFocus();
-    expect(question).toHaveTextContent(controlSv.revokeDetail.companion_device);
+    expect(question).toHaveTextContent(
+      "Telefonen förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du para ihop den på nytt. Det går inte att ångra.",
+    );
+    // Outside the phone app nothing says that a confirmation on the phone follows.
+    expect(question).not.toHaveTextContent("Telefonen ber dig bekräfta");
+    // The question stands where the row's own Återkalla was: that button gives way, so only one is in view.
+    expect(
+      screen.queryByRole("button", { name: "Återkalla Pixel 8" }),
+    ).toBeNull();
+    expect(
+      within(question).getByRole("button", { name: "Avbryt" }),
+    ).toHaveClass("sk-btn--secondary");
     expect(revokeConnection).not.toHaveBeenCalled();
     // The other rows wait while the question stands open.
     expect(
@@ -392,7 +408,7 @@ describe("Återkalla", () => {
 
     await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
     const question = screen.getByRole("group", {
-      name: "Återkalla ”Pixel 8”?",
+      name: "Återkalla åtkomsten för Pixel 8?",
     });
     await user.click(
       within(question).getByRole("button", { name: "Återkalla" }),
@@ -411,7 +427,9 @@ describe("Återkalla", () => {
       screen.queryByRole("button", { name: "Återkalla Pixel 8" }),
     ).toBeNull();
     expect(screen.queryByRole("group")).toBeNull();
-    expect(screen.getByText("Återkallad: Pixel 8")).toBeVisible();
+    expect(
+      screen.getByText("Åtkomsten för Pixel 8 är återkallad"),
+    ).toBeVisible();
     expect(onModelContext).toHaveBeenCalledTimes(1);
     expect(onModelContext).toHaveBeenCalledWith(controlSv.modelNote.revoked);
     // The other rows are usable again once the revoke is over.
@@ -420,17 +438,111 @@ describe("Återkalla", () => {
     ).toBeEnabled();
   });
 
+  it("says that the phone asks for its own confirmation next, only where it does", async () => {
+    const user = userEvent.setup();
+    const { transport } = makeTransport();
+    renderView(full4, { ...transport, confirmsOnPhone: true });
+
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
+
+    expect(
+      screen.getByText("Telefonen ber dig bekräfta i nästa steg."),
+    ).toBeVisible();
+  });
+
+  it("scrolls the question into view so a connection low in the list is read whole", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const { transport } = makeTransport();
+      renderView(full4, transport);
+
+      await user.click(
+        screen.getByRole("button", { name: "Återkalla Skrivbordstoken" }),
+      );
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    } finally {
+      // @ts-expect-error jsdom has no scrollIntoView; the view calls it only when it exists.
+      delete Element.prototype.scrollIntoView;
+    }
+  });
+
+  it("clears the answer to an earlier try when a new question is opened", async () => {
+    const user = userEvent.setup();
+    const { transport } = makeTransport({
+      revoke: vi.fn<Revoke>(() =>
+        Promise.reject(fail("confirmation_declined")),
+      ),
+    });
+    renderView(full4, transport);
+
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
+    await user.click(
+      within(screen.getByRole("group")).getByRole("button", {
+        name: "Återkalla",
+      }),
+    );
+    expect(
+      await screen.findByText("Inte bekräftat. Inget har ändrats."),
+    ).toBeVisible();
+
+    await user.click(
+      screen.getByRole("button", { name: "Återkalla Skrivbordstoken" }),
+    );
+
+    expect(screen.queryByText("Inte bekräftat. Inget har ändrats.")).toBeNull();
+  });
+
+  it("shows Återkallar… on the answer while the revoke is on its way", async () => {
+    const user = userEvent.setup();
+    let finish: (value: RevokeResult) => void = () => undefined;
+    const { transport } = makeTransport({
+      revoke: vi.fn<Revoke>(
+        () =>
+          new Promise<RevokeResult>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    });
+    renderView(full4, transport);
+
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
+    await user.click(
+      within(screen.getByRole("group")).getByRole("button", {
+        name: "Återkalla",
+      }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Återkallar…" }),
+    ).toBeDisabled();
+    finish({
+      status: "revoked",
+      connection: {
+        ...phone,
+        status: "revoked",
+        revoked_at: "2026-11-29T09:59:50Z",
+      },
+    });
+    expect(
+      await screen.findByText("Åtkomsten för Pixel 8 är återkallad"),
+    ).toBeVisible();
+  });
+
   it("calls nothing on Avbryt and gives the focus back to the row's button", async () => {
     const user = userEvent.setup();
     const { transport, revokeConnection } = makeTransport();
     renderView(full4, transport);
-    const open = screen.getByRole("button", { name: "Återkalla Pixel 8" });
 
-    await user.click(open);
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
     await user.click(screen.getByRole("button", { name: "Avbryt" }));
 
     expect(revokeConnection).not.toHaveBeenCalled();
     expect(screen.queryByRole("group")).toBeNull();
+    // The row's own button is back and has the focus.
+    const open = screen.getByRole("button", { name: "Återkalla Pixel 8" });
     await waitFor(() => expect(open).toHaveFocus());
     expect(open).toBeEnabled();
   });
@@ -439,14 +551,17 @@ describe("Återkalla", () => {
     const user = userEvent.setup();
     const { transport, revokeConnection } = makeTransport();
     renderView(full4, transport);
-    const open = screen.getByRole("button", { name: "Återkalla Pixel 8" });
 
-    await user.click(open);
+    await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
     await user.keyboard("{Escape}");
 
     expect(revokeConnection).not.toHaveBeenCalled();
     expect(screen.queryByRole("group")).toBeNull();
-    await waitFor(() => expect(open).toHaveFocus());
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Återkalla Pixel 8" }),
+      ).toHaveFocus(),
+    );
   });
 
   it("can be done with the keyboard alone", async () => {
@@ -542,7 +657,13 @@ describe("Återkalla", () => {
         }),
       );
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+      const note = await screen.findByText(sentence);
+      // The owner's own "no" is a calm note in the connection's row, not an error; a missing lock keeps the caution tone.
+      expect(note).toHaveAttribute(
+        "data-refusal",
+        code === "confirmation_declined" ? "declined" : "no_lock",
+      );
+      expect(note.closest("li")).toHaveTextContent("Pixel 8");
       expect(screen.queryByRole("button", { name: labels.retry })).toBeNull();
       expect(revokeConnection).toHaveBeenCalledTimes(1);
     },

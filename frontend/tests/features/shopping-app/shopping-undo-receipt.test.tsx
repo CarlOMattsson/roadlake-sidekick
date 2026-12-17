@@ -17,6 +17,7 @@ import type {
   ShoppingTransport,
 } from "@/features/shopping-app/transport";
 import { UNDO_MS } from "@/features/mcp-apps/ui/undo-hold";
+import { TAP_SETTLE_MS } from "@/features/mcp-apps/tap-guard";
 import { elementWithText } from "@tests/helpers/exact-text";
 import {
   findReceiptUndo,
@@ -149,9 +150,9 @@ describe.each([
 
   it("says what happened in the bar, the row keeps its place, and Ångra takes it back against the new version", async () => {
     const { transport, user, undo } = await buyMilk();
-    expect(receiptText()).toBe(`${shoppingEn.bought}: Milk`);
+    expect(receiptText()).toBe(shoppingEn.boughtReceipt("Milk"));
     expect(screen.getByRole("status")).toHaveTextContent(
-      `${shoppingEn.bought}: Milk`,
+      shoppingEn.boughtReceipt("Milk"),
     );
     expect(undo).toHaveTextContent(/^Undo$/);
     // The row is the row's state, not a receipt: muted in its place with "Bought", and no Ångra of its own.
@@ -242,7 +243,7 @@ describe.each([
   });
 });
 
-it("says 'Köpt' in Swedish and 'Bought' in English", async () => {
+it("names the item and says it is marked as bought, in Swedish and English", async () => {
   const user = userEvent.setup();
   render(
     <ShoppingView
@@ -255,8 +256,16 @@ it("says 'Köpt' in Swedish and 'Bought' in English", async () => {
   await user.click(
     screen.getByRole("button", { name: shoppingSv.markBought("Milk") }),
   );
-  expect(await screen.findByRole("status")).toHaveTextContent("Köpt: Milk");
-  expect(shoppingEn.bought).toBe("Bought");
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "Milk markerad som köpt.",
+  );
+  expect(shoppingEn.boughtReceipt("Milk")).toBe("Milk marked as bought.");
+  expect(shoppingEn.notBoughtReceipt("Milk")).toBe(
+    "Milk marked as not bought.",
+  );
+  expect(shoppingSv.notBoughtReceipt("Mjölk")).toBe(
+    "Mjölk markerad som ej köpt.",
+  );
 });
 
 describe("ticking a bought item back to open", () => {
@@ -276,7 +285,7 @@ describe("ticking a bought item back to open", () => {
   it("says 'Not bought' with Ångra, which buys it again against the new version", async () => {
     const { transport, user, undo } = await untickEggs();
     expect(screen.getByRole("status")).toHaveTextContent(
-      `${shoppingEn.notBought}: Eggs`,
+      shoppingEn.notBoughtReceipt("Eggs"),
     );
     const row = document.querySelector<HTMLElement>(".shopping-held-item")!;
     expect(row).toHaveTextContent("Eggs");
@@ -302,7 +311,7 @@ describe("ticking a bought item back to open", () => {
     const [back] = vi.mocked(transport.purchase).mock.calls[1]!;
     expect(back).toMatchObject({ id: eggs.id, purchased: false, version: 2 });
     // The bar says what happened, without Ångra (the change it would undo is already taken back).
-    expect(receiptText()).toBe(`${shoppingEn.bought}: Eggs`);
+    expect(receiptText()).toBe(shoppingEn.boughtReceipt("Eggs"));
     expect(
       within(receiptSlot()).queryByRole("button", { name: "Undo" }),
     ).toBeNull();
@@ -443,5 +452,63 @@ describe("Swedish empty states", () => {
   it("say 'än', not 'ännu'", () => {
     expect(shoppingSv.empty).toBe("Inga varor än.");
     expect(shoppingSv.noLists).toBe("Inga listor än.");
+  });
+});
+
+describe("a tap just after the rows moved", () => {
+  const bread = item({
+    id: "019f0000-0000-7000-8000-0000000000a3",
+    name: "Bread",
+    quantity: "1",
+    unit: undefined,
+  });
+
+  async function milkBoughtAndReleased() {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const transport = server([milk, bread]);
+    const user = userEvent.setup({
+      advanceTimers: (ms) => {
+        if (vi.isFakeTimers()) vi.advanceTimersByTime(ms);
+      },
+    });
+    renderView(transport, [milk, bread], { fullscreen: true });
+    await settle();
+    await user.click(
+      screen.getByRole("button", { name: shoppingEn.markBought("Milk") }),
+    );
+    await waitFor(() => expect(transport.purchase).toHaveBeenCalledTimes(1));
+    await receiptRunning();
+    // The bar's time is up: the held row goes to Köpta and Bread slides up to where Milk stood.
+    act(() => {
+      vi.advanceTimersByTime(UNDO_MS + 500);
+    });
+    await waitFor(() => expect(receiptNow()).toBeNull());
+    return transport;
+  }
+
+  it("puts focus on the next row's ring when the ticked row leaves, not on the page", async () => {
+    await milkBoughtAndReleased();
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+    expect(
+      screen.getByRole("button", { name: shoppingEn.markBought("Bread") }),
+    ).toHaveFocus();
+  });
+
+  it("does not tick the row that slid up under the thumb, and does once the rows have settled", async () => {
+    const transport = await milkBoughtAndReleased();
+    const ring = () =>
+      screen.getByRole("button", { name: shoppingEn.markBought("Bread") });
+    fireEvent.click(ring());
+    expect(transport.purchase).toHaveBeenCalledTimes(1);
+    expect(receiptNow()).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(TAP_SETTLE_MS);
+    });
+    fireEvent.click(ring());
+    await waitFor(() => expect(transport.purchase).toHaveBeenCalledTimes(2));
+    expect(receiptText()).toBe(shoppingEn.boughtReceipt("Bread"));
   });
 });

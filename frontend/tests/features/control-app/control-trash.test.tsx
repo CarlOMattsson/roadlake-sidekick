@@ -210,7 +210,7 @@ describe("TrashView rows", () => {
     );
 
     expect(container.querySelector("p.control-meta")).toHaveTextContent(
-      "5+ borttagna · kan återställas",
+      "5+ poster kan återställas",
     );
     expect(
       screen.getByRole("button", { name: /Öppna Borttaget/ }),
@@ -239,7 +239,7 @@ describe("TrashView rows", () => {
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Återställ Post 1" }));
-    await screen.findByText("Återställd: Post 1");
+    await screen.findByText("”Post 1” har återställts i Arbete");
 
     // Four rows are left in the trash, three of them listed: one is behind the link. The restored row is gone.
     expect(
@@ -291,7 +291,7 @@ describe("TrashView restore", () => {
 
     // The receipt says what happened in a status region; the row is gone from the list at once, nothing in it moves.
     const receipt = (
-      await screen.findByText("Återställd: Förbered pitchen")
+      await screen.findByText("”Förbered pitchen” har återställts i Arbete")
     ).closest(".sk-receipt");
     expect(receipt?.closest("[role='status']")).not.toBeNull();
     expect(
@@ -303,7 +303,7 @@ describe("TrashView restore", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent("Kort dagbok");
     // The count is of the rows still in the trash.
-    expect(screen.getByText("1 borttagen · kan återställas")).toBeVisible();
+    expect(screen.getByText("1 post kan återställas")).toBeVisible();
     expect(transport.trash).not.toHaveBeenCalled();
   });
 
@@ -320,7 +320,9 @@ describe("TrashView restore", () => {
       screen.getByRole("button", { name: "Återställ Titeln är dold" }),
     );
 
-    expect(await screen.findByText("Återställd")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Posten har återställts i Arbete"),
+    ).toBeInTheDocument();
   });
 
   it("on a conflict says so, reads the list again and shows the new list", async () => {
@@ -425,7 +427,7 @@ describe("TrashView restore", () => {
     );
 
     expect(
-      await screen.findByText("Återställd: Förbered pitchen"),
+      await screen.findByText("”Förbered pitchen” har återställts i Arbete"),
     ).toBeInTheDocument();
     expect(restore).toHaveBeenCalledTimes(2);
     expect(restore.mock.calls[0]?.[0]).toEqual(task);
@@ -483,7 +485,7 @@ describe("TrashView heading", () => {
       screen.getByRole("heading", { level: 2, name: "Borttaget" }),
     ).toBeInTheDocument();
     const meta = container.querySelector("p.control-meta");
-    expect(meta).toHaveTextContent("2 borttagna · kan återställas");
+    expect(meta).toHaveTextContent("2 poster kan återställas");
     expect(screen.getByRole("heading", { level: 2 }).nextElementSibling).toBe(
       meta,
     );
@@ -493,7 +495,7 @@ describe("TrashView heading", () => {
     const transport = makeTransport();
     renderTrash({ items: [], has_more: false, next_cursor: null }, transport);
 
-    expect(screen.queryByText(/0 borttagna/)).toBeNull();
+    expect(screen.queryByText(/0 poster kan/)).toBeNull();
     expect(document.querySelector("p.control-meta")).toBeNull();
     expect(
       screen.getByRole("heading", { level: 2, name: "Borttaget" }),
@@ -519,7 +521,7 @@ describe("TrashView receipt", () => {
       screen.getByRole("button", { name: "Återställ Förbered pitchen" }),
     );
     expect(
-      await screen.findByText("Återställd: Förbered pitchen"),
+      await screen.findByText("”Förbered pitchen” har återställts i Arbete"),
     ).toBeInTheDocument();
     expect(screen.getByText("Inget borttaget.")).toBeInTheDocument();
     await receiptRunning();
@@ -528,13 +530,15 @@ describe("TrashView receipt", () => {
       vi.advanceTimersByTime(RECEIPT_MS - 100);
     });
     expect(
-      screen.getByText("Återställd: Förbered pitchen"),
+      screen.getByText("”Förbered pitchen” har återställts i Arbete"),
     ).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(200);
     });
 
-    expect(screen.queryByText("Återställd: Förbered pitchen")).toBeNull();
+    expect(
+      screen.queryByText("”Förbered pitchen” har återställts i Arbete"),
+    ).toBeNull();
     expect(screen.getByText("Inget borttaget.")).toBeInTheDocument();
   });
 
@@ -548,15 +552,17 @@ describe("TrashView receipt", () => {
     await user.click(
       screen.getByRole("button", { name: "Återställ Kort dagbok" }),
     );
-    await screen.findByText("Återställd: Kort dagbok");
+    await screen.findByText("”Kort dagbok” har återställts i Dagbok");
     await user.click(
       screen.getByRole("button", { name: "Återställ Förbered pitchen" }),
     );
 
     expect(
-      await screen.findByText("Återställd: Förbered pitchen"),
+      await screen.findByText("”Förbered pitchen” har återställts i Arbete"),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Återställd: Kort dagbok")).toBeNull();
+    expect(
+      screen.queryByText("”Kort dagbok” har återställts i Dagbok"),
+    ).toBeNull();
   });
 });
 
@@ -581,7 +587,7 @@ describe("TrashView restored receipt", () => {
     onOpen?: (target: RoomTarget) => void,
     labels?: ControlLabels,
     restoreLabel = `Återställ ${title}`,
-    message = `Återställd: ${title}`,
+    message = `”${title}” har återställts i Arbete`,
   ) {
     renderTrash(
       { items, has_more: false, next_cursor: null },
@@ -599,7 +605,7 @@ describe("TrashView restored receipt", () => {
 
   it("names the restored record in the receipt", async () => {
     expect(await restoreRow([project], "Köksrenovering")).toHaveTextContent(
-      "Återställd: Köksrenovering",
+      "”Köksrenovering” har återställts i Arbete",
     );
   });
 
@@ -611,9 +617,9 @@ describe("TrashView restored receipt", () => {
         undefined,
         controlEn,
         "Restore Förbered pitchen",
-        "Restored: Förbered pitchen",
+        "“Förbered pitchen” was restored to Work",
       ),
-    ).toHaveTextContent("Restored: Förbered pitchen");
+    ).toHaveTextContent("“Förbered pitchen” was restored to Work");
   });
 
   it("offers Visa to the restored record's room, and the bar closes when it is used", async () => {
@@ -628,12 +634,21 @@ describe("TrashView restored receipt", () => {
       id: task.id,
       label: "Förbered pitchen",
     });
-    expect(screen.queryByText("Återställd: Förbered pitchen")).toBeNull();
+    expect(
+      screen.queryByText("”Förbered pitchen” har återställts i Arbete"),
+    ).toBeNull();
   });
 
   it("opens a restored journal entry without carrying its title", async () => {
     const onOpen = vi.fn();
-    const bar = await restoreRow([note], "Kort dagbok", onOpen);
+    const bar = await restoreRow(
+      [note],
+      "Kort dagbok",
+      onOpen,
+      undefined,
+      undefined,
+      "”Kort dagbok” har återställts i Dagbok",
+    );
     await userEvent
       .setup()
       .click(within(bar).getByRole("button", { name: "Visa" }));
@@ -762,7 +777,7 @@ describe("TrashView focus after a write", () => {
       within(alert).getByRole("button", { name: "Försök igen" }),
     );
     expect(
-      await screen.findByText("Återställd: Förbered pitchen"),
+      await screen.findByText("”Förbered pitchen” har återställts i Arbete"),
     ).toBeInTheDocument();
     expect(restore).toHaveBeenCalledTimes(2);
     expect(restore.mock.calls[1]?.[1]).toBe(restore.mock.calls[0]?.[1]);

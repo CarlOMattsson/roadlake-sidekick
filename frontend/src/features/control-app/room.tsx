@@ -36,6 +36,7 @@ import { createTrashTransport } from "./trash-transport";
 function createControlTransport(
   call: RoomTransport["call"],
   supportsTool?: RoomTransport["supportsTool"],
+  confirmsOnPhone = false,
 ): ControlTransport {
   // The memory sample and "Forget" are offered only together, and only where the host has both tools.
   const memoryTools =
@@ -44,6 +45,7 @@ function createControlTransport(
   return {
     ...createTrashTransport(call, supportsTool),
     ...createConnectionsTransport(call, supportsTool),
+    ...(confirmsOnPhone ? { confirmsOnPhone } : {}),
     changes: () => call<ChangesList>("list_recent_changes", { limit: 20 }),
     undoPurchase: (change, key) =>
       call("set_shopping_item_purchased", {
@@ -206,8 +208,14 @@ export function ControlRoom(props: RoomProps) {
       createControlTransport(
         props.transport.call,
         props.transport.supportsTool,
+        // Only the mobile app has an offline layer, and only it confirms a decision on the phone (decision-confirm.ts).
+        props.transport.offline !== undefined,
       ),
-    [props.transport.call, props.transport.supportsTool],
+    [
+      props.transport.call,
+      props.transport.supportsTool,
+      props.transport.offline,
+    ],
   );
   // Set while Try again reads the view again, so a second press does not start another read.
   const [retrying, setRetrying] = useState(false);

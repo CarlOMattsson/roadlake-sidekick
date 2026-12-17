@@ -137,20 +137,20 @@ for (const width of [390, 320] as const)
     ).toBeVisible();
     expect(await calls(page, "get_start")).toHaveLength(1);
     const headings = await view
-      .locator("h2, h3")
+      .locator("h2, h3, h4")
       .evaluateAll((items) => items.map((item) => item.textContent ?? ""));
     expect(headings).toEqual([
       "Måndag 23 november",
       "Redo att prata",
       "Morgonplan",
-      "Idag (4)",
+      "Att göra idag (4)",
       "Väntar på andra (3)",
     ]);
     await expect(
       view.getByRole("button", { name: /^Förslag.*5 väntar på ditt svar/ }),
     ).toBeVisible();
     await expect(
-      view.getByRole("button", { name: "Öppna Agenda · 1 till" }),
+      view.getByRole("button", { name: /^Öppna Agenda.*1 uppgift till$/ }),
     ).toBeVisible();
     await expect(view.getByText("8 dagar försenad")).toHaveCSS(
       "color",
@@ -200,8 +200,8 @@ test("a ready conversation is skipped for today, and Ångra brings it back", asy
       },
     },
   });
-  const card = home(app).locator(".sk-decision", { hasText: "Morgonplan" });
-  await expect(card.getByText("Redo sedan 07:00")).toBeVisible();
+  const card = home(app).locator(".start-ready", { hasText: "Morgonplan" });
+  await expect(card.getByText("sedan 07:00")).toBeVisible();
   // The instruction is never on the page: Claude reads it when it starts the conversation.
   await expect(
     app.getByText("Gå igenom dagens uppgifter med mig."),
@@ -271,12 +271,12 @@ test("a task of today is ticked done with its ring, and Ångra brings it back", 
   ).toBeVisible();
   await expect(ring).toHaveCount(0);
   await expect(
-    view.getByRole("heading", { level: 3, name: "Idag (3)" }),
+    view.getByRole("heading", { level: 3, name: "Att göra idag (3)" }),
   ).toBeVisible();
   await shot(page, "complete-receipt-390-light-sv");
   await app.getByRole("button", { name: "Ångra" }).click();
   await expect(
-    view.getByRole("heading", { level: 3, name: "Idag (4)" }),
+    view.getByRole("heading", { level: 3, name: "Att göra idag (4)" }),
   ).toBeVisible();
   await expect(ring).toBeVisible();
   const writes = await calls(page, "update_task");
@@ -315,7 +315,7 @@ test("a failed read offers Försök igen, which reads the day again", async ({
   await shot(page, "error-390-dark-sv");
   await app.getByRole("button", { name: "Försök igen" }).click();
   await expect(
-    home(app).getByRole("heading", { level: 3, name: "Idag (4)" }),
+    home(app).getByRole("heading", { level: 3, name: "Att göra idag (4)" }),
   ).toBeVisible();
 });
 
@@ -331,9 +331,9 @@ test("the English day reads in English (390, dark)", async ({ page }) => {
     view.getByRole("button", { name: "Start", exact: true }),
   ).toBeVisible();
   await expect(
-    view.getByRole("button", { name: "Open Agenda · 1 more" }),
+    view.getByRole("button", { name: /^Open Agenda.*1 more task$/ }),
   ).toBeVisible();
-  await expect(view.getByText("Erik Sjöstrand · since 13 Nov")).toBeVisible();
+  await expect(view.getByText("Erik Sjöstrand · 10 days")).toBeVisible();
   await expectFits(app, view);
   await shot(page, "home-390-dark-en");
 });

@@ -340,7 +340,7 @@ describe("compact inline view (a host without fullscreen)", () => {
       shoppingEn.bought,
     );
     expect(within(row).queryByRole("button", { name: /Undo/ })).toBeNull();
-    expect(receiptText()).toBe(`${shoppingEn.bought}: Vara 1`);
+    expect(receiptText()).toBe(shoppingEn.boughtReceipt("Vara 1"));
     await user.click(undo);
     await waitFor(() => expect(receiptNow()).toBeNull());
     expect(transport.purchase).toHaveBeenLastCalledWith(

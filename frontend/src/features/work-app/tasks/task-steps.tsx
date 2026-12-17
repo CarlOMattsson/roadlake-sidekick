@@ -28,6 +28,7 @@ export function TaskSteps({
   receipt,
   stepExtra,
   refreshKey = 0,
+  onOpenCount,
 }: {
   taskId: string;
   transport: WorkTransport;
@@ -38,6 +39,11 @@ export function TaskSteps({
   stepExtra?: (step: WorkStep) => ReactNode;
   /** A new value reads the Steps again in place (a reviewed AI Step moved on the server). */
   refreshKey?: number;
+  /**
+   * Told how many of the Steps are open whenever the list is read or changed (undefined while it is not known: not yet
+   * read, or more Steps than the list holds). The Task's "Markera klar" names them, since completing the Task completes them.
+   */
+  onOpenCount?: (count: number | undefined) => void;
 }) {
   const offers = useToolSupport(transport);
   // What the host cannot write is not offered: the checks need both ways of the tick (complete_task_step, and
@@ -95,6 +101,15 @@ export function TaskSteps({
   const doneCount = state.steps.filter(
     (step) => step.status === "completed",
   ).length;
+  const openCount =
+    phase === "ready" && !hasMore ? state.steps.length - doneCount : undefined;
+  const tellOpenCount = useRef(onOpenCount);
+  useEffect(() => {
+    tellOpenCount.current = onOpenCount;
+  });
+  useEffect(() => {
+    tellOpenCount.current?.(openCount);
+  }, [openCount]);
   // The count is left out while more Steps exist than the list holds: the count would then be wrong.
   const heading =
     state.steps.length && !hasMore

@@ -38,13 +38,15 @@ import { whenText } from "./when";
  * Trash as an inline card. Each row has a visible Restore button (restore_from_trash with the
  * version the list showed). A stale version or a vanished item reads the list again and says so.
  * Where the transport has `erase` and `empty` (the phone; Claude has neither) a Task row also has "Delete permanently",
- * and the view has "Empty the trash". Each asks first, inline, naming what goes and that it cannot be undone, and calls
- * the transport only after the owner chose the red button. A Journal entry or a Shopping item never gets the button:
- * the server cannot remove them, only restore them.
+ * and the view has "Empty the trash" after the list. Each asks first, inline, naming what goes (the Task's own title, or
+ * how many Tasks go and which records stay) and that it cannot be undone, and calls the transport only after the owner
+ * chose the red button. Any other record (a contact, a journal entry, a shopping item) never gets the button: the
+ * server cannot remove it, only restore it, and its row says so ("Kan bara återställas"). The summary on top says how
+ * many can be restored and, when it is fewer, how many can be deleted for good.
  *
  * A restore or a delete that is saved takes the row out of the list at once and says what happened in the receipt bar
- * ("Återställd: Mjölk", "Raderad för gott: Pitchen"); a restored record the room can open has "Visa" in the bar. It has
- * no Undo: no tool puts an item back in the trash. A failure stays in its row until the next action.
+ * ("”Kalle” har återställts i Kontakter", "Raderad för gott: Pitchen"); a restored record the room can open has "Visa" in
+ * the bar. It has no Undo: no tool puts an item back in the trash. A failure stays in its row until the next action.
  *
  * The inline card lists three rows; its one main link, "Öppna Borttaget › · 4 till", opens the full view.
  */
@@ -178,8 +180,9 @@ export function TrashView({
       pending.current = undefined;
       onModelContext?.(labels.modelNote.restored);
       const target = onOpen && openTargetOf(item);
+      const room = roomOfKind(item.kind);
       receipt.show({
-        message: receiptText(labels.restored, item.label),
+        message: labels.restored(item.label, room && labels.rooms[room]),
         ...(target
           ? { action: { label: labels.show, onClick: () => onOpen?.(target) } }
           : {}),
@@ -280,6 +283,7 @@ export function TrashView({
       receipt.show({ message: labels.emptyDone(result.removed, result.kept) });
     } catch (error) {
       setConfirming(null);
+      setFailedRow(EMPTYING);
       const failure = writeFailure(error);
       const forbidden = failure === "forbidden";
       setNotice(
@@ -301,6 +305,15 @@ export function TrashView({
     notice !== undefined &&
     failedRow !== null &&
     items.some((row) => row.id === failedRow);
+  // The failure of emptying the trash stands with the button that asked, after the list.
+  const emptyFailure = notice !== undefined && failedRow === EMPTYING;
+  // Only some rows can go for good (the phone): the summary says how many, and the rest says why on its own row.
+  const someErasable = canErase && tasks.length !== items.length;
+  // The other records, by kind, that "Empty the trash" leaves in place.
+  const keptKinds = new Map<string, number>();
+  for (const row of items)
+    if (row.kind !== "task")
+      keptKinds.set(row.kind, (keptKinds.get(row.kind) ?? 0) + 1);
   const hidden = Math.max(0, items.length - INLINE_ROWS);
   // The foot of the list (the next page, the note on what cannot be deleted) belongs to the full view; the inline card
   // leaves what it does not list behind its open link.
@@ -312,6 +325,8 @@ export function TrashView({
     return {
       title,
       erasable,
+      // A record the server cannot remove for good says so where it stands, not in a note at the foot.
+      note: canErase && !erasable ? labels.restoreOnly : undefined,
       action: (
         <>
           <button
@@ -328,7 +343,7 @@ export function TrashView({
           {erasable ? (
             <button
               type="button"
-              className="sk-btn--secondary sk-btn--compact control-row-btn control-erase-btn"
+              className="sk-btn--danger sk-btn--compact control-row-btn control-erase-btn"
               aria-label={labels.eraseLabel(title)}
               disabled={busy !== null || confirming !== null}
               ref={(node) => {
@@ -345,7 +360,10 @@ export function TrashView({
       below:
         confirming?.what === "task" && confirming.id === item.id ? (
           <ConfirmErase
-            question={labels.eraseQuestion(item.label)}
+            question={labels.eraseQuestion}
+            subject={title}
+            detail={labels.eraseDetail}
+            note={labels.confirmOnPhone}
             yes={busy === item.id ? labels.erasing : labels.eraseYes}
             no={labels.eraseNo}
             busy={busy !== null}
@@ -367,34 +385,16 @@ export function TrashView({
           {labels.trashTitle}
         </h2>
         {items.length > 0 ? (
-          <p className="control-meta">
+          <p className="control-meta control-meta--wrap">
             {labels.trashMeta(items.length, list.has_more)}
           </p>
         ) : null}
-        {transport.empty && tasks.length > 0 ? (
-          <div className="control-empty-trash">
-            <button
-              ref={emptyButton}
-              type="button"
-              className="sk-btn--secondary sk-btn--compact control-erase-btn"
-              disabled={busy !== null || confirming !== null}
-              onClick={() => setConfirming({ what: "all" })}
-            >
-              {labels.emptyTrash}
-            </button>
-            {confirming?.what === "all" ? (
-              <ConfirmErase
-                question={labels.emptyQuestion(tasks.length, list.has_more)}
-                yes={busy === EMPTYING ? labels.erasing : labels.eraseYes}
-                no={labels.eraseNo}
-                busy={busy !== null}
-                onYes={() => void emptyAll(tasks)}
-                onNo={cancelConfirm}
-              />
-            ) : null}
-          </div>
+        {items.length > 0 && someErasable ? (
+          <p className="control-meta control-meta--wrap control-meta--follow">
+            {labels.trashEraseMeta(tasks.length, list.has_more)}
+          </p>
         ) : null}
-        {notice && !failureInRow ? (
+        {notice && !failureInRow && !emptyFailure ? (
           <div ref={noticeRef} tabIndex={-1}>
             <NoticeLine notice={notice} locale={labels.locale} />
           </div>
@@ -440,14 +440,16 @@ export function TrashView({
             keyOf={(item) => item.id}
             label={labels.trashTitle}
             limit={rowLimit(full, onOpenFull)}
+            divided={canErase}
             renderRow={(item) => {
-              const { title, erasable, action, below } = rowOf(item);
+              const { title, note, action, below } = rowOf(item);
               const when = whenText(item.trashed_at, now(), labels.locale);
               return (
                 <ControlRow
                   primary={title}
                   secondary={`${kindName(labels, item.kind)} · ${trashedWhen(labels, when, item.kind)}`}
-                  stackedAction={erasable}
+                  {...(note ? { note } : {})}
+                  stackedAction={canErase}
                   action={action}
                   below={below}
                 />
@@ -455,9 +457,6 @@ export function TrashView({
             }}
           />
         )}
-        {showFoot && canErase && items.some((row) => row.kind !== "task") ? (
-          <p className="control-note">{labels.eraseHelp}</p>
-        ) : null}
         {showFoot && list.has_more && list.next_cursor ? (
           <div className="control-page-more">
             {more === "failed" ? (
@@ -477,6 +476,46 @@ export function TrashView({
             >
               {more === "busy" ? labels.loading : labels.trashMore}
             </button>
+          </div>
+        ) : null}
+        {showFoot && transport.empty && tasks.length > 0 ? (
+          <div className="control-empty-trash">
+            <button
+              ref={emptyButton}
+              type="button"
+              className="sk-btn--secondary sk-btn--compact control-erase-btn"
+              disabled={busy !== null || confirming !== null}
+              onClick={() => {
+                setNotice(undefined);
+                setFailedRow(null);
+                setConfirming({ what: "all" });
+              }}
+            >
+              {labels.emptyTrash}
+            </button>
+            {confirming?.what === "all" ? (
+              <ConfirmErase
+                question={labels.emptyQuestion(tasks.length, list.has_more)}
+                detail={labels.emptyDetail(
+                  [...keptKinds].map(
+                    ([kind, count]) => `${kindName(labels, kind)} (${count})`,
+                  ),
+                  items.length - tasks.length,
+                  list.has_more,
+                )}
+                note={labels.confirmOnPhone}
+                yes={busy === EMPTYING ? labels.erasing : labels.eraseYes}
+                no={labels.eraseNo}
+                busy={busy !== null}
+                onYes={() => void emptyAll(tasks)}
+                onNo={cancelConfirm}
+              />
+            ) : null}
+            {emptyFailure ? (
+              <div ref={noticeRef} tabIndex={-1}>
+                <NoticeLine notice={notice} locale={labels.locale} />
+              </div>
+            ) : null}
           </div>
         ) : null}
         <ViewOpenLink

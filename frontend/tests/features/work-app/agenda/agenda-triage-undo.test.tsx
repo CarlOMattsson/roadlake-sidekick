@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { fillLabel } from "@/features/work-app/agenda/agenda-undo";
 import { UNDO_MS } from "@/features/mcp-apps/ui/undo-hold";
+import { TAP_SETTLE_MS } from "@/features/mcp-apps/tap-guard";
 import { workEn, workSv } from "@/features/work-app/shared/labels";
 import type {
   WorkItemRecord,
@@ -356,6 +357,10 @@ it("a row that has folded away is gathered in the folded Klar idag (n) last in t
     ).not.toBeInTheDocument();
     fireEvent.click(fold);
     expect(fold).toHaveAttribute("aria-expanded", "true");
+    // The folded row moved the rows under the thumb: a tap waits a moment (use-tap-guard) before it ticks.
+    act(() => {
+      vi.advanceTimersByTime(TAP_SETTLE_MS);
+    });
     const done = rowOf(older.title);
     expect(fold.closest("section")).toContainElement(done);
     // The ring of a done row says that it opens the Task again; the meta line gives no date for a done Task.
@@ -403,6 +408,9 @@ it("Undo of a reopen from Klar idag puts the row back in Klar idag, not in its o
       vi.advanceTimersByTime(UNDO_MS);
     });
     fireEvent.click(screen.getByRole("button", { name: /^Done here/ }));
+    act(() => {
+      vi.advanceTimersByTime(TAP_SETTLE_MS);
+    });
     // Open the Task again from Klar idag: it is back in Overdue with the Undo of that move.
     fireEvent.click(
       within(rowOf(older.title)).getByRole("button", {

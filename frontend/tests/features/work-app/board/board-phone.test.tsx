@@ -423,3 +423,46 @@ it("a status picked in a menu opened by the keyboard returns the focus to the ro
   expect(document.activeElement).not.toBe(document.body);
   expect(rowOf(b.title).contains(document.activeElement)).toBe(true);
 });
+
+it("moves focus to the next card of the column when a done card leaves it, so the reader is not dropped on the page", async () => {
+  vi.useFakeTimers();
+  try {
+    const moved: WorkBoardPage = {
+      ...page,
+      columns: {
+        ...page.columns,
+        todo: [b],
+        completed: [d, { ...a, status: "completed", version: 2 }],
+      },
+    };
+    render(
+      <Harness
+        work={transport({
+          updateTask: vi.fn().mockResolvedValue({
+            task: { ...a, status: "completed", version: 2 },
+          }),
+          getWorkBoard: vi.fn().mockResolvedValue(moved),
+        })}
+      />,
+    );
+    fireEvent.click(columnTab(workEn.taskStatus.todo));
+    const ring = screen.getByRole("button", {
+      name: fillLabel(workEn.agendaComplete, { title: a.title }),
+    });
+    act(() => ring.focus());
+    fireEvent.click(ring);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    // Focus stands on the card while its Ångra shows.
+    expect(rowOf(a.title).contains(document.activeElement)).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(UNDO_MS);
+    });
+    // The card went to Klar; focus is on the next card of the column it left, not on the page.
+    expect(screen.queryByRole("button", { name: a.title })).toBeNull();
+    expect(rowOf(b.title).contains(document.activeElement)).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});

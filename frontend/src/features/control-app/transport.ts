@@ -152,6 +152,12 @@ export type ControlTransport = {
    * host does not offer the tool; the rows then have no Revoke.
    */
   revokeConnection?: (connection: ConnectionRecord) => Promise<RevokeResult>;
+  /**
+   * True where the phone asks for its own confirmation (fingerprint or screen lock) after the owner's yes in the room (the
+   * mobile app; Claude does not). The room then says so in its question, so the phone's dialog is no surprise. Absent:
+   * the question says nothing about it.
+   */
+  confirmsOnPhone?: boolean;
 };
 
 /** What the trash view needs of a transport: the phone's trash screen builds just this, without the rest of Control. */

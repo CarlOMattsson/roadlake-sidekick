@@ -72,7 +72,7 @@ for (const theme of ["light", "dark"] as const)
     const undo = bar.getByRole("button", { name: "Ångra" });
     await expect(undo).toBeVisible();
     await expect(
-      bar.getByText(`${overdue.length} flyttade till imorgon`),
+      bar.getByText(`${overdue.length} uppgifter flyttades till imorgon.`),
     ).toBeVisible();
     await expect(app.locator(".work-agenda-move-undo")).toHaveCount(0);
     await settled(app);

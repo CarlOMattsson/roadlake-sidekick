@@ -173,7 +173,9 @@ describe("the Task detail where the host writes only the tick", () => {
         name: new RegExp(`^${hierarchyDetailLabelsEn.changeStatus}`),
       }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: workEn.markDone })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: workEn.markDoneWithSteps(1) }),
+    ).toBeVisible();
     expect(
       screen.getByRole("button", { name: workEn.moreActions }),
     ).toBeVisible();
@@ -194,7 +196,9 @@ describe("the Task detail where the host writes only the tick", () => {
 
   it("keeps only 'Mark as done' and the Step tick of the writes, and shows contacts and links read-only", async () => {
     await renderDetail(APP);
-    expect(screen.getByRole("button", { name: workEn.markDone })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: workEn.markDoneWithSteps(1) }),
+    ).toBeVisible();
     // The read-only parts stay.
     expect(screen.getByText(step.title)).toBeVisible();
     expect(screen.getByText(contact.display_name)).toBeVisible();
