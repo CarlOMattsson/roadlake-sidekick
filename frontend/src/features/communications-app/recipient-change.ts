@@ -51,6 +51,12 @@ export function recipientParts(value: string): {
     : { name: null, address: value };
 }
 
+/** A recipient as a notice names it: the name when the address carries one. */
+export function recipientName(value: string): string {
+  const { name, address } = recipientParts(value);
+  return name ?? address;
+}
+
 /** The address a recipient goes to, compared without case. */
 function addressOf(recipient: string): string {
   return recipientParts(recipient).address.trim().toLowerCase();

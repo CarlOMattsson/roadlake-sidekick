@@ -101,22 +101,28 @@ export function doneBarReceipt(
   t: WorkLabels,
   write: (changes: WorkTaskChanges) => void,
 ): UndoReceipt {
+  // Steps added since the marking: Ångra is no longer about the latest action, so the bar names the marking it undoes,
+  // says it shorter, and says the new Steps are not part of what Ångra puts back.
+  const after = receipt.kind === "finished" ? (receipt.addedAfter ?? 0) : 0;
   const marked =
     receipt.kind === "cycle"
       ? recurringDoneText(t, task.due_at, new Date())
       : receipt.steps
-        ? t.doneWithSteps(receipt.steps)
+        ? after > 0
+          ? t.doneWithStepsShort(receipt.steps)
+          : t.doneWithSteps(receipt.steps)
         : rowReceipt(taskStatusLabel(t, "completed"), task.title);
-  // Said before Ångra is pressed: what was added since the marking is not part of what Ångra puts back.
-  const message =
-    receipt.kind === "finished" && receipt.addedAfter
-      ? `${marked} ${t.stepsAddedAfter(receipt.addedAfter)}`
-      : marked;
+  const message = after > 0 ? `${marked} ${t.stepsAddedAfter(after)}` : marked;
   const changes = receiptUndo(receipt, offers);
   return {
     message,
     ...(changes
-      ? { undo: { label: t.agendaUndo, onUndo: () => write(changes) } }
+      ? {
+          undo: {
+            label: after > 0 ? t.undoDoneMarking : t.agendaUndo,
+            onUndo: () => write(changes),
+          },
+        }
       : {}),
   };
 }

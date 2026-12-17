@@ -20,7 +20,7 @@ import type { NativeRequest, NativeResponse } from "@/mobile/sidekick-native";
 import { fakeNative, nativeError, ok } from "@tests/helpers/fake-native";
 
 // Grupp A (Android UX review): in a shop without coverage a ticked item must not jump back. A purchase that gets no
-// answer waits in the phone's outbox ("Waiting for connection"), the list opens from the phone's offline copy with when it
+// answer waits in the phone's outbox ("Syncs when you’re back online"), the list opens from the phone's offline copy with when it
 // was fetched, and a failure of the connection says so instead of "Sidekick did not answer".
 
 const LIST_ID = "019f0000-0000-7000-8000-000000000001";
@@ -937,18 +937,18 @@ describe("a change that cannot wait on the phone", () => {
 
 describe("the offline texts", () => {
   it("are written in Swedish first and in English", () => {
-    expect(shoppingSv.waitingForNetwork).toBe("Väntar på anslutning");
+    expect(shoppingSv.waitingForNetwork).toBe("Synkas när nätet är tillbaka");
     expect(shoppingSv.offlineCopy("idag 14:02")).toBe(
       "Offline · hämtad idag 14:02",
     );
     expect(shoppingSv.offlineHint).toBe(
       "Du kan bocka av och lägga till varor. Ändringarna synkas när nätet är tillbaka.",
     );
-    expect(shoppingSv.waitingCount(1)).toBe("1 väntar");
-    expect(shoppingEn.waitingForNetwork).toBe("Waiting for connection");
+    expect(shoppingSv.waitingCount(1)).toBe("1 synkas senare");
+    expect(shoppingEn.waitingForNetwork).toBe("Syncs when you’re back online");
     expect(shoppingEn.offlineCopy("today at 14:02")).toBe(
       "Offline · fetched today at 14:02",
     );
-    expect(shoppingEn.waitingCount(1)).toBe("1 waiting");
+    expect(shoppingEn.waitingCount(1)).toBe("1 to sync");
   });
 });

@@ -102,7 +102,7 @@ const automationsEn = {
   failed: (count: number) => `${count} failed`,
   made: (count: number) =>
     count === 1 ? "1 suggestion" : `${count} suggestions`,
-  waitingNow: (count: number) => `${count} waiting`,
+  waitingNow: (count: number) => `${count} waiting for you`,
   autoApplied: (count: number) => `${count} added without asking`,
   highlights: {
     run_failed: "The run failed",
@@ -245,7 +245,7 @@ const automationsSv: AutomationLabels = {
   runs: (count) => (count === 1 ? "1 körning" : `${count} körningar`),
   failed: (count) => `${count} misslyckades`,
   made: (count) => `${count} förslag`,
-  waitingNow: (count) => `${count} väntar`,
+  waitingNow: (count) => `${count} väntar på dig`,
   autoApplied: (count) => `${count} inlagda utan att fråga`,
   highlights: {
     run_failed: "Körningen misslyckades",

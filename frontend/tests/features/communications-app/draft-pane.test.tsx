@@ -112,6 +112,37 @@ describe("the draft's card", () => {
     },
   );
 
+  it.each([
+    ["unknown", "Inväntar besked", false],
+    ["in_progress", "Inväntar besked", false],
+    ["not_done", "Att granska", true],
+  ] as const)(
+    "says a decision with an open outcome instead of the state as last read (%s)",
+    (state, word, review) => {
+      render(
+        <DraftCard
+          labels={sv}
+          draft={server({ state: "ready_for_review" })}
+          uncertain={{
+            operation: "decide_communication_draft",
+            key: "k-1",
+            object: "019f1000-0000-7000-8000-00000000a001",
+            action: "approve",
+            at: 0,
+            state,
+            checking: false,
+            checkFailed: false,
+          }}
+          onOpen={vi.fn()}
+        />,
+      );
+      const foot = document.querySelector(".comm-paper__state");
+      expect(foot?.querySelector("strong")?.textContent).toBe(word);
+      // No review is offered on the card while the outcome is open.
+      expect(screen.queryByText("Granska utkast") !== null).toBe(review);
+    },
+  );
+
   it("names a missing recipient rather than leaving the line out", () => {
     render(
       <DraftCard

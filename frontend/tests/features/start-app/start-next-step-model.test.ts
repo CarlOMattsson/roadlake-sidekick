@@ -223,6 +223,17 @@ describe("cardPlan", () => {
     expect(cardPlan(matterStale, all).primary).toBe("matter");
   });
 
+  it("opens the matter, not its draft, while a decision about it awaits confirmation", () => {
+    expect(cardPlan(matterWithDraft, all, true)).toEqual({
+      primary: "matter",
+      other: undefined,
+    });
+    expect(
+      cardPlan(matterWithDraft, { ...all, communications: false }, true)
+        .primary,
+    ).toBe("read");
+  });
+
   it("offers no main action where the host cannot navigate", () => {
     const none = { work: false, communications: false, read: false };
     expect(cardPlan(matterWithDraft, none).primary).toBeUndefined();
@@ -234,6 +245,16 @@ describe("cardPlan", () => {
 describe("reasonText", () => {
   const reason = (item: NextStepItem, locale: "sv" | "en") =>
     reasonText(item, now, locale === "sv" ? sv : en);
+
+  it("says that a decision about the draft awaits confirmation instead of the server's reason", () => {
+    expect(reasonText(matterWithDraft, now, sv, true)).toEqual({
+      text: "ditt beslut om utkastet inväntar besked",
+      late: false,
+    });
+    expect(reasonText(matterWithDraft, now, en, true).text).toBe(
+      "your decision on the draft awaits confirmation",
+    );
+  });
 
   it("says how late an overdue Task is", () => {
     expect(reason(taskOverdue, "sv")).toEqual({

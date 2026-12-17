@@ -24,6 +24,7 @@ import {
   suggestionsMeta,
   todayMeta,
   todayMore,
+  todayMoreIn,
   waitingTarget,
   withoutDone,
   type StartHome,
@@ -38,11 +39,11 @@ import type { TaskDoneState } from "./use-task-done";
 import { WaitingBlock } from "./waiting-block";
 
 /**
- * The page under its title: the blocks get_start sent, in their order, or the quiet day's one line. "Nästa steg" (one
- * card at a time, next-step.tsx) stands first under the day's sentences; everything the page showed before it is
- * still there under it. The order is fixed; the weight follows what asks for the owner: the day's sentence
- * opens what it speaks of, the ready card is compact with its act first, the ways on are one line each, and today's
- * work list comes high on the first screen.
+ * The page under its title: the blocks get_start sent, in their order, or the quiet day's one line. The order is the
+ * day's work first: the day's sentence, "Nästa steg" (one card at a time, next-step.tsx) and right under it the rest of
+ * today's tasks, so the card and the list read as one; then the ready conversations, the ways on (Repetition,
+ * Förslag), what waits on others, Kommunikation and the automations. The ready card carries the page's filled button
+ * only when no work is listed; beside work it is compact, its phrase left to the receipt.
  */
 export function HomeBlocks({
   start: served,
@@ -93,10 +94,9 @@ export function HomeBlocks({
       />
     ) : null;
   const rows = readyRows(start, ready.hidden);
-  // The Task the "Nästa steg" card shows is not listed again under "Idag och försenat": the card stands for
-  // its row, with its ring. The heading still counts it (the day's work is the same with or without the card), a line
-  // under the heading says where it is, and "N uppgifter till" is of the rows neither listed nor on the card. Skipped
-  // or done, the card moves on and the row is back in the list.
+  // The Task the "Nästa steg" card shows is not listed again under it: the card stands for its row, with its ring, and
+  // the list right under the card is "Övriga uppgifter", counted without it. "N uppgifter till" is of the rows neither
+  // listed nor on the card. Skipped or done, the card moves on and the row is back in "Idag och försenat".
   const shownTask = cardTaskId(next.view)?.toLowerCase();
   const cardRow = shownTask
     ? start.today?.items.find((row) => row.id.toLowerCase() === shownTask)
@@ -112,6 +112,12 @@ export function HomeBlocks({
           onComplete: () => done.complete?.(cardRow),
         }
       : undefined;
+  const todayCount = start.today
+    ? start.today.overdue_count + start.today.today_count
+    : 0;
+  // The ready conversation is the page's one act only on a day with no work listed; with work it stays compact.
+  const readyCompact =
+    next.view?.kind === "card" || Boolean(start.today?.items.length);
   const waiting = start.waiting;
   const agenda: RoomTarget = { room: "work", view: "agenda" };
   const quiet = isQuiet(start, ready.hidden);
@@ -120,6 +126,8 @@ export function HomeBlocks({
   // The sentence opens the waiting Task it speaks of, when that row is known.
   const source = insight ? insightSource(start) : undefined;
   const moreToday = today ? todayMore(today) : 0;
+  // Under which Agenda group the tasks not shown here are, so the count leads to them.
+  const moreIn = today ? todayMoreIn(today) : [];
   const openReview =
     review && onNavigate && dueCards(start) > 0
       ? () => onNavigate(review)
@@ -183,88 +191,21 @@ export function HomeBlocks({
         </EmptyState>
       ) : null}
 
-      {rows.length > 0 || failed.has("ready") ? (
-        <section
-          className="start-home-block start-home-block--ready"
-          aria-labelledby={`${ids}-ready`}
-        >
-          <h3 className="start-inbox-section" id={`${ids}-ready`}>
-            {t.readyHeading}
-          </h3>
-          {notice("ready")}
-          {rows.length > 0 ? (
-            <ul className="start-home-cards">
-              {rows.map((row) => (
-                <li key={row.id} className="start-home-card">
-                  <ReadyCard
-                    row={row}
-                    t={t}
-                    ready={ready}
-                    sendMessage={sendMessage}
-                    compact={next.view?.kind === "card"}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
-      ) : null}
-
-      {/* The two ways on share one block, one line each where they fit: the name, then its count
-          on the right. The suggestions' count is in the text colour (they wait on the owner's answer); the
-          review's is muted (it is there for the day). A review card is asked in the review, never here. */}
-      {openReview || openSuggestions ? (
-        <div className="start-home-block start-home-block--ways">
-          {notice("suggestions")}
-          {openReview ? (
-            <ul className="start-home-links" aria-label={t.review}>
-              <Row
-                primary={t.review}
-                secondary={
-                  <span className="start-home-meta">
-                    {t.reviewDue(dueCards(start))}
-                  </span>
-                }
-                navigates
-                onOpen={openReview}
-              />
-            </ul>
-          ) : null}
-          {openSuggestions ? (
-            <ul className="start-home-links" aria-label={t.suggestions}>
-              <Row
-                primary={t.suggestions}
-                secondary={
-                  suggestionsLine ? (
-                    <span data-waiting="true">{suggestionsLine}</span>
-                  ) : undefined
-                }
-                navigates
-                onOpen={openSuggestions}
-              />
-            </ul>
-          ) : null}
-        </div>
-      ) : (
-        notice("suggestions")
-      )}
-
       {start.today?.items.length || failed.has("today") ? (
         <section className="start-home-block" aria-labelledby={`${ids}-today`}>
           <h3 className="start-inbox-section" id={`${ids}-today`}>
             {start.today ? (
               <Counted
-                text={t.todayHeading(
-                  start.today.overdue_count + start.today.today_count,
-                )}
+                text={
+                  cardRow
+                    ? t.todayRestHeading(todayCount - 1)
+                    : t.todayHeading(todayCount)
+                }
               />
             ) : (
               t.todayTitle
             )}
           </h3>
-          {cardRow ? (
-            <p className="sk-card__meta start-home-note">{t.todayInNextStep}</p>
-          ) : null}
           {notice("today")}
           {today ? (
             <>
@@ -334,7 +275,7 @@ export function HomeBlocks({
                     secondary={
                       moreToday > 0 ? (
                         <span className="start-home-meta">
-                          {t.moreTasks(moreToday)}
+                          {t.moreTasks(moreToday, moreIn)}
                         </span>
                       ) : undefined
                     }
@@ -347,6 +288,72 @@ export function HomeBlocks({
           ) : null}
         </section>
       ) : null}
+
+      {rows.length > 0 || failed.has("ready") ? (
+        <section
+          className="start-home-block start-home-block--ready"
+          aria-labelledby={`${ids}-ready`}
+        >
+          <h3 className="start-inbox-section" id={`${ids}-ready`}>
+            {t.readyHeading}
+          </h3>
+          {notice("ready")}
+          {rows.length > 0 ? (
+            <ul className="start-home-cards">
+              {rows.map((row) => (
+                <li key={row.id} className="start-home-card">
+                  <ReadyCard
+                    row={row}
+                    t={t}
+                    ready={ready}
+                    sendMessage={sendMessage}
+                    compact={readyCompact}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* The two ways on share one block, one line each where they fit: the name, then its count
+          on the right. The suggestions' count is in the text colour (they wait on the owner's answer); the
+          review's is muted (it is there for the day). A review card is asked in the review, never here. */}
+      {openReview || openSuggestions ? (
+        <div className="start-home-block start-home-block--ways">
+          {notice("suggestions")}
+          {openReview ? (
+            <ul className="start-home-links" aria-label={t.review}>
+              <Row
+                primary={t.review}
+                secondary={
+                  <span className="start-home-meta">
+                    {t.reviewDue(dueCards(start))}
+                  </span>
+                }
+                navigates
+                onOpen={openReview}
+              />
+            </ul>
+          ) : null}
+          {openSuggestions ? (
+            <ul className="start-home-links" aria-label={t.suggestions}>
+              <Row
+                primary={t.suggestions}
+                secondary={
+                  suggestionsLine ? (
+                    <span data-waiting="true">{suggestionsLine}</span>
+                  ) : undefined
+                }
+                navigates
+                onOpen={openSuggestions}
+              />
+            </ul>
+          ) : null}
+        </div>
+      ) : (
+        notice("suggestions")
+      )}
 
       <WaitingBlock
         waiting={waiting}

@@ -29,7 +29,7 @@ export function ListSummary({
   storeMode: boolean;
   folded: boolean;
   purchasedCount: number;
-  /** The changes still waiting on the phone: "2 of 8 bought · 1 waiting". */
+  /** The changes still waiting on the phone: "2 of 8 bought · 1 to sync". */
   waitingCount?: number;
   shopLabel?: string;
   busy: boolean;

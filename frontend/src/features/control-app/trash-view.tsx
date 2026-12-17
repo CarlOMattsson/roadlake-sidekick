@@ -24,9 +24,11 @@ import { focusRowNear } from "./focus-row";
 import { roomOfKind } from "./kind-room";
 import { openTargetOf } from "./open-target";
 import {
-  EmptyQuestion,
+  EmptyFoot,
   EraseQuestion,
   TrashChanged,
+  stayedTitles,
+  useEmptyFocus,
   trashChange,
   type TrashChange,
 } from "./trash-empty";
@@ -108,7 +110,6 @@ export function TrashView({
   const noticeRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const eraseButtons = useRef(new Map<string, HTMLButtonElement>());
-  const emptyButton = useRef<HTMLButtonElement>(null);
   /** The row a write was on. Focus moves there once the write is over, since its button may be gone. */
   const focusIndex = useRef<number | null>(null);
   // The full view is a table from 48rem; narrower it is rows.
@@ -129,16 +130,18 @@ export function TrashView({
     focusRowNear(root, index, noticeRef.current ?? headingRef.current);
   }, [busy, list]);
 
+  const { changedRef, emptyButton, refocusEmpty } = useEmptyFocus(
+    changed,
+    confirming,
+  );
+
   /** Closes the question and gives the focus back to the button that asked it. */
   function cancelConfirm() {
     const asked = confirming;
     setConfirming(null);
-    queueMicrotask(() =>
-      (asked?.what === "task"
-        ? eraseButtons.current.get(asked.id)
-        : emptyButton.current
-      )?.focus(),
-    );
+    if (asked?.what === "all") refocusEmpty();
+    else if (asked)
+      queueMicrotask(() => eraseButtons.current.get(asked.id)?.focus());
   }
 
   /** Shows the first page as it is now: `known` when it was just read, else read here. Undefined when the read failed. */
@@ -312,8 +315,15 @@ export function TrashView({
       const result = await transport.empty(pending.current.key, plan.expected);
       pending.current = undefined;
       setConfirming(null);
-      await reload();
-      receipt.show({ message: labels.emptyDone(result.removed, result.kept) });
+      // The Tasks that had to stay are named from the list read again (stayedTitles).
+      const fresh = await reload();
+      receipt.show({
+        message: labels.emptyDone(
+          result.removed,
+          result.kept,
+          stayedTitles(tasks, fresh, labels),
+        ),
+      });
     } catch (error) {
       if (errorReason(error) === "trash_changed") {
         pending.current = undefined;
@@ -337,7 +347,7 @@ export function TrashView({
   const items = list.items;
   // What emptying removes (the Tasks) and whether that is the whole trash; the button, its question and the receipt
   // all name this one set.
-  const { tasks, whole } = emptyScope(list);
+  const { tasks, whole, several } = emptyScope(list);
   const canErase = transport.erase !== undefined;
   // A failure stays at the top only when its row is gone (the list was read again and no longer holds it).
   const failureInRow =
@@ -350,8 +360,9 @@ export function TrashView({
   // The foot of the list (the next page, the note on what cannot be deleted) belongs to the full view; the inline card
   // leaves what it does not list behind its open link.
   const showFoot = full || !onOpenFull || hidden === 0;
-  const emptyShown =
-    showFoot && transport.empty !== undefined && tasks.length > 0;
+  const emptyShown = showFoot && transport.empty !== undefined && several;
+  // A fresh read that takes the emptying button away takes its open question with it, so the rows answer again.
+  if (confirming?.what === "all" && !emptyShown) setConfirming(null);
   // The failure of emptying the trash stands with the button that asked, after the list; at the top when the button is
   // gone (the list read again holds no Task).
   const emptyFailure =
@@ -434,8 +445,12 @@ export function TrashView({
             <NoticeLine notice={notice} locale={labels.locale} />
           </div>
         ) : null}
-        {changed && !emptyShown ? (
-          <TrashChanged labels={labels} change={changed.change} />
+        {/* What became of an emptying that removed nothing stands over the list it was read again into, and takes the
+          focus, so the outcome is met before the rows and buttons that ask again. */}
+        {changed ? (
+          <div ref={changedRef} tabIndex={-1}>
+            <TrashChanged labels={labels} change={changed.change} />
+          </div>
         ) : null}
         {items.length === 0 ? (
           <EmptyState title={labels.trashEmpty} hint={labels.trashEmptyHint} />
@@ -517,43 +532,29 @@ export function TrashView({
           </div>
         ) : null}
         {emptyShown ? (
-          <div className="control-empty-trash">
-            {/* "Töm papperskorgen" only when every record in the trash is a Task; else it says how many Tasks go, so
-              the button never promises more than the server removes. */}
-            <button
-              ref={emptyButton}
-              type="button"
-              className="sk-btn--secondary sk-btn--compact control-erase-btn"
-              disabled={busy !== null || confirming !== null}
-              onClick={() => {
-                clearNotice();
-                setConfirming({ what: "all" });
-              }}
-            >
-              {whole
-                ? labels.emptyTrash
-                : labels.emptyTasks(tasks.length, list.has_more)}
-            </button>
-            {confirming?.what === "all" ? (
-              <EmptyQuestion
-                labels={labels}
-                list={list}
-                tasks={tasks}
-                busy={busy !== null}
-                erasing={busy === EMPTYING}
-                onYes={() => void emptyAll(tasks)}
-                onNo={cancelConfirm}
-              />
-            ) : null}
+          <EmptyFoot
+            labels={labels}
+            list={list}
+            tasks={tasks}
+            whole={whole}
+            asking={confirming?.what === "all"}
+            busy={busy !== null}
+            held={busy !== null || confirming !== null}
+            erasing={busy === EMPTYING}
+            buttonRef={emptyButton}
+            onAsk={() => {
+              clearNotice();
+              setConfirming({ what: "all" });
+            }}
+            onYes={() => void emptyAll(tasks)}
+            onNo={cancelConfirm}
+          >
             {emptyFailure ? (
               <div ref={noticeRef} tabIndex={-1}>
                 <NoticeLine notice={notice} locale={labels.locale} />
               </div>
             ) : null}
-            {changed ? (
-              <TrashChanged labels={labels} change={changed.change} />
-            ) : null}
-          </div>
+          </EmptyFoot>
         ) : null}
         <ViewOpenLink
           labels={labels}

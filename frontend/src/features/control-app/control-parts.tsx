@@ -130,7 +130,7 @@ export function RowList<T>({
   renderRow,
   label,
   limit,
-  wrapMeta = false,
+  wrapMeta = true,
   divided = false,
 }: {
   items: readonly T[];
@@ -138,7 +138,10 @@ export function RowList<T>({
   renderRow: (item: T) => ReactNode;
   label: string;
   limit?: number;
-  /** Break a row's meta line onto more lines instead of cutting it with an ellipsis (the time must be read whole). */
+  /**
+   * Break a row's meta line onto more lines instead of cutting it with an ellipsis (the default: what a row is and when
+   * it was removed or changed are read whole at large text, never "borttagen 2 …"). `false` cuts it.
+   */
   wrapMeta?: boolean;
   /** A thin line between the rows, for rows that carry their own buttons (Borttaget). */
   divided?: boolean;

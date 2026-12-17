@@ -5,6 +5,8 @@ import type { MemoryStatusRead } from "./memory-transport";
  * where its original is kept (storage and sync), whether Sidekick's memory processes it, and who may read it (access).
  * Each level says only what the app can know: the entry's own fields, the phone's outbox, and get_memory_status. The
  * memory says nothing per entry beyond `memory_excluded`, so no level claims that this very entry is processed or waits.
+ * A fourth statement, the next step (entryNext), says what comes on its own once the network returns or the memory's
+ * state changes, and only where that is known.
  */
 
 /** Where the original is: on the server, on the server with a change waiting in this phone's outbox, or only on the phone. */
@@ -86,4 +88,73 @@ function memoryLevel(
   }
   if (status.phase === "loading") return "loading";
   return memoryExcluded === false ? "notExcluded" : "unknown";
+}
+
+/** What the phone's outbox sends once there is a network: the new entry, or a change to one already on the server. */
+export type NextSend = "entry" | "change";
+
+/**
+ * What the memory does next, from the entry's own choice and the memory's settings. After a send:
+ * - `processed`: the journal is on and nothing paused, so the memory processes what arrives.
+ * - `waitsForResume`: memory is paused; what arrives is processed once the owner resumes it.
+ * - `sourceOff`: the journal is off as a source; what arrives is not processed.
+ * For an entry already on the server, only where the owner's next choice changes it:
+ * - `onResume`: memory is paused; resuming it processes the entry unless that has already happened.
+ * - `onSourceOn`: the journal is off as a source; turning it on processes the entry.
+ * - `keptOutOnResume`, `keptOutOnSourceOn`: the entry is kept out, and stays out through that choice.
+ * A memory service that is off says nothing of what comes next: whether it returns is the server's setup, not a state
+ * the app can see change.
+ */
+export type NextMemory =
+  | "processed"
+  | "waitsForResume"
+  | "sourceOff"
+  | "onResume"
+  | "onSourceOn"
+  | "keptOutOnResume"
+  | "keptOutOnSourceOn";
+
+/**
+ * The entry's next automatic step, told only where one is known to come: the outbox's send, then what the memory does.
+ * A send also carries the outbox's one loss: the phone empties its outbox when it is disconnected or its access is
+ * revoked, so what waits there then never reaches the server.
+ */
+export type EntryNext = { send: NextSend | null; memory: NextMemory | null };
+
+/**
+ * The entry's next step, or null when nothing is known to come. Follows the memory's reconcile pass: a paused memory or
+ * a journal switched off sends nothing new, and resuming or switching on brings every entry not kept out in line, while
+ * an entry kept out stays out. Settings not (yet) read say nothing of the memory.
+ */
+export function entryNext({
+  queued,
+  memoryExcluded,
+  status,
+}: {
+  queued: boolean | "phone";
+  memoryExcluded: boolean | undefined;
+  status: MemoryStatusState;
+}): EntryNext | null {
+  const send: NextSend | null =
+    queued === "phone" ? "entry" : queued ? "change" : null;
+  const memory = nextMemory(send !== null, memoryExcluded, status);
+  return send || memory ? { send, memory } : null;
+}
+
+function nextMemory(
+  sent: boolean,
+  memoryExcluded: boolean | undefined,
+  status: MemoryStatusState,
+): NextMemory | null {
+  if (status.phase !== "ready") return null;
+  const { settings, provider } = status.status;
+  if (memoryExcluded === true) {
+    if (sent) return null;
+    if (!settings.journal) return "keptOutOnSourceOn";
+    return settings.paused ? "keptOutOnResume" : null;
+  }
+  if (!settings.journal) return sent ? "sourceOff" : "onSourceOn";
+  if (settings.paused) return sent ? "waitsForResume" : "onResume";
+  if (provider === "off") return null;
+  return sent ? "processed" : null;
 }

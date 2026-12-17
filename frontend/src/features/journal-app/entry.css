@@ -65,6 +65,10 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* What would lose a send on its way: its own paragraph under the next step, 8 below it. */
+.sidekick-journal .journal-entry-info__levels dd.journal-entry-info__loss {
+  margin-top: calc(var(--sk-s2) - 2px);
+}
 .sidekick-journal button.journal-entry-info__link {
   display: inline-flex;
   align-items: center;

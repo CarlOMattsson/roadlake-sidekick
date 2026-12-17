@@ -19,6 +19,7 @@ import type { ContactRecord } from "./use-contact-record";
 import type { DetailFrame } from "../view/parts/use-detail-frame";
 import { WriteStatus } from "../view/parts/write-status";
 import { TagField } from "../../mcp-apps/ui/tags";
+import { useKeptFor } from "../shared/use-kept-for";
 import { useWorkTags } from "../shared/work-tags";
 import { useToolSupport } from "../../mcp-apps/tool-support";
 
@@ -78,6 +79,24 @@ export function ContactBody({
     ["email", words.addEmail, words.addEmailLabel],
     ["relationship", words.addRelationship, words.addRelationshipLabel],
   ] as const;
+  // Taken when the Contact is first read, so adding her first tag does not move the field away from the focus.
+  const tagsLast = useKeptFor(contact.id, !contact.tags?.length);
+  const tagField = (
+    <TagField
+      tags={contact.tags ?? []}
+      suggestions={vocabulary.suggestions}
+      editable={!contact.archived && offers("update_contact")}
+      busy={write.kind === "busy"}
+      name={contact.display_name}
+      onChange={(tags, done) =>
+        record.setTags(tags, () => {
+          vocabulary.refresh();
+          done();
+        })
+      }
+      locale={t.dateLocale}
+    />
+  );
   return (
     <>
       {/* An archived Contact is always the same calm fact, whether it was archived here or earlier; Undo is in the receipt bar. */}
@@ -115,22 +134,10 @@ export function ContactBody({
               onOpen={onOpen}
             />
           )}
-          {/* The tags first, under the name and nicknames, so they are the Contact's own and not part of the ways
-              to reach her: the pills and one quiet button that edits them in place. */}
-          <TagField
-            tags={contact.tags ?? []}
-            suggestions={vocabulary.suggestions}
-            editable={!contact.archived && offers("update_contact")}
-            busy={write.kind === "busy"}
-            name={contact.display_name}
-            onChange={(tags, done) =>
-              record.setTags(tags, () => {
-                vocabulary.refresh();
-                done();
-              })
-            }
-            locale={t.dateLocale}
-          />
+          {/* Her tags under the name and nicknames, so they are the Contact's own and not part of the ways to reach her.
+              Without tags the quiet button that adds one stands last on the page: organising her is not what she is
+              opened for. */}
+          {tagsLast ? null : tagField}
           {/* `waysToReach` ⌄: a fold row of 48 with e-mail, phone, Slack and address closed in it. */}
           <ContactWays contact={contact} onOpenLink={onOpenLink} labels={dl} />
           {/* No labelled field rows (design system §3, Contact view): the note is a paragraph under `aboutContact`. */}
@@ -248,6 +255,7 @@ export function ContactBody({
         }
         labels={t}
       />
+      {!editing && tagsLast ? tagField : null}
       <WriteNotice
         failure={unlinks.failure}
         labels={manageLabelsFor(t.dateLocale)}

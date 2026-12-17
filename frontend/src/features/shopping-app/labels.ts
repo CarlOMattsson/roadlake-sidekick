@@ -174,9 +174,9 @@ export const shoppingEn = {
   itemMoveUndoFailed: (name: string) => `Couldn’t undo moving “${name}”`,
   queued: "Waiting…",
   /** A purchase made without a network: it waits on the phone and is sent once there is one. */
-  waitingForNetwork: "Waiting for connection",
+  waitingForNetwork: "Syncs when you’re back online",
   /** The status line of an item row whose change waits on the phone for a network. */
-  waitingToSync: "Waiting to sync",
+  waitingToSync: "Syncs when you’re back online",
   /** The names, for assistive technology, of the row's Undo and of the circle, for a purchase waiting on the phone. */
   undoBoughtNamed: (name: string) => `Undo bought: ${name}`,
   undoBoughtRing: (name: string) => `Undo marking ${name} as bought`,
@@ -188,7 +188,7 @@ export const shoppingEn = {
   offlineHint:
     "You can tick off and add items. Changes sync when you’re back online.",
   /** After the progress and on the closed `boughtCount` fold: the purchases still waiting on the phone. */
-  waitingCount: (count: number) => `${count} waiting`,
+  waitingCount: (count: number) => `${count} to sync`,
   /** A purchase the phone is sending right now could not be undone (its undo could not be queued): tap again. */
   takeBackSending: (name: string) =>
     `“${name}” is being sent now and the undo could not be queued. Try again`,
@@ -380,14 +380,14 @@ export const shoppingSv: ShoppingLabels = {
   itemMoveUndoFailed: (name: string) =>
     `Det gick inte att ångra flytten av “${name}”`,
   queued: "Väntar…",
-  waitingForNetwork: "Väntar på anslutning",
-  waitingToSync: "Väntar på synk",
+  waitingForNetwork: "Synkas när nätet är tillbaka",
+  waitingToSync: "Synkas när nätet är tillbaka",
   undoBoughtNamed: (name: string) => `Ångra köpt: ${name}`,
   undoBoughtRing: (name: string) => `Ångra att ${name} markerades som köpt`,
   offlineCopy: (when: string) => `Offline · hämtad ${when}`,
   offlineHint:
     "Du kan bocka av och lägga till varor. Ändringarna synkas när nätet är tillbaka.",
-  waitingCount: (count: number) => `${count} väntar`,
+  waitingCount: (count: number) => `${count} synkas senare`,
   takeBackSending: (name: string) =>
     `”${name}” skickas just nu och ångringen kunde inte köas. Försök igen`,
   markOffline: (name: string, bought: boolean) =>

@@ -14,7 +14,9 @@ export function useTabBand(
   useLayoutEffect(() => {
     const root = card.current;
     if (!root) return undefined;
-    const band = root.querySelector<HTMLElement>(".sk-tabs");
+    const band = root.querySelector<HTMLElement>(
+      ".work-view-tabs-wrap, .sk-tabs",
+    );
     const measure = () => {
       const sticks =
         band !== null && getComputedStyle(band).position === "sticky";

@@ -1,6 +1,9 @@
 import type { DraftPart, Missing } from "./draft-state";
 import type { Decision, Delivery, SourceKind } from "./transport";
 
+/** How an approved reply goes out, as far as the draft says: in its thread, and through which service and account. */
+export type SendRoute = { thread: boolean; via: string | null };
+
 /**
  * The words of approving a reply and of what became of it (ADR-015 §3, §4). English is the type, Swedish the default;
  * labels.ts hands them on as `approval`. They promise no more than Sidekick knows, and only about this reply: approving
@@ -80,6 +83,22 @@ export const approvalEn = {
   recipientsRemoved: (names: string) => `Recipient removed: ${names}.`,
   /** What else changed, after the recipients were named. */
   changedAlso: (parts: string) => `Also changed: ${parts}.`,
+  /** The recipients changed and it can't be shown who: the owner is told to check them all. */
+  recipientsUnknown: (count: number) =>
+    `The recipients have changed, and it isn’t possible to show which. ${
+      count === 0
+        ? "Check the recipients"
+        : count === 1
+          ? "Check the recipient"
+          : `Check all ${count} recipients`
+    } before you approve again.`,
+  /** Over the buttons once an approval was taken: what approving again covers, in a line. Parts are joined with " · ". */
+  summaryTo: (count: number) =>
+    count === 1 ? "To 1 recipient" : `To ${count} recipients`,
+  summaryAdded: (count: number, names: string) => `${count} new: ${names}`,
+  summaryRemoved: (count: number, names: string) =>
+    `${count} removed: ${names}`,
+  summaryUnknown: "changed since you approved",
   lapsed: "The approval expired after 24 hours",
   lapsedBody: "Read the text and approve again if it still holds.",
   /** What a change touched, in a list after "Changed:". */
@@ -113,6 +132,16 @@ export const approvalEn = {
     revoke: "Unclear whether the withdrawal was recorded",
     reopen: "Unclear whether the draft was opened again",
   } satisfies Record<Decision, string>,
+  /**
+   * The same open outcome where the draft is only summed up (the matter's row, the state line, a card on Start): what
+   * the reply waits for, with the decision named; the full question stands over the draft.
+   */
+  awaiting: "Awaiting confirmation",
+  awaitingRow: {
+    approve: "Approval awaiting confirmation",
+    revoke: "Withdrawal awaiting confirmation",
+    reopen: "Reopening awaiting confirmation",
+  } satisfies Record<Decision, string>,
   uncheckedBody: {
     approve: "The connection to Sidekick broke after you confirmed.",
     revoke: "The connection to Sidekick broke before the answer came.",
@@ -145,8 +174,24 @@ export const approvalEn = {
    */
   sendHintAbout: (subject: string, connection: string) =>
     `Ask Claude to send your approved reply about “${subject}” through ${connection} while the approval holds.`,
-  sendInstruction: (subject: string) =>
-    `Send my approved reply about “${subject}” in Sidekick.`,
+  /**
+   * `route.thread`: it answers a thread; `route.via`: the service and account it goes out through ("Gmail · Private"),
+   * as the draft's From line says it, or null when that is not known.
+   */
+  sendInstruction: (subject: string, route: SendRoute) =>
+    `Get my approved reply about “${subject}” in Sidekick and send it${
+      route.thread ? " in the same thread" : ""
+    }${route.via ? ` through ${route.via}` : ""}.`,
+  /**
+   * After the instruction and the asks, for Claude: the matter's id and the start of the approved version's digest, so
+   * two replies with one subject are not mixed up and an old copy cannot send a version approved no longer.
+   */
+  approvedCode: (itemId: string, digest: string) =>
+    `(Sidekick matter ${itemId}, draft digest starting ${digest.slice(0, 12)}. Send nothing unless that version is still approved.)`,
+  /** The label over the instruction when `approvedCode` is copied with it. */
+  approvedCodeNote: "Copies with a code for this exact version",
+  /** After an ask about a matter, for Claude: which matter. */
+  matterCode: (itemId: string) => `(Sidekick matter ${itemId}.)`,
   revoke: "Withdraw approval",
   revoking: "Withdrawing…",
   askSend: "Ask Claude to send",
@@ -290,6 +335,21 @@ export const approvalSv: ApprovalLabels = {
   recipientsAdded: (names) => `Mottagare: ${names} lades till.`,
   recipientsRemoved: (names) => `Mottagare: ${names} togs bort.`,
   changedAlso: (parts) => `Ändrat också: ${parts}.`,
+  recipientsUnknown: (count) =>
+    `Mottagarna har ändrats, och det går inte att visa vilka. ${
+      count === 0
+        ? "Kontrollera mottagarna"
+        : count === 1
+          ? "Kontrollera mottagaren"
+          : `Kontrollera alla ${count} mottagarna`
+    } innan du godkänner igen.`,
+  summaryTo: (count) =>
+    count === 1 ? "Till 1 mottagare" : `Till ${count} mottagare`,
+  summaryAdded: (count, names) =>
+    `${count} ${count === 1 ? "ny" : "nya"}: ${names}`,
+  summaryRemoved: (count, names) =>
+    `${count} ${count === 1 ? "borttagen" : "borttagna"}: ${names}`,
+  summaryUnknown: "ändrade sedan du godkände",
   lapsed: "Godkännandet gick ut efter 24 timmar",
   lapsedBody: "Läs texten och godkänn igen om den fortfarande gäller.",
   partNames: {
@@ -315,6 +375,12 @@ export const approvalSv: ApprovalLabels = {
     revoke: "Oklart om återkallandet registrerades",
     reopen: "Oklart om utkastet öppnades igen",
   },
+  awaiting: "Inväntar besked",
+  awaitingRow: {
+    approve: "Inväntar besked om godkännandet",
+    revoke: "Inväntar besked om återkallandet",
+    reopen: "Inväntar besked om att öppna igen",
+  },
   uncheckedBody: {
     approve: "Kontakten med Sidekick bröts efter bekräftelsen.",
     revoke: "Kontakten med Sidekick bröts innan svaret kom.",
@@ -336,8 +402,14 @@ export const approvalSv: ApprovalLabels = {
     `Be Claude skicka det via ${connection} medan godkännandet gäller.`,
   sendHintAbout: (subject, connection) =>
     `Be Claude skicka ditt godkända svar om ”${subject}” via ${connection} medan godkännandet gäller.`,
-  sendInstruction: (subject) =>
-    `Skicka mitt godkända svar om ”${subject}” i Sidekick.`,
+  sendInstruction: (subject, route) =>
+    `Hämta mitt godkända svar om ”${subject}” i Sidekick och skicka det${
+      route.thread ? " i samma tråd" : ""
+    }${route.via ? ` via ${route.via}` : ""}.`,
+  approvedCode: (itemId, digest) =>
+    `(Sidekick-ärende ${itemId}, utkastets digest börjar ${digest.slice(0, 12)}. Skicka inget om inte just den versionen fortfarande är godkänd.)`,
+  approvedCodeNote: "Kopieras med kod för exakt denna version",
+  matterCode: (itemId) => `(Sidekick-ärende ${itemId}.)`,
   revoke: "Återkalla",
   revoking: "Återkallar…",
   askSend: "Be Claude skicka",

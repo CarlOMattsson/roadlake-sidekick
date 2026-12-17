@@ -152,7 +152,7 @@ describe("the phone's trash screen", () => {
     ).toBeVisible();
   });
 
-  it("offers deleting for good for the task only, and emptying names the one task that goes", async () => {
+  it("offers deleting for good for the task only, and no emptying button for the one task", async () => {
     const user = userEvent.setup();
     app(fakeNative(server()));
 
@@ -165,10 +165,10 @@ describe("the phone's trash screen", () => {
     expect(
       screen.queryByRole("button", { name: /Radera Kort dagbok/ }),
     ).toBeNull();
-    // The journal entry stays, so the button does not promise an empty trash.
+    // With one task its own button does the same, so there is no emptying button.
     expect(
-      screen.getByRole("button", { name: "Radera 1 uppgift för gott" }),
-    ).toBeVisible();
+      screen.queryByRole("button", { name: /Radera 1 uppgift för gott/ }),
+    ).toBeNull();
     // The reason stands on the row it holds for (the journal entry), not in a note at the foot.
     expect(screen.getByText("Kan bara återställas")).toBeVisible();
     expect(screen.getByText("2 poster kan återställas")).toBeVisible();
@@ -321,7 +321,7 @@ describe("the phone's trash screen", () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Delete 1 task permanently" }),
-    ).toBeVisible();
+      screen.queryByRole("button", { name: "Delete 1 task permanently" }),
+    ).toBeNull();
   });
 });

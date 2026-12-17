@@ -14,6 +14,10 @@ import { buttonClass } from "../../mcp-apps/ui/button";
 import { ChevronRightIcon } from "../../mcp-apps/ui/icons";
 import { ErrorNotice, SkeletonRows } from "../../mcp-apps/ui/states";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
+import {
+  holdsWrites,
+  useUncertainWrite,
+} from "../../mcp-apps/uncertain-writes";
 import type { HomeLabels } from "./labels";
 import {
   cardPlan,
@@ -96,6 +100,16 @@ export function NextStepBlock({
       heading.current?.focus();
   });
 
+  // A decision about the card's matter whose answer was lost (in Communications, this session or an earlier one on the
+  // phone): the card says so and opens the matter, where its status is checked, as its row there does.
+  const shown = view?.kind === "card" ? view.item : undefined;
+  const awaiting = holdsWrites(
+    useUncertainWrite(
+      "decide_communication_draft",
+      shown?.open_in.communications?.matter_id,
+    ),
+  );
+
   if (!part || !view) return <>{failed}</>;
 
   const card = view.kind === "card" ? view : undefined;
@@ -123,8 +137,8 @@ export function NextStepBlock({
   let actions: ReactNode = null;
   if (card) {
     const item = card.item;
-    const plan = cardPlan(item, ways);
-    const reason = reasonText(item, now, t);
+    const plan = cardPlan(item, ways, awaiting);
+    const reason = reasonText(item, now, t, awaiting);
     const openTask = () => go(taskTarget(item));
     const openMatter = () => go(matterTarget(item));
     // While another card follows in the round the skip is "Visa nästa"; on the last card it is "Hoppa över".

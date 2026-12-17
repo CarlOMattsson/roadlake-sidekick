@@ -212,16 +212,21 @@ export type CardWays = {
 /**
  * The card's one main action and, for a card that is both a Task and a matter, the way to the other one. A current
  * draft is read first (`read`); else the card opens what carries it. An action the host cannot do is left out.
+ * `awaiting`: a decision about the matter's draft has an open outcome, so the matter is opened, where its status is
+ * checked, and the draft is not offered as one to read.
  */
 export function cardPlan(
   item: NextStepItem,
   ways: CardWays,
+  awaiting = false,
 ): {
   primary: "read" | "task" | "matter" | undefined;
   other: "task" | "matter" | undefined;
 } {
   const task = ways.work && item.open_in.work !== null;
   const matter = ways.communications && item.open_in.communications !== null;
+  if (awaiting && matter)
+    return { primary: "matter", other: task ? "task" : undefined };
   if (hasCurrentDraft(item) && (ways.read || matter))
     return { primary: "read", other: task ? "task" : undefined };
   if (item.kind === "task" && task)
@@ -232,14 +237,17 @@ export function cardPlan(
 
 /**
  * Why the card is there now, from its closed code and its date, as the words that follow "Varför nu:". `late` is true
- * for a deadline that has passed (the overdue tone).
+ * for a deadline that has passed (the overdue tone). `awaiting`: a decision about the matter's draft has an open
+ * outcome, which is said instead of a reason that may be past.
  */
 export function reasonText(
   item: NextStepItem,
   now: Date,
   t: HomeLabels,
+  awaiting = false,
 ): { text: string; late: boolean } {
   const words = t.nextStep;
+  if (awaiting) return { text: words.draftAwaiting, late: false };
   const time = ownerClockTime(item.due_at);
   switch (item.reason) {
     case "overdue": {

@@ -726,7 +726,15 @@
   margin: 0 0 var(--sk-row-pad);
   overflow-wrap: anywhere;
 }
-.sidekick-work .work-card-meta.work-agenda-waiting > * {
+.sidekick-work .work-card-meta.work-agenda-waiting > *,
+/* As specific as the meta line's own "parts stand whole" rule above (its :is() counts as its longest selector), which
+   kept "Väntar på någon sedan 28 okt" on one line past the row's edge at large text. */
+:is(
+    .sidekick-work .work-agenda-body,
+    .sidekick-work .work-board[data-layout="single"] .work-list > li.work-card
+  )
+  > .work-card-meta.work-agenda-waiting
+  > * {
   flex: 0 1 auto;
   min-width: 0;
   white-space: normal;

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { EntryInfo } from "@/features/journal-app/entry-info";
 import {
   entryInfoLevels,
+  entryNext,
   type MemoryStatusState,
 } from "@/features/journal-app/entry-info-levels";
 import {
@@ -137,14 +138,100 @@ describe("the entry's three levels", () => {
         labels.entryStorage,
         labels.entryMemory,
         labels.entryAccess,
+        labels.entryNextSend,
+        labels.entryNextMemory,
+        labels.entryNextLoss,
       ])
         for (const text of Object.values(group)) expect(text).toMatch(/\.$/);
-    expect(Object.keys(entryInfoSv.entryMemory).sort()).toEqual(
-      Object.keys(entryInfoEn.entryMemory).sort(),
-    );
+    for (const key of [
+      "entryMemory",
+      "entryNextSend",
+      "entryNextMemory",
+      "entryNextLoss",
+    ] as const)
+      expect(Object.keys(entryInfoSv[key]).sort()).toEqual(
+        Object.keys(entryInfoEn[key]).sort(),
+      );
     // The memory is Sidekick's, never Claude's.
     expect(entryInfoSv.entryInfoMemory).toBe("Sidekicks minne");
   });
+});
+
+describe("the entry's next step", () => {
+  const next = (
+    queued: boolean | "phone",
+    memoryExcluded: boolean | undefined,
+    state: MemoryStatusState,
+  ) => entryNext({ queued, memoryExcluded, status: state });
+
+  it("says nothing for an entry on the server while the memory goes on as it is", () => {
+    expect(next(false, false, ready(status()))).toBeNull();
+    expect(next(false, true, ready(status()))).toBeNull();
+    expect(next(false, false, ready(status({}, "off")))).toBeNull();
+    expect(next(false, false, { phase: "loading" })).toBeNull();
+    expect(next(false, undefined, none)).toBeNull();
+  });
+
+  it.each([
+    ["memory on", ready(status()), "processed"],
+    ["memory paused", ready(status({ paused: true })), "waitsForResume"],
+    [
+      "the journal off, before a pause",
+      ready(status({ journal: false, paused: true })),
+      "sourceOff",
+    ],
+    ["a memory service that is off", ready(status({}, "off")), null],
+    ["the settings unread offline", { phase: "failed" } as const, null],
+  ] as const)(
+    "sends an entry only on the phone, then: %s",
+    (_name, state, memory) => {
+      expect(next("phone", undefined, state)).toEqual({
+        send: "entry",
+        memory,
+      });
+    },
+  );
+
+  it("sends a waiting change, and says nothing of the memory for an entry kept out", () => {
+    expect(next(true, false, ready(status({ paused: true })))).toEqual({
+      send: "change",
+      memory: "waitsForResume",
+    });
+    expect(next(true, true, ready(status({ paused: true })))).toEqual({
+      send: "change",
+      memory: null,
+    });
+  });
+
+  it.each([
+    ["memory paused", false, ready(status({ paused: true })), "onResume"],
+    [
+      "the journal off",
+      undefined,
+      ready(status({ journal: false })),
+      "onSourceOn",
+    ],
+    [
+      "kept out while paused",
+      true,
+      ready(status({ paused: true })),
+      "keptOutOnResume",
+    ],
+    [
+      "kept out with the journal off",
+      true,
+      ready(status({ journal: false, paused: true })),
+      "keptOutOnSourceOn",
+    ],
+  ] as const)(
+    "tells an entry on the server what the owner's next choice does: %s",
+    (_name, memoryExcluded, state, memory) => {
+      expect(next(false, memoryExcluded, state)).toEqual({
+        send: null,
+        memory,
+      });
+    },
+  );
 });
 
 describe("the information in the entry's ⋯", () => {
@@ -164,6 +251,10 @@ describe("the information in the entry's ⋯", () => {
     expect(screen.getByText(journalSv.loading)).toBeVisible();
     expect(await screen.findByText(journalSv.entryMemory.paused)).toBeVisible();
     expect(screen.getByText(journalSv.entryAccess.connections)).toBeVisible();
+    expect(screen.getByText(journalSv.entryNextMemory.onResume)).toBeVisible();
+    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual(
+      ["Lagring och synk", "Sidekicks minne", "Åtkomst", "Härnäst"],
+    );
     expect(read).toHaveBeenCalledTimes(1);
     // Without the shell's way to Control there are no links.
     expect(screen.queryByRole("button")).toBeNull();
@@ -184,8 +275,8 @@ describe("the information in the entry's ⋯", () => {
     ).toBeVisible();
   });
 
-  it("asks nothing for an entry only on the phone, and offers no way on", () => {
-    const read = vi.fn();
+  it("tells an entry only on the phone what comes once it is sent, and offers no way on", async () => {
+    const read = vi.fn().mockResolvedValue(status({ paused: true }));
     const onOpenControl = vi.fn();
     render(
       <EntryInfo
@@ -195,10 +286,20 @@ describe("the information in the entry's ⋯", () => {
         onOpenControl={onOpenControl}
       />,
     );
-    expect(read).not.toHaveBeenCalled();
     expect(screen.getByText(journalSv.entryStorage.phone)).toBeVisible();
     expect(screen.getByText(journalSv.entryMemory.afterSync)).toBeVisible();
     expect(screen.getByText(journalSv.entryAccess.phoneOnly)).toBeVisible();
+    expect(
+      await screen.findByText(
+        [
+          journalSv.entryNextSend.entry,
+          journalSv.entryNextMemory.waitsForResume,
+        ].join(" "),
+      ),
+    ).toBeVisible();
+    // What would lose the entry on its way stands as its own paragraph.
+    expect(screen.getByText(journalSv.entryNextLoss.entry)).toBeVisible();
+    expect(read).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button")).toBeNull();
   });
 

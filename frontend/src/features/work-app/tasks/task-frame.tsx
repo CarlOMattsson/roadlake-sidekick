@@ -7,8 +7,7 @@ import { DetailMoreButton } from "../view/parts/detail-more";
 import { lateLine, TaskProps } from "./task-detail-controls";
 import { useLinkUndo } from "./task-contacts";
 import { TaskEditor } from "./task-edit";
-import { TaskPlace } from "./task-place";
-import { TaskWaiting } from "./task-waiting";
+import { TaskPropRows, usePropOrder } from "./task-prop-rows";
 import { TaskReferences } from "./task-references";
 import { TaskSteps } from "./task-steps";
 import { TaskTrashed } from "./task-trashed";
@@ -37,7 +36,6 @@ import { useAmbitionShortcut } from "../shared/use-priority-shortcut";
 import { useCutText } from "./use-cut-text";
 import { useTaskWrites } from "./use-task-writes";
 import { WriteStatus } from "../view/parts/write-status";
-import { TagField } from "../../mcp-apps/ui/tags";
 import { useWorkTags } from "../shared/work-tags";
 import { useQueuedRecords } from "../shared/use-queued-records";
 import { WaitingLine } from "../shared/waiting-line";
@@ -117,6 +115,7 @@ export function TaskFrame({
   const [openSteps, setListedOpen] = useOpenSteps(task);
   // Only an ambition is lifted to a priority (design §6.1); an older server sends no `ambition`.
   const priority = useAmbitionShortcut(transport, t, onNavigate, task);
+  const order = usePropOrder(task);
   const menuOffered =
     editOffered ||
     trashOffered ||
@@ -257,6 +256,20 @@ export function TaskFrame({
       openSteps={openSteps}
     />
   );
+  // The property rows' shared props; they stand at the top or under the Steps (usePropOrder).
+  const propRows = {
+    order,
+    transport,
+    labels: t,
+    busy: write.kind === "busy" || editing,
+    projectOpenable,
+    onChoose: saveTask,
+    onOpen,
+    waitingWritable: offers("update_task"),
+    tagSuggestions: tags.suggestions,
+    tagsEditable: tagsOffered,
+    onTags: setTags,
+  };
   return (
     <article className="work-task">
       {/* The Back row carries only ⋯, whose first entries are `edit` and `deleteTask`; a tap on the title edits too (§3). */}
@@ -381,40 +394,9 @@ export function TaskFrame({
             onRetry={retryLast}
           />
         )}
-      {/* Where the Task belongs and how it repeats; a place choice is one update_task through saveTask. */}
+      {/* Where the Task belongs and how it repeats, who it waits on, and its tags; each change is one update_task. */}
       {phase === "ready" && task && (
-        <TaskPlace
-          task={task}
-          transport={transport}
-          labels={t}
-          busy={write.kind === "busy" || editing}
-          projectOpenable={projectOpenable}
-          onChoose={saveTask}
-          onOpen={onOpen}
-        />
-      )}
-      {/* Who the Task waits on, since when and when to follow up; each change is one update_task. */}
-      {phase === "ready" && task && (
-        <TaskWaiting
-          task={task}
-          labels={t}
-          transport={transport}
-          writable={offers("update_task")}
-          busy={write.kind === "busy" || editing}
-          onWrite={saveTask}
-        />
-      )}
-      {/* The tags under where the Task belongs, as on a Contact: the pills and one quiet button that edits them. */}
-      {phase === "ready" && task && (
-        <TagField
-          tags={task.tags ?? []}
-          suggestions={tags.suggestions}
-          editable={tagsOffered}
-          busy={write.kind === "busy" || editing}
-          name={task.title}
-          onChange={setTags}
-          locale={t.dateLocale}
-        />
+        <TaskPropRows at="top" {...propRows} task={task} />
       )}
       {phase === "loading" && <p role="status">{t.loading}</p>}
       {phase === "error" && (
@@ -502,6 +484,7 @@ export function TaskFrame({
               />
             </AwaitingApproval>
           )}
+          <TaskPropRows at="under" {...propRows} task={task} />
           <TaskReferences taskId={task.id} transport={transport} labels={t} />
           {contactsOn && (
             <TaskContactsSection

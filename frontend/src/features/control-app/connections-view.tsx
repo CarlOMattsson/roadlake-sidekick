@@ -324,15 +324,18 @@ export function ConnectionsView({
         {asking ? (
           <ConfirmErase
             question={labels.revokeQuestion(row.label)}
+            // The row's own line under the name (kind, last use), so two devices with one name are told apart here.
+            subject={metaOf(row)}
+            // What the owner may not expect comes right after the loss of access: a device's queued changes are lost.
             detail={[
               ...(row.current ? [labels.revokeSelfDetail] : []),
               isWatch(row)
                 ? labels.revokeWatchDetail
                 : labels.revokeDetail[row.kind],
-              labels.revokeScope,
               ...(row.kind === "companion_device"
-                ? [labels.revokeDeviceQueue]
+                ? [labels.revokeDeviceQueue(row.label)]
                 : []),
+              labels.revokeScope,
             ]}
             {...(transport.confirmsOnPhone
               ? { note: labels.confirmOnPhone }

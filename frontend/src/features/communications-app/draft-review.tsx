@@ -6,23 +6,19 @@ import { CopyInstruction } from "../mcp-apps/ui/copy-instruction";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { holdsWrites } from "../mcp-apps/uncertain-writes";
 import { decisionOf } from "./card-meta";
+import { changeSummary, noticeBody } from "./change-notice";
+import { claudeHandover, type CopyText } from "./claude-handover";
 import { DraftLetter, OutLink } from "./draft-letter";
 import {
   draftForm,
   draftNotice,
   missingFor,
   noticeParts,
-  type DraftNotice,
-  type DraftPart,
   type ServerDraft,
 } from "./draft-state";
 import { hiddenIn } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
-import {
-  recipientChange,
-  recipientParts,
-  type RecipientChange,
-} from "./recipient-change";
+import { recipientChange } from "./recipient-change";
 import type { Decision, ItemDetail } from "./transport";
 import { useAskClaude } from "./use-ask-claude";
 import type { DraftEditorApi } from "./use-draft-editor";
@@ -124,6 +120,7 @@ export function DraftNotices({
           notice,
           noticeParts(draft.editor, server),
           recipientChange(draft.editor, server),
+          server.recipients.length,
         )}
       </MessageBox>
     );
@@ -149,47 +146,6 @@ export function DraftNotices({
       </MessageBox>
     );
   return null;
-}
-
-/** A recipient as a notice names it: the name when the address carries one. */
-function recipientName(value: string): string {
-  const { name, address } = recipientParts(value);
-  return name ?? address;
-}
-
-/**
- * What the notice says under its title: what changed, when the two copies tell, and what to do now. Recipients added or
- * removed since the approval are named, when this screen saw who; a fresh read only knows that they changed.
- */
-function noticeBody(
-  labels: CommunicationsLabels,
-  notice: DraftNotice,
-  changes: readonly DraftPart[],
-  recipients: RecipientChange | null,
-): string {
-  const t = labels.approval;
-  if (notice === "lapsed" || changes.length === 0) return t[`${notice}Body`];
-  const list = (words: readonly string[]) =>
-    new Intl.ListFormat(labels.dateLocale).format(words);
-  const parts = (of: readonly DraftPart[]) =>
-    list(of.map((part) => t.partNames[part]));
-  if (notice === "changed")
-    return `${t.changedWhat(parts(changes))} ${t.changedBody}`;
-  if (recipients === null)
-    return `${t.changedSince(parts(changes))} ${t.approveAgain}`;
-  const rest = changes.filter((part) => part !== "recipients");
-  return [
-    recipients.added.length > 0
-      ? t.recipientsAdded(list(recipients.added.map(recipientName)))
-      : null,
-    recipients.removed.length > 0
-      ? t.recipientsRemoved(list(recipients.removed.map(recipientName)))
-      : null,
-    rest.length > 0 ? t.changedAlso(parts(rest)) : null,
-    t.approveAgain,
-  ]
-    .filter(Boolean)
-    .join(" ");
 }
 
 /** A reply that goes anywhere but to the matter's own thread, said over the letter until it is on its way. */
@@ -368,11 +324,14 @@ function ReviewFoot({
   );
 
   let hint: string | null = null;
+  /** What approving again covers, over the hint, when a change took the earlier approval. */
+  let summary: string | null = null;
   /** The one sentence over the hint the owner must not miss: what the button does and does not do. */
   let lead: string | null = null;
   let actions: ReactNode[] = [];
   /** The instruction to copy where the next step is Claude's and this view cannot ask it. */
-  let instruction: string | null = null;
+  let instruction: CopyText | null = null;
+  const told = claudeHandover(server, item, labels);
   switch (form) {
     case "ready": {
       const missing = missingFor(server);
@@ -390,6 +349,13 @@ function ReviewFoot({
       } else if (!can("approve")) hint = t.notHere;
       else {
         lead = t.approveLead;
+        if (again)
+          summary = changeSummary(
+            labels,
+            noticeParts(draft.editor, server),
+            recipientChange(draft.editor, server),
+            server.recipients.length,
+          );
         hint = again
           ? t.approveAgainHint(connection)
           : t.approveHint(connection);
@@ -410,7 +376,7 @@ function ReviewFoot({
       const subject = server.subject?.trim() || item?.title?.trim();
       if (!question.ask && subject) {
         hint = t.sendHintAbout(subject, connection);
-        instruction = t.sendInstruction(subject);
+        instruction = told.copy(subject);
       } else hint = t.sendHint(connection);
       actions = [
         // Taking an approval back needs no proof of who asks: without one it goes as a plain change of the draft.
@@ -429,7 +395,7 @@ function ReviewFoot({
             {t.revoke}
           </DecideButton>
         ),
-        ask("primary", t.askSend, t.askSendText),
+        ask("primary", t.askSend, told.askSend),
       ];
       break;
     }
@@ -441,7 +407,7 @@ function ReviewFoot({
         can("reopen")
           ? decide("reopen", "secondary", t.reopen, t.reopening)
           : null,
-        ask("primary", t.askCheck, t.askCheckText),
+        ask("primary", t.askCheck, told.askCheck),
       ];
       break;
     case "failed":
@@ -476,10 +442,16 @@ function ReviewFoot({
   }
   if (asked) {
     lead = null;
+    summary = null;
     hint = t.asked;
   }
   return (
     <>
+      {summary ? (
+        <p className="comm-hint" data-lead="">
+          {summary}
+        </p>
+      ) : null}
       {hint ? (
         <p
           className="comm-hint"
@@ -492,7 +464,7 @@ function ReviewFoot({
         </p>
       ) : null}
       {instruction && !asked ? (
-        <CopyInstruction text={instruction} locale={labels.dateLocale} />
+        <CopyInstruction {...instruction} locale={labels.dateLocale} />
       ) : null}
       {failed && !saving ? (
         <p className="comm-row-error" role="alert">

@@ -139,8 +139,9 @@ export function useReady({
  * it is the way out, never the main act, and the receipt offers Ångra.
  *
  * `compact` is the card while "Nästa steg" shows a card above it: the conversation is then the second thing on the
- * page, so it draws no surface of its own, its copy button is secondary, and the phrase is left to the receipt
- * ("Kopierad. Klistra in i Claude."). The buttons keep their 48 targets.
+ * page, or beside today's work: it draws no surface of its own, its copy button is secondary, and the phrase it copies
+ * stays on the card as one muted line, so the owner sees what is copied before the press. The buttons keep their 48
+ * targets.
  * The answers share one row down to a 320 px phone; where the card is too narrow for both (large text) they stand
  * stacked on purpose, each the card's full width (home.css).
  */
@@ -187,12 +188,10 @@ export function ReadyCard({
         {send ? null : ready.copy ? (
           <p className="start-home-say">
             {t.copyHint}
-            {compact ? null : (
-              <span className="start-home-say-copied">
-                {`${t.phraseLead}: `}
-                <span className="start-home-say-phrase">{phrase}</span>
-              </span>
-            )}
+            <span className="start-home-say-copied">
+              {`${t.phraseLead}: `}
+              <span className="start-home-say-phrase">{phrase}</span>
+            </span>
           </p>
         ) : (
           <p className="start-home-say">

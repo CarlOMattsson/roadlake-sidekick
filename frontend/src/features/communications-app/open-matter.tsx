@@ -174,6 +174,7 @@ export function OpenMatter({
           labels={labels}
           draft={current}
           notice={server ? draft.editor.notice : null}
+          uncertain={server ? draft.uncertain : undefined}
           onOpen={() => setDrafting(true)}
         />
       ) : (

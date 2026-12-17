@@ -51,9 +51,9 @@ const libraryEn = {
   leftToReadHeading: (count: number) => `Left to read (${count})`,
   allRead: "You have read everything you saved.",
   allReadHint: "What you have read is still under All.",
-  toProcessHeading: (count: number) => `Waiting to be tidied (${count})`,
+  toProcessHeading: (count: number) => `Not yet tidied (${count})`,
   toProcessHint:
-    "The original is saved. Claude tidies the text and adds topics when you ask.",
+    "The original is saved. Ask Claude to tidy the text and add topics.",
   askProcess: "Ask Claude to tidy",
   askProcessPhrase: "Tidy up what is waiting in my library.",
   sent: "Sent to Claude",
@@ -165,7 +165,7 @@ const libraryEn = {
     count === 1 ? "1 to read" : `${count} to read`,
   cardReadNext: (count: number) =>
     count === 1 ? "1 to read next" : `${count} to read next`,
-  cardToProcess: (count: number) => `${count} waiting to be tidied`,
+  cardToProcess: (count: number) => `${count} not yet tidied`,
   cardSources: (count: number) =>
     count === 1 ? "1 source saved" : `${count} sources saved`,
   cardTopics: (count: number) => (count === 1 ? "1 topic" : `${count} topics`),
@@ -217,9 +217,9 @@ const librarySv: LibraryLabels = {
   leftToReadHeading: (count) => `Kvar att läsa (${count})`,
   allRead: "Du har läst allt du sparat.",
   allReadHint: "Det du har läst finns kvar under Alla.",
-  toProcessHeading: (count) => `Väntar på bearbetning (${count})`,
+  toProcessHeading: (count) => `Obearbetade (${count})`,
   toProcessHint:
-    "Originalet är sparat. Claude ordnar texten och lägger till ämnen när du ber om det.",
+    "Originalet är sparat. Be Claude ordna texten och lägga till ämnen.",
   askProcess: "Be Claude bearbeta",
   askProcessPhrase: "Bearbeta det som väntar i mitt bibliotek.",
   sent: "Skickat till Claude",
@@ -317,7 +317,8 @@ const librarySv: LibraryLabels = {
   cardTopic: "Bibliotek · ämne",
   cardToRead: (count) => `${count} att läsa`,
   cardReadNext: (count) => `${count} att läsa härnäst`,
-  cardToProcess: (count) => `${count} väntar på bearbetning`,
+  cardToProcess: (count) =>
+    count === 1 ? "1 obearbetad" : `${count} obearbetade`,
   cardSources: (count) =>
     count === 1 ? "1 källa sparad" : `${count} källor sparade`,
   cardTopics: (count) => (count === 1 ? "1 ämne" : `${count} ämnen`),

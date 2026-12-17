@@ -8,16 +8,23 @@ const NAMED_KEPT = 3;
 /**
  * What emptying the trash covers, from the rows the view has read: the server removes every trashed Task it can and
  * leaves every other record (`empty_owner_trash`). `whole`: every record of the whole trash is a Task, so the button may
- * say "Töm papperskorgen"; otherwise it names how many Tasks go.
+ * say "Töm papperskorgen"; otherwise it names how many Tasks go. `several`: two Tasks or more, or more pages behind;
+ * with one Task its own "Delete permanently" does the same, so only then is there an emptying button.
  */
 export function emptyScope(list: TrashList): {
   tasks: TrashItem[];
   kept: TrashItem[];
   whole: boolean;
+  several: boolean;
 } {
   const tasks = list.items.filter((row) => row.kind === "task");
   const kept = list.items.filter((row) => row.kind !== "task");
-  return { tasks, kept, whole: kept.length === 0 && !list.has_more };
+  return {
+    tasks,
+    kept,
+    whole: kept.length === 0 && !list.has_more,
+    several: tasks.length > 1 || (tasks.length > 0 && list.has_more),
+  };
 }
 
 /** The question's words for what goes and what stays: the kept records by title while they are few, else by kind. */

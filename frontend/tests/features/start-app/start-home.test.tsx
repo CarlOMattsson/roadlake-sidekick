@@ -101,9 +101,9 @@ describe("the Start room's home view", () => {
     );
     expect(headingTexts()).toEqual([
       "Måndag 23 november",
+      "Idag och försenat (4)",
       "Redo att prata",
       "Morgonplan",
-      "Idag och försenat (4)",
       "Väntar på andra (3)",
     ]);
     expect(
@@ -245,7 +245,7 @@ describe("the Start room's home view", () => {
       expect.objectContaining({ room: "start", view: "automations" }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: /^Öppna Agenda.*1 uppgift till$/ }),
+      screen.getByRole("button", { name: /^Öppna Agenda.*1 till under Idag$/ }),
     );
     expect(onNavigate).toHaveBeenLastCalledWith({
       room: "work",
@@ -351,7 +351,7 @@ describe("the Start room's home view", () => {
           { exact: false },
         ),
       ).toBeTruthy();
-      // The phrase the button copies stands under the line.
+      // Beside today's work the card is compact, and the phrase the button copies still stands on it before the press.
       expect(
         within(card).getByText("Starta det färdiga samtalet ”Morgonplan”"),
       ).toBeTruthy();
@@ -363,7 +363,7 @@ describe("the Start room's home view", () => {
         "Inte idag",
       ]);
       expect(answers[1]).toHaveAccessibleName("Inte idag");
-      expect(answers[0]!.className).toContain("sk-btn--primary");
+      expect(answers[0]!.className).toContain("sk-btn--secondary");
       expect(answers[1]!.className).toContain("sk-btn--quiet");
 
       fireEvent.click(answers[0]!);
@@ -388,6 +388,31 @@ describe("the Start room's home view", () => {
         "start_ready_conversation",
         expect.anything(),
       );
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("gives the ready card the page's filled button and its phrase only on a day with no work listed", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn(() => Promise.resolve()) },
+      configurable: true,
+    });
+    try {
+      const { transport } = transportOf({
+        get_start: () => ({ ...fullStart, today: undefined }),
+      });
+      render(<StartRoom mode="full" transport={transport} />);
+      const card = (
+        await screen.findByRole("heading", { level: 4, name: "Morgonplan" })
+      ).closest("article")!;
+      expect(
+        within(card).getByText("Starta det färdiga samtalet ”Morgonplan”"),
+      ).toBeTruthy();
+      expect(
+        within(card).getByRole("button", { name: "Kopiera startfras" })
+          .className,
+      ).toContain("sk-btn--primary");
     } finally {
       Reflect.deleteProperty(navigator, "clipboard");
     }
@@ -506,7 +531,7 @@ describe("the Start room's home view", () => {
     ).toBeTruthy();
     expect(screen.getByText("Klar: Boka tid hos tandläkaren")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: /^Öppna Agenda.*1 uppgift till$/ }),
+      screen.getByRole("button", { name: /^Öppna Agenda.*1 till under Idag$/ }),
     ).toBeTruthy();
     expect(
       screen.getByRole("heading", { level: 2, name: "Måndag 23 november" }),
@@ -886,7 +911,7 @@ describe("the Start room's home view", () => {
     expect(screen.getByRole("button", { name: "Not today" })).toBeTruthy();
     expect(screen.getByText("Today and overdue")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: /^Open Agenda.*1 more task$/ }),
+      screen.getByRole("button", { name: /^Open Agenda.*1 more under Today$/ }),
     ).toBeTruthy();
     expect(screen.getByText("Erik Sjöstrand · 10 days")).toBeTruthy();
   });

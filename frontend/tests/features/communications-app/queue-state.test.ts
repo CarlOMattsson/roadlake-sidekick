@@ -672,7 +672,7 @@ describe("rowMetaParts", () => {
         checkFailed: false,
       });
     expect(texts(open("unknown"))).toEqual([
-      "Oklart om godkännandet registrerades",
+      "Inväntar besked om godkännandet",
       "Kontrollera status",
       "Anna",
     ]);

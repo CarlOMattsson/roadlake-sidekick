@@ -235,6 +235,16 @@
   gap: var(--sk-s2);
   container-type: scroll-state;
 }
+/* At large text a failed save made the head 300 high: with the keyboard open little of the text was left under it. The
+   notice takes at most 30 % of what the phone shows (dvh follows the keyboard) and scrolls inside itself past that; the
+   bar keeps Save, which tries again as the notice's own button does. At normal
+   text, and without the keyboard, it is never that high. The question to discard is not held: it is answered with the
+   keyboard closed, and both its answers must be in view. */
+.sidekick-journal .journal-write-head > .sk-error {
+  max-block-size: 30dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .sidekick-journal .journal-write-head > * {
   background: var(--color-background-primary, Canvas);
 }
@@ -264,8 +274,9 @@
   background: var(--color-background-primary, Canvas);
 }
 .sidekick-journal .journal-write-head > .sk-error.sk-error--row {
-  margin: 0;
+  margin: 0 -4px;
   padding-block-end: var(--sk-s2);
+  padding-inline: 4px;
   background: var(--color-background-primary, Canvas);
 }
 @container scroll-state(stuck: top) {

@@ -2,7 +2,15 @@
  * Deleting for good from the trash, beside the view (trash-view.tsx): the questions before one Task or every Task goes,
  * and what is said when the trash changed after the owner checked it.
  */
-import { useId, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { ConfirmErase } from "./confirm-erase";
@@ -42,8 +50,9 @@ export function EraseQuestion({
 }
 
 /**
- * The question before emptying: how many Tasks go and, while the whole list is read, which by title; what stays; that it
- * cannot be undone. The red button names the same set as the question.
+ * The question before emptying: how many Tasks go and, while the whole list is read, which by title; then, in weight,
+ * that it cannot be undone; then what may stay after all (a Task with Steps or links left, which only the server knows)
+ * and what else stays. The red button names no count, so it promises nothing the server may not do.
  */
 export function EmptyQuestion({
   labels,
@@ -64,7 +73,6 @@ export function EmptyQuestion({
   onYes: () => void;
   onNo: () => void;
 }) {
-  const go = labels.emptyTasks(tasks.length, list.has_more);
   return (
     <ConfirmErase
       question={labels.emptyQuestion(tasks.length, list.has_more)}
@@ -74,9 +82,10 @@ export function EmptyQuestion({
           : tasks.map((row) => row.label ?? labels.hiddenTitle)
       }
       moreTitles={labels.emptyMoreTitles}
+      final={labels.emptyFinal}
       detail={labels.emptyDetail(emptyScopeText(list, labels))}
       note={labels.confirmOnPhone}
-      yes={erasing ? labels.erasing : go}
+      yes={erasing ? labels.erasing : labels.emptyYes}
       no={labels.eraseNo}
       busy={busy}
       onYes={onYes}
@@ -126,10 +135,14 @@ export function trashChange(
   return any > 0 ? change : null;
 }
 
+/** Differences up to this many stand in the notice itself; more fold behind "Show 4 changes". */
+const CHANGES_IN_PLACE = 3;
+
 /**
  * Emptying removed nothing because the trash changed after the owner checked it (the server's `trash_changed`, or the
- * first page read again). It says so, and "Show the change" unfolds which Tasks differ from the ones the question named;
- * the list above already shows the trash as it is now, and the emptying button asks again over that.
+ * first page read again). It says so first ("Nothing was deleted"), then which Tasks differ from the ones the question
+ * named: in the notice while they are few, else behind "Show 4 changes". It stands over the list, which shows the trash
+ * as it is now, and the emptying button asks again over that.
  */
 export function TrashChanged({
   labels,
@@ -148,12 +161,22 @@ export function TrashChanged({
         ...change.edited.map(labels.changeEdited),
       ]
     : [];
+  const inPlace = lines.length <= CHANGES_IN_PLACE;
   return (
     <div className="control-changed">
       <MessageBox severity="warning" title={labels.emptyChangedTitle}>
         {labels.emptyChangedBody}
+        {/* The notice's text is one paragraph: each difference on a line of its own in it. */}
+        {inPlace
+          ? lines.map((line, index) => (
+              <Fragment key={index}>
+                <br />
+                {line}
+              </Fragment>
+            ))
+          : null}
       </MessageBox>
-      {lines.length > 0 ? (
+      {!inPlace ? (
         <button
           type="button"
           className="sk-btn--secondary sk-btn--compact control-changed-toggle"
@@ -161,16 +184,124 @@ export function TrashChanged({
           aria-controls={listId}
           onClick={() => setOpen((was) => !was)}
         >
-          {open ? labels.hideChange : labels.showChange}
+          {open ? labels.hideChange : labels.showChange(lines.length)}
         </button>
       ) : null}
-      {lines.length > 0 ? (
+      {!inPlace ? (
         <ul id={listId} className="control-changed-list" hidden={!open}>
           {lines.map((line, index) => (
             <li key={index}>{line}</li>
           ))}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+/** The titles of the asked Tasks that the list read after emptying still holds; undefined when that read failed. */
+export function stayedTitles(
+  asked: readonly TrashItem[],
+  fresh: TrashList | undefined,
+  labels: Pick<ControlLabels, "hiddenTitle">,
+): string[] | undefined {
+  if (!fresh) return undefined;
+  const left = new Set(fresh.items.map((row) => row.id));
+  return asked
+    .filter((row) => left.has(row.id))
+    .map((row) => row.label ?? labels.hiddenTitle);
+}
+
+/**
+ * The focus around emptying. An emptying that removed nothing puts its outcome (`changedRef`, over the list) in focus.
+ * The emptying button gives way to its question, so a cancel (`refocusEmpty`) focuses it once it is drawn again.
+ */
+export function useEmptyFocus(changed: unknown, confirming: unknown) {
+  const changedRef = useRef<HTMLDivElement>(null);
+  const emptyButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!changed) return;
+    const node = changedRef.current;
+    node?.focus({ preventScroll: true });
+    // jsdom has no scrollIntoView; a real WebView does.
+    node?.scrollIntoView?.({ block: "nearest" });
+  }, [changed]);
+  useEffect(() => {
+    if (confirming !== null || !refocus.current) return;
+    refocus.current = false;
+    emptyButton.current?.focus();
+  }, [confirming]);
+  return {
+    changedRef,
+    emptyButton,
+    refocusEmpty: () => {
+      refocus.current = true;
+    },
+  };
+}
+
+/**
+ * The foot of the list that empties the trash: its button ("Töm papperskorgen" when every record is a Task, else how many
+ * Tasks go, so it never promises more than the server removes) and, while it is asked, the question in the button's
+ * place, so the same words are not said three times. `children`: a failure of the last emptying, under it.
+ */
+export function EmptyFoot({
+  labels,
+  list,
+  tasks,
+  whole,
+  asking,
+  busy,
+  held,
+  erasing,
+  buttonRef,
+  onAsk,
+  onYes,
+  onNo,
+  children,
+}: {
+  labels: ControlLabels;
+  list: TrashList;
+  tasks: readonly TrashItem[];
+  whole: boolean;
+  asking: boolean;
+  /** A write is on its way: the question waits. */
+  busy: boolean;
+  /** Another write or question stands: the button waits. */
+  held: boolean;
+  erasing: boolean;
+  buttonRef: Ref<HTMLButtonElement>;
+  onAsk: () => void;
+  onYes: () => void;
+  onNo: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="control-empty-trash">
+      {asking ? (
+        <EmptyQuestion
+          labels={labels}
+          list={list}
+          tasks={tasks}
+          busy={busy}
+          erasing={erasing}
+          onYes={onYes}
+          onNo={onNo}
+        />
+      ) : (
+        <button
+          ref={buttonRef}
+          type="button"
+          className="sk-btn--secondary sk-btn--compact control-erase-btn"
+          disabled={held}
+          onClick={onAsk}
+        >
+          {whole
+            ? labels.emptyTrash
+            : labels.emptyTasks(tasks.length, list.has_more)}
+        </button>
+      )}
+      {children}
     </div>
   );
 }

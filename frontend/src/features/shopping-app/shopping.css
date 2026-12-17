@@ -911,7 +911,7 @@
 /* The picker's ⋯ (the phone's settings): its glyph ends on the content edge, as ⋯ does in the other rooms' heads. */
 .sidekick-shopping .shopping-picker-head > .shopping-more-trigger {
   margin-inline: calc(-1 * var(--sk-s3))
-    calc((var(--sk-icon) - var(--sk-tap)) / 2);
+    max(-10px, calc((var(--sk-icon) - var(--sk-tap)) / 2));
 }
 .sidekick-shopping .shopping-picker-title {
   flex: 1 1 auto;

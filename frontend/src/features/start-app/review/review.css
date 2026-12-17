@@ -24,7 +24,8 @@
 }
 .sidekick-start .start-review__head > .sk-iconbtn {
   margin-block-end: calc(-1 * var(--sk-s2));
-  margin-inline-end: calc((var(--sk-icon) - var(--sk-tap)) / 2);
+  /* At most the 10 there is, as the Back row's actions: at large text the target grows but the side margin does not. */
+  margin-inline-end: max(-10px, calc((var(--sk-icon) - var(--sk-tap)) / 2));
 }
 .sidekick-start .start-review__head > .sk-menu-panel {
   flex: 0 0 100%;

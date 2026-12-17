@@ -47,7 +47,7 @@ export function rowMetaParts(
   if (open)
     parts.push(
       {
-        text: labels.approval.unchecked[decisionOf(uncertain?.action)],
+        text: labels.approval.awaitingRow[decisionOf(uncertain?.action)],
         open: true,
       },
       { text: labels.approval.checkStatus, open: true },

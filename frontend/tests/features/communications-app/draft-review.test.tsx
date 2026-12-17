@@ -31,6 +31,8 @@ import { delivery, draftRecord, TARGET } from "./draft-fixtures";
 // The reply as the owner reads it before approving, and every state after it (ADR-015 §3, §4), in jsdom. Synthetic text.
 
 const ALL: readonly Decision[] = ["approve", "revoke", "reopen"];
+/** The matter's id, as get_communication_item reads it. */
+const MATTER = "019f1000-0000-7000-8000-00000000c001";
 const ZERO_WIDTH = String.fromCodePoint(0x200b);
 const REVERSED = String.fromCodePoint(0x202e);
 
@@ -341,13 +343,13 @@ describe("the reply before it is approved", () => {
   it.each([
     [
       communicationsSv,
-      "Mottagare: Kim Berg lades till. Mottagare: board@example.org togs bort. Ändrat också: texten. Läs utkastet och godkänn igen.",
+      "Mottagare: Kim Berg (kim@example.org) lades till. Mottagare: board@example.org togs bort. Ändrat också: texten. Läs utkastet och godkänn igen.",
       "Ny mottagare",
       "Borttagen",
     ],
     [
       communicationsEn,
-      "Recipient added: Kim Berg. Recipient removed: board@example.org. Also changed: the text. Read the draft and approve again.",
+      "Recipient added: Kim Berg (kim@example.org). Recipient removed: board@example.org. Also changed: the text. Read the draft and approve again.",
       "New recipient",
       "Removed",
     ],
@@ -445,7 +447,7 @@ describe("the reply before it is approved", () => {
     );
     expect(
       screen.getByText(
-        "Recipient added: Kim Berg. Recipient removed: board@example.org. Read the draft and approve again.",
+        "Recipient added: Kim Berg (kim@example.org). Recipient removed: board@example.org. Read the draft and approve again.",
       ),
     ).toBeTruthy();
     const letter = document.querySelector(".comm-letter") as HTMLElement;
@@ -454,6 +456,131 @@ describe("the reply before it is approved", () => {
         one.getAttribute("data-mark"),
       ),
     ).toEqual(["added", "removed"]);
+  });
+
+  it.each([
+    [
+      communicationsSv,
+      "Mottagarna har ändrats, och det går inte att visa vilka. Kontrollera mottagaren innan du godkänner igen.",
+      ["anna@example.org"],
+    ],
+    [
+      communicationsEn,
+      "The recipients have changed, and it isn’t possible to show which. Check the recipient before you approve again.",
+      ["anna@example.org"],
+    ],
+    [
+      communicationsEn,
+      "The recipients have changed, and it isn’t possible to show which. Check all 3 recipients before you approve again.",
+      ["anna@example.org", "kim@example.org", "board@example.org"],
+    ],
+  ] as const)(
+    "says honestly that the recipients changed when it cannot say which, and sends the owner to check them all (%#)",
+    (labels, body, recipients) => {
+      show(
+        {
+          recipients: [...recipients],
+          approval_withdrawn_at: "2026-12-11T09:12:00Z",
+          approval_withdrawn_fields: ["recipients"],
+        },
+        { labels },
+      );
+      expect(screen.getByText(body)).toBeTruthy();
+    },
+  );
+
+  it.each([
+    [
+      communicationsSv,
+      {
+        approval_withdrawn_recipients: {
+          added: ["Kim Berg <kim@example.org>"],
+          removed: [],
+        },
+      },
+      "Till 3 mottagare · 1 ny: Kim Berg (kim@example.org)",
+    ],
+    [
+      communicationsSv,
+      {
+        approval_withdrawn_recipients: {
+          added: ["Kim Berg <kim@example.org>", "lena@example.org"],
+          removed: ["board@example.org"],
+        },
+      },
+      "Till 3 mottagare · 2 nya: Kim Berg (kim@example.org) och lena@example.org · 1 borttagen: board@example.org",
+    ],
+    [communicationsSv, {}, "Till 3 mottagare · ändrade sedan du godkände"],
+    [
+      communicationsEn,
+      {
+        approval_withdrawn_recipients: {
+          added: ["Kim Berg <kim@example.org>"],
+          removed: [],
+        },
+      },
+      "To 3 recipients · 1 new: Kim Berg (kim@example.org)",
+    ],
+    [
+      communicationsEn,
+      {
+        approval_withdrawn_recipients: {
+          added: ["lena@example.org"],
+          removed: ["board@example.org"],
+        },
+      },
+      "To 3 recipients · 1 new: lena@example.org · 1 removed: board@example.org",
+    ],
+    [communicationsEn, {}, "To 3 recipients · changed since you approved"],
+  ] satisfies [CommunicationsLabels, Partial<Draft>, string][])(
+    "sums up what approving again covers right before the hint and the buttons (%#)",
+    (labels, trace, line) => {
+      show(
+        {
+          recipients: [
+            "anna@example.org",
+            "kim@example.org",
+            "lena@example.org",
+          ],
+          approval_withdrawn_at: "2026-12-11T09:12:00Z",
+          approval_withdrawn_fields: ["recipients"],
+          ...trace,
+        },
+        { labels },
+      );
+      const summary = screen.getByText(line);
+      expect(summary.tagName).toBe("P");
+      expect(summary.getAttribute("role")).toBeNull();
+      // The line stands directly before the hint, which stands before the buttons.
+      const hint = summary.nextElementSibling as HTMLElement;
+      expect(hint.className).toContain("comm-hint");
+      expect(hint.textContent).toContain(
+        labels.approval
+          .approveAgainHint(labels.approval.connections.other)
+          .slice(0, 12),
+      );
+      const approve = button(labels.approval.approveAgainButton);
+      expect(
+        hint.compareDocumentPosition(approve) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+
+  it("sums up other changed parts alone when the recipients did not change", () => {
+    show({
+      approval_withdrawn_at: "2026-12-11T09:12:00Z",
+      approval_withdrawn_fields: ["body"],
+    });
+    const summary = screen.getAllByText("Ändrat sedan du godkände: texten.");
+    expect(summary.some((one) => one.className.includes("comm-hint"))).toBe(
+      true,
+    );
+  });
+
+  it("gives no summary line while no approval has been taken", () => {
+    show({ recipients: ["anna@example.org", "kim@example.org"] });
+    expect(screen.queryByText(/^Till 2 mottagare/)).toBeNull();
   });
 
   it("says when the text is another than the one last seen", () => {
@@ -465,13 +592,13 @@ describe("the reply before it is approved", () => {
     [
       communicationsSv,
       "Granska igen",
-      "Ändrat sedan du godkände: mottagarna och texten. Läs utkastet och godkänn igen.",
+      "Mottagarna har ändrats, och det går inte att visa vilka. Kontrollera alla 2 mottagarna innan du godkänner igen. Ändrat också: texten.",
       "Till (2) · ändrat",
     ],
     [
       communicationsEn,
       "Review again",
-      "Changed since you approved: the recipients and the text. Read the draft and approve again.",
+      "The recipients have changed, and it isn’t possible to show which. Check all 2 recipients before you approve again. Also changed: the text.",
       "To (2) · changed",
     ],
   ] as const)(
@@ -516,7 +643,7 @@ describe("the reply before it is approved", () => {
     );
     expect(
       screen.getByText(
-        "Ändrat sedan du godkände: mottagarna och ämnet. Läs utkastet och godkänn igen.",
+        "Mottagarna har ändrats, och det går inte att visa vilka. Kontrollera alla 2 mottagarna innan du godkänner igen. Ändrat också: ämnet.",
       ),
     ).toBeTruthy();
     const letter = document.querySelector(".comm-letter") as HTMLElement;
@@ -612,40 +739,80 @@ describe("the reply after it was approved", () => {
     expect(screen.queryByText(/^Skickat/)).toBeNull();
   });
 
+  it("names the matter and the approved version when it asks Claude to send", async () => {
+    const { sendMessage } = show(approved, {
+      around: { item: item({ id: MATTER }) },
+    });
+    await settle();
+    await user().click(button("Be Claude skicka"));
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
+      `${communicationsSv.approval.askSendText} (Sidekick-ärende ${MATTER}, utkastets digest börjar aaaaaaaaaaaa. Skicka inget om inte just den versionen fortfarande är godkänd.)`,
+    );
+  });
+
   it.each([
     [
       communicationsSv,
       "Be Claude skicka ditt godkända svar om ”Offerten” via din Gmail-koppling medan godkännandet gäller.",
-      "Skicka mitt godkända svar om ”Offerten” i Sidekick.",
+      "Hämta mitt godkända svar om ”Offerten” i Sidekick och skicka det i samma tråd via Gmail · Privat.",
+      `(Sidekick-ärende ${MATTER}, utkastets digest börjar aaaaaaaaaaaa. Skicka inget om inte just den versionen fortfarande är godkänd.)`,
+      "Kopieras med kod för exakt denna version",
       "Kopiera instruktionen",
       "Kopierad. Klistra in i Claude.",
     ],
     [
       communicationsEn,
       "Ask Claude to send your approved reply about “Offerten” through your Gmail connection while the approval holds.",
-      "Send my approved reply about “Offerten” in Sidekick.",
+      "Get my approved reply about “Offerten” in Sidekick and send it in the same thread through Gmail · Privat.",
+      `(Sidekick matter ${MATTER}, draft digest starting aaaaaaaaaaaa. Send nothing unless that version is still approved.)`,
+      "Copies with a code for this exact version",
       "Copy the instruction",
       "Copied. Paste it in Claude.",
     ],
   ] as const)(
-    "offers the exact instruction to copy where the view cannot ask Claude, and copying decides nothing (%#)",
-    async (labels, hint, instruction, copy, copied) => {
+    "offers the instruction to copy with the matter and version it is about, and copying decides nothing (%#)",
+    async (labels, hint, instruction, code, note, copy, copied) => {
       const owner = user();
       const { api } = show(
         { ...approved, subject: "Offerten" },
-        { labels, noChat: true },
+        { labels, noChat: true, around: { item: item({ id: MATTER }) } },
       );
       await settle();
       expect(screen.getByText(hint, { exact: false })).toBeTruthy();
       expect(screen.getByText(instruction)).toBeTruthy();
+      expect(screen.getByText(note)).toBeTruthy();
+      // Every character copied is shown: the code stands under the sentence.
+      expect(screen.getByText(code)).toBeTruthy();
       expect(screen.queryByText(labels.approval.askSend)).toBeNull();
       await owner.click(button(copy));
       expect(await screen.findByText(copied)).toBeTruthy();
-      expect(await navigator.clipboard.readText()).toBe(instruction);
+      expect(await navigator.clipboard.readText()).toBe(
+        `${instruction} ${code}`,
+      );
       expect(api.decide).not.toHaveBeenCalled();
       expect(api.save).not.toHaveBeenCalled();
     },
   );
+
+  it("copies the sentence alone when the matter's id is not known, and leaves out a thread and account it lacks", async () => {
+    const owner = user();
+    show(
+      {
+        ...approved,
+        subject: "Offerten",
+        reply_target: null,
+        destination: { label: "Anna", provider: "gmail", account_label: null },
+      },
+      { noChat: true },
+    );
+    await settle();
+    const instruction =
+      "Hämta mitt godkända svar om ”Offerten” i Sidekick och skicka det via Gmail.";
+    expect(screen.getByText(instruction)).toBeTruthy();
+    expect(screen.getByText("Kopieras")).toBeTruthy();
+    await owner.click(button("Kopiera instruktionen"));
+    expect(await navigator.clipboard.readText()).toBe(instruction);
+  });
 
   it("moves the focus to the line that says the new state when the button that was pressed is gone", () => {
     const { update } = show();

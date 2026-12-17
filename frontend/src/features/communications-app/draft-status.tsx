@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { copyTime } from "../mcp-apps/app-timezone";
+import { holdsWrites, type UncertainWrite } from "../mcp-apps/uncertain-writes";
 import {
   draftForm,
   draftNotice,
@@ -145,6 +146,7 @@ export function DraftStatus({
   labels,
   words,
   notice = null,
+  uncertain,
 }: {
   draft: ServerDraft;
   labels: CommunicationsLabels;
@@ -152,9 +154,21 @@ export function DraftStatus({
   words: CommunicationsLabels["wrote"];
   /** What this screen saw of the copy (DraftEditor.notice): an approval that ran out here; other notices leave the state. */
   notice?: DraftEditor["notice"];
+  /** A decision about the reply whose answer was lost (uncertain-writes.ts): the state as last read may no longer hold. */
+  uncertain?: UncertainWrite;
 }) {
   const form = draftForm(draft.state);
   const t = labels.approval;
+  // While a decision's outcome is open the state says so, as the matter's row does, instead of a state that may be past.
+  if (holdsWrites(uncertain))
+    return (
+      <>
+        {WARNING}
+        <span className="comm-paper__state">
+          <strong>{t.awaiting}</strong>
+        </span>
+      </>
+    );
   // A review due again is said instead of the bare state: the server's mark of an approval a change took (with when,
   // after a reload and on the phone too), or one that ran out while this screen watched.
   const said = draftNotice({ notice }, draft);

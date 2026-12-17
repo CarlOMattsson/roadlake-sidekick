@@ -1,8 +1,8 @@
 /* The count under a Step's title ("2 åtgärder") opens the Actions under the Step, and the Actions are a list of the
    Step rows' own kind: a box, the title, a menu of Up, Down and Archive. No hover-only part. */
 /* The count is a meta line (--sk-type-meta, muted) on the title's x, drawn as text with a chevron, not as a framed button.
-   Its target is the tap height: the box is pulled back over the row's air above and below (the margins), so it adds
-   one meta line to the row, not the whole target; it stands over the row's label to take the taps there. */
+   Its target is the tap height: the box is pulled back over the row's air above (the margin), so it adds one meta line
+   and the air under it to the row, not the whole target; it stands over the row's label to take the taps there. */
 .sidekick-work .work-steps .work-step-actions-open {
   --work-count-air: calc((var(--sk-tap) - 1.1rem) / 2);
   position: relative;
@@ -12,7 +12,9 @@
   gap: var(--sk-s1);
   width: fit-content;
   min-height: var(--sk-tap);
-  margin-block: calc(-1 * var(--work-count-air));
+  /* Pulled over the row's air above only: pulled below too, it lay over the next Step's top 15 (30 at 200 % text), and a
+     tap there opened this Step's Actions or review instead of ticking that Step. */
+  margin-block: calc(-1 * var(--work-count-air)) 0;
   margin-inline-start: calc(var(--sk-icon) + var(--sk-s3));
   padding: 0;
   border: 0;

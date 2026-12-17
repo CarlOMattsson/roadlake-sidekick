@@ -97,7 +97,10 @@
 }
 .sk-back-header .sk-back-header__actions.sk-back-header__actions {
   /* At most the 10 there is: at large text the target grows but the side margin does not. */
-  margin-inline-end: max(-10px, calc((var(--sk-icon) - var(--sk-tap)) / 2));
+  margin-inline-end: max(
+    -10px,
+    calc((min(var(--sk-icon), 32px) - min(var(--sk-tap), 56px)) / 2)
+  );
 }
 
 /* The slot the view on top fills (BackHeaderActions) lays its buttons out as items of the action row. */
@@ -113,7 +116,10 @@
   display: inline-grid;
   place-items: center;
   box-sizing: border-box;
-  min-width: var(--sk-tap);
+  /* At most 56 wide and a glyph of at most 32: at 200 % text three 96 boxes and Back needed 394 of a 375 phone, cut
+     "Dagbok" to "D." and pushed ⋯ past the edge. The row keeps its height and every target stays over 48. */
+  width: auto;
+  min-width: min(var(--sk-tap), 56px);
   min-height: var(--sk-tap);
   padding: 0;
   border: 0;
@@ -124,8 +130,8 @@
   cursor: pointer;
 }
 .sk-back-header .sk-back-header__actions button svg {
-  width: var(--sk-icon);
-  height: var(--sk-icon);
+  width: min(var(--sk-icon), 32px);
+  height: min(var(--sk-icon), 32px);
 }
 /* The last glyph reaches 10 px into the side margin, which at 360 and 320 leaves 2 px to the screen edge: its target
    (family.css, 4 px outwards in a pair) would extend past the viewport and give the page a 2 px sideways scroll.

@@ -228,14 +228,16 @@ it("sums up the draft before its button: what Claude does with its whole instruc
     within(card).getByText("Asks you about the budget."),
   ).toBeInTheDocument();
   expect(within(card).getByText(a.stepBudget("0.50 USD"))).toBeInTheDocument();
-  expect(within(card).getByText(a.costRun(1)).nextSibling).toHaveTextContent(
-    "0.50 USD",
-  );
+  expect(
+    within(card).getByText(/^Step \d+, at most per attempt$/).nextSibling,
+  ).toHaveTextContent("0.50 USD");
   expect(within(card).getByText(a.costTask).nextSibling).toHaveTextContent(
     "2.00 USD",
   );
   // The consequence comes before the button, which is the last thing of the decision.
   const consequence = within(card).getByText(a.approveLead);
+  // What Claude may do in this plan stands with the decision, not only in the editor.
+  expect(consequence.parentElement).toHaveTextContent(a.approveBounds);
   const button = within(card).getByRole("button", { name: a.approve });
   expect(
     consequence.compareDocumentPosition(button) &

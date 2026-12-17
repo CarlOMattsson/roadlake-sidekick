@@ -157,6 +157,21 @@ export function todayMore(today: StartToday): number {
   );
 }
 
+/**
+ * The Agenda groups that hold the tasks of today the list does not show, in the Agenda's order: Försenade, then Idag.
+ * Empty when the counts do not say (an older server), and the line then gives only how many.
+ */
+export function todayMoreIn(
+  today: StartToday,
+): StartTodayRow["agenda_group"][] {
+  const shown = (group: StartTodayRow["agenda_group"]) =>
+    today.items.filter((row) => row.agenda_group === group).length;
+  const groups: StartTodayRow["agenda_group"][] = [];
+  if (today.overdue_count > shown("overdue")) groups.push("overdue");
+  if (today.today_count > shown("today")) groups.push("today");
+  return groups;
+}
+
 /** The record a row opens: a Task or a Project in Work. Another kind opens nothing. */
 export function recordTarget(item: {
   kind: string;

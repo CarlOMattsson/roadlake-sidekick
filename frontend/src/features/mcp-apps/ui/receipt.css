@@ -18,9 +18,12 @@
 
 /* The bar: an elevated panel in the page colour (no ink: ink is the primary action), radius 12, 1 px --sk-border and a
    soft shadow, 48 high at least. A tick in the success line colour, the message in row type, then the actions as
-   compact tertiary buttons at the end, the last one 4 from the edge. */
+   compact tertiary buttons at the end, the last one 4 from the edge. When the message and a long action ("Ångra
+   klarmarkering") do not fit side by side, the actions take a line of their own at the end, so the message keeps
+   its width. */
 .sk-receipt {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sk-s2);
   box-sizing: border-box;
@@ -40,7 +43,7 @@
   color: var(--sk-success-line);
 }
 .sk-receipt .sk-receipt__message {
-  flex: 1 1 auto;
+  flex: 1 1 10rem;
   min-width: 0;
   margin: var(--sk-s2) 0;
   font: var(--sk-type-row);
@@ -49,6 +52,7 @@
 .sk-receipt__actions {
   display: flex;
   flex: none;
+  margin-inline-start: auto;
   gap: var(--sk-s1);
 }
 @keyframes sk-receipt-in {

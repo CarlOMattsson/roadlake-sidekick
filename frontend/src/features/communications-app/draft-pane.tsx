@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { BackHeader } from "../mcp-apps/ui/back-header";
 import { ChevronRightIcon, MoreIcon } from "../mcp-apps/ui/icons";
+import { holdsWrites, type UncertainWrite } from "../mcp-apps/uncertain-writes";
 import { Menu, MenuItem, menuButtonKeys } from "../mcp-apps/ui/menu";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { DraftDiff } from "./draft-diff";
@@ -35,16 +36,19 @@ export function DraftCard({
   labels,
   draft,
   notice,
+  uncertain,
   onOpen,
 }: {
   labels: CommunicationsLabels;
   draft: ServerDraft;
   /** An approval that ran out while this screen watched (DraftEditor.notice); one a change took the draft says itself. */
   notice?: DraftEditor["notice"];
+  /** A decision about the reply whose answer was lost: the foot says so, and the card offers no review meanwhile. */
+  uncertain?: UncertainWrite;
   onOpen: () => void;
 }) {
   const [first, ...others] = draft.recipients;
-  const ready = draftForm(draft.state) === "ready";
+  const ready = draftForm(draft.state) === "ready" && !holdsWrites(uncertain);
   // The name is enough on the card: the address stands in full where the reply is approved.
   const name = first?.replace(/(?<=\S)\s*<[^<>]*>$/, "");
   const recipient = name
@@ -84,6 +88,7 @@ export function DraftCard({
           labels={labels}
           words={labels.wrote}
           notice={notice}
+          uncertain={uncertain}
         />
         {ready ? null : <ChevronRightIcon />}
       </span>
@@ -242,6 +247,7 @@ export function DraftPane({
             labels={labels}
             words={labels.wroteLast}
             notice={editor.notice}
+            uncertain={draft.uncertain}
           />
         </p>
       ) : null}

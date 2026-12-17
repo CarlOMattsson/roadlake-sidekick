@@ -186,12 +186,14 @@ it("words the button and the receipt in Swedish and English", () => {
   expect(workEn.doneWithSteps(2)).toBe(
     "The task was marked as done. Two steps were marked as done at the same time.",
   );
-  expect(workSv.stepsAddedAfter(1)).toBe(
-    "Steget som lades till efteråt påverkas inte.",
+  expect(workSv.doneWithStepsShort(2)).toBe(
+    "Uppgiften och två steg markerades som klara.",
   );
-  expect(workEn.stepsAddedAfter(2)).toBe(
-    "The 2 steps added afterwards are not affected.",
+  expect(workEn.doneWithStepsShort(1)).toBe(
+    "The task and one step were marked as done.",
   );
+  expect(workSv.stepsAddedAfter(1)).toBe("Det nya steget påverkas inte.");
+  expect(workEn.stepsAddedAfter(2)).toBe("The 2 new steps are not affected.");
 });
 
 it("a Step added after the marking is named in the bar before Ångra, and Ångra leaves it open", async () => {
@@ -269,16 +271,16 @@ it("a Step added after the marking is named in the bar before Ångra, and Ångra
     screen.getByRole("textbox", { name: workSv.stepTitle }),
     "Steg 4{Enter}",
   );
-  // Before Ångra: the bar says the new Step is not part of it.
+  // Before Ångra: the bar says the new Step is not part of it, and names the marking Ångra undoes.
   await waitFor(() =>
     expect(receiptText()).toBe(
-      `${workSv.doneWithSteps(2)} ${workSv.stepsAddedAfter(1)}`,
+      `${workSv.doneWithStepsShort(2)} ${workSv.stepsAddedAfter(1)}`,
     ),
   );
   await user.click(
     within(document.querySelector(".sk-receipt-slot") as HTMLElement).getByRole(
       "button",
-      { name: workSv.agendaUndo },
+      { name: workSv.undoDoneMarking },
     ),
   );
   await waitFor(() => expect(host.updateTask).toHaveBeenCalledTimes(2));

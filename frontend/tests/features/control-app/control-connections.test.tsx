@@ -224,7 +224,7 @@ describe("the connection in use (current)", () => {
       screen.getByRole("button", { name: "Återkalla Skrivbordstoken" }),
     );
     const question = screen.getByRole("group", {
-      name: "Återkalla åtkomsten för Skrivbordstoken?",
+      name: /^Återkalla åtkomsten för Skrivbordstoken\? /,
     });
     const lines = [...question.querySelectorAll(".control-confirm-detail")].map(
       (line) => line.textContent,
@@ -448,7 +448,7 @@ describe("Återkalla", () => {
     await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
 
     const question = screen.getByRole("group", {
-      name: "Återkalla åtkomsten för Pixel 8?",
+      name: /^Återkalla åtkomsten för Pixel 8\? /,
     });
     expect(question).toHaveFocus();
     expect(question).toHaveTextContent(
@@ -459,8 +459,10 @@ describe("Återkalla", () => {
       "Det gäller bara åtkomsten. Det som redan finns på servern och Sidekicks minne ändras inte.",
     );
     expect(question).toHaveTextContent(
-      "Det som fortfarande väntar på enheten kommer inte fram.",
+      "Ändringar som fortfarande väntar på Pixel 8 kommer inte fram till servern.",
     );
+    // The row's own line names which Pixel 8 it is, in the question too.
+    expect(within(question).getByText(/^Telefon · /)).toBeInTheDocument();
     // Outside the phone app nothing says that a confirmation on the phone follows.
     expect(question).not.toHaveTextContent("Telefonen ber dig bekräfta");
     // The question stands where the row's own Återkalla was: that button gives way, so only one is in view.
@@ -485,7 +487,7 @@ describe("Återkalla", () => {
 
     await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
     const question = screen.getByRole("group", {
-      name: "Återkalla åtkomsten för Pixel 8?",
+      name: /^Återkalla åtkomsten för Pixel 8\? /,
     });
     await user.click(
       within(question).getByRole("button", { name: "Återkalla" }),

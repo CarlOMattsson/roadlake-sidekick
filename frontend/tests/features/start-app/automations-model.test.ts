@@ -201,7 +201,7 @@ describe("one automation", () => {
   it("finds its runs in the report", () => {
     const own = reportOf(report, morning.id);
     expect(countsLine(own.counts!, sv)).toBe(
-      "3 körningar · 1 misslyckades · 7 förslag · 3 väntar · 0,09 USD",
+      "3 körningar · 1 misslyckades · 7 förslag · 3 väntar på dig · 0,09 USD",
     );
     expect(own.highlights.map((item) => highlightText(item, sv))).toEqual([
       "Körningen misslyckades: budgeten tog slut",

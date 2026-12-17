@@ -205,7 +205,7 @@ for (const theme of ["light", "dark"] as const)
     ).toBeVisible();
     await expect(
       detail.getByText(
-        "3 körningar · 1 misslyckades · 7 förslag · 3 väntar · 0,09 USD",
+        "3 körningar · 1 misslyckades · 7 förslag · 3 väntar på dig · 0,09 USD",
         { exact: false },
       ),
     ).toBeVisible();

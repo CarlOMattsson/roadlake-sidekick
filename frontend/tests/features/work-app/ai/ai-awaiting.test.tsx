@@ -247,6 +247,8 @@ it("says awaiting approval in Swedish and reads the owner as dig", () => {
 
 it("names the cost rows as caps, not estimates: per attempt, and the task's", () => {
   expect(a.costRun(1)).toBe("At most per attempt");
+  expect(a.costRun(1, 2)).toBe("Step 2, at most per attempt");
+  expect(aiLabelsSv.costRun(1, 2)).toBe("Steg 2, högst per försök");
   expect(aiLabelsSv.costRun(2)).toBe("Högst per försök, alla steg");
   expect(aiLabelsSv.costTask).toBe("Tak för uppgiften");
 });

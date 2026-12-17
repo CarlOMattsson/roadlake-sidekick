@@ -248,6 +248,46 @@ describe("ControlApp heading and switch", () => {
     expect(document.querySelectorAll("h2.control-title")).toHaveLength(1);
   });
 
+  it("gives the full view's three tabs way to the view picker when they do not fit, and switches from it", async () => {
+    // jsdom lays nothing out: the tab row reports the widths a 320 px phone at 200 % text would.
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, "scrollWidth", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains("work-view-tabs") ? 400 : 0;
+      });
+    const client = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains("work-view-tabs") ? 296 : 0;
+      });
+    const user = userEvent.setup();
+    const transport = makeTransport();
+    render(
+      <ControlApp
+        transport={transport}
+        labels={controlSv}
+        initialView="trash"
+        initialData={{ trash: trashed }}
+        now={now}
+        heading
+      />,
+    );
+    const pick = document.querySelector<HTMLButtonElement>(".work-view-pick")!;
+    expect(pick).toHaveTextContent("Borttaget");
+    await user.click(pick);
+    const items = screen.getAllByRole("menuitemradio");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Borttaget",
+      "Historik",
+      "Sidekicks minne",
+    ]);
+    await user.click(items[2]!);
+    await waitFor(() => expect(transport.memoryStatus).toHaveBeenCalled());
+    expect(pick).toHaveTextContent("Sidekicks minne");
+    scroll.mockRestore();
+    client.mockRestore();
+  });
+
   it("reads the changes view once and keeps it when the owner switches back and forth", async () => {
     const user = userEvent.setup();
     const transport = makeTransport();

@@ -21,6 +21,17 @@
   color: var(--sk-fg);
   overflow-wrap: anywhere;
 }
+.sk-copy-instruction .sk-copy-instruction__text > p {
+  margin: 0;
+}
+/* The code copied after the sentence, for Claude: shown in full, smaller and quieter, and free to break anywhere. */
+.sk-copy-instruction .sk-copy-instruction__text > .sk-copy-instruction__code {
+  margin-top: var(--sk-s1);
+  font: var(--sk-type-meta);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--sk-muted);
+  overflow-wrap: anywhere;
+}
 .sk-copy-instruction .sk-copy-instruction__result {
   margin: 0;
   font: var(--sk-type-meta);

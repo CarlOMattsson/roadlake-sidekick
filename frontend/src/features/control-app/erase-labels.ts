@@ -39,16 +39,27 @@ export type EraseLabels = {
   emptyQuestion: (count: number, more?: boolean) => string;
   /** After the Tasks the question names by title, when there are more than it lists ("and 3 more"). */
   emptyMoreTitles: (count: number) => string;
-  /** Under the question, a sentence each: what goes, what stays (when anything does) and that it cannot be undone. */
+  /** The question's red button: it names no count, since a Task with Steps or links left stays (`emptyDetail`). */
+  emptyYes: string;
+  /** Right under the titles, in weight: the removal cannot be undone. */
+  emptyFinal: string;
+  /** Under that, a sentence each: which Tasks may stay after all, and what else stays in the trash. */
   emptyDetail: (scope: EmptyScopeText) => string[];
-  /** The receipt after emptying: how many Tasks went and how many had to stay. */
-  emptyDone: (removed: number, kept: number) => string;
+  /**
+   * The receipt after emptying: how many Tasks went, and which had to stay (`keptTitles`, the Tasks the question named
+   * that the list read afterwards still holds; else only how many).
+   */
+  emptyDone: (
+    removed: number,
+    kept: number,
+    keptTitles?: readonly string[],
+  ) => string;
   emptyFailed: string;
-  /** The trash changed while the question stood open: nothing was deleted, and the list is read again. */
+  /** The trash changed while the question stood open: nothing was deleted (the title), and the list is read again. */
   emptyChangedTitle: string;
   emptyChangedBody: string;
-  /** The fold under that notice: which Tasks differ from the ones the question named. */
-  showChange: string;
+  /** The fold under that notice when more Tasks differ than it lists in place: how many. */
+  showChange: (count: number) => string;
   hideChange: string;
   changeGone: (title: string) => string;
   changeAdded: (title: string) => string;
@@ -98,33 +109,38 @@ export const eraseEn: EraseLabels = {
   emptyQuestion: (count, more = false) =>
     `Delete ${more ? "at least " : ""}${count} ${count === 1 ? "task" : "tasks"} permanently?`,
   emptyMoreTitles: (count) => `and ${count} more`,
+  emptyYes: "Delete permanently",
+  emptyFinal: "This can’t be undone.",
   emptyDetail: ({ tasks, more, kept, keptCount, named }) => [
-    more
-      ? "Every task in the trash is deleted permanently, except any that still have steps or links."
-      : tasks === 1
-        ? "The task is deleted permanently, unless it still has steps or links."
-        : `${tasks === 2 ? "Both tasks are" : `The ${tasks} tasks are`} deleted permanently, except any that still have steps or links.`,
+    tasks === 1 && !more
+      ? "If the task still has steps or links, it stays in Deleted."
+      : "A task that still has steps or links stays in Deleted.",
     ...(keptCount === 0
       ? []
       : named
         ? [
-            `${joined(kept, "and")} ${keptCount === 1 ? "stays" : "stay"} in the trash and can be restored.`,
+            `${joined(kept, "and")} ${keptCount === 1 ? "stays" : "stay"} in Deleted and can be restored.`,
           ]
         : [
-            `${more ? "At least " : ""}${keptCount} other ${keptCount === 1 ? "item stays" : "items stay"} in the trash and can be restored: ${kept.join(", ")}.`,
+            `${more ? "At least " : ""}${keptCount} other ${keptCount === 1 ? "item stays" : "items stay"} in Deleted and can be restored: ${kept.join(", ")}.`,
           ]),
-    "This can’t be undone.",
   ],
-  emptyDone: (removed, kept) =>
-    `${removed} ${removed === 1 ? "task" : "tasks"} deleted permanently${kept > 0 ? ` · ${kept} kept, with steps or links` : ""}`,
+  emptyDone: (removed, kept, keptTitles) =>
+    `${removed} ${removed === 1 ? "task" : "tasks"} deleted permanently${
+      kept === 0
+        ? ""
+        : keptTitles?.length === kept && kept <= 2
+          ? ` · Kept, with steps or links: ${joined(keptTitles, "and")}`
+          : ` · ${kept} kept, with steps or links`
+    }`,
   emptyFailed: "Couldn’t empty the trash.",
-  emptyChangedTitle: "The contents have changed",
+  emptyChangedTitle: "Nothing was deleted",
   emptyChangedBody:
-    "Nothing was deleted. The trash changed after you checked it. The list shows it as it is now.",
-  showChange: "Show the change",
-  hideChange: "Hide the change",
-  changeGone: (title) => `No longer in the trash: ${title}`,
-  changeAdded: (title) => `New in the trash: ${title}`,
+    "Deleted changed after you checked it. The list shows it as it is now.",
+  showChange: (count) => `Show ${count} changes`,
+  hideChange: "Hide the changes",
+  changeGone: (title) => `No longer in Deleted: ${title}`,
+  changeAdded: (title) => `New in Deleted: ${title}`,
   changeEdited: (title) => `Changed since you checked: ${title}`,
   keptItem: (title, kind) => `“${title}” (${kind})`,
 };
@@ -152,33 +168,36 @@ export const eraseSv: EraseLabels = {
   emptyQuestion: (count, more = false) =>
     `Radera ${more ? "minst " : ""}${count} ${count === 1 ? "uppgift" : "uppgifter"} för gott?`,
   emptyMoreTitles: (count) => `och ${count} till`,
+  emptyYes: "Radera för gott",
+  emptyFinal: "Det går inte att ångra.",
   emptyDetail: ({ tasks, more, kept, keptCount, named }) => [
-    more
-      ? "Alla uppgifter i papperskorgen tas bort permanent, utom de som har steg eller länkar kvar."
-      : tasks === 1
-        ? "Uppgiften tas bort permanent, om den inte har steg eller länkar kvar."
-        : `${tasks === 2 ? "Båda uppgifterna" : `De ${tasks} uppgifterna`} tas bort permanent, utom de som har steg eller länkar kvar.`,
+    tasks === 1 && !more
+      ? "Har uppgiften steg eller länkar kvar blir den kvar i Borttaget."
+      : "En uppgift som har steg eller länkar kvar blir kvar i Borttaget.",
     ...(keptCount === 0
       ? []
       : named
-        ? [
-            `${joined(kept, "och")} ligger kvar i papperskorgen och kan återställas.`,
-          ]
+        ? [`${joined(kept, "och")} blir kvar i Borttaget och kan återställas.`]
         : [
-            `${more ? "Minst " : ""}${keptCount} ${keptCount === 1 ? "annan post ligger" : "andra poster ligger"} kvar i papperskorgen och kan återställas: ${kept.join(", ")}.`,
+            `${more ? "Minst " : ""}${keptCount} ${keptCount === 1 ? "annan post blir" : "andra poster blir"} kvar i Borttaget och kan återställas: ${kept.join(", ")}.`,
           ]),
-    "Det går inte att ångra.",
   ],
-  emptyDone: (removed, kept) =>
-    `${removed} ${removed === 1 ? "uppgift raderad" : "uppgifter raderade"} för gott${kept > 0 ? ` · ${kept} kvar med steg eller länkar` : ""}`,
+  emptyDone: (removed, kept, keptTitles) =>
+    `${removed} ${removed === 1 ? "uppgift raderad" : "uppgifter raderade"} för gott${
+      kept === 0
+        ? ""
+        : keptTitles?.length === kept && kept <= 2
+          ? ` · Kvar med steg eller länkar: ${joined(keptTitles, "och")}`
+          : ` · ${kept} kvar med steg eller länkar`
+    }`,
   emptyFailed: "Det gick inte att tömma papperskorgen.",
-  emptyChangedTitle: "Innehållet har ändrats",
+  emptyChangedTitle: "Inget raderades",
   emptyChangedBody:
-    "Inget raderades. Papperskorgen ändrades efter att du granskade den. Listan visar den som den är nu.",
-  showChange: "Visa ändringen",
-  hideChange: "Dölj ändringen",
-  changeGone: (title) => `Inte längre i papperskorgen: ${title}`,
-  changeAdded: (title) => `Ny i papperskorgen: ${title}`,
+    "Innehållet i Borttaget har ändrats sedan du granskade det. Listan visar det som det är nu.",
+  showChange: (count) => `Visa ${count} ändringar`,
+  hideChange: "Dölj ändringarna",
+  changeGone: (title) => `Inte längre i Borttaget: ${title}`,
+  changeAdded: (title) => `Ny i Borttaget: ${title}`,
   changeEdited: (title) => `Ändrad sedan du granskade: ${title}`,
   keptItem: (title, kind) => `”${title}” (${kind})`,
 };

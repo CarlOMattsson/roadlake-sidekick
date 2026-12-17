@@ -7,11 +7,15 @@
   min-height: 1.25rem;
   padding: 0 var(--sk-s2);
   border: var(--sk-hairline) solid var(--sk-line);
-  border-radius: var(--sk-radius-pill);
+  /* Half the one-line height: a pill on one line, rounded corners when the mark wraps. */
+  border-radius: 0.625rem;
+  max-inline-size: 100%;
   color: var(--sk-muted);
   font: var(--sk-type-caption);
   line-height: 1.25rem;
-  white-space: nowrap;
+  /* One line where it fits; at large text "Claude · väntar på godkännande" wraps inside the mark instead of running
+     past the screen's edge. */
+  white-space: normal;
 }
 
 /* A Task whose AI plan is approved ("AI ✓"): the text colour and a firmer line, beside the check that says it. */

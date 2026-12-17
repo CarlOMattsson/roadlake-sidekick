@@ -264,7 +264,7 @@ describe("an automation's approval", () => {
     openDetail({}, morning);
     expect(
       await screen.findByText(
-        /3 körningar · 1 misslyckades · 7 förslag · 3 väntar · 0,09 USD/,
+        /3 körningar · 1 misslyckades · 7 förslag · 3 väntar på dig · 0,09 USD/,
       ),
     ).toBeTruthy();
     expect(

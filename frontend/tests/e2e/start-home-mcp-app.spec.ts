@@ -141,16 +141,16 @@ for (const width of [390, 320] as const)
       .evaluateAll((items) => items.map((item) => item.textContent ?? ""));
     expect(headings).toEqual([
       "Måndag 23 november",
+      "Idag och försenat (4)",
       "Redo att prata",
       "Morgonplan",
-      "Idag och försenat (4)",
       "Väntar på andra (3)",
     ]);
     await expect(
       view.getByRole("button", { name: /^Förslag.*5 väntar på ditt svar/ }),
     ).toBeVisible();
     await expect(
-      view.getByRole("button", { name: /^Öppna Agenda.*1 uppgift till$/ }),
+      view.getByRole("button", { name: /^Öppna Agenda.*1 till under Idag$/ }),
     ).toBeVisible();
     await expect(view.getByText("8 dagar försenad")).toHaveCSS(
       "color",
@@ -331,7 +331,7 @@ test("the English day reads in English (390, dark)", async ({ page }) => {
     view.getByRole("button", { name: "Start", exact: true }),
   ).toBeVisible();
   await expect(
-    view.getByRole("button", { name: /^Open Agenda.*1 more task$/ }),
+    view.getByRole("button", { name: /^Open Agenda.*1 more under Today$/ }),
   ).toBeVisible();
   await expect(view.getByText("Erik Sjöstrand · 10 days")).toBeVisible();
   await expectFits(app, view);

@@ -11,7 +11,8 @@ const LISTED_TITLES = 5;
  *
  * `subject` names the one record the question is about (its title, on its own line, so the owner can check it before
  * the phone's own question); `titles` names the records a question over several removes, the first few and how many
- * more (`moreTitles`), so the owner checks the very set the yes is about; `detail` says what the removal costs, a sentence a paragraph; `note` is a last, quiet line (the phone asks for its
+ * more (`moreTitles`), so the owner checks the very set the yes is about; `final` is the consequence that weighs most (it
+ * cannot be undone), in weight right after them; `detail` says what else the removal means, a sentence a paragraph; `note` is a last, quiet line (the phone asks for its
  * lock next). Detail and note are part of the group's description. The box is neutral, not an error: the owner asked for
  * this, and only the red button is the destructive act. It scrolls itself into view, so a question opened low in a list
  * is read whole.
@@ -21,6 +22,7 @@ export function ConfirmErase({
   subject,
   titles,
   moreTitles,
+  final,
   detail,
   note,
   yes,
@@ -34,6 +36,8 @@ export function ConfirmErase({
   /** The titles of what a question over several removes; absent when they are not all known. */
   titles?: readonly string[];
   moreTitles?: (count: number) => string;
+  /** The weightiest consequence, said before the rest ("Det går inte att ångra."). */
+  final?: string;
   /** One sentence, or several that each stand as a paragraph. */
   detail?: string | readonly string[];
   note?: string;
@@ -47,6 +51,7 @@ export function ConfirmErase({
   const detailId = useId();
   const noteId = useId();
   const titlesId = useId();
+  const finalId = useId();
   const cancel = useRef(onNo);
   const waiting = useRef(busy);
   useEffect(() => {
@@ -74,6 +79,7 @@ export function ConfirmErase({
   const unlisted = (titles?.length ?? 0) - listed.length;
   const described = [
     listed.length > 0 ? titlesId : "",
+    final ? finalId : "",
     ...lines.map((_, index) => `${detailId}-${index}`),
     note ? noteId : "",
   ]
@@ -99,6 +105,11 @@ export function ConfirmErase({
             <li className="control-confirm-more">{moreTitles(unlisted)}</li>
           ) : null}
         </ul>
+      ) : null}
+      {final ? (
+        <p id={finalId} className="control-confirm-final">
+          {final}
+        </p>
       ) : null}
       {lines.map((line, index) => (
         <p

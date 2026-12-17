@@ -9,6 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { declareEnabledRooms } from "@/features/mcp-apps/enabled-rooms";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
+import {
+  rememberUncertain,
+  resetUncertainWritesForTest,
+} from "@/features/mcp-apps/uncertain-writes";
 import { holdRound } from "@/features/start-app/home/next-step-session";
 import type { StartHome } from "@/features/start-app/home/model";
 import { StartRoom } from "@/features/start-app/room";
@@ -186,17 +190,17 @@ describe("Nästa steg on the Start home view", () => {
     expect(cardTitle(section)).toBe("Boka tid hos tandläkaren");
     // The kind is said to a screen reader, not shown: the main button names it.
     expect(section.querySelector(".sk-eyebrow")).toBeNull();
-    // The heading counts the day's tasks with or without the card: the card's task is still one of the four.
+    // Right under the card the list is the rest of the day: three of the four, the card's task not counted again.
     const today = screen
-      .getByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ })
+      .getByRole("heading", { name: /^Övriga uppgifter\s*\(3\)$/ })
       .closest("section")!;
     expect(
-      within(today).getByText("En av dem visas under Nästa steg ovan."),
+      section.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(within(today).queryByText("Boka tid hos tandläkaren")).toBeNull();
     expect(
       within(today).getByRole("button", {
-        name: /^Öppna Agenda.*1 uppgift till$/,
+        name: /^Öppna Agenda.*1 till under Idag$/,
       }),
     ).toBeTruthy();
     expect(
@@ -277,6 +281,37 @@ describe("Nästa steg on the Start home view", () => {
       await screen.findByText("Allt är uppskjutet till senare."),
     ).toBeTruthy();
     expect(screen.queryByText("Inget behöver dig just nu.")).toBeNull();
+  });
+
+  it("says a decision about the matter's draft awaits confirmation and opens the matter, where it is checked", async () => {
+    rememberUncertain({
+      operation: "decide_communication_draft",
+      key: "k-1",
+      object: nextIds.matterDraft,
+      action: "approve",
+    });
+    try {
+      const onNavigate = vi.fn();
+      const { transport } = homeOf(startWithNext(nextStep(roundOfThree)));
+      renderRoom(transport, onNavigate);
+      const section = await nextSection();
+      expect(section.querySelector(".start-next__why")?.textContent).toBe(
+        "Varför nu: ditt beslut om utkastet inväntar besked",
+      );
+      expect(
+        within(section).queryByRole("button", { name: "Läs förslaget" }),
+      ).toBeNull();
+      fireEvent.click(
+        within(section).getByRole("button", { name: "Öppna ärendet" }),
+      );
+      expect(onNavigate).toHaveBeenCalledWith({
+        room: "communications",
+        data: { focus_item_id: nextIds.matterDraft },
+        label: matterWithDraft.headline,
+      });
+    } finally {
+      resetUncertainWritesForTest();
+    }
   });
 
   it("marks a stale draft, offers no reading of it and opens the matter instead", async () => {

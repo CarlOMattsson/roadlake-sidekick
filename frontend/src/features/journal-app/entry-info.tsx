@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { ChevronRightIcon } from "../mcp-apps/ui/icons";
-import { entryInfoLevels, type MemoryStatusState } from "./entry-info-levels";
+import {
+  entryInfoLevels,
+  entryNext,
+  type EntryNext,
+  type MemoryStatusState,
+} from "./entry-info-levels";
 import type { JournalLabels } from "./labels";
 import type { MemoryTransport } from "./memory-transport";
 import "./entry.css";
@@ -10,17 +15,17 @@ export type ControlView = "memory" | "connections";
 
 /**
  * Reads the memory's settings once, when the information is shown (the entry's ⋯ mounts it as it opens, so each
- * opening reads them anew). Without the read, or for an entry only on the phone, nothing is asked.
+ * opening reads them anew). Without the read nothing is asked. An entry only on the phone asks too: the settings say what
+ * the memory will do once it arrives, and a read that fails offline leaves that unsaid.
  */
 function useMemoryStatus(
   read: MemoryTransport["memoryStatus"],
-  wanted: boolean,
 ): MemoryStatusState {
   const [state, setState] = useState<MemoryStatusState>(
-    read && wanted ? { phase: "loading" } : { phase: "none" },
+    read ? { phase: "loading" } : { phase: "none" },
   );
   useEffect(() => {
-    if (!read || !wanted) return undefined;
+    if (!read) return undefined;
     let current = true;
     void Promise.resolve()
       .then(() => read())
@@ -32,16 +37,18 @@ function useMemoryStatus(
     return () => {
       current = false;
     };
-  }, [read, wanted]);
+  }, [read]);
   return state;
 }
 
 /**
  * "About this entry" at the foot of the entry's ⋯: the three levels apart, under their names. Storage and sync says
  * where the original is kept; Sidekick's memory says what the memory does with it, from the entry's own choice and the
- * memory's settings; Access says who may read it. A level says only what is known (entry-info-levels.ts). Where the
- * shell can open the Control room, the memory level leads on to its settings and the access level to Connections, each a
- * row the size of a menu entry. The entry view itself stays as it is.
+ * memory's settings; Access says who may read it. Last, and only where one is known, Next says what comes on its own:
+ * the send once there is a network, what the memory then does, and what would lose the send on the way. A level says
+ * only what is known (entry-info-levels.ts). Where the shell can open the Control room, the memory level leads on to its
+ * settings and the access level to Connections, each a row the size of a menu entry. The entry view itself stays as it
+ * is.
  */
 export function EntryInfo({
   labels: t,
@@ -59,8 +66,9 @@ export function EntryInfo({
   /** Opens a view of the Control room; absent where the shell cannot (no links are drawn). */
   onOpenControl?: (view: ControlView) => void;
 }) {
-  const status = useMemoryStatus(readMemoryStatus, queued !== "phone");
+  const status = useMemoryStatus(readMemoryStatus);
   const levels = entryInfoLevels({ queued, memoryExcluded, status });
+  const next = entryNext({ queued, memoryExcluded, status });
   const links = onOpenControl && levels.access === "connections";
   return (
     <div className="journal-entry-info">
@@ -98,9 +106,30 @@ export function EntryInfo({
             </dd>
           )}
         </div>
+        {next && (
+          <div>
+            <dt>{t.entryInfoNext}</dt>
+            <dd aria-live="polite">{nextStatement(t, next)}</dd>
+            {next.send && (
+              <dd className="journal-entry-info__loss">
+                {t.entryNextLoss[next.send]}
+              </dd>
+            )}
+          </div>
+        )}
       </dl>
     </div>
   );
+}
+
+/** The next step as one statement: the send, then what the memory does. What would lose the send stands apart. */
+function nextStatement(t: JournalLabels, next: EntryNext): string {
+  return [
+    next.send && t.entryNextSend[next.send],
+    next.memory && t.entryNextMemory[next.memory],
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** A way on from the information: the name and a chevron, a full row tall enough to press. */

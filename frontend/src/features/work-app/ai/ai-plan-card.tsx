@@ -203,7 +203,7 @@ export function AiPlanCard({
           {approvable && approval !== "approved" && (
             // What the approval starts and what it does not, right before the button.
             <p className="work-ai-consequence">
-              <strong>{a.approveLead}</strong>{" "}
+              <strong>{a.approveLead}</strong> {a.approveBounds}{" "}
               {plan.server_runner === "available"
                 ? a.approveRunner
                 : a.approveClaude}
@@ -409,7 +409,14 @@ function PlanSummary({
       {total - claude.length > 0 && claude.length > 0 && (
         <p className="work-ai-meta">{a.ownerDoes(total - claude.length)}</p>
       )}
-      {claude.length > 0 && <CostRows plan={plan} labels={a} locale={locale} />}
+      {claude.length > 0 && (
+        <CostRows
+          plan={plan}
+          labels={a}
+          locale={locale}
+          step={claude.length === 1 ? claude[0]?.number : undefined}
+        />
+      )}
     </div>
   );
 }
@@ -461,10 +468,13 @@ function CostRows({
   plan,
   labels: a,
   locale,
+  step,
 }: {
   plan: WorkAiPlan;
   labels: AiLabels;
   locale: string;
+  /** The number of the one Claude Step, so its cap row names the Step it holds for. */
+  step?: number;
 }) {
   const claude = plan.steps.filter((entry) => entry.ai_spec);
   const perAttempt = claude.reduce(
@@ -475,7 +485,7 @@ function CostRows({
   return (
     <dl className="work-ai-costs">
       <div>
-        <dt>{a.costRun(claude.length)}</dt>
+        <dt>{a.costRun(claude.length, step)}</dt>
         <dd>{usd(perAttempt, locale)}</dd>
       </div>
       <div>

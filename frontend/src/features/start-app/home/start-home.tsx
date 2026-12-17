@@ -23,10 +23,10 @@ import "./home.css";
 
 /**
  * The Start room's home view: what needs the owner now, in the order of urgency (design §2.1.1), each block only when
- * get_start sent it. The day as the title and ⋯; then the insight sentence, the conversations ready to start, the way
- * to the suggestions with how many wait, today's tasks (at most three, "Öppna Agenda · n till ›"), what waits on
- * others, and the way to the automations with what they did since the owner last looked. A quiet day says so once.
- * Under the day's sentences stands "Nästa steg": one recommended move at a time, at most three in a round (next-step.tsx).
+ * get_start sent it. The day as the title and ⋯; then the insight sentence, "Nästa steg" (one recommended move at a
+ * time, at most three in a round, next-step.tsx), today's tasks (at most three, "Öppna Agenda · n till ›"), the
+ * conversations ready to start, the way to the suggestions with how many wait, what waits on others, and the way to
+ * the automations with what they did since the owner last looked. A quiet day says so once.
  *
  * A ready conversation is started in the chat: "Starta" sends a phrase that names it (ui/message), and Claude starts
  * it with start_ready_conversation. Its instruction is never on this page and never a button; where the host has no

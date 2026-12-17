@@ -33,6 +33,9 @@
 /* A block: its section heading, its rows or cards, its way on. 24 above the next (the grid's 12 and 12 more). */
 .sidekick-start .start-home-block {
   display: grid;
+  /* One column as wide as the page: an auto track took the width of a one-line meta that does not fit ("Sedan sist:
+     3 körningar · 5 nya förslag" at large text), and pushed the row and its › past the screen's edge. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sk-s1);
   min-width: 0;
 }
@@ -98,6 +101,12 @@
 }
 .sidekick-start .start-home-links .sk-row-secondary {
   max-width: 100%;
+}
+/* A task's due date, a count of what waits: a meta line on Start wraps rather than ends in "…" when large text leaves no
+   room for it, so "2 dagar försenad · Köksrenovering" and "5 nya förslag" stay whole. One line at normal text. */
+.sidekick-start :is(.start-home-rows, .start-home-links) .sk-row-secondary {
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 /* "Öppna Agenda" is the list's way on: the name a step above a row title, so it is not read as a task without a ring. */
 .sidekick-start .start-home-agenda .sk-row-primary {
@@ -257,10 +266,12 @@
   display: block;
   margin-top: var(--sk-s1);
 }
-
-/* "En av dem visas under Nästa steg ovan.": one muted line under the heading. */
-.sidekick-start .start-home-note {
-  margin: 0;
+/* On the compact card the phrase is one muted line right under what to do with it. */
+.sidekick-start .start-ready[data-compact] .start-home-say-copied {
+  margin-top: 0;
+}
+.sidekick-start .start-ready[data-compact] .start-home-say-phrase {
+  color: inherit;
 }
 
 /* "Visa 1 till ⌄" under the waiting rows: the open button on the rows' edge; the ⌄ turns up once the rest is listed. */

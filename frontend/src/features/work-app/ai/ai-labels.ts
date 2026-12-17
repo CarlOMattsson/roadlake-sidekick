@@ -149,6 +149,9 @@ export const aiLabelsSv = {
     "Planen ändrades medan du bekräftade. Godkännandet gäller inte den nya versionen.",
   /** Over the approve button: what approving does and does not start, bold first sentence then the rest. */
   approveLead: "Inget körs nu.",
+  /** After that lead: what Claude's Steps in this plan may do once it runs. */
+  approveBounds:
+    "I den här planen tar Claude bara fram underlag. Inget skickas, köps eller raderas.",
   approveRunner:
     "Du startar Claudes steg ett i taget med Kör nästa steg. Ändrar du planen behöver du godkänna den igen.",
   approveClaude:
@@ -174,8 +177,12 @@ export const aiLabelsSv = {
     failed: (n: number) => `${n} misslyckades`,
   },
   /** The cost rows: the most one attempt of every Claude Step may cost (a cap the server holds), and the Task's cap. */
-  costRun: (steps: number): string =>
-    steps === 1 ? "Högst per försök" : "Högst per försök, alla steg",
+  costRun: (steps: number, step?: number): string =>
+    steps === 1
+      ? step === undefined
+        ? "Högst per försök"
+        : `Steg ${step}, högst per försök`
+      : "Högst per försök, alla steg",
   costTask: "Tak för uppgiften",
   costSpent: "Använt hittills",
   costMonth: "AI denna månad",
@@ -395,6 +402,8 @@ export const aiLabelsEn: AiLabels = {
   movedWaiting:
     "The plan changed while you confirmed. The approval does not cover the new version.",
   approveLead: "Nothing runs now.",
+  approveBounds:
+    "In this plan Claude only prepares material. Nothing is sent, bought or deleted.",
   approveRunner:
     "You start Claude’s steps one at a time with Run the next step. If you change the plan, you must approve it again.",
   approveClaude:
@@ -418,8 +427,12 @@ export const aiLabelsEn: AiLabels = {
     running: (n) => `${n} running`,
     failed: (n) => `${n} failed`,
   },
-  costRun: (steps) =>
-    steps === 1 ? "At most per attempt" : "At most per attempt, all steps",
+  costRun: (steps, step) =>
+    steps === 1
+      ? step === undefined
+        ? "At most per attempt"
+        : `Step ${step}, at most per attempt`
+      : "At most per attempt, all steps",
   costTask: "Cap for the task",
   costSpent: "Used so far",
   costMonth: "AI this month",

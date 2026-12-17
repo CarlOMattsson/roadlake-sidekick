@@ -7,6 +7,7 @@ import {
 } from "react";
 import { ErrorNotice, Skeleton } from "../mcp-apps/ui/states";
 import { Tabs } from "../mcp-apps/ui/tabs";
+import { ViewTabs } from "../mcp-apps/ui/view-tabs";
 import { RoomHead } from "../mcp-apps/ui/room-head";
 import { BackHeader } from "../mcp-apps/ui/back-header";
 import { useBackClaim } from "../mcp-apps/unsaved-guard";
@@ -338,7 +339,16 @@ export function ControlApp({
     value,
     label: labels.views[value],
   }));
-  const tabs = (
+  // The full view's tabs give way to the view picker ("Borttaget ⌄") when the three do not fit on one line (320 px at
+  // large text), as Work's do; the card keeps its tabs, which wrap.
+  const tabs = heading ? (
+    <ViewTabs
+      label={labels.title}
+      options={options}
+      value={isTab(view) ? view : lastTab}
+      onChange={choose}
+    />
+  ) : (
     <Tabs
       label={labels.title}
       options={options}

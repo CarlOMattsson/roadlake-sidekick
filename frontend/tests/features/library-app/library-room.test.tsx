@@ -104,7 +104,7 @@ describe("the lists", () => {
     setup();
     const next = await section(/^Läs härnäst\s*\(2\)$/);
     const unread = await section(/^Övrigt att läsa\s*\(2\)$/);
-    const waiting = await section(/^Väntar på bearbetning\s*\(2\)$/);
+    const waiting = await section(/^Obearbetade\s*\(2\)$/);
     expect(within(next).getAllByRole("button")).toHaveLength(2);
     expect(within(unread).getByText(rows.heat.title)).toBeInTheDocument();
     expect(within(unread).queryByText(rows.sleep.title)).toBeNull();
@@ -310,7 +310,7 @@ describe("the reading tab's groups", () => {
     expect(within(left).getAllByRole("button")).toHaveLength(4);
     expect(screen.queryByRole("heading", { name: /^Läs härnäst/ })).toBeNull();
     expect(
-      screen.getByRole("heading", { name: /^Väntar på bearbetning/ }),
+      screen.getByRole("heading", { name: /^Obearbetade/ }),
     ).toBeInTheDocument();
   });
 

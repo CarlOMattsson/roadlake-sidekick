@@ -16,11 +16,23 @@
 }
 
 /* The three tabs stay under the room strip while the view scrolls, as Work's tab row. */
-.sidekick-control .sk-tabs {
+.sidekick-control .sk-tabs,
+.sidekick-control .work-view-tabs-wrap {
   position: sticky;
   top: var(--sk-sticky-top);
   z-index: 2;
   background: transparent;
+}
+/* The full view's tabs (view-tabs.tsx): the wrap is the band, with the tabs' hairline under it; the tabs inside it, or
+   the picker in their place ("Borttaget ⌄" when the three do not fit), need no stickiness of their own. */
+.sidekick-control .work-view-tabs-wrap {
+  border-bottom: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-control
+  .work-view-tabs-wrap
+  > .sk-tabs.work-view-tabs:not(.work-view-tabs--narrow) {
+  position: relative;
+  top: auto;
 }
 /* The view scrolls under the strip and the tabs (Connections: under the strip). A control that takes focus (Tab, Shift+Tab, a moved focus) scrolls into
    view below both instead of staying hidden behind them: the strip's height, the tabs' measured height (use-tab-band.ts,
@@ -42,7 +54,9 @@
 }
 /* Only the full view scrolls under the tabs, so only there do they need the page colour to cover the rows: the page's
    own (layout.css), as the strip's bar, not a grey of the fallback set that read as a band of its own in dark mode. */
-.sk-rooms__pane .sidekick-control .sk-tabs {
+.sk-rooms__pane
+  .sidekick-control
+  :is(.sk-tabs:not(.work-view-tabs), .work-view-tabs-wrap) {
   background: var(--color-background-primary, Canvas);
 }
 
@@ -245,7 +259,8 @@
   margin: 0;
 }
 
-.sidekick-control .control-confirm-title {
+.sidekick-control .control-confirm-title,
+.sidekick-control .control-confirm-final {
   font-weight: var(--sk-weight-semibold);
 }
 

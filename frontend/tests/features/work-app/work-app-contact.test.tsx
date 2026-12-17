@@ -775,3 +775,40 @@ it("names the alias and archive controls in Swedish", async () => {
     screen.getByRole("button", { name: "Lägg till alternativt namn" }),
   ).toBeInTheDocument();
 });
+
+it("puts the way to add a first tag last on the page and keeps her tags under the name", async () => {
+  const projects = {
+    items: [
+      { id: projectA.id, title: projectA.title, status: projectA.status },
+    ],
+    next_cursor: null,
+  };
+  const untagged = transport({
+    getContactContext: vi.fn().mockResolvedValue({
+      contact: { ...anna, tags: [] },
+      projects,
+      tasks: { items: [], next_cursor: null },
+    }),
+  });
+  const { unmount } = render(contactRoot(untagged));
+  const project = await screen.findByRole("button", { name: projectA.title });
+  const add = screen.getByRole("button", { name: /^Add tag/ });
+  expect(
+    project.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  unmount();
+
+  const tagged = transport({
+    getContactContext: vi.fn().mockResolvedValue({
+      contact: { ...anna, tags: ["leverantör"] },
+      projects,
+      tasks: { items: [], next_cursor: null },
+    }),
+  });
+  render(contactRoot(tagged));
+  const named = await screen.findByRole("button", { name: projectA.title });
+  expect(
+    screen.getByText("leverantör").compareDocumentPosition(named) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});

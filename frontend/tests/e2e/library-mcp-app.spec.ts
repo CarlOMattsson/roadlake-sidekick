@@ -90,7 +90,7 @@ for (const theme of ["light", "dark"] as const)
         app.getByRole("heading", { name: "Övrigt att läsa (2)" }),
       ).toBeVisible();
       await expect(
-        app.getByRole("heading", { name: "Väntar på bearbetning (2)" }),
+        app.getByRole("heading", { name: "Obearbetade (2)" }),
       ).toBeVisible();
       await shot(page, app, `home-${width}-${theme}`);
       await sound(page, app);

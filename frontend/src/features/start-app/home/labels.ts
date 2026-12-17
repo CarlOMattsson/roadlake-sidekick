@@ -68,12 +68,21 @@ const homeEn = {
   /** Today's work list says its rule: the tasks due today and the overdue ones, the Agenda's Idag and Försenade groups. */
   todayTitle: "Today and overdue",
   todayHeading: (count: number) => `Today and overdue (${count})`,
-  /** Under the heading while the next step shows one of the tasks the count includes. */
-  todayInNextStep: "One of them is shown under Next step above.",
+  /** The list right under a "Next step" card that shows one of today's tasks: the rest, counted without the card's. */
+  todayRestHeading: (count: number) => `Other tasks (${count})`,
   openAgenda: "Open Agenda",
-  /** Beside "Open Agenda": how many of today's tasks the list does not show. */
-  moreTasks: (count: number) =>
-    count === 1 ? "1 more task" : `${count} more tasks`,
+  /**
+   * Beside "Open Agenda": how many of today's tasks the list does not show, and under which of the Agenda's groups they
+   * are (its headings Overdue and Today), so the one not shown can be found there.
+   */
+  moreTasks: (count: number, groups: readonly ("overdue" | "today")[]) =>
+    groups.length === 0
+      ? count === 1
+        ? "1 more task"
+        : `${count} more tasks`
+      : `${count} more under ${groups
+          .map((group) => (group === "overdue" ? "Overdue" : "Today"))
+          .join(" and ")}`,
   dueToday: "Today",
   waitingTitle: "Waiting on others",
   waitingHeading: (count: number) => `Waiting on others (${count})`,
@@ -142,6 +151,8 @@ const homeEn = {
     followUpPast: (date: string) => `the follow-up was planned for ${date}`,
     followUp: "it is time to follow up",
     draftReady: "a draft is waiting for you",
+    /** A decision about the matter's draft whose answer was lost: the matter tells, with Check status. */
+    draftAwaiting: "your decision on the draft awaits confirmation",
     priority: "it’s among your priorities",
     openTask: "Open the task",
     openMatter: "Open the matter",
@@ -237,10 +248,16 @@ const homeSv: HomeLabels = {
   reopenFailed: "Det gick inte att ångra. Försök igen.",
   todayTitle: "Idag och försenat",
   todayHeading: (count) => `Idag och försenat (${count})`,
-  todayInNextStep: "En av dem visas under Nästa steg ovan.",
+  todayRestHeading: (count) => `Övriga uppgifter (${count})`,
   openAgenda: "Öppna Agenda",
-  moreTasks: (count) =>
-    count === 1 ? "1 uppgift till" : `${count} uppgifter till`,
+  moreTasks: (count, groups) =>
+    groups.length === 0
+      ? count === 1
+        ? "1 uppgift till"
+        : `${count} uppgifter till`
+      : `${count} till under ${groups
+          .map((group) => (group === "overdue" ? "Försenade" : "Idag"))
+          .join(" och ")}`,
   dueToday: "Idag",
   waitingTitle: "Väntar på andra",
   waitingHeading: (count) => `Väntar på andra (${count})`,
@@ -292,6 +309,7 @@ const homeSv: HomeLabels = {
     followUpPast: (date) => `uppföljningen var planerad till ${date}`,
     followUp: "det är dags att följa upp",
     draftReady: "ett utkast väntar på dig",
+    draftAwaiting: "ditt beslut om utkastet inväntar besked",
     priority: "står bland dina prioriteringar",
     openTask: "Öppna uppgiften",
     openMatter: "Öppna ärendet",

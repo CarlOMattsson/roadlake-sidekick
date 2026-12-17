@@ -118,7 +118,7 @@
 }
 /* A row that opens a record («Kommunikation»: a matter) is a button with the › column of the diary's own rows. */
 .sidekick-journal .journal-done-row[data-navigates] > .journal-entry-card {
-  grid-template-columns: minmax(0, 1fr) var(--sk-tap);
+  grid-template-columns: minmax(0, 1fr) var(--journal-chevron-col);
 }
 /* The bought items are the row's text: all of them, not a two-line excerpt. */
 .sidekick-journal .journal-done-items {
@@ -605,8 +605,11 @@
    row's 6 above and below, at least 48 high. The chevron is a 44 wide column ending on the content edge, on
    the title's line. The whole row opens. */
 .sidekick-journal .journal-entry-card {
+  /* The › column is 48 at every text size: the glyph stays 16 at large text, and a 96 column (3rem at 200 %) took a
+     quarter of a 375 phone from the title, which then broke inside "Morgonpromena-d". */
+  --journal-chevron-col: min(var(--sk-tap), 48px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--sk-tap);
+  grid-template-columns: minmax(0, 1fr) var(--journal-chevron-col);
   align-items: center;
   width: 100%;
   min-height: var(--sk-row-min);

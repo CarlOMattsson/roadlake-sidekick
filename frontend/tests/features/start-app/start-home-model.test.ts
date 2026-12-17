@@ -19,6 +19,7 @@ import {
   suggestionsMeta,
   todayMeta,
   todayMore,
+  todayMoreIn,
   waitingMeta,
   waitingMore,
   withoutDone,
@@ -159,6 +160,23 @@ describe("the rows of today", () => {
     expect(
       todayMore({ ...fullStart.today!, overdue_count: 1, today_count: 2 }),
     ).toBe(0);
+  });
+
+  it("say under which Agenda groups the tasks not shown are, in the Agenda's order", () => {
+    const today = fullStart.today!;
+    expect(todayMoreIn(today)).toEqual(["today"]);
+    expect(sv.moreTasks(1, todayMoreIn(today))).toBe("1 till under Idag");
+    const both = { ...today, overdue_count: 4, today_count: 2 };
+    expect(todayMoreIn(both)).toEqual(["overdue", "today"]);
+    expect(sv.moreTasks(3, todayMoreIn(both))).toBe(
+      "3 till under Försenade och Idag",
+    );
+    expect(en.moreTasks(3, todayMoreIn(both))).toBe(
+      "3 more under Overdue and Today",
+    );
+    // Counts that do not say where (an older server) give only how many.
+    expect(sv.moreTasks(2, [])).toBe("2 uppgifter till");
+    expect(en.moreTasks(1, [])).toBe("1 more task");
   });
 
   it("open a Task or a Project, and nothing for another kind", () => {
