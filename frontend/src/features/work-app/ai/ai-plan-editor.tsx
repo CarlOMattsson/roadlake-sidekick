@@ -5,13 +5,17 @@ import { Segmented } from "../../mcp-apps/ui/segmented";
 import type { WorkAiPlan, WorkAiPlanItem } from "../transport/transport";
 import type { AiLabels } from "./ai-labels";
 import {
+  draftStanding,
   itemsOf,
   planBase,
   resumeRows,
+  rowIntent,
   rowsOf,
+  sameIntent,
   type Performer,
   type PlanDraft,
   type PlanRow as Row,
+  type StepIntent,
 } from "./plan-draft";
 import type { AiPlanWrite } from "./use-ai-plan-write";
 
@@ -57,11 +61,27 @@ export function AiPlanEditor({
   onDraft?: (draft: PlanDraft | undefined) => void;
 }) {
   const [start] = useState<Row[]>(() => rowsOf(plan));
-  const [base] = useState(() => planBase(start));
+  // A draft taken up keeps the plan it began on, so a Step changed in the saved plan meanwhile is still told apart
+  // when the form is left again.
+  const [base] = useState(() => draft?.base ?? planBase(start));
   const [resumed] = useState(() =>
     draft
-      ? { rows: resumeRows(start, draft.rows), moved: draft.base !== base }
+      ? {
+          rows: resumeRows(start, draft),
+          standing: draftStanding(draft, start),
+        }
       : undefined,
+  );
+  // The saved version of each Step the draft and the saved plan both changed, offered under that Step.
+  const [savedOf] = useState(
+    () =>
+      new Map(
+        resumed?.standing.kind === "conflict"
+          ? resumed.standing.conflicts.flatMap((step) =>
+              step.saved ? [[step.stepId, step.saved] as const] : [],
+            )
+          : [],
+      ),
   );
   const [rows, setRows] = useState<Row[]>(resumed?.rows ?? start);
   const [shownProblem, setShownProblem] = useState<"title" | "goal">();
@@ -119,9 +139,15 @@ export function AiPlanEditor({
       onSubmit={preventSubmit}
       noValidate
     >
-      {resumed?.moved && (
+      {resumed && resumed.standing.kind !== "same" && (
         <p role="status" className="work-ai-consequence">
-          {a.draftMoved}
+          {resumed.standing.kind === "conflict"
+            ? a.draftConflictTitle
+            : a.draftOthers(
+                a.stepsNamed(
+                  resumed.standing.updated.map((step) => step.number),
+                ),
+              )}
         </p>
       )}
       <p className="work-ai-meta">
@@ -242,6 +268,20 @@ export function AiPlanEditor({
                   />
                 </div>
               )}
+              {!row.done && (
+                <SavedVersion
+                  row={row}
+                  saved={row.stepId ? savedOf.get(row.stepId) : undefined}
+                  labels={a}
+                  disabled={busy}
+                  onUse={(saved) =>
+                    change(row.key, {
+                      performer: saved.performer,
+                      ...(saved.performer === "ai" ? { goal: saved.goal } : {}),
+                    })
+                  }
+                />
+              )}
             </li>
           );
         })}
@@ -313,6 +353,43 @@ export function AiPlanEditor({
         )}
       </div>
     </form>
+  );
+}
+
+/**
+ * Under a Step the draft and the saved plan both changed, while the form still differs from the saved version: that
+ * saving replaces the newer saved version, what that version says, and "Använd den sparade" to take it instead.
+ */
+function SavedVersion({
+  row,
+  saved,
+  labels: a,
+  disabled,
+  onUse,
+}: {
+  row: Row;
+  saved: StepIntent | undefined;
+  labels: AiLabels;
+  disabled: boolean;
+  onUse: (saved: StepIntent) => void;
+}) {
+  if (!saved || sameIntent(rowIntent(row), saved)) return null;
+  return (
+    <div className="work-ai-saved">
+      <p className="work-ai-consequence">{a.draftOverwrites}</p>
+      <dl className="work-ai-versions">
+        <dt>{a.savedVersion}</dt>
+        <dd>{saved.performer === "ai" ? saved.goal : a.ownerDoesStep}</dd>
+      </dl>
+      <button
+        type="button"
+        className="sk-btn--secondary sk-btn--compact"
+        disabled={disabled}
+        onClick={() => onUse(saved)}
+      >
+        {a.useSaved}
+      </button>
+    </div>
   );
 }
 

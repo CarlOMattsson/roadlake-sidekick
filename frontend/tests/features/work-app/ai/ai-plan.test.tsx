@@ -6,9 +6,10 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import { aiLabelsEn, aiLabelsSv } from "@/features/work-app/ai/ai-labels";
+import { keepPlanReview } from "@/features/work-app/ai/plan-review";
 import { useAiPlan } from "@/features/work-app/ai/use-ai-plan";
 import type { WorkTask } from "@/features/work-app/transport/transport";
 import { RoomMessageContext } from "@/features/mcp-apps/ui/room-context";
@@ -40,6 +41,9 @@ import {
  */
 
 const a = aiLabelsEn;
+
+// Each test reads the plan afresh: what an earlier test read is not what this one compares with.
+afterEach(() => keepPlanReview(taskA.id, undefined));
 
 function withSend(
   send = vi.fn().mockResolvedValue(true),
@@ -340,8 +344,72 @@ it("asks for a new approval when the plan changed since the approval", async () 
       }),
     ),
   );
-  expect(await screen.findByText(a.changed)).toBeInTheDocument();
+  // No approved version on this device to compare with: the whole plan is to be read again.
+  expect(await screen.findByText(a.changedUnknown)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: a.approve })).toBeEnabled();
+});
+
+it("after the view is left and opened again, shows step by step what changed since the approval", async () => {
+  const user = userEvent.setup();
+  const approved = plan({
+    state: "approved",
+    approved_at: "2026-11-15T08:00:00Z",
+  });
+  const spec = approved.steps[1]!.ai_spec!;
+  const changed = plan({
+    state: "changed_since_approval",
+    approved_at: "2026-11-15T08:00:00Z",
+    digest: NEW_DIGEST,
+    steps: [
+      approved.steps[0]!,
+      {
+        ...approved.steps[1]!,
+        ai_spec: {
+          ...spec,
+          goal: "Find five prices",
+          budget: { ...spec.budget, max_usd: 0.75 },
+        },
+      },
+    ],
+  });
+  const getAiPlan = vi
+    .fn()
+    .mockResolvedValueOnce({ plan: approved })
+    .mockResolvedValue({ plan: changed });
+  const work = aiTransport({ getAiPlan });
+  const first = render(rootTask(work));
+  expect(await screen.findByText(/Approved/)).toBeInTheDocument();
+  first.unmount();
+
+  render(rootTask(work));
+  const box = await screen.findByRole("group", {
+    name: a.changedSinceApproval,
+  });
+  expect(within(box).getByText(a.diff.part.goal)).toBeInTheDocument();
+  expect(within(box).getByText("Find five prices")).toBeInTheDocument();
+  expect(within(box).getByText("0.75 USD")).toBeInTheDocument();
+  expect(within(box).getByText(a.diff.othersSame)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: a.approve })).toBeNull();
+  await user.click(within(box).getByRole("button", { name: a.showChange }));
+  // Seen: the same list stays, calm, and the plan can be approved.
+  expect(screen.getByText(a.changesSinceApproval)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: a.approve })).toBeEnabled();
+});
+
+it("does not take a plan that changed while the phone asked for its lock as approved in silence", async () => {
+  const user = userEvent.setup();
+  const approveAiPlan = vi.fn().mockResolvedValue({
+    plan: plan({
+      state: "approved",
+      approved_at: new Date().toISOString(),
+      task_cap_usd: 3,
+    }),
+  });
+  render(rootTask(aiTransport({ approveAiPlan })));
+  await user.click(await screen.findByRole("button", { name: a.approve }));
+  expect(await screen.findByText(a.movedApproved)).toBeInTheDocument();
+  expect(screen.getByText(a.diff.cap)).toBeInTheDocument();
+  expect(screen.getByText("3.00 USD")).toBeInTheDocument();
 });
 
 it("reads the plan again after a conflicting approval, shows the change first, and approves the new digest", async () => {
@@ -362,12 +430,13 @@ it("reads the plan again after a conflicting approval, shows the change first, a
   expect(within(alert).getByText(a.approveConflict)).toBeInTheDocument();
   await user.click(within(alert).getByRole("button", { name: a.reload }));
   await waitFor(() => expect(getAiPlan).toHaveBeenCalledTimes(2));
-  // The plan came back with other content: no approve button until the change is opened.
+  // The plan came back with other content: what changed is shown, and no approve button until it is seen.
   const show = await screen.findByRole("button", { name: a.showChange });
+  expect(screen.getByText(a.changedSinceRead)).toBeInTheDocument();
+  expect(screen.getByText(a.diff.description)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: a.approve })).toBeNull();
   await user.click(show);
   expect(screen.getByText(a.changesHeading)).toBeInTheDocument();
-  expect(screen.getByText(a.planChange.description)).toBeInTheDocument();
   await user.click(await screen.findByRole("button", { name: a.approve }));
   await waitFor(() => expect(approveAiPlan).toHaveBeenCalledTimes(2));
   expect(approveAiPlan.mock.calls[1]?.[1]).toBe(NEW_DIGEST);

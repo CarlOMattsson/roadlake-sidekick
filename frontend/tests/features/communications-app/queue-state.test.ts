@@ -655,6 +655,32 @@ describe("rowMetaParts", () => {
     ).toEqual(["Not sorted"]);
   });
 
+  it("leads with a decision whose answer was lost and its Check status, in the draft's place", () => {
+    const full = row({
+      draft: summary({ state: "ready_for_review" }),
+      contact_name: "Anna",
+    });
+    const open = (state: "unknown" | "not_done") =>
+      rowMetaParts(full, communicationsSv, "others", now, {
+        operation: "decide_communication_draft",
+        key: "k-1",
+        at: 0,
+        object: full.id,
+        action: "approve",
+        state,
+        checking: false,
+        checkFailed: false,
+      });
+    expect(texts(open("unknown"))).toEqual([
+      "Oklart om godkännandet registrerades",
+      "Kontrollera status",
+      "Anna",
+    ]);
+    expect(open("unknown")[0]?.open).toBe(true);
+    // Surely not recorded: the row reads as the draft it is.
+    expect(texts(open("not_done"))).toEqual(["Anna", "utkast att granska"]);
+  });
+
   it("marks only an overdue follow-up, and says when to follow up otherwise", () => {
     const late = rowMetaParts(
       row({ attention: "needs_follow_up", follow_up_on: "2026-11-29" }),

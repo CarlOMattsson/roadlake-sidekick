@@ -192,15 +192,33 @@ function ReceiptItem({
 /**
  * Publishes the height of the receipt bar as `--sk-receipt-h` on the room's pane (the frame, inline), so a control that
  * takes focus under the floating bar scrolls into view above it (sidekick-shell.css), also when the bar wraps onto
- * several lines at large text. 0 while the slot is empty.
+ * several lines at large text. 0 while the slot is empty. A bar that grows while it is shown (a longer receipt in its
+ * place) moves the focused control it now covers clear of it, as the focus would have.
  */
 function usePublishedHeight(slot: RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     const element = slot.current;
     if (!element) return undefined;
     const host = element.closest<HTMLElement>(".sk-rooms__pane") ?? element;
-    const measure = () =>
-      host.style.setProperty("--sk-receipt-h", `${element.offsetHeight}px`);
+    let shown = 0;
+    const measure = () => {
+      const height = element.offsetHeight;
+      host.style.setProperty("--sk-receipt-h", `${height}px`);
+      const grew = shown > 0 && height > shown;
+      shown = height;
+      const focused = document.activeElement;
+      if (
+        !grew ||
+        !(focused instanceof HTMLElement) ||
+        !host.contains(focused) ||
+        element.contains(focused)
+      )
+        return;
+      const bar = element.getBoundingClientRect();
+      const box = focused.getBoundingClientRect();
+      if (box.bottom > bar.top && box.top < bar.bottom)
+        focused.scrollIntoView?.({ block: "nearest" });
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(measure);

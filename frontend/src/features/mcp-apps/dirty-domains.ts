@@ -60,6 +60,7 @@ function domainsOfWrite(toolName: string): RoomId[] {
   if (toolName === "set_memory_settings") return [];
   // A Project write makes the Journal read again too (as for Contacts).
   if (toolName.includes("project")) return ["work", "contacts", "journal"];
-  // Tasks, Steps, saved views, processes, domains: Work, and the Contact pages list Tasks.
-  return ["work", "contacts"];
+  // Tasks, Steps, saved views, processes, domains: Work, the Contact pages list Tasks, and Start shows today's Tasks,
+  // the next Steps, the domains and the processes (a Task marked done in Work, or its Ångra, is not left on Start).
+  return ["work", "contacts", "start"];
 }

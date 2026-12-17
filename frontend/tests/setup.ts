@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, configure } from "@testing-library/react";
-import { afterAll, afterEach } from "vitest";
+import { afterAll, afterEach, beforeEach } from "vitest";
 
 import { resetDraftsForTest } from "../src/features/journal-app/draft-store";
+import { resetUncertainWritesForTest } from "../src/features/mcp-apps/uncertain-writes";
 
 /*
  * `findBy*` and `waitFor` have their own budget, independent of Vitest's `testTimeout`, and it defaults to one
@@ -42,6 +43,9 @@ if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
   });
 }
 
+// Writes whose answer never came live in module memory; a test reads about them without the pause a phone waits.
+beforeEach(() => resetUncertainWritesForTest());
+
 /**
  * The router is a module singleton, so a tree left mounted by an earlier test would
  * keep re-rendering on the next navigation and duplicate every landmark.
@@ -51,6 +55,8 @@ afterEach(() => {
   localStorage.clear();
   // The journal's unsaved drafts live in module memory for the page's lifetime; each test starts without one.
   resetDraftsForTest();
+  // Writes whose answer never came live there too.
+  resetUncertainWritesForTest();
 });
 
 /**

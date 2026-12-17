@@ -433,7 +433,7 @@ test("a text that changed before the tap is shown, and asks for a new one; offli
   await page.waitForTimeout(700);
   await approve.click();
   await expect(
-    app.getByText("Godkännandet kunde inte kontrolleras"),
+    app.getByText("Oklart om godkännandet registrerades"),
   ).toBeVisible();
   await expect(
     app.getByRole("button", { name: "Kontrollera status", exact: true }),

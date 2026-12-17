@@ -1,5 +1,6 @@
 import { dayPhotoEn, dayPhotoSv } from "./day-photo-labels";
 import { draftConfirmEn, draftConfirmSv } from "./draft-confirm-labels";
+import { entryInfoEn, entryInfoSv } from "./entry-info-labels";
 import { entryReadEn, entryReadSv } from "./entry-read-labels";
 import { glanceEn, glanceSv } from "./glance-labels";
 import { mattersEn, mattersSv } from "./matters-labels";
@@ -15,6 +16,7 @@ import { weekEn, weekSv } from "./week-labels";
 export const partsEn = {
   ...draftConfirmEn,
   ...entryReadEn,
+  ...entryInfoEn,
   ...taggedEn,
   ...taggedReachEn,
   ...queuedEn,
@@ -29,6 +31,7 @@ export const partsEn = {
 export const partsSv = {
   ...draftConfirmSv,
   ...entryReadSv,
+  ...entryInfoSv,
   ...taggedSv,
   ...taggedReachSv,
   ...queuedSv,

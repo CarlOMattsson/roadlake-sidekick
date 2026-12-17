@@ -174,12 +174,128 @@ it("words the button and the receipt in Swedish and English", () => {
     "Markera uppgiften och 2 steg som klara",
   );
   expect(workSv.doneWithSteps(2)).toBe(
-    "Uppgiften och 2 steg markerades som klara.",
+    "Uppgiften markerades som klar. Två steg markerades samtidigt som klara.",
+  );
+  expect(workSv.doneWithSteps(1)).toBe(
+    "Uppgiften markerades som klar. Ett steg markerades samtidigt som klart.",
+  );
+  expect(workSv.doneWithSteps(14)).toBe(
+    "Uppgiften markerades som klar. 14 steg markerades samtidigt som klara.",
   );
   expect(workEn.markDoneWithSteps(1)).toBe("Mark the task and 1 step as done");
   expect(workEn.doneWithSteps(2)).toBe(
-    "The task and 2 steps were marked as done.",
+    "The task was marked as done. Two steps were marked as done at the same time.",
   );
+  expect(workSv.stepsAddedAfter(1)).toBe(
+    "Steget som lades till efteråt påverkas inte.",
+  );
+  expect(workEn.stepsAddedAfter(2)).toBe(
+    "The 2 steps added afterwards are not affected.",
+  );
+});
+
+it("a Step added after the marking is named in the bar before Ångra, and Ångra leaves it open", async () => {
+  // The server's side: completing closes the open Steps at the Task's completion time; writing the status back opens
+  // the Steps done at that time again. A Step done before, or added after, keeps what it has.
+  const at = "2026-11-04T10:00:00Z";
+  type Kept = WorkStep & { doneAt?: string };
+  let steps: Kept[] = [
+    { ...step(1, "completed"), doneAt: "2026-11-01T08:00:00Z" },
+    step(2, "todo"),
+    step(3, "in_progress"),
+  ];
+  const added: WorkStep = { ...step(4, "todo"), title: "Steg 4" };
+  const host = transport({
+    getTask: vi.fn(() =>
+      Promise.resolve({
+        task: {
+          ...taskA,
+          steps_total: steps.length,
+          steps_done: steps.filter((entry) => entry.status === "completed")
+            .length,
+        },
+      }),
+    ),
+    listTaskSteps: vi.fn(() =>
+      Promise.resolve({
+        items: steps.map((entry): WorkStep => ({
+          id: entry.id,
+          title: entry.title,
+          status: entry.status,
+          due_at: entry.due_at,
+          version: entry.version,
+        })),
+        next_cursor: null,
+      }),
+    ),
+    createTaskStep: vi.fn(() => {
+      steps = [...steps, added];
+      return Promise.resolve({ step: added });
+    }),
+    updateTask: vi.fn(
+      (_id: string, version: number, changes: WorkTaskChanges) => {
+        steps =
+          changes.status === "completed"
+            ? steps.map((entry) =>
+                entry.status === "completed"
+                  ? entry
+                  : { ...entry, status: "completed", doneAt: at },
+              )
+            : steps.map((entry) =>
+                entry.doneAt === at
+                  ? { ...entry, status: "todo", doneAt: undefined }
+                  : entry,
+              );
+        return Promise.resolve({
+          task: { ...taskA, ...changes, version: version + 1 } as WorkTask,
+        });
+      },
+    ),
+  });
+  render(
+    <WorkView
+      transport={host}
+      initial={{ kind: "task", id: taskA.id }}
+      labels={workSv}
+    />,
+  );
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: workSv.markDoneWithSteps(2) }),
+  );
+  await waitFor(() => expect(receiptText()).toBe(workSv.doneWithSteps(2)));
+  await user.click(screen.getByRole("button", { name: workSv.addStep }));
+  await user.type(
+    screen.getByRole("textbox", { name: workSv.stepTitle }),
+    "Steg 4{Enter}",
+  );
+  // Before Ångra: the bar says the new Step is not part of it.
+  await waitFor(() =>
+    expect(receiptText()).toBe(
+      `${workSv.doneWithSteps(2)} ${workSv.stepsAddedAfter(1)}`,
+    ),
+  );
+  await user.click(
+    within(document.querySelector(".sk-receipt-slot") as HTMLElement).getByRole(
+      "button",
+      { name: workSv.agendaUndo },
+    ),
+  );
+  await waitFor(() => expect(host.updateTask).toHaveBeenCalledTimes(2));
+  // Ångra writes the status alone; the list read again shows the two Steps the marking closed open, the one done
+  // before still done, and the new one open as it was.
+  expect(host.updateTask).toHaveBeenLastCalledWith(
+    taskA.id,
+    2,
+    { status: "todo" },
+    expect.any(String),
+  );
+  expect(
+    await screen.findByRole("heading", { name: workSv.stepsProgress(1, 4) }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Steg 1" })).toBeChecked();
+  for (const name of ["Steg 2", "Steg 3", "Steg 4"])
+    expect(screen.getByRole("checkbox", { name })).not.toBeChecked();
 });
 
 it("after Ångra of a Task done with three Steps, exactly the Step that was done before is done again", async () => {

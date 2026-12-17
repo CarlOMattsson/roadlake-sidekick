@@ -87,32 +87,6 @@ export function MemoryChip({ labels: t }: { labels: JournalLabels }) {
   );
 }
 
-/**
- * "About this entry" at the foot of the entry's ⋯: where the entry is kept, and whether Sidekick's memory reads it when
- * the server says so (`memoryExcluded` undefined: nothing is said). Text only, nothing to press; the entry view itself
- * stays as it is.
- */
-export function EntryInfo({
-  labels: t,
-  onPhone,
-  memoryExcluded,
-}: {
-  labels: JournalLabels;
-  /** The entry waits in the phone's outbox and is not on the server yet. */
-  onPhone: boolean;
-  memoryExcluded?: boolean;
-}) {
-  return (
-    <div className="journal-entry-info">
-      <p className="journal-entry-info__head">{t.entryInfo}</p>
-      <p>{onPhone ? t.entryStoredOnPhone : t.entryStoredOnServer}</p>
-      {memoryExcluded !== undefined && (
-        <p>{memoryExcluded ? t.entryMemoryNotUsed : t.entryMemoryUsed}</p>
-      )}
-    </div>
-  );
-}
-
 /** The line under a failed memory choice, with a retry. */
 export function EntryMemoryFailure({
   labels: t,

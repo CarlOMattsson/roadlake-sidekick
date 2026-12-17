@@ -329,6 +329,10 @@ export function ConnectionsView({
               isWatch(row)
                 ? labels.revokeWatchDetail
                 : labels.revokeDetail[row.kind],
+              labels.revokeScope,
+              ...(row.kind === "companion_device"
+                ? [labels.revokeDeviceQueue]
+                : []),
             ]}
             {...(transport.confirmsOnPhone
               ? { note: labels.confirmOnPhone }

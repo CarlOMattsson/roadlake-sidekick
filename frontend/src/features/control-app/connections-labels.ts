@@ -51,6 +51,12 @@ export type ConnectionsLabels = {
   /** What revoking does to this kind: access ends at once, how to get it back, and that it cannot be undone. */
   revokeDetail: Record<Kind, string>;
   revokeWatchDetail: string;
+  /**
+   * After the kind's sentence: revoking touches access alone, not what is on the server nor Sidekick's memory. A paired
+   * device adds that what still waits in its outbox does not arrive.
+   */
+  revokeScope: string;
+  revokeDeviceQueue: string;
   revokeYes: string;
   revokeNo: string;
   /** The receipt after a revoke, naming the connection ("Åtkomsten för Pixel 8 är återkallad"). */
@@ -148,6 +154,9 @@ export const connectionsEn: ConnectionsLabels = {
   },
   revokeWatchDetail:
     "The watch loses access to Sidekick at once. To connect again you have to pair it again. This can’t be undone.",
+  revokeScope:
+    "Only access is affected. What is already on the server and Sidekick’s memory don’t change.",
+  revokeDeviceQueue: "Anything still waiting on the device won’t arrive.",
   revokeYes: "Revoke",
   revokeNo: "Cancel",
   revokedReceipt: (title) => `Access for ${title} is revoked`,
@@ -220,6 +229,9 @@ export const connectionsSv: ConnectionsLabels = {
   },
   revokeWatchDetail:
     "Klockan förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du para ihop den på nytt. Det går inte att ångra.",
+  revokeScope:
+    "Det gäller bara åtkomsten. Det som redan finns på servern och Sidekicks minne ändras inte.",
+  revokeDeviceQueue: "Det som fortfarande väntar på enheten kommer inte fram.",
   revokeYes: "Återkalla",
   revokeNo: "Avbryt",
   revokedReceipt: (title) => `Åtkomsten för ${title} är återkallad`,

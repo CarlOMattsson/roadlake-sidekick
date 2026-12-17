@@ -105,8 +105,13 @@ describe("deleting an entry", () => {
       />,
     );
     await screen.findByRole("heading", { name: entry.title });
+    // The ⋯ still holds the entry's information, but no delete.
+    await userEvent.click(
+      screen.getByRole("button", { name: journalSv.entryMoreActions }),
+    );
+    expect(screen.getByText(journalSv.entryInfo)).toBeVisible();
     expect(
-      screen.queryByRole("button", { name: journalSv.entryMoreActions }),
+      screen.queryByRole("button", { name: journalSv.deleteEntry }),
     ).toBeNull();
   });
 

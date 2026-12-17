@@ -158,7 +158,8 @@ export function TaskFrame({
     },
     openSteps,
   });
-  useDoneReceipt({
+  // A Step added while the receipt of "Markera klar" is shown is left as it is by its Ångra, and the bar says so.
+  const stepAdded = useDoneReceipt({
     done: doneReceipt,
     task,
     offers,
@@ -497,6 +498,7 @@ export function TaskFrame({
                 refreshKey={refreshKey + ai.stepsKey + stepWrites}
                 stepExtra={aiStepExtra(ai, transport, aiWords, t.dateLocale)}
                 onOpenCount={setListedOpen}
+                onStepCreated={stepAdded}
               />
             </AwaitingApproval>
           )}

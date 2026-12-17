@@ -5,6 +5,8 @@
  * - `unknown`: the server holds nothing under that key, so sending the same write with the same key again is safe.
  * - `in_progress`: the write is still being handled; the owner asks again in a moment.
  * A host that does not answer the tool (an older server, the phone) offers no check, and the room compares what it reads.
+ * Until a check or a read settles it, the write stays open by the object it was about (uncertain-writes.ts), so every
+ * view of that object offers Check status rather than a second write.
  */
 import type {
   ToolInputs,
@@ -21,6 +23,16 @@ export type OperationStatusCheck = (
 ) => Promise<OperationStatus>;
 
 export const OPERATION_STATUS_TOOL = "get_operation_status";
+
+/**
+ * What an answer settles about the write: `recorded`; `not_done` when the server holds nothing under the key, so a new
+ * write is safe; `in_progress` while it is still being handled.
+ */
+export type Settled = "recorded" | "not_done" | "in_progress";
+
+export function settledOf(status: OperationStatus): Settled {
+  return status === "unknown" ? "not_done" : status;
+}
 
 /** The status question over the host's tools/call, or nothing where the host does not answer it. */
 export function createOperationStatusCheck(

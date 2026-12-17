@@ -1,7 +1,7 @@
 /**
  * The memory view's lines about what its switches do (memory-view.tsx): what the memory is, what pausing and Off do,
- * and "Så fungerar minnet", which sets the four apart: pausing all of memory, turning one source off, the owner's own
- * records and Borttaget. They are written from what the server does (memory/application/settings.py and sync.py):
+ * and "Så fungerar minnet", which sets the five apart: pausing all of memory, turning one source off, the owner's own
+ * records, Borttaget, and sync and access, which the memory does not govern. They are written from what the server does (memory/application/settings.py and sync.py):
  * - paused: no new text is sent and `recall_memory` answers "paused" (so Claude cannot ask); what is kept stays, and
  *   what waits is sent on resume; forgetting still runs.
  * - a source off: it is not read and not recalled, and its saved facts are forgotten by the next sync passes (a few
@@ -59,7 +59,7 @@ export type MemoryNoteLabels = {
   pausedNote: string;
   /** Under "Sources": what Off means for a source, before the owner touches a switch. */
   sourcesNote: string;
-  /** The fold that explains the four things apart. */
+  /** The fold that explains the five things apart. */
   howTitle: string;
   /** Its entries, each a situation (not an action: the buttons are the actions) and what it means. */
   how: readonly { term: string; text: string }[];
@@ -69,11 +69,11 @@ export const memoryNotesEn: MemoryNoteLabels = {
   memoryExplain:
     "Text from the sources that are on goes to the language model you connected to memory. It picks out facts, which are stored on your Sidekick server so Claude can ask about them later.",
   pauseNote:
-    "Pause: new text waits. What Sidekick already remembers is kept, but Claude can’t ask about it.",
+    "Pause: new text waits. What Sidekick already remembers is kept, but Claude can’t ask about it. Sync and access to your records aren’t affected.",
   pausedNote:
-    "While memory is paused, new text waits and is added when you resume. What Sidekick already remembers is kept, but Claude can’t ask about it.",
+    "While memory is paused, new text waits and is added when you resume. What Sidekick already remembers is kept, but Claude can’t ask about it. Sync and access to your records aren’t affected.",
   sourcesNote:
-    "Off: Sidekick forgets what it saved from that source. Your own records don’t change.",
+    "Off: Sidekick forgets what it saved from that source. Your own records, sync and access don’t change.",
   howTitle: "How memory works",
   how: [
     {
@@ -92,6 +92,10 @@ export const memoryNotesEn: MemoryNoteLabels = {
       term: "Records in Deleted",
       text: "Claude can’t ask about what lies in Deleted. Sidekick forgets it only when it is deleted permanently.",
     },
+    {
+      term: "Sync and access",
+      text: "Memory doesn’t govern them. Your records sync between the phone and the server as usual, and Connections shows who may read them.",
+    },
   ],
 };
 
@@ -99,11 +103,11 @@ export const memoryNotesSv: MemoryNoteLabels = {
   memoryExplain:
     "Text från källorna som är på skickas till den språkmodell du har kopplat till minnet. Den plockar ut fakta, som sparas på din Sidekick-server så att Claude kan fråga om dem senare.",
   pauseNote:
-    "Paus: ny text väntar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det.",
+    "Paus: ny text väntar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det. Synk och åtkomst till dina poster påverkas inte.",
   pausedNote:
-    "Under pausen väntar ny text och läggs till när du återupptar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det.",
+    "Under pausen väntar ny text och läggs till när du återupptar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det. Synk och åtkomst till dina poster påverkas inte.",
   sourcesNote:
-    "Av: Sidekick glömmer det som sparats från källan. Dina egna poster ändras inte.",
+    "Av: Sidekick glömmer det som sparats från källan. Dina egna poster, synk och åtkomst ändras inte.",
   howTitle: "Så fungerar minnet",
   how: [
     {
@@ -121,6 +125,10 @@ export const memoryNotesSv: MemoryNoteLabels = {
     {
       term: "Poster i Borttaget",
       text: "Det som ligger i Borttaget kan Claude inte fråga om. Sidekick glömmer det först när det raderas för gott.",
+    },
+    {
+      term: "Synk och åtkomst",
+      text: "Minnet styr inte dem. Dina poster synkas mellan telefonen och servern som vanligt, och under Anslutningar ser du vem som får läsa dem.",
     },
   ],
 };

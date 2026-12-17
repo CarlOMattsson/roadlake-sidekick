@@ -13,6 +13,7 @@ import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import { BackHeader } from "../mcp-apps/ui/back-header";
 import { ErrorNotice, maybeConnection } from "../mcp-apps/ui/states";
 import { useBackClaim, useUnsavedGuard } from "../mcp-apps/unsaved-guard";
+import type { UncertainState } from "../mcp-apps/uncertain-writes";
 import { calendarDate, formatDayHeading } from "./dates";
 import {
   countWords,
@@ -193,6 +194,7 @@ export function EntryTextForm({
   leaveRef,
   checkSaved,
   draft,
+  outcome,
 }: {
   labels: JournalLabels;
   kind: "new" | "append";
@@ -224,6 +226,11 @@ export function EntryTextForm({
    * discard what is written or keep writing.
    */
   draft?: DraftBinding;
+  /**
+   * The open outcome of a save of this text made before the form opened (uncertain-writes.ts): the form opens on it, so
+   * a save that may have gone through is checked before anything is sent again.
+   */
+  outcome?: { key: string; state: UncertainState };
 }) {
   const isNew = kind === "new";
   const [title, setTitle] = useState(draft?.initial.title ?? "");
@@ -233,18 +240,36 @@ export function EntryTextForm({
     onDraftChange?.({ title, text });
   }, [onDraftChange, title, text]);
   const [problem, setProblem] = useState<Problem>();
-  const [failure, setFailure] = useState<Failure>();
+  // The form opens on the outcome of a save made before it opened: open (Check status) or surely not made (Try again).
+  const [failure, setFailure] = useState<Failure | undefined>(() =>
+    outcome ? (outcome.state === "not_done" ? "failed" : "unknown") : undefined,
+  );
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   // The values of the save whose outcome is open, and whether a check of it is running or could not be made.
   const unsettled = useRef<
     { title: string; text: string; key: string } | undefined
-  >(undefined);
+  >(
+    outcome && outcome.state !== "not_done"
+      ? { title: title.trim(), text, key: outcome.key }
+      : undefined,
+  );
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
-  const [stillSaving, setStillSaving] = useState(false);
+  const [stillSaving, setStillSaving] = useState(
+    outcome?.state === "in_progress",
+  );
   useUnsavedGuard(title.trim() !== "" || text.trim() !== "");
-  const pendingKey = useRef<PendingKey | undefined>(undefined);
+  // A form opened on an earlier save keeps that save's key for the same words: saved again, a first save that still
+  // arrives late cannot make a second entry.
+  const pendingKey = useRef<PendingKey | undefined>(
+    outcome
+      ? {
+          key: outcome.key,
+          signature: JSON.stringify([kind, signatureBase, title.trim(), text]),
+        }
+      : undefined,
+  );
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const textInput = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
@@ -274,7 +299,8 @@ export function EntryTextForm({
   // Runs from the button's click or the key: the App iframe is sandboxed without allow-forms, so no submit event is
   // dispatched.
   function save() {
-    if (busy) return;
+    // While a save may have gone through, nothing is sent again: Check status says first.
+    if (busy || failure === "unknown") return;
     if (isNew && title.trim() === "") {
       setProblem("title");
       titleInput.current?.focus();
@@ -429,6 +455,7 @@ export function EntryTextForm({
       type="button"
       className={`sk-btn--primary${page ? " sk-btn--compact" : ""}`}
       disabled={busy}
+      aria-disabled={failure === "unknown" || undefined}
       aria-busy={busy || undefined}
       aria-keyshortcuts="Control+Enter Meta+Enter"
       title={`${saveName} (${saveKeyName()})`}

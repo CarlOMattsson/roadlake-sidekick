@@ -170,6 +170,23 @@ export function useRowWrites({
     }
   }
 
+  /**
+   * Reads how many of the Task's Steps are open (get_task) and puts the count on its row. A read that fails, or a
+   * server that does not count Steps, leaves the row with the count it had.
+   */
+  async function readOpenSteps(key: string, taskId: string) {
+    try {
+      const { task } = await transport.getTask(taskId);
+      if (!mounted.current || task.steps_total === undefined) return;
+      rows.setOpenSteps(
+        key,
+        Math.max(0, task.steps_total - (task.steps_done ?? 0)),
+      );
+    } catch {
+      // The row keeps the count it was read with.
+    }
+  }
+
   /** One status change: see `send`. */
   function write(record: WorkItemRecord, to: TaskStatusValue) {
     send(record, { status: to });
@@ -260,6 +277,9 @@ export function useRowWrites({
         }
         if (!mounted.current) return;
         rows.applyOverride(entry.key, task, due);
+        // Ångra of a marking opened the Steps it closed again: the row counts them as the server does now.
+        if (entry.completed && !due && task.status !== "completed")
+          void readOpenSteps(entry.key, entry.taskId);
         // A row that had left its group for Klar idag, opened again and now done again, goes back there, not to its group.
         if (entry.hadLeft && task.status === "completed")
           rows.markLeft(entry.key);

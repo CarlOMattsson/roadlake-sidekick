@@ -26,11 +26,17 @@ import type { TaskDone } from "./use-task-writes";
 /**
  * What the last `markDone` left to undo: a recurring Task's cycle, or the status any other Task had before, with how
  * many open Steps the completion closed with it (`steps`, the count the button named before the press; absent when the
- * view did not know it). The server opens exactly those Steps again when the status is written back.
+ * view did not know it). The server opens exactly those Steps again when the status is written back: a Step done
+ * before the press stays done, and a Step added after it (`addedAfter`, counted in this view) stays as it is.
  */
 export type DoneReceipt =
   | ({ kind: "cycle" } & RecurringCycle)
-  | { kind: "finished"; was: TaskStatusValue; steps?: number };
+  | {
+      kind: "finished";
+      was: TaskStatusValue;
+      steps?: number;
+      addedAfter?: number;
+    };
 
 /**
  * What Ångra of the last `markDone` writes back, or nothing where the host cannot answer that write: a recurring
@@ -95,12 +101,17 @@ export function doneBarReceipt(
   t: WorkLabels,
   write: (changes: WorkTaskChanges) => void,
 ): UndoReceipt {
-  const message =
+  const marked =
     receipt.kind === "cycle"
       ? recurringDoneText(t, task.due_at, new Date())
       : receipt.steps
         ? t.doneWithSteps(receipt.steps)
         : rowReceipt(taskStatusLabel(t, "completed"), task.title);
+  // Said before Ångra is pressed: what was added since the marking is not part of what Ångra puts back.
+  const message =
+    receipt.kind === "finished" && receipt.addedAfter
+      ? `${marked} ${t.stepsAddedAfter(receipt.addedAfter)}`
+      : marked;
   const changes = receiptUndo(receipt, offers);
   return {
     message,
@@ -111,8 +122,31 @@ export function doneBarReceipt(
 }
 
 /**
+ * How many Steps this view added to the Task while the receipt of its last `markDone` (`done`) is shown, and the call
+ * that counts one more. A new `markDone`, or its end, starts the count over.
+ */
+function useStepsAddedAfter(
+  done: DoneReceipt | undefined,
+): [number, () => void] {
+  const [added, setAdded] = useState<{ after?: DoneReceipt; count: number }>({
+    count: 0,
+  });
+  const count = done && added.after === done ? added.count : 0;
+  function stepAdded() {
+    if (done?.kind !== "finished") return;
+    setAdded((now) => ({
+      after: done,
+      count: (now.after === done ? now.count : 0) + 1,
+    }));
+  }
+  return [count, stepAdded];
+}
+
+/**
  * Puts the last `markDone` in the view's receipt bar (doneBarReceipt) while it can be undone: the control stays as it is,
  * showing its new state, and the receipt ends with the bar's time (`onEnd`) or when a new write ends it (`done` goes).
+ * Returns the call the Steps list makes when it added a Step: the receipt then shows again, now saying that Ångra
+ * leaves that Step as it is (the server opens only the Steps the marking closed).
  */
 export function useDoneReceipt({
   done,
@@ -131,11 +165,17 @@ export function useDoneReceipt({
   /** Writes what Ångra puts back. */
   write: (changes: WorkTaskChanges) => void;
   onEnd: () => void;
-}): void {
-  const undos = useMemo(
-    (): Record<string, DoneReceipt> => (done ? { done } : {}),
-    [done],
-  );
+}): () => void {
+  const [addedAfter, stepAdded] = useStepsAddedAfter(done);
+  const undos = useMemo((): Record<string, DoneReceipt> => {
+    if (!done) return {};
+    return {
+      done:
+        done.kind === "finished" && addedAfter > 0
+          ? { ...done, addedAfter }
+          : done,
+    };
+  }, [done, addedAfter]);
   useUndoReceipts({
     undos,
     receipt: bar,
@@ -143,6 +183,7 @@ export function useDoneReceipt({
       task ? doneBarReceipt(entry, task, offers, t, write) : undefined,
     onEnd,
   });
+  return stepAdded;
 }
 
 /**

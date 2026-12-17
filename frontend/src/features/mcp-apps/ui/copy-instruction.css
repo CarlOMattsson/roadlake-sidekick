@@ -1,0 +1,31 @@
+/* Copy the instruction (copy-instruction.tsx): a quiet label, the exact text behind the quote's 3 px bar, and the
+   compact secondary button under it at its own width. No surface of its own: it is a second thing after the state's
+   sentence, never a card. The result line keeps no height until it has something to say. */
+.sk-copy-instruction {
+  display: grid;
+  justify-items: start;
+  gap: var(--sk-s1);
+  min-width: 0;
+  margin: var(--sk-s2) 0 0;
+}
+.sk-copy-instruction .sk-copy-instruction__label {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sk-copy-instruction .sk-copy-instruction__text {
+  margin: 0 0 var(--sk-s1);
+  padding-inline-start: var(--sk-s3);
+  border-inline-start: 3px solid var(--sk-border);
+  font: var(--sk-type-body);
+  color: var(--sk-fg);
+  overflow-wrap: anywhere;
+}
+.sk-copy-instruction .sk-copy-instruction__result {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sk-copy-instruction .sk-copy-instruction__result:empty {
+  display: none;
+}

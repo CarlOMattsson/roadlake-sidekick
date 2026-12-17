@@ -124,7 +124,7 @@ export const controlEn = {
     `Turn off memory for your ${EN_DOMAIN_FORMS[domain].definite}?`,
   /**
    * Under the question, a sentence each, apart as the owner asks them: the saved facts, what is on its way, the owner's
-   * own records, and turning it on again. "Forget", not "delete": what goes is Sidekick's memory; "delete" is kept for
+   * own records with their sync and access (which the memory does not govern), and turning it on again. "Forget", not "delete": what goes is Sidekick's memory; "delete" is kept for
    * the owner's own records (Borttaget). `count`: retained records, null when the server does not show it; `waiting`:
    * records on their way or waiting.
    */
@@ -141,7 +141,7 @@ export const controlEn = {
           : `the facts from ${count} ${count === 1 ? EN_RECORD_NOUNS[domain][0] : EN_RECORD_NOUNS[domain][1]}`
       } within a few minutes.`,
       ...(waiting > 0 ? ["Nothing on its way from there is kept."] : []),
-      `Your ${noun} ${domain === "journal" ? "itself doesn’t" : "themselves don’t"} change.`,
+      `Your ${noun} ${domain === "journal" ? "itself doesn’t" : "themselves don’t"} change, and neither do sync and access.`,
       "If you turn the source on again, its memory is built up from the start and the text goes to the language model again.",
     ];
   },
@@ -361,7 +361,7 @@ export const controlSv: ControlLabels = {
           : `fakta från ${count} ${count === 1 ? SV_RECORD_NOUNS[domain][0] : SV_RECORD_NOUNS[domain][1]}`
       } inom några minuter.`,
       ...(waiting > 0 ? ["Inget av det som är på väg därifrån sparas."] : []),
-      `Själva ${noun} ändras inte.`,
+      `Själva ${noun}, synken och åtkomsten ändras inte.`,
       "Slår du på källan igen byggs minnet av den upp från början, och texten skickas till språkmodellen på nytt.",
     ];
   },

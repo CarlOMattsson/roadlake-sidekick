@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { createJournalTransport, type JournalTransport } from "./transport";
+import { createMemoryStatusRead } from "./memory-transport";
 import { createPhotoTransport } from "./photo-transport";
 import {
   createOperationStatusCheck,
@@ -45,6 +46,8 @@ export function useRoomCapabilities(host: RoomTransport) {
   const canWriteTags = toolOffered(host, "update_journal_entry", { tags: [] });
   // Keeping an entry out of Claude's memory needs the tool.
   const canExcludeFromMemory = toolOffered(host, "exclude_from_memory");
+  // The entry's information names the memory's settings where the host reads them.
+  const canReadMemoryStatus = toolOffered(host, "get_memory_status");
   // A day carries photos where the host both adds and reads them (the app-only photo tools).
   const canPhotos =
     toolOffered(host, "add_journal_photo") &&
@@ -68,6 +71,7 @@ export function useRoomCapabilities(host: RoomTransport) {
         },
         canExcludeFromMemory,
       ),
+      ...createMemoryStatusRead(call, canReadMemoryStatus),
       ...createPhotoTransport(call, canPhotos),
       ...writeStatusOf(call, canCheckWrites),
     }),
@@ -81,6 +85,7 @@ export function useRoomCapabilities(host: RoomTransport) {
       canFilterTags,
       canWriteTags,
       canExcludeFromMemory,
+      canReadMemoryStatus,
       canPhotos,
       canCheckWrites,
       offline,

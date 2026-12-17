@@ -84,3 +84,47 @@ it("no open Steps, or none counted, means no steps part and the plain ring name"
     }),
   ).toBeInTheDocument();
 });
+
+it("after Ångra of a tick the row counts the open Steps as the server holds them now", async () => {
+  // The marking closed two Steps; a third was added to the Task before Ångra. The server opens the two again and
+  // leaves the new one open, so get_task counts three open of four.
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  mock.getTask.mockResolvedValue({
+    task: { ...task, steps_total: 4, steps_done: 1 },
+  });
+  renderAgenda([{ ...task, open_steps: 2 }], transport);
+  await user.click(
+    screen.getByRole("button", {
+      name: fillLabel(workEn.agendaCompleteWithSteps(2), {
+        title: task.title,
+      }),
+    }),
+  );
+  const bar = receiptBar();
+  await waitFor(() => expect(bar).toHaveTextContent(workEn.doneWithSteps(2)));
+  expect(mock.getTask).not.toHaveBeenCalled();
+  await user.click(within(bar).getByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    expect(stepsPartOf(task.title)).toBe(workEn.stepsLeft(3)),
+  );
+  expect(mock.getTask).toHaveBeenCalledWith(TASK_ID);
+});
+
+it("after Ångra of a tick a failed count read leaves the row's count as it was read", async () => {
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  mock.getTask.mockRejectedValue(new Error("offline"));
+  renderAgenda([{ ...task, open_steps: 2 }], transport);
+  await user.click(
+    screen.getByRole("button", {
+      name: fillLabel(workEn.agendaCompleteWithSteps(2), {
+        title: task.title,
+      }),
+    }),
+  );
+  const bar = receiptBar();
+  await user.click(await within(bar).findByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(mock.getTask).toHaveBeenCalled());
+  expect(stepsPartOf(task.title)).toBe(workEn.stepsLeft(2));
+});

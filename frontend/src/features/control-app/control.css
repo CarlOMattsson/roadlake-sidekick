@@ -451,6 +451,14 @@
   min-width: 3rem;
   margin-block-start: var(--sk-s1);
 }
+/* At the largest text on the narrowest phone its words wrap inside the button instead of pushing past the screen (a
+   compact button keeps one line elsewhere, family.css). */
+.sidekick-control .control-row-below > button.control-recall-toggle {
+  max-width: 100%;
+  padding-block: var(--sk-s1);
+  white-space: normal;
+  text-align: start;
+}
 
 .sidekick-control .control-recall {
   display: grid;

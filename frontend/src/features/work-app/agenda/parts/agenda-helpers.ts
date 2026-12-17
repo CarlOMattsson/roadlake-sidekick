@@ -31,6 +31,11 @@ export type Override = {
    * `recurringDone`, and its Ångra writes `cycle.from` back as the due date.
    */
   cycle?: RecurringCycle;
+  /**
+   * The open Steps of the Task as the server counted them after an Ångra opened it again (get_task): the Steps the
+   * marking closed are open again, a Step added since stays open, so the row's "2 steg kvar" says what holds now.
+   */
+  open_steps?: number;
 };
 
 /** Two due instants name the same moment, or both name no date. */
@@ -140,6 +145,7 @@ export function currentWith(
     ...(over.last_completed_at !== undefined
       ? { last_completed_at: over.last_completed_at }
       : {}),
+    ...(over.open_steps !== undefined ? { open_steps: over.open_steps } : {}),
   };
 }
 

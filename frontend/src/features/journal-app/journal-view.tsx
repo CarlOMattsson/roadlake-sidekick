@@ -11,6 +11,7 @@ import { ownerToday } from "../mcp-apps/app-timezone";
 import { weekStart } from "./dates";
 import { DayFrame } from "./day-frame";
 import { EntryFrame } from "./entry-frame";
+import type { ControlView } from "./entry-info";
 import { SourceFrame } from "./source-frame";
 import { PendingFrame } from "./pending-frame";
 import { WeekFrame } from "./week-frame";
@@ -143,6 +144,11 @@ export function JournalView({
           onOpen: () => onRoute(controlEntry(appLocale()).target),
         }
       : undefined);
+  // The entry's information leads on to the Control room's memory view or Connections, where the room is on.
+  const openControl =
+    onRoute && roomEnabled("control")
+      ? (view: ControlView) => onRoute({ room: "control", view })
+      : undefined;
   /** The calendar week of the day shown; a day after today opens this week, as no later day is offered. */
   function showWeek(day: Extract<JournalFrame, { kind: "day" }>) {
     const today = ownerToday(day.page.owner_timezone);
@@ -273,6 +279,7 @@ export function JournalView({
           onOpenTask={onOpenTask}
           refreshKey={refreshKey}
           onStep={stepEntry}
+          onOpenControl={openControl}
           fullscreen={fullscreen}
         />
       )}

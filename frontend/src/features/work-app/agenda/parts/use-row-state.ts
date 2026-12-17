@@ -111,6 +111,31 @@ export function useRowState({
     }
   }
 
+  /** The row's open Steps as the server counts them now (see Override `open_steps`); a row that has not written keeps its read. */
+  function setOpenSteps(key: string, count: number) {
+    const over = overridesRef.current[key];
+    if (!over) return;
+    overridesRef.current = {
+      ...overridesRef.current,
+      [key]: { ...over, open_steps: count },
+    };
+    setOverrides(overridesRef.current);
+  }
+  /** Lets every row count its open Steps as read again (a read carries the server's count). */
+  function dropOpenSteps() {
+    const all = overridesRef.current;
+    if (!Object.values(all).some((over) => over.open_steps !== undefined))
+      return;
+    overridesRef.current = Object.fromEntries(
+      Object.entries(all).map(([key, over]) => {
+        const rest = { ...over };
+        delete rest.open_steps;
+        return [key, rest];
+      }),
+    );
+    setOverrides(overridesRef.current);
+  }
+
   /**
    * A change the server answered, shown on its row: the row takes the Task as written (see applyOverride) and, with
    * `entry`, offers its Ångra. A row that had left its group for Klar idag goes back there when Ångra makes it done
@@ -204,6 +229,7 @@ export function useRowState({
     current,
     latest,
     applyOverride,
+    setOpenSteps,
     wrote,
     forget,
     expire,
@@ -224,10 +250,14 @@ export function useRowState({
       patchTriaged((all) => ({ ...all, [key]: value })),
     /** Puts a row back in Klar idag (an Undo that made it done again, or a fold that ended). */
     markLeft: (key: string) => patchLeft({ ...leftRef.current, [key]: true }),
-    /** A read shows the list as it now is: no triage mark, no folding or left rows any more. */
+    /**
+     * A read shows the list as it now is: no triage mark, no folding or left rows any more, and each row counts its
+     * open Steps as the read does.
+     */
     resetForRead: () => {
       patchTriaged(() => ({}));
       resetLeaves();
+      dropOpenSteps();
     },
   };
 }

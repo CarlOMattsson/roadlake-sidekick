@@ -54,6 +54,7 @@ function api(editor: DraftEditor): DraftEditorApi {
     keepMine: vi.fn(),
     takeTheirs: vi.fn(),
     summary: vi.fn(),
+    uncertain: undefined,
     check: "idle",
     checkDecision: vi.fn(),
     retryDecision: vi.fn(),

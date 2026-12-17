@@ -1,13 +1,30 @@
 import { useCallback, useId, useState, type RefObject } from "react";
 import type { JournalLabels } from "./labels";
-import type { JournalFrame, JournalTransport } from "./transport";
+import type { JournalDay, JournalFrame, JournalTransport } from "./transport";
 import { KeyScope } from "../mcp-apps/ui/key-scope";
 import { PlusIcon } from "../mcp-apps/ui/icons";
 import type { RoomHeadButton } from "../mcp-apps/ui/room-head";
 import { ownerNoon } from "../mcp-apps/app-timezone";
+import { settledOf } from "../mcp-apps/operation-status";
+import {
+  checkUncertain,
+  forgetWrite,
+  holdsWrites,
+  readAfterWrite,
+  rememberUncertain,
+  uncertainWrite,
+  useUncertainWrites,
+} from "../mcp-apps/uncertain-writes";
 import { isStandInId } from "./use-queued-records";
 import { dropDraft, putDraft, useJournalDrafts } from "./draft-store";
-import type { DraftBinding, SaveCheck } from "./entry-write";
+import {
+  saveOutcomeUnknown,
+  type DraftBinding,
+  type SaveCheck,
+} from "./entry-write";
+
+/** The operation a new entry's save is asked about by (get_operation_status); its object is the entry's day. */
+const NEW_ENTRY = "write_journal_entry";
 
 /** A new entry on another day than today sits on that day (noon, owner zone); on today the server decides. */
 function occurredAtFor(
@@ -69,6 +86,9 @@ export function useDayWrite({
   const drafts = useJournalDrafts(transport.offline?.journalDrafts);
   const day = page.journal_date;
   const dayDraft = drafts.find((draft) => draft.date === day);
+  // A save whose answer never came, per day: it stays open across rooms and views until a check settles it.
+  const uncertain = useUncertainWrites(NEW_ENTRY);
+  const dayUncertain = uncertain.get(day);
   const onDraftChange = useCallback(
     (values: { title: string; text: string }) => putDraft(day, values),
     [day],
@@ -77,7 +97,12 @@ export function useDayWrite({
   const draft: DraftBinding = {
     initial: { title: dayDraft?.title ?? "", text: dayDraft?.text ?? "" },
     onChange: onDraftChange,
-    onDiscard: () => dropDraft(day),
+    // The text goes; a save of it whose outcome is open stays, with its row, until a check settles it.
+    onDiscard: () => {
+      dropDraft(day);
+      if (!holdsWrites(uncertainWrite(NEW_ENTRY, day)))
+        forgetWrite(NEW_ENTRY, day);
+    },
   };
 
   const tellClaudeAction = onTellClaude
@@ -121,59 +146,104 @@ export function useDayWrite({
         ...(occurredAt ? { occurred_at: occurredAt } : {}),
       },
       idempotencyKey,
-    ).then(({ entry }) => {
-      setComposing(false);
-      dropDraft(journalDate);
-      // Without a network the phone answers with a stand-in of the entry: saved there, not yet on the server.
-      setCreated(isStandInId(entry.id) ? "phone" : "server");
-      // The day is read again so the entry sits where the server puts it; if that read fails the entry is added here.
-      return transport.getDay(journalDate).then(
-        (next) => {
-          if (mounted.current) onChange({ ...frame, page: next });
-        },
-        () => {
-          if (mounted.current)
-            onChange({
-              ...frame,
-              page: { ...page, entries: [...page.entries, entry] },
-            });
-        },
-      );
-    });
+    )
+      .catch((error: unknown) => {
+        // No answer: the day keeps the save open, wherever its draft is offered, until Check status tells.
+        if (saveOutcomeUnknown(error))
+          rememberUncertain({
+            operation: NEW_ENTRY,
+            key: idempotencyKey,
+            object: journalDate,
+            before: page.entries.map((entry) => entry.id),
+            title: values.title,
+          });
+        throw error;
+      })
+      .then(({ entry }) => {
+        forgetWrite(NEW_ENTRY, journalDate);
+        setComposing(false);
+        dropDraft(journalDate);
+        // Without a network the phone answers with a stand-in of the entry: saved there, not yet on the server.
+        setCreated(isStandInId(entry.id) ? "phone" : "server");
+        // The day is read again so the entry sits where the server puts it; if that read fails the entry is added here.
+        return transport.getDay(journalDate).then(
+          (next) => {
+            if (mounted.current) onChange({ ...frame, page: next });
+          },
+          () => {
+            if (mounted.current)
+              onChange({
+                ...frame,
+                page: { ...page, entries: [...page.entries, entry] },
+              });
+          },
+        );
+      });
   }
 
   /**
-   * A save whose answer never came, looked for on the server. Where the host answers get_operation_status the server is
-   * asked by the save's key: recorded, unknown (never recorded, safe to send again with the same key) or still being
-   * saved. Otherwise, or when that question fails, the day is read again and an entry with the written title that the
-   * day did not hold before is that save (the day read names titles only, so the text itself is not compared). Found,
-   * the form closes as after a save and the day shows it.
+   * A save of a new entry on `date` whose answer never came, looked for on the server (uncertain-writes.ts keeps it).
+   * Where the host answers get_operation_status the server is asked by the save's key: recorded, never recorded (a new
+   * save is safe) or still being saved. Otherwise, or when that question fails, the day is read and an entry with the
+   * written title that the day did not hold before the save is that save (the day read names titles only, so the text
+   * itself is not compared). Found, the draft is dropped, and on the day shown the form closes as after a save. A check
+   * that cannot be made rejects, and the save stays open.
    */
-  async function checkSaved(
+  async function settleDay(date: string, title: string): Promise<SaveCheck> {
+    let read: JournalDay | undefined;
+    const found = await checkUncertain(NEW_ENTRY, date, async (held) => {
+      const status = transport.writeStatus
+        ? await transport.writeStatus(held.key).then(settledOf, () => undefined)
+        : undefined;
+      if (status === "not_done" || status === "in_progress") return status;
+      // Read by the day alone, it may say "not made" only a few seconds after the save went out.
+      if (status !== "recorded") await readAfterWrite(held);
+      read = await transport.getDay(date);
+      if (status === "recorded") return "recorded";
+      const before = new Set(held.before);
+      return read.entries.some(
+        (entry) => !before.has(entry.id) && entry.title === title,
+      )
+        ? "recorded"
+        : "not_done";
+    });
+    if (found === "failed" || found === "none")
+      throw new Error("The save could not be checked");
+    if (found === "not_done") {
+      // Discarded meanwhile: nothing is left to save again, so nothing is kept.
+      if (!drafts.some((draft) => draft.date === date))
+        forgetWrite(NEW_ENTRY, date);
+      return "missing";
+    }
+    if (found === "in_progress") return "in_progress";
+    dropDraft(date);
+    if (mounted.current && date === day) {
+      setComposing(false);
+      setCreated("server");
+      if (read) onChange({ ...frame, page: read });
+    }
+    return "found";
+  }
+
+  /** The open form's Check status: the save it sent with `idempotencyKey` (kept open by `writeEntry`). */
+  function checkSaved(
     values: { title: string; text: string },
     idempotencyKey: string,
   ): Promise<SaveCheck> {
-    const journalDate = page.journal_date;
-    const before = new Set(page.entries.map((entry) => entry.id));
-    const status = transport.writeStatus
-      ? await transport.writeStatus(idempotencyKey).catch(() => undefined)
-      : undefined;
-    if (status === "unknown") return "missing";
-    if (status === "in_progress") return "in_progress";
-    const next = await transport.getDay(journalDate);
-    const found =
-      status === "recorded" ||
-      next.entries.some(
-        (entry) => !before.has(entry.id) && entry.title === values.title,
-      );
-    if (!found) return "missing";
-    dropDraft(journalDate);
-    if (mounted.current) {
-      setComposing(false);
-      setCreated("server");
-      onChange({ ...frame, page: next });
-    }
-    return "found";
+    if (uncertainWrite(NEW_ENTRY, day)?.key !== idempotencyKey)
+      rememberUncertain({
+        operation: NEW_ENTRY,
+        key: idempotencyKey,
+        object: day,
+        before: page.entries.map((entry) => entry.id),
+        title: values.title,
+      });
+    return settleDay(day, values.title);
+  }
+
+  /** Check status from the draft's row ("Continue writing"), for the day the draft belongs to. */
+  function checkDraft(date: string, title: string) {
+    settleDay(date, title.trim()).catch(() => undefined);
   }
 
   /** "Continue writing": the form opens on the draft's day, which `showDay` shows first when another day is shown. */
@@ -198,10 +268,27 @@ export function useDayWrite({
     addAction,
     startComposing,
     writeEntry,
-    /** What the entry form writes with (EntryTextForm `submit` and `checkSaved`). */
-    form: { submit: writeEntry, checkSaved, draft },
-    /** Every day's draft, for "Continue writing" (draft-store.ts). */
+    /**
+     * What the entry form writes with (EntryTextForm `submit` and `checkSaved`), and the open outcome of the day's last
+     * save when the form opens after it (`outcome`).
+     */
+    form: {
+      submit: writeEntry,
+      checkSaved,
+      draft,
+      ...(dayUncertain
+        ? {
+            outcome: {
+              key: dayUncertain.key,
+              state: dayUncertain.state,
+            },
+          }
+        : {}),
+    },
+    /** Every day's draft, for "Continue writing" (draft-store.ts), and the open save of a day's draft by its day. */
     drafts,
+    uncertain,
+    checkDraft,
     resume,
     filtered,
   };

@@ -57,10 +57,12 @@ import type {
   SidekickShellProps,
 } from "./shell-parts/shell-types";
 import { useLayerFreshness } from "./shell-parts/use-layer-freshness";
+import { usePressGuard } from "./press-guard";
 import { useBarMeasures, useFrame } from "./shell-parts/use-shell-measures";
 import { useShellKeys } from "./shell-parts/use-shell-keys";
 import { useRoomStrip } from "./shell-parts/room-strip";
 import { useSplitPane, type SplitAsk } from "./shell-parts/use-split-pane";
+import { useSystemBack } from "./shell-parts/use-system-back";
 import "./sidekick-shell.css";
 
 // The shell's public types and helpers live in shell-parts; rooms and tests import them from here.
@@ -150,13 +152,21 @@ export function SidekickShell({
   });
   const { strip, rooms: stripRooms } = roomStrip;
   const stripVisible = strip && (mode === "local" || mode === "reserve");
-  const { narrow, tabsEl, barEl } = useBarMeasures(full, stripVisible, shellEl);
-  // The end of the Back row, where the view on top puts its own pen and ⋯ (BackHeaderActions).
-  const [backSlot, setBackSlot] = useState<HTMLSpanElement | null>(null);
   // A wide frame (≥ 64rem) where the shell drives the rooms: the head is one row, the strip and then the room's own head
   // (RoomHead portals there). Elsewhere each room draws its head in its own row under the strip.
   const headOn = wide && mode === "local" && stripVisible;
+  // The strip or the room picker, whichever room is open: the strip must hold the longest name Mer can carry.
+  const { narrow, moreBare, tabsEl, barEl } = useBarMeasures(
+    full,
+    stripVisible,
+    shellEl,
+    { packed: headOn, more: roomStrip.moreNames },
+  );
+  // The end of the Back row, where the view on top puts its own pen and ⋯ (BackHeaderActions).
+  const [backSlot, setBackSlot] = useState<HTMLSpanElement | null>(null);
   const [headSlot, setHeadSlot] = useState<HTMLDivElement | null>(null);
+  // A press acts only on what it began on, in every room (press-guard.ts).
+  usePressGuard();
 
   // The keys of every room and the keyboard help (`?`).
   const keysOn = full && mode === "local";
@@ -362,26 +372,18 @@ export function SidekickShell({
 
   // System Back (a host that registers it) goes one layer back, as the Back row does; at the root it is the host's. A
   // writing view on the layer on top takes it first (useBackClaim): it closes, or asks, and nothing written is lost.
-  const systemBack = useRef<() => boolean>(() => false);
-  useEffect(() => {
-    systemBack.current = () => {
-      if (dismissMenu) {
-        dismissMenu();
-        return true;
-      }
-      if (!ask && unsaved.takeBack(topLayer?.id)) return true;
-      if (mode !== "local" || !canGoBack(nav)) return false;
-      // A second Back while the question is open is `unsavedKeep`.
-      if (ask) keepEditing();
-      else requestBack();
+  useSystemBack(registerBack, () => {
+    if (dismissMenu) {
+      dismissMenu();
       return true;
-    };
+    }
+    if (!ask && unsaved.takeBack(topLayer?.id)) return true;
+    if (mode !== "local" || !canGoBack(nav)) return false;
+    // A second Back while the question is open is `unsavedKeep`.
+    if (ask) keepEditing();
+    else requestBack();
+    return true;
   });
-  useEffect(() => {
-    if (!registerBack) return undefined;
-    registerBack(() => systemBack.current());
-    return () => registerBack(undefined);
-  }, [registerBack]);
 
   // Esc closes the record beside a list, one step at a time, after a menu, a dialog, a field and the room's own Esc had
   // their turn (they handle it first or take it: useShortcuts skips them). With nothing open the shell does not take
@@ -484,6 +486,7 @@ export function SidekickShell({
                 strip={stripVisible}
                 roomStrip={roomStrip}
                 narrow={narrow}
+                moreBare={moreBare}
                 onChoose={choose}
                 picker={picker}
                 back={

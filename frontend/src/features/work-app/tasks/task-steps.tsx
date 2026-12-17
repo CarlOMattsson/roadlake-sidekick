@@ -29,6 +29,7 @@ export function TaskSteps({
   stepExtra,
   refreshKey = 0,
   onOpenCount,
+  onStepCreated,
 }: {
   taskId: string;
   transport: WorkTransport;
@@ -44,6 +45,8 @@ export function TaskSteps({
    * read, or more Steps than the list holds). The Task's "Markera klar" names them, since completing the Task completes them.
    */
   onOpenCount?: (count: number | undefined) => void;
+  /** Told after `addStep` created a Step, so the Task can say what its pending Ångra leaves as it is. */
+  onStepCreated?: () => void;
 }) {
   const offers = useToolSupport(transport);
   // What the host cannot write is not offered: the checks need both ways of the tick (complete_task_step, and
@@ -250,7 +253,10 @@ export function TaskSteps({
           transport={transport}
           labels={t}
           onWriteStart={steps.startWrite}
-          onCreated={steps.stepCreated}
+          onCreated={(step) => {
+            steps.stepCreated(step);
+            onStepCreated?.();
+          }}
         />
       )}
       {/* The tip right under `addStep`, so the add row follows the last step. */}

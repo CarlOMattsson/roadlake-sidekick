@@ -196,6 +196,15 @@
   }
 }
 
+/* The strip holds every room's glyph but not the longest name Mer can carry (use-shell-measures.ts `moreBare`): in every
+   room Mer's cell draws its open room's glyph and ⌄ alone, named for assistive technology, so the strip keeps its form
+   from room to room instead of giving way to the picker in one of them. A copy being measured keeps its name. */
+.sk-rooms[data-more="bare"]
+  .sk-rooms__more:not([data-measure])
+  .sk-rooms__name {
+  display: none;
+}
+
 /* The touch target is the bar's top 48: from the bar's top edge, 8 above the strip, to the strip's foot,
    so it is 48 whether the bar rests or sticks at the window's top, and it ends where the tab row begins when stuck.
    It does not reach sideways. */

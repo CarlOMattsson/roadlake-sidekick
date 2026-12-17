@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { consumePress } from "../press-guard";
 import { onEscapeKey } from "./key-scope";
 import { finePointer } from "./shortcuts";
 import "./menu.css";
@@ -274,6 +275,8 @@ export function Menu({
       const target = event.target as Node | null;
       if (!target || element.contains(target)) return;
       if (anchorOf()?.contains(target)) return;
+      // The press only closes the menu: what it lands on under the menu is not pressed by the way.
+      consumePress(element.ownerDocument.defaultView ?? window);
       closeRef.current("outside");
     };
     document.addEventListener("pointerdown", outside, true);

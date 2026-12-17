@@ -59,6 +59,7 @@ export function EntryFrame({
   onOpenTask,
   refreshKey,
   onStep,
+  onOpenControl,
   fullscreen = true,
 }: FrameProps & {
   id: string;
@@ -73,6 +74,7 @@ export function EntryFrame({
    * beside its list gives a step that replaces the entry in place, so stepping builds no stack.
    */
   onStep?: (id: string) => void;
+  onOpenControl?: (view: "memory" | "connections") => void; // From the entry's information (EntryInfo).
   /** The keys (`e`, `j`, `k`) work in fullscreen only; an inline view has none. */
   fullscreen?: boolean;
 }) {
@@ -222,13 +224,6 @@ export function EntryFrame({
       .finally(() => setEditing(false));
   }
   const queued = entry ? queuedState(queuedIds, entry.id) : false;
-  const canTrash =
-    queued !== "phone" &&
-    Boolean(transport.trashEntry && transport.restoreEntry) &&
-    phase === "ready" &&
-    entry !== undefined &&
-    mode === "view" &&
-    !trashState.trashed;
   function restoreEntry() {
     trashState.restore(() => {
       reloadEntry();
@@ -389,15 +384,16 @@ export function EntryFrame({
         />
       )}
       {inShell && changes && <BackHeaderActions>{changes}</BackHeaderActions>}
-      {canTrash && (
+      {phase === "ready" && entry && mode === "view" && !trashState.trashed && (
         <EntryMenu
           labels={t}
           disabled={trashState.busy || memory?.busy === true}
-          onTrash={trashState.trash}
+          onTrash={trashState.offered ? trashState.trash : undefined}
           onToggleMemory={memory?.toggle}
-          memoryExcluded={entry?.memory_excluded === true}
-          onPhone={queued !== false}
-          memoryKnown={entry?.memory_excluded !== undefined}
+          memoryExcluded={entry?.memory_excluded}
+          queued={queued}
+          readMemoryStatus={transport.memoryStatus}
+          onOpenControl={onOpenControl}
         />
       )}
       {phase === "ready" && entry && trashState.trashed && (

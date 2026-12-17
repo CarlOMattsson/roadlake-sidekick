@@ -7,6 +7,7 @@
 import { HostToolError } from "@/features/mcp-apps/bridge";
 
 import type { TakeBackResult } from "@/features/mcp-apps/room-types";
+import { forgetAllWrites } from "@/features/mcp-apps/uncertain-writes";
 
 import { isRecord } from "./companion-plan";
 import type { Planned, Queueable } from "./companion-plan";
@@ -64,7 +65,10 @@ export class TransportOutbox {
   private readonly listeners = new Set<() => void>();
   private readonly endListeners = new Set<() => void>();
 
-  constructor(private readonly native: NativeForTransport) {}
+  constructor(private readonly native: NativeForTransport) {
+    // Writes whose answer never came belong to this pairing: they are forgotten with it.
+    this.onPairingEnded(forgetAllWrites);
+  }
 
   /** The outbox as the phone holds it; nothing when it cannot be read. */
   async writes() {

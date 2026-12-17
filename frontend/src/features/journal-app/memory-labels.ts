@@ -7,7 +7,7 @@ export const memoryEn = {
   entryBringBackIntoMemory: "Bring back into memory",
   entryOutOfMemory: "Kept out of memory",
   entryKeptOutOfMemory:
-    "The entry is kept out of memory. What Claude already remembered about it is forgotten within a few minutes.",
+    "The entry is kept out of memory. What Sidekick already remembered about it is forgotten within a few minutes. Access to the entry doesn’t change.",
   entryBackInMemory: "The entry is part of the memory again.",
   entryMemoryFailed: "Couldn’t change the memory setting of the entry.",
 };
@@ -16,7 +16,7 @@ export const memorySv: typeof memoryEn = {
   entryBringBackIntoMemory: "Ta med i minnet igen",
   entryOutOfMemory: "Utanför minnet",
   entryKeptOutOfMemory:
-    "Anteckningen hålls utanför minnet. Det Claude redan mindes om den glöms inom några minuter.",
+    "Anteckningen hålls utanför minnet. Det Sidekick redan mindes om den glöms inom några minuter. Åtkomsten till anteckningen ändras inte.",
   entryBackInMemory: "Anteckningen är med i minnet igen.",
   entryMemoryFailed: "Det gick inte att ändra minnesvalet för anteckningen.",
 };

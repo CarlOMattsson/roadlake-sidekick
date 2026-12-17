@@ -381,12 +381,99 @@
   margin-top: 0;
 }
 
-/* The changes the owner opened before approving: a short list in body type under its lead. */
-.sidekick-work .work-ai-changes ul {
-  margin: var(--sk-s1) 0 0;
-  padding-inline-start: 1.25rem;
-  font: var(--sk-type-body);
+/* What changed since the owner read or approved the plan (ai-plan-changes.tsx): a framed block under the plan's state,
+   the warning edge while the owner has yet to see it, a quiet hairline after. Each changed Step as in the summary,
+   each part as its name over "Tidigare" and "Nu", the earlier text in the quieter colour. */
+.sidekick-work .work-ai-changes {
+  margin: var(--sk-s2) 0 var(--sk-s3);
+  padding: var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-line);
+  border-radius: var(--sk-radius-card);
 }
-.sidekick-work .work-ai-changes li + li {
+.sidekick-work .work-ai-changes[data-unread] {
+  border-color: var(--sk-warning-line);
+  border-inline-start-width: 4px;
+}
+.sidekick-work .work-ai-changes > p {
+  margin: var(--sk-s2) 0 0;
+}
+.sidekick-work .work-ai-changes > .work-ai-lead {
+  margin: 0;
+}
+.sidekick-work .work-ai-change {
+  margin: var(--sk-s3) 0 0;
+}
+.sidekick-work .work-ai-change > .work-ai-spec {
   margin-top: var(--sk-s1);
+}
+.sidekick-work .work-ai-change-kind {
+  margin: var(--sk-s1) 0 0;
+  color: var(--sk-fg);
+  font: var(--sk-type-meta);
+}
+.sidekick-work .work-ai-was {
+  margin: var(--sk-s2) 0 0;
+  font: var(--sk-type-meta);
+}
+.sidekick-work .work-ai-was > dt {
+  color: var(--sk-fg);
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-work .work-ai-was > dd {
+  display: grid;
+  grid-template-columns: 4.75em minmax(0, 1fr);
+  column-gap: var(--sk-s2);
+  margin: 2px 0 0;
+  color: var(--sk-fg);
+  overflow-wrap: anywhere;
+}
+.sidekick-work .work-ai-was > dd.work-ai-was-before {
+  color: var(--sk-fg-2);
+}
+.sidekick-work .work-ai-was-tag {
+  color: var(--sk-muted);
+}
+.sidekick-work .work-ai-changes > .work-ai-actions {
+  margin-top: var(--sk-s3);
+}
+
+/* A draft against a newer saved plan: the dashed frame keeps its shape; the versions compared inside it, and in the
+   form the saved version under the Step it differs on, each as its name over its text. */
+.sidekick-work .work-ai-draft[data-conflict] {
+  border-color: var(--sk-warning-line);
+}
+/* The comparison opens under its own toggle, which sits at the text's edge (the quiet button's inset taken back). */
+.sidekick-work .work-ai-draft > .work-ai-compare-toggle {
+  margin: var(--sk-s1) 0 0 calc(var(--sk-hairline) - var(--sk-s4));
+}
+.sidekick-work .work-ai-compare {
+  margin-top: var(--sk-s1);
+}
+.sidekick-work .work-ai-compare > .work-ai-meta {
+  margin-top: var(--sk-s2);
+}
+.sidekick-work .work-ai-versions {
+  margin: var(--sk-s1) 0 0;
+}
+.sidekick-work .work-ai-versions > dt {
+  margin-top: var(--sk-s1);
+  color: var(--sk-muted);
+  font: var(--sk-type-meta);
+}
+.sidekick-work .work-ai-versions > dd {
+  margin: 0;
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  overflow-wrap: anywhere;
+}
+.sidekick-work .work-ai-saved {
+  margin-top: var(--sk-s2);
+  padding: var(--sk-s2) var(--sk-s3);
+  border-inline-start: 4px solid var(--sk-warning-line);
+}
+.sidekick-work .work-ai-saved > .work-ai-consequence {
+  margin: 0;
+}
+.sidekick-work .work-ai-saved > button {
+  margin-top: var(--sk-s2);
 }

@@ -104,11 +104,14 @@ export const approvalEn = {
   behind: "Couldn’t get the latest version",
   behindBody: "The draft may have changed, so nothing can be approved now.",
   unsure: "It’s unclear whether your choice was saved",
-  /** The answer to a decision was lost and the read after it failed too: the state is checked, never tried again blind. */
+  /**
+   * The answer to a decision was lost: whether it was recorded is not known, so the state is checked, never tried again
+   * blind. Said over the draft and on the matter's row in the queue.
+   */
   unchecked: {
-    approve: "The approval couldn’t be checked",
-    revoke: "The withdrawal couldn’t be checked",
-    reopen: "Couldn’t check whether the draft was opened",
+    approve: "Unclear whether the approval was recorded",
+    revoke: "Unclear whether the withdrawal was recorded",
+    reopen: "Unclear whether the draft was opened again",
   } satisfies Record<Decision, string>,
   uncheckedBody: {
     approve: "The connection to Sidekick broke after you confirmed.",
@@ -117,6 +120,10 @@ export const approvalEn = {
   } satisfies Record<Decision, string>,
   checkStatus: "Check status",
   checkingStatus: "Checking…",
+  /** The check itself could not be made: the outcome is as open as before. */
+  checkFailed: "Couldn’t check right now.",
+  /** The check found nothing recorded. */
+  notDone: "Not done",
   /** The check found the choice still being saved: it is asked again in a moment. */
   stillSaving: "Still saving …",
   /** The check found nothing recorded: the same choice can be sent again with the same key. */
@@ -132,6 +139,14 @@ export const approvalEn = {
   notSent: "Not sent",
   sendHint: (connection: string) =>
     `Ask Claude to send it through ${connection} while the approval holds.`,
+  /**
+   * Where this view cannot ask Claude (the phone): the same sentence naming the reply by its subject, then the exact
+   * instruction to copy. The instruction changes nothing: only Claude's sending does, while the approval holds.
+   */
+  sendHintAbout: (subject: string, connection: string) =>
+    `Ask Claude to send your approved reply about “${subject}” through ${connection} while the approval holds.`,
+  sendInstruction: (subject: string) =>
+    `Send my approved reply about “${subject}” in Sidekick.`,
   revoke: "Withdraw approval",
   revoking: "Withdrawing…",
   askSend: "Ask Claude to send",
@@ -296,9 +311,9 @@ export const approvalSv: ApprovalLabels = {
   behindBody: "Utkastet kan ha ändrats, så inget går att godkänna just nu.",
   unsure: "Det är oklart om ditt val sparades",
   unchecked: {
-    approve: "Godkännandet kunde inte kontrolleras",
-    revoke: "Återkallandet kunde inte kontrolleras",
-    reopen: "Det gick inte att kontrollera om utkastet öppnades",
+    approve: "Oklart om godkännandet registrerades",
+    revoke: "Oklart om återkallandet registrerades",
+    reopen: "Oklart om utkastet öppnades igen",
   },
   uncheckedBody: {
     approve: "Kontakten med Sidekick bröts efter bekräftelsen.",
@@ -307,6 +322,8 @@ export const approvalSv: ApprovalLabels = {
   },
   checkStatus: "Kontrollera status",
   checkingStatus: "Kontrollerar…",
+  checkFailed: "Det gick inte att kontrollera just nu.",
+  notDone: "Inte genomfört",
   stillSaving: "Sparas fortfarande …",
   notRecorded: "Det gick inte igenom. Det är säkert att försöka igen.",
   approveFailed: "Godkännandet sparades inte. Försök igen.",
@@ -317,6 +334,10 @@ export const approvalSv: ApprovalLabels = {
   notSent: "Inte skickat",
   sendHint: (connection) =>
     `Be Claude skicka det via ${connection} medan godkännandet gäller.`,
+  sendHintAbout: (subject, connection) =>
+    `Be Claude skicka ditt godkända svar om ”${subject}” via ${connection} medan godkännandet gäller.`,
+  sendInstruction: (subject) =>
+    `Skicka mitt godkända svar om ”${subject}” i Sidekick.`,
   revoke: "Återkalla",
   revoking: "Återkallar…",
   askSend: "Be Claude skicka",

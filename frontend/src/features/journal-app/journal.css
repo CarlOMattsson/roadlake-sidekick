@@ -1486,3 +1486,26 @@ button.journal-entry-card {
   width: var(--sk-chevron, 24px);
   height: var(--sk-chevron, 24px);
 }
+/* A draft whose save got no answer: the card takes the warning's tone, says what is known, and its act is Check
+   status, on a line of its own so it never squeezes the title at 320 px or with large text. */
+.sidekick-journal .journal-draft-resume__row[data-open] {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2px;
+  border: 1px solid var(--sk-warning-line);
+  background: var(--sk-warning-bg);
+}
+.sidekick-journal
+  .journal-draft-resume__row[data-open]
+  .journal-draft-resume__lead {
+  color: var(--sk-warning-fg);
+}
+.sidekick-journal .journal-draft-resume__act {
+  margin-top: var(--sk-s1);
+  font: var(--sk-type-row);
+  font-weight: 600;
+  color: var(--sk-fg);
+}
+/* The draft's day ("3 nov") never splits across lines. */
+.sidekick-journal .journal-draft-resume__what time {
+  white-space: nowrap;
+}

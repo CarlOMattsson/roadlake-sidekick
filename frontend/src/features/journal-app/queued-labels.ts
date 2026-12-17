@@ -15,20 +15,24 @@ export const queuedEn = {
   /** Leaving a new entry with text in it: the text is kept for later, or discarded. */
   draftKeepAsk: "Keep the draft for later?",
   draftKeep: "Keep draft",
-  /** The entry's ⋯ names where the entry is kept and whether memory reads it, under this heading. */
-  entryInfo: "About this entry",
-  entryStoredOnServer: "Saved on your Sidekick server",
-  entryStoredOnPhone: "Saved on this phone · waiting for a network connection",
-  entryMemoryUsed: "Sidekick’s memory: used as a source",
-  entryMemoryNotUsed: "Sidekick’s memory: not used as a source",
   /** A save sent with no answer back: whether it was made is not known until Check status has read the day. */
   entrySaveUnknown:
-    "Couldn’t confirm whether the entry was saved. Your text is still here.",
+    "Unclear whether the entry was saved. Your text is still here.",
   entryCheckFailed: "Couldn’t check right now. Your text is still here.",
   /** The check found the save still being handled: Check status asks again. */
   entryStillSaving: "Still saving … Your text is still here.",
   checkStatus: "Check status",
   checkingStatus: "Checking…",
+  /**
+   * A day's draft whose save got no answer, on its "Continue writing" row: what is known, and the row's one act, Check
+   * status. Surely not saved, the row offers the draft again.
+   */
+  draftSaveOpen: "Unclear whether the entry was saved",
+  draftStillSaving: "Still saving",
+  draftCheckFailed: "Couldn’t check right now",
+  draftNotSaved: "Not saved",
+  checkDraftName: (title: string, day: string) =>
+    `Check status: ${title}, ${day}`,
 };
 export const queuedSv: typeof queuedEn = {
   queued: "Väntar på nätet",
@@ -39,16 +43,16 @@ export const queuedSv: typeof queuedEn = {
     `Fortsätt skriva: ${title}, ${day}`,
   draftKeepAsk: "Behålla utkastet till senare?",
   draftKeep: "Behåll utkast",
-  entryInfo: "Information om anteckningen",
-  entryStoredOnServer: "Sparad på din Sidekick-server",
-  entryStoredOnPhone: "Sparad på den här telefonen · väntar på nätanslutning",
-  entryMemoryUsed: "Sidekicks minne: används som källa",
-  entryMemoryNotUsed: "Sidekicks minne: används inte som källa",
-  entrySaveUnknown:
-    "Det gick inte att kontrollera om anteckningen sparades. Din text finns kvar här.",
+  entrySaveUnknown: "Oklart om anteckningen sparades. Din text finns kvar här.",
   entryCheckFailed:
     "Det gick inte att kontrollera just nu. Din text finns kvar här.",
   entryStillSaving: "Sparas fortfarande … Din text finns kvar här.",
   checkStatus: "Kontrollera status",
   checkingStatus: "Kontrollerar…",
+  draftSaveOpen: "Oklart om anteckningen sparades",
+  draftStillSaving: "Sparas fortfarande",
+  draftCheckFailed: "Det gick inte att kontrollera just nu",
+  draftNotSaved: "Sparades inte",
+  checkDraftName: (title: string, day: string) =>
+    `Kontrollera status: ${title}, ${day}`,
 };

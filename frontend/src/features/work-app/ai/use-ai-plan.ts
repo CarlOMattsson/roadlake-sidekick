@@ -13,17 +13,37 @@ import {
 } from "../transport/transport";
 import {
   acknowledgeChange,
-  planChanges,
+  comparisonFor,
+  diffEmpty,
+  keepPlanReview,
+  planDiff,
+  planReview,
   reviewAfter,
-  type PlanChange,
+  type PlanDiff,
   type PlanReview,
 } from "./plan-review";
+import { needsApproval } from "./ai-labels";
 import { useAiPlanWrite } from "./use-ai-plan-write";
 import { serverRunActive, useAiServerRun } from "./use-ai-server-run";
 
 export type AiPlanPhase = "loading" | "ready" | "error";
-/** The approval click: what it last did. A failure keeps its closed reason; `conflict` means the digest was stale. */
-export type AiApproval = "idle" | "busy" | "approved" | WriteFailure;
+/**
+ * The approval click: what it last did. A failure keeps its closed reason; `conflict` means the digest was stale;
+ * `moved` means the answer came back with other content than the version the owner approved (a change while the phone
+ * asked for its screen lock).
+ */
+export type AiApproval = "idle" | "busy" | "approved" | "moved" | WriteFailure;
+
+/**
+ * What the plan on screen is compared with: `diff`, what changed since the owner read (`since: "read"`) or approved it
+ * (`"approval"`), `unread` while the owner has yet to see it; without `diff`, the plan changed since its approval and
+ * there is no approved version on this device to compare with.
+ */
+export type PlanComparison = {
+  diff?: PlanDiff;
+  unread: boolean;
+  since: "read" | "approval";
+};
 
 /**
  * A Task's plan for AI steps, read while the Task is marked as possible with AI and the host answers get_ai_plan. The
@@ -34,8 +54,9 @@ export type AiApproval = "idle" | "busy" | "approved" | WriteFailure;
  * stop when no run is under way or the view closes. `write` is the owner writing the plan by hand, where there is no
  * Claude to ask (use-ai-plan-write.ts); `onTaskChanged` reads the Task again, because writing a plan marks it as
  * possible with AI. A plan that waits for approval and arrives with other content than the owner read
- * (plan-review.ts) cannot be approved until the owner has opened the change (`showChange`); the change then stays
- * listed until the plan is approved.
+ * (plan-review.ts) cannot be approved until the owner has seen the change (`showChange`); the change then stays
+ * listed until the plan is approved. An approval whose answer differs from the version approved (a change while the
+ * phone asked for its screen lock) is `moved`, never `approved`.
  */
 export function useAiPlan(
   transport: WorkTransport,
@@ -63,30 +84,25 @@ export function useAiPlan(
   // Bumped when a watched read settles, so the next one is scheduled; and when the watch began.
   const [beats, setBeats] = useState(0);
   const watchedSince = useRef<number | undefined>(undefined);
-  // What the owner has read of the plan, and the changes they opened before approving. Kept per Task for the session,
-  // so a plan changed while the owner was in another room or view is still held when they come back. The review is
-  // held together with the Task it belongs to: the Task can be unknown when the view mounts, and the stored review is
-  // taken up when its id arrives, never replaced by an empty one.
+  // What the owner has read and approved of the plan, and the change they opened before approving. Kept per Task for
+  // the session (plan-review.ts), so a plan changed while the owner was in another room or view, or the app was
+  // reloaded, is still compared when they come back. The review is held together with the Task it belongs to: the
+  // Task can be unknown when the view mounts, and the stored review is taken up when its id arrives, never replaced by
+  // an empty one.
   const [held, setHeld] = useState<{ id?: string; review: PlanReview }>(() => ({
     id: taskId,
-    review: (taskId && readPlans.get(taskId)) || {},
+    review: planReview(taskId),
   }));
-  if (held.id !== taskId)
-    setHeld({
-      id: taskId,
-      review: (taskId && readPlans.get(taskId)) || {},
-    });
+  if (held.id !== taskId) setHeld({ id: taskId, review: planReview(taskId) });
   const review = held.review;
   useEffect(() => {
-    if (held.id) readPlans.set(held.id, held.review);
+    if (held.id) keepPlanReview(held.id, held.review);
   }, [held]);
-  const [shownChanges, setShownChanges] = useState<PlanChange[]>();
   const see = useCallback((next: WorkAiPlan, own = false) => {
     setHeld((now) => ({
       id: now.id,
       review: reviewAfter(now.review, next, own),
     }));
-    if (own) setShownChanges(undefined);
   }, []);
 
   /**
@@ -205,16 +221,33 @@ export function useAiPlan(
     );
     pending.current = claimed;
     setApproval("busy");
+    // The version the owner approved, compared with the answer: a change that came while the phone asked for its
+    // screen lock is shown, never taken as approved in silence.
+    const clicked = plan;
     transport
       .approveAiPlan(plan.task_id, plan.digest, claimed.key)
       .then(
         (result) => {
           pending.current = undefined;
           if (!mounted.current) return;
-          shownPlan.current = result.plan;
-          setPlan(result.plan);
-          see(result.plan, true);
-          setApproval("approved");
+          const next = result.plan;
+          shownPlan.current = next;
+          setPlan(next);
+          if (diffEmpty(planDiff(clicked, next))) {
+            see(next, true);
+            setApproval("approved");
+            return;
+          }
+          setHeld((now) => {
+            const read = { ...now.review, seen: clicked };
+            return {
+              id: now.id,
+              review: needsApproval(next)
+                ? reviewAfter(read, next, false)
+                : { ...reviewAfter(read, next, true), opened: clicked },
+            };
+          });
+          setApproval("moved");
         },
         (error: unknown) => {
           if (mounted.current) setApproval(writeFailure(error));
@@ -247,17 +280,23 @@ export function useAiPlan(
 
   const server = useAiServerRun(transport, plan, take, refresh);
 
-  // The changes since the owner read the plan, while they have not opened them.
-  const unread = useMemo(
-    () =>
-      review.changedFrom && plan ? planChanges(review.changedFrom, plan) : [],
-    [review.changedFrom, plan],
-  );
-  /** Opens the change: it is listed over the approval, and the plan can be approved as it now is. */
+  // What the plan on screen is compared with (plan-review.ts), and what differs.
+  const comparison = useMemo((): PlanComparison | undefined => {
+    if (!plan || plan.state === "none") return undefined;
+    const { from, unread, unknown } = comparisonFor(review, plan);
+    const diff = from ? planDiff(from, plan) : undefined;
+    if (diff && !diffEmpty(diff))
+      return {
+        diff,
+        unread,
+        since: from?.state === "approved" ? "approval" : "read",
+      };
+    return unknown ? { unread: false, since: "approval" } : undefined;
+  }, [review, plan]);
+  /** The owner has seen the change listed: the plan can be approved as it now is, and the change stays listed. */
   function showChange() {
     if (!plan || !review.changedFrom) return;
-    setShownChanges(unread);
-    setHeld({ id: held.id, review: acknowledgeChange(plan) });
+    setHeld({ id: held.id, review: acknowledgeChange(review, plan) });
   }
 
   return {
@@ -272,11 +311,11 @@ export function useAiPlan(
     retry,
     approval,
     approve,
-    /** The plan changed since the owner read it: approving waits until the change is opened (`showChange`). */
+    /** The plan changed since the owner read it: approving waits until the change is seen (`showChange`). */
     changed: Boolean(review.changedFrom),
     showChange,
-    /** The changes the owner opened, listed over the approval until the plan is approved or written again. */
-    shownChanges,
+    /** What changed since the owner read or approved the plan, while it differs; undefined when nothing is known to. */
+    comparison,
     reloadAfterConflict,
     reviewed,
     byStep,
@@ -287,9 +326,6 @@ export function useAiPlan(
   };
 }
 export type AiPlanState = ReturnType<typeof useAiPlan>;
-
-/** The review of each Task's plan this session (by Task id): what the owner read, outliving a closed view. */
-const readPlans = new Map<string, PlanReview>();
 
 const WATCH_FAST_MS = 4_000;
 const WATCH_SLOW_MS = 15_000;

@@ -2,7 +2,6 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { aiUsageShown } from "../../mcp-apps/ai-usage-shown";
 import { ConfirmationNote } from "../../mcp-apps/ui/confirmation-note";
 import { ChevronDownIcon } from "../../mcp-apps/ui/icons";
-import { MessageBox } from "../../mcp-apps/ui/message-box";
 import { RoomMessageContext } from "../../mcp-apps/ui/room-context";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import { usd } from "../../mcp-apps/ui/usd";
@@ -15,7 +14,8 @@ import {
 } from "./ai-labels";
 import { PlanDraftNotice } from "./ai-plan-draft-notice";
 import { AiPlanEditor } from "./ai-plan-editor";
-import type { PlanChange } from "./plan-review";
+import { PlanChanges } from "./ai-plan-changes";
+import { draftStanding, rowsOf } from "./plan-draft";
 import type { AiPlanState } from "./use-ai-plan";
 import "./ai.css";
 
@@ -25,13 +25,14 @@ import "./ai.css";
  * - writing: the form (ai-plan-editor.tsx), under the Task's title, so what the plan is for stays in view; once it holds
  *   changes the heading says "Utkast, inte sparat".
  * - a draft left (the form left with changes, plan-draft.ts): under the heading, apart from the plan that is saved,
- *   "Utkast, inte sparat" with "Fortsätt skriva" and "Kasta utkastet", in place of "Skriv plan" and "Ändra planen".
+ *   "Utkast, inte sparat" with "Fortsätt skriva" and "Kasta utkastet", in place of "Skriv plan" and "Ändra planen";
+ *   how it stands against the plan saved since is said there (ai-plan-draft-notice.tsx).
  * - waiting for the owner (a draft, or a plan changed since its approval): the state under the heading, then the
  *   decision in one piece: how many Steps Claude does, each of them with its whole instruction, that the owner does the
  *   rest, what it may cost, what approving starts and does not, and "Godkänn planen" last. Nothing of what is approved
- *   is folded away, and the Task it is for is named under the heading. A plan that changed after the owner read it
- *   says "Innehållet har ändrats" with "Visa ändringen" in the approve button's place; once opened, the changes are
- *   listed over the approval.
+ *   is folded away, and the Task it is for is named under the heading. A plan that changed after the owner read or
+ *   approved it lists what changed, step by step, under its state (ai-plan-changes.tsx), with "Jag har sett
+ *   ändringarna" in the approve button's place until the owner has seen it.
  * - approved: "✓ Godkänd 14:02" and one line of where Claude's Steps stand ("Claude gör 1 av 3 steg · 1 att granska");
  *   "Visa planen" opens the same summary. Each Claude Step's run stands on the Step itself in the list below; where the
  *   server runs Steps, "Kör nästa steg" ("Kör igen" after a failure).
@@ -120,6 +121,11 @@ export function AiPlanCard({
         <PlanDraftNotice
           labels={a}
           saved={phase === "ready" ? plan?.state !== "none" : undefined}
+          standing={
+            phase === "ready" && plan
+              ? draftStanding(draft, rowsOf(plan))
+              : undefined
+          }
           onResume={write.start}
           onDiscard={() => write.keepDraft(undefined)}
         />
@@ -164,28 +170,35 @@ export function AiPlanCard({
         <>
           {/* The Task the approval is for, on the same surface as the button. */}
           {waiting && <p className="work-ai-context">{plan.task_title}</p>}
-          <PlanState plan={plan} labels={a} locale={locale} />
+          {/* A plan changed since its approval with the change listed: the list's heading says so in place of the state. */}
+          {!(
+            plan.state === "changed_since_approval" && ai.comparison?.diff
+          ) && (
+            <PlanState
+              plan={plan}
+              labels={a}
+              locale={locale}
+              unknown={Boolean(ai.comparison && !ai.comparison.diff)}
+            />
+          )}
           {write.status === "saved" && waiting && (
             <p role="status" className="work-ai-meta">
               {a.planSaved}
             </p>
           )}
+          {ai.comparison?.diff && (
+            // What changed comes first: the news, before the whole plan it changed.
+            <PlanChanges
+              comparison={{ ...ai.comparison, diff: ai.comparison.diff }}
+              labels={a}
+              locale={locale}
+              onSeen={waiting && approveOffered ? ai.showChange : undefined}
+            />
+          )}
           {waiting || planOpen ? (
             <PlanSummary plan={plan} labels={a} locale={locale} />
           ) : (
             <p className="work-ai-meta">{progressLine(plan, a)}</p>
-          )}
-          {waiting && ai.shownChanges && ai.shownChanges.length > 0 && (
-            <ChangeList changes={ai.shownChanges} labels={a} locale={locale} />
-          )}
-          {waiting && approveOffered && ai.changed && (
-            <MessageBox
-              severity="warning"
-              title={a.planChangedTitle}
-              action={{ label: a.showChange, onClick: ai.showChange }}
-            >
-              {a.planChangedText}
-            </MessageBox>
           )}
           {approvable && approval !== "approved" && (
             // What the approval starts and what it does not, right before the button.
@@ -264,70 +277,29 @@ export function AiPlanCard({
   );
 }
 
-/** One change in the owner's words. */
-function changeText(change: PlanChange, a: AiLabels, locale: string): string {
-  const c = a.planChange;
-  switch (change.kind) {
-    case "task":
-      return c.task(change.title);
-    case "description":
-      return c.description;
-    case "added":
-      return c.added(change.title, change.ai);
-    case "removed":
-      return c.removed(change.title);
-    case "renamed":
-      return c.renamed(change.from, change.to);
-    case "performer":
-      return c.performer(change.title, change.ai);
-    case "instruction":
-      return c.instruction(change.title);
-    case "terms":
-      return c.terms(change.title);
-    case "actions":
-      return c.actions(change.title);
-    case "cap":
-      return c.cap(usd(change.usd, locale));
-  }
-}
-
-/** The changes the owner opened, over the approval: what is new in the plan shown above. */
-function ChangeList({
-  changes,
-  labels: a,
-  locale,
-}: {
-  changes: readonly PlanChange[];
-  labels: AiLabels;
-  locale: string;
-}) {
-  return (
-    <div className="work-ai-changes" role="status">
-      <p className="work-ai-lead">{a.changesHeading}</p>
-      <ul>
-        {changes.map((change, index) => (
-          <li key={index}>{changeText(change, a, locale)}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /**
  * The plan's state under the heading: "Väntar på ditt godkännande" (what waits for the owner, in the attention colour),
- * "✓ Godkänd 14:02", or "Ändrad efter godkännandet" (the warning, as a changed letter in Kommunikation).
+ * "✓ Godkänd 14:02", or "Ändrad efter godkännandet" (the warning, as a changed letter in Kommunikation), which says
+ * "Planen har ändrats. Granska hela planen igen." when what changed cannot be shown.
  */
 function PlanState({
   plan,
   labels: a,
   locale,
+  unknown,
 }: {
   plan: WorkAiPlan;
   labels: AiLabels;
   locale: string;
+  /** Changed since its approval, with no approved version on this device to compare with. */
+  unknown: boolean;
 }) {
   if (plan.state === "changed_since_approval")
-    return <p className="work-ai-state work-ai-state--changed">{a.changed}</p>;
+    return (
+      <p className="work-ai-state work-ai-state--changed">
+        {unknown ? a.changedUnknown : a.changed}
+      </p>
+    );
   if (plan.state === "approved" && plan.approved_at)
     return (
       <p className="work-ai-state work-ai-state--approved">
@@ -364,6 +336,13 @@ function ApprovalNotice({
       </p>
     );
   }
+  // The answer differs from the version approved: what changed is listed under the plan's state.
+  if (approval === "moved")
+    return (
+      <p role="alert" className="work-ai-consequence">
+        {ai.plan && needsApproval(ai.plan) ? a.movedWaiting : a.movedApproved}
+      </p>
+    );
   if (approval === "conflict")
     return (
       <div role="alert" className="work-banner">

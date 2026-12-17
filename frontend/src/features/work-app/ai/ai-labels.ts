@@ -68,9 +68,28 @@ export const aiLabelsSv = {
   discardDraft: "Kasta utkastet",
   discardDraftQuestion: "Kasta utkastet? Det går inte att få tillbaka.",
   keepDraft: "Behåll",
-  /** A draft taken up on a plan that changed since it was begun. */
-  draftMoved:
-    "Planen har ändrats sedan du började på utkastet. Se över stegen innan du sparar.",
+  /** A draft whose Steps the saved plan left alone, while other Steps were updated: they are named. */
+  draftOthers: (steps: string) =>
+    `${steps} har uppdaterats sedan du började. Dina ändringar finns kvar.`,
+  /** A Step the draft changed was changed in the saved plan too: both versions are kept until the owner chooses. */
+  draftConflictTitle: "Planen har ändrats sedan du började skriva",
+  draftConflictText:
+    "Dina ändringar finns kvar på telefonen. Det finns också en nyare sparad version.",
+  compareVersions: "Jämför versionerna",
+  hideCompare: "Dölj jämförelsen",
+  continueMine: "Fortsätt med mitt utkast",
+  mineVersion: "Ditt utkast",
+  savedVersion: "Sparad nu",
+  ownerDoesStep: "Du gör steget själv.",
+  stepGone: "Steget finns inte längre i planen.",
+  alsoUpdated: (steps: string) => `${steps} har också uppdaterats.`,
+  /** In the form, under a Step whose saved version changed too. */
+  draftOverwrites:
+    "Sparar du ersätter ditt utkast den nyare sparade versionen av steget.",
+  useSaved: "Använd den sparade",
+  /** "Steg 3", "Steg 1 och 3": Steps named by their place. */
+  stepsNamed: (numbers: readonly number[]) =>
+    `Steg ${listOf(numbers.map(String), "och")}`,
   planTitleRequired: "Skriv vad steget gäller.",
   planGoalRequired: "Skriv en instruktion till Claude.",
   planSaved: "Planen är sparad. Läs igenom den och godkänn när du är nöjd.",
@@ -85,28 +104,49 @@ export const aiLabelsSv = {
   changeMessage: (title: string, id: string) =>
     `Jag vill ändra AI-planen för uppgiften "${title}" (id ${id}).`,
   approve: "Godkänn planen",
-  /** The plan changed after the owner read it: shown instead of the approve button until the change is opened. */
-  planChangedTitle: "Innehållet har ändrats",
-  planChangedText:
-    "Planen ändrades efter att du läste den. Se vad som är nytt innan du godkänner.",
-  showChange: "Visa ändringen",
-  /** Over the opened change, before the approval. */
+  /**
+   * The plan changed after the owner read or approved it: what changed, step by step, in place of the approve button
+   * until the owner has seen it.
+   */
+  changedSinceRead: "Planen har ändrats sedan du läste den",
+  changedSinceApproval: "Planen har ändrats sedan du godkände den",
+  showChange: "Jag har sett ändringarna",
+  /** Over the change the owner has seen, before the approval. */
   changesHeading: "Ändrat sedan du läste planen",
-  planChange: {
-    task: (title: string) => `Uppgiften heter nu ”${title}”`,
-    description: "Uppgiftens beskrivning har ändrats",
-    added: (title: string, ai: boolean) =>
-      ai ? `Nytt steg för Claude: ”${title}”` : `Nytt steg: ”${title}”`,
-    removed: (title: string) => `Borttaget steg: ”${title}”`,
-    renamed: (from: string, to: string) => `”${from}” heter nu ”${to}”`,
-    performer: (title: string, ai: boolean) =>
-      ai ? `Claude gör nu ”${title}”` : `Du gör nu ”${title}” själv`,
-    instruction: (title: string) => `Ny instruktion för ”${title}”`,
-    terms: (title: string) =>
-      `Ändrade villkor för ”${title}” (underlag, resultat eller kostnad)`,
-    actions: (title: string) => `Ändrade åtgärder i ”${title}”`,
-    cap: (usd: string) => `Ny kostnadsgräns för uppgiften: ${usd}`,
+  changesSinceApproval: "Ändrat sedan du godkände planen",
+  /** A plan changed since its approval with no approved version on this device to compare with. */
+  changedUnknown: "Planen har ändrats. Granska hela planen igen.",
+  diff: {
+    before: "Tidigare",
+    after: "Nu",
+    added: (ai: boolean): string => (ai ? "Nytt steg för Claude" : "Nytt steg"),
+    removed: "Borttaget ur planen",
+    renamed: "Namn",
+    performer: (ai: boolean): string =>
+      ai ? "Claude gör nu steget." : "Du gör nu steget själv.",
+    note: "Anteckning",
+    actions: "Åtgärder",
+    none: "Inga",
+    part: {
+      goal: "Instruktion",
+      doneWhen: "När det är klart",
+      tools: "Underlag",
+      output: "Resultat",
+      asks: "Frågor till dig",
+      budget: "Högst per försök",
+      other: "Övriga villkor har ändrats.",
+    },
+    task: "Uppgiftens namn",
+    cap: "Tak för uppgiften",
+    description: "Uppgiftens beskrivning har ändrats.",
+    othersSame: "Övriga steg är oförändrade.",
+    stepsSame: "Stegen är oförändrade.",
   },
+  /** The approval's answer came back with other content than the version the owner approved. */
+  movedApproved:
+    "Godkänd, men planen ändrades medan du bekräftade. Se vad som är nytt.",
+  movedWaiting:
+    "Planen ändrades medan du bekräftade. Godkännandet gäller inte den nya versionen.",
   /** Over the approve button: what approving does and does not start, bold first sentence then the rest. */
   approveLead: "Inget körs nu.",
   approveRunner:
@@ -116,7 +156,7 @@ export const aiLabelsSv = {
   confirmOnPhone: "Bekräftas med telefonens skärmlås.",
   draft: "Väntar på ditt godkännande",
   approvedAt: (when: string) => `Godkänd ${when}`,
-  changed: "Ändrad efter godkännandet. Granska och godkänn igen.",
+  changed: "Ändrad efter godkännandet",
   /** The plan's summary: how many Steps Claude does, and that the owner does the rest. */
   claudeDoes: (n: number, total: number) => `Claude gör ${n} av ${total} steg`,
   ownerDoes: (n: number) =>
@@ -284,8 +324,25 @@ export const aiLabelsEn: AiLabels = {
   discardDraft: "Discard draft",
   discardDraftQuestion: "Discard the draft? It cannot be brought back.",
   keepDraft: "Keep it",
-  draftMoved:
-    "The plan has changed since you started the draft. Check the steps before you save.",
+  draftOthers: (steps) =>
+    `${steps} ${steps.includes(" and ") ? "have" : "has"} been updated since you started. Your changes are kept.`,
+  draftConflictTitle: "The plan has changed since you started writing",
+  draftConflictText:
+    "Your changes are still on the phone. There is also a newer saved version.",
+  compareVersions: "Compare the versions",
+  hideCompare: "Hide the comparison",
+  continueMine: "Continue with my draft",
+  mineVersion: "Your draft",
+  savedVersion: "Saved now",
+  ownerDoesStep: "You do the step yourself.",
+  stepGone: "The step is no longer in the plan.",
+  alsoUpdated: (steps) =>
+    `${steps} ${steps.includes(" and ") ? "have" : "has"} also been updated.`,
+  draftOverwrites:
+    "If you save, your draft replaces the newer saved version of the step.",
+  useSaved: "Use the saved one",
+  stepsNamed: (numbers) =>
+    `${numbers.length === 1 ? "Step" : "Steps"} ${listOf(numbers.map(String), "and")}`,
   planTitleRequired: "Write what the step is about.",
   planGoalRequired: "Write instructions for Claude.",
   planSaved:
@@ -301,26 +358,42 @@ export const aiLabelsEn: AiLabels = {
   changeMessage: (title, id) =>
     `I want to change the AI plan for the task "${title}" (id ${id}).`,
   approve: "Approve the plan",
-  planChangedTitle: "The plan has changed",
-  planChangedText:
-    "The plan changed after you read it. See what is new before you approve.",
-  showChange: "Show the change",
+  changedSinceRead: "The plan has changed since you read it",
+  changedSinceApproval: "The plan has changed since you approved it",
+  showChange: "I have seen the changes",
   changesHeading: "Changed since you read the plan",
-  planChange: {
-    task: (title: string) => `The task is now called “${title}”`,
-    description: "The task’s description has changed",
-    added: (title: string, ai: boolean) =>
-      ai ? `New step for Claude: “${title}”` : `New step: “${title}”`,
-    removed: (title: string) => `Removed step: “${title}”`,
-    renamed: (from: string, to: string) => `“${from}” is now “${to}”`,
-    performer: (title: string, ai: boolean) =>
-      ai ? `Claude now does “${title}”` : `You now do “${title}” yourself`,
-    instruction: (title: string) => `New instruction for “${title}”`,
-    terms: (title: string) =>
-      `Changed terms for “${title}” (sources, result or cost)`,
-    actions: (title: string) => `Changed actions in “${title}”`,
-    cap: (usd: string) => `New cost limit for the task: ${usd}`,
+  changesSinceApproval: "Changed since you approved the plan",
+  changedUnknown: "The plan has changed. Review the whole plan again.",
+  diff: {
+    before: "Before",
+    after: "Now",
+    added: (ai) => (ai ? "New step for Claude" : "New step"),
+    removed: "Removed from the plan",
+    renamed: "Name",
+    performer: (ai) =>
+      ai ? "Claude now does the step." : "You now do the step yourself.",
+    note: "Note",
+    actions: "Actions",
+    none: "None",
+    part: {
+      goal: "Instructions",
+      doneWhen: "When it is done",
+      tools: "Sources",
+      output: "Result",
+      asks: "Questions for you",
+      budget: "Most per attempt",
+      other: "Other terms have changed.",
+    },
+    task: "Task name",
+    cap: "Cap for the task",
+    description: "The task’s description has changed.",
+    othersSame: "The other steps are unchanged.",
+    stepsSame: "The steps are unchanged.",
   },
+  movedApproved:
+    "Approved, but the plan changed while you confirmed. See what is new.",
+  movedWaiting:
+    "The plan changed while you confirmed. The approval does not cover the new version.",
   approveLead: "Nothing runs now.",
   approveRunner:
     "You start Claude’s steps one at a time with Run the next step. If you change the plan, you must approve it again.",
@@ -329,7 +402,7 @@ export const aiLabelsEn: AiLabels = {
   confirmOnPhone: "Confirmed with your phone’s screen lock.",
   draft: "Waiting for your approval",
   approvedAt: (when) => `Approved ${when}`,
-  changed: "Changed after the approval. Review and approve it again.",
+  changed: "Changed after the approval",
   claudeDoes: (n, total) =>
     `Claude does ${n} of ${total} ${total === 1 ? "step" : "steps"}`,
   ownerDoes: (n) =>

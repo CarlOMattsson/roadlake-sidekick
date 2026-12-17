@@ -332,7 +332,7 @@ describe("MemoryView status", () => {
         expect(text).not.toMatch(/rader|borta|för gott|permanent|delet|gone/i);
       // Off says, before any switch is touched, that the saved facts are forgotten and the owner's records stay.
       expect(labels.sourcesNote).toMatch(/glömmer|forgets/);
-      expect(labels.how).toHaveLength(4);
+      expect(labels.how).toHaveLength(5);
     }
     expect(controlEn.how[0]!.text).toMatch(/Claude can’t ask/);
     expect(controlEn.sourcesNote).toMatch(/^Off:/);
@@ -342,6 +342,23 @@ describe("MemoryView status", () => {
     expect(controlSv.pauseNote).toMatch(/Claude kan inte fråga/);
     expect(controlEn.pauseNote).toMatch(/^Pause: new text waits/);
     expect(controlEn.pauseNote).toMatch(/Claude can’t ask/);
+  });
+
+  it("says that a pause and a source off touch only the memory, not sync or access", () => {
+    for (const text of [
+      controlSv.pauseNote,
+      controlSv.pausedNote,
+      controlSv.sourcesNote,
+    ])
+      expect(text).toMatch(/synk och åtkomst/i);
+    for (const text of [
+      controlEn.pauseNote,
+      controlEn.pausedNote,
+      controlEn.sourcesNote,
+    ])
+      expect(text).toMatch(/sync and access/i);
+    expect(controlSv.how.at(-1)!.term).toBe("Synk och åtkomst");
+    expect(controlEn.how.at(-1)!.term).toBe("Sync and access");
   });
 
   it("keeps the 'N på väg' form for the records on their way", () => {
@@ -642,7 +659,7 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
     for (const line of [
       "Sidekick slutar läsa dagboken och glömmer fakta från 12 anteckningar inom några minuter.",
       "Inget av det som är på väg därifrån sparas.",
-      "Själva dagboken ändras inte.",
+      "Själva dagboken, synken och åtkomsten ändras inte.",
       "Slår du på källan igen byggs minnet av den upp från början, och texten skickas till språkmodellen på nytt.",
     ])
       expect(within(question).getByText(line)).toBeVisible();

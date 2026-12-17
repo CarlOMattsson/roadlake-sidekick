@@ -25,23 +25,66 @@
   field-sizing: content;
 }
 
-/* "Information om anteckningen" under the choices of the entry's ⋯: quiet text over a hairline, nothing to press. */
+/* "Information om anteckningen" under the choices of the entry's ⋯: quiet text over a hairline. The three levels stand
+   apart, each its name in label type over its statement in meta type, 12 between them; a level's way on to the Control
+   room is a row 48 tall under its statement. With no choice above it (an entry only on the phone) there is no hairline. */
 .sidekick-journal .journal-entry-info {
   display: grid;
-  gap: var(--sk-s1);
+  gap: var(--sk-s2);
   margin: 0;
   padding: var(--sk-s3) 0 var(--sk-s2);
   border-top: var(--sk-hairline) solid var(--sk-line);
   color: var(--sk-fg-2);
   font: var(--sk-type-meta);
 }
-.sidekick-journal .journal-entry-info > p {
+.sidekick-journal .journal-entry-info:first-child {
+  border-top: 0;
+}
+.sidekick-journal .journal-entry-info p {
   margin: 0;
   overflow-wrap: anywhere;
 }
 .sidekick-journal .journal-entry-info > .journal-entry-info__head {
   color: var(--sk-fg);
   font: var(--sk-type-label-strong);
+}
+.sidekick-journal .journal-entry-info__levels {
+  display: grid;
+  gap: var(--sk-s3);
+  margin: 0;
+}
+.sidekick-journal .journal-entry-info__levels > div {
+  display: grid;
+  gap: 2px;
+}
+.sidekick-journal .journal-entry-info__levels dt {
+  color: var(--sk-fg);
+  font: var(--sk-type-label);
+}
+.sidekick-journal .journal-entry-info__levels dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sidekick-journal button.journal-entry-info__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s1);
+  min-height: var(--sk-tap);
+  /* The row keeps its full 48 to press, but reaches into the air around it, so its words stand 8 under the statement
+     and the next level's name keeps the levels' rhythm. */
+  margin: calc(-1 * var(--sk-s2)) 0 -10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sk-fg);
+  font: var(--sk-type-button);
+  text-align: start;
+  cursor: pointer;
+}
+.sidekick-journal button.journal-entry-info__link svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
 }
 
 /* "Utanför minnet": a marker in the tag chip's shape (a pill, 28 px high in the entry), with a crossed-out eye. It is

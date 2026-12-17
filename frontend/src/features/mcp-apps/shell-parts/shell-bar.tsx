@@ -30,6 +30,7 @@ export function ShellBar({
   strip,
   roomStrip: { rooms, current, tabStop, icons, openNameOnly, moreParts: more },
   narrow,
+  moreBare = false,
   onChoose,
   picker,
   back,
@@ -52,6 +53,8 @@ export function ShellBar({
     "rooms" | "current" | "tabStop" | "icons" | "openNameOnly" | "moreParts"
   >;
   narrow: boolean;
+  /** The Mer cell draws its open room's glyph without the name (use-shell-measures.ts), in every room. */
+  moreBare?: boolean;
   onChoose: (room: RoomId) => void;
   picker: { button: ReactNode; menu: ReactNode };
   /** The Back row: where it leads, what it does and where the layer on top puts its own actions. Absent: no Back. */
@@ -97,6 +100,7 @@ export function ShellBar({
           className="sk-rooms"
           aria-label={labels.stripLabel}
           data-icons={icons === "off" ? undefined : icons}
+          data-more={moreBare ? "bare" : undefined}
         >
           <KeyScope
             roving

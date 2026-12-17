@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { buttonClass } from "../mcp-apps/ui/button";
 import { ConfirmationNote } from "../mcp-apps/ui/confirmation-note";
+import { CopyInstruction } from "../mcp-apps/ui/copy-instruction";
 import { MessageBox } from "../mcp-apps/ui/message-box";
+import { holdsWrites } from "../mcp-apps/uncertain-writes";
+import { decisionOf } from "./card-meta";
 import { DraftLetter, OutLink } from "./draft-letter";
 import {
   draftForm,
@@ -65,30 +68,39 @@ export function DraftNotices({
   server: ServerDraft;
 } & DraftSurroundings) {
   const t = labels.approval;
-  const { refused } = draft.editor;
+  const { uncertain } = draft;
   const notice = draftNotice(draft.editor, server);
   const form = draftForm(server.state);
-  // The answer to a decision was lost and so was the read after it: what the server holds is not known, so the way on
-  // is to look again, never to decide again.
-  if (behind && refused) {
-    const { check } = draft;
-    const retry = check === "unknown";
+  // The answer to a decision was lost: until a check or a read tells, the way on is to look again, never to decide
+  // again. Surely not recorded, the same decision can be sent again.
+  if (uncertain) {
+    const action = decisionOf(uncertain.action);
+    if (uncertain.state === "not_done")
+      return (
+        <MessageBox
+          severity="info"
+          title={t.notDone}
+          action={{ label: labels.retry, onClick: draft.retryDecision }}
+        >
+          {t.notRecorded}
+        </MessageBox>
+      );
     return (
       <MessageBox
         severity="warning"
-        title={t.unchecked[refused]}
+        title={t.unchecked[action]}
         action={{
-          label: retry ? labels.retry : t.checkStatus,
-          onClick: retry ? draft.retryDecision : draft.checkDecision,
-          busy: check === "checking",
+          label: t.checkStatus,
+          onClick: draft.checkDecision,
+          busy: uncertain.checking,
           busyLabel: t.checkingStatus,
         }}
       >
-        {retry
-          ? t.notRecorded
-          : check === "in_progress"
+        {uncertain.checkFailed
+          ? t.checkFailed
+          : uncertain.state === "in_progress"
             ? t.stillSaving
-            : t.uncheckedBody[refused]}
+            : t.uncheckedBody[action]}
       </MessageBox>
     );
   }
@@ -289,7 +301,9 @@ function ReviewFoot({
   const settled = useSettled(`${server.digest}/${server.state}`);
   const question = useAskClaude(sendMessage);
   const asked = question.state === "asked";
-  const held = saving || deciding !== null || stale || behind;
+  // A decision whose answer was lost holds every choice that writes, until a check tells.
+  const open = holdsWrites(draft.uncertain);
+  const held = saving || deciding !== null || stale || behind || open;
   // A line that appears over the buttons pushes them down: after the phone's own dialog they are brought back into
   // view with the line, moving the page as little as it must.
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -343,7 +357,7 @@ function ReviewFoot({
     <DecideButton
       key="write"
       variant="quiet"
-      held={saving || deciding !== null}
+      held={saving || deciding !== null || open}
       busy={saving}
       onPress={() => {
         if (settled()) onWrite();
@@ -357,6 +371,8 @@ function ReviewFoot({
   /** The one sentence over the hint the owner must not miss: what the button does and does not do. */
   let lead: string | null = null;
   let actions: ReactNode[] = [];
+  /** The instruction to copy where the next step is Claude's and this view cannot ask it. */
+  let instruction: string | null = null;
   switch (form) {
     case "ready": {
       const missing = missingFor(server);
@@ -388,9 +404,14 @@ function ReviewFoot({
       }
       break;
     }
-    case "approved":
+    case "approved": {
       lead = t.approvedLead;
-      hint = t.sendHint(connection);
+      // The reply is named by its subject, or its matter's title: all Claude needs to find it.
+      const subject = server.subject?.trim() || item?.title?.trim();
+      if (!question.ask && subject) {
+        hint = t.sendHintAbout(subject, connection);
+        instruction = t.sendInstruction(subject);
+      } else hint = t.sendHint(connection);
       actions = [
         // Taking an approval back needs no proof of who asks: without one it goes as a plain change of the draft.
         can("revoke") ? (
@@ -411,6 +432,7 @@ function ReviewFoot({
         ask("primary", t.askSend, t.askSendText),
       ];
       break;
+    }
     case "sending":
       hint = t.sendingHint(t.services[server.provider ?? "other"]);
       break;
@@ -469,6 +491,9 @@ function ReviewFoot({
           {hint}
         </p>
       ) : null}
+      {instruction && !asked ? (
+        <CopyInstruction text={instruction} locale={labels.dateLocale} />
+      ) : null}
       {failed && !saving ? (
         <p className="comm-row-error" role="alert">
           {labels.saveFailed}
@@ -477,7 +502,7 @@ function ReviewFoot({
       {confirmation && !held ? (
         <ConfirmationNote refusal={confirmation} locale={labels.dateLocale} />
       ) : null}
-      {refused && !held ? (
+      {refused && !held && !draft.uncertain ? (
         <p className="comm-row-error" role="alert">
           {t[`${refused}Failed`]}
         </p>

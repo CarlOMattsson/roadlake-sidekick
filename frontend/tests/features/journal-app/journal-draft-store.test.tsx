@@ -7,6 +7,10 @@ import {
   useJournalDrafts,
 } from "@/features/journal-app/draft-store";
 import type { DraftKeeper } from "@/features/mcp-apps/room-types";
+import {
+  rememberUncertain,
+  uncertainWrite,
+} from "@/features/mcp-apps/uncertain-writes";
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { fakeNative } from "@tests/helpers/fake-native";
 
@@ -187,5 +191,24 @@ describe("the phone transport's draft store", () => {
     await Promise.resolve();
     native.losePairing();
     expect(ended).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("open writes on the phone", () => {
+  it("are forgotten when the pairing ends, so none follows to a new pairing", () => {
+    const transport = new CompanionRoomTransport(
+      fakeNative(() => {
+        throw new Error("no request in this test");
+      }),
+    );
+    rememberUncertain({
+      operation: "decide_communication_draft",
+      key: "k-1",
+      object: "item-1",
+    });
+    transport.offline.pairingEnded!();
+    expect(
+      uncertainWrite("decide_communication_draft", "item-1"),
+    ).toBeUndefined();
   });
 });

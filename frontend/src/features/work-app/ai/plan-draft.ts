@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { WorkAiPlan, WorkAiPlanItem } from "../transport/transport";
+import { taskSessionStore } from "./task-session-store";
 
 export type Performer = "owner" | "ai";
 
@@ -55,7 +56,8 @@ export function itemsOf(rows: readonly PlanRow[]): WorkAiPlanItem[] {
 
 /**
  * A plan the owner began writing and left without saving or discarding it: the form's Steps as they were, and `base`,
- * the plan the form started from (its items as one string), so a plan that changed meanwhile can be told apart.
+ * the plan the form started from (its items as one string), so a plan that changed meanwhile can be told apart. A draft
+ * taken up again keeps the `base` it began on until it is saved or discarded.
  */
 export type PlanDraft = { rows: PlanRow[]; base: string };
 
@@ -64,17 +66,38 @@ export const planBase = (rows: readonly PlanRow[]): string =>
   JSON.stringify(itemsOf(rows));
 
 /**
- * The draft taken up on the plan as it is now: each of the Task's Steps keeps who does it and its instruction from the
- * draft (a completed Step stays as it is), a Step the Task no longer has is left out, and the draft's new Steps follow
+ * The Steps a draft changed (by id) against the plan it began on: who does them or their instruction differs. When
+ * that plan cannot be read back, every Step of the draft counts as changed, so nothing the owner wrote is lost.
+ */
+function editedSteps(draft: PlanDraft): Map<string, PlanRow> {
+  const began = baseItems(draft.base);
+  const start = new Map(
+    (began ?? []).flatMap((item) =>
+      typeof item.step_id === "string" ? [[item.step_id, item] as const] : [],
+    ),
+  );
+  return new Map(
+    draft.rows.flatMap((row) => {
+      if (!row.stepId) return [];
+      const was = start.get(row.stepId);
+      const edited =
+        !began || !was || !sameIntent(rowIntent(row), intentOf(was));
+      return edited ? [[row.stepId, row] as const] : [];
+    }),
+  );
+}
+
+/**
+ * The draft taken up on the plan as it is now: a Step the draft changed keeps who does it and its instruction from the
+ * draft (a completed Step stays as it is); every other Step is as the saved plan has it now, so a change saved since
+ * to a Step the owner left alone is kept. A Step the Task no longer has is left out, and the draft's new Steps follow
  * at the end.
  */
 export function resumeRows(
   current: readonly PlanRow[],
-  draft: readonly PlanRow[],
+  draft: PlanDraft,
 ): PlanRow[] {
-  const edits = new Map(
-    draft.flatMap((row) => (row.stepId ? [[row.stepId, row] as const] : [])),
-  );
+  const edits = editedSteps(draft);
   const kept = current
     .filter((row) => row.stepId)
     .map((row) => {
@@ -83,21 +106,129 @@ export function resumeRows(
         ? { ...row, performer: edit.performer, goal: edit.goal }
         : row;
     });
-  const rows = [...kept, ...draft.filter((row) => !row.stepId)];
+  const rows = [...kept, ...draft.rows.filter((row) => !row.stepId)];
   return (rows.length > 0 ? rows : current).map((row, key) => ({
     ...row,
     key,
   }));
 }
 
-/*
- * The drafts, by Task id. They live in the document for the session, so a form left by a room change, a Back or a new
- * view is there to take up again, and in the frame's session storage where the host allows it, so a reload of the
- * frame (the phone's app brought back) keeps them too. Never sent to the server.
+/**
+ * A Step named against a draft: by its place and title in the plan as it now is, or, for a Step no longer in the plan,
+ * by its place and title in the draft.
  */
-const STORAGE_KEY = "sidekick.work.aiPlanDraft:";
-const drafts = new Map<string, PlanDraft | null>();
-const listeners = new Set<() => void>();
+export type DraftStep = { stepId: string; number: number; title: string };
+
+/** Who does a Step and, for Claude, the instruction: what the form edits. */
+export type StepIntent = { performer: Performer; goal: string };
+
+/**
+ * A Step the draft changed that the saved plan changed too, in another way: what the draft holds and what is saved now
+ * (`saved` is undefined when the Step is no longer in the plan).
+ */
+export type DraftConflict = DraftStep & {
+  mine: StepIntent;
+  saved?: StepIntent;
+};
+
+/**
+ * How a draft stands against the plan as it now is: `same` when nothing the draft began on has moved; `others` when
+ * only Steps the draft left alone were updated or added (the draft is taken up as it is, and those Steps are named);
+ * `conflict` when a Step the draft changed was changed in the saved plan too, or removed from it. `conflicts` is empty
+ * when the plan the draft began on cannot be read back.
+ */
+export type DraftStanding =
+  | { kind: "same" }
+  | { kind: "others"; updated: DraftStep[] }
+  | { kind: "conflict"; conflicts: DraftConflict[]; updated: DraftStep[] };
+
+type BaseItem = { step_id?: unknown; performer?: unknown; ai_spec?: unknown };
+
+function baseItems(base: string): BaseItem[] | undefined {
+  try {
+    const items: unknown = JSON.parse(base);
+    return Array.isArray(items) &&
+      items.every((item) => typeof item === "object" && item !== null)
+      ? (items as BaseItem[])
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function intentOf(item: BaseItem): StepIntent {
+  if (item.performer !== "ai") return { performer: "owner", goal: "" };
+  const goal = (item.ai_spec as { goal?: unknown } | null | undefined)?.goal;
+  return { performer: "ai", goal: typeof goal === "string" ? goal.trim() : "" };
+}
+
+/** Who does the form's Step and, for Claude, its instruction as it would be saved. */
+export const rowIntent = (row: PlanRow): StepIntent =>
+  intentOf(itemsOf([row])[0] as BaseItem);
+
+export const sameIntent = (a: StepIntent, b: StepIntent) =>
+  a.performer === b.performer && a.goal === b.goal;
+
+/** The draft against `current`, the form's Steps from the plan as it now is (`rowsOf`). */
+export function draftStanding(
+  draft: PlanDraft,
+  current: readonly PlanRow[],
+): DraftStanding {
+  const began = baseItems(draft.base);
+  if (!began) return { kind: "conflict", conflicts: [], updated: [] };
+  const start = new Map(
+    began.flatMap((item) =>
+      typeof item.step_id === "string" ? [[item.step_id, item] as const] : [],
+    ),
+  );
+  const items = itemsOf(current) as BaseItem[];
+  const now = new Map(
+    current.flatMap((row, index) =>
+      row.stepId
+        ? [[row.stepId, { item: items[index]!, row, number: index + 1 }]]
+        : [],
+    ),
+  );
+  const conflicts: DraftConflict[] = [];
+  const updated: DraftStep[] = [];
+  draft.rows.forEach((row, index) => {
+    const was = row.stepId ? start.get(row.stepId) : undefined;
+    if (!row.stepId || !was) return;
+    const mine = rowIntent(row);
+    const edited = !sameIntent(mine, intentOf(was));
+    const saved = now.get(row.stepId);
+    if (!saved) {
+      if (edited)
+        conflicts.push({
+          stepId: row.stepId,
+          number: index + 1,
+          title: row.title,
+          mine,
+        });
+      return;
+    }
+    const step = {
+      stepId: row.stepId,
+      number: saved.number,
+      title: saved.row.title,
+    };
+    const savedIntent = intentOf(saved.item);
+    if (
+      edited &&
+      !sameIntent(savedIntent, intentOf(was)) &&
+      !sameIntent(savedIntent, mine)
+    )
+      conflicts.push({ ...step, mine, saved: savedIntent });
+    else if (JSON.stringify(saved.item) !== JSON.stringify(was))
+      updated.push(step);
+  });
+  // Steps the plan has gained since the draft was begun.
+  for (const [stepId, { row, number }] of now)
+    if (!start.has(stepId)) updated.push({ stepId, number, title: row.title });
+  updated.sort((x, y) => x.number - y.number);
+  if (conflicts.length > 0) return { kind: "conflict", conflicts, updated };
+  return updated.length > 0 ? { kind: "others", updated } : { kind: "same" };
+}
 
 function isRow(value: unknown): value is PlanRow {
   if (typeof value !== "object" || value === null) return false;
@@ -111,49 +242,30 @@ function isRow(value: unknown): value is PlanRow {
   );
 }
 
-function stored(taskId: string): PlanDraft | undefined {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY + taskId);
-    if (!raw) return undefined;
-    const value = JSON.parse(raw) as Partial<PlanDraft>;
-    return typeof value.base === "string" &&
-      Array.isArray(value.rows) &&
-      value.rows.every(isRow)
-      ? { rows: value.rows, base: value.base }
+/** The drafts, by Task id, kept for the session (task-session-store.ts). Never sent to the server. */
+const drafts = taskSessionStore<PlanDraft>(
+  "sidekick.work.aiPlanDraft:",
+  (value) => {
+    const draft = value as Partial<PlanDraft> | null;
+    return typeof draft?.base === "string" &&
+      Array.isArray(draft.rows) &&
+      draft.rows.every(isRow)
+      ? { rows: draft.rows, base: draft.base }
       : undefined;
-  } catch {
-    return undefined;
-  }
-}
+  },
+);
 
 /** The Task's draft, when the owner left one. */
 export function planDraft(taskId: string | undefined): PlanDraft | undefined {
-  if (!taskId) return undefined;
-  if (!drafts.has(taskId)) drafts.set(taskId, stored(taskId) ?? null);
-  return drafts.get(taskId) ?? undefined;
+  return drafts.get(taskId);
 }
 
 /** Keeps the Task's draft, or drops it (`undefined`: saved or discarded). */
 export function keepPlanDraft(taskId: string, draft: PlanDraft | undefined) {
-  const before = planDraft(taskId);
-  if (JSON.stringify(before) === JSON.stringify(draft)) return;
-  drafts.set(taskId, draft ?? null);
-  try {
-    if (draft)
-      sessionStorage.setItem(STORAGE_KEY + taskId, JSON.stringify(draft));
-    else sessionStorage.removeItem(STORAGE_KEY + taskId);
-  } catch {
-    // A frame without storage keeps the draft in the document only.
-  }
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
+  drafts.set(taskId, draft);
 }
 
 /** The Task's draft, followed as it is kept or dropped. */
 export function usePlanDraft(taskId: string | undefined) {
-  return useSyncExternalStore(subscribe, () => planDraft(taskId));
+  return useSyncExternalStore(drafts.subscribe, () => planDraft(taskId));
 }

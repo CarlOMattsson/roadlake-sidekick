@@ -90,6 +90,13 @@
   font-weight: var(--sk-weight-semibold);
   white-space: nowrap;
 }
+/* A decision whose answer was lost, and Check status: a line of its own over the meta line, wrapping where it must. */
+.sidekick-communications .comm-open-line {
+  white-space: normal;
+}
+.sidekick-communications .comm-open-line > .comm-review-again {
+  white-space: normal;
+}
 .sidekick-communications .comm-review-again > svg {
   display: inline-block;
   width: 1em;

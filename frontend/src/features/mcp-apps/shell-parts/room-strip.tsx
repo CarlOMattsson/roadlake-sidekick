@@ -28,6 +28,7 @@ import {
   useMenuPopover,
 } from "@/features/mcp-apps/ui/menu";
 import { RoomGlyph, StripCellFace, stripCellNames } from "./strip-cell";
+import type { MoreNames } from "./use-shell-measures";
 
 /** What `useRoomStrip` works out: the strip's rooms and how its cells are drawn, for the shell and its bar. */
 export type RoomStrip = {
@@ -35,6 +36,8 @@ export type RoomStrip = {
   strip: boolean;
   /** The rooms with a cell of their own. */
   rooms: readonly StripRoomId[];
+  /** The names the Mer cell carries: its own, and its rooms' while one of them is open (what the strip must hold). */
+  moreNames: MoreNames;
   /** Every room of the strip, cells first: what the narrow room picker lists. */
   pickRooms: readonly StripRoomId[];
   /** What the cells draw: names, glyphs before the names, or glyphs alone. */
@@ -120,6 +123,10 @@ export function useRoomStrip({
   const base = {
     strip: allowed && pickRooms.length > 1,
     rooms,
+    moreNames: {
+      rest: labels.more,
+      open: moreRooms.map((room) => labels.rooms[room]),
+    },
     pickRooms,
     icons,
     openNameOnly,

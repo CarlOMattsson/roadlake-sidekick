@@ -454,6 +454,13 @@ describe("Återkalla", () => {
     expect(question).toHaveTextContent(
       "Telefonen förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du para ihop den på nytt. Det går inte att ångra.",
     );
+    // Revoking touches access alone; a phone's own queue does not arrive.
+    expect(question).toHaveTextContent(
+      "Det gäller bara åtkomsten. Det som redan finns på servern och Sidekicks minne ändras inte.",
+    );
+    expect(question).toHaveTextContent(
+      "Det som fortfarande väntar på enheten kommer inte fram.",
+    );
     // Outside the phone app nothing says that a confirmation on the phone follows.
     expect(question).not.toHaveTextContent("Telefonen ber dig bekräfta");
     // The question stands where the row's own Återkalla was: that button gives way, so only one is in view.

@@ -359,7 +359,8 @@ export function MemoryView({
             );
           })}
         </ul>
-        {/* "Så fungerar minnet": a pause, a source off, the owner's own records and Borttaget, apart. Last, after the
+        {/* "Så fungerar minnet": a pause, a source off, the owner's own records, Borttaget, and sync and access (which
+          the memory does not govern), apart. Last, after the
           controls: the short lines at the pause and under Källor say what each does, and a returning owner does not
           read this again. */}
         {recall ? (

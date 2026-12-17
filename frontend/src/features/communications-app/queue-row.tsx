@@ -2,7 +2,12 @@ import { Fragment } from "react";
 
 import { relativeDue, workDate } from "../mcp-apps/ui/due";
 import { StatusGlyph } from "../mcp-apps/ui/status-glyph";
-import { draftMeta, lostApproval, waitingDraft } from "./card-meta";
+import {
+  holdsWrites,
+  useUncertainWrite,
+  type UncertainWrite,
+} from "../mcp-apps/uncertain-writes";
+import { decisionOf, draftMeta, lostApproval, waitingDraft } from "./card-meta";
 import { WARNING } from "./draft-status";
 import type { CommunicationsLabels } from "./labels";
 import type { Turn } from "./queue-state";
@@ -10,9 +15,15 @@ import type { ItemRow } from "./transport";
 
 /**
  * One part of a row's meta line; `overdue` draws it (and only it) in the overdue colour, `review` with ⚠ in the
- * warning's colour.
+ * warning's colour. `open` parts (a decision whose answer was lost, and Check status) stand on a line of their own
+ * over the rest, which may wrap: the first in the warning's colour with ⚠.
  */
-export type MetaPart = { text: string; overdue?: boolean; review?: boolean };
+export type MetaPart = {
+  text: string;
+  overdue?: boolean;
+  review?: boolean;
+  open?: boolean;
+};
 
 /**
  * The row's meta line (design 2.2): the time (how late a follow-up is, when to follow up, when a later matter comes
@@ -20,14 +31,27 @@ export type MetaPart = { text: string; overdue?: boolean; review?: boolean };
  * Waiting on me, where the group does not say it), the draft, the source and the project. The person comes before the
  * words the group and the title mostly say already, so a narrow phone cuts those first. No part repeats the group's
  * name.
+ *
+ * A decision about the reply whose answer was lost (`uncertain`) comes first, with its next step, Check status, in the
+ * draft's place: the draft's state as last read may no longer hold.
  */
 export function rowMetaParts(
   row: ItemRow,
   labels: CommunicationsLabels,
   turn?: Turn,
   now: Date = new Date(),
+  uncertain?: UncertainWrite,
 ): MetaPart[] {
   const parts: MetaPart[] = [];
+  const open = holdsWrites(uncertain);
+  if (open)
+    parts.push(
+      {
+        text: labels.approval.unchecked[decisionOf(uncertain?.action)],
+        open: true,
+      },
+      { text: labels.approval.checkStatus, open: true },
+    );
   const day = (value: string) =>
     workDate(value, now, labels.dateLocale, { inline: true });
   if (row.state === "deferred" && row.deferred_until)
@@ -56,7 +80,7 @@ export function rowMetaParts(
     !(row.attention === "needs_follow_up" && row.follow_up_on)
   )
     parts.push({ text: labels.rowNeed[row.attention] });
-  const draft = review ? null : draftMeta(row.draft, labels);
+  const draft = review || open ? null : draftMeta(row.draft, labels);
   if (draft) parts.push({ text: draft });
   const source = labels.source.names[row.source_kind];
   if (source) parts.push({ text: source });
@@ -77,25 +101,39 @@ export function rowMeta(
 }
 
 function Meta({ parts }: { parts: readonly MetaPart[] }) {
-  if (parts.length === 0) return null;
+  const [what, ...next] = parts.filter((part) => part.open);
+  const rest = parts.filter((part) => !part.open);
   return (
-    <span className="sk-row-secondary">
-      {parts.map((part, index) => (
-        <Fragment key={index}>
-          {index > 0 ? " · " : null}
-          {part.overdue ? (
-            <span className="comm-overdue">{part.text}</span>
-          ) : part.review ? (
-            <span className="comm-review-again">
-              {WARNING}
-              {part.text}
-            </span>
-          ) : (
-            part.text
-          )}
-        </Fragment>
-      ))}
-    </span>
+    <>
+      {what ? (
+        <span className="sk-row-secondary comm-open-line">
+          <span className="comm-review-again">
+            {WARNING}
+            {what.text}
+          </span>
+          {next.map((part) => ` · ${part.text}`).join("")}
+        </span>
+      ) : null}
+      {rest.length > 0 ? (
+        <span className="sk-row-secondary">
+          {rest.map((part, index) => (
+            <Fragment key={index}>
+              {index > 0 ? " · " : null}
+              {part.overdue ? (
+                <span className="comm-overdue">{part.text}</span>
+              ) : part.review ? (
+                <span className="comm-review-again">
+                  {WARNING}
+                  {part.text}
+                </span>
+              ) : (
+                part.text
+              )}
+            </Fragment>
+          ))}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -156,9 +194,10 @@ export function QueueRow({
   onChoose: (chosen: boolean) => void;
   onRing: () => void;
 }) {
+  const uncertain = useUncertainWrite("decide_communication_draft", row.id);
   const parts = settled
     ? [{ text: labels.rowResolved }]
-    : rowMetaParts(row, labels, turn);
+    : rowMetaParts(row, labels, turn, undefined, uncertain);
   const text = (
     <span className="sk-row-text">
       <span className="sk-row-primary">{row.title}</span>

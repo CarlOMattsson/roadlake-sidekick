@@ -2,6 +2,7 @@ import { useId, useRef, useState, type RefObject } from "react";
 
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { buttonClass } from "../../mcp-apps/ui/button";
+import { clipboardWriter } from "../../mcp-apps/ui/clipboard";
 import type { useReceipt } from "../../mcp-apps/ui/receipt";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import type { HomeLabels } from "./labels";
@@ -10,13 +11,6 @@ import { withId, withoutId } from "./sets";
 import type { HomeTransport } from "./transport";
 
 export type ReadyState = ReturnType<typeof useReady>;
-
-/** Puts text on the clipboard where the frame may; undefined where it has no clipboard to write to. */
-function clipboardWriter(): ((text: string) => Promise<void>) | undefined {
-  const clipboard =
-    typeof navigator === "undefined" ? undefined : navigator.clipboard;
-  return clipboard?.writeText ? (text) => clipboard.writeText(text) : undefined;
-}
 
 /**
  * The ready conversations' answers. Skipping is the one write: it is sent once per press (a retry of the same press

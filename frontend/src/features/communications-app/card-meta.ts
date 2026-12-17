@@ -1,9 +1,18 @@
 import { ownerToday } from "../mcp-apps/app-timezone";
 import { draftForm, withdrawnOf } from "./draft-state";
 import type { CommunicationsLabels } from "./labels";
-import type { ItemRow } from "./transport";
+import type { Decision, ItemRow } from "./transport";
 
 const DAY_MS = 86_400_000;
+
+const DECISIONS: readonly string[] = ["approve", "revoke", "reopen"];
+
+/** The decision an open write was (uncertain-writes.ts keeps it as text); an approval when it names none. */
+export function decisionOf(action: string | undefined): Decision {
+  return action && DECISIONS.includes(action)
+    ? (action as Decision)
+    : "approve";
+}
 
 /** A reply that is written or waits for the owner, and has not gone anywhere. */
 export function waitingDraft(draft: ItemRow["draft"]): boolean {

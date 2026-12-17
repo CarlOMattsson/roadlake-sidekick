@@ -36,6 +36,7 @@ describe("dirtyDomains marks the Journal after Contact and Project writes", () =
     expect(dirtyDomains("update_task")).toEqual([
       "work",
       "contacts",
+      "start",
       "control",
     ]);
   });

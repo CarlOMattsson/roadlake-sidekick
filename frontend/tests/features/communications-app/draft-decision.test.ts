@@ -84,6 +84,8 @@ function open(
     decided,
     editor,
     check: () => view.result.current.draft.check,
+    uncertain: () => view.result.current.draft.uncertain,
+    close: () => view.unmount(),
     checkDecision: () => act(() => view.result.current.draft.checkDecision()),
     retryDecision: () => act(() => view.result.current.draft.retryDecision()),
     behind: () => view.result.current.matter.behind,
@@ -276,6 +278,77 @@ describe("a decision about the reply", () => {
       room.decided.mock.calls[0]?.[2],
     );
     expect(room.check()).toBe("idle");
+  });
+
+  it("keeps a lost approval with the matter: opened again, nothing can be approved until a check tells", async () => {
+    const status = vi.fn(() => Promise.resolve<OperationStatus>("recorded"));
+    const room = open(
+      draftRecord(),
+      () => Promise.reject(new Error("the answer was lost")),
+      status,
+    );
+    await room.ready();
+    room.tap();
+    await room.settled();
+    // The read after it shows the draft as before: whether the approval was recorded is still open.
+    expect(room.uncertain()).toMatchObject({
+      operation: "decide_communication_draft",
+      object: ITEM,
+      action: "approve",
+      state: "unknown",
+    });
+    const key = room.decided.mock.calls[0]?.[2];
+    room.close();
+
+    const again = open(
+      draftRecord(),
+      () => Promise.resolve(summaryOf(draftRecord(approved))),
+      status,
+    );
+    await again.ready();
+    expect(again.uncertain()?.key).toBe(key);
+    again.tap();
+    expect(again.decided).not.toHaveBeenCalled();
+
+    again.server.draft = draftRecord(approved);
+    again.checkDecision();
+    await waitFor(() => expect(again.uncertain()).toBeUndefined());
+    expect(status).toHaveBeenCalledWith(key);
+    await waitFor(() => expect(again.editor().server?.state).toBe("approved"));
+    expect(again.decided).not.toHaveBeenCalled();
+  });
+
+  it("without a status question, a read never says a lost approval was not made; Check status reads again after a pause", async () => {
+    const room = open(draftRecord(), () =>
+      Promise.reject(new Error("the answer was lost")),
+    );
+    await room.ready();
+    room.tap();
+    await room.settled();
+    // The read after it shows the draft as before: that could be a write still on its way, so the outcome stays open.
+    expect(room.uncertain()?.state).toBe("unknown");
+    const reads = room.reads.mock.calls.length;
+    room.checkDecision();
+    await waitFor(() => expect(room.uncertain()?.state).toBe("not_done"));
+    expect(room.reads.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it("lets only a newer copy of the draft settle a lost approval as recorded", async () => {
+    const room = open(draftRecord(), () => {
+      room.server.offline = true;
+      return Promise.reject(new Error("the answer was lost"));
+    });
+    await room.ready();
+    room.tap();
+    await waitFor(() => expect(room.behind()).toBe(true));
+    // A read with the same version (one already on its way, say) settles nothing; a newer one does.
+    room.server.offline = false;
+    room.reload();
+    await room.settled();
+    expect(room.uncertain()?.state).toBe("unknown");
+    room.server.draft = draftRecord(approved);
+    room.reload();
+    await waitFor(() => expect(room.uncertain()).toBeUndefined());
   });
 
   it("reads the matter again when the host cannot answer the status question", async () => {

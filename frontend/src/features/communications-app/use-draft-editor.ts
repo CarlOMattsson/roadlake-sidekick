@@ -1,7 +1,20 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
+import { settledOf } from "../mcp-apps/operation-status";
+import {
+  checkUncertain,
+  forgetWrite,
+  holdsWrites,
+  readAfterWrite,
+  rememberUncertain,
+  settleWrite,
+  uncertainWrite,
+  useUncertainWrite,
+  type UncertainWrite,
+} from "../mcp-apps/uncertain-writes";
 import { confirmationRefusalOfError } from "../mcp-apps/ui/confirmation-text";
+import { maybeConnection } from "../mcp-apps/ui/states";
 import { useUnsavedGuard } from "../mcp-apps/unsaved-guard";
 import {
   draftReducer,
@@ -10,6 +23,7 @@ import {
   saveWrite,
   shouldAutosave,
   type DraftEditor,
+  type ServerDraft,
 } from "./draft-state";
 import { stateEnd } from "./queue-state";
 import { useServerAlarm, type ServerClock } from "./server-clock";
@@ -34,24 +48,59 @@ export type DraftEditorApi = {
   save: (nextState?: DraftState) => void;
   keepMine: () => void;
   takeTheirs: () => void;
-  /** The owner's decision about the draft on screen. Does nothing while another is on its way or the copy is old. */
+  /**
+   * The owner's decision about the draft on screen. Does nothing while another is on its way, the copy is old, or an
+   * earlier decision about the matter may have been recorded (`uncertain`).
+   */
   decide: (decision: Decision) => void;
   /** A summary from a poll or the queue row: news makes the matter read again. */
   summary: (summary: DraftSummary | null) => void;
+  /**
+   * A decision about this matter whose answer was lost (uncertain-writes.ts): kept by the matter, so the queue and the
+   * matter opened again say the same until a check or a read settles it.
+   */
+  uncertain: UncertainWrite | undefined;
   /** What the check of the last decision found (see `checkDecision`). */
   check: DecisionCheck;
   /**
-   * Asks the server whether the last decision, whose answer was lost, was recorded (get_operation_status): recorded, the
+   * Asks the server whether the decision whose answer was lost was recorded (get_operation_status): recorded, the
    * matter is read again; not recorded, `check` is "unknown" and `retryDecision` is safe; still being handled, `check`
-   * is "in_progress". Where the host cannot answer, or the question fails, the matter is read again and tells.
+   * is "in_progress". Where the host cannot answer, or the question fails, the matter is read again: a read that shows
+   * the draft moved on settles it, and where the host has no question a read that shows it unchanged says it was not.
    */
   checkDecision: () => void;
-  /** Sends the last decision again with the same key; safe only after a check found it was not recorded. */
+  /** Sends the decision again, with the same key when it was sent from here; only after a check found it was not recorded. */
   retryDecision: () => void;
 };
 
 /** "unknown": the server holds nothing under the key of the last decision. */
 export type DecisionCheck = "idle" | "checking" | "in_progress" | "unknown";
+
+/** The operation a decision is asked about by; its object is the matter. */
+const DECIDE = "decide_communication_draft";
+
+/** How the draft read when a decision went out: its id and version. */
+function markOf(draft: ServerDraft | null | undefined): string {
+  return draft ? `${draft.id}/${draft.version}` : "";
+}
+
+/**
+ * Whether a read shows the draft moved on since the decision went out: another draft, none open, or a newer version.
+ * A read of the same version tells nothing (it may have been on its way before the decision, or the decision may still
+ * be handled), so it never settles a decision as not made.
+ */
+function movedOn(draft: ServerDraft | null, mark: string | undefined): boolean {
+  if (!mark) return false;
+  const [id, version] = mark.split("/");
+  return !draft || draft.id !== id || draft.version > Number(version);
+}
+
+function checkOf(write: UncertainWrite | undefined): DecisionCheck {
+  if (!write) return "idle";
+  if (write.checking) return "checking";
+  if (write.state === "in_progress") return "in_progress";
+  return write.state === "not_done" ? "unknown" : "idle";
+}
 
 /** The decision last sent: what it was about and the key it was sent with, so a check or a retry can name it. */
 type SentDecision = {
@@ -128,13 +177,17 @@ export function useDraftEditor({
     deps.current = { api, itemId, reload, onSaved };
   });
 
-  // A new read of the matter: offered to the editor, which decides (see draft-state.ts).
+  // A new read of the matter: offered to the editor, which decides (see draft-state.ts). A decision whose answer was
+  // lost is settled by it only as recorded, when the draft moved on since; that it was not made is said only by Check
+  // status.
   useEffect(() => {
-    if (read && read.item.id === itemId)
-      dispatch({
-        type: "loaded",
-        draft: openDraft(read.drafts, read.decisions),
-      });
+    if (!read || read.item.id !== itemId) return;
+    const draft = openDraft(read.drafts, read.decisions);
+    dispatch({ type: "loaded", draft });
+    const held = uncertainWrite(DECIDE, itemId);
+    if (!held || held.checking || held.state === "not_done") return;
+    if (movedOn(draft, held.mark))
+      settleWrite(DECIDE, itemId, held.key, "recorded");
   }, [read, itemId]);
 
   const save = useCallback((nextState?: DraftState) => {
@@ -168,15 +221,15 @@ export function useDraftEditor({
 
   const deciding = useRef(false);
   const sentDecision = useRef<SentDecision | undefined>(undefined);
-  const [check, setCheck] = useState<DecisionCheck>("idle");
-  const checking = useRef(false);
+  const uncertain = useUncertainWrite(DECIDE, itemId);
 
   const send = useCallback((sent: SentDecision) => {
     const { api: transport, itemId: id } = deps.current;
     if (!id) return;
     deciding.current = true;
     sentDecision.current = sent;
-    setCheck("idle");
+    const mark = markOf(editorRef.current.server);
+    forgetWrite(DECIDE, id);
     dispatch({ type: "decideStarted", decision: sent.decision });
     decideOnce(transport, id, sent.seen, sent.decision, sent.key)
       .then(
@@ -187,6 +240,15 @@ export function useDraftEditor({
         (error: unknown) => {
           const currentVersion = currentVersionOf(error);
           const confirmation = confirmationRefusalOfError(error);
+          // No answer: the matter keeps the decision open, in the queue too, until a check or a read tells.
+          if (!confirmation && maybeConnection(error))
+            rememberUncertain({
+              operation: DECIDE,
+              key: sent.key,
+              object: id,
+              action: sent.decision,
+              mark,
+            });
           dispatch({
             type: "decideFailed",
             ...(confirmation ? { confirmation } : {}),
@@ -203,8 +265,10 @@ export function useDraftEditor({
     (decision: Decision) => {
       const current = editorRef.current;
       const { server: seen } = current;
-      // A second tap in the same moment, or a tap on a copy that is known to be old, decides nothing.
+      // A second tap in the same moment, or a tap on a copy that is known to be old, decides nothing; nor does one while
+      // an earlier decision about the matter may have been recorded.
       if (!seen || deciding.current) return;
+      if (holdsWrites(uncertainWrite(DECIDE, deps.current.itemId))) return;
       if (current.saving || current.dirty || current.stale || current.conflict)
         return;
       // A key of its own for every tap: a used one decides nothing, and is refused when the draft has moved on. After a
@@ -219,38 +283,37 @@ export function useDraftEditor({
   );
 
   const checkDecision = useCallback(() => {
-    const sent = sentDecision.current;
-    const status = deps.current.api.decisionStatus;
-    if (!sent || !status) {
-      deps.current.reload();
+    const { api: transport, itemId: id, reload: readAgain } = deps.current;
+    const status = transport.decisionStatus;
+    if (!id || !uncertainWrite(DECIDE, id)) {
+      readAgain();
       return;
     }
-    if (checking.current) return;
-    checking.current = true;
-    setCheck("checking");
-    status(sent.key)
-      .then(
-        (answer) => {
-          if (answer === "recorded") {
-            sentDecision.current = undefined;
-            setCheck("idle");
-            deps.current.reload();
-          } else setCheck(answer);
-        },
-        () => {
-          setCheck("idle");
-          deps.current.reload();
-        },
-      )
-      .finally(() => {
-        checking.current = false;
-      });
+    // Without the status question (the phone) the matter is read, a few seconds after the decision went out at the
+    // earliest: moved on, it was recorded; the same version then says it was not made.
+    const resolve = status
+      ? (held: UncertainWrite) => status(held.key).then(settledOf)
+      : async (held: UncertainWrite) => {
+          await readAfterWrite(held);
+          const read = await transport.item(id);
+          return movedOn(openDraft(read.drafts, read.decisions), held.mark)
+            ? ("recorded" as const)
+            : ("not_done" as const);
+        };
+    void checkUncertain(DECIDE, id, resolve).then((found) => {
+      if (found !== "none" && found !== "in_progress") deps.current.reload();
+    });
   }, []);
 
   const retryDecision = useCallback(() => {
+    const held = uncertainWrite(DECIDE, deps.current.itemId);
+    if (held?.state !== "not_done" || deciding.current) return;
     const sent = sentDecision.current;
-    if (sent && !deciding.current) send(sent);
-  }, [send]);
+    if (sent?.key === held.key) send(sent);
+    // Sent from another view (the matter was opened again): a new decision on the copy on screen. Its key is new; what
+    // keeps a late first one from counting twice is the server's check of the digest and version it names.
+    else if (held.action) decide(held.action as Decision);
+  }, [send, decide]);
 
   const { server } = editor;
   useServerAlarm(
@@ -286,7 +349,8 @@ export function useDraftEditor({
     type: useCallback((change) => dispatch({ type: "typed", ...change }), []),
     save,
     decide,
-    check,
+    uncertain,
+    check: checkOf(uncertain),
     checkDecision,
     retryDecision,
     keepMine: useCallback(() => dispatch({ type: "keepMine" }), []),

@@ -25,6 +25,7 @@ import type {
   ItemDetail,
 } from "@/features/communications-app/transport";
 import type { DraftEditorApi } from "@/features/communications-app/use-draft-editor";
+import type { UncertainWrite } from "@/features/mcp-apps/uncertain-writes";
 import { delivery, draftRecord, TARGET } from "./draft-fixtures";
 
 // The reply as the owner reads it before approving, and every state after it (ADR-015 §3, §4), in jsdom. Synthetic text.
@@ -45,12 +46,28 @@ const item = (overrides: Partial<ItemDetail> = {}) =>
     ...overrides,
   }) as ItemDetail;
 
+/** A decision whose answer was lost, as uncertain-writes.ts keeps it. */
+const openApproval = (
+  state: UncertainWrite["state"] = "unknown",
+): UncertainWrite => ({
+  operation: "decide_communication_draft",
+  key: "k-1",
+  at: 0,
+  object: "item-1",
+  action: "approve",
+  state,
+  checking: false,
+  checkFailed: false,
+});
+
 function show(
   draft: Partial<Draft> = {},
   options: {
     decisions?: readonly Decision[];
     editor?: Partial<DraftEditor>;
-    check?: DraftEditorApi["check"];
+    uncertain?: UncertainWrite;
+    /** The view cannot ask Claude (the phone): no sendMessage. */
+    noChat?: boolean;
     around?: DraftSurroundings;
     labels?: CommunicationsLabels;
   } = {},
@@ -68,7 +85,8 @@ function show(
     keepMine: vi.fn(),
     takeTheirs: vi.fn(),
     summary: vi.fn(),
-    check: options.check ?? "idle",
+    uncertain: options.uncertain,
+    check: "idle",
     checkDecision: vi.fn(),
     retryDecision: vi.fn(),
   };
@@ -80,7 +98,7 @@ function show(
       draft={with_}
       sent={server ? null : sentDraft([record])}
       item={item()}
-      sendMessage={sendMessage}
+      sendMessage={options.noChat ? undefined : sendMessage}
       {...options.around}
     />
   );
@@ -251,25 +269,25 @@ describe("the reply before it is approved", () => {
   it.each([
     [
       communicationsSv,
-      "Godkännandet kunde inte kontrolleras",
+      "Oklart om godkännandet registrerades",
       "Kontakten med Sidekick bröts efter bekräftelsen.",
       "Kontrollera status",
     ],
     [
       communicationsEn,
-      "The approval couldn’t be checked",
+      "Unclear whether the approval was recorded",
       "The connection to Sidekick broke after you confirmed.",
       "Check status",
     ],
   ] as const)(
-    "says an approval whose answer and next read were both lost is unchecked, and offers to check, never to try again (%#)",
+    "says an approval whose answer was lost is unclear, and offers to check, never to approve or edit again (%#)",
     async (labels, title, body, check) => {
       const { api } = show(
         {},
         {
           labels,
           editor: { refused: "approve" },
-          around: { behind: true },
+          uncertain: openApproval(),
         },
       );
       await settle();
@@ -279,6 +297,9 @@ describe("the reply before it is approved", () => {
       expect(screen.queryByText(labels.approval.approveFailed)).toBeNull();
       await user().click(button(labels.approval.approve));
       expect(api.decide).not.toHaveBeenCalled();
+      expect(button(labels.backToEditing).getAttribute("aria-disabled")).toBe(
+        "true",
+      );
       await user().click(button(check));
       expect(api.checkDecision).toHaveBeenCalledOnce();
     },
@@ -289,11 +310,11 @@ describe("the reply before it is approved", () => {
       {},
       {
         editor: { refused: "approve" },
-        around: { behind: true },
-        check: "unknown",
+        uncertain: openApproval("not_done"),
       },
     );
     await settle();
+    expect(screen.getByText("Inte genomfört")).toBeTruthy();
     expect(
       screen.getByText("Det gick inte igenom. Det är säkert att försöka igen."),
     ).toBeTruthy();
@@ -308,8 +329,7 @@ describe("the reply before it is approved", () => {
       {},
       {
         editor: { refused: "approve" },
-        around: { behind: true },
-        check: "in_progress",
+        uncertain: openApproval("in_progress"),
       },
     );
     await settle();
@@ -591,6 +611,41 @@ describe("the reply after it was approved", () => {
     ).toBeTruthy();
     expect(screen.queryByText(/^Skickat/)).toBeNull();
   });
+
+  it.each([
+    [
+      communicationsSv,
+      "Be Claude skicka ditt godkända svar om ”Offerten” via din Gmail-koppling medan godkännandet gäller.",
+      "Skicka mitt godkända svar om ”Offerten” i Sidekick.",
+      "Kopiera instruktionen",
+      "Kopierad. Klistra in i Claude.",
+    ],
+    [
+      communicationsEn,
+      "Ask Claude to send your approved reply about “Offerten” through your Gmail connection while the approval holds.",
+      "Send my approved reply about “Offerten” in Sidekick.",
+      "Copy the instruction",
+      "Copied. Paste it in Claude.",
+    ],
+  ] as const)(
+    "offers the exact instruction to copy where the view cannot ask Claude, and copying decides nothing (%#)",
+    async (labels, hint, instruction, copy, copied) => {
+      const owner = user();
+      const { api } = show(
+        { ...approved, subject: "Offerten" },
+        { labels, noChat: true },
+      );
+      await settle();
+      expect(screen.getByText(hint, { exact: false })).toBeTruthy();
+      expect(screen.getByText(instruction)).toBeTruthy();
+      expect(screen.queryByText(labels.approval.askSend)).toBeNull();
+      await owner.click(button(copy));
+      expect(await screen.findByText(copied)).toBeTruthy();
+      expect(await navigator.clipboard.readText()).toBe(instruction);
+      expect(api.decide).not.toHaveBeenCalled();
+      expect(api.save).not.toHaveBeenCalled();
+    },
+  );
 
   it("moves the focus to the line that says the new state when the button that was pressed is gone", () => {
     const { update } = show();

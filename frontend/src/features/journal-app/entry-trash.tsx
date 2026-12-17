@@ -10,7 +10,8 @@ import { MoreIcon } from "../mcp-apps/ui/icons";
 import { controlEntry } from "../mcp-apps/ui/control-entry";
 import { Menu, menuButtonKeys } from "../mcp-apps/ui/menu";
 import { ErrorNotice } from "../mcp-apps/ui/states";
-import { EntryInfo } from "./entry-memory";
+import { EntryInfo, type ControlView } from "./entry-info";
+import type { MemoryStatusRead } from "./memory-transport";
 import type { JournalLabels } from "./labels";
 import {
   writeFailure,
@@ -31,6 +32,8 @@ export type EntryTrash = {
   trash: () => void;
   /** Takes the entry back out of the trash; `restored` runs after the server has done it. */
   restore: (restored: () => void) => void;
+  /** The host offers both move_to_trash and restore_from_trash, so a delete can be offered with its Undo. */
+  offered: boolean;
 };
 
 /**
@@ -93,12 +96,14 @@ export function useEntryTrash(
       .finally(() => setBusy(false));
   }
 
-  return { trashed, busy, failure, trash, restore };
+  const offered = Boolean(transport.trashEntry && transport.restoreEntry);
+  return { trashed, busy, failure, trash, restore, offered };
 }
 
 /**
  * The entry's ⋯ with its items: "Keep out of memory" (or "Bring back into memory") where the transport can, then
- * "Delete entry". In the shell's Back row the ⋯ sits at the end of the row (pen, then ⋯); with no shell Back it sits
+ * "Delete entry" where it can, and last "About this entry" (EntryInfo), also for an entry that has no item (one only
+ * on the phone). In the shell's Back row the ⋯ sits at the end of the row (pen, then ⋯); with no shell Back it sits
  * on its own row above the date. The menu is a popover under ⋯ with a mouse or in a wide frame, else (a phone) the panel
  * under the heading. Escape closes it and gives the focus back to ⋯.
  */
@@ -107,24 +112,31 @@ export function EntryMenu({
   disabled,
   onTrash,
   onToggleMemory,
-  memoryExcluded = false,
-  onPhone = false,
-  memoryKnown = false,
+  memoryExcluded,
+  queued = false,
+  readMemoryStatus,
+  onOpenControl,
 }: {
   labels: JournalLabels;
   disabled: boolean;
-  onTrash: () => void;
-  /** The entry waits in the phone's outbox: the information under the choices says so (EntryInfo). */
-  onPhone?: boolean;
-  /** The server named whether memory reads the entry, so the information says it too. */
-  memoryKnown?: boolean;
-  /** Keeps the entry out of Claude's memory, or brings it back. Absent: the menu has no such item. */
+  /** Moves the entry to the trash. Absent, or for an entry only on the phone: the menu has no such item. */
+  onTrash?: () => void;
+  /** Where the entry waits in the phone's outbox, if it does (EntryInfo). */
+  queued?: boolean | "phone";
+  /** Keeps the entry out of Claude's memory, or brings it back. Absent, or only on the phone: no such item. */
   onToggleMemory?: () => void;
-  /** The entry is out of memory now: the item offers to bring it back. */
+  /** The entry is out of memory now (the item offers to bring it back); undefined when the server did not say. */
   memoryExcluded?: boolean;
+  /** Reads the memory's settings for the information; absent where the host does not answer it. */
+  readMemoryStatus?: () => Promise<MemoryStatusRead>;
+  /** Opens a view of the Control room from the information; absent where the shell cannot. */
+  onOpenControl?: (view: ControlView) => void;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  // An entry only on the phone has no record on the server yet, so nothing can be chosen for it.
+  const trash = queued === "phone" ? undefined : onTrash;
+  const toggleMemory = queued === "phone" ? undefined : onToggleMemory;
   const button = useRef<HTMLButtonElement>(null);
   const inShell = useBackHeaderSlot();
   const more = (
@@ -151,13 +163,13 @@ export function EntryMenu({
       )}
       {open && (
         <Menu id={panelId} anchor={button} onClose={() => setOpen(false)}>
-          {onToggleMemory && (
+          {toggleMemory && (
             <button
               type="button"
               className="sk-menu-item"
               onClick={() => {
                 setOpen(false);
-                onToggleMemory();
+                toggleMemory();
               }}
             >
               {memoryExcluded
@@ -165,20 +177,30 @@ export function EntryMenu({
                 : t.entryKeepOutOfMemory}
             </button>
           )}
-          <button
-            type="button"
-            className="sk-menu-item sk-menu-item--danger"
-            onClick={() => {
-              setOpen(false);
-              onTrash();
-            }}
-          >
-            {t.deleteEntry}
-          </button>
+          {trash && (
+            <button
+              type="button"
+              className="sk-menu-item sk-menu-item--danger"
+              onClick={() => {
+                setOpen(false);
+                trash();
+              }}
+            >
+              {t.deleteEntry}
+            </button>
+          )}
           <EntryInfo
             labels={t}
-            onPhone={onPhone}
-            memoryExcluded={memoryKnown ? memoryExcluded : undefined}
+            queued={queued}
+            memoryExcluded={memoryExcluded}
+            readMemoryStatus={readMemoryStatus}
+            onOpenControl={
+              onOpenControl &&
+              ((view) => {
+                setOpen(false);
+                onOpenControl(view);
+              })
+            }
           />
         </Menu>
       )}

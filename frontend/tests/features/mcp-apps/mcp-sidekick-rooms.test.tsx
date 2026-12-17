@@ -236,11 +236,14 @@ it("reads an inline Contact list again after a write in the full view, but keeps
 it("marks the domains a write may have changed and none for a read", () => {
   expect(dirtyDomains("get_task")).toEqual([]);
   expect(dirtyDomains("list_contacts")).toEqual([]);
+  // Start shows today's Tasks and the next Steps, so a Task write marks it too.
   expect(dirtyDomains("complete_task")).toEqual([
     "work",
     "contacts",
+    "start",
     "control",
   ]);
+  expect(dirtyDomains("update_task_step")).toContain("start");
   expect(dirtyDomains("set_shopping_item_purchased")).toEqual([
     "shopping",
     "control",
