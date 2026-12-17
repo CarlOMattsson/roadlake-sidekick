@@ -112,12 +112,6 @@ TOOL_PARAM_KIND: dict[tuple[str, str], str] = {
     ("list_review_facts", "item_id"): "library_item",
     ("save_library_page", "item_ids"): "library_item",
 }
-# What a companion route means by a path parameter whose name the tools use for another record. The
-# key is the route as the test names it (`GET /library/{item_id}`).
-ROUTE_PARAM_KIND: dict[tuple[str, str], str] = {
-    ("GET /library/{item_id}", "item_id"): "library_item",
-    ("POST /library/{item_id}/state", "item_id"): "library_item",
-}
 # The values of an enum parameter that change which rows a tool reads, so each one is tried. The
 # first value is the schema's default, which `kind_choices` would use alone.
 ENUM_CHOICES: dict[tuple[str, str], tuple[str, ...]] = {
@@ -1058,6 +1052,26 @@ def owner_tables(factory: sessionmaker[Session]) -> dict[str, str]:
     return tables
 
 
+# Columns that only record when a credential was last used. Authenticating rewrites them (see
+# `LAST_USED_WRITE_INTERVAL` in `sidekick.shared.auth.service`), so a call by any owner may move
+# them without touching another owner's data. Every other column of these tables, `revoked_at` and
+# `scopes` included, stays in the digest.
+USAGE_STAMP_COLUMNS: dict[str, tuple[str, ...]] = {
+    "personal_access_tokens": ("last_used_at",),
+    "webhook_tokens": ("last_used_at",),
+}
+
+
+def row_text(table: str) -> str:
+    """The SQL text a digest takes of one row `t` of `table`, without its usage stamps."""
+
+    stamps = USAGE_STAMP_COLUMNS.get(table)
+    if not stamps:
+        return "t::text"
+    columns = ", ".join(f"'{column}'" for column in stamps)
+    return f"(to_jsonb(t) - ARRAY[{columns}]::text[])::text"
+
+
 def owner_digest(
     factory: sessionmaker[Session], tables: dict[str, str], user_id: UUID
 ) -> dict[str, str]:
@@ -1068,7 +1082,8 @@ def owner_digest(
         for table, column in tables.items():
             digests[table] = session.execute(
                 text(
-                    "SELECT coalesce(md5(string_agg(t::text, '' ORDER BY t::text)), '') "
+                    f"SELECT coalesce(md5(string_agg({row_text(table)}, '' "
+                    f"ORDER BY {row_text(table)})), '') "
                     f'FROM sidekick."{table}" t WHERE t."{column}" = :owner'
                 ),
                 {"owner": user_id},
@@ -1091,7 +1106,8 @@ def whole_digest(factory: sessionmaker[Session]) -> dict[str, str]:
         for name in list(names):
             digests[name] = session.execute(
                 text(
-                    "SELECT coalesce(md5(string_agg(t::text, '' ORDER BY t::text)), '') "
+                    f"SELECT coalesce(md5(string_agg({row_text(name)}, '' "
+                    f"ORDER BY {row_text(name)})), '') "
                     f'FROM sidekick."{name}" t'
                 )
             ).scalar_one()

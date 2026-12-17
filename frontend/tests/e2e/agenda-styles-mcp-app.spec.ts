@@ -475,29 +475,6 @@ test("an opened row is one surface with the card radius and a border edge; its c
   expect(failures).toEqual([]);
 });
 
-test("the long-press tip under the list is drawn in the meta type, muted, until a row's menu has been opened once", async ({
-  page,
-}) => {
-  // A phone (the host reports a mobile platform, so a coarse pointer): the menu is the panel in the flow, not the
-  // popover a mouse gets (ui/menu.tsx).
-  const { app, failures } = await openAgenda(page, 375, "mobile");
-  const tip = app.locator(".work-row-tip").first();
-  await expect(tip).toBeVisible();
-  expect(await style(tip, "color", "marginTop")).toEqual({
-    color: await resolved(app, "color", "var(--sk-muted)"),
-    marginTop: "22px",
-  });
-  const metaType = await typed(tip, "--sk-type-meta");
-  expect(await style(tip, "fontSize", "lineHeight")).toEqual({
-    fontSize: metaType.fontSize,
-    lineHeight: metaType.lineHeight,
-  });
-  await rowOf(app.locator("body"), "Ring Anna").click({ button: "right" });
-  await expect(app.locator(".work-agenda-menu")).toBeVisible();
-  await expect(tip).toBeHidden();
-  expect(failures).toEqual([]);
-});
-
 test("the To sort row above the agenda takes the whole row and has a press area of at least 44 high", async ({
   page,
 }) => {

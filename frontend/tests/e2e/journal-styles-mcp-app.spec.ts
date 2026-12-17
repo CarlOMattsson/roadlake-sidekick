@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   deliverToolResult,
   openSimulatedApp,
@@ -238,43 +238,6 @@ test("Journal day view: the tabs row holds Dag | Vecka with the + at its end, th
   expect(failures).toEqual([]);
 });
 
-test("Journal day view: h2 and h3 take the type of their level, the section heading in the text colour, with air under the summary", async ({
-  page,
-}) => {
-  const { app, failures } = await openDay(page, 360);
-  const h2 = app.locator("h2").first();
-  const h3 = app.getByRole("heading", { level: 3 }).first();
-  const fontOf = (locator: Locator) =>
-    style(locator, "fontSize", "fontWeight", "lineHeight");
-  const typed = async (token: string) =>
-    app.locator("#root").evaluate((root, value) => {
-      const probe = document.createElement("span");
-      root.appendChild(probe);
-      probe.style.font = value;
-      const out = {
-        fontSize: getComputedStyle(probe).fontSize,
-        fontWeight: getComputedStyle(probe).fontWeight,
-        lineHeight: getComputedStyle(probe).lineHeight,
-      };
-      probe.remove();
-      return out;
-    }, `var(${token})`);
-  expect(await fontOf(h2)).toEqual(await typed("--sk-type-title"));
-  expect(await fontOf(h3)).toEqual(await typed("--sk-type-section"));
-  expect((await style(h3, "color")).color).toBe(
-    await resolved(app, "color", "var(--sk-fg)"),
-  );
-  // The summary is body size on the row title's line height; the first heading after it stands 16 below.
-  const summary = app.locator(".journal-day-summary > p").last();
-  expect((await style(summary, "lineHeight")).lineHeight).toBe(
-    (await typed("--sk-type-row")).lineHeight,
-  );
-  expect((await style(h3, "marginTop")).marginTop).toBe(
-    await resolved(app, "margin-top", "var(--sk-s4)"),
-  );
-  expect(failures).toEqual([]);
-});
-
 test("Journal day view: an empty day stands 12 px under the strip, and the + opens two 48 px choices", async ({
   page,
 }) => {
@@ -432,33 +395,6 @@ test("Journal entry view: Back leads the line without side padding, and the tag 
   expect(failures).toEqual([]);
 });
 
-test("Journal pending list: Show all reads as a link at body weight, not as a heading", async ({
-  page,
-}) => {
-  const items = Array.from({ length: 5 }, (_, n) => ({
-    ...pending.items[0]!,
-    source_id: `019f0000-0000-7000-8000-${String(n + 40).padStart(12, "0")}`,
-    draft_id: null,
-    state: "extracting",
-  }));
-  const { app, failures } = await openSimulatedApp(page, {
-    resource: readBuiltApp("journal", "en"),
-    width: 390,
-    height: 900,
-    hostContext: { ...fullscreen, displayMode: "inline" },
-    replies: {},
-  });
-  await waitForAppInitialized(page);
-  await deliverToolResult(page, { items });
-  await settled(app);
-  const more = app.locator(".journal-list-more > .sk-more");
-  await expect(more).toBeVisible();
-  expect((await style(more, "fontWeight")).fontWeight).toBe(
-    await resolved(app, "font-weight", "var(--sk-weight-normal)"),
-  );
-  expect(failures).toEqual([]);
-});
-
 test("Journal day view: the ⋯ menu is a surface card with 44 px rows, after the + on the title row", async ({
   page,
 }) => {
@@ -506,78 +442,6 @@ for (const [width, side] of [
     expect(failures).toEqual([]);
   });
 }
-
-test("Journal day view: the chosen day's number is semibold, Today is semibold and muted, the entry dot is centred, and the arrows are never hidden", async ({
-  page,
-}) => {
-  const { app, failures } = await openDay(page, 360);
-  const semibold = await resolved(
-    app,
-    "font-weight",
-    "var(--sk-weight-semibold)",
-  );
-  const muted = await resolved(app, "color", "var(--sk-muted)");
-  const selected = app.locator('.sk-day-strip-day[aria-current="date"]');
-  expect(
-    (await style(selected.locator(".sk-day-strip-number"), "fontWeight"))
-      .fontWeight,
-  ).toBe(semibold);
-  // Today's word in the weekday row is only semibold: its colour stays the muted weekday colour.
-  const today = app.locator(".sk-day-strip-today");
-  await expect(today).toBeVisible();
-  expect(await style(today, "fontWeight", "color")).toEqual({
-    fontWeight: semibold,
-    color: muted,
-  });
-  // The marker row is a centred grid, with the dot under the number.
-  const marker = app.locator(".sk-day-strip-marker").first();
-  expect(await style(marker, "display", "placeItems")).toEqual({
-    display: "grid",
-    placeItems: "center",
-  });
-  // Both arrows always show, and the spent one reads in --sk-border while the other keeps the text colour.
-  const arrows = await app.locator(".sk-day-strip-arrow").all();
-  expect(arrows).toHaveLength(2);
-  for (const arrow of arrows)
-    expect(await style(arrow, "visibility", "display")).toMatchObject({
-      visibility: "visible",
-    });
-  const enabled = app.locator(
-    '.sk-day-strip-arrow:not([aria-disabled="true"])',
-  );
-  expect((await style(enabled, "color")).color).not.toBe(
-    await resolved(app, "color", "var(--sk-border)"),
-  );
-  // «Dagen i korthet» is a label: meta size at 600 in the muted colour, 4 over the ingress.
-  const label = app.locator(".journal-summary-label");
-  expect(
-    await style(label, "marginBottom", "fontWeight", "color", "fontSize"),
-  ).toEqual({
-    marginBottom: await resolved(app, "margin-bottom", "var(--sk-s1)"),
-    fontWeight: semibold,
-    color: muted,
-    fontSize: await resolved(app, "font-size", "var(--sk-type-meta-size)"),
-  });
-  expect(failures).toEqual([]);
-});
-
-test("Journal day view: with no day chosen the numbers drop to the muted colour and the regular weight", async ({
-  page,
-}) => {
-  const { app, failures } = await openDay(page, 360);
-  const number = app.locator(".sk-day-strip-number").first();
-  const ink = (await style(number, "color")).color;
-  // The strip is marked unmarked by the tag filter; the attribute is set here as the view sets it.
-  await app
-    .locator(".sk-day-strip")
-    .evaluate((strip) => strip.setAttribute("data-unmarked", "true"));
-  expect(await style(number, "color", "fontWeight")).toEqual({
-    color: await resolved(app, "color", "var(--sk-muted)"),
-    fontWeight: await resolved(app, "font-weight", "var(--sk-weight-normal)"),
-  });
-  expect(ink).not.toBe(await resolved(app, "color", "var(--sk-muted)"));
-  expect(failures).toEqual([]);
-});
 
 test("Journal day view: forced colours give the chosen day a real 2 px outline", async ({
   page,

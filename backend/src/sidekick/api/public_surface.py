@@ -119,9 +119,6 @@ COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     # The reading library (sidekick.api.companion_library) and the day's repetition
     # (sidekick.api.companion_review).
     ("POST", re.compile(r"/companion/v1/library/captures")),
-    ("GET", re.compile(r"/companion/v1/library")),
-    ("GET", re.compile(rf"/companion/v1/library/{_UUID}")),
-    ("POST", re.compile(rf"/companion/v1/library/{_UUID}/state")),
     ("GET", re.compile(r"/companion/v1/review")),
     ("GET", re.compile(rf"/companion/v1/review/cards/{_UUID}")),
     ("POST", re.compile(r"/companion/v1/review/answers")),
@@ -135,9 +132,9 @@ COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
 COMPANION_ROOM_PREFIXES: dict[str, tuple[str, ...]] = {
     "shopping": ("/companion/v1/shopping/",),
     "journal": ("/companion/v1/journal/",),
-    # The list is `GET /companion/v1/library`, so that prefix has no slash. Repetition belongs to
-    # `start`, which is always on, but a card is library text: its route goes with the library.
-    "library": ("/companion/v1/library", "/companion/v1/review/cards/"),
+    # Repetition belongs to `start`, which is always on, but a card is library text: its route goes
+    # with the library.
+    "library": ("/companion/v1/library/", "/companion/v1/review/cards/"),
 }
 
 

@@ -7,7 +7,9 @@ contact mentioned in a journal entry). Each full pass ends with the orphan-bank 
 only when `SIDEKICK_MEMORY_ORPHAN_SWEEP_ENABLED` is set. The first pass starts with the
 lost-volume check (retried every pass until Hindsight has answered); both live in
 `sidekick.memory.application.lifecycle`. `--once` runs one pass and exits.
-`--rebuild-owner` marks an owner's rows dirty so the next pass resends them. `--wipe` and
+`--rebuild-owner` marks an owner's rows dirty so the next pass resends them. `--retry-parked`
+gives rows that were parked after repeated failures (for example while the provider key was
+invalid) a fresh start, for every owner; `--dry-run` only counts them. `--wipe` and
 `--forget-owner` delete memory documents through the provider and then their rows; both are
 destructive and need `--confirm`.
 `--forget-owner` first pauses the owner and switches every domain off, under the owner's lock, so
@@ -37,7 +39,7 @@ from sidekick.memory.application.lifecycle import (
 )
 from sidekick.memory.application.store import MemoryStore, SourceState
 from sidekick.memory.application.sync import MemoryReconciler
-from sidekick.memory.application.sync_rules import SUBMITTED, removal_hold_until
+from sidekick.memory.application.sync_rules import REMOVED_CATEGORY, SUBMITTED, removal_hold_until
 from sidekick.memory.application.sync_state import ReconcileResult, SyncPolicy
 from sidekick.memory.factory import build_provider
 from sidekick.memory.infrastructure.store import SqlAlchemyMemoryStore
@@ -139,6 +141,51 @@ def mark_owner_dirty(store: MemoryStore, owner_id: UUID, *, clock: Clock | None 
     now = (clock or SystemClock()).now()
     with store.begin() as session:
         return store.mark_owner_dirty(session, owner_id, now)
+
+
+def retry_parked(
+    store: MemoryStore,
+    *,
+    category: str | None = None,
+    dry_run: bool = False,
+    clock: Clock | None = None,
+) -> int:
+    """Give `parked` rows another try; returns how many rows (or, with `dry_run`, would) change.
+
+    A parked row is never sent again by the pass on its own. This puts the rows back to `pending`
+    with `attempts` reset and the retry time at now, so the next pass sends them under the usual
+    caps and backoff. `category` limits it to one failure category. Removal markers
+    (`removed`) and excluded rows are left alone: their documents are already gone or a second
+    delete is still owed. Idempotent: a second run finds nothing parked and returns 0.
+    """
+
+    if category == REMOVED_CATEGORY:
+        raise ValueError("removal markers cannot be retried")
+    now = (clock or SystemClock()).now()
+    if dry_run:
+        with store.read() as session:
+            return store.count_parked(session, category=category)
+    with store.begin() as session:
+        return store.retry_parked(session, now, category=category)
+
+
+def run_retry_parked(
+    store: MemoryStore,
+    *,
+    category: str | None,
+    dry_run: bool,
+    clock: Clock | None = None,
+) -> int:
+    """The `--retry-parked` command: log and print the count (nothing else), exit code 0."""
+
+    count = retry_parked(store, category=category, dry_run=dry_run, clock=clock)
+    LOGGER.info(
+        "memory parked rows %s",
+        "counted" if dry_run else "queued for retry",
+        extra={"row_count": count, "dry_run": dry_run},
+    )
+    print(f"parked rows {'that would be retried' if dry_run else 'queued for retry'}: {count}")
+    return 0
 
 
 def silence_owner(
@@ -340,6 +387,16 @@ async def _guarded(
     return result.error_category is None
 
 
+def _run_wipe_guarded(
+    settings: Settings, store: MemoryStore, forget_owner: UUID | None, and_pause: bool
+) -> int:
+    try:
+        return run_wipe(settings=settings, store=store, owner_id=forget_owner, and_pause=and_pause)
+    except ValueError:
+        LOGGER.error("memory provider configuration is incomplete")
+        return 1
+
+
 async def run_worker(
     *,
     once: bool = False,
@@ -347,6 +404,9 @@ async def run_worker(
     wipe: bool = False,
     forget_owner: UUID | None = None,
     and_pause: bool = False,
+    retry_parked_rows: bool = False,
+    category: str | None = None,
+    dry_run: bool = False,
     clock: Clock | None = None,
 ) -> int:
     settings = get_settings()
@@ -359,13 +419,9 @@ async def run_worker(
     )
     store = SqlAlchemyMemoryStore(factory)
     if wipe or forget_owner is not None:
-        try:
-            return run_wipe(
-                settings=settings, store=store, owner_id=forget_owner, and_pause=and_pause
-            )
-        except ValueError:
-            LOGGER.error("memory provider configuration is incomplete")
-            return 1
+        return _run_wipe_guarded(settings, store, forget_owner, and_pause)
+    if retry_parked_rows:
+        return run_retry_parked(store, category=category, dry_run=dry_run, clock=clock)
     if rebuild_owner is not None:
         marked = mark_owner_dirty(store, rebuild_owner)
         LOGGER.info(
@@ -453,6 +509,23 @@ def build_parser() -> argparse.ArgumentParser:
         type=UUID,
         help="delete one owner's memory documents and rows (needs --confirm)",
     )
+    actions.add_argument(
+        "--retry-parked",
+        action="store_true",
+        help="give rows parked after repeated failures another try on the next pass "
+        "(every owner; removal markers and excluded rows are left alone)",
+    )
+    parser.add_argument(
+        "--category",
+        metavar="FAILURE_CATEGORY",
+        help="with --retry-parked: only rows parked for this failure category (for example "
+        "unauthorized)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="with --retry-parked: count the rows and change nothing",
+    )
     parser.add_argument(
         "--and-pause",
         action="store_true",
@@ -472,6 +545,14 @@ def _check_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> No
         parser.error("--wipe and --forget-owner delete memory and require --confirm")
     if destructive and args.once:
         parser.error("--once cannot be combined with --wipe or --forget-owner")
+    if (args.category is not None or args.dry_run) and not args.retry_parked:
+        parser.error("--category and --dry-run only apply to --retry-parked")
+    if args.retry_parked and args.once:
+        parser.error(
+            "--once cannot be combined with --retry-parked (the running worker picks it up)"
+        )
+    if args.category == REMOVED_CATEGORY:
+        parser.error("--category removed marks deleted records and cannot be retried")
     if args.and_pause and not args.wipe:
         parser.error("--and-pause only applies to --wipe (--forget-owner always pauses)")
 
@@ -491,6 +572,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     wipe=args.wipe,
                     forget_owner=args.forget_owner,
                     and_pause=args.and_pause,
+                    retry_parked_rows=args.retry_parked,
+                    category=args.category,
+                    dry_run=args.dry_run,
                 )
             ),
         )

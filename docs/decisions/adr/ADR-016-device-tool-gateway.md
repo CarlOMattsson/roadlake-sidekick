@@ -173,7 +173,9 @@ or Claude approving something for itself.
   `companion:library:decide` with the read capability and a ticket bound to the proposal. A yes makes a Repetition card,
   so the row's scopes include the Repetition write scope and no other Repetition record is read or changed.
   `capture_to_library` keeps the share sheet's route and its encrypted outbox, and `export_library_vault` is a download,
-  so neither is a row. The Library stands under Mer in the phone when the server names the room.
+  so neither is a row. The earlier routes that listed the library, read one source and set its reading state are gone: the
+  rows replace them, and `POST /companion/v1/library/captures` is the one library route left. The Library stands under
+  Mer in the phone when the server names the room.
 
 ## What this does not change
 
@@ -220,11 +222,12 @@ OPEN:
   too, so the frontend lists the gateway tools statically until then (an older server answers 404 for them).
 - Presence for decide, erase and admin rows (screen lock or biometrics) is a check in the client only, and the server
   cannot tell a call with it from a call without it. The library's `process_library_capture` and `decide_review_facts`
-  are among the rows it guards.
-- `revoke_connection` on a phone should require the screen lock (biometrics, with the device PIN as the fallback)
-  before the app sends the call, so a stolen unlocked phone cannot end the owner's other connections. It is built in the
-  Android app; the server cannot tell it from a call without it, so until then any paired device that holds
-  `companion:connections:admin` can revoke.
+  are among the rows it guards, and so are approving suggestions of automations (one card, a group, or taking an approval
+  back), which have routes of their own.
+- `revoke_connection` on a phone requires the screen lock (biometrics, with the device PIN as the fallback) before the
+  app sends the call, so a stolen unlocked phone cannot end the owner's other connections. The check is built in the
+  Android app; the server cannot tell a call with it from a call without it, so any paired device that holds
+  `companion:connections:admin` can still revoke when it skips the check.
 - The audit row of a revocation records the owner and the correlation id, not which client made the call; the actor is
   in the `mcp_connection_revoked` log line with the same correlation id.
 - The Control room stands under Mer in the phone when the server names it: the trash over its own route, the history,

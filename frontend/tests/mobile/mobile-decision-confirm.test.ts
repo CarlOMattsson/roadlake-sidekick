@@ -50,6 +50,8 @@ describe("the decisions the phone asks about first (ADR-016)", () => {
     expect(
       confirmationFor("decide_review_facts", { rejected_ids: ["f2"] }),
     ).toBeUndefined();
+    expect(confirmationFor("approve_suggestion_group", {})).toBe("approve");
+    expect(confirmationFor("undo_suggestion", {})).toBe("approve");
     expect(confirmationFor("run_ai_plan", {})).toBe("run");
     expect(confirmationFor("revoke_connection", {})).toBe("revoke");
     for (const name of [
@@ -71,6 +73,24 @@ describe("the decisions the phone asks about first (ADR-016)", () => {
     expect(
       confirmationFor("set_memory_settings", { confirm: false }),
     ).toBeUndefined();
+  });
+
+  it("asks about approving suggestions, and never about dismissing them", () => {
+    const card = { suggestion_id: ID, expected_version: 1 };
+    expect(
+      confirmationFor("decide_suggestions", {
+        items: [
+          { ...card, decision: "dismiss" },
+          { ...card, decision: "approve" },
+        ],
+      }),
+    ).toBe("approve");
+    expect(
+      confirmationFor("decide_suggestions", {
+        items: [{ ...card, decision: "dismiss" }],
+      }),
+    ).toBeUndefined();
+    expect(confirmationFor("decide_suggestions", {})).toBeUndefined();
   });
 
   it("asks about nothing else", () => {
@@ -99,15 +119,19 @@ describe("the decisions the phone asks about first (ADR-016)", () => {
         const capability = typeof given === "string" ? given : "";
         const kind = capability.split(":").pop();
         if (kind !== "decide" && kind !== "erase" && kind !== "admin") continue;
-        // The gateway rows, and the phone's own erase routes of the trash.
+        // The gateway rows, the phone's own erase routes of the trash and its suggestion decisions.
         const tool = /\/tools\/([a-z_]+)$/.exec(route)?.[1];
         if (tool) guarded.add(tool);
         else if (route.endsWith("/erase")) guarded.add("erase_trashed_task");
         else if (route.endsWith("/trash/empty")) guarded.add("empty_trash");
+        else if (route.endsWith("/suggestions/decisions"))
+          guarded.add("decide_suggestions");
+        else if (route.endsWith("/suggestions/group-approvals"))
+          guarded.add("approve_suggestion_group");
+        else if (route.endsWith("/undo")) guarded.add("undo_suggestion");
       }
     }
-    // Listing the connections reads; it shares the admin capability with revoking one. The suggestions of automations
-    // are decided one card at a time on their own routes and are not part of this list.
+    // Listing the connections reads; it shares the admin capability with revoking one.
     guarded.delete("list_connections");
     expect(guarded.size).toBeGreaterThan(10);
     expect(
@@ -261,6 +285,21 @@ describe("the transport asks before it sends a guarded call", () => {
     ["set_memory_settings", { expected_version: 1, confirm: true }, "erase"],
     ["empty_trash", { confirmed: true }, "erase"],
     ["process_library_capture", { item_id: ID, expected_version: 1 }, "erase"],
+    [
+      "approve_suggestion_group",
+      { group_digest: "a".repeat(64), suggestion_ids: [ID] },
+      "approve",
+    ],
+    ["undo_suggestion", { suggestion_id: ID, expected_version: 2 }, "approve"],
+    [
+      "decide_suggestions",
+      {
+        items: [
+          { suggestion_id: ID, expected_version: 1, decision: "approve" },
+        ],
+      },
+      "approve",
+    ],
     ["decide_review_facts", { proposal_id: ID, accepted_ids: [ID] }, "approve"],
     [
       "erase_trashed_task",

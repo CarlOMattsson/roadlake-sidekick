@@ -111,9 +111,6 @@ PATH_PARAMETERS = {
         ("POST", "/companion/v1/suggestions/group-approvals"),
         ("POST", f"/companion/v1/suggestions/{TASK}/undo"),
         ("POST", "/companion/v1/library/captures"),
-        ("GET", "/companion/v1/library"),
-        ("GET", f"/companion/v1/library/{TASK}"),
-        ("POST", f"/companion/v1/library/{TASK}/state"),
         ("GET", "/companion/v1/review"),
         ("GET", f"/companion/v1/review/cards/{TASK}"),
         ("POST", "/companion/v1/review/answers"),
@@ -291,14 +288,18 @@ def test_the_companion_routes_are_public_by_method_and_path(method: str, path: s
         ("POST", f"/companion/v1/suggestions/{TASK}/decide"),
         ("POST", f"/companion/v1/suggestions/{TASK}/approve"),
         ("GET", f"/companion/v1/suggestions/{TASK}/undo"),
-        # Library and repetition: exact methods and paths, a lower-case id, no extras.
+        # Library and repetition: exact methods and paths, a lower-case id, no extras. Reading and
+        # marking the library are device tools (ADR-016), so those routes are gone.
         ("GET", "/companion/v1/library/captures"),
         ("PUT", "/companion/v1/library/captures"),
+        ("GET", "/companion/v1/library"),
         ("POST", "/companion/v1/library"),
         ("POST", "/companion/v1/library/"),
+        ("GET", f"/companion/v1/library/{TASK}"),
         ("DELETE", f"/companion/v1/library/{TASK}"),
         ("POST", f"/companion/v1/library/{TASK}"),
         ("GET", f"/companion/v1/library/{TASK}/state"),
+        ("POST", f"/companion/v1/library/{TASK}/state"),
         ("POST", f"/companion/v1/library/{TASK.upper()}/state"),
         ("POST", f"/companion/v1/library/{TASK}/state/"),
         ("POST", f"/companion/v1/library/{TASK}/facts"),
@@ -1018,15 +1019,12 @@ def test_the_library_and_review_operations_hold_the_scopes_of_their_use_cases() 
 
     by_name = {item.name: item for item in OPERATIONS}
     library = {name: item for name, item in by_name.items() if name.startswith("library.")}
-    assert set(library) == {"library.list", "library.item", "library.capture", "library.state"}
-    for name in ("library.list", "library.item"):
-        assert library[name].capability == "companion:library:read" and library[name].also is None
-        assert library[name].application_scopes == {"library:read"}
+    assert set(library) == {"library.capture"}
     # A write answers with the record, so it needs the read capability and scope too.
-    for name in ("library.capture", "library.state"):
-        assert library[name].capability == "companion:library:write"
-        assert library[name].also == "companion:library:read"
-        assert library[name].application_scopes == {"library:write", "library:read"}
+    capture = library["library.capture"]
+    assert capture.capability == "companion:library:write"
+    assert capture.also == "companion:library:read"
+    assert capture.application_scopes == {"library:write", "library:read"}
     review = {name: item for name, item in by_name.items() if name.startswith("review.")}
     assert set(review) == {"review.get", "review.card", "review.answer"}
     # One capability; a card's text is library text, so every review operation reads the library,
@@ -1045,10 +1043,7 @@ def test_the_library_and_review_operations_hold_the_scopes_of_their_use_cases() 
 def test_the_library_routes_go_with_their_room_and_repetition_with_start() -> None:
     without_library = [room for room in ROOMS if room != "library"]
     library_paths = [
-        ("GET", "/companion/v1/library"),
         ("POST", "/companion/v1/library/captures"),
-        ("GET", f"/companion/v1/library/{TASK}"),
-        ("POST", f"/companion/v1/library/{TASK}/state"),
         # A card is library text: its route goes with the room.
         ("GET", f"/companion/v1/review/cards/{TASK}"),
     ]
@@ -1059,7 +1054,7 @@ def test_the_library_routes_go_with_their_room_and_repetition_with_start() -> No
         assert is_companion_route(method, path, without_library)
     registered = {spec.operation for spec in create_companion_router(rooms=["work"]).specs}
     assert {"review.get", "review.answer"} <= registered
-    assert not registered & {"library.list", "library.capture", "review.card"}
+    assert not registered & {"library.capture", "review.card"}
 
 
 def test_the_caddy_example_forwards_the_library_and_review_routes_by_exact_method_and_path() -> (
@@ -1068,13 +1063,13 @@ def test_the_caddy_example_forwards_the_library_and_review_routes_by_exact_metho
     caddy = (CONTRACTS.parent / "deploy/selfhost/Caddyfile.example").read_text(encoding="utf-8")
     uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
     reads = "@companion_get_library {\n\t\tmethod GET\n\t\tpath_regexp ^/companion/v1/"
-    assert f"{reads}(library|library/{uuid}|review|review/cards/{uuid})$" in caddy
+    assert f"{reads}(review|review/cards/{uuid})$" in caddy
     capture = (
         "@companion_library_capture {\n\t\tmethod POST\n\t\tpath /companion/v1/library/captures"
     )
     assert f"{capture}\n\t}}" in caddy
-    posts = "@companion_post_library {\n\t\tmethod POST\n\t\tpath_regexp ^/companion/v1/"
-    assert f"{posts}(library/{uuid}/state|review/answers)$" in caddy
+    answers = "@companion_post_library {\n\t\tmethod POST\n\t\tpath /companion/v1/review/answers"
+    assert f"{answers}\n\t}}" in caddy
     # The capture body is capped as the api caps it (1 MiB); the others are small.
     big = caddy.split("handle @companion_library_capture {", 1)[1].split("\n\t}", 1)[0]
     assert "max_size 1MiB" in big and "reverse_proxy api:8000" in big

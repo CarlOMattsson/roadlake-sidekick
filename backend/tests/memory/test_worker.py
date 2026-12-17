@@ -183,6 +183,24 @@ def test_conflicting_action_flags_are_refused(argv: list[str]) -> None:
     assert refused.value.code == 2
 
 
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--category", "unauthorized"],
+        ["--dry-run"],
+        ["--retry-parked", "--once"],
+        ["--retry-parked", "--category", REMOVED_CATEGORY],
+        ["--retry-parked", "--wipe", "--confirm"],
+        ["--retry-parked", "--rebuild-owner", str(uuid4())],
+    ],
+)
+def test_retry_parked_flag_combinations_that_make_no_sense_are_refused(argv: list[str]) -> None:
+    with pytest.raises(SystemExit) as refused:
+        worker.main(argv)
+
+    assert refused.value.code == 2
+
+
 # --- Database tests ---
 
 
@@ -829,3 +847,127 @@ def test_the_orphan_sweep_deletes_orphans_when_switched_on(
     assert provider.deleted_banks == [orphan]
     messages = [record.getMessage() for record in caplog.records]
     assert "memory_orphan_sweep_disabled" not in messages
+
+
+# --- Retrying parked rows ---
+
+
+def _snapshot(factory: sessionmaker[Session], owner: UUID) -> dict[UUID, tuple[Any, ...]]:
+    return {
+        r.id: (
+            r.status,
+            r.attempts,
+            r.next_attempt_at,
+            r.failure_category,
+            r.retained_at,
+            r.operation_id,
+            r.excluded,
+        )
+        for r in _rows_of(factory, owner)
+    }
+
+
+def _park(
+    factory: sessionmaker[Session], row_id: UUID, category: str, *, excluded: bool = False
+) -> None:
+    with factory.begin() as session:
+        session.execute(
+            update(MemorySourceRow)
+            .where(MemorySourceRow.id == row_id)
+            .values(
+                status=PARKED,
+                attempts=6,
+                next_attempt_at=None,
+                failure_category=category,
+                operation_id=None,
+                excluded=excluded,
+            )
+        )
+
+
+def _retained_pair(factory: sessionmaker[Session], owner: UUID) -> tuple[UUID, UUID]:
+    _two_contacts(factory, owner)
+    assert worker.main(["--once"]) == 0
+    assert worker.main(["--once"]) == 0
+    first, second = (r.id for r in _rows_of(factory, owner))
+    return first, second
+
+
+def test_retry_parked_makes_rows_due_again_and_the_next_pass_sends_them(
+    wired: tuple[sessionmaker[Session], UUID, FakeMemoryProvider],
+    capsys: pytest.CaptureFixture[str],
+    caplog: _Collect,
+) -> None:
+    factory, owner, provider = wired
+    auth_row, rejected_row = _retained_pair(factory, owner)
+    _park(factory, auth_row, "unauthorized")
+    _park(factory, rejected_row, "rejected")
+    marker_source = _contact(factory, owner, "Gus", context_note=f"Gus {SECRET_NOTE}.")
+    marker_id = _memory_source(factory, owner, MemoryKind.CONTACT, marker_source)
+    _park(factory, marker_id, REMOVED_CATEGORY)
+    excluded_source = _contact(factory, owner, "Hal", context_note=f"Hal {SECRET_NOTE}.")
+    excluded_id = _memory_source(factory, owner, MemoryKind.CONTACT, excluded_source)
+    _park(factory, excluded_id, "unauthorized", excluded=True)
+    before = _snapshot(factory, owner)
+    provider.retain_calls.clear()
+    capsys.readouterr()
+
+    assert worker.main(["--retry-parked", "--category", "unauthorized"]) == 0
+
+    assert capsys.readouterr().out.strip() == "parked rows queued for retry: 1"
+    after = _snapshot(factory, owner)
+    status, attempts, due, category, retained_at, operation_id, _excluded = after[auth_row]
+    assert (status, attempts, category, operation_id) == (PENDING, 0, None, None)
+    assert due is not None and due <= datetime.now(UTC)
+    assert retained_at is not None
+    for untouched in (rejected_row, marker_id, excluded_id):
+        assert after[untouched] == before[untouched]
+
+    # The next pass sends the retried row (and only it, of the two that were parked for real).
+    assert worker.main(["--once"]) == 0
+    assert provider.retain_calls
+    assert _snapshot(factory, owner)[auth_row][0] == SUBMITTED
+    assert _snapshot(factory, owner)[rejected_row][0] == PARKED
+    assert SECRET_NOTE not in caplog.text
+    queued = [r for r in caplog.records if "queued for retry" in r.getMessage()]
+    assert [getattr(r, "row_count", None) for r in queued] == [1]
+
+
+def test_retry_parked_without_category_retries_every_category_but_removal_markers(
+    wired: tuple[sessionmaker[Session], UUID, FakeMemoryProvider],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    factory, owner, _provider = wired
+    first, second = _retained_pair(factory, owner)
+    _park(factory, first, "unauthorized")
+    _park(factory, second, REMOVED_CATEGORY)
+    capsys.readouterr()
+
+    assert worker.main(["--retry-parked"]) == 0
+    assert capsys.readouterr().out.strip() == "parked rows queued for retry: 1"
+    assert sorted(_statuses(factory, owner)) == [PARKED, PENDING]
+
+    # Idempotent: nothing is parked any more apart from the removal marker.
+    snapshot = _snapshot(factory, owner)
+    assert worker.main(["--retry-parked"]) == 0
+    assert capsys.readouterr().out.strip() == "parked rows queued for retry: 0"
+    assert _snapshot(factory, owner) == snapshot
+
+
+def test_retry_parked_dry_run_counts_and_changes_nothing(
+    wired: tuple[sessionmaker[Session], UUID, FakeMemoryProvider],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    factory, owner, _provider = wired
+    first, second = _retained_pair(factory, owner)
+    _park(factory, first, "unauthorized")
+    _park(factory, second, "rejected")
+    before = _snapshot(factory, owner)
+    capsys.readouterr()
+
+    assert worker.main(["--retry-parked", "--dry-run"]) == 0
+    assert capsys.readouterr().out.strip() == "parked rows that would be retried: 2"
+    assert worker.main(["--retry-parked", "--dry-run", "--category", "rejected"]) == 0
+    assert capsys.readouterr().out.strip() == "parked rows that would be retried: 1"
+
+    assert _snapshot(factory, owner) == before

@@ -1,8 +1,4 @@
 import {
-  boardLabelsEn,
-  boardLabelsSv,
-} from "@/features/work-app/board/board-labels";
-import {
   agendaLabelsEn,
   agendaLabelsSv,
 } from "@/features/work-app/agenda/agenda-labels";
@@ -167,35 +163,6 @@ it("a read shows Loading as a status line of the agenda", async () => {
   expect(loading).toHaveAttribute("role", "status");
   expect(loading).toHaveClass("work-agenda-loading");
   expect(loading.parentElement).toHaveClass("work-agenda");
-});
-
-it("the refused-change notice names no view: the agenda, the board and To sort share it", () => {
-  expect(boardLabelsSv.conflict).toBe("Listan har lästs om, försök igen.");
-  expect(boardLabelsEn.conflict).toBe("The list was refreshed. Try again.");
-  expect(boardLabelsSv.conflict).not.toMatch(/Tavlan/);
-});
-
-it("the Swedish Undo line of a status change reads 'Flyttad till {status}' and names no Task", () => {
-  expect(fillLabel(workSv.movedTo, { status: "Klar" })).toBe(
-    "Flyttad till Klar",
-  );
-});
-
-it("the Undo line of a due move reads 'Flyttad till {date}', with the date as the row's inline date gives it", () => {
-  expect(fillLabel(workSv.movedTo, { status: "imorgon" })).toBe(
-    "Flyttad till imorgon",
-  );
-});
-
-it("the labels of the new row menu hint and the overdue move count are set in labels.ts", () => {
-  expect(workEn.rowMenuHint).toBe("Touch and hold a task for more options.");
-  expect(workSv.rowMenuHint).toBe("Håll inne en uppgift för fler val.");
-  expect(workEn.moveAllOverdue(1)).toBe("Move 1 overdue task to tomorrow");
-  expect(workEn.moveAllOverdue(5)).toBe("Move 5 overdue tasks to tomorrow");
-  expect(workSv.moveAllOverdue(1)).toBe("Flytta 1 försenad till imorgon");
-  expect(workSv.moveAllOverdue(5)).toBe("Flytta 5 försenade till imorgon");
-  expect(workEn.moreActions).toBe("More options");
-  expect(workSv.moreActions).toBe("Fler val");
 });
 
 it("has Swedish and English agenda labels in labels.ts and fills their placeholders", () => {

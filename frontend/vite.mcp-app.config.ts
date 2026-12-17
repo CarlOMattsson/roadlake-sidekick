@@ -64,7 +64,9 @@ const apps = {
 // not be read said with Try again, a matter in the trash); measured 392 525 bytes, 383.3 KiB, and under 4 KiB over that.
 // 2026-12-16: 387 KiB to 391 KiB for "Nästa steg" on Start (one card at a time, the draft read in place, its states),
 // in both languages; measured 396 999 bytes, 387.7 KiB, about 4.4 KiB more than before it.
-const GZIP_BUDGET_BYTES = 391 * 1024;
+// 2026-12-16: 391 KiB to 407 KiB, owner 2026-12-16: raise when it binds. The phone's rooms arrive one by one and
+// each adds a few KiB, so the budget stays a guard rail without stopping a room for a few bytes.
+const GZIP_BUDGET_BYTES = 407 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

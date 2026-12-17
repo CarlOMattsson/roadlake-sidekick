@@ -51,7 +51,6 @@ from tests.support.cross_owner_support import (
     MARKER_A,
     MARKER_B,
     NAME_KIND,
-    ROUTE_PARAM_KIND,
     TRASHED_TOOLS,
     OwnerSeed,
     Slot,
@@ -220,6 +219,7 @@ def _complete_change(
         arguments["changes"][0].update(beside(caller))
 
 
+@pytest.mark.slowest
 @pytest.mark.asyncio
 @pytest.mark.integration
 async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
@@ -413,9 +413,8 @@ COMPANION_EXTRA: dict[str, dict[str, Any]] = {
     "POST /journal/entries/{entry_id}/update": {"title": "Renamed entry", "key_points": []},
     "POST /tasks/{task_id}/update": {"title": "Renamed task"},
     "POST /projects/{project_id}/update": {"title": "Renamed project"},
-    # A capture needs a text or an address; a state change names a state or read next.
+    # A capture needs a text or an address.
     "POST /library/captures": {"text": "A capture of my own."},
-    "POST /library/{item_id}/state": {"read_next": True},
     "POST /tasks/{task_id}/reschedule": {"day": "2031-03-04"},
     # A new ready conversation of the caller's own (it needs a title and a cadence).
     "POST /tools/save_ready_conversation": {
@@ -447,7 +446,6 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "POST /trash/empty": "removes the caller's own trashed Tasks; takes no id",
     "GET /start": "reads the caller's own Start view; takes no id",
     "GET /suggestions": "pages the caller's own suggestion inbox",
-    "GET /library": "pages the caller's own sources by view (the cursor is owner-bound)",
     "POST /library/captures": "saves the caller's own capture from a text and an address",
     "GET /review": "counts the caller's own cards that are up today; names no card",
     "POST /tools/get_priorities": "reads the caller's own board; takes no id",
@@ -544,12 +542,13 @@ def _tool_inputs() -> dict[str, Any]:
     return device_tool_inputs()
 
 
-def _path_kind(key: str, name: str) -> str:
-    """The kind of record a path parameter names on the route `key`."""
+def _path_kind(name: str) -> str:
+    """The kind of record a path parameter names."""
 
-    return ROUTE_PARAM_KIND.get((key, name)) or NAME_KIND.get(name, "")
+    return NAME_KIND.get(name, "")
 
 
+@pytest.mark.slowest
 def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
     app = companion_app(",".join(ROOMS))
     container = app.state.container
@@ -595,7 +594,7 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                 if name == "journal_date":
                     path = path.replace("{journal_date}", JOURNAL_DATE)
                     continue
-                kind = _path_kind(_route_key(method, route.path), name)
+                kind = _path_kind(name)
                 slot = Slot((name,), kind)
                 record_id, version = reference(slot, "path")
                 path = path.replace("{" + name + "}", record_id)
@@ -637,7 +636,7 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                     else []
                 )
                 path_slots = [
-                    Slot((name,), _path_kind(key, name))
+                    Slot((name,), _path_kind(name))
                     for name in route.param_convertors
                     if name in NAME_KIND
                 ]
@@ -723,16 +722,13 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
     # The Library and Repetition routes exist only while their rooms are on; the sweep names all
     # rooms, so a route that went missing there would otherwise leave this test quietly smaller.
     library_routes = {
-        "GET /library",
-        "GET /library/{item_id}",
         "POST /library/captures",
-        "POST /library/{item_id}/state",
         "GET /review",
         "GET /review/cards/{card_id}",
         "POST /review/answers",
     }
     assert library_routes <= seen_routes, sorted(library_routes - seen_routes)
-    assert {"GET /library/{item_id}", "GET /review/cards/{card_id}"} <= a_sees
+    assert "GET /review/cards/{card_id}" in a_sees
 
 
 # The pages whose cursor is bound to its owner and so is refused, not just empty, for another one.

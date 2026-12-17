@@ -1,7 +1,8 @@
-"""`/companion/v1/library`: the reading library from the paired phone (ADR-005).
+"""`/companion/v1/library/captures`: saving to the reading library from the paired phone (ADR-005).
 
-Each route is the use case of the library MCP tool of the same name, under the device capabilities
-`companion:library:read` and `companion:library:write`. A capability a device was not granted at
+The route is the use case of the library MCP tool of the same name, under the device capabilities
+`companion:library:read` and `companion:library:write`. Reading and marking the library goes through
+the device tools (`test_companion_library_tools.py`). A capability a device was not granted at
 pairing is never added later by anything but an explicit `grant`; a library the owner has switched
 off, or an instance that leaves the room out, refuses like any other room that is off. No title,
 address or text is ever echoed in a refusal or written to a log.
@@ -23,7 +24,6 @@ from sidekick.library.domain.errors import LibraryRefusedError
 from sidekick.library.domain.markdown_safety import MarkdownRefusedError
 from sidekick.shared.rooms import DEFAULT_ENABLED_ROOMS
 from tests.db import database_factory
-from tests.support.automation_rows import Sql
 from tests.support.companion import bearer, companion_app, devices, owner, paired_token
 from tests.support.companion_library import (
     CAPTURE_TEXT,
@@ -182,55 +182,31 @@ def test_a_device_without_the_capability_is_refused_and_never_gains_it() -> None
     app = library_app()
     user_id = owner(app)
     enable_library(app, user_id)
-    item_id = seed_item(app, user_id)
-    other = f"{COMPANION}/library/{item_id}"
     with TestClient(app) as client:
         token = paired_token(client, app, user_id, scopes={"companion:tasks:read"})
-        for response in (
-            client.get(f"{COMPANION}/library", headers=bearer(token)),
-            client.get(other, headers=bearer(token)),
-            capture(client, token),
-            client.post(
-                f"{other}/state", headers=headers(token), json={"version": 1, "read_next": True}
-            ),
-        ):
-            assert_problem(response, 403, "forbidden", "capability_missing")
+        assert_problem(capture(client, token), 403, "forbidden", "capability_missing")
         # Granting something else, and pairing again, change nothing about it.
         device = devices(app).list_devices(user_id)[0]
         devices(app).grant_scopes(user_id, device.id, {"companion:tasks:complete"})
         shown = client.get(f"{COMPANION}/device", headers=bearer(token)).json()["device"]
         assert sorted(shown["scopes"]) == ["companion:tasks:complete", "companion:tasks:read"]
-        assert_problem(
-            client.get(f"{COMPANION}/library", headers=bearer(token)),
-            403,
-            "forbidden",
-            "capability_missing",
-        )
+        assert_problem(capture(client, token), 403, "forbidden", "capability_missing")
         # Only a grant that names it gives it.
-        devices(app).grant_scopes(user_id, device.id, READER)
-        assert client.get(f"{COMPANION}/library", headers=bearer(token)).status_code == 200
+        devices(app).grant_scopes(user_id, device.id, WRITER)
+        assert capture(client, token).status_code == 200
+    assert count_rows(app, "library_items") == 1
 
 
 @pytest.mark.integration
-def test_a_write_needs_the_read_capability_too_and_a_read_cannot_write() -> None:
+def test_a_capture_needs_the_read_capability_too_and_a_read_cannot_write() -> None:
     app = library_app()
     user_id = owner(app)
     enable_library(app, user_id)
-    item_id = seed_item(app, user_id)
     with TestClient(app) as client:
-        write_only = paired_token(client, app, user_id, scopes=WRITE_ONLY)
-        read_only = paired_token(client, app, user_id, scopes=READER)
-        state = f"{COMPANION}/library/{item_id}/state"
-        body = {"version": 1, "read_next": True}
-        for token in (write_only, read_only):
+        for scopes in (WRITE_ONLY, READER):
+            token = paired_token(client, app, user_id, scopes=scopes)
             assert_problem(capture(client, token), 403, "forbidden", "capability_missing")
-            assert_problem(
-                client.post(state, headers=headers(token), json=body),
-                403,
-                "forbidden",
-                "capability_missing",
-            )
-    assert count_rows(app, "library_items") == 1
+    assert count_rows(app, "library_items") == 0
 
 
 @pytest.mark.integration
@@ -242,170 +218,39 @@ def test_no_token_is_refused_before_the_body_is_read() -> None:
         assert_problem(response, 401, "unauthorized")
 
 
-# --- reading ---------------------------------------------------------------------------------
+# --- reading and marking go through the device tools --------------------------------------------
 
 
 @pytest.mark.integration
-def test_the_list_pages_by_view_with_a_bounded_limit() -> None:
-    app = library_app()
-    user_id = owner(app)
-    enable_library(app, user_id)
-    read = seed_item(app, user_id, title="Läst", reading_state="read", read_at=Sql("now()"))
-    unread = [seed_item(app, user_id, title=f"Oläst {index}") for index in range(3)]
-    raw = seed_item(app, user_id, title="Rå", processing="unprocessed")
-    with TestClient(app) as client:
-        token = paired_token(client, app, user_id, scopes=READER)
-
-        def listed(**params: Any) -> dict[str, Any]:
-            response = client.get(f"{COMPANION}/library", params=params, headers=bearer(token))
-            assert response.status_code == 200, response.text
-            assert response.headers["cache-control"] == "no-store"
-            return dict(response.json())
-
-        everything = listed(view="all")
-        assert everything["untrusted"] is True
-        assert {item["id"] for item in everything["items"]} == {read, raw, *unread}
-        assert read not in {item["id"] for item in listed()["items"]}  # read_next is the default
-        assert listed(view="unprocessed")["view"] == "unprocessed"
-        assert [item["id"] for item in listed(view="unprocessed")["items"]] == [raw]
-        first = listed(view="all", limit=2)
-        assert len(first["items"]) == 2 and first["has_more"] is True
-        second = listed(view="all", limit=2, cursor=first["next_cursor"])
-        assert not {item["id"] for item in first["items"]} & {
-            item["id"] for item in second["items"]
-        }
-        for bad in ({"limit": 26}, {"limit": 0}, {"view": "topics"}, {"view": "nonsense"}):
-            response = client.get(f"{COMPANION}/library", params=bad, headers=bearer(token))
-            assert_problem(response, 422, "validation_error")
-
-
-@pytest.mark.integration
-def test_one_source_is_read_with_its_text_in_pieces_and_another_owners_is_404() -> None:
-    app = library_app()
-    user_id = owner(app)
-    enable_library(app, user_id)
-    stranger = owner(app, "stranger")
-    enable_library(app, stranger)
-    foreign = seed_item(app, stranger, title="Främmande")
-    with TestClient(app) as client:
-        token = paired_token(client, app, user_id, scopes=WRITER)
-        saved = capture(client, token, text="rad ett\nrad två\nrad tre").json()["item"]
-        path = f"{COMPANION}/library/{saved['id']}"
-        plain = client.get(path, headers=bearer(token))
-        assert plain.status_code == 200
-        assert plain.json()["body"] is None and plain.json()["capture"] is None
-        assert plain.json()["item"]["has_text"] is True
-        full = client.get(path, params={"include_body": True}, headers=bearer(token)).json()
-        assert full["body"] is None
-        assert full["capture"]["text"] == "rad ett\nrad två\nrad tre"
-        assert full["capture"]["first_line"] == 1
-        assert full["capture"]["next_offset"] is None
-        later = client.get(path, params={"include_body": True, "offset": 8}, headers=bearer(token))
-        assert later.json()["capture"]["text"] == "rad två\nrad tre"
-        assert later.json()["capture"]["first_line"] == 2
-        beyond = client.get(
-            path, params={"include_body": True, "offset": 9999}, headers=bearer(token)
-        )
-        assert_problem(beyond, 400, "bad_request")
-        assert_problem(
-            client.get(f"{COMPANION}/library/{foreign}", headers=bearer(token)), 404, "not_found"
-        )
-        assert_problem(
-            client.get(f"{COMPANION}/library/{uuid4()}", headers=bearer(token)), 404, "not_found"
-        )
-        # Nothing of the other owner's shows in the list.
-        everything = client.get(
-            f"{COMPANION}/library", params={"view": "all"}, headers=bearer(token)
-        )
-        assert [item["id"] for item in everything.json()["items"]] == [saved["id"]]
-
-
-# --- the reading state -----------------------------------------------------------------------
-
-
-@pytest.mark.integration
-def test_the_state_marks_a_source_read_or_read_next_and_answers_the_record() -> None:
+def test_the_routes_that_read_and_mark_the_library_are_gone() -> None:
     app = library_app()
     user_id = owner(app)
     enable_library(app, user_id)
     item_id = seed_item(app, user_id)
-    path = f"{COMPANION}/library/{item_id}/state"
     with TestClient(app) as client:
         token = paired_token(client, app, user_id, scopes=WRITER)
-        marked = client.post(path, headers=headers(token), json={"version": 1, "read_next": True})
-        assert marked.status_code == 200, marked.text
-        assert marked.headers["cache-control"] == "no-store"
-        assert marked.json()["read_next"] is True and marked.json()["version"] == 2
-        read = client.post(
-            path, headers=headers(token), json={"version": 2, "reading_state": "read"}
-        )
-        assert read.status_code == 200, read.text
-        record = read.json()
-        assert record["reading_state"] == "read" and record["read_at"] is not None
-        # Marking a source read takes it out of "read next".
-        assert record["read_next"] is False and record["version"] == 3
-
-
-@pytest.mark.integration
-def test_a_state_change_is_idempotent_and_refuses_a_stale_version_or_an_empty_change() -> None:
-    app = library_app()
-    user_id = owner(app)
-    enable_library(app, user_id)
-    item_id = seed_item(app, user_id)
-    path = f"{COMPANION}/library/{item_id}/state"
-    with TestClient(app) as client:
-        token = paired_token(client, app, user_id, scopes=WRITER)
-        body = {"version": 1, "reading_state": "skimmed"}
-        first = client.post(path, headers=headers(token, "state-key-0001"), json=body)
-        replay = client.post(path, headers=headers(token, "state-key-0001"), json=body)
-        assert first.status_code == replay.status_code == 200
-        assert replay.json()["version"] == first.json()["version"] == 2
-        stale = client.post(path, headers=headers(token), json=body)
-        assert_problem(stale, 409, "conflict", "stale_version")
-        for bad in (
-            {"version": 2},
-            {"version": 2, "reading_state": "finished"},
-            {"version": 0, "read_next": True},
-            {"version": 2, "read_next": True, "title": "Ny titel"},
-        ):
-            assert_problem(
-                client.post(path, headers=headers(token), json=bad), 422, "validation_error"
-            )
-        # Another owner's source, and one that does not exist, are not found.
-        stranger = owner(app, "stranger")
-        enable_library(app, stranger)
-        foreign = seed_item(app, stranger)
-        for missing in (foreign, str(uuid4())):
-            response = client.post(
-                f"{COMPANION}/library/{missing}/state", headers=headers(token), json=body
-            )
-            assert_problem(response, 404, "not_found")
+        state = {"version": 1, "read_next": True}
+        responses = [
+            client.get(f"{COMPANION}/library", headers=bearer(token)),
+            client.get(f"{COMPANION}/library/{item_id}", headers=bearer(token)),
+            client.post(f"{COMPANION}/library/{item_id}/state", headers=headers(token), json=state),
+        ]
+        assert [response.status_code for response in responses] == [404, 404, 404]
 
 
 # --- the owner's switch, the room and the logs ------------------------------------------------
 
 
 @pytest.mark.integration
-def test_a_library_the_owner_has_not_switched_on_is_422_library_off_on_every_route() -> None:
+def test_a_library_the_owner_has_not_switched_on_is_422_library_off_for_a_capture() -> None:
     app = library_app()
     user_id = owner(app)
-    item_id = seed_item(app, user_id)
     with TestClient(app) as client:
         token = paired_token(client, app, user_id, scopes=WRITER)
-        responses = [
-            client.get(f"{COMPANION}/library", headers=bearer(token)),
-            client.get(f"{COMPANION}/library/{item_id}", headers=bearer(token)),
-            capture(client, token),
-            client.post(
-                f"{COMPANION}/library/{item_id}/state",
-                headers=headers(token),
-                json={"version": 1, "read_next": True},
-            ),
-        ]
-        for response in responses:
-            assert_problem(response, 422, "validation_error", "library_off")
-            assert "refusal" not in response.json()
-    assert count_rows(app, "library_items") == 1
+        response = capture(client, token)
+        assert_problem(response, 422, "validation_error", "library_off")
+        assert "refusal" not in response.json()
+    assert count_rows(app, "library_items") == 0
 
 
 @pytest.mark.integration
@@ -413,20 +258,9 @@ def test_a_room_that_is_off_has_no_library_route() -> None:
     app = library_app("work,shopping")
     user_id = owner(app)
     enable_library(app, user_id)
-    item_id = seed_item(app, user_id)
     with TestClient(app) as client:
         token = paired_token(client, app, user_id)
-        responses = [
-            client.get(f"{COMPANION}/library", headers=bearer(token)),
-            client.get(f"{COMPANION}/library/{item_id}", headers=bearer(token)),
-            capture(client, token),
-            client.post(
-                f"{COMPANION}/library/{item_id}/state",
-                headers=headers(token),
-                json={"version": 1, "read_next": True},
-            ),
-        ]
-        assert [response.status_code for response in responses] == [404, 404, 404, 404]
+        assert capture(client, token).status_code == 404
         assert client.get(f"{COMPANION}/device", headers=bearer(token)).status_code == 200
 
 
@@ -435,15 +269,10 @@ def test_the_library_room_is_opt_in_so_a_default_instance_has_no_library_route()
     app = companion_app()
     user_id = owner(app)
     enable_library(app, user_id)
-    item_id = seed_item(app, user_id)
+    seed_item(app, user_id)
     with TestClient(app) as client:
         token = paired_token(client, app, user_id)
-        responses = [
-            client.get(f"{COMPANION}/library", headers=bearer(token)),
-            client.get(f"{COMPANION}/library/{item_id}", headers=bearer(token)),
-            capture(client, token),
-        ]
-        assert [response.status_code for response in responses] == [404, 404, 404]
+        assert capture(client, token).status_code == 404
     assert count_rows(app, "library_items") == 1
 
 
@@ -461,13 +290,9 @@ def test_no_log_record_carries_a_title_an_address_or_a_text(
     try:
         with TestClient(app) as client:
             token = paired_token(client, app, user_id, scopes=WRITER)
-            saved = capture(client, token).json()["item"]
+            capture(client, token)
             capture(client, token, url="ftp://example.org/" + CAPTURE_TITLE, text=CAPTURE_TEXT)
             capture(client, token, title=CAPTURE_TITLE)
-            client.get(
-                f"{COMPANION}/library/{saved['id']}?include_body=true", headers=bearer(token)
-            )
-            client.get(f"{COMPANION}/library?view=all", headers=bearer(token))
     finally:
         for logger in watched:
             logger.removeHandler(caplog.handler)

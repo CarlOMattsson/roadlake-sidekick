@@ -215,3 +215,25 @@ def test_a_failing_widening_does_not_stop_the_server_and_logs_only_the_class(
     assert SENTINEL not in caplog.text
     assert not record.exc_info
     assert scopes_of(app, user_id) == [frozenset(PHONE)]
+
+
+def test_the_only_capability_outside_the_app_preset_is_todays_tasks() -> None:
+    # `companion:today:read` is the one right a phone is not paired with: a watch holds it, and a
+    # phone widened by an older server may. Any new capability belongs in the preset.
+    assert {"companion:today:read"} == COMPANION_SCOPES - APP_PRESET_SCOPES
+
+
+@pytest.mark.integration
+def test_a_fully_widened_phone_gets_the_capabilities_that_have_come_since() -> None:
+    app = companion_app()
+    user_id = owner(app)
+    newest = {"companion:library:erase", "companion:library:decide"}
+    held = COMPANION_SCOPES - newest
+    token = pair(app, user_id, set(held))
+    assert is_preset_phone(held)
+    assert scopes_of(app, user_id) == [held]
+    with TestClient(app) as client:
+        assert scopes_of(app, user_id) == [COMPANION_SCOPES]
+        assert client.get(SHOPPING, headers=bearer(token)).status_code == 200
+    assert widened_rows(app, user_id) == 1
+    assert devices(app).widen_phones() == 0

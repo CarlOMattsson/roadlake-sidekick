@@ -13,8 +13,16 @@ import: the full gate before a push is what catches the rest.
   the migrations, sidekick/shared/, sidekick/__init__.py and composition.py, the test database
   setup, and the files at the top of backend/tests (conftest.py, db.py and the other helpers there)
   and in backend/tests/fixtures/.
-- A file under backend/src/sidekick/<package>/ selects the test files that name `sidekick.<package>`
-  (an import or a patch target) or the path `sidekick/<package>/`.
+- A file under backend/src/sidekick/<package>/ selects the test files that name its module
+  (`sidekick.<package>.<module>`, the path of the file, or a test file named `test_<module>*.py`). When
+  no test does, it selects the test files that name `sidekick.<package>` (an import or a patch target) or
+  the path `sidekick/<package>/`. A module that only a package-level import reaches is thereby left to
+  the full run.
+- A file under sidekick/shared/ is used by other packages. It selects the test files that name it (else
+  its part, `sidekick.shared.<part>`) and, for every source file that imports it, those that name that
+  file, read from the imports of backend/src (one level: the tests of an importing file run the shared code
+  through it; the rest of the importing package is left to the full run). When half of the packages or more import it, or sidekick/shared/ is changed in a way
+  that no import tells (a data file), the whole suite runs, and says so.
 - A changed test file selects itself. A conftest.py or __init__.py selects its directory, and a
   data file the test files that name it (else those of its directory). A helper
   module under backend/tests selects the test files that import it by its dotted name, following
@@ -28,6 +36,12 @@ import: the full gate before a push is what catches the rest.
   times under load, because a test that is new or has just changed is the one most likely to
   depend on timing, the time zone or the order of tests.
 
+- The frontend stage runs whole, with one exception: when the only frontend files that changed are
+  source and test files under frontend/src and frontend/tests (none deleted), Vitest runs only what is
+  related to them (`vitest related`: the tests whose imports lead to a changed file) plus the tests that
+  read repository files by path (those that import tests/helpers/source-files), which no import graph
+  shows. Lint, formatting and `tsc -b` still cover everything.
+
 Usage:
     tools/select-checks.py [--base REF] [--root DIR]
 
@@ -40,7 +54,8 @@ Prints one tab-separated record per line:
     pyright  <path>            (with `stage backend-static some`)
     flake-test    <path>       (a backend test file the change adds or edits)
     flake-vitest  <path>       (a Vitest file the change adds or edits, run by `npm test`)
-    flake-preact  <path>       (a flake-vitest file the MCP App Preact run also covers)
+    vitest        <path>       (with `stage frontend some`: a path relative to frontend/ for `vitest related`)
+    playwright    <name>       (a Playwright MCP App spec the change adds or edits: the integration run runs it besides its smoke set)
 Paths are relative to the repository root. Exit code 0 = a plan, 2 = git or the base failed.
 Uses only the standard library.
 """
@@ -48,6 +63,7 @@ Uses only the standard library.
 from __future__ import annotations
 
 import argparse
+import ast
 import fnmatch
 import re
 import subprocess
@@ -132,11 +148,17 @@ VITEST_EXCLUDED = (
     "frontend/tests/e2e-real/",
     "frontend/tests/ux/",
 )
-#: What the Preact run of the MCP App views (vitest.mcp-app-preact.config.ts) leaves out.
-PREACT_EXCLUDED = ("frontend/tests/mobile/",)
 #: Within frontend/, the Android project is the android stage's alone.
 ANDROID_ONLY = ("frontend/android/*",)
 WEB_STAGES = ("frontend", "mcp-app")
+#: What `vitest related` can follow: a change in these alone leaves the rest of the frontend stage as it is.
+RELATED_ROOTS = ("frontend/src/", "frontend/tests/")
+#: Under those, what every test shares (the setup files): a change here runs the whole stage.
+RELATED_WHOLE = ("frontend/tests/setup.ts", "frontend/tests/preact/setup.ts")
+#: Output of the build, which the tests read and the sources it comes from already cover.
+RELATED_DERIVED = (f"{SOURCE}/mcp/apps/*", "contracts/*")
+#: A Vitest file that reads repository files by path: no import graph leads from a changed file to it.
+READS_FILES = re.compile(r"helpers/source-files|node:fs|readFileSync")
 #: Stages whose checks read every file (or take seconds): they run for any change.
 ANY_CHANGE_STAGES = ("policy", "gitleaks")
 #: Changes after which ruff and pyright check everything instead of the changed files.
@@ -241,30 +263,171 @@ def _data_file_users(path: PurePosixPath, tests: Mapping[str, str]) -> set[str]:
 
 
 def _select_for_source(path: str, tests: Mapping[str, str]) -> set[str]:
-    package = PurePosixPath(path).relative_to(SOURCE).parts[0].removesuffix(".py")
+    return _select_for_module(path, tests) or _select_for_unit(_unit(path), tests)
+
+
+def _select_for_module(path: str, tests: Mapping[str, str]) -> set[str]:
+    """The test files that name this module, or are named after it. A package's __init__.py has none."""
+
+    pure = PurePosixPath(path)
+    if pure.name == "__init__.py" or len(pure.relative_to(SOURCE).parts) < 2:
+        return set()
+    dotted = re.escape(_module(path))
+    slashed = re.escape(pure.relative_to("backend/src").with_suffix("").as_posix())
+    pattern = re.compile(rf"\b{dotted}\b|{slashed}\b")
+    named = re.compile(rf"^test_{re.escape(pure.stem)}(_|\.py$)")
+    in_package = _select_for_unit(_unit(path), tests)
+    return {
+        test
+        for test, text in tests.items()
+        if _is_test_file(test)
+        # A file name alone is not enough (every package has a service.py): the test must name the package too.
+        and (
+            pattern.search(text)
+            or (test in in_package and named.search(PurePosixPath(test).name))
+        )
+    }
+
+
+def _unit(path: str) -> str:
+    """The part of the source that a path belongs to: `tasks` for sidekick/tasks/service.py, `shared.auth` for
+    sidekick/shared/auth/service.py, `composition` for sidekick/composition.py."""
+
+    parts = PurePosixPath(path).relative_to(SOURCE).parts
+    name = parts[0].removesuffix(".py")
+    if name == "shared" and len(parts) > 1 and parts[1] != "__init__.py":
+        return f"shared.{parts[1].removesuffix('.py')}"
+    return name
+
+
+def _select_for_unit(unit: str, tests: Mapping[str, str]) -> set[str]:
+    dotted = re.escape(unit)
+    slashed = re.escape(unit.replace(".", "/"))
     pattern = re.compile(
-        rf"\bsidekick\.{re.escape(package)}\b"
-        rf"|^\s*from sidekick import [^\n]*\b{re.escape(package)}\b"
-        rf"|sidekick/{re.escape(package)}\b",
+        rf"\bsidekick\.{dotted}\b"
+        rf"|^\s*from sidekick import [^\n]*\b{dotted}\b"
+        rf"|sidekick/{slashed}\b",
         re.MULTILINE,
     )
     return _mentioning(pattern, tests)
 
 
-def select_backend_tests(changed: Sequence[str], tests: Mapping[str, str]) -> Selection:
+def source_imports(root: Path) -> dict[str, set[str]]:
+    """Source file (repository-relative) -> the dotted names under `sidekick` that it imports (a module,
+    or a name that `from` takes from one), read from its `import` statements, relative ones included.
+    A file that does not parse imports nothing."""
+
+    base = root / SOURCE
+    imports: dict[str, set[str]] = {}
+    for file in sorted(base.rglob("*.py")):
+        relative = file.relative_to(root).as_posix()
+        module = [
+            "sidekick",
+            *file.relative_to(base).with_suffix("").parts,
+        ]
+        package = module if file.name == "__init__.py" else module[:-1]
+        try:
+            tree = ast.parse(file.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        names: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    keep = len(package) - (node.level - 1)
+                    prefix = package[: max(keep, 0)]
+                    target = [*prefix, *(node.module.split(".") if node.module else [])]
+                else:
+                    target = node.module.split(".") if node.module else []
+                dotted = ".".join(target)
+                names.add(dotted)
+                names.update(f"{dotted}.{alias.name}" for alias in node.names)
+        imports[relative] = {name for name in names if name.startswith("sidekick.")}
+    return imports
+
+
+def _module(path: str) -> str:
+    """backend/src/sidekick/shared/auth/service.py -> sidekick.shared.auth.service (a package for __init__.py)."""
+
+    parts = list(PurePosixPath(path).relative_to("backend/src").with_suffix("").parts)
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def _uses(imported: str, module: str) -> bool:
+    """Whether an import of `imported` reaches `module`: the module itself, a name taken from it, or its package
+    (which may re-export it). `sidekick` and `sidekick.<package>` alone name too much to count."""
+
+    if imported == module or imported.startswith(f"{module}."):
+        return True
+    return imported.count(".") >= 2 and module.startswith(f"{imported}.")
+
+
+def _shared_selection(
+    path: str, tests: Mapping[str, str], imports: Mapping[str, set[str]]
+) -> tuple[set[str], str | None]:
+    """The tests for a change under sidekick/shared/: those of its own part and of the packages that import it,
+    or a reason to run the whole suite."""
+
+    unit = _unit(path)
+    if unit == "shared":
+        return (
+            set(),
+            f"a file directly under sidekick/shared/ ({path}) has no part to name",
+        )
+    module = _module(path)
+    users = [
+        file
+        for file, used in imports.items()
+        if _unit(file) != unit and any(_uses(name, module) for name in used)
+    ]
+    importers = {_unit(file) for file in users}
+    every = {_unit(file) for file in imports}
+    if len(importers) * 2 >= len(every):
+        return set(), (
+            f"{module}, which {len(importers)} of {len(every)} parts of the source use, changed ({path})"
+        )
+    # The module's own tests, and the tests that name a file that uses it (not the rest of that file's package: the
+    # full run has them).
+    selected = _select_for_module(path, tests) or _select_for_unit(unit, tests)
+    for file in users:
+        selected |= _select_for_module(file, tests)
+    if not selected:
+        # No test names the module or any file that uses it: the tests of the packages are better than none.
+        selected = _select_for_unit(unit, tests)
+        for importer in importers:
+            selected |= _select_for_unit(importer, tests)
+    return selected, None
+
+
+def select_backend_tests(
+    changed: Sequence[str],
+    tests: Mapping[str, str],
+    imports: Mapping[str, set[str]] | None = None,
+) -> Selection:
     """The backend test files for the changed paths. `tests` maps every .py file under
-    backend/tests (repository-relative path) to its text; deleted files are simply absent."""
+    backend/tests (repository-relative path) to its text; deleted files are simply absent.
+    `imports` (see source_imports) lets a change under sidekick/shared/ select the tests of the packages
+    that import it; without it every change there runs the whole suite."""
 
     selection = Selection()
     if not changed:
         return selection
     for path in changed:
         for pattern, reason in WHOLE_SUITE:
+            if imports is not None and pattern == f"{SOURCE}/shared/*":
+                continue
             if fnmatch.fnmatchcase(path, pattern):
                 return Selection(whole_suite_reason=f"{reason} ({path})")
     for path in changed:
         if path.startswith(f"{TESTS}/"):
             files, reason = _select_for_test_tree(path, tests)
+            if reason is not None:
+                return Selection(whole_suite_reason=reason)
+            selection.files |= files
+        elif path.startswith(f"{SOURCE}/shared/") and imports is not None:
+            files, reason = _shared_selection(path, tests, imports)
             if reason is not None:
                 return Selection(whole_suite_reason=reason)
             selection.files |= files
@@ -332,10 +495,8 @@ def static_targets(
     return None, ruff, pyright
 
 
-def flake_targets(
-    changed: Sequence[str], root: Path
-) -> tuple[list[str], list[str], list[str]]:
-    """(backend test files, Vitest files, of those the ones the Preact run covers) that the change
+def flake_targets(changed: Sequence[str], root: Path) -> tuple[list[str], list[str]]:
+    """(backend test files, Vitest files) that the change
     adds or edits. Deleted files are left out."""
 
     present = [path for path in changed if (root / path).is_file()]
@@ -349,12 +510,51 @@ def flake_targets(
         and VITEST_FILE.search(path)
         and not path.startswith(VITEST_EXCLUDED)
     ]
-    preact = [
-        path
-        for path in vitest
-        if path.endswith(".test.tsx") and not path.startswith(PREACT_EXCLUDED)
+    return backend, vitest
+
+
+#: The Playwright specs of the MCP App (frontend/playwright.mcp-app.config.ts lists them by file name).
+PLAYWRIGHT_SPEC = re.compile(r"^frontend/tests/e2e/([^/]+-mcp-app[^/]*\.spec\.ts)$")
+
+
+def playwright_targets(changed: Sequence[str], root: Path) -> list[str]:
+    """The MCP App spec files (names) that the change adds or edits. Deleted files are left out."""
+
+    return [
+        match.group(1)
+        for path in changed
+        if (match := PLAYWRIGHT_SPEC.match(path)) and (root / path).is_file()
     ]
-    return backend, vitest, preact
+
+
+def frontend_related(
+    changed: Sequence[str], root: Path
+) -> tuple[str | None, list[str]]:
+    """(reason to run the whole frontend stage, else the files for `vitest related`, relative to frontend/)."""
+
+    own = [
+        path
+        for path in changed
+        if _matches(path, STAGE_PATTERNS["frontend"])
+        and not _matches(path, ANDROID_ONLY)
+        and not _matches(path, RELATED_DERIVED)
+    ]
+    if not own:
+        return "nothing of the frontend changed", []
+    for path in own:
+        if not path.startswith(RELATED_ROOTS) or path in RELATED_WHOLE:
+            return f"{path} changed, which every test or the build depends on", []
+        if not (root / path).is_file():
+            return f"{path} was deleted or renamed", []
+    tests = root / "frontend" / "tests"
+    always = [
+        file.relative_to(root / "frontend").as_posix()
+        for file in sorted(tests.rglob("*.test.ts*"))
+        if READS_FILES.search(file.read_text(encoding="utf-8", errors="replace"))
+        and not file.relative_to(root).as_posix().startswith(VITEST_EXCLUDED)
+    ]
+    related = [path.removeprefix("frontend/") for path in own]
+    return None, sorted({*related, *always})
 
 
 def _git(root: Path, *args: str) -> str:
@@ -398,7 +598,7 @@ def plan_lines(
     root: Path, base: str, merge_base: str, changed: Sequence[str]
 ) -> list[str]:
     lines = [f"base\t{merge_base}\t{base}", *(f"changed\t{path}" for path in changed)]
-    selection = select_backend_tests(changed, read_tests(root))
+    selection = select_backend_tests(changed, read_tests(root), source_imports(root))
     if selection.whole_suite_reason is not None:
         lines.append(f"stage\tbackend-tests\trun\t{selection.whole_suite_reason}")
     elif selection.files:
@@ -416,12 +616,23 @@ def plan_lines(
         lines += [f"pyright\t{path}" for path in pyright]
     else:
         lines.append("stage\tbackend-static\tskip\tunchanged")
-    for stage, (state, reason) in stage_plan(changed, root).items():
+    plan = stage_plan(changed, root)
+    related: list[str] = []
+    if plan["frontend"][0] == "run":
+        whole, related = frontend_related(changed, root)
+        if whole is None:
+            count = len([path for path in related if f"frontend/{path}" in changed])
+            plan["frontend"] = (
+                "some",
+                f"{count} changed source or test files, and the tests that read files",
+            )
+    for stage, (state, reason) in plan.items():
         lines.append(f"stage\t{stage}\t{state}\t{reason}")
-    backend, vitest, preact = flake_targets(changed, root)
+    lines += [f"vitest\t{path}" for path in related]
+    backend, vitest = flake_targets(changed, root)
     lines += [f"flake-test\t{path}" for path in backend]
     lines += [f"flake-vitest\t{path}" for path in vitest]
-    lines += [f"flake-preact\t{path}" for path in preact]
+    lines += [f"playwright\t{name}" for name in playwright_targets(changed, root)]
     return lines
 
 

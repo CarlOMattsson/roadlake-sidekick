@@ -43,8 +43,7 @@ app's React rooms read exactly the structured content they read in Claude:
   `untrash`; `sidekick.api.companion_trash`)
 - `GET  /companion/v1/start`, `GET /companion/v1/suggestions` and the suggestion decisions
   (`sidekick.api.companion_start`): the Start view and the inbox of suggestions from automations
-- `POST /companion/v1/library/captures`, `GET /companion/v1/library`,
-  `GET /companion/v1/library/{id}`, `POST /companion/v1/library/{id}/state`,
+- `POST /companion/v1/library/captures`,
   `GET /companion/v1/review`, `GET /companion/v1/review/cards/{id}` and
   `POST /companion/v1/review/answers`: the reading library and the day's repetition
   (`sidekick.api.companion_library`, `sidekick.api.companion_review`)

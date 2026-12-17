@@ -66,6 +66,12 @@
     },
     "@capacitor/cli": {
       "tar": "^8.1.0"
+    },
+    "@babel/core": {
+      "semver": "6.3.2"
+    },
+    "@babel/helper-compilation-targets": {
+      "semver": "6.3.2"
     }
   },
   "packageManager": "npm@10.9.4"

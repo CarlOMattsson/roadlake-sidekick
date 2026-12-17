@@ -276,42 +276,48 @@ async function fitsWidth(app: FrameLocator, page = true) {
   expect(over).toEqual({ page: 0, wide: [] });
 }
 
+// Two combinations that between them hold each width, theme and language: the sweep of all eight said the same
+// twice over (every combination measured the same fit, the same targets and the same axe rules).
+const REPLY_VIEWS = [
+  { width: 390, theme: "light", locale: "sv" },
+  { width: 900, theme: "dark", locale: "en" },
+] as const;
+
 for (const name of Object.keys(CASES) as (keyof typeof CASES)[])
-  for (const width of [390, 900])
-    for (const theme of ["light", "dark"] as const)
-      for (const locale of ["sv", "en"] as const)
-        test(`the reply, ${name} (${width} px, ${theme}, ${locale})`, async ({
-          page,
-        }) => {
-          const app = await openReply(page, name, {
-            width,
-            height: 844,
-            theme,
-            locale,
-          });
-          await fitsWidth(app);
-          const draft = app.locator(".comm-draft");
-          // One primary at most on the screen, and every choice is a whole target.
-          expect(
-            await app.locator(".sk-btn--primary:visible").count(),
-          ).toBeLessThanOrEqual(1);
-          for (const button of await draft.locator("button:visible").all()) {
-            const size = await effectiveTargetSize(button);
-            expect(size?.height).toBeGreaterThanOrEqual(44);
-            expect(size?.width).toBeGreaterThanOrEqual(44);
-          }
-          if (SHOTS) {
-            const shot = `${SHOTS}/${name}-${width}-${theme}-${locale}`;
-            await page.screenshot({ path: `${shot}.png` });
-          }
-          if (locale === "sv") {
-            const found = await new AxeBuilder({ page })
-              .include("iframe")
-              .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-              .analyze();
-            expect(found.violations.map((one) => one.id)).toEqual([]);
-          }
-        });
+  for (const { width, theme, locale } of REPLY_VIEWS) {
+    test(`the reply, ${name} (${width} px, ${theme}, ${locale})`, async ({
+      page,
+    }) => {
+      const app = await openReply(page, name, {
+        width,
+        height: 844,
+        theme,
+        locale,
+      });
+      await fitsWidth(app);
+      const draft = app.locator(".comm-draft");
+      // One primary at most on the screen, and every choice is a whole target.
+      expect(
+        await app.locator(".sk-btn--primary:visible").count(),
+      ).toBeLessThanOrEqual(1);
+      for (const button of await draft.locator("button:visible").all()) {
+        const size = await effectiveTargetSize(button);
+        expect(size?.height).toBeGreaterThanOrEqual(44);
+        expect(size?.width).toBeGreaterThanOrEqual(44);
+      }
+      if (SHOTS) {
+        const shot = `${SHOTS}/${name}-${width}-${theme}-${locale}`;
+        await page.screenshot({ path: `${shot}.png` });
+      }
+      if (locale === "sv") {
+        const found = await new AxeBuilder({ page })
+          .include("iframe")
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .analyze();
+        expect(found.violations.map((one) => one.id)).toEqual([]);
+      }
+    });
+  }
 
 test("the owner approves the reply on screen with its ticket, and the room says so once the draft does", async ({
   page,

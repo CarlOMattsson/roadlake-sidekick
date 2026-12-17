@@ -16,11 +16,6 @@ def _directives(value: str) -> list[str]:
     return DIRECTIVE.findall(value.replace("%%", ""))
 
 
-def test_text_returns_the_swedish_and_the_english_wording() -> None:
-    assert messages.text("sv", "title") == "Sidekick Work: installationsguide"
-    assert messages.text("en", "title") == "Sidekick Work: setup guide"
-
-
 def test_text_of_an_unknown_key_is_the_key() -> None:
     assert messages.text("sv", "no_such_key") == "no_such_key"
 

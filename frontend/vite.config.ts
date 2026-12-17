@@ -42,6 +42,13 @@ export default defineConfig({
      * that without letting a hung test hold a run for half a minute. The ceiling does not slow a passing run down.
      */
     maxWorkers,
+    /*
+     * One worker thread per test file instead of one child process per file (the default, `forks`). Every file still gets
+     * its own module registry and its own jsdom, so the isolation is the same, but a thread starts without booting a
+     * Node process and loading jsdom again: on this suite a run took 25 to 30 percent less time. `--pool=forks` brings the
+     * old arrangement back for a run that needs a process of its own (`process.chdir` and the like do not work in a thread).
+     */
+    pool: "threads",
     testTimeout: 15_000,
     hookTimeout: 15_000,
     coverage: {

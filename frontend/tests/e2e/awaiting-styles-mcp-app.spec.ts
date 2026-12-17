@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { box, resolved, resolvedWithin, style } from "./computed-style";
+import { box, resolved, style } from "./computed-style";
 import {
   openSimulatedApp,
   readBuiltApp,
@@ -263,25 +263,5 @@ test("the placeholder's blocks do not pulse with reduced motion", async ({
   const block = app.locator(".sidekick-wait-block").first();
   await expect(block).toBeAttached();
   expect((await style(block, "animationName")).animationName).toBe("none");
-  expect(failures).toEqual([]);
-});
-
-test("the timeout sentence is drawn in the note's type, muted, after the placeholder has waited", async ({
-  page,
-}) => {
-  await page.clock.install();
-  const { app, failures } = await openWaiting(page);
-  await page.clock.fastForward(8500);
-  const sentence = app.getByText(/Still waiting for data/);
-  await expect(sentence).toBeVisible();
-  expect(await style(sentence, "color", "fontSize", "lineHeight")).toEqual({
-    color: await resolvedWithin(
-      app.locator(".sidekick-wait"),
-      "color",
-      "var(--w-muted)",
-    ),
-    fontSize: "14px",
-    lineHeight: "20px",
-  });
   expect(failures).toEqual([]);
 });

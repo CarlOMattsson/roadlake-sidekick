@@ -92,9 +92,10 @@ describe("hostile text", () => {
   });
 
   // 60 000 characters is more than the server sends in one part. Each text gets its own budget: a quadratic read of
-  // one takes seconds, a linear one some tens of milliseconds.
+  // one takes seconds, a linear one some tens of milliseconds. The budget sits well above the linear read, so a busy
+  // machine does not fail it (it did at 250 ms), and below the quadratic one, so a blow-up still does.
   const SIZE = 60_000;
-  const BUDGET_MS = 250;
+  const BUDGET_MS = 1500;
   const fill = (piece: string) =>
     piece.repeat(Math.ceil(SIZE / piece.length)).slice(0, SIZE);
   const wide = 3000;

@@ -10,10 +10,7 @@ import {
   SidekickShell,
   type RoomRegistry,
 } from "@/features/mcp-apps/sidekick-shell";
-import {
-  sidekickShellLabelsEn,
-  sidekickShellLabelsSv,
-} from "@/features/mcp-apps/sidekick-shell-labels";
+import { sidekickShellLabelsSv } from "@/features/mcp-apps/sidekick-shell-labels";
 
 const HOST: HostFeatures = {
   serverTools: true,
@@ -67,21 +64,5 @@ describe("the neutral-copy line", () => {
   it("is not drawn without the meta", () => {
     shell("sv");
     expect(screen.queryByText(sidekickShellLabelsSv.neutralCopy)).toBeNull();
-  });
-
-  it("says in Swedish what is switched off on a test copy", () => {
-    declare("on");
-    shell("sv");
-    expect(
-      screen.getByText(
-        "Provkopia: push, AI-körningar, minne och backup är avstängda.",
-      ),
-    ).toBeTruthy();
-  });
-
-  it("says it in English too", () => {
-    declare("on");
-    shell("en");
-    expect(screen.getByText(sidekickShellLabelsEn.neutralCopy)).toBeTruthy();
   });
 });

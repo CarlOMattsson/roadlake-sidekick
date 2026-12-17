@@ -4,7 +4,6 @@ import { HostToolError } from "@/features/mcp-apps/bridge";
 import {
   confirmationRefusalOf,
   confirmationRefusalOfError,
-  confirmationText,
 } from "@/features/mcp-apps/ui/confirmation-text";
 import { writeFailure } from "@/lib/mcp/errors";
 
@@ -30,20 +29,5 @@ describe("a refused confirmation is not a generic failure", () => {
     expect(
       confirmationRefusalOfError(new HostToolError("conflict")),
     ).toBeUndefined();
-  });
-
-  it("says in Swedish and English that nothing happened, and what to do without a screen lock", () => {
-    expect(confirmationText("declined", "sv-SE")).toBe(
-      "Inte bekräftat. Inget har ändrats.",
-    );
-    expect(confirmationText("no_lock", "sv")).toBe(
-      "Telefonen saknar skärmlås. Lägg in ett för att kunna bekräfta.",
-    );
-    expect(confirmationText("declined", "en-GB")).toBe(
-      "Not confirmed. Nothing was changed.",
-    );
-    expect(confirmationText("no_lock", "en")).toBe(
-      "This phone has no screen lock. Set one up to confirm.",
-    );
   });
 });

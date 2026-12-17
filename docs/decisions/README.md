@@ -27,6 +27,7 @@ The records are the files in [`adr/`](adr/); the [index](#adr-index) below lists
 
 | Status                         | Meaning                                                                                                                                                    |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Proposed                       | Written for review and not yet in force. Code that depends on it waits until it is accepted.                                                               |
 | Accepted                       | The decision holds. It may be revised to describe the delivered state, with a dated note, as long as the decision itself is unchanged.                     |
 | Superseded in part by ADR-NNN  | Some of the decision still holds and some does not. The status line and any "Current state" note say which, and the replacing ADR states what now applies. |
 | Superseded by ADR-NNN or D-NNN | Nothing in it describes the current system. It moves to [`history/`](adr/history/README.md) and is kept for its reasoning only.                            |
@@ -51,6 +52,7 @@ The records are the files in [`adr/`](adr/); the [index](#adr-index) below lists
 | [ADR-014](adr/ADR-014-journal-photo-storage.md)                 | Accepted              | Journal photos are content-addressed files with metadata in PostgreSQL                  |
 | [ADR-015](adr/ADR-015-communications-send-approval.md)          | Accepted              | Communications: the host sends, Sidekick holds the approved draft                       |
 | [ADR-016](adr/ADR-016-device-tool-gateway.md)                   | Accepted              | A paired device reaches the curated MCP tools through reviewed device tool routes       |
+| [ADR-017](adr/ADR-017-notification-boundary.md)                 | Proposed              | Other apps' notifications are handled on the phone; Claude reads them on request        |
 
 ## Numbering
 

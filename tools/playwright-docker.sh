@@ -6,7 +6,7 @@
 #   bash tools/playwright-docker.sh npx playwright test --config playwright.mcp-app.config.ts
 #
 # --root DIR  the checkout to test (default: this one); its frontend/node_modules and built files are used as they are.
-# PW_WORKERS, MOBILE_AUDIT_OUT and TZ are passed on when set. A MOBILE_AUDIT_OUT outside the checkout is mounted too.
+# PW_WORKERS, PW_SET, MOBILE_AUDIT_OUT and TZ are passed on when set. A MOBILE_AUDIT_OUT outside the checkout is mounted too.
 # Exit 77 with a SKIPPED line when Docker is missing (the convention of tools/check-all.sh); other exit codes are the command's.
 set -euo pipefail
 
@@ -38,7 +38,7 @@ if [ -e "$ROOT/frontend/node_modules" ]; then
   esac
 fi
 envs=()
-for name in PW_WORKERS MOBILE_AUDIT_OUT TZ; do
+for name in PW_WORKERS PW_SET PW_EXTRA_SPECS MOBILE_AUDIT_OUT TZ; do
   if [ -n "${!name:-}" ]; then
     envs+=(-e "$name=${!name}")
   fi

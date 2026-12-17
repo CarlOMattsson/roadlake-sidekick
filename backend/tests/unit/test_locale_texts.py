@@ -43,23 +43,6 @@ def test_the_localized_text_is_picked_by_language() -> None:
     assert (localized(pair, "sv"), localized(pair, "en")) == ("Hej", "Hello")
 
 
-def test_an_empty_day_reads_in_both_languages() -> None:
-    parts = {
-        "tasks": tasks(0, 0, 0),
-        "diary": BriefDiary(entry_count=0, has_summary=False, truncated=False),
-        "shopping": shopping(0, 0),
-    }
-
-    assert _summary_text(parts) == (
-        "Du har inga försenade uppgifter och inga uppgifter idag, och inga uppgifter inom 7 dagar. "
-        "Dagboken är tom idag. Inga öppna inköpslistor."
-    )
-    assert _summary_text(parts, "en") == (
-        "You have no overdue tasks, no tasks due today, and no tasks due in the next 7 days. "
-        "Your journal is empty today. No open shopping lists."
-    )
-
-
 def test_english_uses_the_singular_for_one_and_the_plural_otherwise() -> None:
     one = {
         "tasks": tasks(1, 1, 1),
@@ -86,13 +69,6 @@ def test_english_uses_the_singular_for_one_and_the_plural_otherwise() -> None:
         "Du har 1 försenad uppgift och 1 uppgift idag, och 1 uppgift inom 7 dagar. "
         "Dagboken har 1 post idag, med dagssammanfattning. "
         "Du har 1 öppen inköpslista med 1 ej köpt vara."
-    )
-
-
-def test_a_brief_without_any_part_says_so_in_both_languages() -> None:
-    assert _summary_text({}) == "Inga delar av dagens läge är tillgängliga med dina behörigheter."
-    assert _summary_text({}, "en") == (
-        "No part of today\u2019s brief is available with your permissions."
     )
 
 

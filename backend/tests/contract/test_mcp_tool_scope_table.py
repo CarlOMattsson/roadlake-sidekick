@@ -55,39 +55,46 @@ async def _codes(
     return codes
 
 
+# One test per scope and per group of tools that share a scope set. The sweep is the slowest of the
+# contract tests, and as one test it was a single worker's 80 seconds at the end of a parallel run.
+_BY_SCOPES: dict[frozenset[str], list[str]] = {}
+for _name, _scopes in TOOL_SCOPES.items():
+    _BY_SCOPES.setdefault(_scopes.everything(), []).append(_name)
+_GROUPS = [
+    (scopes, names) for scopes, names in sorted(_BY_SCOPES.items(), key=lambda one: sorted(one[0]))
+]
+
+
 @pytest.mark.asyncio
 @pytest.mark.integration
+@pytest.mark.parametrize("scope", MCP_SCOPES)
 async def test_the_table_names_every_scope_a_tool_is_refused_for(
-    container_and_owner: tuple[Container, Any],
+    scope: str, container_and_owner: tuple[Container, Any]
 ) -> None:
     container, owner = container_and_owner
-    undeclared: dict[str, list[str]] = {}
-    for scope in MCP_SCOPES:
-        codes = await _codes(container, Actor(owner, frozenset(MCP_SCOPES) - {scope}), TOOL_SCOPES)
-        assert set(codes) == set(TOOL_SCOPES)
-        for name, code in codes.items():
-            if code == "forbidden" and scope not in TOOL_SCOPES[name].everything():
-                undeclared.setdefault(name, []).append(scope)
+    codes = await _codes(container, Actor(owner, frozenset(MCP_SCOPES) - {scope}), TOOL_SCOPES)
+    assert set(codes) == set(TOOL_SCOPES)
+    undeclared = [
+        name
+        for name, code in codes.items()
+        if code == "forbidden" and scope not in TOOL_SCOPES[name].everything()
+    ]
 
-    assert undeclared == {}
+    assert undeclared == []
 
 
 @pytest.mark.asyncio
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    ("scopes", "names"), _GROUPS, ids=[f"group-{index}" for index in range(len(_GROUPS))]
+)
 async def test_a_session_with_exactly_the_scopes_in_the_table_is_not_refused(
-    container_and_owner: tuple[Container, Any],
+    scopes: frozenset[str], names: list[str], container_and_owner: tuple[Container, Any]
 ) -> None:
     container, owner = container_and_owner
-    by_scopes: dict[frozenset[str], list[str]] = {}
-    for name, scopes in TOOL_SCOPES.items():
-        by_scopes.setdefault(scopes.everything(), []).append(name)
+    codes = await _codes(container, Actor(owner, scopes), names)
 
-    refused: list[str] = []
-    for scopes, names in by_scopes.items():
-        codes = await _codes(container, Actor(owner, scopes), names)
-        refused += [name for name, code in codes.items() if code == "forbidden"]
-
-    assert refused == []
+    assert [name for name, code in codes.items() if code == "forbidden"] == []
 
 
 @pytest.mark.asyncio

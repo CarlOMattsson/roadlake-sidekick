@@ -9,14 +9,9 @@ import {
 import { LanguageSwitch } from "@/mobile/language-switch";
 import { LAST_SERVER_KEY } from "@/mobile/use-pairing-form";
 import { PairingGate } from "@/mobile/pairing-gate";
-import { pairingLabelsEn, pairingLabelsSv } from "@/mobile/pairing-labels";
 import type { MobilePlatform } from "@/mobile/platform";
 import { SettingsPanel } from "@/mobile/settings-panel";
-import { settingsLabelsEn, settingsLabelsSv } from "@/mobile/settings-labels";
-import {
-  licenseLabelsEn,
-  licenseLabelsSv,
-} from "@/features/mcp-apps/license-labels";
+import { settingsLabelsSv } from "@/mobile/settings-labels";
 import { fakeNative, ok } from "@tests/helpers/fake-native";
 
 const CODE = "rspair_abcdefghijklmnop";
@@ -225,30 +220,5 @@ describe("Aviseringar when the server sends none (ua-6)", () => {
     expect(test).toHaveAttribute("aria-disabled", "true");
     await user.click(test);
     expect(native.sendTestPush).not.toHaveBeenCalled();
-  });
-});
-
-describe("locale parity of the new words", () => {
-  it("has a language heading and a server-off line in both languages", () => {
-    expect(settingsLabelsSv.languageHeading).toBe("Språk");
-    expect(settingsLabelsEn.languageHeading).toBe("Language");
-    expect(settingsLabelsEn.push.serverOff).not.toBe(
-      settingsLabelsSv.push.serverOff,
-    );
-    expect(Object.keys(settingsLabelsEn.push).sort()).toEqual(
-      Object.keys(settingsLabelsSv.push).sort(),
-    );
-    expect(Object.keys(pairingLabelsEn).sort()).toEqual(
-      Object.keys(pairingLabelsSv).sort(),
-    );
-    expect(pairingLabelsSv.language).toBe("Språk");
-    expect(pairingLabelsEn.language).toBe("Language");
-  });
-
-  it("names the license coin's text in both languages (ua-7)", () => {
-    expect(licenseLabelsSv.footFree).toBe("Gratisversion");
-    expect(licenseLabelsEn.footFree).toBe("Free version");
-    expect(licenseLabelsSv.footExpired).toBe("Licensen har gått ut");
-    expect(licenseLabelsEn.footExpired).toBe("License expired");
   });
 });

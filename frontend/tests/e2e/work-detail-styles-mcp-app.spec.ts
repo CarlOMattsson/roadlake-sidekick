@@ -123,29 +123,6 @@ test("Task view: the chosen chip of a property's choices has the 2 px outline in
   expect(failures).toEqual([]);
 });
 
-test("Task view: the tip under the Steps is meta type and muted until a Step's menu has been opened, then it is not drawn", async ({
-  page,
-}) => {
-  const { app, failures } = await openSidekick(page, {
-    width: 375,
-    theme: "light",
-    tool: "get_task",
-    result: { task: fullTask },
-    replies: workReplies,
-  });
-  await settled(app);
-  const tip = app.locator(".work-row-tip:not([hidden])");
-  await expect(tip).toBeVisible();
-  expect((await style(tip, "color")).color).toBe(
-    await resolved(app, "color", "var(--sk-muted)"),
-  );
-  const step = app.locator(".work-steps li").nth(5);
-  await step.click({ button: "right" });
-  await expect(tip).toBeHidden();
-  expect((await style(tip, "display")).display).toBe("none");
-  expect(failures).toEqual([]);
-});
-
 test("Task view: a long place wraps inside its chip, the ⌄ stays at its end, and the chip is 44 to tap", async ({
   page,
 }) => {

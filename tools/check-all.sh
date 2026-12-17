@@ -26,13 +26,14 @@
 #                   CI scans (the public repository starts from an export), so the published-tree stage scans the
 #                   export instead and this stage says so; the published repository scans its own history here
 #   frontend        build:mobile first (mobile-csp.test.ts reads the built page), prettier --check,
-#                   eslint + tsc -b + vitest on React and the MCP App views on Preact (npm run check) with TZ=UTC,
+#                   eslint + tsc -b + vitest on React and a sample of the MCP App view tests on Preact (npm run check) with TZ=UTC,
 #                   then the unit tests once more with TZ=America/Los_Angeles, as CI does
 #   mcp-app         npm run build:mcp-app, the checked-in resource must equal the build, then the Playwright tests
 #                   (test:mcp-app) in the pinned Playwright image of CI (tools/playwright-docker.sh). Needs Docker
 #   published-tree  tools/check-extra.sh: the public export (tools/export/export-repo.sh) built in a temporary directory
-#                   and checked there as the published CI would: links and docs parity, lint, prettier, tsc, vitest in two
-#                   time zones, the MCP App view tests, the policy tests, shellcheck, actionlint and gitleaks. Not applicable (and
+#                   and checked there as the published CI would: links and docs parity, lint, prettier, tsc, the builds, the
+#                   documentation language parity, shellcheck, actionlint and gitleaks; it runs no unit or browser tests (the
+#                   stages above have run them on the same code, and tsc finds an import of a file the export lacks). Not applicable (and
 #                   skipped) in a checkout without the export tooling, i.e. the published repository itself
 #   website         npm --prefix website test, then run build, then run check (the page, link, accessibility and
 #                   price checks; the check script is skipped while website/package.json has none).
@@ -66,7 +67,9 @@
 #   backend-static  ruff and pyright on the changed Python files only (everything when pyproject.toml, uv.lock or a
 #                   ruff.toml changed)
 #   frontend, mcp-app, android, website, published-tree, shellcheck, actionlint: the whole stage, only when a file it
-#                   checks changed (android: frontend/android and the mobile build; shellcheck: a shell script)
+#                   checks changed (android: frontend/android and the mobile build; shellcheck: a shell script).
+#                   The frontend stage runs only the Vitest tests related to the changed files (and those that read repository
+#                   files by path) when nothing but source and test files under frontend/src and frontend/tests changed
 #   policy, gitleaks  for any change
 # A stage the change does not touch is reported as "skipped  NAME (unchanged)". The release gate cannot be combined with
 # --changed. The full run before a push still catches what the selection misses (a caller in another package).
@@ -77,9 +80,18 @@
 #   backend         pytest on those files with the same xdist workers and --dist loadgroup as the run before, in TZ=UTC. The
 #                   backend has no random-order plugin, and none is added
 #   frontend        npm test on those files once in TZ=UTC and once in the local time zone per round, and the MCP App
-#                   Preact run (test:mcp-app:preact) on the .test.tsx files it covers
 # A failure in any round fails the stage with the word "flaky": the test passed once and failed in a repeat. The backend
 # nodeids stay in pytest's cache, so --rerun-failed finds them. The full run before a push is unchanged.
+#
+# Integration run (--integrate [BASE]): --changed BASE, with the chains of stages that do not share a resource at the same
+# time (--parallel; the groups are in PARALLEL_GROUPS below), without the second pass of the unit tests in the Los Angeles time
+# zone, with a smoke set of the browser specs instead of all of them (SMOKE in frontend/playwright.mcp-app.config.ts: one or two
+# specs per room, the approvals, the accessibility scan and the navigation, besides the specs that the change itself adds or
+# edits), without the perf measurements, without lint of the export in the published-tree stage, and with eight pytest workers
+# and six Vitest workers so that the groups fit the cores together; all of that is in the full run, which runs nightly. No flake
+# guard (--flake-runs 0: their authors have run it; the repeat runs belong to the level "while working"). The output of each
+# group follows when all have finished; every group runs to the end, so one run shows every failure. --parallel cannot be
+# combined with --release or --rerun-failed. The run ends with the time per stage and the wall clock.
 #
 # Options:
 #   --slot K              test database slot 1..20 for backend-tests (required unless that stage is skipped)
@@ -89,6 +101,10 @@
 #                         files that hold them; tests deleted or renamed since are left out); with none saved it says so
 #                         and exits 0. Every other stage is skipped
 #   --workers N           pytest-xdist workers for backend-tests (default 10)
+#   --parallel            the stages that do not share a resource run at the same time (see "Integration run")
+#   --integrate [BASE]    the integration run: --changed [BASE] --parallel --flake-runs 0, and the second pass of the unit
+#                         tests (the Los Angeles time zone), the browser specs outside the smoke set, the perf measurements and
+#                         the lint of the export are left to the full run
 #   --skip-backend-tests  --skip-backend-static  --skip-policy  --skip-frontend  --skip-mcp-app
 #   --skip-shellcheck     --skip-actionlint   --skip-gitleaks  --skip-published-tree   --skip-website   --skip-android
 #   --release             also run the release-gate stages above (contracts, coverage, mobile-audit, dependency-audit,
@@ -118,6 +134,7 @@ unset SIDEKICK_ANDROID_ENV
 
 SLOT=""
 WORKERS=10
+WORKERS_SET=0
 DRY_RUN=0
 KEEP_GOING=0
 SKIP_BACKEND_TESTS=0
@@ -140,6 +157,8 @@ SKIP_DRILL=0
 RELEASE=0
 STRICT=0
 CHANGED=0
+PARALLEL=0
+INTEGRATE=0
 CHANGED_BASE=""
 RERUN_FAILED=0
 FLAKE_RUNS=5
@@ -167,6 +186,7 @@ while [ $# -gt 0 ]; do
     --workers)
       [ $# -ge 2 ] || die "--workers needs a value"
       WORKERS="$2"
+      WORKERS_SET=1
       shift 2
       ;;
     --skip-backend-tests) SKIP_BACKEND_TESTS=1; shift ;;
@@ -188,6 +208,20 @@ while [ $# -gt 0 ]; do
     --skip-image-scan) SKIP_IMAGE_SCAN=1; shift ;;
     --skip-drill) SKIP_DRILL=1; shift ;;
     --release) RELEASE=1; shift ;;
+    --parallel) PARALLEL=1; shift ;;
+    --integrate)
+      # The level for integrating several changes at once: what the change touches (--changed), the independent stages at the same time
+      # (--parallel) and no repeat runs of the tests that the changes added (--flake-runs 0: their authors ran the guard).
+      CHANGED=1
+      PARALLEL=1
+      INTEGRATE=1
+      FLAKE_RUNS=0
+      if [ $# -ge 2 ] && [ "${2#-}" = "$2" ]; then
+        CHANGED_BASE="$2"
+        shift
+      fi
+      shift
+      ;;
     --changed)
       CHANGED=1
       if [ $# -ge 2 ] && [ "${2#-}" = "$2" ]; then
@@ -213,6 +247,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# The groups of the integration run share the machine: the backend tests take eight workers there, not ten.
+if [ "$INTEGRATE" -eq 1 ] && [ "$WORKERS_SET" -eq 0 ]; then
+  WORKERS=8
+fi
 [[ "$WORKERS" =~ ^[1-9][0-9]?$ ]] || die "--workers must be a number from 1 to 99"
 [[ "$FLAKE_RUNS" =~ ^[0-9]{1,2}$ ]] || die "--flake-runs must be a number from 0 to 99"
 if [ "$FLAKE_RUNS_SET" -eq 1 ] && [ "$CHANGED" -eq 0 ]; then
@@ -220,6 +258,9 @@ if [ "$FLAKE_RUNS_SET" -eq 1 ] && [ "$CHANGED" -eq 0 ]; then
 fi
 if [ "$CHANGED" -eq 1 ] && [ "$RELEASE" -eq 1 ]; then
   die "--changed and --release cannot be combined: the release gate checks everything"
+fi
+if [ "$PARALLEL" -eq 1 ] && { [ "$RELEASE" -eq 1 ] || [ "$RERUN_FAILED" -eq 1 ]; }; then
+  die "--parallel cannot be combined with --release or --rerun-failed: they run in one fixed order"
 fi
 if [ "$RERUN_FAILED" -eq 1 ] && { [ "$CHANGED" -eq 1 ] || [ "$RELEASE" -eq 1 ]; }; then
   die "--rerun-failed cannot be combined with --changed or --release"
@@ -233,7 +274,12 @@ CHANGED_PYRIGHT=()
 # The test files the change adds or edits, for the flake guard (repository-relative; Vitest paths without frontend/).
 FLAKE_TESTS=()
 FLAKE_VITEST=()
-FLAKE_PREACT=()
+# The files for `vitest related` when the plan runs only part of the frontend stage (paths relative to frontend/).
+FRONTEND_RELATED=()
+# The MCP App Playwright specs that the change adds or edits (file names): the integration run runs them besides its smoke set.
+PLAYWRIGHT_EXTRA=()
+# Whether a file under website/ changed (the integration run builds the site only then).
+WEBSITE_CHANGED=0
 
 plan_set() {
   printf -v "PLAN_STATE_${1//-/_}" '%s' "$2"
@@ -299,17 +345,26 @@ if [ "$CHANGED" -eq 1 ]; then
   while IFS=$'\t' read -r kind first second third; do
     case "$kind" in
       base) echo "check-all: changes since $second (merge base ${first:0:12})" ;;
-      changed) changed_count=$((changed_count + 1)) ;;
+      changed)
+        changed_count=$((changed_count + 1))
+        [[ "$first" != website/* ]] || WEBSITE_CHANGED=1
+        ;;
       stage) plan_set "$first" "$second" "$third" ;;
       test) CHANGED_TESTS+=("$first") ;;
       ruff) CHANGED_RUFF+=("$first") ;;
       pyright) CHANGED_PYRIGHT+=("$first") ;;
       flake-test) FLAKE_TESTS+=("$first") ;;
       flake-vitest) FLAKE_VITEST+=("${first#frontend/}") ;;
-      flake-preact) FLAKE_PREACT+=("${first#frontend/}") ;;
+      vitest) FRONTEND_RELATED+=("$first") ;;
+      playwright) PLAYWRIGHT_EXTRA+=("$first") ;;
       *) die "unexpected line from tools/select-checks.py: $kind" ;;
     esac
   done <<<"$plan_output"
+  # The integration run builds and checks the site only when the site itself changed. A change of the documents that it
+  # renders is checked by the export check (dead links, the documents the site reads); the full run builds the site.
+  if [ "$INTEGRATE" -eq 1 ] && [ "$(plan_state website)" = run ] && [ "$WEBSITE_CHANGED" -eq 0 ]; then
+    plan_set website skip "only documents changed: the published-tree stage checks their links, the full run builds the site"
+  fi
   echo "check-all: $changed_count changed files"
   for stage in backend-tests backend-static policy shellcheck actionlint gitleaks frontend mcp-app published-tree \
     website android; do
@@ -368,7 +423,10 @@ optional_deps() {
 run() {
   printf '+ %s\n' "$*"
   if [ "$DRY_RUN" -eq 0 ]; then
-    "$@" || exit $?
+    local began=$SECONDS rc=0 shown="$*"
+    "$@" || rc=$?
+    printf '  [%s s] %s\n' "$((SECONDS - began))" "${shown:0:90}"
+    [ "$rc" -eq 0 ] || exit "$rc"
   fi
 }
 
@@ -402,7 +460,13 @@ stage_backend_tests() {
       count="$SAVED_FAILURES"
       ;;
   esac
-  if [ "$count" -gt 0 ] && [ "$count" -lt "$workers" ]; then
+  # Every worker collects every selected file before it runs a test, so a small selection gets few workers: about three
+  # files each, and never fewer than two. A rerun of failed tests gets a worker per test.
+  if [ "$(plan_state backend-tests)" = some ]; then
+    local wanted=$(((count + 2) / 3))
+    [ "$wanted" -ge 2 ] || wanted=2
+    [ "$wanted" -ge "$workers" ] || workers="$wanted"
+  elif [ "$count" -gt 0 ] && [ "$count" -lt "$workers" ]; then
     workers="$count"
   fi
   # Coverage belongs to the release gate; before a push the suite runs without the tracing overhead.
@@ -513,18 +577,44 @@ stage_gitleaks() {
   run bash tools/gitleaks-ci.sh
 }
 
+# The mobile bundle (frontend/dist-mobile), built once per run: the frontend stage's mobile-csp.test.ts reads it and the
+# android stage syncs it into the app. The marker (inside the output directory, which a rebuild empties) tells a stage that
+# this run has built it from the sources that are still there. With --parallel the run builds it before the groups start, so
+# that the two stages never rebuild it while the other one reads it.
+build_mobile_bundle() {
+  need npm
+  if [ "$DRY_RUN" -eq 0 ] && [ -e "frontend/dist-mobile/.built-by-check-all-$$" ]; then
+    echo "the mobile bundle was built earlier in this run"
+    return 0
+  fi
+  run npm --prefix frontend run build:mobile
+  [ "$DRY_RUN" -eq 1 ] || : >"frontend/dist-mobile/.built-by-check-all-$$"
+}
+
 stage_frontend() {
   need npm
   # mobile-csp.test.ts checks the built mobile page, so it is built first (as in CI), never read stale or missing.
-  run npm --prefix frontend run build:mobile
-  run npm --prefix frontend run format:check
+  build_mobile_bundle
+  # Formatting runs inside `npm run check`, beside lint, tsc and the unit tests.
   # The runner's zone is UTC; the same tests run again in a zone that differs from both UTC and the owner's.
-  run env TZ=UTC npm --prefix frontend run check
-  run env TZ=America/Los_Angeles npm --prefix frontend test
+  if [ "$(plan_state frontend)" = some ]; then
+    # Only what the change touches: Vitest runs the tests related to the changed files (and those that read files by
+    # path); lint, formatting and tsc -b still cover everything.
+    run env TZ=UTC npm --prefix frontend run check -- --related "${FRONTEND_RELATED[@]}"
+    if [ "$INTEGRATE" -eq 0 ]; then
+      run env TZ=America/Los_Angeles npm --prefix frontend exec -- vitest related --run --passWithNoTests \
+        "${FRONTEND_RELATED[@]}"
+    fi
+  else
+    run env TZ=UTC npm --prefix frontend run check
+    if [ "$INTEGRATE" -eq 0 ]; then
+      run env TZ=America/Los_Angeles npm --prefix frontend test
+    fi
+  fi
   flake_guard_frontend
 }
 
-# The changed Vitest files again: per round in UTC and in the local zone, and the MCP App Preact run on those it covers.
+# The changed Vitest files again: per round in UTC and in the local zone.
 flake_guard_frontend() {
   if [ "$FLAKE_RUNS" -eq 0 ] || [ "${#FLAKE_VITEST[@]}" -eq 0 ]; then
     return 0
@@ -533,10 +623,6 @@ flake_guard_frontend() {
   for ((round = 1; round <= FLAKE_RUNS; round++)); do
     flake_round "Vitest files" "$round" env TZ=UTC npm --prefix frontend test -- "${FLAKE_VITEST[@]}"
     flake_round "Vitest files (local time zone)" "$round" env -u TZ npm --prefix frontend test -- "${FLAKE_VITEST[@]}"
-    if [ "${#FLAKE_PREACT[@]}" -gt 0 ]; then
-      flake_round "MCP App views on Preact" "$round" env TZ=UTC npm --prefix frontend run test:mcp-app:preact -- \
-        "${FLAKE_PREACT[@]}"
-    fi
   done
 }
 
@@ -549,18 +635,36 @@ stage_coverage() {
 
 stage_mcp_app() {
   need npm
-  local resource="backend/src/sidekick/mcp/apps/sidekick.html" before="" after=""
+  local resource="backend/src/sidekick/mcp/apps/sidekick.html" built="<temporary directory>"
+  # The build goes to a directory of its own (MCP_APP_DIR, which vite.mcp-app.config.ts and the specs know), so that nothing
+  # rewrites the checked-in resource while the unit tests of the frontend stage or the Playwright tests below read it.
   if [ "$DRY_RUN" -eq 0 ]; then
-    before="$(sha256sum <"$resource")"
+    built="$(mktemp -d)"
   fi
-  run npm --prefix frontend run build:mcp-app
+  run env MCP_APP_DIR="$built" npm --prefix frontend run build:mcp-app
   echo "+ the checked-in $resource must equal the build"
   if [ "$DRY_RUN" -eq 0 ]; then
-    after="$(sha256sum <"$resource")"
-    if [ "$before" != "$after" ]; then
-      echo "check-all: $resource was out of date; the rebuilt file is in the working tree, commit it" >&2
+    if ! cmp -s "$resource" "$built/sidekick.html"; then
+      rm -rf -- "$built"
+      echo "check-all: $resource is out of date; rebuild it with: npm --prefix frontend run build:mcp-app, and commit it" >&2
       exit 1
     fi
+    rm -rf -- "$built"
+  fi
+  # More workers than the config's default of six, which is the CI runner's: this machine has the cores (the integration run
+  # shares them with the other groups: four tenths of them). The integration run runs the smoke set of the config and the
+  # specs that the change adds or edits; the full run has every spec.
+  local cores
+  cores="$(nproc 2>/dev/null || echo 4)"
+  if [ "$INTEGRATE" -eq 1 ]; then
+    export PW_WORKERS="${PW_WORKERS:-$((cores * 4 / 10 > 6 ? cores * 4 / 10 : 6))}"
+    export PW_SET=integrate
+    if [ "${#PLAYWRIGHT_EXTRA[@]}" -gt 0 ]; then
+      PW_EXTRA_SPECS="$(IFS=,; echo "${PLAYWRIGHT_EXTRA[*]}")"
+      export PW_EXTRA_SPECS
+    fi
+  else
+    export PW_WORKERS="${PW_WORKERS:-$((cores / 2 > 6 ? cores / 2 : 6))}"
   fi
   run bash tools/playwright-docker.sh npx playwright test --config playwright.mcp-app.config.ts
 }
@@ -582,7 +686,14 @@ stage_published_tree() {
     echo "not applicable: this checkout has no export tooling (it is the published tree)"
     return 0
   fi
-  run bash tools/check-extra.sh
+  # The export is built, type-checked and scanned, but no test is run on it: the frontend, mcp-app and
+  # backend-tests stages have run them on the same code (a test of this script keeps it so). The integration run does not lint
+  # it either (lint of the same sources and configuration is in the frontend stage; the full run lints the export too).
+  if [ "$INTEGRATE" -eq 1 ]; then
+    run env CHECK_EXPORT_LINT=0 bash tools/check-extra.sh
+  else
+    run bash tools/check-extra.sh
+  fi
 }
 
 # The website check script belongs to a separate piece of work; run it as soon as website/package.json declares it.
@@ -649,12 +760,15 @@ stage_dependency_audit() {
   audit_step "npm audit (website, runtime dependencies, high and above)" "npm" "registry.npmjs.org" \
     npm --prefix website audit --audit-level=high --omit=dev
   # OSV-Scanner reads the published tree, as Scorecard and the public audit do: private tools never ship.
-  local published
-  published="$(mktemp -d)"
-  bash tools/export/export-repo.sh "$published/export" >/dev/null
+  local published="<temporary directory>"
+  # A dry run only lists the commands: building the export takes a minute and the tests of the dry run ask for it ten times.
+  if [ "$DRY_RUN" -eq 0 ]; then
+    published="$(mktemp -d)"
+    bash tools/export/export-repo.sh "$published/export" >/dev/null
+  fi
   audit_step "OSV-Scanner (all published lockfiles, Gradle included)" "docker" "ghcr.io api.osv.dev" \
     bash .github/audit/osv-scan.sh "$published/export"
-  rm -rf "$published"
+  [ "$DRY_RUN" -eq 1 ] || rm -rf "$published"
   if [ "$AUDIT_FAILED" -eq 1 ]; then
     exit 1
   fi
@@ -679,7 +793,7 @@ stage_drill() {
 stage_android() {
   need npm
   need java
-  run npm --prefix frontend run build:mobile
+  build_mobile_bundle
   cd frontend || exit 1
   run npx cap sync android
   cd android || exit 1
@@ -687,61 +801,156 @@ stage_android() {
 }
 
 RESULTS=()
+# "NAME SECONDS" per stage that ran, printed after the summary (the summary lines themselves stay as they are).
+TIMINGS=()
 FAILED=0
+# With --parallel, every stage writes its summary line and its time to a file here, because it runs in a group's subshell.
+STAGE_DIR=""
+
+# record NAME LINE: the summary line of a stage.
+record() {
+  RESULTS+=("$2")
+  if [ -n "$STAGE_DIR" ]; then
+    printf '%s\n' "$2" >"$STAGE_DIR/$1.result"
+  fi
+}
+
+# record_time NAME SECONDS
+record_time() {
+  TIMINGS+=("$1 $2")
+  if [ -n "$STAGE_DIR" ]; then
+    printf '%s\n' "$2" >"$STAGE_DIR/$1.time"
+  fi
+}
 
 # run_stage NAME SKIP_FLAG FUNCTION
 run_stage() {
   local name="$1" skip="$2" func="$3"
   if [ "$skip" -eq 1 ]; then
-    RESULTS+=("skipped  $name")
+    record "$name" "skipped  $name"
     return 0
   fi
   if [ "$(plan_state "$name")" = skip ]; then
-    RESULTS+=("skipped  $name ($(plan_reason "$name"))")
+    record "$name" "skipped  $name ($(plan_reason "$name"))"
     return 0
   fi
   if [ "$FAILED" -eq 1 ] && [ "$KEEP_GOING" -eq 0 ]; then
-    RESULTS+=("not run  $name")
+    record "$name" "not run  $name"
     return 0
   fi
   echo
   echo "===== $name ====="
-  local rc=0
+  local rc=0 began=$SECONDS
   # The subshell keeps `eval` of the pool environment from leaking into the next stage.
   ("$func") || rc=$?
+  record_time "$name" "$((SECONDS - began))"
   if [ "$rc" -eq 0 ]; then
-    RESULTS+=("ok       $name")
+    record "$name" "ok       $name"
   elif [ "$rc" -eq "$RC_TOOL_MISSING" ] && [ "$STRICT" -eq 0 ]; then
-    RESULTS+=("SKIPPED  $name (a tool or the network was missing, so not fully checked; --strict makes this a failure)")
+    record "$name" "SKIPPED  $name (a tool or the network was missing, so not fully checked; --strict makes this a failure)"
   elif [ "$rc" -eq "$RC_TOOL_MISSING" ]; then
-    RESULTS+=("FAILED   $name (tool or network missing, --strict)")
+    record "$name" "FAILED   $name (tool or network missing, --strict)"
     FAILED=1
   elif [ "$rc" -eq "$RC_FLAKY" ]; then
-    RESULTS+=("FAILED   $name (flaky: a test that passed once failed in a repeat run)")
+    record "$name" "FAILED   $name (flaky: a test that passed once failed in a repeat run)"
     FAILED=1
   else
-    RESULTS+=("FAILED   $name (exit $rc)")
+    record "$name" "FAILED   $name (exit $rc)"
     FAILED=1
   fi
 }
 
-run_stage backend-tests "$SKIP_BACKEND_TESTS" stage_backend_tests
-run_stage backend-static "$SKIP_BACKEND_STATIC" stage_backend_static
-run_stage contracts "$SKIP_CONTRACTS" stage_contracts
-run_stage policy "$SKIP_POLICY" stage_policy
-run_stage shellcheck "$SKIP_SHELLCHECK" stage_shellcheck
-run_stage actionlint "$SKIP_ACTIONLINT" stage_actionlint
-run_stage gitleaks "$SKIP_GITLEAKS" stage_gitleaks
-run_stage dependency-audit "$SKIP_AUDIT" stage_dependency_audit
-run_stage frontend "$SKIP_FRONTEND" stage_frontend
-run_stage coverage "$SKIP_COVERAGE" stage_coverage
-run_stage mcp-app "$SKIP_MCP_APP" stage_mcp_app
-run_stage mobile-audit "$SKIP_MOBILE_AUDIT" stage_mobile_audit
-run_stage published-tree "$SKIP_PUBLISHED_TREE" stage_published_tree
-run_stage website "$SKIP_WEBSITE" stage_website
-run_stage android "$SKIP_ANDROID" stage_android
-run_stage image-scan "$SKIP_IMAGE_SCAN" stage_image_scan
-run_stage drill "$SKIP_DRILL" stage_drill
+# The stages in the order of the summary, and the run_stage call of each.
+STAGE_ORDER=(backend-tests backend-static contracts policy shellcheck actionlint gitleaks dependency-audit frontend
+  coverage mcp-app mobile-audit published-tree website android image-scan drill)
+
+run_named() {
+  case "$1" in
+    backend-tests) run_stage backend-tests "$SKIP_BACKEND_TESTS" stage_backend_tests ;;
+    backend-static) run_stage backend-static "$SKIP_BACKEND_STATIC" stage_backend_static ;;
+    contracts) run_stage contracts "$SKIP_CONTRACTS" stage_contracts ;;
+    policy) run_stage policy "$SKIP_POLICY" stage_policy ;;
+    shellcheck) run_stage shellcheck "$SKIP_SHELLCHECK" stage_shellcheck ;;
+    actionlint) run_stage actionlint "$SKIP_ACTIONLINT" stage_actionlint ;;
+    gitleaks) run_stage gitleaks "$SKIP_GITLEAKS" stage_gitleaks ;;
+    dependency-audit) run_stage dependency-audit "$SKIP_AUDIT" stage_dependency_audit ;;
+    frontend) run_stage frontend "$SKIP_FRONTEND" stage_frontend ;;
+    coverage) run_stage coverage "$SKIP_COVERAGE" stage_coverage ;;
+    mcp-app) run_stage mcp-app "$SKIP_MCP_APP" stage_mcp_app ;;
+    mobile-audit) run_stage mobile-audit "$SKIP_MOBILE_AUDIT" stage_mobile_audit ;;
+    published-tree) run_stage published-tree "$SKIP_PUBLISHED_TREE" stage_published_tree ;;
+    website) run_stage website "$SKIP_WEBSITE" stage_website ;;
+    android) run_stage android "$SKIP_ANDROID" stage_android ;;
+    image-scan) run_stage image-scan "$SKIP_IMAGE_SCAN" stage_image_scan ;;
+    drill) run_stage drill "$SKIP_DRILL" stage_drill ;;
+  esac
+}
+
+# The groups of --parallel: stages in a group run one after another, the groups at the same time. The heavy stages keep
+# several cores busy each (the backend tests eight workers, the frontend checks their unit tests six, Gradle and the browser
+# specs as many), and tests with timeouts fail when the machine is oversubscribed: three heavy runs at once took longer than
+# one after the other. So there are two chains of heavy stages that together fill the cores, and the export check, the static
+# checks, the linters in Docker and the policy checks (little work each) beside them. The workers are counted to fit:
+# 8 for pytest, 6 for Vitest (VITEST_MAX_WORKERS), 8 for Playwright (PW_WORKERS). The mobile bundle that the frontend and
+# android stages read is built once before the groups start. A stage that fails ends only its own group (every group runs
+# to the end).
+PARALLEL_GROUPS=(
+  "backend-tests android"
+  "frontend mcp-app website"
+  "published-tree backend-static policy shellcheck actionlint gitleaks"
+)
+
+if [ "$PARALLEL" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
+  STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/check-all-stages.XXXXXX")"
+  export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-6}"
+  # The mobile bundle, once, before the frontend and android stages read it at the same time.
+  if { [ "$SKIP_FRONTEND" -eq 0 ] && [ "$(plan_state frontend)" != skip ]; } ||
+    { [ "$SKIP_ANDROID" -eq 0 ] && [ "$(plan_state android)" != skip ]; }; then
+    echo "===== mobile bundle ====="
+    bundle_began=$SECONDS
+    (build_mobile_bundle) || echo "check-all: the mobile bundle did not build; the stages that read it will say so"
+    echo "check-all: mobile bundle: $((SECONDS - bundle_began)) s"
+  fi
+  group_pids=()
+  group_index=0
+  for group in "${PARALLEL_GROUPS[@]}"; do
+    group_index=$((group_index + 1))
+    (
+      for name in $group; do run_named "$name"; done
+    ) >"$STAGE_DIR/group-$group_index.log" 2>&1 &
+    group_pids+=($!)
+  done
+  echo "check-all: ${#PARALLEL_GROUPS[@]} groups of stages run at the same time; their output follows, group by group"
+  for pid in "${group_pids[@]}"; do
+    wait "$pid" || true
+  done
+  group_index=0
+  for group in "${PARALLEL_GROUPS[@]}"; do
+    group_index=$((group_index + 1))
+    echo
+    echo "################ group $group_index: $group"
+    cat "$STAGE_DIR/group-$group_index.log"
+  done
+  RESULTS=()
+  TIMINGS=()
+  for name in "${STAGE_ORDER[@]}"; do
+    if [ -f "$STAGE_DIR/$name.result" ]; then
+      RESULTS+=("$(<"$STAGE_DIR/$name.result")")
+    else
+      # The stages of the release gate and the dependency audit belong to no group: --parallel cannot run with --release.
+      case "$name" in
+        contracts | dependency-audit | coverage | mobile-audit | image-scan | drill) RESULTS+=("skipped  $name") ;;
+      esac
+    fi
+    [ ! -f "$STAGE_DIR/$name.time" ] || TIMINGS+=("$name $(<"$STAGE_DIR/$name.time")")
+  done
+  for line in "${RESULTS[@]}"; do
+    case "$line" in FAILED*) FAILED=1 ;; esac
+  done
+  rm -rf -- "$STAGE_DIR"
+else
+  for name in "${STAGE_ORDER[@]}"; do run_named "$name"; done
+fi
 
 echo
 if [ "$DRY_RUN" -eq 1 ]; then
@@ -750,4 +959,17 @@ else
   echo "===== summary ====="
 fi
 printf '%s\n' "${RESULTS[@]}"
+if [ "${#TIMINGS[@]}" -gt 0 ]; then
+  echo
+  echo "===== time per stage (the [N s] lines above give the time per command) ====="
+  total=0
+  for entry in "${TIMINGS[@]}"; do
+    printf '%5s s  %s\n' "${entry##* }" "${entry% *}"
+    total=$((total + ${entry##* }))
+  done
+  if [ "$PARALLEL" -eq 1 ]; then
+    printf '%5s s  sum of the stages\n' "$total"
+  fi
+  printf '%5s s  wall clock\n' "$SECONDS"
+fi
 exit "$FAILED"

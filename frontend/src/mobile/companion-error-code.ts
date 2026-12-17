@@ -30,10 +30,10 @@ function codeOfStatus(status: number): CompanionErrorCode | undefined {
 }
 
 /**
- * The closed reasons a 409 may carry (`CONFLICT_REASONS` in `backend/src/sidekick/api/companion.py`). Anything else is
- * left out, so no text the server wrote reaches a room.
+ * The closed reasons a 409 may carry (`CONFLICT_REASONS` in `backend/src/sidekick/api/companion.py`; a test compares
+ * them with the published contract). Anything else is left out, so no text the server wrote reaches a room.
  */
-const CONFLICT_REASONS: ReadonlySet<string> = new Set([
+export const CONFLICT_REASONS: ReadonlySet<string> = new Set([
   "stale_version",
   "not_completed",
   "own_device",

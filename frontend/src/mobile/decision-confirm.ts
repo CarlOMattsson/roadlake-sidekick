@@ -4,7 +4,9 @@
  * or that spend something are guarded on the phone itself:
  *
  * - `send`: approving a reply draft. The server never sends it; the owner's connector does, afterwards.
- * - `approve`: approving an automation or a plan for AI steps, or accepting the facts a source proposes; `run`: running a plan on the server (it spends the AI budget).
+ * - `approve`: approving an automation or a plan for AI steps, accepting the facts a source proposes, or approving what
+ *   an automation suggests (one card, a whole group at once, or taking an approval back); `run`: running a plan on the
+ *   server (it spends the AI budget).
  * - `revoke`: cutting a connection (a device or a client) off.
  * - `erase`: taking something away for good: a contact alias or link, a journal draft put aside or finished, an external
  *   reference, a Task erased from the trash or the trash emptied, a captured text cleaned away, and memory switched off
@@ -25,6 +27,8 @@ type Args = Record<string, unknown>;
 const ALWAYS: Readonly<Record<string, ConfirmReason>> = {
   approve_automation: "approve",
   approve_ai_plan: "approve",
+  approve_suggestion_group: "approve",
+  undo_suggestion: "approve",
   run_ai_plan: "run",
   revoke_connection: "revoke",
   remove_contact_alias: "erase",
@@ -43,13 +47,15 @@ export const CONFIRMED_TOOL_NAMES: readonly string[] = [
   ...Object.keys(ALWAYS),
   "decide_communication_draft",
   "decide_review_facts",
+  "decide_suggestions",
   "set_memory_settings",
 ];
 
 /**
  * The question to put before this call, or undefined when it needs none. A reply is asked about only when it is being
- * approved (withdrawing or reopening a draft sends nothing), and the memory settings only when the call carries the
- * `confirm` that deletes the documents of a domain that is switched off (the room asks its own question first).
+ * approved (withdrawing or reopening a draft sends nothing), suggestions only when a card is being approved (dismissing
+ * one changes nothing), and the memory settings only when the call carries the `confirm` that deletes the documents of a
+ * domain that is switched off (the room asks its own question first).
  */
 export function confirmationFor(
   name: string,
@@ -60,6 +66,16 @@ export function confirmationFor(
   // A yes makes Repetition cards; turning every proposed fact down changes nothing worth a question.
   if (name === "decide_review_facts")
     return Array.isArray(args.accepted_ids) && args.accepted_ids.length > 0
+      ? "approve"
+      : undefined;
+  if (name === "decide_suggestions")
+    return Array.isArray(args.items) &&
+      args.items.some(
+        (item) =>
+          typeof item === "object" &&
+          item !== null &&
+          (item as Args).decision === "approve",
+      )
       ? "approve"
       : undefined;
   if (name === "set_memory_settings")

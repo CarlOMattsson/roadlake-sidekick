@@ -386,6 +386,19 @@ class MemoryStore(AuditingStore, Protocol):
         """
         ...
 
+    def count_parked(self, session: TxSession, *, category: str | None) -> int:
+        """How many `parked` rows `retry_parked` would touch (all owners; one failure category or
+        every one). Removal markers (`removed`) and excluded rows are never counted."""
+        ...
+
+    def retry_parked(self, session: TxSession, now: datetime, *, category: str | None) -> int:
+        """Make those rows `pending` and due at `now`, with `attempts` reset; returns how many.
+
+        As in `mark_owner_dirty`, a row that was attempted gets `retained_at = now` when it has
+        none, so a later delete still knows the bank may hold a document.
+        """
+        ...
+
     def silence_owner(
         self, session: TxSession, owner_id: UUID, *, clear_domains: bool, now: datetime
     ) -> None:

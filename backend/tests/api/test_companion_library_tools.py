@@ -310,7 +310,7 @@ def test_a_phone_proposes_decides_lists_and_trashes_facts(app: FastAPI) -> None:
 
 
 @pytest.mark.integration
-def test_a_decision_needs_its_own_capability_and_the_one_of_repetition(app: FastAPI) -> None:
+def test_a_decision_needs_its_own_capability_and_a_ticket_from_the_read(app: FastAPI) -> None:
     user_id = started(app)
     with TestClient(app) as client:
         token = paired_token(client, app, user_id, scopes={READ, WRITE, DECIDE, REVIEW_WRITE})
@@ -334,10 +334,12 @@ def test_a_decision_needs_its_own_capability_and_the_one_of_repetition(app: Fast
         )["facts"][0]["id"]
         body = {"proposal_id": proposal["proposal_id"], "accepted_ids": [fact_id]}
         no_decide = paired_token(client, app, user_id, scopes={READ, WRITE, REVIEW_WRITE})
-        no_review = paired_token(client, app, user_id, scopes={READ, WRITE, DECIDE})
         no_read = paired_token(client, app, user_id, scopes={DECIDE, REVIEW_WRITE})
-        for stranger in (no_decide, no_review, no_read):
+        for stranger in (no_decide, no_read):
             forbidden(post(client, stranger, "decide_review_facts", body))
+        # The capabilities are not enough: the call takes the ticket that the read of the matter
+        # hands out.
+        forbidden(post(client, token, "decide_review_facts", body))
         # A ticket that was not made for this call is no way in.
         bogus = post(client, token, "decide_review_facts", {**body, "decision_ticket": "v1.0.n.m"})
         assert bogus.status_code in (403, 409, 422), bogus.text

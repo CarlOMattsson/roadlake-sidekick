@@ -854,6 +854,44 @@ class SqlAlchemyMemoryStore:
         return cast(CursorResult[Any], result).rowcount
 
     @staticmethod
+    def _retryable_parked(category: str | None) -> list[ColumnElement[bool]]:
+        conditions: list[ColumnElement[bool]] = [
+            MemorySourceRow.status == PARKED,
+            MemorySourceRow.excluded.is_(False),
+            MemorySourceRow.failure_category != REMOVED_CATEGORY,
+        ]
+        if category is not None:
+            conditions.append(MemorySourceRow.failure_category == category)
+        return conditions
+
+    def count_parked(self, session: Session, *, category: str | None) -> int:
+        return (
+            session.scalar(
+                select(func.count())
+                .select_from(MemorySourceRow)
+                .where(*self._retryable_parked(category))
+            )
+            or 0
+        )
+
+    def retry_parked(self, session: Session, now: datetime, *, category: str | None) -> int:
+        result = session.execute(
+            update(MemorySourceRow)
+            .where(*self._retryable_parked(category))
+            .values(
+                # The attempt count is reset, so the evidence that the bank may hold a document
+                # moves to `retained_at` (see `mark_owner_dirty`).
+                retained_at=func.coalesce(MemorySourceRow.retained_at, now),
+                status=PENDING,
+                attempts=0,
+                next_attempt_at=now,
+                operation_id=None,
+                failure_category=None,
+            )
+        )
+        return cast(CursorResult[Any], result).rowcount
+
+    @staticmethod
     def silence_owner(
         session: Session, owner_id: UUID, *, clear_domains: bool, now: datetime
     ) -> None:

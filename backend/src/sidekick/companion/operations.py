@@ -423,28 +423,16 @@ SUGGESTION_UNDO = CompanionOperation(
 )
 
 # --- The reading library and spaced repetition ----------------------------------------------------
-# Saving a page or a text the owner shares from the phone, reading the library, marking a source
-# read or "read next", and answering the day's cards. They are the use cases of the library MCP
-# tools and of the repetition tools, under capabilities of their own. A phone paired with
-# `--preset app` holds them, one paired before they existed too (`widen_phones`). The capture and
-# the state change answer with the record, so they also need the library read capability. A card's
-# text is library text, so every review operation carries `library:read` as well (`ReviewService`
-# serves a fact card only to an actor that holds it); only the answers carry `review:write`.
-# Nothing here reaches a fact, a wiki page or a setting.
-LIBRARY_LIST = CompanionOperation(
-    "library.list", "companion:library:read", frozenset({"library:read"})
-)
-LIBRARY_ITEM = CompanionOperation(
-    "library.item", "companion:library:read", frozenset({"library:read"})
-)
+# Saving a page or a text the owner shares from the phone, and answering the day's cards. The
+# capture is the use case of the library MCP tool of the same name; reading and marking the library
+# goes through the device gateway (`device_tools.py`). A phone paired with `--preset app` holds the
+# capabilities, one paired before they existed too (`widen_phones`). The capture answers with the
+# record, so it also needs the library read capability. A card's text is library text, so every
+# review operation carries `library:read` as well (`ReviewService` serves a fact card only to an
+# actor that holds it); only the answers carry `review:write`. Nothing here reaches a fact, a wiki
+# page or a setting.
 LIBRARY_CAPTURE = CompanionOperation(
     "library.capture",
-    "companion:library:write",
-    frozenset({"library:write", "library:read"}),
-    also="companion:library:read",
-)
-LIBRARY_STATE = CompanionOperation(
-    "library.state",
     "companion:library:write",
     frozenset({"library:write", "library:read"}),
     also="companion:library:read",
@@ -522,10 +510,7 @@ OPERATIONS: tuple[CompanionOperation, ...] = (
     SUGGESTION_DECIDE,
     SUGGESTION_APPROVE_GROUP,
     SUGGESTION_UNDO,
-    LIBRARY_LIST,
-    LIBRARY_ITEM,
     LIBRARY_CAPTURE,
-    LIBRARY_STATE,
     REVIEW_READ,
     REVIEW_CARD,
     REVIEW_ANSWER,

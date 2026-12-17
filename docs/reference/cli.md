@@ -428,9 +428,12 @@ uv run --project backend sidekick-memory-worker [arguments]
 | Argument | Value | Required | Notes |
 | --- | --- | --- | --- |
 | `--once` | - | no | Run one reconcile pass and exit (with --rebuild-owner: then one pass). |
-| `--rebuild-owner` | `OWNER_ID` | no | Mark one owner's rows dirty so the next pass resends them. Cannot be combined with `--wipe`, `--forget-owner`. |
-| `--wipe` | - | no | Delete every memory document of every owner and their rows (needs --confirm). Cannot be combined with `--rebuild-owner`, `--forget-owner`. |
-| `--forget-owner` | `OWNER_ID` | no | Delete one owner's memory documents and rows (needs --confirm). Cannot be combined with `--rebuild-owner`, `--wipe`. |
+| `--rebuild-owner` | `OWNER_ID` | no | Mark one owner's rows dirty so the next pass resends them. Cannot be combined with `--wipe`, `--forget-owner`, `--retry-parked`. |
+| `--wipe` | - | no | Delete every memory document of every owner and their rows (needs --confirm). Cannot be combined with `--rebuild-owner`, `--forget-owner`, `--retry-parked`. |
+| `--forget-owner` | `OWNER_ID` | no | Delete one owner's memory documents and rows (needs --confirm). Cannot be combined with `--rebuild-owner`, `--wipe`, `--retry-parked`. |
+| `--retry-parked` | - | no | Give rows parked after repeated failures another try on the next pass (every owner; removal markers and excluded rows are left alone). Cannot be combined with `--rebuild-owner`, `--wipe`, `--forget-owner`. |
+| `--category` | `FAILURE_CATEGORY` | no | With --retry-parked: only rows parked for this failure category (for example unauthorized). |
+| `--dry-run` | - | no | With --retry-parked: count the rows and change nothing. |
 | `--and-pause` | - | no | With --wipe: also pause every owner's memory sync before deleting. |
 | `--confirm` | - | no | Confirm a destructive --wipe or --forget-owner. |
 

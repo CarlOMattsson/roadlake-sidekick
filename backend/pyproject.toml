@@ -140,5 +140,6 @@ markers = [
   "integration: requires PostgreSQL",
   "performance: bounded local performance acceptance",
   "policy: reads the repository's own source, docs or config files and asserts a rule about them; needs no database; CI runs it as its own step",
+  "slowest: a test of over 40 seconds that starts before the rest, so a parallel run does not end on it (tests/conftest.py)",
   "xdist_group(name): run destructive migration tests on one worker with --dist loadgroup",
 ]

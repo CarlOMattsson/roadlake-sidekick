@@ -174,6 +174,8 @@ SAFE_LOG_FIELDS = frozenset(
         "full",
         "owner_count",
         "row_count",
+        # `--retry-parked`: whether the command only counted the parked rows (a bool, never data).
+        "dry_run",
         "rows_reset",
         "rows_removed",
         "documents_deleted",

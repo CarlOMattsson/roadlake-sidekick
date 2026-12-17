@@ -21,6 +21,15 @@ def pytest_configure(config: pytest.Config) -> None:
     configure_database_requirement(_full_run(config))
 
 
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """The tests marked `slowest` first.
+
+    With xdist the end of a run is whatever starts last, and a test of 80 seconds that is handed out
+    at the end of the queue is the run's end. The sort is stable: the rest keep their order.
+    """
+    items.sort(key=lambda item: item.get_closest_marker("slowest") is None)
+
+
 @pytest.fixture(autouse=True)
 def sidekick_logging_configured() -> None:
     """Configure Sidekick's logging before a test attaches its own handler to a `sidekick` logger.

@@ -155,7 +155,7 @@
 	# The reading library and the day's repetition (api/companion_library.py, api/companion_review.py).
 	@companion_get_library {
 		method GET
-		path_regexp ^/companion/v1/(library|library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|review|review/cards/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
+		path_regexp ^/companion/v1/(review|review/cards/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$
 	}
 	# A page or text saved from the phone: at most 200 000 characters of text in a JSON body.
 	@companion_library_capture {
@@ -164,7 +164,7 @@
 	}
 	@companion_post_library {
 		method POST
-		path_regexp ^/companion/v1/(library/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/state|review/answers)$
+		path /companion/v1/review/answers
 	}
 	# The Start view and the inbox of suggestions from automations (api/companion_start.py).
 	@companion_get_start {
@@ -237,7 +237,7 @@
 		reverse_proxy api:8000
 	}
 	handle @companion_post_library {
-		# {"version", "reading_state", "read_next"} or up to 50 answers; the api caps them at 4 KiB and 64 KiB.
+		# Up to 50 answers; the api caps the body at 64 KiB.
 		request_body {
 			max_size 64KiB
 		}

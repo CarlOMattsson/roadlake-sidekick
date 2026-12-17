@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterAll, afterEach } from "vitest";
 
 /*
  * `findBy*` and `waitFor` have their own budget, independent of Vitest's `testTimeout`, and it defaults to one
@@ -48,3 +48,10 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
+
+/**
+ * React schedules the passive effects of the last unmount with the scheduler's setImmediate. When the file ends before that
+ * callback has run (a busy machine), it runs after Vitest has torn the jsdom window down and fails the whole run with
+ * "window is not defined" from a test file that passed. One macrotask lets it run while the window is still there.
+ */
+afterAll(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
