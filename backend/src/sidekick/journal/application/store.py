@@ -63,6 +63,18 @@ class JournalStore(TransactionalStore, IdempotentStore, AuditingStore, RecordTag
         order: JournalOrder = "asc",
     ) -> list[JournalEntry]: ...
 
+    def count_journal_entries_by_day(
+        self,
+        session: TxSession,
+        owner_id: UUID,
+        *,
+        start_date: date,
+        end_date: date,
+        include_archived: bool = False,
+        tags: tuple[str, ...] = (),
+        tag_match: str = "any",
+    ) -> dict[date, int]: ...
+
     def list_pending_journal_items(
         self,
         session: TxSession,

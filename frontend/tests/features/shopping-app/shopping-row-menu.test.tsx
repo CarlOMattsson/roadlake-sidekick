@@ -195,12 +195,40 @@ describe("the row menu when Delete is all it has", () => {
     expect(more()).toHaveFocus();
   });
 
-  it("has no ⋯ when there is neither another list nor a trash", async () => {
+  it("has a ⋯ only for the amount when there is neither another list nor a trash", async () => {
+    const user = userEvent.setup();
     await mount(
       adapter([list], { trashItem: undefined, restoreItem: undefined }),
     );
+    // Wide rows hide it (− and + stand on the row); a narrow frame shows it, and its panel holds only the amount.
+    expect(more()).toHaveClass("shopping-row-more--narrow-only");
+    await user.click(more());
+    const panel = menu();
     expect(
-      screen.queryByRole("button", { name: shoppingEn.rowMenu("Milk") }),
-    ).not.toBeInTheDocument();
+      within(panel).getByRole("button", {
+        name: shoppingEn.increaseQuantity("Milk"),
+      }),
+    ).toBeInTheDocument();
+    expect(panel.querySelectorAll(".sk-menu-item")).toHaveLength(0);
+  });
+
+  it("shows the amount first in the panel, with − and + that step it", async () => {
+    const user = userEvent.setup();
+    const update = vi.fn().mockResolvedValue({ item: { ...milk, version: 4 } });
+    await mount(adapter([list, weekend], { update }));
+    await user.click(more());
+    const panel = menu();
+    const first = panel.querySelector(".shopping-menu-qty");
+    expect(first).not.toBeNull();
+    expect(
+      panel.querySelector(".shopping-row-menu-head")?.nextElementSibling,
+    ).toBe(first);
+    expect(within(panel).getByText("2 l")).toBeInTheDocument();
+    await user.click(
+      within(panel).getByRole("button", {
+        name: shoppingEn.increaseQuantity("Milk"),
+      }),
+    );
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
   });
 });

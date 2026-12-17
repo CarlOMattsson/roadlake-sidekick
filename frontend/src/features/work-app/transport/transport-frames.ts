@@ -138,8 +138,8 @@ export type WorkAgendaFrame = {
   /**
    * The page was read with include_undated: open Tasks without a date come last. Every further read of this frame
    * (reread, "Visa fler", the read after a move-all) uses the same value, because the cursor is bound to it. This is
-   * not an owner's filter: it is not in `filters` and a saved view does not hold it. Absent for a frame that came
-   * from Claude's tool result.
+   * not an owner's filter: it is not in `filters` and a saved view does not hold it. A frame from Claude's tool
+   * result has it when the result echoes include_undated as true; otherwise it is absent.
    */
   undated?: boolean;
 };

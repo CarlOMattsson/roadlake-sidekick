@@ -362,9 +362,9 @@ def _register_get_work_agenda(mcp: FastMCP, ctx: ToolContext) -> None:
             "Use this for one bounded page of dated Work records, grouped as overdue, today, "
             "upcoming or scheduled later. Read-only. For overdue items, do not set limit below "
             '25. For "I have 15 minutes" or "who do I call", pass max_minutes, '
-            "include_undated=true, actionable=now and tags; undated Tasks are then listed too. "
-            "When the app card opens, reply in one or two sentences, no list or table. Card "
-            "edits are invisible until you re-read."
+            "include_undated=true (undated Tasks too; also when opening the view), "
+            "actionable=now and tags. When the app card opens, reply in one or two sentences, "
+            "no list or table. Card edits are invisible until you re-read."
         ),
         output_schema=output_schema(WorkItemPageOutput),
         annotations=READ,

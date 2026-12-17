@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 
+/** The most titles the question lists; the rest are counted ("and 3 more"). */
+const LISTED_TITLES = 5;
+
 /**
  * The question before anything is removed for good, inline where the owner pressed the button. It takes the focus when
  * it opens, so a screen reader reads it and the buttons are next in order. Cancel comes first in the DOM, so Tab reaches
@@ -7,7 +10,8 @@ import { useEffect, useId, useRef } from "react";
  * is on its way (`busy`) neither button answers.
  *
  * `subject` names the one record the question is about (its title, on its own line, so the owner can check it before
- * the phone's own question); `detail` says what the removal costs, a sentence a paragraph; `note` is a last, quiet line (the phone asks for its
+ * the phone's own question); `titles` names the records a question over several removes, the first few and how many
+ * more (`moreTitles`), so the owner checks the very set the yes is about; `detail` says what the removal costs, a sentence a paragraph; `note` is a last, quiet line (the phone asks for its
  * lock next). Detail and note are part of the group's description. The box is neutral, not an error: the owner asked for
  * this, and only the red button is the destructive act. It scrolls itself into view, so a question opened low in a list
  * is read whole.
@@ -15,6 +19,8 @@ import { useEffect, useId, useRef } from "react";
 export function ConfirmErase({
   question,
   subject,
+  titles,
+  moreTitles,
   detail,
   note,
   yes,
@@ -25,6 +31,9 @@ export function ConfirmErase({
 }: {
   question: string;
   subject?: string;
+  /** The titles of what a question over several removes; absent when they are not all known. */
+  titles?: readonly string[];
+  moreTitles?: (count: number) => string;
   /** One sentence, or several that each stand as a paragraph. */
   detail?: string | readonly string[];
   note?: string;
@@ -37,6 +46,7 @@ export function ConfirmErase({
   const root = useRef<HTMLDivElement>(null);
   const detailId = useId();
   const noteId = useId();
+  const titlesId = useId();
   const cancel = useRef(onNo);
   const waiting = useRef(busy);
   useEffect(() => {
@@ -60,7 +70,10 @@ export function ConfirmErase({
   // Each sentence of the detail is a paragraph of its own (what goes, what stays, that it cannot be undone).
   const lines =
     detail === undefined ? [] : typeof detail === "string" ? [detail] : detail;
+  const listed = titles?.slice(0, LISTED_TITLES) ?? [];
+  const unlisted = (titles?.length ?? 0) - listed.length;
   const described = [
+    listed.length > 0 ? titlesId : "",
     ...lines.map((_, index) => `${detailId}-${index}`),
     note ? noteId : "",
   ]
@@ -77,6 +90,16 @@ export function ConfirmErase({
     >
       <p className="control-confirm-title">{question}</p>
       {subject ? <p className="control-confirm-subject">{subject}</p> : null}
+      {listed.length > 0 ? (
+        <ul id={titlesId} className="control-confirm-titles">
+          {listed.map((title, index) => (
+            <li key={index}>{title}</li>
+          ))}
+          {unlisted > 0 && moreTitles ? (
+            <li className="control-confirm-more">{moreTitles(unlisted)}</li>
+          ) : null}
+        </ul>
+      ) : null}
       {lines.map((line, index) => (
         <p
           key={index}

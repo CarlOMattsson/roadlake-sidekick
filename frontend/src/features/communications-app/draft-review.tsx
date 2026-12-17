@@ -15,6 +15,11 @@ import {
 } from "./draft-state";
 import { hiddenIn } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
+import {
+  recipientChange,
+  recipientParts,
+  type RecipientChange,
+} from "./recipient-change";
 import type { Decision, ItemDetail } from "./transport";
 import { useAskClaude } from "./use-ask-claude";
 import type { DraftEditorApi } from "./use-draft-editor";
@@ -63,11 +68,25 @@ export function DraftNotices({
   const { refused } = draft.editor;
   const notice = draftNotice(draft.editor, server);
   const form = draftForm(server.state);
+  // The answer to a decision was lost and so was the read after it: what the server holds is not known, so the way on
+  // is to look again, never to decide again.
+  if (behind && refused)
+    return (
+      <MessageBox
+        severity="warning"
+        title={t.unchecked[refused]}
+        action={
+          onReload ? { label: t.checkStatus, onClick: onReload } : undefined
+        }
+      >
+        {t.uncheckedBody[refused]}
+      </MessageBox>
+    );
   if (behind)
     return (
       <MessageBox
         severity="warning"
-        title={refused ? t.unsure : t.behind}
+        title={t.behind}
         action={
           onReload ? { label: labels.retry, onClick: onReload } : undefined
         }
@@ -78,7 +97,12 @@ export function DraftNotices({
   if (notice)
     return (
       <MessageBox severity="warning" title={t[notice]}>
-        {noticeBody(labels, notice, noticeParts(draft.editor, server))}
+        {noticeBody(
+          labels,
+          notice,
+          noticeParts(draft.editor, server),
+          recipientChange(draft.editor, server),
+        )}
       </MessageBox>
     );
   if (!["draft", "ready", "approved"].includes(form)) return null;
@@ -105,20 +129,45 @@ export function DraftNotices({
   return null;
 }
 
-/** What the notice says under its title: what changed, when the two copies tell, and what to do now. */
+/** A recipient as a notice names it: the name when the address carries one. */
+function recipientName(value: string): string {
+  const { name, address } = recipientParts(value);
+  return name ?? address;
+}
+
+/**
+ * What the notice says under its title: what changed, when the two copies tell, and what to do now. Recipients added or
+ * removed since the approval are named, when this screen saw who; a fresh read only knows that they changed.
+ */
 function noticeBody(
   labels: CommunicationsLabels,
   notice: DraftNotice,
   changes: readonly DraftPart[],
+  recipients: RecipientChange | null,
 ): string {
   const t = labels.approval;
   if (notice === "lapsed" || changes.length === 0) return t[`${notice}Body`];
-  const parts = new Intl.ListFormat(labels.dateLocale).format(
-    changes.map((part) => t.partNames[part]),
-  );
-  return notice === "withdrawn"
-    ? `${t.changedSince(parts)} ${t.approveAgain}`
-    : `${t.changedWhat(parts)} ${t.changedBody}`;
+  const list = (words: readonly string[]) =>
+    new Intl.ListFormat(labels.dateLocale).format(words);
+  const parts = (of: readonly DraftPart[]) =>
+    list(of.map((part) => t.partNames[part]));
+  if (notice === "changed")
+    return `${t.changedWhat(parts(changes))} ${t.changedBody}`;
+  if (recipients === null)
+    return `${t.changedSince(parts(changes))} ${t.approveAgain}`;
+  const rest = changes.filter((part) => part !== "recipients");
+  return [
+    recipients.added.length > 0
+      ? t.recipientsAdded(list(recipients.added.map(recipientName)))
+      : null,
+    recipients.removed.length > 0
+      ? t.recipientsRemoved(list(recipients.removed.map(recipientName)))
+      : null,
+    rest.length > 0 ? t.changedAlso(parts(rest)) : null,
+    t.approveAgain,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** A reply that goes anywhere but to the matter's own thread, said over the letter until it is on its way. */
@@ -224,7 +273,9 @@ function ReviewFoot({
   const { saving, failed, deciding, stale, refused, confirmation } =
     draft.editor;
   const form = draftForm(server.state);
-  const service = t.services[server.provider ?? "other"];
+  const connection = t.connections[server.provider ?? "other"];
+  // A change took an earlier approval: approving now is a new decision, and the words say so.
+  const again = draftNotice(draft.editor, server) === "withdrawn";
   const settled = useSettled(`${server.digest}/${server.state}`);
   const question = useAskClaude(sendMessage);
   const asked = question.state === "asked";
@@ -313,14 +364,23 @@ function ReviewFoot({
       } else if (!can("approve")) hint = t.notHere;
       else {
         lead = t.approveLead;
-        hint = t.approveHint(service);
-        actions.push(decide("approve", "primary", t.approve, t.approving));
+        hint = again
+          ? t.approveAgainHint(connection)
+          : t.approveHint(connection);
+        actions.push(
+          decide(
+            "approve",
+            "primary",
+            again ? t.approveAgainButton : t.approve,
+            t.approving,
+          ),
+        );
       }
       break;
     }
     case "approved":
       lead = t.approvedLead;
-      hint = t.sendHint(service);
+      hint = t.sendHint(connection);
       actions = [
         // Taking an approval back needs no proof of who asks: without one it goes as a plain change of the draft.
         can("revoke") ? (
@@ -342,7 +402,7 @@ function ReviewFoot({
       ];
       break;
     case "sending":
-      hint = t.sendingHint(service);
+      hint = t.sendingHint(t.services[server.provider ?? "other"]);
       break;
     case "uncertain":
       actions = [
@@ -450,6 +510,7 @@ export function DraftReview({
         labels={labels}
         onOpenLink={onOpenLink}
         changed={noticeParts(around.draft.editor, server)}
+        recipientsChanged={recipientChange(around.draft.editor, server)}
       />
       {/* A question that was asked, and the time a tap must wait, belong to one state. */}
       <ReviewFoot key={server.state} {...around} onWrite={onWrite} />

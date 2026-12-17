@@ -303,16 +303,18 @@ export function AgendaView({
       moveUndo ? { moveAll: moveUndo } : {},
     [moveUndo],
   );
+  // Ångra of a move-all, from the bar or from a halfway move's result: the bar then says how many moves were undone.
+  const undoMoveAll = () =>
+    bulk.undoMoveAll((count) =>
+      receipt.show({ message: t.moveAllRestored(count) }),
+    );
   useUndoReceipts({
     undos: moveUndos,
     receipt,
+    // Only a whole move comes here: one that stopped halfway is its own result in the Overdue group (movePartial).
     describe: (_key, moved) => ({
-      // A move that stopped halfway says how many of all moved; its Ångra puts back those that did.
-      message:
-        moved.count < moved.total
-          ? t.moveAllPartial(moved.count, moved.total)
-          : t.moveAllDone(moved.count),
-      undo: { label: t.agendaUndo, onUndo: bulk.undoMoveAll },
+      message: t.moveAllDone(moved.count),
+      undo: { label: t.agendaUndo, onUndo: undoMoveAll },
     }),
     onEnd: bulk.dismissMoveUndo,
   });
@@ -443,6 +445,9 @@ export function AgendaView({
               // Not while a search narrows the list: `moveAllOverdue` would read as moving the hits.
               moveAllOffered={offers.rescheduleOffered && query.trim() === ""}
               onMoveAll={bulk.moveAllOverdue}
+              movePartial={bulk.movePartial}
+              onRetryMove={bulk.retryMoveAll}
+              onUndoMove={undoMoveAll}
             />
           ))}
         {undated && (

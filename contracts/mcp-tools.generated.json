@@ -3002,6 +3002,32 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "day_counts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "entry_count": {
+                "minimum": 1,
+                "title": "Entry Count",
+                "type": "integer"
+              },
+              "journal_date": {
+                "format": "date",
+                "title": "Journal Date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "journal_date",
+              "entry_count"
+            ],
+            "title": "JournalDayCount",
+            "type": "object"
+          },
+          "maxItems": 366,
+          "title": "Day Counts",
+          "type": "array"
+        },
         "entries": {
           "items": {
             "additionalProperties": false,
@@ -17479,6 +17505,10 @@
                   "title": "Today Count",
                   "type": "integer"
                 },
+                "today_total": {
+                  "title": "Today Total",
+                  "type": "integer"
+                },
                 "truncated": {
                   "title": "Truncated",
                   "type": "boolean"
@@ -17487,6 +17517,7 @@
               "required": [
                 "overdue_count",
                 "today_count",
+                "today_total",
                 "items",
                 "truncated"
               ],
@@ -38973,7 +39004,7 @@
       "readOnlyHint": true,
       "title": "Visa agendan"
     },
-    "description": "Use this for one bounded page of dated Work records, grouped as overdue, today, upcoming or scheduled later. Read-only. For overdue items, do not set limit below 25. For \"I have 15 minutes\" or \"who do I call\", pass max_minutes, include_undated=true, actionable=now and tags; undated Tasks are then listed too. When the app card opens, reply in one or two sentences, no list or table. Card edits are invisible until you re-read.",
+    "description": "Use this for one bounded page of dated Work records, grouped as overdue, today, upcoming or scheduled later. Read-only. For overdue items, do not set limit below 25. For \"I have 15 minutes\" or \"who do I call\", pass max_minutes, include_undated=true (undated Tasks too; also when opening the view), actionable=now and tags. When the app card opens, reply in one or two sentences, no list or table. Card edits are invisible until you re-read.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

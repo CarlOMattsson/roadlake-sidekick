@@ -247,6 +247,105 @@ describe("the reply before it is approved", () => {
   it.each([
     [
       communicationsSv,
+      "Godkännandet kunde inte kontrolleras",
+      "Kontakten med Sidekick bröts efter bekräftelsen.",
+      "Kontrollera status",
+    ],
+    [
+      communicationsEn,
+      "The approval couldn’t be checked",
+      "The connection to Sidekick broke after you confirmed.",
+      "Check status",
+    ],
+  ] as const)(
+    "says an approval whose answer and next read were both lost is unchecked, and offers to check, never to try again (%#)",
+    async (labels, title, body, check) => {
+      const onReload = vi.fn();
+      const { api } = show(
+        {},
+        {
+          labels,
+          editor: { refused: "approve" },
+          around: { behind: true, onReload },
+        },
+      );
+      await settle();
+      expect(screen.getByText(title)).toBeTruthy();
+      expect(screen.getByText(body)).toBeTruthy();
+      expect(screen.queryByText(labels.retry)).toBeNull();
+      expect(screen.queryByText(labels.approval.approveFailed)).toBeNull();
+      await user().click(button(labels.approval.approve));
+      expect(api.decide).not.toHaveBeenCalled();
+      await user().click(button(check));
+      expect(onReload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    [
+      communicationsSv,
+      "Mottagare: Kim Berg lades till. Mottagare: board@example.org togs bort. Ändrat också: texten. Läs utkastet och godkänn igen.",
+      "Ny mottagare",
+      "Borttagen",
+    ],
+    [
+      communicationsEn,
+      "Recipient added: Kim Berg. Recipient removed: board@example.org. Also changed: the text. Read the draft and approve again.",
+      "New recipient",
+      "Removed",
+    ],
+  ] as const)(
+    "names who was added and removed since the approval when this screen held the approved copy (%#)",
+    (labels, body, added, removed) => {
+      show(
+        {
+          recipients: ["anna@example.org", "Kim Berg <kim@example.org>"],
+          approval_withdrawn_at: "2026-12-11T09:12:00Z",
+          approval_withdrawn_fields: ["recipients", "body"],
+        },
+        {
+          labels,
+          editor: {
+            approvedRecipients: ["anna@example.org", "board@example.org"],
+          },
+        },
+      );
+      expect(screen.getByText(body)).toBeTruthy();
+      const letter = document.querySelector(".comm-letter") as HTMLElement;
+      const marked = [...letter.querySelectorAll("[data-mark]")].map((one) => [
+        one.getAttribute("data-mark"),
+        one.textContent,
+      ]);
+      expect(marked).toEqual([
+        ["added", `${added}Kim Bergkim@example.org`],
+        ["removed", `${removed}board@example.org`],
+      ]);
+      // The removed one is struck through and not counted among those the reply goes to.
+      expect(letter.querySelector("[data-mark=removed] del")).toBeTruthy();
+      expect(letter.querySelector("dt")?.textContent).toMatch(/\(2\)/);
+    },
+  );
+
+  it("says Sent only once the service was checked", () => {
+    show({
+      state: "sent",
+      closed_at: "2026-12-11T09:05:00Z",
+      deliveries: [
+        delivery({
+          outcome: "sent",
+          evidence: "source_verified",
+          outcome_at: "2026-12-11T09:05:00Z",
+        }),
+      ],
+    });
+    expect(
+      document.querySelector(".comm-draft__meta strong")?.textContent,
+    ).toBe("Skickat");
+  });
+
+  it.each([
+    [
+      communicationsSv,
       "declined",
       "status",
       "Inte bekräftat. Inget har ändrats.",
@@ -282,13 +381,13 @@ describe("the reply before it is approved", () => {
   it.each([
     [
       communicationsSv,
-      "Ändrat efter godkännande",
-      "Ändrat sedan du godkände: mottagarna och texten. Läs utkastet och godkänn på nytt.",
+      "Granska igen",
+      "Ändrat sedan du godkände: mottagarna och texten. Läs utkastet och godkänn igen.",
       "Till (2) · ändrat",
     ],
     [
       communicationsEn,
-      "Changed after approval",
+      "Review again",
       "Changed since you approved: the recipients and the text. Read the draft and approve again.",
       "To (2) · changed",
     ],
@@ -307,7 +406,7 @@ describe("the reply before it is approved", () => {
       expect(meta?.querySelector("strong")?.textContent).toBe(state);
       // When the change took it, not who wrote last.
       expect(meta?.textContent).toMatch(
-        new RegExp(`^${state} · \\d\\d[:.]\\d\\d$`),
+        new RegExp(`^${state} · (ändrat|changed) \\d\\d[:.]\\d\\d$`),
       );
       expect(screen.getByText(labels.approval.withdrawn)).toBeTruthy();
       expect(screen.getByText(body)).toBeTruthy();
@@ -315,7 +414,8 @@ describe("the reply before it is approved", () => {
       const changed = letter.querySelectorAll("[data-changed] > dt");
       expect([...changed].map((one) => one.textContent)).toEqual([mark]);
       // Approving again is still possible, and only after the whole letter.
-      const approve = button(labels.approval.approve);
+      // A new decision, not the old one: the button says "again".
+      const approve = button(labels.approval.approveAgainButton);
       expect(
         letter.compareDocumentPosition(approve) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -333,7 +433,7 @@ describe("the reply before it is approved", () => {
     );
     expect(
       screen.getByText(
-        "Ändrat sedan du godkände: mottagarna och ämnet. Läs utkastet och godkänn på nytt.",
+        "Ändrat sedan du godkände: mottagarna och ämnet. Läs utkastet och godkänn igen.",
       ),
     ).toBeTruthy();
     const letter = document.querySelector(".comm-letter") as HTMLElement;
@@ -345,11 +445,11 @@ describe("the reply before it is approved", () => {
   });
 
   it("says nothing of a lost approval without the server's mark, even when this screen saw the text change", () => {
-    // A change of a draft that was not approved when it came: the server keeps no mark, so no "Changed after approval".
+    // A change of a draft that was not approved when it came: the server keeps no mark, so no "Review again".
     show({ state: "editing" }, { editor: { changes: ["text"] } });
     expect(
       document.querySelector(".comm-draft__meta")?.textContent,
-    ).not.toMatch(/godkännande/);
+    ).not.toMatch(/Granska igen/);
     expect(screen.queryByText(communicationsSv.approval.withdrawn)).toBeNull();
   });
 
@@ -359,7 +459,7 @@ describe("the reply before it is approved", () => {
     expect(meta?.textContent).toBe("Behöver godkännas igen");
     expect(
       screen.getByText(
-        "Läs texten och godkänn på nytt om den fortfarande gäller.",
+        "Läs texten och godkänn igen om den fortfarande gäller.",
       ),
     ).toBeTruthy();
   });
@@ -411,7 +511,7 @@ describe("the reply after it was approved", () => {
   it("says how long it holds, takes it back, and lets the owner ask Claude to send", async () => {
     const { api, sendMessage } = show(approved);
     expect(document.querySelector(".comm-draft__meta")?.textContent).toMatch(
-      /^Godkänt · gäller till .*10:20$/,
+      /^Godkänt · Inte skickat · gäller till .*10:20$/,
     );
     expect(
       screen.getByText(/^Utkastet är godkänt\. Inget är skickat än\./),
@@ -491,7 +591,7 @@ describe("the reply after it was approved", () => {
       ],
     });
     expect(document.querySelector(".comm-draft__meta")?.textContent).toMatch(
-      /^Skickat · .*10:05 · enligt Claude$/,
+      /^Rapporterat som skickat · .*10:05 · enligt Claude$/,
     );
     expect(screen.getByText("Texten är raderad.")).toBeTruthy();
     await user().click(button("Skriv utkast"));
@@ -535,7 +635,7 @@ describe("the card of the reply", () => {
     );
     const card = button(/^Svarsutkast/);
     expect(card.textContent).toContain("Till Anna Andersson +1");
-    expect(card.textContent).toContain("Godkänt · gäller till");
+    expect(card.textContent).toContain("Godkänt · Inte skickat · gäller till");
   });
 });
 

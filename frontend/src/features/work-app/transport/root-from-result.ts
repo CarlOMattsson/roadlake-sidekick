@@ -187,6 +187,7 @@ export function rootFromToolResult(
       kind: "agenda",
       filters: filtersFrom(data, AGENDA_FILTER_KEYS),
       page: { items, next_cursor: cursorFrom(data) },
+      ...(undatedFrom(data) ? { undated: true } : {}),
     };
   return undefined;
 }
@@ -274,6 +275,17 @@ function filtersFrom(
       filters[key] = value;
   }
   return filters;
+}
+
+/**
+ * Whether the agenda was read with include_undated: the server echoes the filter as a boolean or as the string
+ * "True"/"False", so both are read. Further reads of the frame then keep its cursor and its Tasks without a date.
+ */
+function undatedFrom(data: { filters?: unknown } | null | undefined): boolean {
+  const raw = isPlainObject(data?.filters)
+    ? data.filters.include_undated
+    : undefined;
+  return raw === true || (typeof raw === "string" && /^true$/i.test(raw));
 }
 
 /** A count (a whole number from 0), else none (an older server). */

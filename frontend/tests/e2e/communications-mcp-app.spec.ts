@@ -543,7 +543,7 @@ test("the queue groups by whose move it is, and the first matter stands high on 
   );
   await expect(
     app.locator(`li[data-item="${ids.a}"] .sk-row-secondary`),
-  ).toHaveText("Svar · utkast · Anna Andersson · Höstens upphandling");
+  ).toHaveText("Anna Andersson · Svar · utkast · Höstens upphandling");
   // For your information is folded; no boxes, no number tiles, no filter fields at rest.
   await expect(app.getByText("Nytt schema för städdagen")).toHaveCount(0);
   await expect(app.locator(".sidekick-communications select")).toHaveCount(0);

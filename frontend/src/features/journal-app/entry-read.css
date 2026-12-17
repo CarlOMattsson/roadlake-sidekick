@@ -252,6 +252,16 @@
 .sidekick-journal .journal-write-head > .journal-undo {
   margin: 0;
 }
+/* A failed save stands in the head, so it is in view wherever the text is scrolled: the head is opaque from the bar to
+   the end of the notice, with no gap the text could show through. */
+.sidekick-journal .journal-write-head:has(> :nth-child(2)) {
+  background: var(--color-background-primary, Canvas);
+}
+.sidekick-journal .journal-write-head > .sk-error.sk-error--row {
+  margin: 0;
+  padding-block-end: var(--sk-s2);
+  background: var(--color-background-primary, Canvas);
+}
 @container scroll-state(stuck: top) {
   .sidekick-journal .journal-write-head > :last-child {
     box-shadow: 0 8px 16px -8px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));

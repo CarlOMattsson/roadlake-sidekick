@@ -83,8 +83,8 @@ describe("the draft's card", () => {
   });
 
   it.each([
-    [communicationsSv, "Ändrat efter godkännande"],
-    [communicationsEn, "Changed after approval"],
+    [communicationsSv, "Granska igen"],
+    [communicationsEn, "Review again"],
   ] as const)(
     "says a change took the approval, and when, from the server's mark alone (%#)",
     (labels, state) => {
@@ -103,7 +103,7 @@ describe("the draft's card", () => {
       const foot = document.querySelector(".comm-paper__state");
       expect(foot?.querySelector("strong")?.textContent).toBe(state);
       expect(foot?.textContent).toMatch(
-        new RegExp(`^${state} · \\d\\d[:.]\\d\\d$`),
+        new RegExp(`^${state} · (ändrat|changed) \\d\\d[:.]\\d\\d$`),
       );
     },
   );
@@ -136,7 +136,7 @@ describe("the draft editor", () => {
     expect(standing()).toMatch(/^Utkast · Claude skrev \d\d:\d\d$/);
     expect(
       screen.getByText(
-        "Inget skickas härifrån. Du godkänner texten när den är klar, och Claude skickar när du ber om det.",
+        "Inget skickas härifrån. Du godkänner svaret här när det är klart. Claude skickar det via din koppling när du ber om det.",
       ),
     ).toBeTruthy();
     // The recipient field stands over the text.

@@ -339,6 +339,11 @@ describe("the reading tab's groups", () => {
     expect(
       await screen.findByText("Läst och borttagen från Läs härnäst"),
     ).toBeInTheDocument();
+    // The switch gives way to a line in its place, so the text under it does not move.
+    expect(screen.queryByRole("switch", { name: "Läs härnäst" })).toBeNull();
+    expect(screen.getByText("Läst, så inte i Läs härnäst")).toHaveClass(
+      "lib-next",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Ångra" }));
     await waitFor(() => expect(of("update_library_item")).toHaveLength(2));
     expect(of("update_library_item")[1]!.args).toMatchObject({
@@ -347,6 +352,40 @@ describe("the reading tab's groups", () => {
     });
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Oläst" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    expect(screen.getByRole("switch", { name: "Läs härnäst" })).toBeChecked();
+  });
+
+  it("gives back Skummad, not Oläst, when Ångra follows Läst on a skimmed source", async () => {
+    const skimmed = { ...rows.sleep, reading_state: "skimmed" as const };
+    const { of } = setup(
+      {
+        update_library_item: (args) => ({
+          item: {
+            ...skimmed,
+            ...(args.changes as object),
+            read_next:
+              (args.changes as { reading_state?: string }).reading_state ===
+              "read"
+                ? false
+                : true,
+            version: (args.expected_version as number) + 1,
+          },
+        }),
+      },
+      { view: "item", initial: itemResult(skimmed) },
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Läst" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ångra" }));
+    await waitFor(() => expect(of("update_library_item")).toHaveLength(2));
+    expect(of("update_library_item")[1]!.args).toMatchObject({
+      changes: { reading_state: "skimmed", read_next: true },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Skummad" })).toHaveAttribute(
         "aria-pressed",
         "true",
       ),

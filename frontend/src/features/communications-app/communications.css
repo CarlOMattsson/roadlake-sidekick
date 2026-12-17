@@ -722,7 +722,7 @@
   flex: 1 1 8rem;
   min-width: 0;
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .sidekick-communications .comm-letter__id {
   color: var(--sk-muted);
@@ -751,11 +751,32 @@
 .sidekick-communications .comm-letter__fact:has(> dd > .comm-letter__more) {
   align-items: baseline;
 }
+/* An address breaks after its @ (draft-letter breakable), and past that only when one part is wider than the phone. */
 .sidekick-communications .comm-letter__who {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   font: var(--sk-type-row);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+/* A recipient a change added since the approval, or one it removed: a word over it in the warning's colours, never
+   colour alone. The removed one is struck through and muted, so it is not read as one the reply goes to. */
+.sidekick-communications .comm-letter__mark {
+  justify-self: start;
+  margin-block-end: 2px;
+  padding: 0 var(--sk-s2);
+  border-radius: var(--sk-radius-pill);
+  background: var(--sk-warning-bg);
+  box-shadow: inset 0 0 0 var(--sk-hairline) var(--sk-warning-line);
+  color: var(--sk-warning-fg);
+  font: var(--sk-type-meta);
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-communications .comm-letter__who[data-mark="removed"] {
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-letter__who[data-mark="removed"] del {
+  text-decoration-thickness: 1.5px;
 }
 /* A value that changed since the owner looked: its name says so in words, in the warning's colour. */
 .sidekick-communications .comm-letter__changed {
@@ -763,8 +784,10 @@
   font-weight: var(--sk-weight-semibold);
 }
 .sidekick-communications .comm-letter__name {
+  min-width: 0;
   font: var(--sk-type-meta);
   color: var(--sk-muted);
+  overflow-wrap: anywhere;
 }
 /* The subject names this reply among the others waiting: the row's size at the medium weight. */
 .sidekick-communications .comm-letter__subject {
@@ -808,13 +831,17 @@
   justify-self: start;
   position: relative;
   gap: var(--sk-s1);
+  min-width: 0;
+  max-width: 100%;
   color: var(--sk-fg);
   font: var(--sk-type-meta);
   text-decoration: none;
 }
 .sidekick-communications .comm-out > span {
+  min-width: 0;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
 }
 .sidekick-communications .comm-out > svg {
   flex: none;

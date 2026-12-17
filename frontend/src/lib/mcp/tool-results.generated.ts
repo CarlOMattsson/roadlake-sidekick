@@ -761,6 +761,7 @@ export type ToolResults = {
       }>;
       overdue_count: number;
       today_count: number;
+      today_total: number;
       truncated: boolean;
     } | null;
     unavailable: Array<{
@@ -1084,6 +1085,10 @@ export type ToolResults = {
     next_cursor: string | null;
   };
   list_journal_entries: {
+    day_counts: Array<{
+      entry_count: number;
+      journal_date: string;
+    }>;
     entries: Array<JournalEntryRecord>;
     next_cursor: string | null;
     owner_timezone: string;

@@ -106,7 +106,8 @@ ADDITIVE_OUTPUT_FIELDS: dict[str, tuple[str, ...]] = {
         "priorities_then",
     ),
     # The owner's zone and calendar date, so the phone can say "today" the way the server does.
-    "list_journal_entries": ("owner_timezone", "today"),
+    # `day_counts`: how many entries each day of the requested range holds (2026-12-17).
+    "list_journal_entries": ("owner_timezone", "today", "day_counts"),
 }
 
 

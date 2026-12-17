@@ -184,6 +184,44 @@ class JournalEntryStore:
         return journal_entry_from_row(row)
 
     @staticmethod
+    def count_journal_entries_by_day(
+        session: Session,
+        owner_id: UUID,
+        *,
+        start_date: date,
+        end_date: date,
+        include_archived: bool = False,
+        tags: tuple[str, ...] = (),
+        tag_match: str = "any",
+    ) -> dict[date, int]:
+        """How many entries each day of the range holds, under the filters of
+        `list_journal_entries`; a day without an entry is left out."""
+
+        statement = (
+            select(JournalEntryRow.journal_date, func.count())
+            .join(
+                JournalSourceRow,
+                (JournalSourceRow.id == JournalEntryRow.source_id)
+                & (JournalSourceRow.owner_id == JournalEntryRow.owner_id),
+            )
+            .where(
+                JournalEntryRow.owner_id == owner_id,
+                JournalEntryRow.journal_date >= start_date,
+                JournalEntryRow.journal_date <= end_date,
+                JournalEntryRow.trashed_at.is_(None),
+                JournalSourceRow.trashed_at.is_(None),
+            )
+            .group_by(JournalEntryRow.journal_date)
+        )
+        if not include_archived:
+            statement = statement.where(JournalEntryRow.archived_at.is_(None))
+        if tags:
+            statement = statement.where(
+                tag_condition("journal_entry", JournalEntryRow.id, owner_id, tags, tag_match)
+            )
+        return {day: count for day, count in session.execute(statement)}
+
+    @staticmethod
     def list_journal_entries(
         session: Session,
         owner_id: UUID,

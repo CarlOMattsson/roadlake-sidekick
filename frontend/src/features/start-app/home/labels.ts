@@ -28,15 +28,18 @@ const homeEn = {
   /** Beside the conversation's title: when it became ready ("since 07:00"). */
   readySince: (time: string) => `since ${time}`,
   start: "Start",
-  skip: "Skip today",
-  /** The skip's visible words where the card is narrow; its name stays `skip` (the words are the start of it). */
-  skipShort: "Skip",
+  /** Skips the conversation for today on the server; the receipt offers Undo. */
+  skip: "Not today",
+  /** The skip's visible words; its name is `skip` (the words are the start of it). */
+  skipShort: "Not today",
   /** What the card says where it cannot send the phrase itself (the phone app has no chat), on a line of its own. */
   sayInClaude: "Say to Claude",
   /** Where the card cannot send the phrase: the primary answer puts it on the clipboard, and the receipt says so. */
   copyPhrase: "Copy start phrase",
-  /** The one line over "Copy start phrase": the exact phrase is what the button copies. */
-  copyHint: "Start the conversation in Claude.",
+  /** The one line over "Copy start phrase": what the owner does with what the button copies. */
+  copyHint: "Copy the start phrase and paste it into Claude.",
+  /** The lead of the phrase as text under it, where the card has room: "Start phrase: …". */
+  phraseLead: "Start phrase",
   copied: "Copied. Paste it in Claude.",
   copyFailed: "Couldn’t copy. Say the phrase to Claude.",
   /** The phrase shown as text; the one sent also names the conversation's id. */
@@ -44,7 +47,7 @@ const homeEn = {
   startMessage: (title: string, id: string) =>
     `Start the ready conversation “${title}” (${id}).`,
   sent: "Sent to Claude",
-  skipped: (title: string) => `Skipped today: ${title}`,
+  skipped: (title: string) => `Not today: ${title}`,
   unskipped: (title: string) => `Back for today: ${title}`,
   undo: "Undo",
   skipFailed: "Could not skip it. Try again.",
@@ -62,6 +65,8 @@ const homeEn = {
   /** Today's work list says its rule: the tasks due today and the overdue ones, the Agenda's Idag and Försenade groups. */
   todayTitle: "Today and overdue",
   todayHeading: (count: number) => `Today and overdue (${count})`,
+  /** Under the heading while the next step shows one of the tasks the count includes. */
+  todayInNextStep: "One of them is shown under Next step above.",
   openAgenda: "Open Agenda",
   /** Beside "Open Agenda": how many of today's tasks the list does not show. */
   moreTasks: (count: number) =>
@@ -72,12 +77,18 @@ const homeEn = {
   /** "Erik Sjöstrand · 10 days": how long it has waited; without a name only that. */
   waitedDays: (days: number) =>
     days <= 0 ? "since today" : days === 1 ? "1 day" : `${days} days`,
+  /** The button that lists the waiting tasks the rows do not show, in place. */
+  waitingShowMore: (count: number, capped: boolean) =>
+    capped ? "Show more" : `Show ${count} more`,
+  waitingShowFewer: "Show fewer",
+  waitingRestFailed: "Couldn’t read the rest of the list.",
+  /** Where the rest cannot be read here: how many more there are, as information. */
   waitingMore: (count: number, capped: boolean) =>
     capped
-      ? `${count}+ more wait`
+      ? `${count}+ more tasks`
       : count === 1
-        ? "1 more waits"
-        : `${count} more wait`,
+        ? "1 more task"
+        : `${count} more tasks`,
   /** The row to the Communications room; its line is built from two counts. */
   communications: "Communications",
   communicationsWaiting: (count: number) => `${count} waiting on you`,
@@ -132,10 +143,13 @@ const homeEn = {
     openTask: "Open the task",
     openMatter: "Open the matter",
     readDraft: "Read the draft",
-    /** Changes nothing: the card only leaves this round, here in the app. */
+    /** Changes nothing: the card only leaves this round, here in the app. On the last card of the round. */
     skip: "Skip for this round",
-    /** The skip's visible words in the compact card; its name stays `skip` (the words are the start of it). */
+    /** The skip's visible words on the last card; its name stays `skip` (the words are the start of it). */
     skipShort: "Skip",
+    /** The same skip while another card follows in the round: it shows the next one and changes nothing. */
+    showNext: "Show next",
+    showNextName: "Show the next suggestion",
     skipped: "Skipped for this round, nothing was changed",
     /** A draft written before the source was last read: not offered as a reply. */
     staleDraft:
@@ -193,21 +207,22 @@ const homeSv: HomeLabels = {
   readyHeading: "Redo att prata",
   readySince: (time) => `sedan ${time}`,
   start: "Starta",
-  skip: "Hoppa över idag",
-  skipShort: "Hoppa över",
+  skip: "Inte idag",
+  skipShort: "Inte idag",
   sayInClaude: "Säg till Claude",
   copyPhrase: "Kopiera startfras",
-  copyHint: "Starta samtalet i Claude.",
+  copyHint: "Kopiera startfrasen och klistra in den i Claude.",
+  phraseLead: "Startfras",
   copied: "Kopierad. Klistra in i Claude.",
   copyFailed: "Det gick inte att kopiera. Säg frasen till Claude.",
   startPhrase: (title) => `Starta det färdiga samtalet ”${title}”`,
   startMessage: (title, id) =>
     `Starta det färdiga samtalet ”${title}” (${id}).`,
   sent: "Skickat till Claude",
-  skipped: (title) => `Hoppas över idag: ${title}`,
+  skipped: (title) => `Inte idag: ${title}`,
   unskipped: (title) => `Tillbaka för idag: ${title}`,
   undo: "Ångra",
-  skipFailed: "Det gick inte att hoppa över. Försök igen.",
+  skipFailed: "Det gick inte att lägga undan samtalet. Försök igen.",
   suggestions: "Förslag",
   suggestionsWaiting: (pending) => `${pending} väntar på ditt svar`,
   completeTask: (title) => `Markera ${title} som klar`,
@@ -217,6 +232,7 @@ const homeSv: HomeLabels = {
   reopenFailed: "Det gick inte att ångra. Försök igen.",
   todayTitle: "Idag och försenat",
   todayHeading: (count) => `Idag och försenat (${count})`,
+  todayInNextStep: "En av dem visas under Nästa steg ovan.",
   openAgenda: "Öppna Agenda",
   moreTasks: (count) =>
     count === 1 ? "1 uppgift till" : `${count} uppgifter till`,
@@ -225,8 +241,16 @@ const homeSv: HomeLabels = {
   waitingHeading: (count) => `Väntar på andra (${count})`,
   waitedDays: (days) =>
     days <= 0 ? "sedan idag" : days === 1 ? "1 dag" : `${days} dagar`,
+  waitingShowMore: (count, capped) =>
+    capped ? "Visa fler" : `Visa ${count} till`,
+  waitingShowFewer: "Visa färre",
+  waitingRestFailed: "Kunde inte hämta resten av listan.",
   waitingMore: (count, capped) =>
-    capped ? `${count}+ till väntar` : `${count} till väntar`,
+    capped
+      ? `Ytterligare ${count}+ uppgifter`
+      : count === 1
+        ? "Ytterligare 1 uppgift"
+        : `Ytterligare ${count} uppgifter`,
   communications: "Kommunikation",
   communicationsWaiting: (count) => `${count} väntar på dig`,
   communicationsFollowUp: (count) =>
@@ -269,6 +293,8 @@ const homeSv: HomeLabels = {
     readDraft: "Läs förslaget",
     skip: "Hoppa över i den här omgången",
     skipShort: "Hoppa över",
+    showNext: "Visa nästa",
+    showNextName: "Visa nästa förslag",
     skipped: "Överhoppad i den här omgången, inget är ändrat",
     staleDraft:
       "Utkastet är inaktuellt: källan kan ha ändrats sedan det skrevs.",

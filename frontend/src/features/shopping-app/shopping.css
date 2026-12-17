@@ -558,6 +558,7 @@
 }
 .sidekick-shopping .shopping-store-line {
   --shopping-row-top: max(11px, calc((48px - var(--sk-type-row-line)) / 2));
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
@@ -738,6 +739,86 @@
 .sidekick-shopping .shopping-step[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
+}
+.sidekick-shopping .shopping-steps {
+  display: flex;
+  gap: var(--sk-s1);
+}
+/* ⋯ stands on the row for a menu's sake; a row that has only the amount steps keeps it for the narrow frame, below. */
+.sidekick-shopping .shopping-row-more.shopping-row-more--narrow-only {
+  display: none;
+}
+/* The amount row of the row's panel ("Antal − 2 l +"): only where the steps have left the row, below. */
+.sidekick-shopping .shopping-menu-qty {
+  display: none;
+  align-items: center;
+  gap: var(--sk-s1);
+  border-bottom: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-shopping .shopping-menu-qty--last {
+  border-top: var(--sk-hairline) solid var(--sk-line);
+  border-bottom: 0;
+}
+.sidekick-shopping .shopping-menu-qty-label {
+  flex: 1;
+  min-width: 0;
+  font: var(--sk-type-menu);
+}
+.sidekick-shopping .shopping-menu-qty .shopping-step {
+  width: max(48px, var(--sk-tap-lg));
+  height: max(48px, var(--sk-tap-lg));
+}
+.sidekick-shopping .shopping-menu-qty-value {
+  min-width: 3.5rem;
+  text-align: center;
+  font: var(--sk-type-menu);
+  font-variant-numeric: tabular-nums;
+}
+/* A narrow frame (a 320 px phone, or large text on a wider one; the width is read in rem, so the system text size
+   moves it): a simple item stays on one line, ring, name, amount and ⋯, and the name keeps the width. − and + leave the
+   row for the panel ⋯ opens, which has them as 48 px buttons beside the amount. A wider frame keeps them on the row. */
+@container sk-frame (max-width: 22rem) {
+  .sidekick-shopping .shopping-steps {
+    display: none;
+  }
+  .sidekick-shopping .shopping-row-more.shopping-row-more--narrow-only {
+    display: inline-grid;
+  }
+  .sidekick-shopping .shopping-quick > .shopping-row-more {
+    margin-inline-start: 0;
+  }
+  .sidekick-shopping .shopping-store-row {
+    flex-basis: 4rem;
+  }
+  .sidekick-shopping .shopping-menu-qty {
+    display: flex;
+  }
+}
+/* A purchase waiting for a network (the phone's outbox): the row keeps its text colour (the family dims a disabled
+   button, and the bought fold mutes its rows); the filled ring and the status line under the name carry the state.
+   Its Undo stands on that line, at the content edge; the line leaves it room, and the row is as tall as the 48 px
+   Undo needs. */
+.sidekick-shopping
+  .shopping-store-item--waiting
+  :is(.shopping-ring, .shopping-store-row):disabled {
+  opacity: 1;
+}
+.sidekick-shopping .shopping-store-item--waiting .shopping-store-name {
+  color: var(--sk-fg);
+}
+.sidekick-shopping .shopping-store-line:has(> .shopping-row-undo) {
+  min-height: 68px;
+}
+.sidekick-shopping
+  .shopping-store-line:has(> .shopping-row-undo)
+  .shopping-store-meta {
+  padding-inline-end: 4rem;
+}
+.sidekick-shopping button.shopping-row-undo.sk-btn {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: -15px;
+  min-height: 48px;
 }
 /* The menu opens under the row, on the row's own edges. */
 .sidekick-shopping .shopping-row-menu {

@@ -19,6 +19,7 @@ import type {
   DraftSummary,
   DraftText,
 } from "@/features/communications-app/transport";
+import { recipientChange } from "@/features/communications-app/recipient-change";
 import { NO_DESTINATION, NO_DETAILS } from "./draft-fixtures";
 
 // Fixtures: UUID-like ids and fixed ISO times. No personal data.
@@ -578,5 +579,61 @@ describe("draftReducer: an approval the draft has lost", () => {
     const again = loaded(withdrawn, approvedAgain);
     expect(again).toMatchObject({ notice: null, changes: [] });
     expect(draftNotice(again, approvedAgain)).toBeNull();
+  });
+
+  it("names who was added and removed against the approved copy, through later reads and typing, until approved again", () => {
+    const lost = server({
+      version: 2,
+      digest: "digest-2",
+      recipients: ["Anna <ANNA@example.org>", "Bo <bo@example.org>"],
+      subject: "Offer",
+      state: "ready_for_review",
+      withdrawn: mark,
+    });
+    const first = loaded(clean(approved), lost);
+    expect(first.approvedRecipients).toEqual(["anna@example.org"]);
+    // The same address with a name and in other case is no change.
+    expect(recipientChange(first, lost)).toEqual({
+      added: ["Bo <bo@example.org>"],
+      removed: [],
+    });
+    // A second change under the same lost approval is still compared with the approved copy.
+    const second = server({
+      ...lost,
+      version: 3,
+      digest: "digest-3",
+      recipients: ["Bo <bo@example.org>"],
+    });
+    // Typing changes no recipient: who was added still shows.
+    expect(recipientChange(typed(first, "New words"), lost)).toEqual(
+      recipientChange(first, lost),
+    );
+    const after = loaded(first, second);
+    expect(recipientChange(after, second)).toEqual({
+      added: ["Bo <bo@example.org>"],
+      removed: ["anna@example.org"],
+    });
+    // Approved again: nothing is named any more.
+    const approvedAgain = server({
+      ...second,
+      version: 4,
+      state: "approved",
+      withdrawn: null,
+    });
+    const again = loaded(after, approvedAgain);
+    expect(again.approvedRecipients).toBeNull();
+    expect(recipientChange(again, approvedAgain)).toBeNull();
+  });
+
+  it("does not know who changed from a fresh read: only that the recipients did", () => {
+    const read = server({
+      recipients: ["bo@example.org"],
+      state: "ready_for_review",
+      withdrawn: mark,
+    });
+    const editor = clean(read);
+    expect(draftNotice(editor, read)).toBe("withdrawn");
+    expect(noticeParts(editor, read)).toEqual(["recipients"]);
+    expect(recipientChange(editor, read)).toBeNull();
   });
 });

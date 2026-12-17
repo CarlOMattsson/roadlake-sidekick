@@ -246,6 +246,41 @@
   font-weight: var(--sk-weight-medium);
   overflow-wrap: anywhere;
 }
+/* The records a question over several removes, by title: a plain list at the body's size, so the yes is checked
+   against the very set it is about. */
+.sidekick-control .control-confirm-titles {
+  display: grid;
+  gap: var(--sk-s1);
+  margin: 0;
+  padding-inline-start: 1.25em;
+  font-weight: var(--sk-weight-medium);
+  overflow-wrap: anywhere;
+}
+.sidekick-control .control-confirm-titles > .control-confirm-more {
+  list-style: none;
+  margin-inline-start: -1.25em;
+  font-weight: var(--sk-weight-normal);
+  color: var(--sk-muted);
+}
+/* Emptying removed nothing because the trash changed: the notice, its fold and what differs. */
+.sidekick-control .control-changed {
+  display: grid;
+  gap: var(--sk-s2);
+  justify-items: start;
+}
+.sidekick-control .control-changed > .sk-message {
+  justify-self: stretch;
+}
+.sidekick-control .control-changed-toggle {
+  min-height: var(--sk-tap);
+}
+.sidekick-control .control-changed-list {
+  display: grid;
+  gap: var(--sk-s1);
+  margin: 0;
+  padding-inline-start: 1.25em;
+  overflow-wrap: anywhere;
+}
 /* The last line: the phone asks next. Quiet, the meta type. */
 .sidekick-control .control-confirm .control-confirm-note {
   font: var(--sk-type-meta);
@@ -458,7 +493,9 @@
   justify-items: start;
 }
 
-.sidekick-control .control-empty-trash > .control-confirm {
+.sidekick-control
+  .control-empty-trash
+  > :is(.control-confirm, .control-changed) {
   justify-self: stretch;
 }
 

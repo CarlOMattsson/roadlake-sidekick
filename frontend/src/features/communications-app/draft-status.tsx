@@ -60,7 +60,7 @@ const TICK = (
     <path d="m3 8.5 3.25 3.25L13 5" />
   </Glyph>
 );
-const WARNING = (
+export const WARNING = (
   <Glyph width={1.5}>
     <path d="M8 2.5 14.5 13.5h-13Z" />
     <path d="M8 6.5v3M8 11.5v.01" />
@@ -123,6 +123,22 @@ function statusFacts(
     : [t.tried(when(attempt.started_at)), ...said];
 }
 
+/**
+ * "Sent" once the service has been checked; a sending only Claude reported is said as reported. Approved is a decision,
+ * not a sending: "Not sent" goes with it.
+ */
+function stateWord(draft: ServerDraft, labels: CommunicationsLabels): string {
+  if (draft.state === "approved")
+    return `${labels.draftStates.approved} · ${labels.approval.notSent}`;
+  if (draft.state === "sent")
+    return draft.deliveries[0]?.evidence === "source_verified"
+      ? labels.draftStates.sent
+      : labels.approval.reportedSent;
+  return draftForm(draft.state) === "draft"
+    ? labels.draftForms.draft
+    : labels.draftStates[draft.state];
+}
+
 /** Where the draft stands, as the card's foot and the line under the heading say it: glyph, state, facts. */
 export function DraftStatus({
   draft,
@@ -144,24 +160,29 @@ export function DraftStatus({
   const said = draftNotice({ notice }, draft);
   const again =
     said !== "changed" && (form === "draft" || form === "ready") ? said : null;
+  const changedAt = clockTime(draft.withdrawn?.at ?? "", labels);
   const facts =
     again === "withdrawn"
-      ? [clockTime(draft.withdrawn?.at ?? "", labels)].filter(Boolean)
+      ? changedAt
+        ? [t.changedAt(changedAt)]
+        : []
       : again === "lapsed"
         ? []
         : statusFacts(draft, labels, words);
   return (
     <>
-      {again === "lapsed" ? CLOCK : FORM_GLYPH[form]}
+      {again === "lapsed"
+        ? CLOCK
+        : again === "withdrawn"
+          ? WARNING
+          : FORM_GLYPH[form]}
       <span className="comm-paper__state">
         <strong>
           {again === "withdrawn"
             ? t.stateWithdrawn
             : again === "lapsed"
               ? t.stateLapsed
-              : form === "draft"
-                ? labels.draftForms.draft
-                : labels.draftStates[draft.state]}
+              : stateWord(draft, labels)}
         </strong>
         {facts.map((fact) => ` · ${fact}`)}
       </span>

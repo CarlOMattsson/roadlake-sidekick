@@ -29,7 +29,7 @@ type MovedTask = {
 };
 
 /** Whether a Task stands in Overdue by a follow-up that has come: waiting, and the follow-up time has passed. */
-function followUpReached(item: WorkItemRecord, now: Date): boolean {
+export function followUpReached(item: WorkItemRecord, now: Date): boolean {
   return (
     !!item.waiting &&
     !!item.follow_up_at &&
@@ -41,6 +41,32 @@ function followUpReached(item: WorkItemRecord, now: Date): boolean {
 function dueOverdue(item: WorkItemRecord, now: Date): boolean {
   return !!item.due_at && new Date(item.due_at).getTime() <= now.getTime();
 }
+
+/**
+ * Which date a move-all changes for each of `items`: `dates`, the Tasks whose own due date moves, and `followUps`, the
+ * Tasks in Overdue only by a follow-up that has come, whose follow-up moves and whose due date stays.
+ */
+export function moveAllKinds(
+  items: readonly WorkItemRecord[],
+  now: Date,
+): { dates: number; followUps: number } {
+  const followUps = items.filter(
+    (item) => followUpReached(item, now) && !dueOverdue(item, now),
+  ).length;
+  return { dates: items.length - followUps, followUps };
+}
+
+/**
+ * A move-all that stopped halfway, while it is unresolved: how many Tasks moved of how many it set out to move, how
+ * many did not, and the one that did not by its title when it is a single one, with whether only its follow-up was to
+ * move.
+ */
+export type MoveAllPartial = {
+  count: number;
+  total: number;
+  left: number;
+  first?: { title: string; followUp: boolean };
+};
 
 /**
  * The two writes that are not one status change: `remind` in the waiting view and `moveAllOverdue`
@@ -79,14 +105,39 @@ export function useAgendaBulk({
   // The key of `moveAllOverdue`: the same group, unchanged, sends the same key again.
   const bulkPending = useRef<PendingKey | undefined>(undefined);
   // The Tasks of the last move-all while Ångra is offered, and how many it set out to move; undefined when there is
-  // nothing to undo.
-  const [moved, setMoved] = useState<{ tasks: MovedTask[]; total: number }>();
+  // nothing to undo. A move that stopped halfway also keeps the Tasks that did not move (`rest`), for Try again.
+  const [moved, setMoved] = useState<{
+    tasks: MovedTask[];
+    total: number;
+    rest?: WorkItemRecord[];
+  }>();
   const dismissMoveUndo = useCallback(() => setMoved(undefined), []);
+  // A whole move: its receipt is the bar's, with Ångra.
   const moveUndo = useMemo(
     () =>
-      moved ? { count: moved.tasks.length, total: moved.total } : undefined,
+      moved && !moved.rest
+        ? { count: moved.tasks.length, total: moved.total }
+        : undefined,
     [moved],
   );
+  // A move that stopped halfway: one result in the Overdue group, with Try again and Ångra, until one of them is used.
+  const movePartial = useMemo((): MoveAllPartial | undefined => {
+    if (!moved?.rest) return undefined;
+    const only = moved.rest.length === 1 ? moved.rest[0] : undefined;
+    return {
+      count: moved.tasks.length,
+      total: moved.total,
+      left: Math.max(moved.rest.length, moved.total - moved.tasks.length),
+      ...(only
+        ? {
+            first: {
+              title: only.title,
+              followUp: moveAllKinds([only], now).followUps === 1,
+            },
+          }
+        : {}),
+    };
+  }, [moved, now]);
 
   /**
    * `remind` in the waiting view: sets the Task's follow-up time to 09:00 tomorrow with update_task, so
@@ -130,7 +181,10 @@ export function useAgendaBulk({
    * follow-up write fails) can stop halfway: what moved is then offered for Ångra ("3 av 5 flyttades"), the agenda is
    * read again so the Tasks that did not move stay in Overdue, and the notice names them, with Try again for those.
    */
-  function moveAllOverdue(records: WorkItemRecord[]) {
+  function moveAllOverdue(
+    records: WorkItemRecord[],
+    carry?: readonly MovedTask[],
+  ) {
     if (reading.isRunning()) return;
     const openRows = () =>
       records
@@ -143,14 +197,28 @@ export function useAgendaBulk({
         );
     if (openRows().length === 0) return;
     run("moveAll", async () => {
-      // What has landed so far, and how many Tasks the move set out to move: a failure halfway keeps both.
-      const landed: MovedTask[] = [];
-      let total = 0;
+      // What has landed so far (with what an earlier, halfway move of the group landed), and how many Tasks the move
+      // set out to move: a failure halfway keeps both.
+      const landed: MovedTask[] = (carry ?? []).map((task) => ({ ...task }));
+      const landedOf = (id: string) =>
+        landed.find((task) => task.id.toLowerCase() === id.toLowerCase());
+      let total = landed.length;
+      /** A Task this move changed: one entry per Task, the earliest dates kept for Ångra, the latest version. */
+      const land = (task: MovedTask) => {
+        const known = landedOf(task.id);
+        if (!known) landed.push(task);
+        else {
+          known.version = task.version;
+          if (known.was === undefined) known.was = task.was;
+          if (known.followWas === undefined) known.followWas = task.followWas;
+        }
+      };
       try {
         // The rows' own writes have settled (run waits for them), so this is each row as it now stands.
         const open = openRows();
         if (open.length === 0) return;
-        total = open.length;
+        total =
+          landed.length + open.filter((item) => !landedOf(item.id)).length;
         const targets = await Promise.all(
           open.map(async (item) => ({
             id: item.id,
@@ -186,7 +254,7 @@ export function useAgendaBulk({
             `${attempt.key}-${start}`,
           );
           for (const task of tasks)
-            landed.push({
+            land({
               id: task.id,
               version: task.version,
               was: byId.get(task.id.toLowerCase())?.was ?? null,
@@ -196,24 +264,17 @@ export function useAgendaBulk({
         // reschedule left (the read version for a Task whose due date stayed).
         for (const row of targets) {
           if (row.followWas === undefined) continue;
-          const at = landed.find(
-            (task) => task.id.toLowerCase() === row.id.toLowerCase(),
-          );
           const { task } = await transport.updateTask(
             row.id,
-            at?.version ?? row.version,
+            landedOf(row.id)?.version ?? row.version,
             { follow_up_at: remindAt(now) },
             `${attempt.key}-follow-${row.id}`,
           );
-          if (at) {
-            at.version = task.version;
-            at.followWas = row.followWas;
-          } else
-            landed.push({
-              id: row.id,
-              version: task.version,
-              followWas: row.followWas,
-            });
+          land({
+            id: row.id,
+            version: task.version,
+            followWas: row.followWas,
+          });
         }
         bulkPending.current = undefined;
         session.showRead(await readAgendaPage(transport, filters, undated));
@@ -221,11 +282,11 @@ export function useAgendaBulk({
           setMoved({ tasks: landed, total });
       } catch (error) {
         if (!mounted.current) return;
-        // Stopped halfway: the Tasks that moved can be undone, and the rest are read again for Try again.
+        // Stopped halfway: the Tasks that moved can be undone, and the rest are read again for Try again. The Overdue
+        // group then shows one result with both (movePartial), in place of the move button and of a notice.
         let rest = records;
         if (landed.length > 0) {
           bulkPending.current = undefined;
-          setMoved({ tasks: [...landed], total });
           try {
             const fresh = await readAgendaPage(transport, filters, undated);
             session.showRead(fresh);
@@ -236,15 +297,20 @@ export function useAgendaBulk({
             // The rows keep what they showed; Try again then moves from them.
           }
           if (!mounted.current) return;
+          setMoved({
+            tasks: [...landed],
+            total,
+            rest: rest.filter(
+              (item) => item.kind === "task" && item.status !== "completed",
+            ),
+          });
+          if (readAfterConflict(error)) return;
+          setNotice(undefined);
+          return;
         }
         if (readAfterConflict(error)) return;
         retryWrite.current = () => moveAllOverdue(rest);
-        const notice = failureNotice(error, "moveAll");
-        setNotice(
-          notice.kind === "failed" && landed.length > 0
-            ? { ...notice, left: total - landed.length }
-            : notice,
-        );
+        setNotice(failureNotice(error, "moveAll"));
       }
     });
   }
@@ -253,7 +319,10 @@ export function useAgendaBulk({
    * Ångra of the move: each Task gets its old due date (and its old follow-up, when the move moved it) back with its own key, against the version the move left. A
    * Task that is back stays back; "Try again" after a failure carries on with those that are not.
    */
-  function restoreDates(back: MovedTask[]) {
+  function restoreDates(
+    back: MovedTask[],
+    onRestored?: (count: number) => void,
+  ) {
     run("moveAll", async () => {
       if (mounted.current) setMoved(undefined);
       const left = [...back];
@@ -275,10 +344,11 @@ export function useAgendaBulk({
           left.shift();
         }
         session.showRead(await readAgendaPage(transport, filters, undated));
+        if (mounted.current) onRestored?.(back.length);
       } catch (error) {
         if (writeFailure(error) !== "failed") pending.current.delete(undoKey());
         if (!mounted.current || readAfterConflict(error)) return;
-        retryWrite.current = () => restoreDates(left);
+        retryWrite.current = () => restoreDates(left, onRestored);
         setNotice(failureNotice(error, "moveAll"));
       }
     });
@@ -293,8 +363,15 @@ export function useAgendaBulk({
      * until it changes).
      */
     moveUndo,
-    undoMoveAll: () => {
-      if (moved) restoreDates(moved.tasks);
+    /** A move-all that stopped halfway, until its Try again or its Ångra is used (the same object until it changes). */
+    movePartial,
+    /** Ångra of the last move-all; `onRestored` gets how many Tasks have their earlier dates back. */
+    undoMoveAll: (onRestored?: (count: number) => void) => {
+      if (moved) restoreDates(moved.tasks, onRestored);
+    },
+    /** Try again for the Tasks a halfway move left: what moved before stays offered for Ångra together with them. */
+    retryMoveAll: () => {
+      if (moved?.rest) moveAllOverdue(moved.rest, moved.tasks);
     },
     dismissMoveUndo,
   };

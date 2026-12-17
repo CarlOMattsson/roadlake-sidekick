@@ -297,6 +297,61 @@ def test_the_parts_show_what_the_sources_hold() -> None:
     assert parts["more"].contacts == 12
 
 
+def test_overdue_rows_never_push_every_task_due_today_out_of_the_rows() -> None:
+    overdue = [_item("overdue", f"Late {n}", NOW - timedelta(days=9 - n)) for n in range(5)]
+    view = _compose(
+        agenda=FakeAgenda(
+            [*overdue, _item("today", "First today", NOW), _item("today", "Second today", NOW)]
+        )
+    )
+
+    today = dict(view.parts)["today"]
+    assert [row.title for row in today.items] == ["Late 0", "Late 1", "First today"]
+    assert (today.overdue_count, today.today_count, today.today_total) == (5, 2, 2)
+    assert today.truncated is True
+
+
+def test_a_task_due_today_keeps_its_place_when_overdue_rows_do_not_fill_the_rows() -> None:
+    view = _compose(
+        agenda=FakeAgenda(
+            [
+                _item("overdue", "Late", NOW - timedelta(days=1)),
+                _item("today", "First today", NOW),
+                _item("today", "Second today", NOW),
+                _item("today", "Third today", NOW),
+            ]
+        )
+    )
+
+    today = dict(view.parts)["today"]
+    assert [row.title for row in today.items] == ["Late", "First today", "Second today"]
+    assert today.today_total == 3
+
+
+def test_overdue_alone_fills_the_rows_and_today_total_is_zero() -> None:
+    overdue = [_item("overdue", f"Late {n}", NOW - timedelta(days=9 - n)) for n in range(5)]
+    view = _compose(agenda=FakeAgenda(overdue))
+
+    today = dict(view.parts)["today"]
+    assert [row.title for row in today.items] == ["Late 0", "Late 1", "Late 2"]
+    assert today.today_total == 0
+
+
+def test_a_row_reserved_for_today_beyond_the_brief_rows_still_carries_the_boards_tier() -> None:
+    overdue = [_item("overdue", f"Late {n}", NOW - timedelta(days=30 - n)) for n in range(12)]
+    reserved = _item("today", "Reserved", None)
+    priorities = FakePriorities(tiers={reserved.id: "top"})
+    view = _compose(
+        frozenset({"tasks:read", "priorities:read"}),
+        agenda=FakeAgenda([*overdue, reserved]),
+        priorities=priorities,
+    )
+
+    rows = _today_rows(view)
+    assert [row.title for row in rows][-1] == "Reserved"
+    assert rows[-1].priority_tier == "top"
+
+
 def test_the_waiting_part_shows_two_rows_and_counts_all() -> None:
     view = _compose(waiting=FakeWaiting([_waiting(9), _waiting(5), _waiting(2)]))
 

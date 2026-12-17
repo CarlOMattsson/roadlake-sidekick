@@ -25,6 +25,25 @@
   field-sizing: content;
 }
 
+/* "Information om anteckningen" under the choices of the entry's ⋯: quiet text over a hairline, nothing to press. */
+.sidekick-journal .journal-entry-info {
+  display: grid;
+  gap: var(--sk-s1);
+  margin: 0;
+  padding: var(--sk-s3) 0 var(--sk-s2);
+  border-top: var(--sk-hairline) solid var(--sk-line);
+  color: var(--sk-fg-2);
+  font: var(--sk-type-meta);
+}
+.sidekick-journal .journal-entry-info > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sidekick-journal .journal-entry-info > .journal-entry-info__head {
+  color: var(--sk-fg);
+  font: var(--sk-type-label-strong);
+}
+
 /* "Utanför minnet": a marker in the tag chip's shape (a pill, 28 px high in the entry), with a crossed-out eye. It is
    not a button. In the entry it stands on its own line; in a list row it joins the meta line in the row's tag size. */
 .sidekick-journal .journal-memory-chip {

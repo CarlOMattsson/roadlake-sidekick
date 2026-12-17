@@ -1,10 +1,10 @@
 import type { DraftPart, Missing } from "./draft-state";
-import type { Delivery, SourceKind } from "./transport";
+import type { Decision, Delivery, SourceKind } from "./transport";
 
 /**
  * The words of approving a reply and of what became of it (ADR-015 §3, §4). English is the type, Swedish the default;
- * labels.ts hands them on as `approval`. They promise no more than Sidekick knows: approving sends nothing, Claude sends
- * when asked, and an outcome is what someone reported.
+ * labels.ts hands them on as `approval`. They promise no more than Sidekick knows, and only about this reply: approving
+ * sends nothing, Claude sends it through the owner's connection when asked, and an outcome is what someone reported.
  */
 export const approvalEn = {
   /** What the reply goes with, over its text. */
@@ -46,11 +46,16 @@ export const approvalEn = {
     "Write the reply in the matter I have open in Communications again without invisible characters, and set it to ready for review.",
   /** Waiting for the owner. */
   approve: "Approve draft",
+  /** The button once a change took an earlier approval: a new decision, not the old one. */
+  approveAgainButton: "Approve again",
   approving: "Approving…",
   /** Said in bold over the approve button: in many apps the last dark button sends. */
   approveLead: "Nothing is sent now.",
-  approveHint: (service: string) =>
-    `The approval lasts 24 hours. Claude sends through ${service} only when you ask.`,
+  /** `connection` is one of `connections`: what Claude sends this reply through. */
+  approveHint: (connection: string) =>
+    `You approve the draft here. The approval lasts 24 hours. Claude sends it through ${connection} when you ask.`,
+  approveAgainHint: (connection: string) =>
+    `A new approval lasts 24 hours. Claude sends it through ${connection} when you ask.`,
   resolved: "The matter is resolved. Open it again to approve the reply.",
   notHere:
     "You can’t approve here. This app doesn’t support it, or the connection may not change anything.",
@@ -70,6 +75,11 @@ export const approvalEn = {
   withdrawn: "The approval no longer holds",
   withdrawnBody:
     "The draft has changed since you approved it. Read it and approve again.",
+  /** Recipients a change added or removed since the approval, by name (or address), as this screen saw it. */
+  recipientsAdded: (names: string) => `Recipient added: ${names}.`,
+  recipientsRemoved: (names: string) => `Recipient removed: ${names}.`,
+  /** What else changed, after the recipients were named. */
+  changedAlso: (parts: string) => `Also changed: ${parts}.`,
   lapsed: "The approval expired after 24 hours",
   lapsedBody: "Read the text and approve again if it still holds.",
   /** What a change touched, in a list after "Changed:". */
@@ -85,12 +95,27 @@ export const approvalEn = {
   approveAgain: "Read the draft and approve again.",
   /** After a field's name in the letter when it changed since the owner looked. */
   changedMark: "changed",
-  /** The state line once a change or the clock has taken an approval: the review is due again. */
-  stateWithdrawn: "Changed after approval",
+  /** At a recipient a change added since the approval, and one it took away (shown struck, not counted). */
+  addedMark: "New recipient",
+  removedMark: "Removed",
+  /** The state line once a change has taken an approval: the review is due again. */
+  stateWithdrawn: "Review again",
   stateLapsed: "Needs approving again",
   behind: "Couldn’t get the latest version",
   behindBody: "The draft may have changed, so nothing can be approved now.",
   unsure: "It’s unclear whether your choice was saved",
+  /** The answer to a decision was lost and the read after it failed too: the state is checked, never tried again blind. */
+  unchecked: {
+    approve: "The approval couldn’t be checked",
+    revoke: "The withdrawal couldn’t be checked",
+    reopen: "Couldn’t check whether the draft was opened",
+  } satisfies Record<Decision, string>,
+  uncheckedBody: {
+    approve: "The connection to Sidekick broke after you confirmed.",
+    revoke: "The connection to Sidekick broke before the answer came.",
+    reopen: "The connection to Sidekick broke before the answer came.",
+  } satisfies Record<Decision, string>,
+  checkStatus: "Check status",
   approveFailed: "The approval wasn’t saved. Try again.",
   revokeFailed: "The approval is still there. Try again.",
   reopenFailed: "The draft couldn’t be opened. Try again.",
@@ -98,8 +123,10 @@ export const approvalEn = {
   until: (when: string) => `holds until ${when}`,
   /** Said in bold once approved: the approval is not the sending, so the work is not done yet. */
   approvedLead: "The draft is approved. Not sent yet.",
-  sendHint: (service: string) =>
-    `Ask Claude to send it through ${service} while the approval holds.`,
+  /** On the state line beside "Approved", until a sending is reported. */
+  notSent: "Not sent",
+  sendHint: (connection: string) =>
+    `Ask Claude to send it through ${connection} while the approval holds.`,
   revoke: "Withdraw approval",
   revoking: "Withdrawing…",
   askSend: "Ask Claude to send",
@@ -107,6 +134,11 @@ export const approvalEn = {
     "Send the approved reply in the matter I have open in Communications.",
   asked: "Claude has your request. What happens shows here.",
   askFailed: "The request didn’t get through. Ask Claude in the conversation.",
+  /** After the queue ring's name and its receipt, for a matter with a reply waiting: resolving it sends nothing. */
+  resolveSendsNothing: "The reply is not sent.",
+  resolvedDraftStays: "The draft stays, nothing was sent.",
+  /** A sent reply that only Claude reported: "Sent" is said only once the service has been checked. */
+  reportedSent: "Reported as sent",
   /** On its way, and what became of it. */
   taken: (when: string) => `Claude took the text ${when}`,
   sendingHint: (service: string) =>
@@ -165,6 +197,15 @@ export const approvalEn = {
     other: "the service",
   } satisfies Record<SourceKind, string>,
   otherService: "Another service",
+  /** What Claude sends a reply through, inside a sentence: the owner's own connection to the service. */
+  connections: {
+    manual: "your connection",
+    slack: "your Slack connection",
+    gmail: "your Gmail connection",
+    outlook: "your Outlook connection",
+    teams: "your Teams connection",
+    other: "your connection",
+  } satisfies Record<SourceKind, string>,
 };
 
 export type ApprovalLabels = typeof approvalEn;
@@ -203,10 +244,13 @@ export const approvalSv: ApprovalLabels = {
   askRewriteText:
     "Skriv om svaret i ärendet jag har öppet i Kommunikation utan osynliga tecken, och markera det som klart att granska.",
   approve: "Godkänn utkast",
+  approveAgainButton: "Godkänn igen",
   approving: "Godkänner…",
   approveLead: "Inget skickas nu.",
-  approveHint: (service) =>
-    `Godkännandet gäller i 24 timmar. Claude skickar via ${service} först när du ber om det.`,
+  approveHint: (connection) =>
+    `Du godkänner utkastet här. Godkännandet gäller i 24 timmar. Claude skickar det via ${connection} när du ber om det.`,
+  approveAgainHint: (connection) =>
+    `Ett nytt godkännande gäller i 24 timmar. Claude skickar det via ${connection} när du ber om det.`,
   resolved: "Ärendet är löst. Öppna det igen för att godkänna svaret.",
   notHere:
     "Det går inte att godkänna här. Appen stöder det inte, eller så får anslutningen inte ändra något.",
@@ -220,9 +264,12 @@ export const approvalSv: ApprovalLabels = {
   changedBody: "Läs det igen innan du godkänner.",
   withdrawn: "Godkännandet gäller inte längre",
   withdrawnBody:
-    "Utkastet har ändrats sedan du godkände det. Läs det och godkänn på nytt.",
+    "Utkastet har ändrats sedan du godkände det. Läs det och godkänn igen.",
+  recipientsAdded: (names) => `Mottagare: ${names} lades till.`,
+  recipientsRemoved: (names) => `Mottagare: ${names} togs bort.`,
+  changedAlso: (parts) => `Ändrat också: ${parts}.`,
   lapsed: "Godkännandet gick ut efter 24 timmar",
-  lapsedBody: "Läs texten och godkänn på nytt om den fortfarande gäller.",
+  lapsedBody: "Läs texten och godkänn igen om den fortfarande gäller.",
   partNames: {
     recipients: "mottagarna",
     from: "avsändaren",
@@ -232,20 +279,34 @@ export const approvalSv: ApprovalLabels = {
   },
   changedWhat: (parts) => `Ändrat: ${parts}.`,
   changedSince: (parts) => `Ändrat sedan du godkände: ${parts}.`,
-  approveAgain: "Läs utkastet och godkänn på nytt.",
+  approveAgain: "Läs utkastet och godkänn igen.",
   changedMark: "ändrat",
-  stateWithdrawn: "Ändrat efter godkännande",
+  addedMark: "Ny mottagare",
+  removedMark: "Borttagen",
+  stateWithdrawn: "Granska igen",
   stateLapsed: "Behöver godkännas igen",
   behind: "Det senaste kunde inte hämtas",
   behindBody: "Utkastet kan ha ändrats, så inget går att godkänna just nu.",
   unsure: "Det är oklart om ditt val sparades",
+  unchecked: {
+    approve: "Godkännandet kunde inte kontrolleras",
+    revoke: "Återkallandet kunde inte kontrolleras",
+    reopen: "Det gick inte att kontrollera om utkastet öppnades",
+  },
+  uncheckedBody: {
+    approve: "Kontakten med Sidekick bröts efter bekräftelsen.",
+    revoke: "Kontakten med Sidekick bröts innan svaret kom.",
+    reopen: "Kontakten med Sidekick bröts innan svaret kom.",
+  },
+  checkStatus: "Kontrollera status",
   approveFailed: "Godkännandet sparades inte. Försök igen.",
   revokeFailed: "Godkännandet finns kvar. Försök igen.",
   reopenFailed: "Utkastet kunde inte öppnas. Försök igen.",
   until: (when) => `gäller till ${when}`,
   approvedLead: "Utkastet är godkänt. Inget är skickat än.",
-  sendHint: (service) =>
-    `Be Claude skicka det via ${service} medan godkännandet gäller.`,
+  notSent: "Inte skickat",
+  sendHint: (connection) =>
+    `Be Claude skicka det via ${connection} medan godkännandet gäller.`,
   revoke: "Återkalla",
   revoking: "Återkallar…",
   askSend: "Be Claude skicka",
@@ -253,6 +314,9 @@ export const approvalSv: ApprovalLabels = {
     "Skicka det godkända svaret i ärendet jag har öppet i Kommunikation.",
   asked: "Claude har fått frågan. Vad som händer syns här.",
   askFailed: "Frågan kom inte fram. Be Claude i samtalet.",
+  resolveSendsNothing: "Svaret skickas inte.",
+  resolvedDraftStays: "Utkastet ligger kvar, inget skickades.",
+  reportedSent: "Rapporterat som skickat",
   taken: (when) => `Claude hämtade texten ${when}`,
   sendingHint: (service) =>
     `Inget utfall är rapporterat än. Dröjer det, titta i ${service} innan du försöker igen.`,
@@ -302,4 +366,12 @@ export const approvalSv: ApprovalLabels = {
     other: "tjänsten",
   },
   otherService: "Annan tjänst",
+  connections: {
+    manual: "din koppling",
+    slack: "din Slack-koppling",
+    gmail: "din Gmail-koppling",
+    outlook: "din Outlook-koppling",
+    teams: "din Teams-koppling",
+    other: "din koppling",
+  },
 };

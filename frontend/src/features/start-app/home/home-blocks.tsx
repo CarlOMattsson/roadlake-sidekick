@@ -24,8 +24,6 @@ import {
   suggestionsMeta,
   todayMeta,
   todayMore,
-  waitingMeta,
-  waitingMore,
   waitingTarget,
   withoutDone,
   type StartHome,
@@ -34,8 +32,10 @@ import {
 import { NextStepBlock } from "./next-step";
 import { cardTaskId } from "./next-step-model";
 import { ReadyCard, type ReadyState } from "./ready";
+import type { HomeTransport } from "./transport";
 import type { NextStepState } from "./use-next-step";
 import type { TaskDoneState } from "./use-task-done";
+import { WaitingBlock } from "./waiting-block";
 
 /**
  * The page under its title: the blocks get_start sent, in their order, or the quiet day's one line. "Nästa steg" (one
@@ -57,6 +57,7 @@ export function HomeBlocks({
   automations,
   priorities,
   review,
+  readWaiting,
   stale,
 }: {
   start: StartHome;
@@ -73,6 +74,8 @@ export function HomeBlocks({
   priorities?: RoomTarget;
   /** Where the day's review is, when the host can show it. */
   review?: RoomTarget;
+  /** Reads the waiting Tasks the rows do not show; absent where the host cannot. */
+  readWaiting?: HomeTransport["waiting"];
   stale: ReactNode;
 }) {
   const ids = useId();
@@ -91,8 +94,9 @@ export function HomeBlocks({
     ) : null;
   const rows = readyRows(start, ready.hidden);
   // The Task the "Nästa steg" card shows is not listed again under "Idag och försenat": the card stands for
-  // its row, with its ring, and the heading's count and "N uppgifter till" are of the rows left. Skipped or done, the
-  // card moves on and the row is back in the list.
+  // its row, with its ring. The heading still counts it (the day's work is the same with or without the card), a line
+  // under the heading says where it is, and "N uppgifter till" is of the rows neither listed nor on the card. Skipped
+  // or done, the card moves on and the row is back in the list.
   const shownTask = cardTaskId(next.view)?.toLowerCase();
   const cardRow = shownTask
     ? start.today?.items.find((row) => row.id.toLowerCase() === shownTask)
@@ -197,6 +201,7 @@ export function HomeBlocks({
                     t={t}
                     ready={ready}
                     sendMessage={sendMessage}
+                    compact={next.view?.kind === "card"}
                   />
                 </li>
               ))}
@@ -244,74 +249,83 @@ export function HomeBlocks({
         notice("suggestions")
       )}
 
-      {today?.items.length || failed.has("today") ? (
+      {start.today?.items.length || failed.has("today") ? (
         <section className="start-home-block" aria-labelledby={`${ids}-today`}>
           <h3 className="start-inbox-section" id={`${ids}-today`}>
-            {today ? (
+            {start.today ? (
               <Counted
-                text={t.todayHeading(today.overdue_count + today.today_count)}
+                text={t.todayHeading(
+                  start.today.overdue_count + start.today.today_count,
+                )}
               />
             ) : (
               t.todayTitle
             )}
           </h3>
+          {cardRow ? (
+            <p className="sk-card__meta start-home-note">{t.todayInNextStep}</p>
+          ) : null}
           {notice("today")}
-          {today?.items.length ? (
+          {today ? (
             <>
-              <ul className="start-home-rows">
-                {today.items.map((row) => {
-                  const meta = todayMeta(row, now, t);
-                  const target = recordTarget(row);
-                  const ring = row.kind === "task" && done.complete;
-                  return (
-                    <Row
-                      key={row.id}
-                      leading={
-                        ring ? (
-                          <StatusGlyph kind="task" status="todo" />
-                        ) : undefined
-                      }
-                      onLeading={ring ? () => done.complete?.(row) : undefined}
-                      leadingLabel={
-                        ring ? t.completeTask(row.title) : undefined
-                      }
-                      leadingDisabled={done.busy.has(row.id)}
-                      primary={
-                        <MarkedTitle
-                          tier={row.priority_tier}
-                          locale={t.dateLocale}
-                        >
-                          {row.title}
-                        </MarkedTitle>
-                      }
-                      secondary={
-                        <span className="start-home-meta">
-                          <span
-                            data-tone={meta.overdue ? "overdue" : undefined}
+              {today.items.length ? (
+                <ul className="start-home-rows">
+                  {today.items.map((row) => {
+                    const meta = todayMeta(row, now, t);
+                    const target = recordTarget(row);
+                    const ring = row.kind === "task" && done.complete;
+                    return (
+                      <Row
+                        key={row.id}
+                        leading={
+                          ring ? (
+                            <StatusGlyph kind="task" status="todo" />
+                          ) : undefined
+                        }
+                        onLeading={
+                          ring ? () => done.complete?.(row) : undefined
+                        }
+                        leadingLabel={
+                          ring ? t.completeTask(row.title) : undefined
+                        }
+                        leadingDisabled={done.busy.has(row.id)}
+                        primary={
+                          <MarkedTitle
+                            tier={row.priority_tier}
+                            locale={t.dateLocale}
                           >
-                            {meta.due}
+                            {row.title}
+                          </MarkedTitle>
+                        }
+                        secondary={
+                          <span className="start-home-meta">
+                            <span
+                              data-tone={meta.overdue ? "overdue" : undefined}
+                            >
+                              {meta.due}
+                            </span>
+                            {meta.time ? (
+                              <>
+                                {" "}
+                                <span className="start-home-time">
+                                  {meta.time}
+                                </span>
+                              </>
+                            ) : null}
+                            {meta.project ? ` · ${meta.project}` : null}
                           </span>
-                          {meta.time ? (
-                            <>
-                              {" "}
-                              <span className="start-home-time">
-                                {meta.time}
-                              </span>
-                            </>
-                          ) : null}
-                          {meta.project ? ` · ${meta.project}` : null}
-                        </span>
-                      }
-                      navigates={Boolean(target && onNavigate)}
-                      onOpen={
-                        target && onNavigate
-                          ? () => onNavigate(target)
-                          : undefined
-                      }
-                    />
-                  );
-                })}
-              </ul>
+                        }
+                        navigates={Boolean(target && onNavigate)}
+                        onOpen={
+                          target && onNavigate
+                            ? () => onNavigate(target)
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                </ul>
+              ) : null}
               {/* The list's way on is a row like the other ways on: "Öppna Agenda", how many more, ›. */}
               {onNavigate ? (
                 <ul className="start-home-links start-home-agenda">
@@ -334,49 +348,15 @@ export function HomeBlocks({
         </section>
       ) : null}
 
-      {waiting?.items.length || failed.has("waiting") ? (
-        <section
-          className="start-home-block"
-          aria-labelledby={`${ids}-waiting`}
-        >
-          <h3 className="start-inbox-section" id={`${ids}-waiting`}>
-            {waiting ? (
-              <Counted text={t.waitingHeading(waiting.total)} />
-            ) : (
-              t.waitingTitle
-            )}
-          </h3>
-          {notice("waiting")}
-          {waiting?.items.length ? (
-            <>
-              <ul className="start-home-rows">
-                {waiting.items.map((row) => (
-                  <Row
-                    key={row.id}
-                    primary={row.title}
-                    secondary={
-                      <span className="start-home-meta">
-                        {waitingMeta(row, t)}
-                      </span>
-                    }
-                    navigates={Boolean(onNavigate)}
-                    onOpen={
-                      onNavigate
-                        ? () => onNavigate(waitingTarget(row))
-                        : undefined
-                    }
-                  />
-                ))}
-              </ul>
-              {waitingMore(waiting) > 0 ? (
-                <p className="sk-card__meta start-home-more">
-                  {t.waitingMore(waitingMore(waiting), waiting.capped)}
-                </p>
-              ) : null}
-            </>
-          ) : null}
-        </section>
-      ) : null}
+      <WaitingBlock
+        waiting={waiting}
+        read={readWaiting}
+        t={t}
+        now={now}
+        onNavigate={onNavigate}
+        notice={notice("waiting")}
+        failed={failed.has("waiting")}
+      />
 
       {showCommunications && onNavigate ? (
         <div className="start-home-block">

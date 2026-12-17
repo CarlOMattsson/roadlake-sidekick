@@ -96,8 +96,11 @@ const nextSection = async () =>
 const live = (section: HTMLElement) =>
   section.querySelector(".start-next__live") as HTMLElement;
 
+// The skip is "Visa nästa" while another card follows in the round and "Hoppa över" on the last card.
 const skipButton = () =>
-  screen.getByRole("button", { name: "Hoppa över i den här omgången" });
+  screen.getByRole("button", {
+    name: /^(Visa nästa förslag|Hoppa över i den här omgången)$/,
+  });
 
 const cardTitle = (section: HTMLElement) =>
   within(section).getByRole("heading", { level: 4 }).textContent;
@@ -144,11 +147,11 @@ describe("Nästa steg on the Start home view", () => {
     expect(
       within(section).getByRole("button", { name: "Läs förslaget" }),
     ).toBeTruthy();
-    expect(
-      within(section).getByRole("button", {
-        name: "Hoppa över i den här omgången",
-      }),
-    ).toBeTruthy();
+    // The first card of three: the skip shows the next card, and its name says so.
+    const showNext = within(section).getByRole("button", {
+      name: "Visa nästa förslag",
+    });
+    expect(showNext.textContent).toBe("Visa nästa");
     expect(section.querySelector(".start-next__progress")?.textContent).toBe(
       "1 av 3",
     );
@@ -183,10 +186,19 @@ describe("Nästa steg on the Start home view", () => {
     expect(cardTitle(section)).toBe("Boka tid hos tandläkaren");
     // The kind is said to a screen reader, not shown: the main button names it.
     expect(section.querySelector(".sk-eyebrow")).toBeNull();
+    // The heading counts the day's tasks with or without the card: the card's task is still one of the four.
     const today = screen
-      .getByRole("heading", { name: /^Idag och försenat\s*\(3\)$/ })
+      .getByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ })
       .closest("section")!;
+    expect(
+      within(today).getByText("En av dem visas under Nästa steg ovan."),
+    ).toBeTruthy();
     expect(within(today).queryByText("Boka tid hos tandläkaren")).toBeNull();
+    expect(
+      within(today).getByRole("button", {
+        name: /^Öppna Agenda.*1 uppgift till$/,
+      }),
+    ).toBeTruthy();
     expect(
       within(today).getByText("Godkänn designförslaget för köket"),
     ).toBeTruthy();
@@ -531,7 +543,7 @@ describe("Nästa steg on the Start home view", () => {
       within(section).getByRole("button", { name: "Read the draft" }),
     ).toBeTruthy();
     expect(
-      within(section).getByRole("button", { name: "Skip for this round" }),
+      within(section).getByRole("button", { name: "Show the next suggestion" }),
     ).toBeTruthy();
     expect(live(section).textContent).toContain("Suggestion 1 of 3.");
   });

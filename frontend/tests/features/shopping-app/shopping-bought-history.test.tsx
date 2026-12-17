@@ -210,9 +210,11 @@ it("says click, not tap, to buy again when the pointer is a mouse or trackpad", 
       />,
     );
     await user.click(elementWithText(shoppingEn.boughtCount(4), "button"));
-    expect(screen.getByText("Click the circle to buy again.")).toBeVisible();
+    expect(screen.getByText(shoppingEn.buyAgainKeys)).toBeVisible();
     expect(screen.queryByText(shoppingEn.buyAgainTip)).toBeNull();
-    expect(shoppingSv.buyAgainKeys).toBe("Klicka på ringen för att köpa igen.");
+    expect(shoppingSv.buyAgainKeys).toBe(
+      "Klicka på ringen för att lägga tillbaka varan på listan.",
+    );
   } finally {
     vi.unstubAllGlobals();
   }

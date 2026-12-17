@@ -203,22 +203,11 @@ def tasks_from_agenda(
     rows: list[BriefTaskRecord] = []
     listed = 0
     for item in items:
-        group = item.agenda_group
-        if group not in ("overdue", "today"):
+        if item.agenda_group not in ("overdue", "today"):
             continue
         listed += 1
         if len(rows) < TASK_ROW_LIMIT:
-            rows.append(
-                BriefTaskRecord(
-                    id=item.id,
-                    kind=item.kind,
-                    title=item.title,
-                    version=item.version,
-                    agenda_group=group,
-                    due_at=item.due_at,
-                    project_title=item.project_title if show_project else None,
-                )
-            )
+            rows.append(brief_task_record(item, show_project=show_project))
     return BriefTasks(
         overdue_count=sum(1 for item in items if item.agenda_group == "overdue"),
         today_count=sum(1 for item in items if item.agenda_group == "today"),
@@ -226,6 +215,23 @@ def tasks_from_agenda(
         items=rows,
         truncated=listed > TASK_ROW_LIMIT,
         capped=capped,
+    )
+
+
+def brief_task_record(item: AgendaItem, *, show_project: bool) -> BriefTaskRecord:
+    """The row of one overdue or due-today agenda item."""
+
+    group = item.agenda_group
+    if group not in ("overdue", "today"):
+        raise ValueError("only an overdue or due-today item is a brief row")
+    return BriefTaskRecord(
+        id=item.id,
+        kind=item.kind,
+        title=item.title,
+        version=item.version,
+        agenda_group=group,
+        due_at=item.due_at,
+        project_title=item.project_title if show_project else None,
     )
 
 

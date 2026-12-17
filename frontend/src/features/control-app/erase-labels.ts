@@ -37,13 +37,22 @@ export type EraseLabels = {
   emptyTasks: (count: number, more?: boolean) => string;
   /** The question over emptying: how many Tasks go. `more`: the list holds only the first rows read. */
   emptyQuestion: (count: number, more?: boolean) => string;
+  /** After the Tasks the question names by title, when there are more than it lists ("and 3 more"). */
+  emptyMoreTitles: (count: number) => string;
   /** Under the question, a sentence each: what goes, what stays (when anything does) and that it cannot be undone. */
   emptyDetail: (scope: EmptyScopeText) => string[];
   /** The receipt after emptying: how many Tasks went and how many had to stay. */
   emptyDone: (removed: number, kept: number) => string;
   emptyFailed: string;
   /** The trash changed while the question stood open: nothing was deleted, and the list is read again. */
-  emptyChanged: string;
+  emptyChangedTitle: string;
+  emptyChangedBody: string;
+  /** The fold under that notice: which Tasks differ from the ones the question named. */
+  showChange: string;
+  hideChange: string;
+  changeGone: (title: string) => string;
+  changeAdded: (title: string) => string;
+  changeEdited: (title: string) => string;
   /** A record that stays, named in the question: its title in quotes, its kind after it. */
   keptItem: (title: string, kind: string) => string;
 };
@@ -88,6 +97,7 @@ export const eraseEn: EraseLabels = {
       : `Delete ${count} ${count === 1 ? "task" : "tasks"} permanently`,
   emptyQuestion: (count, more = false) =>
     `Delete ${more ? "at least " : ""}${count} ${count === 1 ? "task" : "tasks"} permanently?`,
+  emptyMoreTitles: (count) => `and ${count} more`,
   emptyDetail: ({ tasks, more, kept, keptCount, named }) => [
     more
       ? "Every task in the trash is deleted permanently, except any that still have steps or links."
@@ -108,8 +118,14 @@ export const eraseEn: EraseLabels = {
   emptyDone: (removed, kept) =>
     `${removed} ${removed === 1 ? "task" : "tasks"} deleted permanently${kept > 0 ? ` · ${kept} kept, with steps or links` : ""}`,
   emptyFailed: "Couldn’t empty the trash.",
-  emptyChanged:
-    "The trash has changed, so nothing was deleted. The list is up to date. Check it and try again.",
+  emptyChangedTitle: "The contents have changed",
+  emptyChangedBody:
+    "Nothing was deleted. The trash changed after you checked it. The list shows it as it is now.",
+  showChange: "Show the change",
+  hideChange: "Hide the change",
+  changeGone: (title) => `No longer in the trash: ${title}`,
+  changeAdded: (title) => `New in the trash: ${title}`,
+  changeEdited: (title) => `Changed since you checked: ${title}`,
   keptItem: (title, kind) => `“${title}” (${kind})`,
 };
 
@@ -135,6 +151,7 @@ export const eraseSv: EraseLabels = {
       : `Radera ${count} ${count === 1 ? "uppgift" : "uppgifter"} för gott`,
   emptyQuestion: (count, more = false) =>
     `Radera ${more ? "minst " : ""}${count} ${count === 1 ? "uppgift" : "uppgifter"} för gott?`,
+  emptyMoreTitles: (count) => `och ${count} till`,
   emptyDetail: ({ tasks, more, kept, keptCount, named }) => [
     more
       ? "Alla uppgifter i papperskorgen tas bort permanent, utom de som har steg eller länkar kvar."
@@ -155,7 +172,13 @@ export const eraseSv: EraseLabels = {
   emptyDone: (removed, kept) =>
     `${removed} ${removed === 1 ? "uppgift raderad" : "uppgifter raderade"} för gott${kept > 0 ? ` · ${kept} kvar med steg eller länkar` : ""}`,
   emptyFailed: "Det gick inte att tömma papperskorgen.",
-  emptyChanged:
-    "Papperskorgen har ändrats, så inget raderades. Listan är uppdaterad – kontrollera den och försök igen.",
+  emptyChangedTitle: "Innehållet har ändrats",
+  emptyChangedBody:
+    "Inget raderades. Papperskorgen ändrades efter att du granskade den. Listan visar den som den är nu.",
+  showChange: "Visa ändringen",
+  hideChange: "Dölj ändringen",
+  changeGone: (title) => `Inte längre i papperskorgen: ${title}`,
+  changeAdded: (title) => `Ny i papperskorgen: ${title}`,
+  changeEdited: (title) => `Ändrad sedan du granskade: ${title}`,
   keptItem: (title, kind) => `”${title}” (${kind})`,
 };

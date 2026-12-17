@@ -103,6 +103,12 @@ export function useRowWrites({
                   to: task.status,
                   version: task.version,
                   completed: wanted.status === "completed",
+                  // Ticked done with open Steps: the server marked them done with the Task, and the receipt names them.
+                  ...(wanted.status === "completed" &&
+                  item.status !== "completed" &&
+                  (item.open_steps ?? 0) > 0
+                    ? { closedSteps: item.open_steps }
+                    : {}),
                   ...(due
                     ? { due: { from: item.due_at ?? null, label: dueLabel } }
                     : {}),

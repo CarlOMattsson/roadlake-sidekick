@@ -563,7 +563,7 @@ describe("MobileApp views", () => {
       screen.getByRole("button", { name: "Minne och kontroll" }),
     ).toBeVisible();
   });
-  it("shows the Task detail with 'Markera klar (och 1 steg)', the date and edit choices and the Step checks to write, and no control that would be refused", async () => {
+  it("shows the Task detail with 'Markera uppgiften och 1 steg som klara', the date and edit choices and the Step checks to write, and no control that would be refused", async () => {
     const native = fakeNative((request) => {
       if (request.path === `/companion/v1/tasks/${TODAY_ID}/steps`)
         return ok({ items: [STEP], next_cursor: null });
@@ -579,7 +579,9 @@ describe("MobileApp views", () => {
     expect(await screen.findByText("Boka flyttbil")).toBeVisible();
     // The Steps list tells the control how many Steps the press completes too.
     expect(
-      await screen.findByRole("button", { name: "Markera klar (och 1 steg)" }),
+      await screen.findByRole("button", {
+        name: "Markera uppgiften och 1 steg som klara",
+      }),
     ).toBeVisible();
     // The Step check is offered: complete_task_step and update_task_step (uncheck) both have a route.
     expect(

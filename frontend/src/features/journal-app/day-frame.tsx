@@ -343,7 +343,7 @@ export function DayFrame({
         kind="new"
         note={t.newEntryDay(formatLongDate(page.journal_date, t.dateLocale))}
         signatureBase={page.journal_date}
-        submit={write.writeEntry}
+        {...write.form}
         onCancel={() => write.setComposing(false)}
         leaveRef={leaveRef}
       />
@@ -447,7 +447,7 @@ export function DayFrame({
           labels={t}
           kind="new"
           signatureBase={page.journal_date}
-          submit={write.writeEntry}
+          {...write.form}
           onCancel={() => write.setComposing(false)}
           page
         />

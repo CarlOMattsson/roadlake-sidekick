@@ -66,7 +66,9 @@ const apps = {
 // in both languages; measured 396 999 bytes, 387.7 KiB, about 4.4 KiB more than before it.
 // 2026-12-16: 391 KiB to 407 KiB, owner 2026-12-16: raise when it binds. The phone's rooms arrive one by one and
 // each adds a few KiB, so the budget stays a guard rail without stopping a room for a few bytes.
-const GZIP_BUDGET_BYTES = 407 * 1024;
+// 2026-12-17: 407 KiB to 414 KiB for the merged Start, Library, Work, Journal and Communications changes
+// (measured 420 113 bytes, 410.3 KiB).
+const GZIP_BUDGET_BYTES = 414 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

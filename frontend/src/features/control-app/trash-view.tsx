@@ -9,7 +9,6 @@ import {
   trashedWhen,
   type ControlLabels,
 } from "./labels";
-import { ConfirmErase } from "./confirm-erase";
 import {
   ControlRow,
   INLINE_ROWS,
@@ -24,7 +23,14 @@ import { ControlTable } from "./control-table";
 import { focusRowNear } from "./focus-row";
 import { roomOfKind } from "./kind-room";
 import { openTargetOf } from "./open-target";
-import { emptyPlan, emptyScope, emptyScopeText } from "./trash-scope";
+import {
+  EmptyQuestion,
+  EraseQuestion,
+  TrashChanged,
+  trashChange,
+  type TrashChange,
+} from "./trash-empty";
+import { emptyPlan, emptyScope } from "./trash-scope";
 import {
   errorReason,
   writeFailure,
@@ -91,6 +97,8 @@ export function TrashView({
   const [notice, setNotice] = useState<Notice | undefined>();
   // The row a failed restore was on: its notice stands in that row, where the owner is looking, not at the top of the list.
   const [failedRow, setFailedRow] = useState<string | null>(null);
+  // Emptying removed nothing because the trash changed: what differs from the Tasks the question named (null: unknown).
+  const [changed, setChanged] = useState<{ change: TrashChange | null }>();
   // What a saved restore or delete did, in the bar at the foot of the view; the row itself is gone from the list at once.
   const receipt = useReceipt();
   // The question asked before anything is removed for good: one Task, or the whole trash.
@@ -133,16 +141,21 @@ export function TrashView({
     );
   }
 
-  /** Shows the first page as it is now: `known` when it was just read, else read here. */
-  async function reload(known?: TrashList) {
+  /** Shows the first page as it is now: `known` when it was just read, else read here. Undefined when the read failed. */
+  async function reload(known?: TrashList): Promise<TrashList | undefined> {
     readTicket.current++;
     setMore("idle");
-    try {
-      const fresh = known ?? (await transport.trash());
-      change(() => fresh);
-    } catch {
-      // Keep the old rows; the notice already told the owner what happened.
-    }
+    // A failed read keeps the old rows; the notice already told the owner what happened.
+    const fresh = known ?? (await transport.trash().catch(() => undefined));
+    if (fresh) change(() => fresh);
+    return fresh;
+  }
+
+  /** Takes away what the last action said, before the next one. */
+  function clearNotice() {
+    setNotice(undefined);
+    setFailedRow(null);
+    setChanged(undefined);
   }
 
   /** Appends the page after the last one read; a row the list already holds is not shown twice. */
@@ -174,8 +187,7 @@ export function TrashView({
     if (busy) return;
     focusIndex.current = list.items.findIndex((row) => row.id === item.id);
     setBusy(item.id);
-    setNotice(undefined);
-    setFailedRow(null);
+    clearNotice();
     pending.current = keyFor(
       pending.current,
       `${item.kind}:${item.id}:${item.version}`,
@@ -227,8 +239,7 @@ export function TrashView({
     if (busy || !transport.erase) return;
     focusIndex.current = list.items.findIndex((row) => row.id === item.id);
     setBusy(item.id);
-    setNotice(undefined);
-    setFailedRow(null);
+    clearNotice();
     pending.current = keyFor(
       pending.current,
       `erase:${item.id}:${item.version}`,
@@ -270,12 +281,14 @@ export function TrashView({
     }
   }
 
-  /** The trash changed while the question stood open: nothing was removed; say so and show the list as it is now. */
-  async function emptyRefused(fresh?: TrashList) {
+  /**
+   * The trash changed while the question stood open: nothing was removed. It says so, shows the list as it is now, and
+   * keeps which Tasks differ from the ones the question named (`asked`) for "Show the change".
+   */
+  async function emptyRefused(asked: readonly TrashItem[], fresh?: TrashList) {
     setConfirming(null);
-    setFailedRow(EMPTYING);
-    setNotice({ text: labels.emptyChanged });
-    await reload(fresh);
+    clearNotice();
+    setChanged({ change: trashChange(asked, await reload(fresh), labels) });
   }
 
   /**
@@ -291,11 +304,10 @@ export function TrashView({
   async function emptyAll(tasks: readonly TrashItem[]) {
     if (busy || !transport.empty) return;
     setBusy(EMPTYING);
-    setNotice(undefined);
-    setFailedRow(null);
+    clearNotice();
     try {
       const plan = await emptyPlan(list, tasks, transport.trash);
-      if ("changed" in plan) return await emptyRefused(plan.changed);
+      if ("changed" in plan) return await emptyRefused(tasks, plan.changed);
       pending.current = keyFor(pending.current, plan.signature);
       const result = await transport.empty(pending.current.key, plan.expected);
       pending.current = undefined;
@@ -305,7 +317,7 @@ export function TrashView({
     } catch (error) {
       if (errorReason(error) === "trash_changed") {
         pending.current = undefined;
-        return await emptyRefused();
+        return await emptyRefused(tasks);
       }
       setConfirming(null);
       setFailedRow(EMPTYING);
@@ -385,13 +397,10 @@ export function TrashView({
       ),
       below:
         confirming?.what === "task" && confirming.id === item.id ? (
-          <ConfirmErase
-            question={labels.eraseQuestion}
-            subject={title}
-            detail={labels.eraseDetail}
-            note={labels.confirmOnPhone}
-            yes={busy === item.id ? labels.erasing : labels.eraseYes}
-            no={labels.eraseNo}
+          <EraseQuestion
+            labels={labels}
+            title={title}
+            erasing={busy === item.id}
             busy={busy !== null}
             onYes={() => void erase(item)}
             onNo={cancelConfirm}
@@ -424,6 +433,9 @@ export function TrashView({
           <div ref={noticeRef} tabIndex={-1}>
             <NoticeLine notice={notice} locale={labels.locale} />
           </div>
+        ) : null}
+        {changed && !emptyShown ? (
+          <TrashChanged labels={labels} change={changed.change} />
         ) : null}
         {items.length === 0 ? (
           <EmptyState title={labels.trashEmpty} hint={labels.trashEmptyHint} />
@@ -514,8 +526,7 @@ export function TrashView({
               className="sk-btn--secondary sk-btn--compact control-erase-btn"
               disabled={busy !== null || confirming !== null}
               onClick={() => {
-                setNotice(undefined);
-                setFailedRow(null);
+                clearNotice();
                 setConfirming({ what: "all" });
               }}
             >
@@ -524,17 +535,12 @@ export function TrashView({
                 : labels.emptyTasks(tasks.length, list.has_more)}
             </button>
             {confirming?.what === "all" ? (
-              <ConfirmErase
-                question={labels.emptyQuestion(tasks.length, list.has_more)}
-                detail={labels.emptyDetail(emptyScopeText(list, labels))}
-                note={labels.confirmOnPhone}
-                yes={
-                  busy === EMPTYING
-                    ? labels.erasing
-                    : labels.emptyTasks(tasks.length, list.has_more)
-                }
-                no={labels.eraseNo}
+              <EmptyQuestion
+                labels={labels}
+                list={list}
+                tasks={tasks}
                 busy={busy !== null}
+                erasing={busy === EMPTYING}
                 onYes={() => void emptyAll(tasks)}
                 onNo={cancelConfirm}
               />
@@ -543,6 +549,9 @@ export function TrashView({
               <div ref={noticeRef} tabIndex={-1}>
                 <NoticeLine notice={notice} locale={labels.locale} />
               </div>
+            ) : null}
+            {changed ? (
+              <TrashChanged labels={labels} change={changed.change} />
             ) : null}
           </div>
         ) : null}

@@ -81,7 +81,7 @@ describe("Nästa steg on the phone", () => {
     expect(screen.queryByRole("button", { name: "Läs förslaget" })).toBeNull();
 
     await user.click(
-      screen.getByRole("button", { name: "Hoppa över i den här omgången" }),
+      screen.getByRole("button", { name: "Visa nästa förslag" }),
     );
     expect(
       await screen.findByRole("heading", {

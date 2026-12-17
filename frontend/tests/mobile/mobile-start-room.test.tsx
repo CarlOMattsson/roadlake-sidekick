@@ -147,7 +147,11 @@ describe("the Start room on the phone", () => {
     // The phone has no message to send: no Starta. Its main answer copies the exact phrase (with the conversation's
     // id, as a sent one has) to paste in Claude, and copying writes nothing to the server.
     expect(screen.queryByRole("button", { name: "Starta" })).toBeNull();
-    expect(screen.getByText("Starta samtalet i Claude.")).toBeVisible();
+    expect(
+      screen.getByText("Kopiera startfrasen och klistra in den i Claude.", {
+        exact: false,
+      }),
+    ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Kopiera startfras" }));
     expect(await navigator.clipboard.readText()).toBe(
       `Starta det färdiga samtalet ”Morgonplan” (${homeIds.evening}).`,
@@ -160,7 +164,7 @@ describe("the Start room on the phone", () => {
     expect(writes(native)).toEqual([]);
 
     // Skipping is the device tool: its key in the header, the conversation in the body.
-    await user.click(screen.getByRole("button", { name: /Hoppa över idag/ }));
+    await user.click(screen.getByRole("button", { name: /Inte idag/ }));
     await waitFor(() => expect(writes(native)).toHaveLength(1));
     const [skip] = writes(native);
     expect(skip?.path).toBe("/companion/v1/tools/skip_ready_conversation");

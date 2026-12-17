@@ -393,6 +393,8 @@ export function EntryFrame({
           onTrash={trashState.trash}
           onToggleMemory={memory?.toggle}
           memoryExcluded={entry?.memory_excluded === true}
+          onPhone={entry !== undefined && isQueued(queuedIds, entry.id)}
+          memoryKnown={entry?.memory_excluded !== undefined}
         />
       )}
       {phase === "ready" && entry && trashState.trashed && (

@@ -3,7 +3,12 @@
  * invents a part: a block is drawn only when the server sent it, and no count of nothing is shown.
  */
 import type { RoomTarget } from "../../mcp-apps/room-types";
-import { ownerClockTime, relativeDue } from "../../mcp-apps/ui/due";
+import {
+  ownerClockTime,
+  ownerDayNumber,
+  parseDueDay,
+  relativeDue,
+} from "../../mcp-apps/ui/due";
 import type { RowPriorityTier } from "../../mcp-apps/ui/priority-mark";
 import type { ToolResults } from "@/lib/mcp/tool-results.generated";
 import type { HomeLabels } from "./labels";
@@ -102,6 +107,7 @@ export function withoutDone(
       items: today.items.filter((row) => !done.has(row.id)),
       overdue_count: Math.max(0, today.overdue_count - count("overdue")),
       today_count: Math.max(0, today.today_count - count("today")),
+      today_total: Math.max(0, today.today_total - count("today")),
     },
   };
 }
@@ -216,6 +222,47 @@ export function insightSource(start: StartHome): StartWaitingRow | undefined {
 /** How many waiting tasks the rows do not show. */
 export function waitingMore(waiting: StartWaiting): number {
   return Math.max(0, waiting.total - waiting.items.length);
+}
+
+/** One Task of get_work_agenda's waiting view, as far as the waiting rows of Start read it. */
+export type WaitingAgendaItem = {
+  id: string;
+  title: string;
+  version?: number;
+  waiting_since?: string | null;
+  waiting_on_contact_id?: string | null;
+  waiting_on_contact_name?: string | null;
+};
+
+/**
+ * The whole waiting list from get_work_agenda's waiting view, as Start's rows: the Tasks with a waiting date (the ones
+ * Start counts), the longest wait first, and the days counted on the owner's calendar as get_start counts them.
+ */
+export function waitingFromAgenda(
+  items: readonly WaitingAgendaItem[],
+  now: Date,
+): StartWaitingRow[] {
+  const today = ownerDayNumber(now);
+  return items
+    .filter((item) => item.waiting_since)
+    .map((item) => {
+      const since = item.waiting_since!;
+      const day = parseDueDay(since);
+      return {
+        id: item.id,
+        title: item.title,
+        version: item.version ?? 0,
+        waiting_since: since,
+        days: day === null ? 0 : Math.max(0, today - day),
+        contact_id: item.waiting_on_contact_id ?? null,
+        contact_name: item.waiting_on_contact_name?.trim() || null,
+      };
+    })
+    .sort(
+      (a, b) =>
+        Date.parse(a.waiting_since) - Date.parse(b.waiting_since) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
 }
 
 /**

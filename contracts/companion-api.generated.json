@@ -27087,6 +27087,32 @@
       "ToolOutput_list_journal_entries": {
         "additionalProperties": false,
         "properties": {
+          "day_counts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entry_count": {
+                  "minimum": 1,
+                  "title": "Entry Count",
+                  "type": "integer"
+                },
+                "journal_date": {
+                  "format": "date",
+                  "title": "Journal Date",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "journal_date",
+                "entry_count"
+              ],
+              "title": "JournalDayCount",
+              "type": "object"
+            },
+            "maxItems": 366,
+            "title": "Day Counts",
+            "type": "array"
+          },
           "entries": {
             "items": {
               "additionalProperties": false,

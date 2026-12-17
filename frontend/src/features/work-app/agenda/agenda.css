@@ -870,6 +870,35 @@
   border-top: var(--sk-hairline) solid var(--sk-line);
   border-radius: 0 0 var(--sk-radius) var(--sk-radius);
 }
+/* A group with both kinds says under the label which date moves for how many, in the meta line's type. */
+.sidekick-work .work-agenda .work-agenda-move-all-text {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--sk-s1);
+}
+.sidekick-work .work-agenda .work-agenda-move-all-which {
+  color: var(--sk-muted);
+  font: var(--sk-type-meta);
+}
+/* A move that stopped halfway: the warning box after the last row, and Ångra under it in the button's place (its
+   arrow points back). The box keeps the button's 8 of air from the rows. */
+.sidekick-work .work-agenda .work-agenda-move-result {
+  margin-top: var(--sk-s2);
+}
+/* Its Try again stands under the text at every width, so the count reads on one line and the button is not squeezed. */
+.sidekick-work .work-agenda .work-agenda-move-result .sk-message {
+  grid-template-columns: var(--sk-icon, 24px) minmax(0, 1fr);
+}
+.sidekick-work .work-agenda .work-agenda-move-result .sk-message__action {
+  grid-column: 2;
+  justify-self: start;
+}
+.sidekick-work .work-agenda button.work-agenda-move-undo {
+  border-top: 0;
+}
+.sidekick-work .work-agenda button.work-agenda-move-undo > svg {
+  transform: scaleX(-1);
+}
 
 /* A done row whose Undo ran out folds away in 200 ms and leaves its group; with reduced motion it goes at once
    (agenda.tsx skips the fold). Only its own height closes: the rows above do not move. */

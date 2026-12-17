@@ -32,8 +32,9 @@ import "./next-step.css";
  * "Nästa steg" on Start: one card at a time, at most three in a round. A card says what to do (the headline), why now
  * (from the server's closed code) and has one main action: open the Task in Work, open the matter in Communications,
  * or read the matter's draft here. A draft is only read on this page: it is changed and decided in Communications, and
- * nothing here sends, approves or marks anything. "Hoppa över" (named "Hoppa över i den här omgången") takes the card
- * out of the round in the app's memory and writes nothing; the receipt bar offers Ångra.
+ * nothing here sends, approves or marks anything. "Visa nästa" (named "Visa nästa förslag"; "Hoppa över" on the last
+ * card of the round) takes the card out of the round in the app's memory and writes nothing; the receipt bar offers
+ * Ångra.
  *
  * The card is compact: the headline, the reason on one line, then the main action
  * and the skip side by side. A Task of today shown here is not listed again under "Idag och försenat" (home-blocks.tsx),
@@ -126,6 +127,8 @@ export function NextStepBlock({
     const reason = reasonText(item, now, t);
     const openTask = () => go(taskTarget(item));
     const openMatter = () => go(matterTarget(item));
+    // While another card follows in the round the skip is "Visa nästa"; on the last card it is "Hoppa över".
+    const followed = card.position < card.total;
     // The kind (Uppgift, Kommunikation) is said, not shown: the main button names it ("Öppna uppgiften").
     body = (
       <>
@@ -201,13 +204,13 @@ export function NextStepBlock({
           key="skip"
           type="button"
           className={buttonClass("quiet", "sk-btn--compact")}
-          aria-label={words.skip}
+          aria-label={followed ? words.showNextName : words.skip}
           onClick={() => {
             pressed.current = "skip";
             next.skip(item);
           }}
         >
-          {words.skipShort}
+          {followed ? words.showNext : words.skipShort}
         </button>
       </>
     );

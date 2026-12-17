@@ -20,8 +20,9 @@ import {
 import { sectionHeading, stickyHeading } from "./agenda-helpers";
 import { AgendaNotice, rowSpot } from "./agenda-notice";
 import { AgendaRow } from "./agenda-row";
-import { MoveAllOverdue } from "./move-all-overdue";
+import { MoveAllOverdue, MoveAllResult } from "./move-all-overdue";
 import type { AgendaRowContext } from "./row-context";
+import { moveAllKinds, type MoveAllPartial } from "./use-agenda-bulk";
 
 /** The group heading that sticks under the host's navigation while its records scroll under it. */
 function GroupHead({
@@ -55,6 +56,9 @@ export function AgendaSection({
   rows,
   moveAllOffered,
   onMoveAll,
+  movePartial,
+  onRetryMove,
+  onUndoMove,
 }: {
   ctx: AgendaRowContext;
   section: DatedAgendaSection;
@@ -63,20 +67,27 @@ export function AgendaSection({
   /** The host can reschedule in bulk. */
   moveAllOffered: boolean;
   onMoveAll: (records: WorkItemRecord[]) => void;
+  /** A move-all that stopped halfway: its one result replaces the button until its Try again or Ångra is used. */
+  movePartial?: MoveAllPartial;
+  onRetryMove?: () => void;
+  onUndoMove?: () => void;
 }) {
   const { labels: t, now, disabled } = ctx;
   const overdue = section.group === "overdue";
   // The rows still to deal with: what `moveAllOverdue` moves and what the heading counts, one number at once
   // (a row standing for its Ångra is not counted, so the heading and the button agree). Only Tasks: the move takes
   // Tasks alone, and a Step is its Task's to deal with. A tick waiting to be sent counts as done.
-  const movable = rows.open.filter(
+  const movableRows = rows.open.filter(
     (item) =>
       item.kind === "task" &&
       ctx.rows.current(item).status !== "completed" &&
       !ctx.sending.has(item.id.toLowerCase()) &&
       !ctx.rows.triaged[cardKey(item)],
-  ).length;
+  );
+  const movable = movableRows.length;
+  const kinds = moveAllKinds(movableRows, now);
   const heading = sectionHeading(t, section, now, overdue ? movable : 0);
+  const partial = overdue ? movePartial : undefined;
   return (
     <section aria-label={heading}>
       <GroupHead overdue={overdue} focusable>
@@ -107,13 +118,26 @@ export function AgendaSection({
         </ul>
       )}
       {/* The group's action after its last row, so the heading meets its first row. */}
-      {overdue && movable > 0 && moveAllOffered && (
-        <MoveAllOverdue
+      {partial && onRetryMove && onUndoMove ? (
+        <MoveAllResult
           labels={t}
-          count={movable}
+          result={partial}
           disabled={disabled}
-          onMove={() => onMoveAll(section.items)}
+          onRetry={onRetryMove}
+          onUndo={onUndoMove}
         />
+      ) : (
+        overdue &&
+        movable > 0 &&
+        moveAllOffered && (
+          <MoveAllOverdue
+            labels={t}
+            dates={kinds.dates}
+            followUps={kinds.followUps}
+            disabled={disabled}
+            onMove={() => onMoveAll(section.items)}
+          />
+        )
       )}
       {/* A failed `moveAllOverdue` or its Ångra says so under the button, with its Try again. */}
       {overdue && (

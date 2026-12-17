@@ -139,9 +139,14 @@ export function useReady({
  * One conversation that is ready now, as a compact card: its title with "sedan 07:00" on the same
  * line, then the one thing to do and the way out. Where the host can send a message, "Starta" sends the phrase. Where
  * it cannot (the phone has no chat) and the frame has a clipboard, one line says where it starts and the primary answer
- * "Kopiera startfras" copies the exact phrase. With neither, "Säg till Claude" stands on a line of its own over the
- * exact phrase, to say or type. "Hoppa över" (named "Hoppa över idag") is a tertiary text button
- * beside it with its full 48 target: skipping is the way out, never the main act, and the receipt offers Ångra.
+ * "Kopiera startfras" copies the exact phrase; the phrase itself stands under the line, so the owner sees what is
+ * copied. With neither, "Säg till Claude" stands on a line of its own over the exact phrase, to say or type. "Inte idag"
+ * is a tertiary text button beside it with its full 48 target: it lays the conversation aside for today on the server,
+ * it is the way out, never the main act, and the receipt offers Ångra.
+ *
+ * `compact` is the card while "Nästa steg" shows a card above it: the conversation is then the second thing on the
+ * page, so it draws no surface of its own, its copy button is secondary, and the phrase is left to the receipt
+ * ("Kopierad. Klistra in i Claude."). The buttons keep their 48 targets.
  * The answers share one row down to a 320 px phone; where the card is too narrow for both (large text) they stand
  * stacked on purpose, each the card's full width (home.css).
  */
@@ -150,11 +155,14 @@ export function ReadyCard({
   t,
   ready,
   sendMessage,
+  compact = false,
 }: {
   row: StartReadyRow;
   t: HomeLabels;
   ready: ReadyState;
   sendMessage?: (text: string) => Promise<boolean>;
+  /** The second thing on the page, under a "Nästa steg" card: no surface and a secondary act. */
+  compact?: boolean;
 }) {
   const titleId = useId();
   const send =
@@ -169,7 +177,11 @@ export function ReadyCard({
       : undefined;
   return (
     <div aria-busy={busy || undefined}>
-      <article className="sk-card start-ready" aria-labelledby={titleId}>
+      <article
+        className={compact ? "start-ready" : "sk-card start-ready"}
+        data-compact={compact || undefined}
+        aria-labelledby={titleId}
+      >
         <div className="start-ready__head">
           <h4 className="sk-card__title start-ready__title" id={titleId}>
             {row.title}
@@ -179,7 +191,15 @@ export function ReadyCard({
           </span>
         </div>
         {send ? null : ready.copy ? (
-          <p className="start-home-say">{t.copyHint}</p>
+          <p className="start-home-say">
+            {t.copyHint}
+            {compact ? null : (
+              <span className="start-home-say-copied">
+                {`${t.phraseLead}: `}
+                <span className="start-home-say-phrase">{phrase}</span>
+              </span>
+            )}
+          </p>
         ) : (
           <p className="start-home-say">
             <span className="start-home-say-lead">{t.sayInClaude}</span>{" "}
@@ -191,7 +211,10 @@ export function ReadyCard({
             {primary ? (
               <button
                 type="button"
-                className={buttonClass("primary", "sk-btn--compact")}
+                className={buttonClass(
+                  compact ? "secondary" : "primary",
+                  "sk-btn--compact",
+                )}
                 {...held}
                 onClick={busy ? undefined : primary.onPress}
               >

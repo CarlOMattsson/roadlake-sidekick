@@ -63,8 +63,8 @@ export const shoppingEn = {
   /** A bought item's meta line, in "Bought": the day it was ticked off. */
   boughtOn: (date: string) => `bought ${date}`,
   /** Said once above the bought items when their circle is a way back to the open list; with a fine pointer it says click. */
-  buyAgainTip: "Tap the circle to buy again.",
-  buyAgainKeys: "Click the circle to buy again.",
+  buyAgainTip: "Tap the circle to put an item back on the list.",
+  buyAgainKeys: "Click the circle to put an item back on the list.",
   /** The closed offer fold's line, the offer's price and its end (the end of the offer is left out when unknown). */
   offerSummary: (price: string, until: string) =>
     until ? `Offer: ${price} until ${until}` : `Offer: ${price}`,
@@ -175,6 +175,11 @@ export const shoppingEn = {
   queued: "Waiting…",
   /** A purchase made without a network: it waits on the phone and is sent once there is one. */
   waitingForNetwork: "Waiting for connection",
+  /** The status line of an item row whose change waits on the phone for a network. */
+  waitingToSync: "Waiting to sync",
+  /** The names, for assistive technology, of the row's Undo and of the circle, for a purchase waiting on the phone. */
+  undoBoughtNamed: (name: string) => `Undo bought: ${name}`,
+  undoBoughtRing: (name: string) => `Undo marking ${name} as bought`,
   /**
    * Over a list read from the phone's offline copy, with when it was last fetched ("today at 08:00", "yesterday at
    * 18:20", "14 Dec at 09:15"), then `offlineHint`: what still works.
@@ -187,8 +192,6 @@ export const shoppingEn = {
   /** A purchase the phone is sending right now could not be undone (its undo could not be queued): tap again. */
   takeBackSending: (name: string) =>
     `“${name}” is being sent now and the undo could not be queued. Try again`,
-  /** The word of a held row whose change waits on the phone: "Bought · waiting". */
-  heldWaiting: (word: string) => `${word} · waiting`,
   /** A change that could not wait on the phone failed for want of a connection. */
   markOffline: (name: string, bought: boolean) =>
     `No connection: “${name}” wasn’t marked as ${bought ? "bought" : "not bought"}`,
@@ -293,8 +296,8 @@ export const shoppingSv: ShoppingLabels = {
   regularShort: (price: string) => `ord. ${price}`,
   untilDate: (date: string) => `till ${date}`,
   boughtOn: (date: string) => `köpt ${date}`,
-  buyAgainTip: "Tryck på ringen för att köpa igen.",
-  buyAgainKeys: "Klicka på ringen för att köpa igen.",
+  buyAgainTip: "Tryck på ringen för att lägga tillbaka varan på listan.",
+  buyAgainKeys: "Klicka på ringen för att lägga tillbaka varan på listan.",
   offerSummary: (price: string, until: string) =>
     until ? `Erbjudande: ${price} t.o.m. ${until}` : `Erbjudande: ${price}`,
   dateLocale: "sv-SE",
@@ -378,11 +381,13 @@ export const shoppingSv: ShoppingLabels = {
     `Det gick inte att ångra flytten av “${name}”`,
   queued: "Väntar…",
   waitingForNetwork: "Väntar på anslutning",
+  waitingToSync: "Väntar på synk",
+  undoBoughtNamed: (name: string) => `Ångra köpt: ${name}`,
+  undoBoughtRing: (name: string) => `Ångra att ${name} markerades som köpt`,
   offlineCopy: (when: string) => `Offline · hämtad ${when}`,
   offlineHint:
     "Du kan bocka av och lägga till varor. Ändringarna synkas när nätet är tillbaka.",
   waitingCount: (count: number) => `${count} väntar`,
-  heldWaiting: (word: string) => `${word} · väntar`,
   takeBackSending: (name: string) =>
     `”${name}” skickas just nu och ångringen kunde inte köas. Försök igen`,
   markOffline: (name: string, bought: boolean) =>

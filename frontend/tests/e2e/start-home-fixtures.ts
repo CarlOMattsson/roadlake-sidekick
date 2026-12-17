@@ -40,6 +40,7 @@ export const fullStart: StartHome = {
   today: {
     overdue_count: 2,
     today_count: 2,
+    today_total: 2,
     truncated: true,
     items: [
       {

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import { maybeConnection, networkFailure } from "@/features/mcp-apps/ui/states";
+import { UNDO_MS } from "@/features/mcp-apps/ui/undo-hold";
 import { ShoppingView } from "@/features/shopping-app/shopping-view";
 import { shoppingEn, shoppingSv } from "@/features/shopping-app/labels";
 import type {
@@ -549,7 +550,7 @@ describe("the Shopping room in a shop without coverage", () => {
     await waitFor(() => expect(native.queuePurchase).toHaveBeenCalledTimes(1));
     // The ring stays a way back (it takes the purchase out of the outbox); the change form waits for the network.
     const ring = screen.getByRole("button", {
-      name: "Mark Milk as not bought",
+      name: "Undo marking Milk as bought",
     });
     expect(ring).toBeEnabled();
     expect(
@@ -742,7 +743,7 @@ describe("the Shopping room in a shop without coverage", () => {
     const posts = native.requests.filter((r) => r.method === "POST").length;
     // The ring of the held Milk row takes that purchase back out of the outbox: nothing is sent for it.
     await user.click(
-      screen.getByRole("button", { name: "Mark Milk as not bought" }),
+      screen.getByRole("button", { name: "Undo marking Milk as bought" }),
     );
     await waitFor(() =>
       expect(native.takeBackPurchase).toHaveBeenCalledWith({ itemId: MILK }),
@@ -784,6 +785,70 @@ describe("the Shopping room in a shop without coverage", () => {
       await screen.findByRole("button", { name: "Mark Milk as bought" }),
     ).toBeEnabled();
     expect(screen.queryByText(shoppingEn.waitingForNetwork)).toBeNull();
+  });
+
+  it("takes a waiting purchase back with the row's own Undo after the receipt has gone", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({
+        advanceTimers: (ms) => vi.advanceTimersByTime(ms),
+      });
+      const { native } = phone({ online: false });
+      await user.click(
+        await screen.findByRole("button", { name: "Mark Milk as bought" }),
+      );
+      await waitFor(() => expect(native.outbox.size).toBe(1));
+      // The bar's Undo times out; the row moves under the bought fold and keeps its own way back.
+      act(() => {
+        vi.advanceTimersByTime(UNDO_MS + 1_000);
+      });
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("button", { name: shoppingEn.undoPurchase }),
+        ).toBeNull(),
+      );
+      await user.click(await screen.findByRole("button", { name: /Bought/ }));
+      // The rows just moved: a tap waits a moment so it does not land on what slid under the thumb.
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+      const undo = screen.getByRole("button", { name: "Undo bought: Milk" });
+      expect(undo).toHaveTextContent(shoppingEn.undoPurchase);
+      expect(
+        screen.getAllByText(shoppingEn.waitingToSync).length,
+      ).toBeGreaterThan(0);
+      await user.click(undo);
+      await waitFor(() => expect(native.outbox.size).toBe(0));
+      expect(
+        await screen.findByRole("button", { name: "Mark Milk as bought" }),
+      ).toBeEnabled();
+      expect(screen.queryByText(shoppingEn.waitingToSync)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes a new tap on an item whose undo is queued, instead of ignoring it", async () => {
+    const user = userEvent.setup();
+    const { native } = phone({ online: false });
+    await user.click(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    );
+    await waitFor(() => expect(native.outbox.size).toBe(1));
+    native.sending.add(MILK);
+    await user.click(
+      screen.getByRole("button", { name: shoppingEn.undoPurchase }),
+    );
+    await waitFor(() => expect(native.outbox.get(MILK)?.purchased).toBe(false));
+    // The undo waits behind the sending purchase: buying again is one more correction, not a tap that is dropped.
+    await user.click(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    );
+    await waitFor(() =>
+      expect(native.takeBackPurchase).toHaveBeenCalledTimes(2),
+    );
+    await waitFor(() => expect(native.outbox.get(MILK)?.purchased).toBe(true));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("undoes a purchase the phone is already sending by queueing the opposite behind it", async () => {

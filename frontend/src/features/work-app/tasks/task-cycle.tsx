@@ -189,7 +189,7 @@ export function TaskDoneControl({
   disabled: boolean;
   /**
    * How many open Steps the press also completes (the server completes them with the Task): named on the control before
-   * the press, "Markera klar (och 2 steg)", so the consequence is not first found further down the page.
+   * the press, "Markera uppgiften och 2 steg som klara", so the consequence is not first found further down the page.
    */
   openSteps?: number;
   onChoose: (status: TaskStatusValue) => void;

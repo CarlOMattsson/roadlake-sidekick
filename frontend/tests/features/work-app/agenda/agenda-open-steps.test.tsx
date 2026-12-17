@@ -1,18 +1,22 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
 import { fillLabel } from "@/features/work-app/agenda/agenda-undo";
 import { workEn } from "@/features/work-app/shared/labels";
 import type { WorkItemRecord } from "@/features/work-app/transport/transport";
 import {
+  TASK_ID,
   makeTransport,
+  receiptBar,
   renderAgenda,
   resetAgendaEnvironment,
   rowOf,
   task,
 } from "@tests/helpers/agenda-view-fixtures";
 
-// An open Task with open Steps says so in its meta line ("and 2 steps", after the Project), and its ring names them
-// ("Mark … as done (and 2 steps)"), so the ticking is known to close the Steps too. The ring's behaviour is unchanged.
+// An open Task with open Steps says so in its meta line ("2 steps left", after the Project), and its ring names them
+// ("Mark … and its 2 remaining steps as done"), so the ticking is known to close the Steps too. The receipt after the
+// tick names the Steps it marked, and Ångra writes the Task's earlier status back (the server opens those Steps again).
 
 afterEach(resetAgendaEnvironment);
 
@@ -29,7 +33,7 @@ it("an open Task with open Steps shows them after its Project, and its ring name
     open_steps: 2,
   };
   renderAgenda([withSteps], transport);
-  expect(stepsPartOf(task.title)).toBe(workEn.andSteps(2));
+  expect(stepsPartOf(task.title)).toBe(workEn.stepsLeft(2));
   expect(
     screen.getByRole("button", {
       name: fillLabel(workEn.agendaCompleteWithSteps(2), {
@@ -42,7 +46,32 @@ it("an open Task with open Steps shows them after its Project, and its ring name
 it("a Task with open Steps and no other meta says the count alone", () => {
   const { transport } = makeTransport();
   renderAgenda([{ ...task, open_steps: 1 }], transport);
-  expect(stepsPartOf(task.title)).toBe(workEn.stepsCount(1));
+  expect(stepsPartOf(task.title)).toBe(workEn.stepsLeft(1));
+  expect(workEn.stepsLeft(1)).toBe("1 step left");
+});
+
+it("ticking a Task with open Steps names the Steps in the receipt, and Ångra writes the earlier status back", async () => {
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  renderAgenda([{ ...task, status: "in_progress", open_steps: 2 }], transport);
+  await user.click(
+    screen.getByRole("button", {
+      name: fillLabel(workEn.agendaCompleteWithSteps(2), {
+        title: task.title,
+      }),
+    }),
+  );
+  const bar = receiptBar();
+  await waitFor(() => expect(bar).toHaveTextContent(workEn.doneWithSteps(2)));
+  await user.click(within(bar).getByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    expect(mock.updateTask).toHaveBeenLastCalledWith(
+      TASK_ID,
+      2,
+      { status: "in_progress" },
+      expect.any(String),
+    ),
+  );
 });
 
 it("no open Steps, or none counted, means no steps part and the plain ring name", () => {

@@ -11,6 +11,13 @@ import {
   type WorkTransport,
   type WriteFailure,
 } from "../transport/transport";
+import {
+  acknowledgeChange,
+  planChanges,
+  reviewAfter,
+  type PlanChange,
+  type PlanReview,
+} from "./plan-review";
 import { useAiPlanWrite } from "./use-ai-plan-write";
 import { serverRunActive, useAiServerRun } from "./use-ai-server-run";
 
@@ -26,7 +33,9 @@ export type AiApproval = "idle" | "busy" | "approved" | WriteFailure;
  * plan is read again in the background, so its result turns up to review without a new message to Claude; the reads
  * stop when no run is under way or the view closes. `write` is the owner writing the plan by hand, where there is no
  * Claude to ask (use-ai-plan-write.ts); `onTaskChanged` reads the Task again, because writing a plan marks it as
- * possible with AI.
+ * possible with AI. A plan that waits for approval and arrives with other content than the owner read
+ * (plan-review.ts) cannot be approved until the owner has opened the change (`showChange`); the change then stays
+ * listed until the plan is approved.
  */
 export function useAiPlan(
   transport: WorkTransport,
@@ -54,29 +63,59 @@ export function useAiPlan(
   // Bumped when a watched read settles, so the next one is scheduled; and when the watch began.
   const [beats, setBeats] = useState(0);
   const watchedSince = useRef<number | undefined>(undefined);
+  // What the owner has read of the plan, and the changes they opened before approving. Kept per Task for the session,
+  // so a plan changed while the owner was in another room or view is still held when they come back. The review is
+  // held together with the Task it belongs to: the Task can be unknown when the view mounts, and the stored review is
+  // taken up when its id arrives, never replaced by an empty one.
+  const [held, setHeld] = useState<{ id?: string; review: PlanReview }>(() => ({
+    id: taskId,
+    review: (taskId && readPlans.get(taskId)) || {},
+  }));
+  if (held.id !== taskId)
+    setHeld({
+      id: taskId,
+      review: (taskId && readPlans.get(taskId)) || {},
+    });
+  const review = held.review;
+  useEffect(() => {
+    if (held.id) readPlans.set(held.id, held.review);
+  }, [held]);
+  const [shownChanges, setShownChanges] = useState<PlanChange[]>();
+  const see = useCallback((next: WorkAiPlan, own = false) => {
+    setHeld((now) => ({
+      id: now.id,
+      review: reviewAfter(now.review, next, own),
+    }));
+    if (own) setShownChanges(undefined);
+  }, []);
 
   /**
    * Shows a plan that came from a run, a stop or a watched read. When an AI Step's state moved, the Step list is read
    * again so its marks follow; when a watched run ended with something to look at, that is read aloud.
    */
-  const take = useCallback((next: WorkAiPlan) => {
-    const before = shownPlan.current;
-    shownPlan.current = next;
-    setPlan(next);
-    if (!before) return;
-    if (statusesOf(before) !== statusesOf(next)) setStepsKey((n) => n + 1);
-    const ended = next.steps.find(
-      (entry) =>
-        entry.latest_run &&
-        ["to_review", "needs_input", "failed"].includes(
-          entry.latest_run.state,
-        ) &&
-        serverRunActive(
-          before.steps.find((old) => old.step.id === entry.step.id)?.latest_run,
-        ),
-    );
-    if (ended) setFinished(ended.step.title);
-  }, []);
+  const take = useCallback(
+    (next: WorkAiPlan) => {
+      const before = shownPlan.current;
+      shownPlan.current = next;
+      setPlan(next);
+      see(next);
+      if (!before) return;
+      if (statusesOf(before) !== statusesOf(next)) setStepsKey((n) => n + 1);
+      const ended = next.steps.find(
+        (entry) =>
+          entry.latest_run &&
+          ["to_review", "needs_input", "failed"].includes(
+            entry.latest_run.state,
+          ) &&
+          serverRunActive(
+            before.steps.find((old) => old.step.id === entry.step.id)
+              ?.latest_run,
+          ),
+      );
+      if (ended) setFinished(ended.step.title);
+    },
+    [see],
+  );
 
   /** A read in the background (a watched run, or after a stop): a failure keeps the plan on screen. */
   const refresh = useCallback(() => {
@@ -120,6 +159,7 @@ export function useAiPlan(
     (written) => {
       shownPlan.current = written;
       setPlan(written);
+      see(written, true);
       setPhase("ready");
       setApproval("idle");
       onTaskChanged?.();
@@ -138,6 +178,7 @@ export function useAiPlan(
         if (taken !== ticket.current || !mounted.current) return;
         shownPlan.current = result.plan;
         setPlan(result.plan);
+        see(result.plan);
         setPhase("ready");
       },
       (error: unknown) => {
@@ -146,7 +187,7 @@ export function useAiPlan(
         setPhase("error");
       },
     );
-  }, [read, taskId, task?.version, reads, transport, mounted]);
+  }, [read, taskId, task?.version, reads, transport, mounted, see]);
 
   const reload = useCallback(() => setReads((n) => n + 1), []);
   const retry = useCallback(() => {
@@ -155,7 +196,8 @@ export function useAiPlan(
   }, []);
 
   function approve() {
-    if (!plan || !flight.enter()) return;
+    // A plan changed since the owner read it is approved only after the change has been opened.
+    if (!plan || review.changedFrom || !flight.enter()) return;
     const claimed = keyFor(
       pending.current,
       JSON.stringify([plan.task_id, plan.digest]),
@@ -170,6 +212,7 @@ export function useAiPlan(
           if (!mounted.current) return;
           shownPlan.current = result.plan;
           setPlan(result.plan);
+          see(result.plan, true);
           setApproval("approved");
         },
         (error: unknown) => {
@@ -203,6 +246,19 @@ export function useAiPlan(
 
   const server = useAiServerRun(transport, plan, take, refresh);
 
+  // The changes since the owner read the plan, while they have not opened them.
+  const unread = useMemo(
+    () =>
+      review.changedFrom && plan ? planChanges(review.changedFrom, plan) : [],
+    [review.changedFrom, plan],
+  );
+  /** Opens the change: it is listed over the approval, and the plan can be approved as it now is. */
+  function showChange() {
+    if (!plan || !review.changedFrom) return;
+    setShownChanges(unread);
+    setHeld({ id: held.id, review: acknowledgeChange(plan) });
+  }
+
   return {
     shown,
     /** The plan card is drawn: the Task has a plan to show, or the owner is writing one. */
@@ -215,6 +271,11 @@ export function useAiPlan(
     retry,
     approval,
     approve,
+    /** The plan changed since the owner read it: approving waits until the change is opened (`showChange`). */
+    changed: Boolean(review.changedFrom),
+    showChange,
+    /** The changes the owner opened, listed over the approval until the plan is approved or written again. */
+    shownChanges,
     reloadAfterConflict,
     reviewed,
     byStep,
@@ -225,6 +286,9 @@ export function useAiPlan(
   };
 }
 export type AiPlanState = ReturnType<typeof useAiPlan>;
+
+/** The review of each Task's plan this session (by Task id): what the owner read, outliving a closed view. */
+const readPlans = new Map<string, PlanReview>();
 
 const WATCH_FAST_MS = 4_000;
 const WATCH_SLOW_MS = 15_000;

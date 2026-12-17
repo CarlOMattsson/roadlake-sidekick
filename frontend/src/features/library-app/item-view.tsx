@@ -171,7 +171,10 @@ export function ItemView({
             )}
           </p>
         ) : null}
-        {row.reading_state === "read" ? null : (
+        {/* Read, the switch gives way to a line of the same height, so the text under it stays where it was. */}
+        {row.reading_state === "read" ? (
+          <p className="lib-next lib-next--ended">{t.readNextEnded}</p>
+        ) : (
           <div className="lib-next">
             <span aria-hidden="true">{t.readNext}</span>
             <Switch

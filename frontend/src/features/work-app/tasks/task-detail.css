@@ -64,7 +64,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* "Markera klar (och 2 steg)" names what the press also does, so at 320 px with large text it takes a second line
+/* "Markera uppgiften och 2 steg som klara" names what the press also does, so at 320 px with large text it takes a second line
    instead of running past the frame's edge (the compact button is nowrap otherwise). */
 .sidekick-work button.sk-btn--compact.work-task-done {
   min-height: var(--sk-tap);

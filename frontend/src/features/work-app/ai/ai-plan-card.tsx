@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { aiUsageShown } from "../../mcp-apps/ai-usage-shown";
 import { ConfirmationNote } from "../../mcp-apps/ui/confirmation-note";
 import { ChevronDownIcon } from "../../mcp-apps/ui/icons";
+import { MessageBox } from "../../mcp-apps/ui/message-box";
 import { RoomMessageContext } from "../../mcp-apps/ui/room-context";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import { usd } from "../../mcp-apps/ui/usd";
@@ -13,6 +14,7 @@ import {
   type AiLabels,
 } from "./ai-labels";
 import { AiPlanEditor } from "./ai-plan-editor";
+import type { PlanChange } from "./plan-review";
 import type { AiPlanState } from "./use-ai-plan";
 import "./ai.css";
 
@@ -23,7 +25,9 @@ import "./ai.css";
  * - waiting for the owner (a draft, or a plan changed since its approval): the state under the heading, then the
  *   decision in one piece: how many Steps Claude does, each of them with its whole instruction, that the owner does the
  *   rest, what it may cost, what approving starts and does not, and "Godkänn planen" last. Nothing of what is approved
- *   is folded away.
+ *   is folded away, and the Task it is for is named under the heading. A plan that changed after the owner read it
+ *   says "Innehållet har ändrats" with "Visa ändringen" in the approve button's place; once opened, the changes are
+ *   listed over the approval.
  * - approved: "✓ Godkänd 14:02" and one line of where Claude's Steps stand ("Claude gör 1 av 3 steg · 1 att granska");
  *   "Visa planen" opens the same summary. Each Claude Step's run stands on the Step itself in the list below; where the
  *   server runs Steps, "Kör nästa steg" ("Kör igen" after a failure).
@@ -88,6 +92,8 @@ export function AiPlanCard({
       </section>
     );
   const waiting = plan ? needsApproval(plan) : false;
+  // Approving waits until a change made after the owner read the plan has been opened.
+  const approvable = waiting && approveOffered && !ai.changed;
   return (
     <section
       ref={section}
@@ -133,6 +139,8 @@ export function AiPlanCard({
       )}
       {phase === "ready" && plan && plan.state !== "none" && (
         <>
+          {/* The Task the approval is for, on the same surface as the button. */}
+          {waiting && <p className="work-ai-context">{plan.task_title}</p>}
           <PlanState plan={plan} labels={a} locale={locale} />
           {write.status === "saved" && waiting && (
             <p role="status" className="work-ai-meta">
@@ -144,7 +152,19 @@ export function AiPlanCard({
           ) : (
             <p className="work-ai-meta">{progressLine(plan, a)}</p>
           )}
-          {waiting && approveOffered && approval !== "approved" && (
+          {waiting && ai.shownChanges && ai.shownChanges.length > 0 && (
+            <ChangeList changes={ai.shownChanges} labels={a} locale={locale} />
+          )}
+          {waiting && approveOffered && ai.changed && (
+            <MessageBox
+              severity="warning"
+              title={a.planChangedTitle}
+              action={{ label: a.showChange, onClick: ai.showChange }}
+            >
+              {a.planChangedText}
+            </MessageBox>
+          )}
+          {approvable && approval !== "approved" && (
             // What the approval starts and what it does not, right before the button.
             <p className="work-ai-consequence">
               <strong>{a.approveLead}</strong>{" "}
@@ -154,8 +174,7 @@ export function AiPlanCard({
             </p>
           )}
           {confirmsOnPhone &&
-            ((waiting && approveOffered && approval !== "approved") ||
-              server.next) && (
+            ((approvable && approval !== "approved") || server.next) && (
               // The phone's own question comes after the tap; said here, by the buttons, so it is no surprise.
               <p className="work-ai-meta work-ai-lock">{a.confirmOnPhone}</p>
             )}
@@ -176,7 +195,7 @@ export function AiPlanCard({
                 {server.next.ai_status === "failed" ? a.runAgain : a.run}
               </button>
             )}
-            {waiting && approveOffered && (
+            {approvable && (
               <button
                 type="button"
                 className="sk-btn--primary sk-btn--compact"
@@ -219,6 +238,55 @@ export function AiPlanCard({
         </>
       )}
     </section>
+  );
+}
+
+/** One change in the owner's words. */
+function changeText(change: PlanChange, a: AiLabels, locale: string): string {
+  const c = a.planChange;
+  switch (change.kind) {
+    case "task":
+      return c.task(change.title);
+    case "description":
+      return c.description;
+    case "added":
+      return c.added(change.title, change.ai);
+    case "removed":
+      return c.removed(change.title);
+    case "renamed":
+      return c.renamed(change.from, change.to);
+    case "performer":
+      return c.performer(change.title, change.ai);
+    case "instruction":
+      return c.instruction(change.title);
+    case "terms":
+      return c.terms(change.title);
+    case "actions":
+      return c.actions(change.title);
+    case "cap":
+      return c.cap(usd(change.usd, locale));
+  }
+}
+
+/** The changes the owner opened, over the approval: what is new in the plan shown above. */
+function ChangeList({
+  changes,
+  labels: a,
+  locale,
+}: {
+  changes: readonly PlanChange[];
+  labels: AiLabels;
+  locale: string;
+}) {
+  return (
+    <div className="work-ai-changes" role="status">
+      <p className="work-ai-lead">{a.changesHeading}</p>
+      <ul>
+        {changes.map((change, index) => (
+          <li key={index}>{changeText(change, a, locale)}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

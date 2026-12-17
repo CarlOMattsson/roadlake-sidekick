@@ -30,7 +30,7 @@ import "./home.css";
  *
  * A ready conversation is started in the chat: "Starta" sends a phrase that names it (ui/message), and Claude starts
  * it with start_ready_conversation. Its instruction is never on this page and never a button; where the host has no
- * messages the phrase stands as text. "Hoppa över idag" skips it here, with Ångra in the receipt bar. A task of today
+ * messages the phrase stands as text. "Inte idag" lays it aside for today, with Ångra in the receipt bar. A task of today
  * has the Agenda's ring: ticking it leaves the row, the count follows, and Ångra is in the receipt bar (use-task-done).
  *
  * In a wide frame the suggestion inbox (`aside`) stands beside the page, and the page then draws no row to it.
@@ -173,6 +173,7 @@ export function StartHomeView({
         automations={automations}
         priorities={priorities}
         review={review}
+        readWaiting={api.waiting}
         stale={
           read.stale ? (
             <ErrorNotice

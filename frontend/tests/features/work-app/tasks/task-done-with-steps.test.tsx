@@ -170,10 +170,16 @@ describe.each([
 );
 
 it("words the button and the receipt in Swedish and English", () => {
-  expect(workSv.markDoneWithSteps(2)).toBe("Markera klar (och 2 steg)");
-  expect(workSv.doneWithSteps(2)).toBe("Uppgiften och 2 steg är klara.");
-  expect(workEn.markDoneWithSteps(1)).toBe("Mark as done (and 1 step)");
-  expect(workEn.doneWithSteps(2)).toBe("The task and 2 steps are done.");
+  expect(workSv.markDoneWithSteps(2)).toBe(
+    "Markera uppgiften och 2 steg som klara",
+  );
+  expect(workSv.doneWithSteps(2)).toBe(
+    "Uppgiften och 2 steg markerades som klara.",
+  );
+  expect(workEn.markDoneWithSteps(1)).toBe("Mark the task and 1 step as done");
+  expect(workEn.doneWithSteps(2)).toBe(
+    "The task and 2 steps were marked as done.",
+  );
 });
 
 it("after Ångra of a Task done with three Steps, exactly the Step that was done before is done again", async () => {

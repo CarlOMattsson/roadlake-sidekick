@@ -2,18 +2,24 @@ import { Fragment } from "react";
 
 import { relativeDue, workDate } from "../mcp-apps/ui/due";
 import { StatusGlyph } from "../mcp-apps/ui/status-glyph";
-import { draftMeta } from "./card-meta";
+import { draftMeta, lostApproval, waitingDraft } from "./card-meta";
+import { WARNING } from "./draft-status";
 import type { CommunicationsLabels } from "./labels";
 import type { Turn } from "./queue-state";
 import type { ItemRow } from "./transport";
 
-/** One part of a row's meta line; `overdue` draws it (and only it) in the overdue colour. */
-export type MetaPart = { text: string; overdue?: boolean };
+/**
+ * One part of a row's meta line; `overdue` draws it (and only it) in the overdue colour, `review` with ⚠ in the
+ * warning's colour.
+ */
+export type MetaPart = { text: string; overdue?: boolean; review?: boolean };
 
 /**
- * The row's meta line (design 2.2), in the family's order: the time (how late a follow-up is, when to follow up, when
- * a later matter comes back, when it was resolved), the need (only under Waiting on me, where the group does not say
- * it), the draft, the person, the source and the project. No part repeats the group's name.
+ * The row's meta line (design 2.2): the time (how late a follow-up is, when to follow up, when a later matter comes
+ * back, when it was resolved), "Review again" when a change took the draft's approval, the person, the need (only under
+ * Waiting on me, where the group does not say it), the draft, the source and the project. The person comes before the
+ * words the group and the title mostly say already, so a narrow phone cuts those first. No part repeats the group's
+ * name.
  */
 export function rowMetaParts(
   row: ItemRow,
@@ -40,15 +46,18 @@ export function rowMetaParts(
         : { text: labels.followUpOn(day(row.follow_up_on)) },
     );
   }
+  const review = lostApproval(row.draft);
+  if (review)
+    parts.push({ text: labels.approval.stateWithdrawn, review: true });
+  if (row.contact_name) parts.push({ text: row.contact_name });
   // A follow-up with its day already says "follow up"; the need would say it twice.
   if (
     turn === "mine" &&
     !(row.attention === "needs_follow_up" && row.follow_up_on)
   )
     parts.push({ text: labels.rowNeed[row.attention] });
-  const draft = draftMeta(row.draft, labels);
+  const draft = review ? null : draftMeta(row.draft, labels);
   if (draft) parts.push({ text: draft });
-  if (row.contact_name) parts.push({ text: row.contact_name });
   const source = labels.source.names[row.source_kind];
   if (source) parts.push({ text: source });
   if (row.project_title) parts.push({ text: row.project_title });
@@ -76,6 +85,11 @@ function Meta({ parts }: { parts: readonly MetaPart[] }) {
           {index > 0 ? " · " : null}
           {part.overdue ? (
             <span className="comm-overdue">{part.text}</span>
+          ) : part.review ? (
+            <span className="comm-review-again">
+              {WARNING}
+              {part.text}
+            </span>
           ) : (
             part.text
           )}
@@ -175,6 +189,12 @@ export function QueueRow({
       </li>
     );
   const resolved = row.state === "resolved" || settled;
+  // The ring changes the matter only; with a reply waiting it says that nothing is sent.
+  const ringLabel = resolved
+    ? labels.ringReopen(row.title)
+    : waitingDraft(row.draft)
+      ? `${labels.ringResolve(row.title)}. ${labels.approval.resolveSendsNothing}`
+      : labels.ringResolve(row.title);
   return (
     <li
       className="sk-row comm-row"
@@ -186,11 +206,8 @@ export function QueueRow({
       <button
         type="button"
         className="comm-lead comm-ring"
-        aria-label={
-          resolved
-            ? labels.ringReopen(row.title)
-            : labels.ringResolve(row.title)
-        }
+        aria-label={ringLabel}
+        title={ringLabel}
         disabled={ringBusy}
         onClick={onRing}
       >

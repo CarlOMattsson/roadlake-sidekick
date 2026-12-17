@@ -125,6 +125,27 @@ export function useDayWrite({
     });
   }
 
+  /**
+   * A save whose answer never came, looked for on the server: the day is read again, and an entry with the written
+   * title that the day did not hold before is that save. Found, the form closes as after a save and the day shows it.
+   * The day read names titles only, so the text itself is not compared.
+   */
+  function checkSaved(values: { title: string; text: string }) {
+    const journalDate = page.journal_date;
+    const before = new Set(page.entries.map((entry) => entry.id));
+    return transport.getDay(journalDate).then((next) => {
+      const found = next.entries.some(
+        (entry) => !before.has(entry.id) && entry.title === values.title,
+      );
+      if (found && mounted.current) {
+        setComposing(false);
+        setCreated("server");
+        onChange({ ...frame, page: next });
+      }
+      return found;
+    });
+  }
+
   return {
     addOpen,
     setAddOpen,
@@ -138,6 +159,8 @@ export function useDayWrite({
     addAction,
     startComposing,
     writeEntry,
+    /** What the entry form writes with (EntryTextForm `submit` and `checkSaved`). */
+    form: { submit: writeEntry, checkSaved },
     filtered,
   };
 }

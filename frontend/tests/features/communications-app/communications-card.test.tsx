@@ -7,7 +7,7 @@ import {
   weekdayDay,
 } from "@/features/communications-app/card-meta";
 import { InlineCard } from "@/features/communications-app/inline-card";
-import { rowMeta } from "@/features/communications-app/queue-row";
+import { rowMeta, rowMetaParts } from "@/features/communications-app/queue-row";
 import {
   communicationsEn,
   communicationsSv,
@@ -189,20 +189,25 @@ describe("card row meta", () => {
   });
 
   it.each([
-    [communicationsSv, "ändrat efter godkännande", "utkast godkänt"],
-    [communicationsEn, "changed after approval", "draft approved"],
+    [communicationsSv, "granska igen", "Granska igen", "utkast godkänt"],
+    [communicationsEn, "review again", "Review again", "draft approved"],
   ] as const)(
-    "says a draft a change took the approval from is changed after approval, in the card and the queue (%#)",
-    (labels, withdrawn, approved) => {
+    "says a draft a change took the approval from is to be reviewed again, first on the queue's row (%#)",
+    (labels, withdrawn, review, approved) => {
       const marked = {
         approval_withdrawn_at: "2026-12-01T09:40:00Z",
         approval_withdrawn_fields: ["recipients"],
       };
       const lost = row({
         draft: { state: "ready_for_review", ...marked } as ItemRow["draft"],
+        contact_name: "Anna",
       });
       expect(cardRowMeta(lost, labels, NOW).rest).toContain(withdrawn);
-      expect(rowMeta(lost, labels, "mine", NOW)).toContain(withdrawn);
+      const [first, second] = rowMetaParts(lost, labels, "mine", NOW);
+      expect(first).toEqual({ text: review, review: true });
+      // The person before the need, which the group and the title mostly say already.
+      expect(second?.text).toBe("Anna");
+      expect(rowMeta(lost, labels, "mine", NOW)).not.toContain(withdrawn);
       // Approved again, the server's mark is gone; one left on an approved row would not be said.
       const again = row({
         draft: { state: "approved", ...marked } as ItemRow["draft"],

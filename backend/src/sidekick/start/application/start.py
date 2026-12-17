@@ -26,6 +26,7 @@ from sidekick.start.application.compose import (
     AgendaSource,
     BriefTaskRecord,
     ClosedRecord,
+    brief_task_record,
     read_agenda,
     tasks_from_agenda,
 )
@@ -96,8 +97,11 @@ class StartTodayRow(BriefTaskRecord):
 class StartToday(ClosedRecord):
     overdue_count: int
     today_count: int
+    today_total: int
+    """How many tasks are due today, however many rows `items` shows; equal to `today_count`."""
     items: list[StartTodayRow]
-    """At most `TODAY_ROW_LIMIT` rows, the oldest due first."""
+    """At most `TODAY_ROW_LIMIT` rows, the oldest due first; when tasks are due today and the
+    oldest overdue ones would fill every row, the last row is the first task due today."""
     truncated: bool
 
 
@@ -365,11 +369,12 @@ class _Composer:
         items, capped = agenda
         brief = tasks_from_agenda(items, capped, show_project="projects:read" in self.actor.scopes)
         if brief.overdue_count or brief.today_count:
-            rows = brief.items[:TODAY_ROW_LIMIT]
+            rows = _today_rows(items, show_project="projects:read" in self.actor.scopes)
             tiers = self._tiers_of(rows)
             self.parts["today"] = StartToday(
                 overdue_count=brief.overdue_count,
                 today_count=brief.today_count,
+                today_total=brief.today_count,
                 items=[
                     StartTodayRow.model_validate(
                         {**row.model_dump(), "priority_tier": tiers.get(row.id)}
@@ -582,6 +587,20 @@ def compose_start(
         composer.review()
     composer.next_step()
     return composer.finish(locale)
+
+
+def _today_rows(items: Sequence[AgendaItem], *, show_project: bool) -> list[BriefTaskRecord]:
+    """The first `TODAY_ROW_LIMIT` overdue or due-today rows, in agenda order. A task due today
+    always has a row: when overdue rows would fill them all, the first task due today replaces
+    the last of them, so the count of the day never shows without a row to act on."""
+
+    listed = [item for item in items if item.agenda_group in ("overdue", "today")]
+    shown = listed[:TODAY_ROW_LIMIT]
+    if all(item.agenda_group != "today" for item in shown):
+        first_today = next((item for item in listed if item.agenda_group == "today"), None)
+        if first_today is not None:
+            shown = [*shown[: TODAY_ROW_LIMIT - 1], first_today]
+    return [brief_task_record(item, show_project=show_project) for item in shown]
 
 
 def _whole_days(delta: timedelta) -> int:

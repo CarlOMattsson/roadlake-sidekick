@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { WebLink } from "../library-app/markdown-view";
 import { ChevronDownIcon, LeaveIcon } from "../mcp-apps/ui/icons";
 import type { DraftPart, ServerDraft } from "./draft-state";
+import { recipientParts, type RecipientChange } from "./recipient-change";
 import type { CommunicationsLabels } from "./labels";
 import { sourceUrl } from "./sources";
 import type { ItemDetail, ReplyTarget, SourceKind } from "./transport";
@@ -154,29 +155,37 @@ function Fact({
 }
 
 /**
- * "Anna Andersson <anna@example>" as the name over its address, without the brackets; anything else as it stands. The
- * address is what the reply goes to, so every address has the same size and contrast whether a name stands over it or
- * not; the name is the smaller line.
+ * One recipient: the name over its address. The address is what the reply goes to, so every address has the same size
+ * and contrast whether a name stands over it or not; the name is the smaller line. A recipient a change added since the
+ * approval carries a mark over it; one it removed is struck through and named as removed, after the ones the reply goes
+ * to, so it is never read as one of them.
  */
-function Recipient({ value }: { value: string }) {
-  const match = /^\s*"?([^"<]*?)"?\s*<([^<>\s]+)>\s*$/.exec(value);
-  if (!match?.[1])
-    return <bdi className="comm-letter__who">{breakable(value)}</bdi>;
+function Recipient({
+  value,
+  mark,
+}: {
+  value: string;
+  mark?: { tone: "added" | "removed"; word: string };
+}) {
+  const { name, address } = recipientParts(value);
+  const removed = mark?.tone === "removed";
+  const shown = removed ? <del>{breakable(address)}</del> : breakable(address);
   return (
-    <span className="comm-letter__who">
-      <bdi className="comm-letter__name">{match[1]}</bdi>
-      <bdi>{breakable(match[2] ?? "")}</bdi>
+    <span className="comm-letter__who" data-mark={mark?.tone}>
+      {mark ? <span className="comm-letter__mark">{mark.word}</span> : null}
+      {name ? <bdi className="comm-letter__name">{name}</bdi> : null}
+      <bdi>{shown}</bdi>
     </span>
   );
 }
 
 /**
- * An address that may break after its @ and before a dot, so a long one on a narrow phone wraps at a seam rather than
- * leaving one letter on a line of its own; it is never cut short.
+ * An address that may break after its @ only, so on a narrow phone the name and the domain each stay whole; a part wider
+ * than the line by itself still wraps (overflow-wrap), and nothing is cut short.
  */
 function breakable(address: string): ReactNode[] {
   return address
-    .split(/(?<=@)|(?=\.)/)
+    .split(/(?<=@)/)
     .flatMap((part, index) =>
       index > 0 ? [<wbr key={index} />, part] : [part],
     );
@@ -193,6 +202,7 @@ export function LetterHead({
   labels,
   onOpenLink,
   changed = [],
+  recipientsChanged = null,
 }: {
   draft: ServerDraft;
   item?: ItemDetail;
@@ -200,8 +210,12 @@ export function LetterHead({
   onOpenLink?: OpenLink;
   /** The parts that changed since the owner saw the draft, each marked at its name (DraftEditor.changes). */
   changed?: readonly DraftPart[];
+  /** Who was added and removed since the approval, when known (`recipientChange`). */
+  recipientsChanged?: RecipientChange | null;
 }) {
   const t = labels.approval;
+  const added = new Set(recipientsChanged?.added ?? []);
+  const removed = recipientsChanged?.removed ?? [];
   const mark = (part: DraftPart) =>
     changed.includes(part) ? t.changedMark : undefined;
   const { provider, recipients, replyTarget } = draft;
@@ -215,9 +229,26 @@ export function LetterHead({
         changed={mark("recipients")}
       >
         {recipients.length > 0
-          ? recipients.map((recipient, index) => (
-              <Recipient key={index} value={recipient} />
-            ))
+          ? [
+              ...recipients.map((recipient, index) => (
+                <Recipient
+                  key={index}
+                  value={recipient}
+                  mark={
+                    added.has(recipient)
+                      ? { tone: "added", word: t.addedMark }
+                      : undefined
+                  }
+                />
+              )),
+              ...removed.map((recipient, index) => (
+                <Recipient
+                  key={`removed-${index}`}
+                  value={recipient}
+                  mark={{ tone: "removed", word: t.removedMark }}
+                />
+              )),
+            ]
           : replyTarget
             ? t.toThread
             : provider === null && draft.label.trim()
@@ -266,12 +297,14 @@ export function DraftLetter({
   labels,
   onOpenLink,
   changed,
+  recipientsChanged,
 }: {
   draft: ServerDraft;
   item?: ItemDetail;
   labels: CommunicationsLabels;
   onOpenLink?: OpenLink;
   changed?: readonly DraftPart[];
+  recipientsChanged?: RecipientChange | null;
 }) {
   return (
     <div
@@ -284,6 +317,7 @@ export function DraftLetter({
         labels={labels}
         onOpenLink={onOpenLink}
         changed={changed}
+        recipientsChanged={recipientsChanged}
       />
       {draft.erased ? (
         <p className="comm-hint">{labels.approval.textErased}</p>

@@ -234,9 +234,12 @@ it("moves the follow-up that has come too, only the follow-up of a Task that is 
     ),
   });
   renderAgenda([both, followOnly, plain], transport);
-  await user.click(
-    screen.getByRole("button", { name: workEn.moveAllOverdue(3) }),
-  );
+  // The button says which date moves for how many: two due dates, one follow-up.
+  const button = screen.getByRole("button", {
+    name: new RegExp(`^${workEn.moveAllOverdue(3)}`),
+  });
+  expect(button).toHaveTextContent(workEn.moveAllWhich(2, 1));
+  await user.click(button);
   await waitFor(() => expect(mock.updateTask).toHaveBeenCalledTimes(2));
   // The due date moves for the Tasks that are overdue by it, and for no other.
   expect(
@@ -333,6 +336,8 @@ it("a move cut off after its first 20 offers Ångra for what moved, names what i
   expect(
     (reschedule.mock.calls[2]![0] as { taskId: string }[]).map((r) => r.taskId),
   ).toEqual(["t-21", "t-22"]);
+  // The retry lands: one whole move of all 22, whose Ångra puts back every one of them (with the first 20).
+  await within(receiptBar()).findByText(workEn.moveAllDone(22));
 });
 
 it("Ångra of a move cut off halfway writes back each of the moved Tasks' own date and time", async () => {
@@ -368,12 +373,21 @@ it("Ångra of a move cut off halfway writes back each of the moved Tasks' own da
   await user.click(
     screen.getByRole("button", { name: workEn.moveAllOverdue(21) }),
   );
-  const bar = receiptBar();
-  await within(bar).findByText(workEn.moveAllPartial(20, 21));
-  const undo = within(bar).getByRole("button", { name: workEn.agendaUndo });
+  // One result in the Overdue group, not a receipt with a tick: how many moved, which did not, Try again and Ångra.
+  await screen.findByText(workEn.moveAllPartial(20, 21));
+  expect(
+    screen.getByText(workEn.moveAllLeftOne("Uppgift 21", false)),
+  ).toBeInTheDocument();
+  expect(receiptBar()).not.toHaveTextContent(workEn.moveAllPartial(20, 21));
+  expect(
+    screen.queryByRole("button", { name: workEn.moveAllOverdue(1) }),
+  ).toBeNull();
+  const undo = screen.getByRole("button", { name: workEn.moveAllUndo(20) });
   await waitFor(() => expect(undo).toBeEnabled());
   await user.click(undo);
   await waitFor(() => expect(mock.updateTask).toHaveBeenCalledTimes(20));
+  // The bar then says how many moves were undone.
+  await within(receiptBar()).findByText(workEn.moveAllRestored(20));
   const back = (mock.updateTask.mock.calls as unknown[][]).map(
     ([id, version, changes]) => [id, version, changes],
   );
@@ -394,4 +408,9 @@ it("words the button with all of the group, and a move cut off halfway, in Swedi
   expect(workSv.moveAllLeft(2)).toBe("2 uppgifter kunde inte flyttas.");
   expect(workSv.moveAllLeft(1)).toBe("1 uppgift kunde inte flyttas.");
   expect(workEn.moveAllLeft(1)).toBe("1 task couldn’t be moved.");
+  expect(workSv.moveAllUndo(5)).toBe("Ångra 5 flyttar");
+  expect(workSv.moveAllFollowUps(1)).toBe("Flytta uppföljningen till imorgon");
+  expect(workSv.moveAllLeftOne("Svar om nycklarna", true)).toBe(
+    "Uppföljningen för ”Svar om nycklarna” kunde inte flyttas.",
+  );
 });

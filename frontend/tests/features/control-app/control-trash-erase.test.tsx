@@ -14,6 +14,7 @@ import {
   type ControlLabels,
 } from "@/features/control-app/labels";
 import { trashItem } from "@tests/helpers/trash-item";
+import { trashChange } from "@/features/control-app/trash-empty";
 import { TrashView } from "@/features/control-app/trash-view";
 import type {
   EmptyResult,
@@ -507,6 +508,12 @@ describe("emptying the trash", () => {
       name: "Radera 2 uppgifter för gott?",
     });
     expect(question).toHaveFocus();
+    // The Tasks that go, by title: the very set the yes is about.
+    expect(
+      within(within(question).getByRole("list"))
+        .getAllByRole("listitem")
+        .map((one) => one.textContent),
+    ).toEqual(["Förbered pitchen", "Boka lokal"]);
     for (const line of [
       "Båda uppgifterna tas bort permanent, utom de som har steg eller länkar kvar.",
       "”Kort dagbok” (dagboksanteckning) ligger kvar i papperskorgen och kan återställas.",
@@ -635,12 +642,24 @@ describe("emptying the trash", () => {
   });
 
   it.each([
-    ["a task was added elsewhere", [task, second, { ...task, id: "new" }]],
-    ["a task was restored elsewhere", [second]],
-    ["a task was changed elsewhere", [{ ...task, version: 9 }, second]],
+    [
+      "a task was added elsewhere",
+      [task, second, { ...task, id: "new", label: "Ny sak" }],
+      "Ny i papperskorgen: Ny sak",
+    ],
+    [
+      "a task was restored elsewhere",
+      [second],
+      "Inte längre i papperskorgen: Förbered pitchen",
+    ],
+    [
+      "a task was changed elsewhere",
+      [{ ...task, version: 9 }, second],
+      "Ändrad sedan du granskade: Förbered pitchen",
+    ],
   ])(
-    "removes nothing when %s while the question stood open (the server says the trash changed), and shows the list as it is now",
-    async (_, now) => {
+    "removes nothing when %s while the question stood open (the server says the trash changed), shows the list as it is now and the change",
+    async (_, now, line) => {
       const user = userEvent.setup();
       const { transport, empty } = makeTransport({
         empty: vi.fn<Empty>(() =>
@@ -661,17 +680,27 @@ describe("emptying the trash", () => {
         }),
       );
 
+      expect(await screen.findByText("Innehållet har ändrats")).toBeVisible();
       expect(
-        await screen.findByText(
-          "Papperskorgen har ändrats, så inget raderades. Listan är uppdaterad – kontrollera den och försök igen.",
+        screen.getByText(
+          "Inget raderades. Papperskorgen ändrades efter att du granskade den. Listan visar den som den är nu.",
         ),
       ).toBeVisible();
       expect(empty).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("group")).toBeNull();
       expect(screen.queryByRole("button", { name: "Försök igen" })).toBeNull();
       await waitFor(() =>
-        expect(screen.getAllByRole("listitem")).toHaveLength(now.length),
+        expect(
+          within(screen.getByRole("list", { name: "Borttaget" })).getAllByRole(
+            "listitem",
+          ),
+        ).toHaveLength(now.length),
       );
+      const show = screen.getByRole("button", { name: "Visa ändringen" });
+      expect(show).toHaveAttribute("aria-expanded", "false");
+      await user.click(show);
+      expect(show).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText(line)).toBeVisible();
     },
   );
 
@@ -694,11 +723,7 @@ describe("emptying the trash", () => {
         }),
       );
 
-      expect(
-        await screen.findByText(
-          "Papperskorgen har ändrats, så inget raderades. Listan är uppdaterad – kontrollera den och försök igen.",
-        ),
-      ).toBeVisible();
+      expect(await screen.findByText("Innehållet har ändrats")).toBeVisible();
       expect(empty).not.toHaveBeenCalled();
     },
   );
@@ -752,5 +777,40 @@ describe("emptying the trash", () => {
     expect(
       await screen.findByText("2 tasks deleted permanently"),
     ).toBeVisible();
+  });
+});
+
+describe("what changed in the trash since the question", () => {
+  const row = (id: string, label: string, version = 1) =>
+    trashItem({ kind: "task", id, label, version });
+  const list = (items: TrashItem[], has_more: boolean): TrashList => ({
+    items,
+    has_more,
+    next_cursor: has_more ? "page-2" : null,
+  });
+  const asked = [row("a", "Alpha"), row("b", "Beta")];
+
+  it("names a Task missing from the whole list as gone, and a new one as added", () => {
+    expect(
+      trashChange(asked, list([row("b", "Beta"), row("c", "Gamma")], false), {
+        hiddenTitle: "Hidden",
+      }),
+    ).toEqual({ gone: ["Alpha"], added: ["Gamma"], edited: [] });
+  });
+
+  it("does not call a Task gone when more pages stand behind the read", () => {
+    expect(
+      trashChange(asked, list([row("b", "Beta"), row("c", "Gamma")], true), {
+        hiddenTitle: "Hidden",
+      }),
+    ).toEqual({ gone: [], added: ["Gamma"], edited: [] });
+  });
+
+  it("says nothing when the read with more pages shows no difference", () => {
+    expect(
+      trashChange(asked, list([row("a", "Alpha"), row("b", "Beta")], true), {
+        hiddenTitle: "Hidden",
+      }),
+    ).toBeNull();
   });
 });

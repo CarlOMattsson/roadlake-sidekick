@@ -23,7 +23,7 @@ type Params = {
  * place with its Undo (`held`) until the server's reply replaces the row.
  *
  * Offline (the mobile app): a purchase that got no answer waits in the phone's outbox (`waiting`, item id → the state
- * that will be sent). The row keeps that state and says `waitingForNetwork` instead of going back. A new tap on it (its
+ * that will be sent). The row keeps that state and says `waitingToSync` instead of going back. A new tap on it (its
  * ring, or the bar's Ångra) takes the purchase back out of the outbox before it is sent (`canTakeBack`), so nothing reaches
  * the server twice; where the phone cannot take it back the row takes no tap until the outbox has sent it. When the
  * outbox has run and the row has left it, the list is read again.
@@ -45,6 +45,9 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
   const [waiting, setWaiting] = useState<Record<string, boolean>>({});
   // The same, for the handlers: every change of `waiting` is made through it first.
   const waitingNow = useRef(waiting);
+  // The ids whose waiting change this view saw queued as a purchase. A queued undo waits as "not bought", the same state
+  // an item added offline waits in; only these ids tell the two apart, so a tap after a queued undo is a purchase again.
+  const queuedHere = useRef(new Set<string>());
   const offline = transport.offline;
   /** The outbox as read; a row that has left it was sent (or refused), so the list is read again. */
   const applyOutbox = useCallback(
@@ -53,6 +56,8 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
         (id) => !queued.has(id),
       );
       waitingNow.current = Object.fromEntries(queued);
+      for (const id of queuedHere.current)
+        if (!queued.has(id)) queuedHere.current.delete(id);
       setWaiting(waitingNow.current);
       if (sent) void reload();
     },
@@ -89,11 +94,14 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
   );
   /**
    * Whether a tap on a row waiting in the outbox takes its purchase back: the phone can do it, and the row is a purchase
-   * (a queued buy, or a change ticked in this view; an item added offline also waits, as not bought, and is no purchase).
+   * (a queued buy, a queued undo of one, or a change ticked in this view; an item added offline also waits, as not
+   * bought, and is no purchase).
    */
   const canTakeBack = (id: string) =>
     Boolean(offline?.takeBackPurchase) &&
-    (waitingNow.current[id] === true || id in held);
+    (waitingNow.current[id] === true ||
+      id in held ||
+      (id in waitingNow.current && queuedHere.current.has(id)));
   /** Forgets every purchase of the list that was left (held rows, asked states, keys, unsure deliveries). */
   function resetPurchases() {
     setHeld({});
@@ -196,6 +204,7 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
             const rest = { ...waitingNow.current };
             delete rest[id];
             waitingNow.current = rest;
+            queuedHere.current.delete(id);
             setWaiting(rest);
           }
           settle();
@@ -262,6 +271,7 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
             ...waitingNow.current,
             [id]: queued.purchased,
           };
+          queuedHere.current.add(id);
           setWaiting(waitingNow.current);
           settle();
           // The outbox may have run before this answer came (its change was handled first and did not know the row):

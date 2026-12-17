@@ -7,7 +7,7 @@ import { KeyScope } from "../../mcp-apps/ui/key-scope";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
 import { boughtOnText, buyAgainUsed, holdUsed, itemMeta } from "./helpers";
 import { ItemEditor } from "./item-editor";
-import { hasQuickChanges, hasRowMenu, RowMenu, RowQuick } from "./row-quick";
+import { hasQuickChanges, hasRowPanel, RowMenu, RowQuick } from "./row-quick";
 import { heldWord, isHolding, queuedMark, rowFailure } from "./row-parts";
 import type { RowEnv } from "./row-parts";
 import { useRowKeys } from "./use-row-keys";
@@ -36,24 +36,33 @@ export function StoreRow({
   // Under the `boughtCount` fold a bought row says the day it was bought; in its place (held) it keeps the meta line it
   // had, so ticking it never changes its height. The folded card (one phone screen) draws the name and amount only;
   // the row opens the rest, as "Show all" and the full list show it.
-  const meta = env.folded
+  const waiting = item.id in env.waiting;
+  const rowMeta = env.folded
     ? ""
     : item.purchased && !inPlace
       ? boughtOnText(item, t)
       : itemMeta(item, t);
+  // A change waiting for a network is told on the status line under the name, where "bought 2 Nov" stands, and the
+  // name and amount keep their own colour: the filled ring and this line carry the state, not a faded row.
+  const meta = waiting
+    ? rowMeta
+      ? `${t.waitingToSync} · ${rowMeta}`
+      : t.waitingToSync
+    : rowMeta;
   // A row that cannot be changed (an archived list, or a change still in the phone's outbox) cannot be opened either.
-  const locked = env.archived || item.id in env.waiting;
-  // The ring of a purchase still waiting there takes it back out of the outbox, so a wrong tap offline can be undone.
-  const ringLocked =
-    env.archived || (item.id in env.waiting && !env.canTakeBack(item.id));
+  const locked = env.archived || waiting;
+  // The ring of a change still waiting there takes it back out of the outbox, so a wrong tap offline can be undone.
+  const takesBack = waiting && !env.archived && env.canTakeBack(item.id);
+  const ringLocked = env.archived || (waiting && !takesBack);
+  // A waiting purchase says Undo on its status line (and the ring does the same: a correction, not a new purchase).
+  const undoable = takesBack && item.purchased;
   // An open row can step its amount and move to another list without opening the change form.
   const quick = hasQuickChanges(item, env, Boolean(locked), holding);
   // A held row that had the quick changes keeps their room, unseen, and says `bought` there: its text keeps the width
-  // it had, so a long name wraps as before and the row keeps its height. A held row that now waits on the phone keeps
-  // that room too, and says it there (`heldWaiting`), so going to the outbox never moves the rows under the thumb.
-  const waiting = item.id in env.waiting;
+  // it had, so a long name wraps as before and the row keeps its height. A held row that now waits on the phone has the
+  // status line instead.
   const heldSlot =
-    holding && !env.archived && Boolean(env.onStep && env.onMove);
+    holding && !waiting && !env.archived && Boolean(env.onStep && env.onMove);
   const [menuOpen, setMenuOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -63,7 +72,7 @@ export function StoreRow({
     <li
       className={`shopping-store-item${holding ? " shopping-held-item" : ""}${
         env.archived ? " shopping-store-item--archived" : ""
-      }`}
+      }${waiting ? " shopping-store-item--waiting" : ""}`}
       aria-busy={rowQueue.pending(item.id) > 0 || undefined}
     >
       {/* Arbetes grammar: two sibling buttons, never nested. The ring ticks; the rest of the row opens the
@@ -80,11 +89,15 @@ export function StoreRow({
           type="button"
           className="shopping-ring"
           disabled={ringLocked}
-          aria-label={(item.purchased ? t.markOpen : t.markBought)(item.name)}
+          aria-label={
+            undoable
+              ? t.undoBoughtRing(item.name)
+              : (item.purchased ? t.markOpen : t.markBought)(item.name)
+          }
           onClick={() => {
             // The tip names the ring too: the first tap on one has taught it.
             holdUsed();
-            if (item.purchased) buyAgainUsed();
+            if (item.purchased && !undoable) buyAgainUsed();
             env.onToggle(item);
           }}
         >
@@ -126,7 +139,7 @@ export function StoreRow({
             {/* The name and the amount share one baseline. */}
             <span className="shopping-store-text">
               <span className="shopping-store-name">{item.name}</span>
-              {holding && !heldSlot ? (
+              {holding && !heldSlot && !waiting ? (
                 <span className="shopping-held" aria-hidden="true">
                   {amount
                     ? `${heldWord(item, env)} · ${amount}`
@@ -148,6 +161,16 @@ export function StoreRow({
             </span>
           )}
         </button>
+        {undoable && (
+          <button
+            type="button"
+            className="sk-btn sk-btn--quiet sk-btn--compact shopping-row-undo"
+            aria-label={t.undoBoughtNamed(item.name)}
+            onClick={() => env.onToggle(item)}
+          >
+            {t.undoPurchase}
+          </button>
+        )}
         {quick && (
           <RowQuick
             item={item}
@@ -170,15 +193,11 @@ export function StoreRow({
                 onToggleMenu={() => undefined}
               />
             </span>
-            <span className="shopping-held">
-              {waiting
-                ? t.heldWaiting(heldWord(item, env))
-                : heldWord(item, env)}
-            </span>
+            <span className="shopping-held">{heldWord(item, env)}</span>
           </span>
         )}
       </KeyScope>
-      {quick && menuOpen && hasRowMenu(item, env) && (
+      {quick && menuOpen && hasRowPanel(item, env) && (
         <RowMenu
           item={item}
           env={env}

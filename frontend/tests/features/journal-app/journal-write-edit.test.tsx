@@ -188,6 +188,120 @@ describe("writing a new entry", () => {
     expect(writeEntry.mock.calls[1]![1]).toBe(writeEntry.mock.calls[0]![1]);
   });
 
+  it("offers Try again only when Sidekick answered that the save failed", async () => {
+    const user = userEvent.setup();
+    const writeEntry = vi
+      .fn()
+      .mockRejectedValueOnce(new HostToolError("unavailable"))
+      .mockResolvedValue({ entry });
+    render(
+      <JournalView
+        transport={transport({ writeEntry })}
+        initial={dayRoot}
+        labels={journalSv}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: journalSv.addEntry }));
+    await user.type(screen.getByLabelText(journalSv.titleLabel), "Rubrik");
+    await user.type(screen.getByLabelText(journalSv.entryTextLabel), "Ord");
+    await user.click(screen.getByRole("button", { name: journalSv.save }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      journalSv.entryCreateFailed,
+    );
+    expect(
+      screen.queryByRole("button", { name: journalSv.checkStatus }),
+    ).toBeNull();
+    expect(screen.getByLabelText(journalSv.titleLabel)).toHaveValue("Rubrik");
+    expect(screen.getByLabelText(journalSv.entryTextLabel)).toHaveValue("Ord");
+    await user.click(screen.getByRole("button", { name: "Försök igen" }));
+    await waitFor(() => expect(writeEntry).toHaveBeenCalledTimes(2));
+    expect(writeEntry.mock.calls[1]![1]).toBe(writeEntry.mock.calls[0]![1]);
+  });
+
+  it("asks to check the status when no answer came after the save was sent", async () => {
+    const user = userEvent.setup();
+    // The host's request timed out: the write was sent, its outcome is not known.
+    const writeEntry = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Host request failed"));
+    const savedThere: JournalEntry = {
+      ...entry,
+      id: "019f0000-0000-7000-8000-0000000000e9",
+      title: "Title",
+    };
+    const getDay = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Host request failed"))
+      .mockResolvedValueOnce({
+        ...emptyDay("2026-10-24"),
+        entries: [savedThere],
+      });
+    render(
+      <JournalView
+        transport={transport({ writeEntry, getDay })}
+        initial={dayRoot}
+        labels={journalEn}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
+    await user.type(screen.getByLabelText(journalEn.titleLabel), "Title");
+    await user.type(screen.getByLabelText(journalEn.entryTextLabel), "Words");
+    await user.click(screen.getByRole("button", { name: journalEn.save }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      journalEn.entrySaveUnknown,
+    );
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByLabelText(journalEn.entryTextLabel)).toHaveValue(
+      "Words",
+    );
+    // The first check cannot reach the server either: the question stays open and the text stays.
+    await user.click(
+      screen.getByRole("button", { name: journalEn.checkStatus }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      journalEn.entryCheckFailed,
+    );
+    expect(screen.getByLabelText(journalEn.entryTextLabel)).toHaveValue(
+      "Words",
+    );
+    // The second finds the entry: the form closes as after a save, and nothing is sent again.
+    await user.click(
+      screen.getByRole("button", { name: journalEn.checkStatus }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByLabelText(journalEn.entryTextLabel)).toBeNull(),
+    );
+    expect(writeEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns an open outcome into Try again when the check finds no entry", async () => {
+    const user = userEvent.setup();
+    const writeEntry = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Host request failed"))
+      .mockResolvedValue({ entry });
+    render(
+      <JournalView
+        transport={transport({ writeEntry })}
+        initial={dayRoot}
+        labels={journalEn}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
+    await user.type(screen.getByLabelText(journalEn.titleLabel), "Title");
+    await user.type(screen.getByLabelText(journalEn.entryTextLabel), "Words");
+    await user.click(screen.getByRole("button", { name: journalEn.save }));
+    await user.click(
+      await screen.findByRole("button", { name: journalEn.checkStatus }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      journalEn.entryCreateFailed,
+    );
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(writeEntry).toHaveBeenCalledTimes(2));
+    expect(writeEntry.mock.calls[1]![1]).toBe(writeEntry.mock.calls[0]![1]);
+  });
+
   it("closes at once without text and asks first with unsaved text", async () => {
     const user = userEvent.setup();
     render(

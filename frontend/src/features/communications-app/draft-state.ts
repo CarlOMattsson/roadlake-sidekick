@@ -203,6 +203,11 @@ export type DraftEditor = {
    * server's parts where it saw more (a second change after the one that took the approval); empty otherwise.
    */
   changes: readonly DraftPart[];
+  /**
+   * The recipients of the approved copy, when this screen held it as the change that took the approval came; null
+   * otherwise. The server keeps which parts changed, not who was added or removed (see `recipientChange`).
+   */
+  approvedRecipients: readonly string[] | null;
 };
 
 export type DraftAction =
@@ -238,6 +243,7 @@ export const EMPTY_EDITOR: DraftEditor = {
   confirmation: null,
   notice: null,
   changes: [],
+  approvedRecipients: null,
 };
 
 /** The open draft of a matter's drafts (newest first), with its text. A closed draft is not the one being written. */
@@ -313,10 +319,10 @@ function sameText(
 
 /** What a fresh read says of the copy the owner was looking at (see DraftEditor.notice), and what changed in it. */
 function noticeAfter(
-  { server: held, notice, changes }: DraftEditor,
+  { server: held, notice, changes, approvedRecipients }: DraftEditor,
   draft: ServerDraft | null,
-): Pick<DraftEditor, "notice" | "changes"> {
-  const none = { notice: null, changes: [] };
+): Pick<DraftEditor, "notice" | "changes" | "approvedRecipients"> {
+  const none = { notice: null, changes: [], approvedRecipients: null };
   if (!held || draft?.id !== held.id || isLocked(draft.state)) return none;
   if (draft.digest !== held.digest) {
     // A change that took an approval is the server's to say (draft.withdrawn); one under a review only this screen saw.
@@ -337,9 +343,20 @@ function noticeAfter(
         ...(goesOn ? changes : []),
         ...changedParts(held, draft),
       ]),
+      // The copy that was approved is the one to compare with for as long as the same lost approval stands.
+      approvedRecipients:
+        draft.withdrawn === null
+          ? null
+          : held.state === "approved"
+            ? held.recipients
+            : goesOn
+              ? approvedRecipients
+              : null,
     };
   }
-  return draft.state === "approved" ? none : { notice, changes };
+  return draft.state === "approved"
+    ? none
+    : { notice, changes, approvedRecipients };
 }
 
 /** Why the copy on screen is not what the owner was about to approve, or had approved. */

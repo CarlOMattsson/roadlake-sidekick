@@ -5,17 +5,34 @@ import type { ItemRow } from "./transport";
 
 const DAY_MS = 86_400_000;
 
+/** A reply that is written or waits for the owner, and has not gone anywhere. */
+export function waitingDraft(draft: ItemRow["draft"]): boolean {
+  return (
+    !!draft &&
+    draft.state !== "cancelled" &&
+    ["draft", "ready", "approved"].includes(draftForm(draft.state))
+  );
+}
+
+/** The server marks an approval a change took, and the draft waits for the next one. */
+export function lostApproval(draft: ItemRow["draft"]): boolean {
+  return (
+    !!draft &&
+    ["draft", "ready"].includes(draftForm(draft.state)) &&
+    withdrawnOf(draft) !== null
+  );
+}
+
 /**
- * The draft's part of a row's meta: its state, or "changed after approval" while the server marks an approval a change
- * took (until the next approval); null without a draft.
+ * The draft's part of a row's meta: its state, or "review again" while the server marks an approval a change took
+ * (until the next approval); null without a draft.
  */
 export function draftMeta(
   draft: ItemRow["draft"],
   labels: CommunicationsLabels,
 ): string | null {
   if (!draft || draft.state === "cancelled") return null;
-  const waiting = ["draft", "ready"].includes(draftForm(draft.state));
-  return waiting && withdrawnOf(draft)
+  return lostApproval(draft)
     ? labels.draftShortWithdrawn
     : labels.draftShort[draft.state];
 }

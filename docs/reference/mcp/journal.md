@@ -12,7 +12,7 @@ Access: read
 
 Scopes: requires `journal:read`.
 
-Returns: `JournalEntryPageResult` with `entries` (array of JournalEntryRecord), `next_cursor` (string or null), `owner_timezone` (string), `today` (date).
+Returns: `JournalEntryPageResult` with `entries` (array of JournalEntryRecord), `next_cursor` (string or null), `owner_timezone` (string), `today` (date), `day_counts` (array of JournalDayCount).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |

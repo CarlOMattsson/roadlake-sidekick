@@ -85,6 +85,11 @@ class JournalEntryResult(Output):
     entry: JournalEntryRecord
 
 
+class JournalDayCount(Output):
+    journal_date: date
+    entry_count: Annotated[int, Field(ge=1)]
+
+
 class JournalEntryPageResult(Output):
     entries: Annotated[list[JournalEntryRecord], Field(max_length=50)]
     next_cursor: Annotated[str, Field(max_length=MAX_CURSOR_LENGTH)] | None
@@ -92,6 +97,10 @@ class JournalEntryPageResult(Output):
     # say "today" the way the server does.
     owner_timezone: Annotated[str, Field(min_length=1, max_length=64)]
     today: date
+    # How many entries each day of the whole requested range holds, under the same filters and
+    # whatever the page size or cursor: the calendar's dots and numbers. Days without an entry are
+    # left out; oldest day first.
+    day_counts: list[JournalDayCount] = Field(default_factory=list[JournalDayCount], max_length=366)
 
 
 class JournalSourceRecord(Output):
@@ -505,16 +514,26 @@ def journal_entries_structured(
     """The structured content of `list_journal_entries`; a missing bound is the other, or today."""
 
     today = _owner_today(container)
+    start_date = from_date or to_date or today
+    end_date = to_date or from_date or today
     page = container.journal.list_entries(
         actor,
-        start_date=from_date or to_date or today,
-        end_date=to_date or from_date or today,
+        start_date=start_date,
+        end_date=end_date,
         include_archived=include_archived,
         tags=tags,
         tag_match=tag_match,
         order=order,
         limit=limit,
         cursor=cursor,
+    )
+    day_counts = container.journal.count_entries_by_day(
+        actor,
+        start_date=start_date,
+        end_date=end_date,
+        include_archived=include_archived,
+        tags=tags,
+        tag_match=tag_match,
     )
     return JournalEntryPageResult(
         entries=entry_records_with_relations(
@@ -523,6 +542,10 @@ def journal_entries_structured(
         next_cursor=page.next_cursor,
         owner_timezone=container.settings.owner_timezone,
         today=today,
+        day_counts=[
+            JournalDayCount(journal_date=day, entry_count=count)
+            for day, count in sorted(day_counts.items())
+        ],
     )
 
 

@@ -100,6 +100,34 @@ class JournalService:
             )
         )
 
+    def count_entries_by_day(
+        self,
+        actor: Actor,
+        *,
+        start_date: date,
+        end_date: date,
+        include_archived: bool = False,
+        tags: Sequence[str] = (),
+        tag_match: str = "any",
+    ) -> dict[date, int]:
+        """The entries each day of the range holds, under the filters of `list_entries`; a day
+        without an entry is left out. The range is bounded as a list is."""
+
+        actor.require("journal:read")
+        validate_list_bounds(start_date, end_date, 1)
+        wanted_tags, tag_match = normalize_tag_filter(list(tags), tag_match)
+        return self.store.transaction(
+            lambda session: self.store.count_journal_entries_by_day(
+                session,
+                actor.user_id,
+                start_date=start_date,
+                end_date=end_date,
+                include_archived=include_archived,
+                tags=wanted_tags,
+                tag_match=tag_match,
+            )
+        )
+
     def list_pending_items(
         self,
         actor: Actor,

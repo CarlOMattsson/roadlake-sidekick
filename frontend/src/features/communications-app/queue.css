@@ -83,6 +83,20 @@
 .sidekick-communications .comm-overdue {
   color: var(--sk-overdue-fg);
 }
+/* A draft whose approval a change took: ⚠ and the words in the warning's colour and weight, so the row is found
+   among the others without reading each meta line. */
+.sidekick-communications .comm-review-again {
+  color: var(--sk-warning-fg);
+  font-weight: var(--sk-weight-semibold);
+  white-space: nowrap;
+}
+.sidekick-communications .comm-review-again > svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.25em;
+  vertical-align: -0.125em;
+}
 /* Just resolved, while the receipt offers Undo: the filled ring (status-glyph.css, data-undo) and a muted title. */
 .sidekick-communications .comm-row[data-undo="on"] .sk-row-primary {
   color: var(--sk-muted);

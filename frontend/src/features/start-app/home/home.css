@@ -233,3 +233,51 @@
   height: 1rem;
   color: var(--sk-muted);
 }
+
+/* The ready card under a "Nästa steg" card (ready.tsx `compact`): no surface of its own, its words on the page's edge,
+   so the next step stays the one card on the first screen. */
+.sidekick-start .start-ready[data-compact] {
+  margin-top: var(--sk-s1);
+  padding: 0;
+}
+/* Its title reads as a row's title under the section heading, not as a second heading. */
+.sidekick-start .start-ready[data-compact] .start-ready__title {
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-medium);
+}
+.sidekick-start
+  .start-home-block--ready:has(.start-ready[data-compact])
+  .start-home-cards {
+  margin-top: 0;
+}
+
+/* The phrase the copy button copies, on its own line under what to do with it: the lead muted, the phrase in the text
+   colour, as "Säg till Claude" shows it. */
+.sidekick-start .start-home-say-copied {
+  display: block;
+  margin-top: var(--sk-s1);
+}
+
+/* "En av dem visas under Nästa steg ovan.": one muted line under the heading. */
+.sidekick-start .start-home-note {
+  margin: 0;
+}
+
+/* "Visa 1 till ⌄" under the waiting rows: the open button on the rows' edge; the ⌄ turns up once the rest is listed. */
+.sidekick-start .start-home-rest {
+  justify-self: start;
+  gap: var(--sk-s1);
+}
+.sidekick-start .start-home-rest > svg {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 120ms ease;
+}
+.sidekick-start .start-home-rest[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidekick-start .start-home-rest > svg {
+    transition: none;
+  }
+}

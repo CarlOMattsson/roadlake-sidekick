@@ -94,7 +94,7 @@ export function RecordMeta({
    */
   group?: string | null;
   inStatus?: boolean;
-  /** The open Steps of an open Task, given by the agenda only: its meta ends with "och N steg", or "N steg" alone. */
+  /** The open Steps of an open Task, given by the agenda only: its meta ends with "N steg kvar". */
   openSteps?: number;
 }) {
   const projectInStatus = inStatus && item.kind === "project";
@@ -136,13 +136,8 @@ export function RecordMeta({
     ai ||
     tags.length > 0,
   );
-  // The open Steps of the Task, last: "och 2 steg" after the other parts, "2 steg" when it has none.
-  const steps =
-    openSteps > 0
-      ? others
-        ? t.andSteps(openSteps)
-        : t.stepsCount(openSteps)
-      : null;
+  // The open Steps of the Task, last: "2 steg kvar", which the ring's press marks done with the Task.
+  const steps = openSteps > 0 ? t.stepsLeft(openSteps) : null;
   if (!others && !steps) return null;
   return (
     <p className="work-card-meta">

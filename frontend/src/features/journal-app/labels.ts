@@ -191,8 +191,7 @@ export const journalEn = {
   entryTextLabel: "Your text",
   entryTextRequired: "Write something first.",
   entryCreated: "Entry saved.",
-  entryCreateFailed:
-    "Couldn’t save the entry. Your text is still here. Try again.",
+  entryCreateFailed: "Couldn’t save the entry. Your text is still here.",
   entryInvalid: "The entry wasn’t accepted. Check the title and text.",
   entryTooLong:
     "This is too long to save in one go (about 250 KB; accented letters and emoji take more room). Shorten it, or save the rest as a separate entry.",
@@ -206,8 +205,7 @@ export const journalEn = {
     "Your original text stays as it is. This is added as a new section.",
   appendTextSave: "Add to entry",
   appendTextRequired: "Enter the text to add.",
-  appendTextFailed:
-    "Couldn’t add the text. Your text is still here. Try again.",
+  appendTextFailed: "Couldn’t add the text. Your text is still here.",
   entryTextAdded: "Text added.",
   discardAsk: "Discard what you’ve written?",
   discardYes: "Discard",
@@ -453,7 +451,7 @@ export const journalSv: JournalLabels = {
   entryTextRequired: "Skriv något i anteckningen.",
   entryCreated: "Anteckningen sparades.",
   entryCreateFailed:
-    "Det gick inte att spara anteckningen. Din text finns kvar. Försök igen.",
+    "Det gick inte att spara anteckningen. Din text finns kvar här.",
   entryInvalid: "Anteckningen godtogs inte. Kontrollera rubriken och texten.",
   entryTooLong:
     "Texten är för lång för att sparas på en gång (cirka 250 kB; tecken som å, ä, ö och emoji tar mer plats). Korta ner den, eller spara resten som en egen anteckning.",
@@ -468,7 +466,7 @@ export const journalSv: JournalLabels = {
   appendTextSave: "Lägg till i anteckningen",
   appendTextRequired: "Skriv texten som ska läggas till.",
   appendTextFailed:
-    "Det gick inte att lägga till texten. Din text finns kvar. Försök igen.",
+    "Det gick inte att lägga till texten. Din text finns kvar här.",
   entryTextAdded: "Texten lades till.",
   discardAsk: "Kasta det du har skrivit?",
   discardYes: "Kasta",

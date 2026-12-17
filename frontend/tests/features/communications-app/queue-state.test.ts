@@ -602,21 +602,21 @@ describe("rowMetaParts", () => {
   const now = new Date("2026-12-01T10:00:00Z");
   const texts = (parts: { text: string }[]) => parts.map((part) => part.text);
 
-  it("reads time · need · draft · person · project, the need only under Waiting on me", () => {
+  it("reads time · person · need · draft · project, the need only under Waiting on me", () => {
     const full = row({
       draft: summary({ state: "ready_for_review" }),
       contact_name: "Anna",
       project_title: "Autumn",
     });
     expect(texts(rowMetaParts(full, communicationsSv, "mine", now))).toEqual([
+      "Anna",
       "Svar",
       "utkast att granska",
-      "Anna",
       "Autumn",
     ]);
     expect(texts(rowMetaParts(full, communicationsSv, "others", now))).toEqual([
-      "utkast att granska",
       "Anna",
+      "utkast att granska",
       "Autumn",
     ]);
     expect(

@@ -351,3 +351,13 @@
 .sidekick-work .work-ai-edit-end .work-ai-consequence {
   margin-top: 0;
 }
+
+/* The changes the owner opened before approving: a short list in body type under its lead. */
+.sidekick-work .work-ai-changes ul {
+  margin: var(--sk-s1) 0 0;
+  padding-inline-start: 1.25rem;
+  font: var(--sk-type-body);
+}
+.sidekick-work .work-ai-changes li + li {
+  margin-top: var(--sk-s1);
+}

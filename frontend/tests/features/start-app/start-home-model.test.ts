@@ -225,7 +225,8 @@ describe("what waits on others", () => {
 
   it("counts the rest", () => {
     expect(waitingMore(fullStart.waiting!)).toBe(1);
-    expect(sv.waitingMore(1, true)).toBe("1+ till väntar");
+    expect(sv.waitingMore(1, true)).toBe("Ytterligare 1+ uppgifter");
+    expect(sv.waitingShowMore(1, false)).toBe("Visa 1 till");
   });
 });
 
@@ -277,7 +278,15 @@ describe("the tasks ticked done here", () => {
     ]);
     expect(shown.today?.overdue_count).toBe(1);
     expect(shown.today?.today_count).toBe(2);
+    expect(shown.today?.today_total).toBe(2);
     expect(todayMore(shown.today!)).toBe(todayMore(fullStart.today!));
+  });
+
+  it("take a task due today off both counts of today", () => {
+    const shown = withoutDone(fullStart, new Set([homeIds.dueToday]));
+    expect(shown.today?.today_count).toBe(1);
+    expect(shown.today?.today_total).toBe(1);
+    expect(shown.today?.overdue_count).toBe(2);
   });
 
   it("change nothing for ids the page does not hold, and never count below zero", () => {
@@ -289,12 +298,18 @@ describe("the tasks ticked done here", () => {
     const shown = withoutDone(
       {
         ...fullStart,
-        today: { ...fullStart.today!, overdue_count: 1, today_count: 0 },
+        today: {
+          ...fullStart.today!,
+          overdue_count: 1,
+          today_count: 0,
+          today_total: 0,
+        },
       },
       all,
     );
     expect(shown.today?.overdue_count).toBe(0);
     expect(shown.today?.today_count).toBe(0);
+    expect(shown.today?.today_total).toBe(0);
   });
 
   it("make a day quiet when the last task of today is done", () => {

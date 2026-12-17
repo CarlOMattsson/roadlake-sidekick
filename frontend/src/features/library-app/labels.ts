@@ -13,7 +13,7 @@ const libraryEn = {
   /** The + and the field it opens. */
   add: "Save a link or text",
   addPlaceholder: "Paste a link or a text",
-  addHint: "Claude tidies it up when you ask.",
+  addHint: "The original is saved. Ask Claude to tidy it when you like.",
   save: "Save",
   saving: "Saving…",
   close: "Close",
@@ -81,6 +81,8 @@ const libraryEn = {
   markRead: "Mark as read",
   /** Read ends the priority (the server takes a read source off Read next); Undo gives both back. */
   readUnmarked: "Read, and taken off Read next",
+  /** Where the Read next switch stood, once the source is read: why it is gone. */
+  readNextEnded: "Read, so not in Read next",
   memorised: "Memorised",
   memorisedBy: (cards: number) =>
     cards === 1
@@ -103,7 +105,7 @@ const libraryEn = {
   noText: "The text is not saved, only the link and the summary.",
   unprocessedTitle: "Not tidied yet",
   unprocessedText:
-    "Claude has not been through this yet. Until then there is no text to read here.",
+    "There is no text to read here yet. Ask Claude to tidy the original when you like.",
   rawText: "Not tidied: the text exactly as it was saved.",
   facts: "Fact cards",
   factsHeading: (count: number) => `Fact cards (${count})`,
@@ -185,7 +187,7 @@ const librarySv: LibraryLabels = {
   tabs: { reading: "Att läsa", topics: "Ämnen", all: "Alla" },
   add: "Spara en länk eller text",
   addPlaceholder: "Klistra in en länk eller en text",
-  addHint: "Claude bearbetar den när du ber om det.",
+  addHint: "Originalet sparas. Be Claude bearbeta originalet när du vill.",
   save: "Spara",
   saving: "Sparar…",
   close: "Stäng",
@@ -240,6 +242,7 @@ const librarySv: LibraryLabels = {
   stateLabel: "Lässtatus",
   markRead: "Markera som läst",
   readUnmarked: "Läst och borttagen från Läs härnäst",
+  readNextEnded: "Läst, så inte i Läs härnäst",
   memorised: "Memorerad",
   memorisedBy: (cards) =>
     cards === 1
@@ -261,7 +264,7 @@ const librarySv: LibraryLabels = {
   noText: "Texten är inte sparad, bara länken och sammanfattningen.",
   unprocessedTitle: "Inte bearbetad än",
   unprocessedText:
-    "Claude har inte gått igenom den här än. Tills dess finns det ingen text att läsa här.",
+    "Det finns ingen text att läsa här än. Be Claude bearbeta originalet när du vill.",
   rawText: "Obearbetad text, precis som den sparades.",
   facts: "Faktakort",
   factsHeading: (count) => `Faktakort (${count})`,

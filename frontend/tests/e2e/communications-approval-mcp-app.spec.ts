@@ -347,7 +347,7 @@ test("the owner approves the reply on screen with its ticket, and the room says 
   await page.waitForTimeout(700);
   await approve.dblclick();
   await expect(app.locator(".comm-draft__meta")).toHaveText(
-    /^Godkänt · gäller till /,
+    /^Godkänt · Inte skickat · gäller till /,
   );
   await expect(app.getByRole("button", { name: "Återkalla" })).toBeVisible();
   const decided = (await simulatedHostState(page)).calls.filter(
@@ -433,8 +433,12 @@ test("a text that changed before the tap is shown, and asks for a new one; offli
   await page.waitForTimeout(700);
   await approve.click();
   await expect(
-    app.getByText("Det är oklart om ditt val sparades"),
+    app.getByText("Godkännandet kunde inte kontrolleras"),
   ).toBeVisible();
+  await expect(
+    app.getByRole("button", { name: "Kontrollera status", exact: true }),
+  ).toBeVisible();
+  await expect(app.getByRole("button", { name: "Försök igen" })).toHaveCount(0);
   await expect(approve).toHaveAttribute("aria-disabled", "true");
   await settled(app);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/behind-390.png` });

@@ -512,9 +512,10 @@ describe("move to another list", () => {
       }),
     );
     expect(plus("Milk")).toBeInTheDocument();
+    // The ⋯ that is left holds only the amount, for a frame too narrow to keep − and + on the row: a wide row hides it.
     expect(
       screen.queryByRole("button", { name: shoppingEn.rowMenu("Milk") }),
-    ).toBeNull();
+    ).toHaveClass("shopping-row-more--narrow-only");
   });
 });
 

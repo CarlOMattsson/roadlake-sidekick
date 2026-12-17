@@ -137,6 +137,11 @@
   min-height: var(--sk-tap-lg);
   font: var(--sk-type-row);
 }
+/* The same row once the source is read: a muted line in the switch's place and height, so the text does not move. */
+.sidekick-library .lib-next--ended {
+  margin: 0;
+  color: var(--sk-muted);
+}
 
 /* A kept fact: the question over its answer, "Ta bort" at the end of the row, its question in place under it. */
 .sidekick-library .lib-fact {

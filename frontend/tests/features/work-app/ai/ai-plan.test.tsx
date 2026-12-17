@@ -1,8 +1,16 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import { aiLabelsEn, aiLabelsSv } from "@/features/work-app/ai/ai-labels";
+import { useAiPlan } from "@/features/work-app/ai/use-ai-plan";
+import type { WorkTask } from "@/features/work-app/transport/transport";
 import { RoomMessageContext } from "@/features/mcp-apps/ui/room-context";
 import { workEn } from "@/features/work-app/shared/labels";
 import {
@@ -336,7 +344,7 @@ it("asks for a new approval when the plan changed since the approval", async () 
   expect(screen.getByRole("button", { name: a.approve })).toBeEnabled();
 });
 
-it("reads the plan again after a conflicting approval and approves the new digest", async () => {
+it("reads the plan again after a conflicting approval, shows the change first, and approves the new digest", async () => {
   const user = userEvent.setup();
   const getAiPlan = vi
     .fn()
@@ -354,6 +362,12 @@ it("reads the plan again after a conflicting approval and approves the new diges
   expect(within(alert).getByText(a.approveConflict)).toBeInTheDocument();
   await user.click(within(alert).getByRole("button", { name: a.reload }));
   await waitFor(() => expect(getAiPlan).toHaveBeenCalledTimes(2));
+  // The plan came back with other content: no approve button until the change is opened.
+  const show = await screen.findByRole("button", { name: a.showChange });
+  expect(screen.queryByRole("button", { name: a.approve })).toBeNull();
+  await user.click(show);
+  expect(screen.getByText(a.changesHeading)).toBeInTheDocument();
+  expect(screen.getByText(a.planChange.description)).toBeInTheDocument();
   await user.click(await screen.findByRole("button", { name: a.approve }));
   await waitFor(() => expect(approveAiPlan).toHaveBeenCalledTimes(2));
   expect(approveAiPlan.mock.calls[1]?.[1]).toBe(NEW_DIGEST);
@@ -467,4 +481,31 @@ it("in Claude the approval has no screen-lock line", async () => {
     .parentElement as HTMLElement;
   await within(card).findByRole("button", { name: a.approve });
   expect(within(card).queryByText(a.confirmOnPhone)).toBeNull();
+});
+
+/* 5. A plan changed while the owner was away */
+
+it("holds a plan that changed since the owner left the Task, also when the Task arrives late", async () => {
+  const away = { ...aiTask, id: "019f0000-0000-7000-8000-0000000000a7" };
+  const read = (digest: string) =>
+    aiTransport({
+      getAiPlan: vi.fn().mockResolvedValue({ plan: plan({ digest }) }),
+    });
+  const first = renderHook(
+    ({ task }: { task: WorkTask | undefined }) => useAiPlan(read(DIGEST), task),
+    { initialProps: { task: away } },
+  );
+  await waitFor(() => expect(first.result.current.phase).toBe("ready"));
+  expect(first.result.current.changed).toBe(false);
+  first.unmount();
+
+  // The frame mounts before the Task is read, so the id is not known at first.
+  const work = read(NEW_DIGEST);
+  const back = renderHook(
+    ({ task }: { task: WorkTask | undefined }) => useAiPlan(work, task),
+    { initialProps: { task: undefined as WorkTask | undefined } },
+  );
+  back.rerender({ task: away });
+  await waitFor(() => expect(back.result.current.phase).toBe("ready"));
+  expect(back.result.current.changed).toBe(true);
 });

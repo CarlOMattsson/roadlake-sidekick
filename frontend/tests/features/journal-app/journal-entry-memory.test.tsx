@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import { JournalView } from "@/features/journal-app/journal-view";
 import { EntryRow } from "@/features/journal-app/entry-row";
+import { EntryInfo } from "@/features/journal-app/entry-memory";
 import {
   journalEn,
   journalSv,
@@ -253,5 +254,23 @@ describe("the memory tool through the transport", () => {
     expect(
       createJournalTransport(vi.fn()).excludeEntryFromMemory,
     ).toBeUndefined();
+  });
+});
+
+describe("information about the entry", () => {
+  it("names where the entry is kept, and memory only when the server says", () => {
+    const { rerender } = render(
+      <EntryInfo labels={journalSv} onPhone={false} />,
+    );
+    expect(screen.getByText(journalSv.entryInfo)).toBeInTheDocument();
+    expect(screen.getByText(journalSv.entryStoredOnServer)).toBeInTheDocument();
+    expect(screen.queryByText(/^Sidekicks minne/)).toBeNull();
+    rerender(<EntryInfo labels={journalEn} onPhone memoryExcluded />);
+    expect(screen.getByText(journalEn.entryStoredOnPhone)).toBeInTheDocument();
+    expect(screen.getByText(journalEn.entryMemoryNotUsed)).toBeInTheDocument();
+    rerender(
+      <EntryInfo labels={journalEn} onPhone={false} memoryExcluded={false} />,
+    );
+    expect(screen.getByText(journalEn.entryMemoryUsed)).toBeInTheDocument();
   });
 });

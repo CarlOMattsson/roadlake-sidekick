@@ -10,6 +10,7 @@ import { MoreIcon } from "../mcp-apps/ui/icons";
 import { controlEntry } from "../mcp-apps/ui/control-entry";
 import { Menu, menuButtonKeys } from "../mcp-apps/ui/menu";
 import { ErrorNotice } from "../mcp-apps/ui/states";
+import { EntryInfo } from "./entry-memory";
 import type { JournalLabels } from "./labels";
 import {
   writeFailure,
@@ -107,10 +108,16 @@ export function EntryMenu({
   onTrash,
   onToggleMemory,
   memoryExcluded = false,
+  onPhone = false,
+  memoryKnown = false,
 }: {
   labels: JournalLabels;
   disabled: boolean;
   onTrash: () => void;
+  /** The entry waits in the phone's outbox: the information under the choices says so (EntryInfo). */
+  onPhone?: boolean;
+  /** The server named whether memory reads the entry, so the information says it too. */
+  memoryKnown?: boolean;
   /** Keeps the entry out of Claude's memory, or brings it back. Absent: the menu has no such item. */
   onToggleMemory?: () => void;
   /** The entry is out of memory now: the item offers to bring it back. */
@@ -168,6 +175,11 @@ export function EntryMenu({
           >
             {t.deleteEntry}
           </button>
+          <EntryInfo
+            labels={t}
+            onPhone={onPhone}
+            memoryExcluded={memoryKnown ? memoryExcluded : undefined}
+          />
         </Menu>
       )}
     </>

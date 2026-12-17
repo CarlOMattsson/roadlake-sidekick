@@ -1,7 +1,7 @@
 import type { RoomTransport } from "../../mcp-apps/room-types";
 import { toolOffered } from "../../mcp-apps/tool-support";
 import type { ToolResults } from "@/lib/mcp/tool-results.generated";
-import type { StartHome } from "./model";
+import type { StartHome, WaitingAgendaItem } from "./model";
 import type { MatterRead } from "./next-step-model";
 
 /** What update_task answers: the Task as the server holds it now. */
@@ -15,7 +15,7 @@ export type TaskReply = ToolResults["update_task"];
  * against the row's version, as the Agenda's ring writes it; `reopen` (Ångra) is offered only where the host also
  * writes a done Task back to "todo". `matter` reads one Communications matter with its drafts (get_communication_item),
  * for the draft a "Nästa steg" card opens to read; it is offered only where the host answers that tool, and it writes
- * nothing.
+ * nothing. `waiting` reads the rest of "Väntar på andra" when the owner asks for it, and also writes nothing.
  */
 export type HomeTransport = {
   offered: boolean;
@@ -24,7 +24,12 @@ export type HomeTransport = {
   complete?: (id: string, version: number, key: string) => Promise<TaskReply>;
   reopen?: (id: string, version: number, key: string) => Promise<unknown>;
   matter?: (id: string) => Promise<MatterRead>;
+  /** The waiting Tasks beyond the rows get_start sends: get_work_agenda's waiting view, one page. */
+  waiting?: () => Promise<{ items: WaitingAgendaItem[] }>;
 };
+
+/** How many waiting Tasks one read of the rest lists; more than this is rare, and the Agenda has them all. */
+const WAITING_PAGE = 25;
 
 const statusChange = (
   id: string,
@@ -71,6 +76,17 @@ export function createHomeTransport(transport: RoomTransport): HomeTransport {
       ? {
           reopen: (id: string, version: number, key: string) =>
             call("update_task", statusChange(id, version, key, "todo")),
+        }
+      : {}),
+    ...(toolOffered(transport, "get_work_agenda")
+      ? {
+          waiting: () =>
+            call<{ items: WaitingAgendaItem[] }>("get_work_agenda", {
+              kind: "task",
+              waiting: "waiting",
+              limit: WAITING_PAGE,
+              cursor: null,
+            }),
         }
       : {}),
     ...(toolOffered(transport, "get_communication_item")

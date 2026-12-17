@@ -218,7 +218,9 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # 2026-12-17: raised to 394 300 for `approval_withdrawn_at` and `approval_withdrawn_fields` on a
 # draft record (when an edit took the owner's approval away and which parts it changed, in every
 # output that carries a draft); measured 394 287, rounded up. One timestamp and one short list.
-OUTPUT_SCHEMA_CHAR_CAP = 394_300
+# 2026-12-17: raised to 395 000 for `day_counts` on a journal entry page (how many entries each day
+# of the requested range holds, for the calendar); measured 394 737, rounded up. One short list.
+OUTPUT_SCHEMA_CHAR_CAP = 395_000
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

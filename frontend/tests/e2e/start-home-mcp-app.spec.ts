@@ -206,9 +206,9 @@ test("a ready conversation is skipped for today, and Ångra brings it back", asy
   await expect(
     app.getByText("Gå igenom dagens uppgifter med mig."),
   ).toHaveCount(0);
-  await card.getByRole("button", { name: "Hoppa över idag" }).click();
+  await card.getByRole("button", { name: "Inte idag" }).click();
   await expect(
-    app.getByRole("status").filter({ hasText: "Hoppas över idag: Morgonplan" }),
+    app.getByRole("status").filter({ hasText: "Inte idag: Morgonplan" }),
   ).toBeVisible();
   await expect(
     home(app).getByRole("heading", { name: "Redo att prata" }),
@@ -326,7 +326,7 @@ test("the English day reads in English (390, dark)", async ({ page }) => {
     view.getByRole("heading", { level: 2, name: "Monday 23 November" }),
   ).toBeVisible();
   await expect(view.getByText("Ready to talk")).toBeVisible();
-  await expect(view.getByRole("button", { name: "Skip today" })).toBeVisible();
+  await expect(view.getByRole("button", { name: "Not today" })).toBeVisible();
   await expect(
     view.getByRole("button", { name: "Start", exact: true }),
   ).toBeVisible();

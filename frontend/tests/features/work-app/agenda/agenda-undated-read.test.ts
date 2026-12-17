@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { rootFromToolResult } from "@/features/work-app/transport/transport";
 import { readTab } from "@/features/work-app/fullscreen/parts/tab-data";
 import type { WorkTransport } from "@/features/work-app/transport/transport";
 import { createWorkTransport } from "@/features/work-app/transport/work-transport";
@@ -38,3 +39,44 @@ it("reads the Agenda tab's first page undated and marks the frame", async () => 
   expect(frame).toEqual({ kind: "agenda", filters: {}, page, undated: true });
   expect(getWorkAgenda).toHaveBeenCalledWith({}, undefined, { undated: true });
 });
+
+it.each([
+  ["a boolean", true],
+  ["the string True", "True"],
+  ["the string true", "true"],
+])(
+  "marks the agenda Claude opened as undated when the result echoes include_undated as %s",
+  (_name, echoed) => {
+    const frame = rootFromToolResult({
+      items: [],
+      next_cursor: "page-2",
+      filters: { include_undated: echoed, kind: "task" },
+    });
+    expect(frame).toEqual({
+      kind: "agenda",
+      filters: { kind: "task" },
+      page: { items: [], next_cursor: "page-2" },
+      undated: true,
+    });
+  },
+);
+
+it.each([
+  ["a false boolean", false],
+  ["the string False", "False"],
+  ["nothing", undefined],
+])(
+  "leaves the agenda Claude opened without undated Tasks when include_undated is %s",
+  (_name, echoed) => {
+    const frame = rootFromToolResult({
+      items: [],
+      next_cursor: null,
+      filters: echoed === undefined ? {} : { include_undated: echoed },
+    });
+    expect(frame).toEqual({
+      kind: "agenda",
+      filters: {},
+      page: { items: [], next_cursor: null },
+    });
+  },
+);

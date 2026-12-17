@@ -178,7 +178,7 @@ for (const [width, theme] of [
       next.getByRole("button", { name: "Läs förslaget" }),
     ).toBeVisible();
     await expect(
-      next.getByRole("button", { name: "Hoppa över i den här omgången" }),
+      next.getByRole("button", { name: "Visa nästa förslag" }),
     ).toBeVisible();
     // One card, never a list of them.
     await expect(next.locator("h4")).toHaveCount(1);
@@ -212,7 +212,7 @@ test("the first card in English (375, dark)", async ({ page }) => {
     next.getByRole("button", { name: "Read the draft" }),
   ).toBeVisible();
   await expect(
-    next.getByRole("button", { name: "Skip for this round" }),
+    next.getByRole("button", { name: "Show the next suggestion" }),
   ).toBeVisible();
   await expectFits(next);
   await shot(page, "forsta-kort-375-dark-en");
@@ -290,7 +290,7 @@ for (const [width, theme, locale] of [
     // No way to send, approve or skip from the open draft.
     await expect(
       next.getByRole("button", {
-        name: /Hoppa över|Skip|Godkänn|Approve|Skicka|Send/,
+        name: /Visa nästa|Show the next|Hoppa över|Skip|Godkänn|Approve|Skicka|Send/,
       }),
     ).toHaveCount(0);
     await expectFits(next);
@@ -353,8 +353,9 @@ test("skipping goes to the next card, Ångra brings it back, and the round ends 
 }) => {
   const { app, failures } = await open(page, { width: 375 });
   const next = block(app);
+  // "Visa nästa" while another card follows, "Hoppa över" on the last card: the same button.
   const skip = next.getByRole("button", {
-    name: "Hoppa över i den här omgången",
+    name: /^(Visa nästa förslag|Hoppa över i den här omgången)$/,
   });
   await skip.focus();
   await page.keyboard.press("Enter");
@@ -568,9 +569,7 @@ test("in a card wide enough the actions stand in one row (820, light)", async ({
   const next = block(app);
   const [read, skip] = await Promise.all([
     next.getByRole("button", { name: "Läs förslaget" }).boundingBox(),
-    next
-      .getByRole("button", { name: "Hoppa över i den här omgången" })
-      .boundingBox(),
+    next.getByRole("button", { name: "Visa nästa förslag" }).boundingBox(),
   ]);
   if (!read || !skip) throw new Error("the card's actions are not drawn");
   expect(read.x + read.width).toBeLessThanOrEqual(skip.x);

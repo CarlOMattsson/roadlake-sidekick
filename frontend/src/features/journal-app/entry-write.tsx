@@ -10,7 +10,7 @@ import {
 import { ownerToday } from "../mcp-apps/app-timezone";
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import { BackHeader } from "../mcp-apps/ui/back-header";
-import { ErrorNotice } from "../mcp-apps/ui/states";
+import { ErrorNotice, maybeConnection } from "../mcp-apps/ui/states";
 import { useBackClaim, useUnsavedGuard } from "../mcp-apps/unsaved-guard";
 import { calendarDate, formatDayHeading } from "./dates";
 import {
@@ -117,7 +117,28 @@ export function useLeaveForm() {
 }
 
 type Problem = "title" | "text" | "tooLong";
-type Failure = WriteFailure;
+/**
+ * How the last save ended when it did not: a refusal or failure Sidekick answered with its own code (`WriteFailure`),
+ * or `unknown` when no such answer came after the write was sent, so the entry may or may not have been saved.
+ */
+type Failure = WriteFailure | "unknown";
+
+/**
+ * Whether a failed save leaves its outcome open: only an answer that carries Sidekick's closed error code says the
+ * write was not made. A timeout, a lost connection or a host error does not (`maybeConnection`).
+ */
+export function saveOutcomeUnknown(error: unknown): boolean {
+  return maybeConnection(error);
+}
+
+/**
+ * Looks for a save whose answer never came: true when the entry is there (the parent then closes the form as after a
+ * save), false when it is surely not, and a rejection when the check itself could not be made.
+ */
+export type CheckSaved = (values: {
+  title: string;
+  text: string;
+}) => Promise<boolean>;
 
 /**
  * The owner's own words as a focus view (entry-focus.tsx): a new entry (title and text) or text added to an entry
@@ -146,6 +167,7 @@ export function EntryTextForm({
   onConflict,
   page = false,
   leaveRef,
+  checkSaved,
 }: {
   labels: JournalLabels;
   kind: "new" | "append";
@@ -166,6 +188,11 @@ export function EntryTextForm({
   page?: boolean;
   /** Filled with the form's Cancel and a step to take after it (see above). */
   leaveRef?: RefObject<LeaveForm | null>;
+  /**
+   * Checks whether a save without an answer went through (see `CheckSaved`). Without it every failure reads as not
+   * saved, and Try again saves with the same key.
+   */
+  checkSaved?: CheckSaved;
 }) {
   const isNew = kind === "new";
   const [title, setTitle] = useState("");
@@ -174,6 +201,12 @@ export function EntryTextForm({
   const [failure, setFailure] = useState<Failure>();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  // The values of the save whose outcome is open, and whether a check of it is running or could not be made.
+  const unsettled = useRef<{ title: string; text: string } | undefined>(
+    undefined,
+  );
+  const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
   useUnsavedGuard(title.trim() !== "" || text.trim() !== "");
   const pendingKey = useRef<PendingKey | undefined>(undefined);
   const titleInput = useRef<HTMLTextAreaElement>(null);
@@ -223,16 +256,43 @@ export function EntryTextForm({
     pendingKey.current = pending;
     setBusy(true);
     setFailure(undefined);
+    setCheckFailed(false);
     submit(values, pending.key)
       .then(() => {
         pendingKey.current = undefined;
       })
       .catch((error: unknown) => {
+        if (checkSaved && saveOutcomeUnknown(error)) {
+          unsettled.current = values;
+          setFailure("unknown");
+          return;
+        }
         const how = writeFailure(error);
         setFailure(how);
         if (how === "conflict") onConflict?.();
       })
       .finally(() => setBusy(false));
+  }
+
+  /**
+   * Check status: reads what the server holds. Found, the parent closes the form as after a save; surely not there,
+   * the failure is a plain one and Try again saves with the same key; a check that fails keeps the question open.
+   */
+  function checkStatus() {
+    const values = unsettled.current;
+    if (!checkSaved || !values || checking) return;
+    setChecking(true);
+    checkSaved(values)
+      .then((found) => {
+        if (found) {
+          pendingKey.current = undefined;
+          return;
+        }
+        setCheckFailed(false);
+        setFailure("failed");
+      })
+      .catch(() => setCheckFailed(true))
+      .finally(() => setChecking(false));
   }
 
   // The step a `leaveRef` asked for, taken after Discard; Keep writing drops it.
@@ -283,17 +343,21 @@ export function EntryTextForm({
   });
 
   const failureText =
-    failure === "conflict"
-      ? t.entryEditConflict
-      : failure === "invalid"
-        ? t.entryInvalid
-        : failure === "forbidden"
-          ? t.forbiddenWrite
-          : failure
-            ? isNew
-              ? t.entryCreateFailed
-              : t.appendTextFailed
-            : undefined;
+    failure === "unknown"
+      ? checkFailed
+        ? t.entryCheckFailed
+        : t.entrySaveUnknown
+      : failure === "conflict"
+        ? t.entryEditConflict
+        : failure === "invalid"
+          ? t.entryInvalid
+          : failure === "forbidden"
+            ? t.forbiddenWrite
+            : failure
+              ? isNew
+                ? t.entryCreateFailed
+                : t.appendTextFailed
+              : undefined;
 
   const day = date ?? (calendarDate.test(signatureBase) ? signatureBase : "");
   const dayText = day
@@ -313,8 +377,28 @@ export function EntryTextForm({
       {saveName}
     </button>
   );
+  // A failure Save can repeat offers Try again beside its line. An open outcome offers Check status instead: saving
+  // again before knowing reads to the owner as a second entry, even though the same key keeps it to one.
   const failureNotice = failureText ? (
-    <ErrorNotice placement="row" locale={t.dateLocale} message={failureText} />
+    <ErrorNotice
+      placement="row"
+      locale={t.dateLocale}
+      message={failureText}
+      onRetry={failure === "failed" ? save : undefined}
+      retrying={busy}
+    >
+      {failure === "unknown" && (
+        <button
+          type="button"
+          className="sk-error-retry sk-error-retry--text"
+          aria-busy={checking || undefined}
+          aria-disabled={checking || undefined}
+          onClick={checkStatus}
+        >
+          {checking ? t.checkingStatus : t.checkStatus}
+        </button>
+      )}
+    </ErrorNotice>
   ) : null;
   const discardAsk = (
     <DiscardAsk labels={t} onDiscard={discard} onKeep={keepWriting} />

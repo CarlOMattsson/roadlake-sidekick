@@ -75,20 +75,14 @@ export function heldWord(item: ShoppingItem, env: RowEnv) {
 }
 
 /**
- * A tap that waits behind the row's running write says so in the row: `queued` in the meta type, muted. A purchase
- * waiting in the phone's outbox says `waitingForNetwork` the same way.
+ * A tap that waits behind the row's running write says so in the row: `queued` in the meta type, muted.
  * The visual mark sits in the row, which is aria-busy; the announcement is one stable status region outside it.
+ * A change waiting in the phone's outbox is told on the row's status line instead (`waitingStatus`).
  */
 export function queuedMark(item: ShoppingItem, env: RowEnv) {
-  const text =
-    item.id in env.waiting
-      ? env.labels.waitingForNetwork
-      : env.rowQueue.queued(item.id)
-        ? env.labels.queued
-        : null;
-  return text ? (
+  return env.rowQueue.queued(item.id) && !(item.id in env.waiting) ? (
     <span className="sk-queued" aria-hidden="true">
-      {text}
+      {env.labels.queued}
     </span>
   ) : null;
 }

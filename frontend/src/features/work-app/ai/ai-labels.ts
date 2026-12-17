@@ -46,7 +46,7 @@ export const aiLabelsSv = {
   stepDone: "Klart",
   goalLabel: "Instruktion till Claude",
   goalHint:
-    "Skriv vad Claude ska ta fram. Claude skickar, köper och raderar aldrig något.",
+    "Skriv vad Claude ska ta fram. I den här planen tar Claude fram underlag. Inget skickas, köps eller raderas.",
   addPlanStep: "Lägg till plansteg",
   remove: "Ta bort",
   removePlanStep: (n: number) => `Ta bort steg ${n}`,
@@ -72,6 +72,28 @@ export const aiLabelsSv = {
   changeMessage: (title: string, id: string) =>
     `Jag vill ändra AI-planen för uppgiften "${title}" (id ${id}).`,
   approve: "Godkänn planen",
+  /** The plan changed after the owner read it: shown instead of the approve button until the change is opened. */
+  planChangedTitle: "Innehållet har ändrats",
+  planChangedText:
+    "Planen ändrades efter att du läste den. Se vad som är nytt innan du godkänner.",
+  showChange: "Visa ändringen",
+  /** Over the opened change, before the approval. */
+  changesHeading: "Ändrat sedan du läste planen",
+  planChange: {
+    task: (title: string) => `Uppgiften heter nu ”${title}”`,
+    description: "Uppgiftens beskrivning har ändrats",
+    added: (title: string, ai: boolean) =>
+      ai ? `Nytt steg för Claude: ”${title}”` : `Nytt steg: ”${title}”`,
+    removed: (title: string) => `Borttaget steg: ”${title}”`,
+    renamed: (from: string, to: string) => `”${from}” heter nu ”${to}”`,
+    performer: (title: string, ai: boolean) =>
+      ai ? `Claude gör nu ”${title}”` : `Du gör nu ”${title}” själv`,
+    instruction: (title: string) => `Ny instruktion för ”${title}”`,
+    terms: (title: string) =>
+      `Ändrade villkor för ”${title}” (underlag, resultat eller kostnad)`,
+    actions: (title: string) => `Ändrade åtgärder i ”${title}”`,
+    cap: (usd: string) => `Ny kostnadsgräns för uppgiften: ${usd}`,
+  },
   /** Over the approve button: what approving does and does not start, bold first sentence then the rest. */
   approveLead: "Inget körs nu.",
   approveRunner:
@@ -229,7 +251,7 @@ export const aiLabelsEn: AiLabels = {
   stepDone: "Done",
   goalLabel: "Instructions for Claude",
   goalHint:
-    "Write what Claude should produce. Claude never sends, buys or deletes anything.",
+    "Write what Claude should produce. In this plan Claude prepares material. Nothing is sent, bought or deleted.",
   addPlanStep: "Add a plan step",
   remove: "Remove",
   removePlanStep: (n) => `Remove step ${n}`,
@@ -255,6 +277,26 @@ export const aiLabelsEn: AiLabels = {
   changeMessage: (title, id) =>
     `I want to change the AI plan for the task "${title}" (id ${id}).`,
   approve: "Approve the plan",
+  planChangedTitle: "The plan has changed",
+  planChangedText:
+    "The plan changed after you read it. See what is new before you approve.",
+  showChange: "Show the change",
+  changesHeading: "Changed since you read the plan",
+  planChange: {
+    task: (title: string) => `The task is now called “${title}”`,
+    description: "The task’s description has changed",
+    added: (title: string, ai: boolean) =>
+      ai ? `New step for Claude: “${title}”` : `New step: “${title}”`,
+    removed: (title: string) => `Removed step: “${title}”`,
+    renamed: (from: string, to: string) => `“${from}” is now “${to}”`,
+    performer: (title: string, ai: boolean) =>
+      ai ? `Claude now does “${title}”` : `You now do “${title}” yourself`,
+    instruction: (title: string) => `New instruction for “${title}”`,
+    terms: (title: string) =>
+      `Changed terms for “${title}” (sources, result or cost)`,
+    actions: (title: string) => `Changed actions in “${title}”`,
+    cap: (usd: string) => `New cost limit for the task: ${usd}`,
+  },
   approveLead: "Nothing runs now.",
   approveRunner:
     "You start Claude’s steps one at a time with Run the next step. If you change the plan, you must approve it again.",

@@ -104,7 +104,8 @@ describe("the delete texts", () => {
         }),
         labels.emptyTrash,
         labels.emptyTasks(2),
-        labels.emptyChanged,
+        labels.emptyChangedTitle,
+        labels.emptyChangedBody,
         labels.emptyQuestion(2, true),
         labels.emptyDone(1, 1),
       ];
