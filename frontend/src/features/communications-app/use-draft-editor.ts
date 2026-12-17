@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import { confirmationRefusalOfError } from "../mcp-apps/ui/confirmation-text";
@@ -38,6 +38,26 @@ export type DraftEditorApi = {
   decide: (decision: Decision) => void;
   /** A summary from a poll or the queue row: news makes the matter read again. */
   summary: (summary: DraftSummary | null) => void;
+  /** What the check of the last decision found (see `checkDecision`). */
+  check: DecisionCheck;
+  /**
+   * Asks the server whether the last decision, whose answer was lost, was recorded (get_operation_status): recorded, the
+   * matter is read again; not recorded, `check` is "unknown" and `retryDecision` is safe; still being handled, `check`
+   * is "in_progress". Where the host cannot answer, or the question fails, the matter is read again and tells.
+   */
+  checkDecision: () => void;
+  /** Sends the last decision again with the same key; safe only after a check found it was not recorded. */
+  retryDecision: () => void;
+};
+
+/** "unknown": the server holds nothing under the key of the last decision. */
+export type DecisionCheck = "idle" | "checking" | "in_progress" | "unknown";
+
+/** The decision last sent: what it was about and the key it was sent with, so a check or a retry can name it. */
+type SentDecision = {
+  decision: Decision;
+  seen: { id: string; digest: string };
+  key: string;
 };
 
 /**
@@ -147,19 +167,18 @@ export function useDraftEditor({
   }, []);
 
   const deciding = useRef(false);
-  const decide = useCallback((decision: Decision) => {
-    const current = editorRef.current;
+  const sentDecision = useRef<SentDecision | undefined>(undefined);
+  const [check, setCheck] = useState<DecisionCheck>("idle");
+  const checking = useRef(false);
+
+  const send = useCallback((sent: SentDecision) => {
     const { api: transport, itemId: id } = deps.current;
-    const { server } = current;
-    // A second tap in the same moment, or a tap on a copy that is known to be old, decides nothing.
-    if (!id || !server || deciding.current) return;
-    if (current.saving || current.dirty || current.stale || current.conflict)
-      return;
+    if (!id) return;
     deciding.current = true;
-    dispatch({ type: "decideStarted", decision });
-    // A key of its own for every tap: a used one decides nothing, and is refused when the draft has moved on. After a
-    // lost answer or a refusal the matter says how it went.
-    decideOnce(transport, id, server, decision, keyFor(undefined, decision).key)
+    sentDecision.current = sent;
+    setCheck("idle");
+    dispatch({ type: "decideStarted", decision: sent.decision });
+    decideOnce(transport, id, sent.seen, sent.decision, sent.key)
       .then(
         (summary) => {
           dispatch({ type: "decided", summary });
@@ -179,6 +198,59 @@ export function useDraftEditor({
         deciding.current = false;
       });
   }, []);
+
+  const decide = useCallback(
+    (decision: Decision) => {
+      const current = editorRef.current;
+      const { server: seen } = current;
+      // A second tap in the same moment, or a tap on a copy that is known to be old, decides nothing.
+      if (!seen || deciding.current) return;
+      if (current.saving || current.dirty || current.stale || current.conflict)
+        return;
+      // A key of its own for every tap: a used one decides nothing, and is refused when the draft has moved on. After a
+      // lost answer or a refusal the matter says how it went.
+      send({
+        decision,
+        seen: { id: seen.id, digest: seen.digest },
+        key: keyFor(undefined, decision).key,
+      });
+    },
+    [send],
+  );
+
+  const checkDecision = useCallback(() => {
+    const sent = sentDecision.current;
+    const status = deps.current.api.decisionStatus;
+    if (!sent || !status) {
+      deps.current.reload();
+      return;
+    }
+    if (checking.current) return;
+    checking.current = true;
+    setCheck("checking");
+    status(sent.key)
+      .then(
+        (answer) => {
+          if (answer === "recorded") {
+            sentDecision.current = undefined;
+            setCheck("idle");
+            deps.current.reload();
+          } else setCheck(answer);
+        },
+        () => {
+          setCheck("idle");
+          deps.current.reload();
+        },
+      )
+      .finally(() => {
+        checking.current = false;
+      });
+  }, []);
+
+  const retryDecision = useCallback(() => {
+    const sent = sentDecision.current;
+    if (sent && !deciding.current) send(sent);
+  }, [send]);
 
   const { server } = editor;
   useServerAlarm(
@@ -214,6 +286,9 @@ export function useDraftEditor({
     type: useCallback((change) => dispatch({ type: "typed", ...change }), []),
     save,
     decide,
+    check,
+    checkDecision,
+    retryDecision,
     keepMine: useCallback(() => dispatch({ type: "keepMine" }), []),
     takeTheirs: useCallback(() => dispatch({ type: "takeTheirs" }), []),
     summary: useCallback(

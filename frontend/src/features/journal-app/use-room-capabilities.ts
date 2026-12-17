@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import { createJournalTransport, type JournalTransport } from "./transport";
 import { createPhotoTransport } from "./photo-transport";
+import {
+  createOperationStatusCheck,
+  OPERATION_STATUS_TOOL,
+} from "../mcp-apps/operation-status";
 import { roomEnabled } from "../mcp-apps/enabled-rooms";
 import type { RoomTransport } from "../mcp-apps/room-types";
 import { toolOffered } from "../mcp-apps/tool-support";
@@ -45,6 +49,8 @@ export function useRoomCapabilities(host: RoomTransport) {
   const canPhotos =
     toolOffered(host, "add_journal_photo") &&
     toolOffered(host, "get_journal_photo");
+  // A save without an answer is asked about by its key where the host answers get_operation_status.
+  const canCheckWrites = toolOffered(host, OPERATION_STATUS_TOOL);
   // The phone's outbox rides along on the transport, where the host has one.
   const transport = useMemo<JournalTransport>(
     () => ({
@@ -63,6 +69,7 @@ export function useRoomCapabilities(host: RoomTransport) {
         canExcludeFromMemory,
       ),
       ...createPhotoTransport(call, canPhotos),
+      ...writeStatusOf(call, canCheckWrites),
     }),
     [
       call,
@@ -75,6 +82,7 @@ export function useRoomCapabilities(host: RoomTransport) {
       canWriteTags,
       canExcludeFromMemory,
       canPhotos,
+      canCheckWrites,
       offline,
     ],
   );
@@ -86,4 +94,15 @@ export function useRoomCapabilities(host: RoomTransport) {
     canOpenProject,
     canOpenMatter,
   };
+}
+
+/** The question whether a new entry's write was recorded, or nothing where the host does not answer it. */
+function writeStatusOf(
+  call: RoomTransport["call"],
+  enabled: boolean,
+): Pick<JournalTransport, "writeStatus"> {
+  const check = createOperationStatusCheck(call, enabled);
+  return check
+    ? { writeStatus: (key) => check(key, "write_journal_entry") }
+    : {};
 }

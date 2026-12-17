@@ -2,7 +2,7 @@ import { useRecordRow } from "../mcp-apps/ui/split-layout";
 import { formatTime } from "./dates";
 import type { JournalLabels } from "./labels";
 import type { JournalEntry } from "./transport";
-import { isQueued, isStandInId } from "./use-queued-records";
+import { isQueued } from "./use-queued-records";
 import "./day-read.css";
 
 /** One entry as a compact row: its title and, at the right, its time. The entry open beside the list is drawn chosen. */
@@ -74,7 +74,7 @@ export function RailEntries({
             entry={entry}
             labels={t}
             queued={isQueued(queuedIds, entry.id)}
-            onOpen={isStandInId(entry.id) ? undefined : () => onOpen(entry.id)}
+            onOpen={() => onOpen(entry.id)}
           />
         ))}
       </ul>

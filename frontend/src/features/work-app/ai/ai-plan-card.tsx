@@ -13,6 +13,7 @@ import {
   needsApproval,
   type AiLabels,
 } from "./ai-labels";
+import { PlanDraftNotice } from "./ai-plan-draft-notice";
 import { AiPlanEditor } from "./ai-plan-editor";
 import type { PlanChange } from "./plan-review";
 import type { AiPlanState } from "./use-ai-plan";
@@ -21,7 +22,10 @@ import "./ai.css";
 /**
  * The Task's AI plan, under its description, in the modes the plan really has:
  * - none: "Ingen plan än." and "Be Claude planera" (a message to Claude; not drawn on a phone) or "Skriv plan" (the phone).
- * - writing: the form (ai-plan-editor.tsx), under the Task's title, so what the plan is for stays in view.
+ * - writing: the form (ai-plan-editor.tsx), under the Task's title, so what the plan is for stays in view; once it holds
+ *   changes the heading says "Utkast, inte sparat".
+ * - a draft left (the form left with changes, plan-draft.ts): under the heading, apart from the plan that is saved,
+ *   "Utkast, inte sparat" with "Fortsätt skriva" and "Kasta utkastet", in place of "Skriv plan" and "Ändra planen".
  * - waiting for the owner (a draft, or a plan changed since its approval): the state under the heading, then the
  *   decision in one piece: how many Steps Claude does, each of them with its whole instruction, that the owner does the
  *   rest, what it may cost, what approving starts and does not, and "Godkänn planen" last. Nothing of what is approved
@@ -62,10 +66,19 @@ export function AiPlanCard({
   }, [write.open]);
   // Where there is no Claude to ask (the phone), the owner writes the plan here.
   const writeOffered = write.offered;
+  const draft = write.draft;
   if (write.open)
     return (
       <section ref={section} className="work-ai-plan work-ai-plan--editing">
-        <h3>{a.heading}</h3>
+        <h3 className="work-ai-heading">
+          {a.heading}
+          {draft && (
+            <>
+              {" "}
+              <span className="work-ai-draft-tag">{a.draftTag}</span>
+            </>
+          )}
+        </h3>
         <p className="work-ai-context">{title}</p>
         {ai.readOffered && phase === "loading" && (
           <p role="status" className="work-ai-meta">
@@ -87,6 +100,8 @@ export function AiPlanCard({
             status={write.status}
             onSave={write.save}
             onCancel={write.stop}
+            draft={draft}
+            onDraft={write.keepDraft}
           />
         )}
       </section>
@@ -101,6 +116,14 @@ export function AiPlanCard({
       data-state={phase === "ready" ? plan?.state : undefined}
     >
       <h3>{a.heading}</h3>
+      {writeOffered && draft && (
+        <PlanDraftNotice
+          labels={a}
+          saved={phase === "ready" ? plan?.state !== "none" : undefined}
+          onResume={write.start}
+          onDiscard={() => write.keepDraft(undefined)}
+        />
+      )}
       {phase === "loading" && (
         <p role="status" className="work-ai-meta">
           {a.loading}
@@ -126,7 +149,7 @@ export function AiPlanCard({
               {a.askPlan}
             </button>
           )}
-          {writeOffered && (
+          {writeOffered && !draft && (
             <button
               type="button"
               className="sk-btn--secondary sk-btn--compact"
@@ -225,7 +248,7 @@ export function AiPlanCard({
                 {a.change}
               </button>
             )}
-            {writeOffered && (
+            {writeOffered && !draft && (
               <button
                 type="button"
                 className="sk-btn--quiet sk-btn--compact"

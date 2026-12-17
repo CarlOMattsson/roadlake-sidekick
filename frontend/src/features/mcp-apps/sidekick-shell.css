@@ -410,6 +410,47 @@
 .sk-rooms__pane:focus {
   outline: none;
 }
+/* What takes focus in any room scrolls into view clear of the bands that stay on top, not behind them: above, the strip
+   (--sk-sticky-top, which already counts the bar) and the room's own row under it, then 8 of air; below, a receipt that
+   floats at the foot. :where keeps these rules at no weight, so a room that draws a band of its own (a tab row, a group
+   heading, a writing head) gives its controls a longer margin with an ordinary rule. */
+.sk-rooms__pane {
+  --sk-room-band-h: 0px;
+}
+.sk-rooms__pane:has(.sk-room-head[data-place="room"]) {
+  --sk-room-band-h: var(--sk-tabs-h);
+}
+:where(.sk-rooms__pane)
+  :where(
+    button,
+    a[href],
+    input,
+    select,
+    textarea,
+    summary,
+    [role="tab"],
+    [tabindex]:not([tabindex="-1"])
+  ) {
+  scroll-margin-block-start: calc(
+    var(--sk-sticky-top, 0px) + var(--sk-room-band-h) + var(--sk-s2)
+  );
+}
+/* The receipt's own height (ui/receipt.tsx), the air under it and the host's reply field. */
+:where(.sk-rooms__pane:has(.sk-receipt-slot:not(:empty)))
+  :where(
+    button,
+    a[href],
+    input,
+    select,
+    textarea,
+    summary,
+    [role="tab"],
+    [tabindex]:not([tabindex="-1"])
+  ) {
+  scroll-margin-block-end: calc(
+    var(--sk-notice-bottom, 0px) + var(--sk-receipt-h, 3rem) + var(--sk-s4)
+  );
+}
 
 /* The shell full frame already gives the page its padding, safe area and foot reserve, so a room
    root that pads itself (journal, shopping, control) does not pad twice. */

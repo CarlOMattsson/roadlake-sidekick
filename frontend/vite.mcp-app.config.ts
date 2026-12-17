@@ -68,7 +68,9 @@ const apps = {
 // each adds a few KiB, so the budget stays a guard rail without stopping a room for a few bytes.
 // 2026-12-17: 407 KiB to 414 KiB for the merged Start, Library, Work, Journal and Communications changes
 // (measured 420 113 bytes, 410.3 KiB).
-const GZIP_BUDGET_BYTES = 414 * 1024;
+// 2026-12-17: 414 KiB to 417 KiB for resumable journal and plan drafts, the status check of a write without an answer and
+// the shared focus margins (measured 424 719 bytes, 414.7 KiB).
+const GZIP_BUDGET_BYTES = 417 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

@@ -38,6 +38,7 @@ from sidekick.mcp.library_tools import register_library_tools
 from sidekick.mcp.license import register_license_tools
 from sidekick.mcp.lifecycle import register_lifecycle_tools
 from sidekick.mcp.memory import register_memory_tools
+from sidekick.mcp.operation_status import register_operation_status_tools
 from sidekick.mcp.priority_tools import register_priority_tools
 from sidekick.mcp.ready_tools import register_ready_tools
 from sidekick.mcp.references import register_reference_tools
@@ -154,6 +155,7 @@ def _register_tools(
     register_work_card_tools(mcp, ctx)
     register_brief_tools(mcp, ctx)
     register_start_tools(mcp, ctx)
+    register_operation_status_tools(mcp, ctx)
     register_ready_tools(mcp, ctx)
     register_communication_tools(mcp, ctx)
     register_communication_delivery_tools(mcp, ctx)

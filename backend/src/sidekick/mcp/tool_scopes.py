@@ -150,6 +150,8 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     "set_license_key": ToolScopes(("license:write",)),
     # The owner's connections: seeing and ending the other credentials is administrative too.
     **_tools(ToolScopes((CONNECTIONS_SCOPE,)), "list_connections", "revoke_connection"),
+    # Whether a write the app sent without an answer was recorded: the read scope of its room.
+    "get_operation_status": ToolScopes(any_of=("communications:read", "journal:read")),
     # Work: Projects, Domains, Processes, tags and saved views. `include_tasks` lists the tasks and
     # steps under the nodes with the read scope of Tasks; a caller without `tasks:read` gets
     # forbidden for that call, not the nodes alone.

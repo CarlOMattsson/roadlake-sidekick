@@ -1420,3 +1420,69 @@ button.journal-entry-card {
 .sidekick-journal .journal-done > h4 {
   margin: var(--sk-s3) 0 var(--sk-section-below);
 }
+
+/* An entry opened while it waits on the phone: where it is kept, in the meta type with the status at 500 so it is found
+   again after the receipt has gone, and never a warning tone: waiting for a network is expected, not a fault. */
+.sidekick-journal .journal-entry-on-phone {
+  display: block;
+  margin-top: var(--sk-s1);
+  font: var(--sk-type-meta);
+  color: var(--sk-fg-2);
+}
+.sidekick-journal .journal-entry-on-phone > span {
+  font-weight: 500;
+}
+
+/* "Fortsätt skriva" (draft-resume.tsx): a new entry begun and not saved, as one quiet card under the day's head. The
+   lead names the action, the line under it the draft's title and day; the whole card is the press, at least 48 high. */
+.sidekick-journal .journal-draft-resume {
+  display: grid;
+  gap: var(--sk-s2);
+  margin: var(--sk-s2) 0 var(--sk-s3);
+  padding: 0;
+  list-style: none;
+}
+.sidekick-journal .journal-draft-resume__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--sk-chevron, 24px);
+  align-items: center;
+  column-gap: var(--sk-s2);
+  width: 100%;
+  min-height: var(--sk-tap-lg);
+  box-sizing: border-box;
+  padding: var(--sk-s2) var(--sk-s3) var(--sk-s2) var(--sk-s4);
+  border: 0;
+  border-radius: var(--sk-radius-card);
+  background: var(--sk-surface);
+  color: var(--sk-fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sidekick-journal
+  .journal-draft-resume__row
+  > :not(.journal-draft-resume__chevron) {
+  grid-column: 1;
+  min-width: 0;
+}
+.sidekick-journal .journal-draft-resume__lead {
+  font: var(--sk-type-row);
+  font-weight: 600;
+}
+.sidekick-journal .journal-draft-resume__what {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  overflow-wrap: anywhere;
+}
+.sidekick-journal .journal-draft-resume__chevron {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  color: var(--sk-muted);
+}
+.sidekick-journal .journal-draft-resume__chevron svg {
+  width: var(--sk-chevron, 24px);
+  height: var(--sk-chevron, 24px);
+}

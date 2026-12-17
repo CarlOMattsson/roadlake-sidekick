@@ -3,6 +3,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach } from "vitest";
 
+import { resetDraftsForTest } from "../src/features/journal-app/draft-store";
+
 /*
  * `findBy*` and `waitFor` have their own budget, independent of Vitest's `testTimeout`, and it defaults to one
  * second. A test that renders a whole room and then waits for a tool call to resolve is waiting on real microtask
@@ -47,6 +49,8 @@ if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  // The journal's unsaved drafts live in module memory for the page's lifetime; each test starts without one.
+  resetDraftsForTest();
 });
 
 /**

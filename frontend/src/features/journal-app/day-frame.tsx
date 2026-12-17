@@ -18,13 +18,14 @@ import { DayDone } from "./day-done";
 import { JournalViewSwitch } from "./view-switch";
 import { weekTitle } from "./week-frame";
 import { EntryTextForm, useLeaveForm } from "./entry-write";
+import { DraftResume } from "./draft-resume";
 import { EntryRow } from "./entry-row";
 import { DaySummary, hasDaySummary } from "./day-summary";
 import { DayTags, useDayTags } from "./day-tags";
 import { MonthRail } from "./month-rail";
 import { RailEntries } from "./rail-entries";
 import { isForbidden } from "./transport";
-import { isQueued, isStandInId, useQueuedRecords } from "./use-queued-records";
+import { isQueued, useQueuedRecords } from "./use-queued-records";
 import type { JournalDay, JournalFrame } from "./transport";
 import { useRoomShortcuts } from "../mcp-apps/ui/shortcut-registry";
 import { RoomSurfaceContext } from "../mcp-apps/ui/room-context";
@@ -202,7 +203,7 @@ export function DayFrame({
     clearCreated();
   }, [created, composing, showReceipt, clearCreated, createdText]);
 
-  function go(date: string) {
+  function go(date: string, then?: () => void) {
     // One day read at a time, as the disabled step buttons allowed before.
     if (phase === "loading") return;
     setPhase("loading");
@@ -214,6 +215,7 @@ export function DayFrame({
         if (!mounted.current) return;
         setPhase("idle");
         onChange({ kind: "day", page: next });
+        then?.();
         // A step with ← → or [ ] from a row of the old day leaves the focus on nothing once that row is gone: the
         // new day's heading takes it, so the keys and Tab go on from the day shown. Focus anywhere else stays.
         requestAnimationFrame(() => {
@@ -399,6 +401,7 @@ export function DayFrame({
         />
         <DayAddPanel write={write} buttonRef={addButton} labels={t} />
         {notices}
+        <DraftResume write={write} labels={t} today={today} showDay={go} />
         {/* The form takes the reading pane; with an entry open there is no such pane, and it stands under the calendar. */}
         {!aside && textForm}
         {!failedDate && !dayTags.filtered && (
@@ -511,6 +514,7 @@ export function DayFrame({
         actions={todayButton}
       />
       {notices}
+      <DraftResume write={write} labels={t} today={today} showDay={go} />
       {textForm}
       {/* Under the strip: the tag filter, and with a tag chosen the tagged list in place of the day's content. */}
       {tags}
@@ -537,12 +541,7 @@ export function DayFrame({
                   labels={t}
                   tagVocabulary={dayTags.vocabulary.suggestions}
                   queued={isQueued(queuedIds, entry.id)}
-                  // A note still in the outbox has no entry on the server to open yet.
-                  onOpen={
-                    isStandInId(entry.id)
-                      ? undefined
-                      : () => openEntry(entry.id)
-                  }
+                  onOpen={() => openEntry(entry.id)}
                 />
               ))}
             </ul>

@@ -345,6 +345,18 @@ export interface SidekickNativePlugin {
   queueRecordWrite(
     options: QueueRecordWriteOptions,
   ): Promise<{ queued: boolean }>;
+  /**
+   * The unsaved journal draft kept with `keepJournalDrafts`: `{ text }`, or `{}` when there is none. The text is opaque
+   * (the page owns its shape). It is encrypted on the phone and erased when the phone is unpaired. Rejects when the
+   * phone's key store cannot answer, which is not the same as no draft. Absent from an older phone build.
+   */
+  readJournalDrafts?(): Promise<{ text?: string }>;
+  /**
+   * Keeps the unsaved journal draft encrypted on the phone so that it survives the app being killed; it replaces the
+   * earlier one, and an empty text erases it. `kept: false` when the text is too large (the earlier draft stays) or the
+   * write failed. Absent from an older phone build.
+   */
+  keepJournalDrafts?(options: { text: string }): Promise<{ kept: boolean }>;
   /** Puts a failed write back in the outbox to be sent again with its own key. `retried: false`: it was not there. */
   retryQueuedWrite(options: { key: string }): Promise<{ retried: boolean }>;
   /** Removes a failed write for good. `removed: false`: it was not there. */

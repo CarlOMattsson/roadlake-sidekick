@@ -58,6 +58,19 @@ export const aiLabelsSv = {
   discardQuestion: "Kasta det du har ändrat i planen?",
   discard: "Kasta ändringarna",
   keepEditing: "Fortsätt ändra",
+  /** A plan form left with changes: kept on this device only, apart from the plan that is saved or approved. */
+  draftTag: "Utkast, inte sparat",
+  draftNew:
+    "Planen du började skriva finns bara här. Den gäller inte förrän du har sparat och godkänt den.",
+  draftChange:
+    "Ändringarna du började på finns bara här. Planen nedan gäller tills du sparar dem.",
+  resumeDraft: "Fortsätt skriva",
+  discardDraft: "Kasta utkastet",
+  discardDraftQuestion: "Kasta utkastet? Det går inte att få tillbaka.",
+  keepDraft: "Behåll",
+  /** A draft taken up on a plan that changed since it was begun. */
+  draftMoved:
+    "Planen har ändrats sedan du började på utkastet. Se över stegen innan du sparar.",
   planTitleRequired: "Skriv vad steget gäller.",
   planGoalRequired: "Skriv en instruktion till Claude.",
   planSaved: "Planen är sparad. Läs igenom den och godkänn när du är nöjd.",
@@ -262,6 +275,17 @@ export const aiLabelsEn: AiLabels = {
   discardQuestion: "Discard your changes to the plan?",
   discard: "Discard changes",
   keepEditing: "Keep editing",
+  draftTag: "Draft, not saved",
+  draftNew:
+    "The plan you started is only kept here. It does not apply until you have saved and approved it.",
+  draftChange:
+    "The changes you started are only kept here. The plan below applies until you save them.",
+  resumeDraft: "Continue writing",
+  discardDraft: "Discard draft",
+  discardDraftQuestion: "Discard the draft? It cannot be brought back.",
+  keepDraft: "Keep it",
+  draftMoved:
+    "The plan has changed since you started the draft. Check the steps before you save.",
   planTitleRequired: "Write what the step is about.",
   planGoalRequired: "Write instructions for Claude.",
   planSaved:

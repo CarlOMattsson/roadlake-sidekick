@@ -589,6 +589,14 @@ export type ToolResults = {
       retained: number;
     }>;
   };
+  get_operation_status: {
+    result_ref: {
+      id: string;
+      kind: "journal_entry" | "communication_draft";
+      version: number | null;
+    } | null;
+    status: "recorded" | "unknown" | "in_progress";
+  };
   get_priorities: {
     history: Array<PriorityHistoryRecord> | null;
     important: Array<PriorityRecord>;
@@ -2209,6 +2217,10 @@ export type ToolInputs = {
     title?: string | null;
   };
   get_memory_status: Record<string, unknown>;
+  get_operation_status: {
+    idempotency_key: string;
+    operation: "write_journal_entry" | "decide_communication_draft";
+  };
   get_priorities: {
     include_history?: boolean;
     limit?: number;

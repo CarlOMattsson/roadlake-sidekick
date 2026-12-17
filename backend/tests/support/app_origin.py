@@ -38,7 +38,14 @@ APP_ONLY_CALLS = (
     OWNER_DECISIONS
     | frozenset(JOURNAL_PHOTO_TOOL_NAMES)
     | AUTOMATION_REPORT_APP_TOOLS
-    | frozenset({"approve_suggestion_group", "revoke_connection", "poll_communications"})
+    | frozenset(
+        {
+            "approve_suggestion_group",
+            "revoke_connection",
+            "poll_communications",
+            "get_operation_status",
+        }
+    )
     | LIBRARY_AND_REVIEW_APP_TOOLS
 )
 

@@ -6,7 +6,7 @@ import { DaySummary } from "./day-summary";
 import { entryTextOf, useEntrySource } from "./entry-read";
 import type { JournalLabels } from "./labels";
 import type { JournalDay, JournalEntry, JournalTransport } from "./transport";
-import { isQueued, isStandInId } from "./use-queued-records";
+import { isQueued } from "./use-queued-records";
 import "./journal.css";
 import "./day-read.css";
 
@@ -129,9 +129,7 @@ export function DayRead({
               transport={transport}
               labels={t}
               queued={isQueued(queuedIds, entry.id)}
-              onOpen={
-                isStandInId(entry.id) ? undefined : () => onOpen(entry.id)
-              }
+              onOpen={() => onOpen(entry.id)}
             />
           ))}
       {day.next_cursor && <p role="status">{t.moreEntries}</p>}

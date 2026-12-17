@@ -324,6 +324,45 @@ describe("journal writes without an answer", () => {
     expect(sent.entries.map((row) => row.id)).toEqual([ENTRY_ID]);
   });
 
+  it("reads the waiting entry and its words exactly from the outbox, and says not_found once it has been sent", async () => {
+    const { native, transport } = phone();
+    const words = "  Första raden.\n\nAndra stycket, exakt som skrivet.  ";
+    const { entry } = await transport.call<{
+      entry: { id: string; source_id: string };
+    }>("write_journal_entry", {
+      journal_date: DAY,
+      title: "Kväll",
+      source_text: words,
+    });
+    expect(entry.source_id.startsWith("queued-")).toBe(true);
+
+    await expect(
+      transport.call("get_journal_entry", {
+        entry_id: entry.id,
+        include_content: true,
+      }),
+    ).resolves.toMatchObject({ entry: { id: entry.id, title: "Kväll" } });
+    await expect(
+      transport.call("get_journal_source", {
+        source_id: entry.source_id,
+        include_content: true,
+      }),
+    ).resolves.toMatchObject({
+      source: {
+        source_type: "manual_text",
+        journal_date: DAY,
+        raw_text: words,
+      },
+    });
+    // Both reads are answered on the phone: only the write was tried on the network.
+    expect(native.requests).toHaveLength(1);
+
+    native.runOutbox();
+    await expect(
+      transport.call("get_journal_entry", { entry_id: entry.id }),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+
   it("leaves another day alone", async () => {
     const other = "2026-11-14";
     const { transport } = phone({

@@ -5,7 +5,16 @@
  */
 export const queuedEn = {
   queued: "Waiting for a network",
-  entrySavedOnPhone: "Saved on the phone. It is sent when there is a network.",
+  entrySavedOnPhone: "Saved on the phone · waiting for a network",
+  /** Under `entrySavedOnPhone` in an entry opened while it waits on the phone: it is read in full, changed once sent. */
+  entryChangeOnceSent: "You can change it once it has been sent.",
+  /** A new entry begun and not saved, offered again on the day view. */
+  continueWriting: "Continue writing",
+  continueWritingName: (title: string, day: string) =>
+    `Continue writing: ${title}, ${day}`,
+  /** Leaving a new entry with text in it: the text is kept for later, or discarded. */
+  draftKeepAsk: "Keep the draft for later?",
+  draftKeep: "Keep draft",
   /** The entry's ⋯ names where the entry is kept and whether memory reads it, under this heading. */
   entryInfo: "About this entry",
   entryStoredOnServer: "Saved on your Sidekick server",
@@ -16,12 +25,20 @@ export const queuedEn = {
   entrySaveUnknown:
     "Couldn’t confirm whether the entry was saved. Your text is still here.",
   entryCheckFailed: "Couldn’t check right now. Your text is still here.",
+  /** The check found the save still being handled: Check status asks again. */
+  entryStillSaving: "Still saving … Your text is still here.",
   checkStatus: "Check status",
   checkingStatus: "Checking…",
 };
 export const queuedSv: typeof queuedEn = {
   queued: "Väntar på nätet",
-  entrySavedOnPhone: "Sparad på telefonen. Den skickas när nätet finns.",
+  entrySavedOnPhone: "Sparad på telefonen · väntar på nät",
+  entryChangeOnceSent: "Du kan ändra den när den har skickats.",
+  continueWriting: "Fortsätt skriva",
+  continueWritingName: (title: string, day: string) =>
+    `Fortsätt skriva: ${title}, ${day}`,
+  draftKeepAsk: "Behålla utkastet till senare?",
+  draftKeep: "Behåll utkast",
   entryInfo: "Information om anteckningen",
   entryStoredOnServer: "Sparad på din Sidekick-server",
   entryStoredOnPhone: "Sparad på den här telefonen · väntar på nätanslutning",
@@ -31,6 +48,7 @@ export const queuedSv: typeof queuedEn = {
     "Det gick inte att kontrollera om anteckningen sparades. Din text finns kvar här.",
   entryCheckFailed:
     "Det gick inte att kontrollera just nu. Din text finns kvar här.",
+  entryStillSaving: "Sparas fortfarande … Din text finns kvar här.",
   checkStatus: "Kontrollera status",
   checkingStatus: "Kontrollerar…",
 };

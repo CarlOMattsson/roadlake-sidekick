@@ -131,6 +131,24 @@ export type OfflineSupport = {
   takeBackPurchase?: (itemId: string) => Promise<TakeBackResult>;
   /** Calls `listener` when a run of the outbox has ended; returns the unsubscribe. */
   onQueueChanged: (listener: () => void) => () => void;
+  /**
+   * Where the journal keeps what is begun and not saved, encrypted on the phone (journal-app/draft-store.ts), so it
+   * outlives the app being closed. The text is opaque here. Absent where the phone build has no such store.
+   */
+  journalDrafts?: DraftKeeper;
+  /** The page's pairing ended because the owner disconnected the phone: what belonged to it is forgotten. */
+  pairingEnded?: () => void;
+};
+
+/** An encrypted place for one opaque text: `read` gives undefined when none is kept; `keep("")` erases it. */
+export type DraftKeeper = {
+  read: () => Promise<string | undefined>;
+  keep: (text: string) => Promise<boolean>;
+  /**
+   * Calls `listener` when the pairing the text belongs to has ended (unpaired here, or refused by the server): the page
+   * forgets what it holds of it. Returns the unsubscribe.
+   */
+  onEnded?: (listener: () => void) => () => void;
 };
 
 export type RoomProps = {

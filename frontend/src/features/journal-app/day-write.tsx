@@ -1,4 +1,4 @@
-import { useId, useState, type RefObject } from "react";
+import { useCallback, useId, useState, type RefObject } from "react";
 import type { JournalLabels } from "./labels";
 import type { JournalFrame, JournalTransport } from "./transport";
 import { KeyScope } from "../mcp-apps/ui/key-scope";
@@ -6,6 +6,8 @@ import { PlusIcon } from "../mcp-apps/ui/icons";
 import type { RoomHeadButton } from "../mcp-apps/ui/room-head";
 import { ownerNoon } from "../mcp-apps/app-timezone";
 import { isStandInId } from "./use-queued-records";
+import { dropDraft, putDraft, useJournalDrafts } from "./draft-store";
+import type { DraftBinding, SaveCheck } from "./entry-write";
 
 /** A new entry on another day than today sits on that day (noon, owner zone); on today the server decides. */
 function occurredAtFor(
@@ -63,6 +65,20 @@ export function useDayWrite({
   const [created, setCreated] = useState<"server" | "phone" | false>(false);
   const panelId = useId();
   const { page } = frame;
+  // What was begun and not saved, per day: the form of a day starts from its draft and keeps it as it is typed.
+  const drafts = useJournalDrafts(transport.offline?.journalDrafts);
+  const day = page.journal_date;
+  const dayDraft = drafts.find((draft) => draft.date === day);
+  const onDraftChange = useCallback(
+    (values: { title: string; text: string }) => putDraft(day, values),
+    [day],
+  );
+  // The form reads `initial` once, when it opens.
+  const draft: DraftBinding = {
+    initial: { title: dayDraft?.title ?? "", text: dayDraft?.text ?? "" },
+    onChange: onDraftChange,
+    onDiscard: () => dropDraft(day),
+  };
 
   const tellClaudeAction = onTellClaude
     ? () => (tellMore ? tellMore() : onTellClaude(dayMessage))
@@ -107,6 +123,7 @@ export function useDayWrite({
       idempotencyKey,
     ).then(({ entry }) => {
       setComposing(false);
+      dropDraft(journalDate);
       // Without a network the phone answers with a stand-in of the entry: saved there, not yet on the server.
       setCreated(isStandInId(entry.id) ? "phone" : "server");
       // The day is read again so the entry sits where the server puts it; if that read fails the entry is added here.
@@ -126,24 +143,46 @@ export function useDayWrite({
   }
 
   /**
-   * A save whose answer never came, looked for on the server: the day is read again, and an entry with the written
-   * title that the day did not hold before is that save. Found, the form closes as after a save and the day shows it.
-   * The day read names titles only, so the text itself is not compared.
+   * A save whose answer never came, looked for on the server. Where the host answers get_operation_status the server is
+   * asked by the save's key: recorded, unknown (never recorded, safe to send again with the same key) or still being
+   * saved. Otherwise, or when that question fails, the day is read again and an entry with the written title that the
+   * day did not hold before is that save (the day read names titles only, so the text itself is not compared). Found,
+   * the form closes as after a save and the day shows it.
    */
-  function checkSaved(values: { title: string; text: string }) {
+  async function checkSaved(
+    values: { title: string; text: string },
+    idempotencyKey: string,
+  ): Promise<SaveCheck> {
     const journalDate = page.journal_date;
     const before = new Set(page.entries.map((entry) => entry.id));
-    return transport.getDay(journalDate).then((next) => {
-      const found = next.entries.some(
+    const status = transport.writeStatus
+      ? await transport.writeStatus(idempotencyKey).catch(() => undefined)
+      : undefined;
+    if (status === "unknown") return "missing";
+    if (status === "in_progress") return "in_progress";
+    const next = await transport.getDay(journalDate);
+    const found =
+      status === "recorded" ||
+      next.entries.some(
         (entry) => !before.has(entry.id) && entry.title === values.title,
       );
-      if (found && mounted.current) {
-        setComposing(false);
-        setCreated("server");
-        onChange({ ...frame, page: next });
-      }
-      return found;
-    });
+    if (!found) return "missing";
+    dropDraft(journalDate);
+    if (mounted.current) {
+      setComposing(false);
+      setCreated("server");
+      onChange({ ...frame, page: next });
+    }
+    return "found";
+  }
+
+  /** "Continue writing": the form opens on the draft's day, which `showDay` shows first when another day is shown. */
+  function resume(
+    date: string,
+    showDay: (date: string, then: () => void) => void,
+  ) {
+    if (date === day && !failedDate) startComposing();
+    else showDay(date, startComposing);
   }
 
   return {
@@ -160,7 +199,10 @@ export function useDayWrite({
     startComposing,
     writeEntry,
     /** What the entry form writes with (EntryTextForm `submit` and `checkSaved`). */
-    form: { submit: writeEntry, checkSaved },
+    form: { submit: writeEntry, checkSaved, draft },
+    /** Every day's draft, for "Continue writing" (draft-store.ts). */
+    drafts,
+    resume,
     filtered,
   };
 }

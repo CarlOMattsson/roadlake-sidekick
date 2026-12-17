@@ -167,8 +167,9 @@ export function useAiPlan(
     () => onTaskChanged?.(),
   );
   // The form lists the Task's own Steps, so it reads the plan (every Step, with who does it) even on a Task not yet
-  // marked; the server answers state "none" there.
-  const read = (shown || write.open) && offers("get_ai_plan");
+  // marked; the server answers state "none" there. A draft the owner left is taken up on the plan as it is now.
+  const writing = write.open || write.draft !== undefined;
+  const read = (shown || writing) && offers("get_ai_plan");
 
   useEffect(() => {
     if (!read || !taskId) return;
@@ -261,8 +262,8 @@ export function useAiPlan(
 
   return {
     shown,
-    /** The plan card is drawn: the Task has a plan to show, or the owner is writing one. */
-    drawn: shown || write.open,
+    /** The plan card is drawn: the Task has a plan to show, or the owner is writing one or left a draft of one. */
+    drawn: shown || writing,
     /** The host answers get_ai_plan: without it the form starts empty rather than waiting for a read. */
     readOffered: offers("get_ai_plan"),
     phase,

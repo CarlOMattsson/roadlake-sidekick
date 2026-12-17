@@ -238,6 +238,12 @@
 .sidekick-journal .journal-write-head > * {
   background: var(--color-background-primary, Canvas);
 }
+/* A field that takes focus scrolls into view under the head, whose height the form measures (use-band-height.ts). */
+.sidekick-journal :is(.journal-focus-title, .journal-focus-text) {
+  scroll-margin-block-start: calc(
+    var(--sk-sticky-top, 0px) + var(--journal-write-head-h, 0px) + var(--sk-s2)
+  );
+}
 .sidekick-journal .journal-write-bar {
   display: flex;
   align-items: center;

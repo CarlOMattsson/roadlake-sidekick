@@ -454,7 +454,7 @@ _UNREVIEWED_WORK: Final = (
     "undo_suggestion",
 )
 
-_UNREVIEWED_START: Final = ("get_start",)
+_UNREVIEWED_START: Final = ("get_start", "get_operation_status")
 
 _UNREVIEWED_COMMUNICATIONS: Final = (
     "set_communication_context",

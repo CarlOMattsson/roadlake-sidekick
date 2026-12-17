@@ -127,7 +127,8 @@ export function standInFor(
           links: [],
           occurred_at: null,
           project_ids: [],
-          source_id: "",
+          // The words live in the stand-in's own source (`queuedJournalSource`), read from the outbox like the entry.
+          source_id: queuedRecordId(key),
           summary: null,
           tags: [],
           task_ids: [],
@@ -190,6 +191,53 @@ export function queuedTask(
   return found
     ? (standInFor(found, found.key, known, found.queuedAt)?.task as Args)
     : undefined;
+}
+
+/** The queued new journal entry whose stand-in has this id (or whose source has it); undefined when none waits. */
+function queuedJournalWrite(
+  records: readonly QueuedRecordWrite[],
+  id: string,
+): QueuedRecordWrite | undefined {
+  return records.find(
+    (record) =>
+      record.kind === "write_journal_entry" &&
+      queuedRecordId(record.key) === id,
+  );
+}
+
+/** The stand-in entry of a journal entry written without a network, for a read of its id; undefined once it is sent. */
+export function queuedJournalEntry(
+  records: readonly QueuedRecordWrite[],
+  id: string,
+  known: KnownRecords,
+): Args | undefined {
+  const found = queuedJournalWrite(records, id);
+  return found
+    ? (standInFor(found, found.key, known, found.queuedAt)?.entry as Args)
+    : undefined;
+}
+
+/**
+ * The source of a journal entry written without a network: the words exactly as they were typed and queued, so the
+ * entry reads in full on the phone before the server has it. Undefined once it is sent.
+ */
+export function queuedJournalSource(
+  records: readonly QueuedRecordWrite[],
+  id: string,
+): Args | undefined {
+  const found = queuedJournalWrite(records, id);
+  if (!found) return undefined;
+  const { body } = found;
+  return {
+    id,
+    source_type: "manual_text",
+    journal_date: body.journal_date,
+    occurred_at: body.occurred_at ?? null,
+    source_recorded_at: null,
+    language: body.language ?? null,
+    created_at: new Date(found.queuedAt).toISOString(),
+    raw_text: typeof body.source_text === "string" ? body.source_text : "",
+  };
 }
 
 /**

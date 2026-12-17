@@ -268,7 +268,7 @@ describe("the Journal's day in a wide frame", () => {
     ).toBeInTheDocument();
   });
 
-  it("asks before Week takes away what is written, and shows the week only after Discard (C4)", async () => {
+  it("asks before Week takes away what is written, and shows the week after Keep draft or Discard", async () => {
     const user = userEvent.setup();
     const { container } = renderRail(transportMock({ writeEntry: vi.fn() }));
 
@@ -278,18 +278,17 @@ describe("the Journal's day in a wide frame", () => {
       "Lunch with Bo",
     );
     await user.click(screen.getByRole("button", { name: journalEn.viewWeek }));
-    expect(within(aside).getByText(journalEn.discardAsk)).toBeInTheDocument();
+    expect(within(aside).getByText(journalEn.draftKeepAsk)).toBeInTheDocument();
     expect(container.querySelectorAll("button[data-week]")).toHaveLength(0);
-    // Keep writing: the text stays and the day stays.
-    await user.click(
-      within(aside).getByRole("button", { name: journalEn.keepWriting }),
-    );
+    // Escape closes the question: the text stays and the day stays.
+    await user.keyboard("{Escape}");
     expect(within(aside).getByLabelText(journalEn.titleLabel)).toHaveValue(
       "Lunch with Bo",
     );
+    // Keep draft: the week shows, and the draft waits for "Continue writing".
     await user.click(screen.getByRole("button", { name: journalEn.viewWeek }));
     await user.click(
-      within(aside).getByRole("button", { name: journalEn.discardYes }),
+      within(aside).getByRole("button", { name: journalEn.draftKeep }),
     );
     expect(container.querySelectorAll("button[data-week]")).toHaveLength(7);
   });

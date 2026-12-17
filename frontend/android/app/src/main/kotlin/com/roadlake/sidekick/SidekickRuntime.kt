@@ -32,6 +32,7 @@ import com.roadlake.sidekick.today.AesGcmCipher
 import com.roadlake.sidekick.today.ClearingPairingStore
 import com.roadlake.sidekick.today.EncryptedTextStore
 import com.roadlake.sidekick.today.FileTextStore
+import com.roadlake.sidekick.today.JournalDrafts
 import com.roadlake.sidekick.today.KeystoreAesKeys
 import com.roadlake.sidekick.today.OfflineReads
 import com.roadlake.sidekick.today.Outbox
@@ -96,6 +97,20 @@ class SidekickRuntime private constructor(context: Context) {
         clock = System::currentTimeMillis,
     )
 
+    /**
+     * The journal entry the user has begun and not saved. Encrypted at rest with its own Keystore key (the queue's key is
+     * deleted whenever the queue empties); erased, key included, with the rest of the pairing's data.
+     */
+    private val journalDraftKeys = KeystoreAesKeys("sidekick_journal_drafts_v1")
+    val journalDrafts = JournalDrafts(
+        EncryptedTextStore(
+            textStore("journal-drafts.enc"),
+            AesGcmCipher(journalDraftKeys, "sidekick.journal-drafts.v1".toByteArray(Charsets.UTF_8)),
+            journalDraftKeys,
+        ),
+        generation,
+    )
+
     private val pairings = ClearingPairingStore(
         delegate = KeystorePairingStore(appContext),
         // Every step is proven or throws (and none stops the others): a new pairing is refused until all of them succeed.
@@ -104,6 +119,7 @@ class SidekickRuntime private constructor(context: Context) {
                 cache::erase,
                 outbox::erase,
                 journalOutbox::erase,
+                journalDrafts::erase,
                 offlineReads::erase,
                 push::clearLocal,
                 renewal::clearLocal,

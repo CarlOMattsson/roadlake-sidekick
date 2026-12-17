@@ -120,6 +120,8 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
     # out through the narrowed scopes. The ready conversations are Start's own.
     "start": (
         "get_start",
+        # The open app asks whether a write it sent without an answer was recorded.
+        "get_operation_status",
         "list_ready_conversations",
         "save_ready_conversation",
         "start_ready_conversation",

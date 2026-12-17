@@ -1,3 +1,4 @@
+import { useBandHeight } from "../mcp-apps/use-band-height";
 import {
   useCallback,
   useEffect,
@@ -66,10 +67,16 @@ export function DiscardAsk({
   labels: t,
   onDiscard,
   onKeep,
+  ask = t.discardAsk,
+  keepLabel = t.keepWriting,
 }: {
   labels: JournalLabels;
   onDiscard: () => void;
   onKeep: () => void;
+  /** The question; a form whose text is kept as a draft asks whether to keep it (`draftKeepAsk`). */
+  ask?: string;
+  /** The safe choice's name. */
+  keepLabel?: string;
 }) {
   // The safe choice takes the focus, as in the shell's own question (unsaved-guard.tsx): Enter keeps the text.
   const keep = useRef<HTMLButtonElement>(null);
@@ -81,7 +88,7 @@ export function DiscardAsk({
   }, []);
   return (
     <div className="journal-undo" role="group">
-      <p role="status">{t.discardAsk}</p>
+      <p role="status">{ask}</p>
       <div className="journal-actions">
         <button type="button" className="sk-btn--danger" onClick={onDiscard}>
           {t.discardYes}
@@ -92,12 +99,22 @@ export function DiscardAsk({
           className="sk-btn--secondary"
           onClick={onKeep}
         >
-          {t.keepWriting}
+          {keepLabel}
         </button>
       </div>
     </div>
   );
 }
+
+/** Binds a new entry's form to its draft (EntryTextForm `draft`). */
+export type DraftBinding = {
+  /** What the form starts from: the draft of the day, or empty. */
+  initial: { title: string; text: string };
+  /** Every change of the title or the text, as typed. */
+  onChange: (values: { title: string; text: string }) => void;
+  /** The owner discarded the draft. */
+  onDiscard: () => void;
+};
 
 /** The form's Cancel with a step after it: the step runs once nothing written is lost (EntryTextForm `leaveRef`). */
 export type LeaveForm = (then: () => void) => void;
@@ -132,13 +149,20 @@ export function saveOutcomeUnknown(error: unknown): boolean {
 }
 
 /**
- * Looks for a save whose answer never came: true when the entry is there (the parent then closes the form as after a
- * save), false when it is surely not, and a rejection when the check itself could not be made.
+ * What a check of a save whose answer never came found: the entry is there (`found`: the parent then closes the form as
+ * after a save), it is surely not (`missing`: Try again sends the same key), or the server is still saving it
+ * (`in_progress`: the owner checks again in a moment).
  */
-export type CheckSaved = (values: {
-  title: string;
-  text: string;
-}) => Promise<boolean>;
+export type SaveCheck = "found" | "missing" | "in_progress";
+
+/**
+ * Looks for a save whose answer never came, by the key it was sent with. A rejection means the check itself could not
+ * be made.
+ */
+export type CheckSaved = (
+  values: { title: string; text: string },
+  idempotencyKey: string,
+) => Promise<SaveCheck>;
 
 /**
  * The owner's own words as a focus view (entry-focus.tsx): a new entry (title and text) or text added to an entry
@@ -168,6 +192,7 @@ export function EntryTextForm({
   page = false,
   leaveRef,
   checkSaved,
+  draft,
 }: {
   labels: JournalLabels;
   kind: "new" | "append";
@@ -193,20 +218,31 @@ export function EntryTextForm({
    * saved, and Try again saves with the same key.
    */
   checkSaved?: CheckSaved;
+  /**
+   * The text is kept as a draft (draft-store.ts): the form starts from `initial`, reports every change to `onChange`,
+   * and leaving asks whether to keep the draft for later or discard it (`onDiscard`). Without it leaving asks whether to
+   * discard what is written or keep writing.
+   */
+  draft?: DraftBinding;
 }) {
   const isNew = kind === "new";
-  const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
+  const [title, setTitle] = useState(draft?.initial.title ?? "");
+  const [text, setText] = useState(draft?.initial.text ?? "");
+  const onDraftChange = draft?.onChange;
+  useEffect(() => {
+    onDraftChange?.({ title, text });
+  }, [onDraftChange, title, text]);
   const [problem, setProblem] = useState<Problem>();
   const [failure, setFailure] = useState<Failure>();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   // The values of the save whose outcome is open, and whether a check of it is running or could not be made.
-  const unsettled = useRef<{ title: string; text: string } | undefined>(
-    undefined,
-  );
+  const unsettled = useRef<
+    { title: string; text: string; key: string } | undefined
+  >(undefined);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
+  const [stillSaving, setStillSaving] = useState(false);
   useUnsavedGuard(title.trim() !== "" || text.trim() !== "");
   const pendingKey = useRef<PendingKey | undefined>(undefined);
   const titleInput = useRef<HTMLTextAreaElement>(null);
@@ -217,17 +253,23 @@ export function EntryTextForm({
   const errorId = useId();
   const heading = isNew ? t.newEntryHeading : t.appendText;
   useKeepFocusedFieldVisible(formRef);
+  useBandHeight(formRef, ".journal-write-head", "--journal-write-head-h");
 
   // Focus moves into the form the user just opened, without the browser's own scroll: a new entry opens with the day
   // heading and the form in view (scrolled to the top, no jump to a half-open keyboard); an appended text is
   // brought into view where it is.
+  // A draft taken up again with its title written goes on in the text, at its end.
+  const [resumed] = useState(() => (draft?.initial.title ?? "") !== "");
   useEffect(() => {
-    (isNew ? titleInput : textInput).current?.focus({ preventScroll: true });
+    const field = (isNew && !resumed ? titleInput : textInput).current;
+    field?.focus({ preventScroll: true });
+    if (resumed && field)
+      field.setSelectionRange?.(field.value.length, field.value.length);
     if (isNew) {
       const root = document.scrollingElement;
       if (root) root.scrollTop = 0;
     } else formRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [isNew]);
+  }, [isNew, resumed]);
 
   // Runs from the button's click or the key: the App iframe is sandboxed without allow-forms, so no submit event is
   // dispatched.
@@ -257,13 +299,14 @@ export function EntryTextForm({
     setBusy(true);
     setFailure(undefined);
     setCheckFailed(false);
+    setStillSaving(false);
     submit(values, pending.key)
       .then(() => {
         pendingKey.current = undefined;
       })
       .catch((error: unknown) => {
         if (checkSaved && saveOutcomeUnknown(error)) {
-          unsettled.current = values;
+          unsettled.current = { ...values, key: pending.key };
           setFailure("unknown");
           return;
         }
@@ -275,20 +318,26 @@ export function EntryTextForm({
   }
 
   /**
-   * Check status: reads what the server holds. Found, the parent closes the form as after a save; surely not there,
-   * the failure is a plain one and Try again saves with the same key; a check that fails keeps the question open.
+   * Check status: asks what the server holds. Found, the parent closes the form as after a save; surely not there,
+   * the failure is a plain one and Try again saves with the same key; still being saved, the question stays with a line
+   * that says so; a check that fails keeps the question open.
    */
   function checkStatus() {
     const values = unsettled.current;
     if (!checkSaved || !values || checking) return;
     setChecking(true);
-    checkSaved(values)
+    checkSaved({ title: values.title, text: values.text }, values.key)
       .then((found) => {
-        if (found) {
+        if (found === "found") {
           pendingKey.current = undefined;
           return;
         }
         setCheckFailed(false);
+        if (found === "in_progress") {
+          setStillSaving(true);
+          return;
+        }
+        setStillSaving(false);
         setFailure("failed");
       })
       .catch(() => setCheckFailed(true))
@@ -307,6 +356,15 @@ export function EntryTextForm({
   }
 
   function discard() {
+    const then = afterDiscard.current;
+    afterDiscard.current = undefined;
+    draft?.onDiscard();
+    onCancel();
+    then?.();
+  }
+
+  /** Keep the draft for later: the form closes with the text kept, and the step asked for is taken. */
+  function keepDraft() {
     const then = afterDiscard.current;
     afterDiscard.current = undefined;
     onCancel();
@@ -346,7 +404,9 @@ export function EntryTextForm({
     failure === "unknown"
       ? checkFailed
         ? t.entryCheckFailed
-        : t.entrySaveUnknown
+        : stillSaving
+          ? t.entryStillSaving
+          : t.entrySaveUnknown
       : failure === "conflict"
         ? t.entryEditConflict
         : failure === "invalid"
@@ -400,7 +460,15 @@ export function EntryTextForm({
       )}
     </ErrorNotice>
   ) : null;
-  const discardAsk = (
+  const discardAsk = draft ? (
+    <DiscardAsk
+      labels={t}
+      onDiscard={discard}
+      onKeep={keepDraft}
+      ask={t.draftKeepAsk}
+      keepLabel={t.draftKeep}
+    />
+  ) : (
     <DiscardAsk labels={t} onDiscard={discard} onKeep={keepWriting} />
   );
   // A new entry names what it is and the day it is saved on before anything is typed; added text keeps its heading for

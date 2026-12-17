@@ -703,5 +703,8 @@ async def test_the_app_only_tools_without_a_ticket_are_exactly_the_photo_and_rep
         set(JOURNAL_PHOTO_TOOL_NAMES)
         | AUTOMATION_REPORT_APP_TOOLS
         | {"poll_communications"}
+        # `get_operation_status` decides nothing, only reports whether an earlier write was
+        # recorded, so it needs no ticket. It is refused by name without the origin mark.
+        | {"get_operation_status"}
         | library_and_review
     )

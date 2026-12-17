@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ConfirmErase } from "./confirm-erase";
 import type { ControlLabels } from "./labels";
 import {
@@ -82,6 +82,7 @@ export function MemoryView({
   // "Så fungerar minnet", folded until the owner opens it.
   const [howOpen, setHowOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
+  const pauseNoteId = useId();
   const receipt = useReceipt();
   /** Domains switched off with confirm; their count reads "deleting" until a later status read. */
   const [deleting, setDeleting] = useState<MemoryDomain[]>([]);
@@ -237,65 +238,55 @@ export function MemoryView({
                 MEMORY_DOMAINS.length,
               )}
             </p>
-            {/* What the memory is and where its text goes, in the text colour: in the full view, beside what it holds.
-              The inline card stays one phone screen of status and switches (owner's rule); Öppna leads here. */}
-            {recall && (
-              <p className="control-explain control-explain--lead">
-                {labels.memoryExplain}
-              </p>
-            )}
           </div>
         </div>
+        {/* What a pause does stands under the button before it is pressed, and what it means while it stands; the button
+          names it as its description. Both forms of the card: one line costs the inline card little, and a pause is sent
+          at once, with no question first (a source off asks first, and the question says what it forgets). */}
         {anyOn ? (
-          <button
-            type="button"
-            className="sk-action-row control-pause"
-            disabled={busy || confirming !== undefined}
-            onClick={() => void send({ paused: !settings.paused })}
-          >
-            {settings.paused ? <PlayIcon /> : <PauseIcon />}
-            {busy
-              ? labels.memoryBusy
-              : settings.paused
-                ? labels.resume
-                : labels.pause}
-          </button>
-        ) : null}
-        {/* While the pause stands, what it means: new text waits, what is kept stays, Claude cannot ask. What it does
-          before it is pressed stands in "Så fungerar minnet". The full view only; the inline card stays one phone
-          screen. */}
-        {anyOn && recall && settings.paused ? (
-          <p className="control-explain control-pause-note">
-            {labels.pausedNote}
-          </p>
-        ) : null}
-        {/* "Så fungerar minnet": pausing, a source off, the owner's own records and Borttaget, apart, so the owner can
-          tell them apart before touching a switch. Folded: a returning owner does not read it again. */}
-        {recall ? (
-          <div className="control-how">
-            <Fold
-              text={labels.howTitle}
-              open={howOpen}
-              onToggle={() => setHowOpen((open) => !open)}
-            />
-            {howOpen ? (
-              <dl className="control-how-list">
-                {labels.how.map((entry) => (
-                  <div key={entry.term}>
-                    <dt>{entry.term}</dt>
-                    <dd>{entry.text}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
-          </div>
+          <>
+            <button
+              type="button"
+              className="sk-action-row control-pause"
+              aria-describedby={pauseNoteId}
+              disabled={busy || confirming !== undefined}
+              onClick={() => void send({ paused: !settings.paused })}
+            >
+              {settings.paused ? <PlayIcon /> : <PauseIcon />}
+              {busy
+                ? labels.memoryBusy
+                : settings.paused
+                  ? labels.resume
+                  : labels.pause}
+            </button>
+            <p id={pauseNoteId} className="control-explain control-pause-note">
+              {settings.paused ? labels.pausedNote : labels.pauseNote}
+            </p>
+          </>
         ) : null}
         <NoticeLine notice={notice} locale={labels.locale} />
+        {/* The search asks the whole memory: under the pause, before the sources and the help, so asking does not
+          wait behind the settings. */}
+        {tools && anyOn ? (
+          <MemorySearch
+            tools={tools}
+            labels={labels}
+            onForgotten={forgotten}
+            onModelContext={onModelContext}
+          />
+        ) : null}
         <h3 className="control-section">{labels.sourcesTitle}</h3>
+        {/* What a source that is on sends where, in the text colour (the owner must know it), then what Off does, before
+          a switch is touched. The full view only: the inline card stays one phone screen, and Öppna leads here. */}
         {recall ? (
-          <p className="control-explain control-sources-note">
-            {labels.sourcesNote}
-          </p>
+          <>
+            <p className="control-explain control-explain--lead">
+              {labels.memoryExplain}
+            </p>
+            <p className="control-explain control-sources-note">
+              {labels.sourcesNote}
+            </p>
+          </>
         ) : null}
         <ul
           className={
@@ -368,13 +359,27 @@ export function MemoryView({
             );
           })}
         </ul>
-        {tools && anyOn ? (
-          <MemorySearch
-            tools={tools}
-            labels={labels}
-            onForgotten={forgotten}
-            onModelContext={onModelContext}
-          />
+        {/* "Så fungerar minnet": a pause, a source off, the owner's own records and Borttaget, apart. Last, after the
+          controls: the short lines at the pause and under Källor say what each does, and a returning owner does not
+          read this again. */}
+        {recall ? (
+          <div className="control-how">
+            <Fold
+              text={labels.howTitle}
+              open={howOpen}
+              onToggle={() => setHowOpen((open) => !open)}
+            />
+            {howOpen ? (
+              <dl className="control-how-list">
+                {labels.how.map((entry) => (
+                  <div key={entry.term}>
+                    <dt>{entry.term}</dt>
+                    <dd>{entry.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+          </div>
         ) : null}
         <ViewOpenLink
           labels={labels}

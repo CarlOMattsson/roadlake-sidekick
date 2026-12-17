@@ -22,6 +22,16 @@
   z-index: 2;
   background: transparent;
 }
+/* The view scrolls under the strip and the tabs (Connections: under the strip). A control that takes focus (Tab, Shift+Tab, a moved focus) scrolls into
+   view below both instead of staying hidden behind them: the strip's height, the tabs' measured height (use-tab-band.ts,
+   two lines at large text) and 8 of air. */
+.sidekick-control
+  :is(.control-body, .control-headline, .sk-back-header)
+  :is(button, a[href], input, select, textarea, summary, [tabindex]) {
+  scroll-margin-block-start: calc(
+    var(--sk-sticky-top, 0px) + var(--control-band-h, 0px) + var(--sk-s2)
+  );
+}
 /* Control's tabs are 48 high, drawn (the family's default is 44 with a 48 target), so a wrapped row's target never reaches
    into the row above. */
 .sidekick-control .sk-tabs .sk-tabs__tab {
@@ -187,16 +197,26 @@
   color: var(--sk-muted);
 }
 /* Pausa belongs to the head above it: its glyph 12 under the meta's, as a row's first line under a
-   heading (the head row gives back its 6 under, the action row 12 of its 48's own air), and the next heading 32 under
-   its glyph as after any list (the 8 of the action row's air under its text is taken off the heading's air). */
+   heading (the head row gives back its 6 under, the action row 12 of its 48's own air). */
 .sidekick-control .control-headrow:has(+ .control-pause) {
   padding-bottom: 0;
 }
 .sidekick-control .control-headrow + .control-pause {
   margin-top: calc(-1 * var(--sk-s3));
 }
-.sidekick-control .control-pause ~ .control-section {
-  margin-top: calc(var(--sk-section-above) - 2 * var(--sk-s2));
+/* The note under it reaches up into the button's air: the button lies over it, so all its 48 stay its own to tap. */
+.sidekick-control .control-pause {
+  position: relative;
+  z-index: 1;
+}
+/* What a pause does is the button's own meta line: under its text, from the text's edge, 4 under its line as a row's
+   meta under its title (the button's air under its text and the view's 8 gap are taken back). */
+.sidekick-control .control-pause + .control-pause-note {
+  margin-top: calc(
+    -1 * max(0px, (var(--sk-row-min) - var(--sk-type-row-line)) / 2) -
+      var(--sk-s1)
+  );
+  padding-inline-start: calc(var(--sk-lead-w) + var(--sk-lead-hang) + 2px);
 }
 
 /* A line of text sits flush in the card (the card's gap spaces it). */

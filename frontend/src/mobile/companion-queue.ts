@@ -8,10 +8,15 @@ import { HostToolError } from "@/features/mcp-apps/bridge";
 
 import type { TakeBackResult } from "@/features/mcp-apps/room-types";
 
+import { isRecord } from "./companion-plan";
 import type { Planned, Queueable } from "./companion-plan";
 import { queuedAddResult, withQueuedAdds } from "./companion-queued-adds";
 import {
+  isQueuedRecordId,
   KnownRecords,
+  queuedJournalEntry,
+  queuedJournalSource,
+  queuedRecordIds,
   queuedTask,
   standInFor,
   withQueuedEntries,
@@ -32,6 +37,8 @@ export type NativeForTransport = Pick<SidekickNativePlugin, "request"> &
       | "queueShoppingAdd"
       | "queueRecordWrite"
       | "queuedWrites"
+      | "readJournalDrafts"
+      | "keepJournalDrafts"
       | "confirmDecision"
       | "addListener"
     >
@@ -55,6 +62,7 @@ export class TransportOutbox {
   readonly known = new KnownRecords();
   /** The room's listeners of the outbox, told also when this transport itself put something in it. */
   private readonly listeners = new Set<() => void>();
+  private readonly endListeners = new Set<() => void>();
 
   constructor(private readonly native: NativeForTransport) {}
 
@@ -84,6 +92,24 @@ export class TransportOutbox {
       this.listeners.delete(listener);
       void handle?.then((h) => h.remove()).catch(() => undefined);
     };
+  }
+
+  /**
+   * Calls `listener` when the pairing ends: the owner disconnected the phone here (`pairingEnded`), or the server
+   * refused the credential (the phone's `pairingLost`). Returns the unsubscribe.
+   */
+  onPairingEnded(listener: () => void): () => void {
+    this.endListeners.add(listener);
+    const handle = this.native.addListener?.("pairingLost", listener);
+    return () => {
+      this.endListeners.delete(listener);
+      void handle?.then((h) => h.remove()).catch(() => undefined);
+    };
+  }
+
+  /** The owner disconnected the phone: everyone listening through `onPairingEnded` forgets what it held. */
+  pairingEnded() {
+    for (const listener of [...this.endListeners]) listener();
   }
 
   private notify() {
@@ -242,6 +268,60 @@ export class TransportOutbox {
     if (typeof day !== "string") return body;
     const { records } = await this.writes();
     return withQueuedEntries(body, day, records, this.known);
+  }
+
+  /**
+   * The read of a record made without a network, answered from the outbox: a stand-in Task, a stand-in journal entry
+   * and its words. Undefined for every other read, which goes to the server.
+   */
+  readOf(name: string, args: object): Promise<unknown> | undefined {
+    if (!isRecord(args)) return undefined;
+    if (name === "get_task" && isQueuedRecordId(args.task_id))
+      return this.task(args.task_id);
+    if (name === "get_journal_entry" && isQueuedRecordId(args.entry_id))
+      return this.journalEntry(args.entry_id);
+    if (name === "get_journal_source" && isQueuedRecordId(args.source_id))
+      return this.journalSource(args.source_id);
+    return undefined;
+  }
+
+  /** The ids (lower case) of the Tasks whose completion waits in the outbox. */
+  async completedTaskIds(): Promise<ReadonlySet<string>> {
+    const { completions } = await this.writes();
+    return new Set(completions.map((entry) => entry.taskId.toLowerCase()));
+  }
+
+  /** The ids of the records with a write still waiting, and of the stand-ins of new ones (`queuedRecordIds`). */
+  async recordIds(): Promise<ReadonlySet<string>> {
+    return queuedRecordIds((await this.writes()).records);
+  }
+
+  /**
+   * The journal's unsaved draft, kept encrypted by the phone (room-types.ts `DraftKeeper`). An older phone build has no
+   * such store: nothing is read and nothing is kept, and the draft lives in the page only.
+   */
+  async readDrafts(): Promise<string | undefined> {
+    return (await this.native.readJournalDrafts?.())?.text;
+  }
+
+  async keepDrafts(text: string): Promise<boolean> {
+    return (await this.native.keepJournalDrafts?.({ text }))?.kept === true;
+  }
+
+  /** The stand-in of a journal entry written without a network, for the room that opens it; not found once it is sent. */
+  async journalEntry(id: string) {
+    const { records } = await this.writes();
+    const entry = queuedJournalEntry(records, id, this.known);
+    if (!entry) throw new HostToolError("not_found");
+    return { entry };
+  }
+
+  /** The words of a journal entry written without a network, as they wait in the outbox; not found once it is sent. */
+  async journalSource(id: string) {
+    const { records } = await this.writes();
+    const source = queuedJournalSource(records, id);
+    if (!source) throw new HostToolError("not_found");
+    return { source };
   }
 
   /** The stand-in Task of one made without a network, for the room that opens it; not found once it has been sent. */

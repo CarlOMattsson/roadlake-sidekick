@@ -99,6 +99,32 @@ function renderMemory(transport: ControlTransport, labels = controlSv) {
   );
 }
 
+describe("Memory view order", () => {
+  it("puts the pause and the search before the sources and the help, and the help last", () => {
+    const recall: Recall = vi.fn(() => Promise.resolve(ok([])));
+    renderMemory(
+      makeTransport(
+        recall,
+        vi.fn(() => Promise.resolve({})),
+      ),
+    );
+    const order = [
+      screen.getByRole("button", { name: "Pausa minnet" }),
+      screen.getByText(controlSv.pauseNote),
+      screen.getByRole("search"),
+      screen.getByRole("heading", { level: 3, name: "Källor" }),
+      screen.getByText(controlSv.memoryExplain),
+      screen.getByRole("list", { name: controlSv.views.memory }),
+      screen.getByRole("button", { name: "Så fungerar minnet" }),
+    ];
+    for (let i = 1; i < order.length; i += 1)
+      expect(
+        order[i - 1]!.compareDocumentPosition(order[i]!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+  });
+});
+
 describe("Memory explanation", () => {
   it("states where the text goes, in both languages", () => {
     const { unmount } = renderMemory(makeTransport());

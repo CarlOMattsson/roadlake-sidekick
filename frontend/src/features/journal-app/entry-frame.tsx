@@ -40,7 +40,7 @@ import {
 } from "./entry-trash";
 import type { FrameProps, LoadPhase } from "./frame-props";
 import { EntryMemoryFailure, MemoryChip, useEntryMemory } from "./entry-memory";
-import { isQueued, useQueuedRecords } from "./use-queued-records";
+import { queuedState, useQueuedRecords } from "./use-queued-records";
 import "./entry.css";
 import "./entry-read.css";
 
@@ -221,7 +221,9 @@ export function EntryFrame({
       })
       .finally(() => setEditing(false));
   }
+  const queued = entry ? queuedState(queuedIds, entry.id) : false;
   const canTrash =
+    queued !== "phone" &&
     Boolean(transport.trashEntry && transport.restoreEntry) &&
     phase === "ready" &&
     entry !== undefined &&
@@ -273,6 +275,7 @@ export function EntryFrame({
     phase === "ready" && entry && !entry.archived && mode === "view";
   const canChange =
     canEdit &&
+    queued !== "phone" &&
     !trashState.trashed &&
     (transport.updateEntry !== undefined ||
       transport.appendEntryText !== undefined);
@@ -393,7 +396,7 @@ export function EntryFrame({
           onTrash={trashState.trash}
           onToggleMemory={memory?.toggle}
           memoryExcluded={entry?.memory_excluded === true}
-          onPhone={entry !== undefined && isQueued(queuedIds, entry.id)}
+          onPhone={queued !== false}
           memoryKnown={entry?.memory_excluded !== undefined}
         />
       )}
@@ -415,11 +418,7 @@ export function EntryFrame({
               entry is edited the form carries the day, so this line goes. */}
           <div className="journal-entry-when">
             {mode !== "edit" && (
-              <EntryWhen
-                entry={entry}
-                labels={t}
-                queued={isQueued(queuedIds, entry.id)}
-              />
+              <EntryWhen entry={entry} labels={t} queued={queued} />
             )}
             {/* Changed in place (no form); an archived entry shows its tags only. */}
             <TagField
@@ -428,6 +427,7 @@ export function EntryFrame({
               editable={
                 transport.updateEntryTags !== undefined &&
                 !entry.archived &&
+                queued !== "phone" &&
                 mode === "view"
               }
               busy={tagBusy}
@@ -520,7 +520,7 @@ export function EntryFrame({
               onConflict={reloadEntry}
             />
           )}
-          {mode === "view" && (
+          {mode === "view" && queued !== "phone" && (
             <EntryNeighbours
               labels={t}
               neighbours={neighbours}

@@ -4,64 +4,21 @@ import { PlusIcon } from "../../mcp-apps/ui/icons";
 import { Segmented } from "../../mcp-apps/ui/segmented";
 import type { WorkAiPlan, WorkAiPlanItem } from "../transport/transport";
 import type { AiLabels } from "./ai-labels";
+import {
+  itemsOf,
+  planBase,
+  resumeRows,
+  rowsOf,
+  type Performer,
+  type PlanDraft,
+  type PlanRow as Row,
+} from "./plan-draft";
 import type { AiPlanWrite } from "./use-ai-plan-write";
 
 /** The most Steps a plan lists (set_ai_plan). */
 const MAX_STEPS = 12;
 const TITLE_MAX = 200;
 const GOAL_MAX = 500;
-
-type Performer = "owner" | "ai";
-
-/** One Step of the form: a Step the Task already has (by id) or a new one the owner is adding. */
-type Row = {
-  key: number;
-  stepId?: string;
-  title: string;
-  /** A Step the Task has already completed: listed in its place, its performer kept and not offered. */
-  done?: boolean;
-  performer: Performer;
-  goal: string;
-  /** The instruction an existing AI Step already has; only its goal is edited here, the rest is sent back as it is. */
-  spec?: NonNullable<WorkAiPlan["steps"][number]["ai_spec"]>;
-};
-
-/**
- * The form's Steps: every Step the Task has, in its order (the plan lists them all, state "none" included), each for
- * the owner unless the plan says Claude. A Task without Steps starts with one new Step for Claude to write; a new plan
- * Step is for Claude too, the reason to add one here.
- */
-function rowsOf(plan: WorkAiPlan | undefined): Row[] {
-  const rows = (plan?.steps ?? []).map((entry, index): Row => ({
-    key: index,
-    stepId: entry.step.id,
-    title: entry.step.title,
-    done: entry.step.status === "completed",
-    performer: entry.step.performer === "ai" ? "ai" : "owner",
-    goal: entry.ai_spec?.goal ?? "",
-    ...(entry.ai_spec ? { spec: entry.ai_spec } : {}),
-  }));
-  return rows.length > 0
-    ? rows
-    : [{ key: 0, title: "", performer: "ai", goal: "" }];
-}
-
-/** What set_ai_plan takes for the form: the Steps in order, each for the owner or for Claude with its instruction. */
-function itemsOf(rows: readonly Row[]): WorkAiPlanItem[] {
-  return rows.map((row): WorkAiPlanItem => {
-    const aiSpec =
-      row.performer === "ai"
-        ? { ...(row.spec ?? {}), goal: row.goal.trim() }
-        : null;
-    return row.stepId
-      ? { step_id: row.stepId, performer: row.performer, ai_spec: aiSpec }
-      : {
-          title: row.title.trim(),
-          performer: row.performer,
-          ai_spec: aiSpec,
-        };
-  });
-}
 
 /** The first line the form cannot send yet: a new Step without a title, or a Claude Step without its instruction. */
 function problemOf(rows: readonly Row[]): "title" | "goal" | undefined {
@@ -77,6 +34,10 @@ function problemOf(rows: readonly Row[]): "title" | "goal" | undefined {
  * Claude" under it. New plan Steps are added at the end, with a labelled title and a named "Ta bort". Over "Spara
  * planen" the form says that nothing runs and that the plan is approved afterwards (again, when it was approved). A
  * changed form asks before "Avbryt" throws the changes away. Enter in a title saves; every control is a fingertip big.
+ *
+ * A changed form is kept as a draft (`onDraft`) as it is written, so leaving it any other way (another room, Back, the
+ * app put away) loses nothing; `draft` takes such a draft up again on the plan as it is now, and says so when the plan
+ * changed since the draft was begun.
  */
 export function AiPlanEditor({
   plan,
@@ -84,15 +45,25 @@ export function AiPlanEditor({
   status,
   onSave,
   onCancel,
+  draft,
+  onDraft,
 }: {
   plan: WorkAiPlan | undefined;
   labels: AiLabels;
   status: AiPlanWrite;
   onSave: (steps: WorkAiPlanItem[]) => void;
   onCancel: () => void;
+  draft?: PlanDraft;
+  onDraft?: (draft: PlanDraft | undefined) => void;
 }) {
   const [start] = useState<Row[]>(() => rowsOf(plan));
-  const [rows, setRows] = useState<Row[]>(start);
+  const [base] = useState(() => planBase(start));
+  const [resumed] = useState(() =>
+    draft
+      ? { rows: resumeRows(start, draft.rows), moved: draft.base !== base }
+      : undefined,
+  );
+  const [rows, setRows] = useState<Row[]>(resumed?.rows ?? start);
   const [shownProblem, setShownProblem] = useState<"title" | "goal">();
   const [asking, setAsking] = useState(false);
   const nextKey = useRef(rows.length);
@@ -103,6 +74,10 @@ export function AiPlanEditor({
   const changed =
     JSON.stringify(itemsOf(rows)) !== JSON.stringify(itemsOf(start));
   const hasSteps = start.some((row) => row.stepId);
+  // Kept as it is written; a form back to where it started has no draft.
+  useEffect(() => {
+    onDraft?.(changed ? { rows, base } : undefined);
+  }, [rows, changed, base, onDraft]);
   useEffect(() => {
     if (!focusNew.current) return;
     focusNew.current = false;
@@ -144,6 +119,11 @@ export function AiPlanEditor({
       onSubmit={preventSubmit}
       noValidate
     >
+      {resumed?.moved && (
+        <p role="status" className="work-ai-consequence">
+          {a.draftMoved}
+        </p>
+      )}
       <p className="work-ai-meta">
         {hasSteps ? a.editIntro : a.editIntroEmpty}
       </p>
@@ -302,7 +282,10 @@ export function AiPlanEditor({
               <button
                 type="button"
                 className="sk-btn--quiet sk-btn--compact"
-                onClick={onCancel}
+                onClick={() => {
+                  onDraft?.(undefined);
+                  onCancel();
+                }}
               >
                 {a.discard}
               </button>

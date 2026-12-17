@@ -1,9 +1,10 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import { RoomMessageContext } from "@/features/mcp-apps/ui/room-context";
 import { aiLabelsEn } from "@/features/work-app/ai/ai-labels";
+import { keepPlanDraft } from "@/features/work-app/ai/plan-draft";
 import { workEn } from "@/features/work-app/shared/labels";
 import type { WorkTransport } from "@/features/work-app/transport/transport";
 import {
@@ -29,6 +30,9 @@ import {
  */
 
 const a = aiLabelsEn;
+
+// A form left with changes stays as the Task's draft for the session; every test starts without one.
+afterEach(() => keepPlanDraft(taskA.id, undefined));
 
 /** A phone's host: it answers the plan tools but not the mark (update_task with ai_possible), as the real one does. */
 function phone(work: WorkTransport): WorkTransport {

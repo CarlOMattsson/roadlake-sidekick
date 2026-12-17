@@ -235,6 +235,7 @@ AREAS: tuple[Area, ...] = (
         (
             "get_today_brief",
             "get_start",
+            "get_operation_status",
             "show_work_changes",
             "list_recent_changes",
         ),

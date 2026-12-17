@@ -96,7 +96,7 @@ describe("useQueuedRecords", () => {
 });
 
 describe("a note that waits in the phone's outbox", () => {
-  it("is drawn as waiting on its row in the day view, and is not opened", async () => {
+  it("is drawn as waiting on its row in the day view, and opens like a sent one", async () => {
     const box = outbox(["queued-abc123", entryId]);
     render(
       <JournalRoom
@@ -107,10 +107,10 @@ describe("a note that waits in the phone's outbox", () => {
     );
     await screen.findByText("Skrivet utan nät");
     expect(await screen.findAllByText("Waiting for a network")).toHaveLength(2);
-    // The stand-in has no entry on the server yet, so its row is plain content; the sent entry still opens.
+    // The stand-in is read from the phone's outbox, so its row opens too.
     expect(
-      screen.queryByRole("button", { name: /Skrivet utan nät/ }),
-    ).toBeNull();
+      screen.getByRole("button", { name: /Skrivet utan nät/ }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Mötet om offerten/ }),
     ).toBeInTheDocument();
@@ -164,9 +164,7 @@ describe("a note that waits in the phone's outbox", () => {
     await user.click(screen.getByRole("button", { name: journalEn.save }));
 
     expect(
-      await screen.findByText(
-        /^Saved on the phone\. It is sent when there is a network/,
-      ),
+      await screen.findByText(/^Saved on the phone · waiting for a network/),
     ).toBeInTheDocument();
     expect(screen.getByText("Waiting for a network")).toHaveClass("sk-queued");
     expect(screen.queryByText(/^Entry saved/)).toBeNull();

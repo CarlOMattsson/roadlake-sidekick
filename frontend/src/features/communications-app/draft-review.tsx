@@ -70,18 +70,28 @@ export function DraftNotices({
   const form = draftForm(server.state);
   // The answer to a decision was lost and so was the read after it: what the server holds is not known, so the way on
   // is to look again, never to decide again.
-  if (behind && refused)
+  if (behind && refused) {
+    const { check } = draft;
+    const retry = check === "unknown";
     return (
       <MessageBox
         severity="warning"
         title={t.unchecked[refused]}
-        action={
-          onReload ? { label: t.checkStatus, onClick: onReload } : undefined
-        }
+        action={{
+          label: retry ? labels.retry : t.checkStatus,
+          onClick: retry ? draft.retryDecision : draft.checkDecision,
+          busy: check === "checking",
+          busyLabel: t.checkingStatus,
+        }}
       >
-        {t.uncheckedBody[refused]}
+        {retry
+          ? t.notRecorded
+          : check === "in_progress"
+            ? t.stillSaving
+            : t.uncheckedBody[refused]}
       </MessageBox>
     );
+  }
   if (behind)
     return (
       <MessageBox

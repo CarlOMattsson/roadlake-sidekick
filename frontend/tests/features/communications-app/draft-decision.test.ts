@@ -11,6 +11,7 @@ import type {
 import { useDraftEditor } from "@/features/communications-app/use-draft-editor";
 import { useOpenItem } from "@/features/communications-app/use-open-item";
 import { HostToolError } from "@/features/mcp-apps/bridge";
+import type { OperationStatus } from "@/features/mcp-apps/operation-status";
 import { delivery, draftRecord, summaryOf } from "./draft-fixtures";
 
 // The owner's decision about a reply (ADR-015 §3), from the tap to what the room shows: one at a time, for the digest on
@@ -35,7 +36,11 @@ type Decide = (
 ) => Promise<DraftSummary>;
 
 /** A server holding `server.draft`, and the room's two hooks on it. */
-function open(first: Draft, decide: Decide) {
+function open(
+  first: Draft,
+  decide: Decide,
+  status?: (key: string) => Promise<OperationStatus>,
+) {
   const server = {
     draft: first,
     now: NOW,
@@ -57,6 +62,7 @@ function open(first: Draft, decide: Decide) {
           } as unknown as ItemRead);
     },
     decide: decided,
+    ...(status ? { decisionStatus: vi.fn(status) } : {}),
     saveDraft: vi.fn(() => Promise.reject(new Error("unused"))),
   } as unknown as CommunicationsTransport;
   const view = renderHook(() => {
@@ -77,6 +83,9 @@ function open(first: Draft, decide: Decide) {
     reads,
     decided,
     editor,
+    check: () => view.result.current.draft.check,
+    checkDecision: () => act(() => view.result.current.draft.checkDecision()),
+    retryDecision: () => act(() => view.result.current.draft.retryDecision()),
     behind: () => view.result.current.matter.behind,
     reload: () => act(() => view.result.current.matter.reload()),
     tap: (decision: Decision = "approve") =>
@@ -217,6 +226,73 @@ describe("a decision about the reply", () => {
     await room.settled();
     expect(room.behind()).toBe(false);
     expect(room.editor().refused).toBe("approve");
+  });
+
+  it("asks the server whether a lost decision was recorded, and reads the matter again when it was", async () => {
+    const room = open(
+      draftRecord(),
+      () => {
+        room.server.draft = draftRecord(approved);
+        room.server.offline = true;
+        return Promise.reject(new Error("the answer was lost"));
+      },
+      () => Promise.resolve("recorded"),
+    );
+    await room.ready();
+    room.tap();
+    await waitFor(() => expect(room.behind()).toBe(true));
+    room.server.offline = false;
+    room.checkDecision();
+    await room.settled();
+    expect(room.editor().server?.state).toBe("approved");
+    expect(room.behind()).toBe(false);
+  });
+
+  it("sends the same decision again with the same key when the server says nothing was recorded", async () => {
+    let answer: OperationStatus = "in_progress";
+    const room = open(
+      draftRecord(),
+      () => {
+        room.server.offline = true;
+        return room.decided.mock.calls.length === 1
+          ? Promise.reject(new Error("the answer was lost"))
+          : Promise.resolve(summaryOf(draftRecord(approved)));
+      },
+      () => Promise.resolve(answer),
+    );
+    await room.ready();
+    room.tap();
+    await waitFor(() => expect(room.behind()).toBe(true));
+
+    room.checkDecision();
+    await waitFor(() => expect(room.check()).toBe("in_progress"));
+    answer = "unknown";
+    room.checkDecision();
+    await waitFor(() => expect(room.check()).toBe("unknown"));
+
+    room.retryDecision();
+    await waitFor(() => expect(room.decided).toHaveBeenCalledTimes(2));
+    expect(room.decided.mock.calls[1]?.[2]).toBe(
+      room.decided.mock.calls[0]?.[2],
+    );
+    expect(room.check()).toBe("idle");
+  });
+
+  it("reads the matter again when the host cannot answer the status question", async () => {
+    const room = open(
+      draftRecord(),
+      () => Promise.reject(new Error("the answer was lost")),
+      () => Promise.reject(new Error("unknown tool")),
+    );
+    await room.ready();
+    room.tap();
+    await room.settled();
+    const reads = room.reads.mock.calls.length;
+    room.checkDecision();
+    await waitFor(() =>
+      expect(room.reads.mock.calls.length).toBeGreaterThan(reads),
+    );
+    expect(room.check()).toBe("idle");
   });
 
   it("shows the new text and asks for a new tap when the draft changed in between", async () => {

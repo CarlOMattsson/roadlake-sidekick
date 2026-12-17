@@ -74,7 +74,6 @@ import {
 } from "./companion-work";
 import { TransportOutbox, type NativeForTransport } from "./companion-queue";
 import { queuedItems } from "./companion-queued-adds";
-import { isQueuedRecordId, queuedRecordIds } from "./companion-queued-records";
 import { SHOPPING_TOOLS, planShopping } from "./companion-shopping";
 
 /** The routes, for reading and for the contract tests that compare them with the backend. Nothing is built from it. */
@@ -291,8 +290,8 @@ export class CompanionRoomTransport implements RoomTransport {
 
   /** Arrow properties, so a room may take `transport.call` out of the object (WorkRoom does). */
   call = async <T>(name: string, args: object): Promise<T> => {
-    if (name === "get_task" && isArgs(args) && isQueuedRecordId(args.task_id))
-      return (await this.outbox.task(args.task_id)) as T;
+    const queued = this.outbox.readOf(name, args);
+    if (queued) return (await queued) as T;
     if (isArgs(args)) {
       await confirmGuarded(this.native, name, args); // before a ticket is taken
       args = await this.tickets.prepare(name, args, this.call);
@@ -422,16 +421,16 @@ export class CompanionRoomTransport implements RoomTransport {
       return waiting;
     },
     // The Tasks ticked and not yet sent, whoever ticked them (the widget shares the outbox): drawn as done.
-    queuedCompletions: async () => {
-      const { completions } = await this.outbox.writes();
-      return new Set(completions.map((entry) => entry.taskId.toLowerCase()));
-    },
+    queuedCompletions: () => this.outbox.completedTaskIds(),
     // The Tasks, Projects and journal entries with a write still waiting, and the stand-ins of the new ones: drawn as waiting.
-    queuedRecordIds: async () => {
-      const { records } = await this.outbox.writes();
-      return queuedRecordIds(records);
-    },
+    queuedRecordIds: () => this.outbox.recordIds(),
     onQueueChanged: (listener) => this.outbox.listen(listener),
+    journalDrafts: {
+      read: () => this.outbox.readDrafts(),
+      keep: (text) => this.outbox.keepDrafts(text),
+      onEnded: (listener) => this.outbox.onPairingEnded(listener),
+    },
+    pairingEnded: () => this.outbox.pairingEnded(),
   };
 
   /** The mobile app is always full: the room that asks is told it already is. */

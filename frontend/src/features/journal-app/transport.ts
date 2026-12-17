@@ -13,6 +13,7 @@ import type {
   ToolInputs,
   ToolResults,
 } from "../../lib/mcp/tool-results.generated";
+import type { OperationStatus } from "../mcp-apps/operation-status";
 import type { RoomTransport } from "../mcp-apps/room-types";
 import { doneFrom, extrasOf, withExtras } from "./day-extras";
 import { emptyDay } from "./empty-day";
@@ -238,6 +239,11 @@ type JournalCalls = {
     input: JournalEntryInput,
     idempotencyKey: string,
   ) => Promise<{ entry: JournalEntry }>;
+  /**
+   * Whether a write of a new entry sent with this key was recorded (get_operation_status). Optional: without it (an
+   * older server, the phone) a save without an answer is looked for by reading the day again.
+   */
+  writeStatus?: (idempotencyKey: string) => Promise<OperationStatus>;
   /**
    * Replaces the entry's title, summary and key points at `version` (null summary clears it). The original text is
    * provenance and is never changed. Optional: without it the entry view offers no editing.

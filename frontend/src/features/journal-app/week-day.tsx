@@ -7,7 +7,7 @@ import type { TagOption } from "../mcp-apps/ui/tag-vocabulary";
 import { ChevronRightIcon } from "../mcp-apps/ui/icons";
 import type { JournalLabels } from "./labels";
 import type { JournalDay } from "./transport";
-import { isQueued, isStandInId } from "./use-queued-records";
+import { isQueued } from "./use-queued-records";
 import "./week.css";
 
 /** A day of the week list shows this many entries; "Show all" opens the rest, as the day card does. */
@@ -89,9 +89,7 @@ export function WeekDay({
               tagVocabulary={tagVocabulary}
               queued={isQueued(queuedIds, entry.id)}
               // A note still in the outbox has no entry on the server to open yet.
-              onOpen={
-                isStandInId(entry.id) ? undefined : () => onOpen(entry.id)
-              }
+              onOpen={() => onOpen(entry.id)}
             />
           ))}
         </ul>

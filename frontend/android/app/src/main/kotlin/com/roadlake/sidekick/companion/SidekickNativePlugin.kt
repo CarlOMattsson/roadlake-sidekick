@@ -260,6 +260,30 @@ class SidekickNativePlugin : Plugin() {
     }
 
     /**
+     * The journal draft the page kept with [keepJournalDrafts]: `{ text }`, or `{}` when there is none. The text is opaque
+     * here. It is read from a file encrypted with a Keystore key, so a Keystore that cannot answer rejects the call (it is
+     * not "no draft"). Nothing of it is logged.
+     */
+    @PluginMethod
+    fun readJournalDrafts(call: PluginCall) = runBound(call) { generation ->
+        val text = SidekickRuntime.get(context).journalDrafts.read(generation)
+        if (text == null) JSObject() else JSObject().put("text", text)
+    }
+
+    /**
+     * Keeps `{ text }` as the journal draft, encrypted on the phone and erased with the pairing's data; it replaces the
+     * earlier draft. Empty text erases the draft and its key. Resolves `{ kept }`: false when the text is over the size limit
+     * (the earlier draft is then untouched), the write failed, or the pairing the call arrived under has ended since. Bound
+     * like [queueRecordWrite]: a keep that waited in the pool never writes the file, or makes its key, again after the
+     * pairing's data was erased. Nothing of the text is logged.
+     */
+    @PluginMethod
+    fun keepJournalDrafts(call: PluginCall) = runBound(call) { generation ->
+        val text = call.getString("text") ?: throw CompanionException("bad_request")
+        JSObject().put("kept", SidekickRuntime.get(context).journalDrafts.keep(text, generation))
+    }
+
+    /**
      * The writes waiting in the queue: `{ purchases: [{ itemId, purchased }], adds: [{ listId, key, queuedAt, items,
      * mergeDuplicates }], failed: [{ key, kind: "add" | "purchase", reason: "expired" | "rejected", queuedAt, listId? / items? for
      * an add, itemId? / purchased? for a purchase }] }`. `failed` are the writes that will not be sent unless the user retries

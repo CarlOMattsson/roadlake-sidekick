@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { RefObject } from "react";
 
 import { UNDO_MS, useUndoHold } from "./undo-hold";
 import "./receipt.css";
@@ -182,6 +190,29 @@ function ReceiptItem({
 }
 
 /**
+ * Publishes the height of the receipt bar as `--sk-receipt-h` on the room's pane (the frame, inline), so a control that
+ * takes focus under the floating bar scrolls into view above it (sidekick-shell.css), also when the bar wraps onto
+ * several lines at large text. 0 while the slot is empty.
+ */
+function usePublishedHeight(slot: RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const element = slot.current;
+    if (!element) return undefined;
+    const host = element.closest<HTMLElement>(".sk-rooms__pane") ?? element;
+    const measure = () =>
+      host.style.setProperty("--sk-receipt-h", `${element.offsetHeight}px`);
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      host.style.removeProperty("--sk-receipt-h");
+    };
+  }, [slot]);
+}
+
+/**
  * The bar of `useReceipt`. The slot is always in the page (a polite live region), so a screen reader hears each new
  * receipt; empty, it has no box.
  */
@@ -193,8 +224,11 @@ export function ReceiptBar({
   className?: string;
 }) {
   const { current, dismiss } = receipt;
+  const slot = useRef<HTMLDivElement>(null);
+  usePublishedHeight(slot);
   return (
     <div
+      ref={slot}
       className={className ? `sk-receipt-slot ${className}` : "sk-receipt-slot"}
       role="status"
       aria-live="polite"

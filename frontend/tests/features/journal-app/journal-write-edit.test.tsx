@@ -302,7 +302,114 @@ describe("writing a new entry", () => {
     expect(writeEntry.mock.calls[1]![1]).toBe(writeEntry.mock.calls[0]![1]);
   });
 
-  it("closes at once without text and asks first with unsaved text", async () => {
+  it("asks the server by the save's key where it can: still saving, then recorded closes the form", async () => {
+    const user = userEvent.setup();
+    const writeEntry = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Host request failed"));
+    const writeStatus = vi
+      .fn()
+      .mockResolvedValueOnce("in_progress")
+      .mockResolvedValueOnce("recorded");
+    const getDay = vi.fn().mockResolvedValue(emptyDay("2026-10-24"));
+    render(
+      <JournalView
+        transport={transport({ writeEntry, writeStatus, getDay })}
+        initial={dayRoot}
+        labels={journalEn}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
+    await user.type(screen.getByLabelText(journalEn.titleLabel), "Title");
+    await user.type(screen.getByLabelText(journalEn.entryTextLabel), "Words");
+    await user.click(screen.getByRole("button", { name: journalEn.save }));
+    await user.click(
+      await screen.findByRole("button", { name: journalEn.checkStatus }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      journalEn.entryStillSaving,
+    );
+    expect(screen.getByLabelText(journalEn.entryTextLabel)).toHaveValue(
+      "Words",
+    );
+    await user.click(
+      screen.getByRole("button", { name: journalEn.checkStatus }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByLabelText(journalEn.entryTextLabel)).toBeNull(),
+    );
+    const key: unknown = writeEntry.mock.calls[0]![1];
+    expect(writeStatus).toHaveBeenCalledTimes(2);
+    expect(writeStatus).toHaveBeenNthCalledWith(1, key);
+    expect(writeEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Try again with the same key when the server holds nothing under it", async () => {
+    const user = userEvent.setup();
+    const writeEntry = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Host request failed"))
+      .mockResolvedValue({ entry });
+    const writeStatus = vi.fn().mockResolvedValue("unknown");
+    const getDay = vi.fn().mockResolvedValue(emptyDay("2026-10-24"));
+    render(
+      <JournalView
+        transport={transport({ writeEntry, writeStatus, getDay })}
+        initial={dayRoot}
+        labels={journalEn}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
+    await user.type(screen.getByLabelText(journalEn.titleLabel), "Title");
+    await user.type(screen.getByLabelText(journalEn.entryTextLabel), "Words");
+    await user.click(screen.getByRole("button", { name: journalEn.save }));
+    await user.click(
+      await screen.findByRole("button", { name: journalEn.checkStatus }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      journalEn.entryCreateFailed,
+    );
+    // The day is not read to tell: the key answered.
+    expect(getDay).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(writeEntry).toHaveBeenCalledTimes(2));
+    expect(writeEntry.mock.calls[1]![1]).toBe(writeEntry.mock.calls[0]![1]);
+  });
+
+  it("reads the day as before when the status question itself fails", async () => {
+    const user = userEvent.setup();
+    const writeEntry = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Host request failed"));
+    const writeStatus = vi.fn().mockRejectedValue(new Error("unknown tool"));
+    const found: JournalEntry = {
+      ...entry,
+      id: "019f0000-0000-7000-8000-0000000000e8",
+      title: "Title",
+    };
+    const getDay = vi
+      .fn()
+      .mockResolvedValue({ ...emptyDay("2026-10-24"), entries: [found] });
+    render(
+      <JournalView
+        transport={transport({ writeEntry, writeStatus, getDay })}
+        initial={dayRoot}
+        labels={journalEn}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
+    await user.type(screen.getByLabelText(journalEn.titleLabel), "Title");
+    await user.type(screen.getByLabelText(journalEn.entryTextLabel), "Words");
+    await user.click(screen.getByRole("button", { name: journalEn.save }));
+    await user.click(
+      await screen.findByRole("button", { name: journalEn.checkStatus }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByLabelText(journalEn.entryTextLabel)).toBeNull(),
+    );
+  });
+
+  it("closes at once without text, and keeps written text as a draft to continue", async () => {
     const user = userEvent.setup();
     render(
       <JournalView
@@ -318,11 +425,24 @@ describe("writing a new entry", () => {
     await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
     await user.type(screen.getByLabelText(journalEn.entryTextLabel), "Keep");
     await user.click(screen.getByRole("button", { name: journalEn.cancel }));
-    expect(screen.getByText(journalEn.discardAsk)).toBeInTheDocument();
+    expect(screen.getByText(journalEn.draftKeepAsk)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: journalEn.draftKeep }));
+    expect(screen.queryByLabelText(journalEn.entryTextLabel)).toBeNull();
+    // The draft is offered under its title (none yet) and day, and opens with the text as it was left.
     await user.click(
-      screen.getByRole("button", { name: journalEn.keepWriting }),
+      screen.getByRole("button", { name: /^Continue writing: Untitled draft/ }),
     );
     expect(screen.getByLabelText(journalEn.entryTextLabel)).toHaveValue("Keep");
+
+    // Discard ends it: no draft is offered after that.
+    await user.click(screen.getByRole("button", { name: journalEn.cancel }));
+    await user.click(
+      screen.getByRole("button", { name: journalEn.discardYes }),
+    );
+    expect(screen.queryByLabelText(journalEn.entryTextLabel)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^Continue writing/ }),
+    ).toBeNull();
   });
 });
 

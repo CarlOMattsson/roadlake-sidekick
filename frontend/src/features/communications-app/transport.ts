@@ -13,6 +13,11 @@ import type {
   ToolResults,
 } from "@/lib/mcp/tool-results.generated";
 import { HostToolError } from "../mcp-apps/bridge";
+import {
+  createOperationStatusCheck,
+  OPERATION_STATUS_TOOL,
+  type OperationStatus,
+} from "../mcp-apps/operation-status";
 import type { RoomTransport } from "../mcp-apps/room-types";
 
 export type ItemRow = ItemRowRecord;
@@ -193,6 +198,11 @@ export type CommunicationsTransport = {
     decision: Decision,
     key: string,
   ) => Promise<DraftSummary>;
+  /**
+   * Whether a decision sent with this key was recorded (get_operation_status): `unknown` is safe to send again with the
+   * same key. Absent where the host cannot answer; the room then reads the matter again and tells from the draft.
+   */
+  decisionStatus?: (key: string) => Promise<OperationStatus>;
   /**
    * Searches the owner's records of one kind by words (the `search` tool, two letters or more). Absent where the
    * host cannot call it: the room then keeps the links it shows and offers only Remove.
@@ -388,6 +398,7 @@ export function createCommunicationsTransport(
             },
           },
         }),
+    ...decisionStatus(call, supportsTool),
     ...(supportsTool?.("poll_communications") === false
       ? {}
       : {
@@ -395,6 +406,22 @@ export function createCommunicationsTransport(
             call<PollRead>("poll_communications", cursor ? { cursor } : {}),
         }),
   };
+}
+
+/** Asks whether a decision sent with this key was recorded; absent where the host does not answer the tool. */
+function decisionStatus(
+  call: RoomTransport["call"],
+  supportsTool?: RoomTransport["supportsTool"],
+): Pick<CommunicationsTransport, "decisionStatus"> {
+  const check = createOperationStatusCheck(
+    call,
+    supportsTool?.(OPERATION_STATUS_TOOL) !== false,
+  );
+  return check
+    ? {
+        decisionStatus: (key) => check(key, "decide_communication_draft"),
+      }
+    : {};
 }
 
 /** A write the server refused because the version read is stale: read again and let the owner decide. */

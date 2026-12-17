@@ -67,6 +67,8 @@ from sidekick.memory.application.store import MemoryStore
 from sidekick.memory.factory import build_provider as build_memory_provider
 from sidekick.memory.infrastructure.store import SqlAlchemyMemoryStore
 from sidekick.memory.ports import MemoryProvider
+from sidekick.operations.application import OperationStatusService
+from sidekick.operations.persistence import SqlOperationStatusStore
 from sidekick.priorities.application import PriorityService
 from sidekick.priorities.persistence import SqlPriorityStore
 from sidekick.projects.application import ProjectService
@@ -156,6 +158,8 @@ class Container:
     journal_finalize: JournalFinalizeService
     activity: ActivityService
     lifecycle: RecordLifecycleService
+    # Whether a write the app sent without an answer was recorded, read from its idempotency key.
+    operation_status: OperationStatusService
     process_runs: ProcessRunService
     # AI-delegated steps (ADR-011): the plan the owner approves, and the runs of its AI steps.
     ai_plans: AiPlanService
@@ -387,6 +391,14 @@ def _create_shopping_service(
         telemetry,
         owner_timezone=settings.owner_zone,
     )
+
+
+def _create_operation_status(
+    factory: SessionFactory, telemetry: TelemetryPort
+) -> OperationStatusService:
+    """The read of idempotency records: whether a write the app sent without an answer happened."""
+
+    return OperationStatusService(SqlOperationStatusStore(factory, telemetry))
 
 
 def _create_communications(
@@ -640,6 +652,7 @@ def create_container(
         journal_finalize=JournalFinalizeService(stores.journal, SystemClock()),
         activity=ActivityService(activity_store, cursor_codec),
         lifecycle=create_lifecycle_service(factory, resolved_telemetry, settings),
+        operation_status=_create_operation_status(factory, resolved_telemetry),
         process_runs=ProcessRunService(stores.work, tasks, SystemClock(), activity_ledger),
         ai_plans=ai_services.plans,
         ai_runs=ai_services.runs,

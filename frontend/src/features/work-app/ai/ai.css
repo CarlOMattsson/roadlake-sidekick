@@ -80,6 +80,35 @@
   color: var(--sk-fg-2);
 }
 
+/* A plan form left with changes (ai-plan-draft-notice.tsx): a dashed frame without a surface, as what is not saved, so
+   it never reads as the plan that is saved or approved under it. "Utkast, inte sparat" in the label type, a meta line of
+   where it is kept and what applies, then Continue and Discard. While the form is open and changed, the same words stand
+   as a dashed tag beside the heading. */
+.sidekick-work .work-ai-draft {
+  margin: var(--sk-s2) 0 var(--sk-s4);
+  padding: var(--sk-s2) var(--sk-s3) var(--sk-s3);
+  border: var(--sk-hairline) dashed var(--sk-border);
+  border-radius: var(--sk-radius-card);
+}
+.sidekick-work .work-ai-draft > .work-ai-draft-tag {
+  margin: 0 0 var(--sk-s1);
+  color: var(--sk-fg);
+  font: var(--sk-type-label-strong);
+}
+.sidekick-work .work-ai-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s1) var(--sk-s2);
+}
+.sidekick-work .work-ai-heading > .work-ai-draft-tag {
+  padding: 0 var(--sk-s2);
+  border: var(--sk-hairline) dashed var(--sk-border);
+  border-radius: var(--sk-radius);
+  color: var(--sk-fg-2);
+  font: var(--sk-type-caption);
+}
+
 /* The plan's summary (waiting for the owner, or opened): "Claude gör 1 av 3 steg" in the label type, each Claude Step
    by its number and title with its whole instruction under it, the owner's share, then the cost rows. */
 .sidekick-work .work-ai-summary-block {

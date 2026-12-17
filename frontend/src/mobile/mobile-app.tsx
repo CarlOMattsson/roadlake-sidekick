@@ -358,7 +358,11 @@ export function MobileApp({
               navIcons={{ value: navIcons, onChange: chooseNavIcons }}
               onOpenTrash={openTrash}
               onBack={closeSettings}
-              onUnpaired={(serverRevoked) => gate?.unpaired(serverRevoked)}
+              onUnpaired={(serverRevoked) => {
+                // What the page held of the old pairing (a journal draft) is forgotten before the form shows.
+                transport.offline?.pairingEnded?.();
+                gate?.unpaired(serverRevoked);
+              }}
             />
           </div>
         ) : null}

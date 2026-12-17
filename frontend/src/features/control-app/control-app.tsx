@@ -20,6 +20,7 @@ import type { ControlLabels } from "./labels";
 import { HistoryView } from "./history-view";
 import { MemoryView } from "./memory-view";
 import { TrashView } from "./trash-view";
+import { useTabBand } from "./use-tab-band";
 import type {
   ActivityList,
   ChangesList,
@@ -210,6 +211,7 @@ export function ControlApp({
   );
   const connectionsEntry = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  useTabBand(card, `${view}:${heading}`);
   // Set by the owner's own step into or out of Connections: the focus follows it (the button pressed is gone).
   const moveFocus = useRef(false);
   const [data, setData] = useState(initialData);

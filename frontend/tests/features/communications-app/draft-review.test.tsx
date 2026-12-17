@@ -50,6 +50,7 @@ function show(
   options: {
     decisions?: readonly Decision[];
     editor?: Partial<DraftEditor>;
+    check?: DraftEditorApi["check"];
     around?: DraftSurroundings;
     labels?: CommunicationsLabels;
   } = {},
@@ -67,6 +68,9 @@ function show(
     keepMine: vi.fn(),
     takeTheirs: vi.fn(),
     summary: vi.fn(),
+    check: options.check ?? "idle",
+    checkDecision: vi.fn(),
+    retryDecision: vi.fn(),
   };
   const sendMessage = vi.fn(() => Promise.resolve(true));
   const labels = options.labels ?? communicationsSv;
@@ -260,13 +264,12 @@ describe("the reply before it is approved", () => {
   ] as const)(
     "says an approval whose answer and next read were both lost is unchecked, and offers to check, never to try again (%#)",
     async (labels, title, body, check) => {
-      const onReload = vi.fn();
       const { api } = show(
         {},
         {
           labels,
           editor: { refused: "approve" },
-          around: { behind: true, onReload },
+          around: { behind: true },
         },
       );
       await settle();
@@ -277,9 +280,43 @@ describe("the reply before it is approved", () => {
       await user().click(button(labels.approval.approve));
       expect(api.decide).not.toHaveBeenCalled();
       await user().click(button(check));
-      expect(onReload).toHaveBeenCalledOnce();
+      expect(api.checkDecision).toHaveBeenCalledOnce();
     },
   );
+
+  it("says a check that found nothing recorded is safe to try again, and sends the same choice again", async () => {
+    const { api } = show(
+      {},
+      {
+        editor: { refused: "approve" },
+        around: { behind: true },
+        check: "unknown",
+      },
+    );
+    await settle();
+    expect(
+      screen.getByText("Det gick inte igenom. Det är säkert att försöka igen."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Kontrollera status")).toBeNull();
+    await user().click(button("Försök igen"));
+    expect(api.retryDecision).toHaveBeenCalledOnce();
+    expect(api.decide).not.toHaveBeenCalled();
+  });
+
+  it("says a check that found the choice still being saved, and offers to check again", async () => {
+    const { api } = show(
+      {},
+      {
+        editor: { refused: "approve" },
+        around: { behind: true },
+        check: "in_progress",
+      },
+    );
+    await settle();
+    expect(screen.getByText("Sparas fortfarande …")).toBeTruthy();
+    await user().click(button("Kontrollera status"));
+    expect(api.checkDecision).toHaveBeenCalledOnce();
+  });
 
   it.each([
     [

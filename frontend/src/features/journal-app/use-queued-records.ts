@@ -48,3 +48,14 @@ export function useQueuedRecords(
 export function isQueued(ids: ReadonlySet<string>, id: string): boolean {
   return isStandInId(id) || ids.has(id.toLowerCase());
 }
+
+/**
+ * How the entry with this id waits: "phone" when it was written without a network and exists only on the phone so far
+ * (it reads in full there and is changed once it has been sent), true when an edit of it waits, else false.
+ */
+export function queuedState(
+  ids: ReadonlySet<string>,
+  id: string,
+): boolean | "phone" {
+  return isStandInId(id) ? "phone" : ids.has(id.toLowerCase());
+}

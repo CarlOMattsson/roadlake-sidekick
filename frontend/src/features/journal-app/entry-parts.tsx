@@ -74,7 +74,11 @@ export function EntryWhen({
 }: {
   entry: JournalEntry;
   labels: JournalLabels;
-  queued: boolean;
+  /**
+   * An edit of the entry waits in the phone's outbox (true), or the entry itself was written without a network and
+   * exists only on the phone so far ("phone"): it reads in full there, and is changed once it has been sent.
+   */
+  queued: boolean | "phone";
 }) {
   return (
     <p>
@@ -87,11 +91,16 @@ export function EntryWhen({
           </time>
         </>
       )}
-      {queued && (
+      {queued === true && (
         <>
           {" · "}
           <span className="sk-queued">{t.queued}</span>
         </>
+      )}
+      {queued === "phone" && (
+        <span className="journal-entry-on-phone">
+          <span>{t.entrySavedOnPhone}</span>. {t.entryChangeOnceSent}
+        </span>
       )}
     </p>
   );

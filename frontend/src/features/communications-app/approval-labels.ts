@@ -116,6 +116,11 @@ export const approvalEn = {
     reopen: "The connection to Sidekick broke before the answer came.",
   } satisfies Record<Decision, string>,
   checkStatus: "Check status",
+  checkingStatus: "Checking…",
+  /** The check found the choice still being saved: it is asked again in a moment. */
+  stillSaving: "Still saving …",
+  /** The check found nothing recorded: the same choice can be sent again with the same key. */
+  notRecorded: "It didn’t go through. It’s safe to try again.",
   approveFailed: "The approval wasn’t saved. Try again.",
   revokeFailed: "The approval is still there. Try again.",
   reopenFailed: "The draft couldn’t be opened. Try again.",
@@ -301,6 +306,9 @@ export const approvalSv: ApprovalLabels = {
     reopen: "Kontakten med Sidekick bröts innan svaret kom.",
   },
   checkStatus: "Kontrollera status",
+  checkingStatus: "Kontrollerar…",
+  stillSaving: "Sparas fortfarande …",
+  notRecorded: "Det gick inte igenom. Det är säkert att försöka igen.",
   approveFailed: "Godkännandet sparades inte. Försök igen.",
   revokeFailed: "Godkännandet finns kvar. Försök igen.",
   reopenFailed: "Utkastet kunde inte öppnas. Försök igen.",

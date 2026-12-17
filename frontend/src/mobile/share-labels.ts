@@ -1,3 +1,4 @@
+import { queuedEn, queuedSv } from "@/features/journal-app/queued-labels";
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 
 /**
@@ -29,7 +30,7 @@ export type ShareLabels = {
   savedTask: string;
   savedJournal: string;
   savedLibrary: string;
-  /** The save is waiting in the phone's outbox: no network, so it is sent when there is one. */
+  /** The save is waiting in the phone's outbox: no network, so it is sent when there is one. Says what the journal says of an entry that waits. */
   savedQueued: string;
   done: string;
   /** Shown on the pairing screen while a share waits: the text is kept until the phone is paired. */
@@ -56,7 +57,7 @@ export const shareLabelsSv: ShareLabels = {
   savedTask: "Sparad som uppgift.",
   savedJournal: "Tillagd i dagens dagbok.",
   savedLibrary: "Sparad i biblioteket.",
-  savedQueued: "Sparad på telefonen. Den skickas när nätet finns.",
+  savedQueued: queuedSv.entrySavedOnPhone,
   done: "Klar",
   needsPairing:
     "Du delade en text till Sidekick. Koppla telefonen först, så kan du spara den.",
@@ -83,7 +84,7 @@ export const shareLabelsEn: ShareLabels = {
   savedTask: "Saved as a task.",
   savedJournal: "Added to today’s journal.",
   savedLibrary: "Saved to the library.",
-  savedQueued: "Saved on the phone. It is sent when there is a network.",
+  savedQueued: queuedEn.entrySavedOnPhone,
   done: "Done",
   needsPairing:
     "You shared text to Sidekick. Connect the phone first, then you can save it.",

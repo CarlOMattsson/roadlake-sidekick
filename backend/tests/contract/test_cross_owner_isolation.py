@@ -92,6 +92,7 @@ NO_REFERENCE_TOOLS: dict[str, str] = {
     "get_review_queue": "pages the caller's own open Tasks (the cursor is owner-bound)",
     "get_work_agenda": "filters are text and enums; reads the caller's own work",
     "list_connections": "lists the caller's own credentials, no input",
+    "get_operation_status": "reads the caller's own replay record by a key and a closed operation",
     "list_automations": "pages the caller's own automations (the cursor is owner-bound)",
     "list_contacts": "pages the caller's own Contacts by text search",
     "list_domains": "pages the caller's own Domains",

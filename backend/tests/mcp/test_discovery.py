@@ -158,6 +158,7 @@ EXPECTED_TOOLS = {
     "create_tasks",
     "get_today_brief",
     "get_start",
+    "get_operation_status",
     "get_priorities",
     "set_priorities",
     "set_communication_context",
@@ -246,6 +247,8 @@ APP_ONLY_TOOLS = {
     # The open Communications room asks what changed every few seconds; the model reads the queue
     # through `get_communications` instead.
     "poll_communications",
+    # The open app asks whether a write it sent without an answer was recorded.
+    "get_operation_status",
     # The owner's approval of a reply (ADR-015): no model tool can approve.
     "decide_communication_draft",
     # The Library and Repetition calls the open app makes for the owner: a capture's text, the
@@ -496,7 +499,7 @@ async def test_automation_reads_open_the_sidekick_app_and_the_approval_stays_app
 async def test_app_only_tools_are_pinned_and_no_other_tool_is_app_only() -> None:
     server = create_mcp_server(create_container(make_settings()), enable_auth=False)
     tools = {tool.name: tool for tool in await server.list_tools()}
-    assert len(APP_ONLY_TOOLS) == 45
+    assert len(APP_ONLY_TOOLS) == 46
     assert set(EXPECTED_TOOLS) >= APP_ONLY_TOOLS
     assert app_only_tool_names() == APP_ONLY_TOOLS
     for name in APP_ONLY_TOOLS:

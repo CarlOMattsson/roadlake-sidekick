@@ -17684,6 +17684,111 @@
     "title": "Startvy"
   },
   {
+    "_meta": {
+      "com.roadlake.sidekick/requiresApp": true,
+      "ui": {
+        "visibility": [
+          "app"
+        ]
+      }
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Kontrollera sparad \u00e5tg\u00e4rd"
+    },
+    "description": "App only: whether a write sent with this idempotency_key was recorded, for an app that got no answer. Needs the read scope of the write's room.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "write_journal_entry",
+            "decide_communication_draft"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "idempotency_key",
+        "operation"
+      ],
+      "type": "object"
+    },
+    "name": "get_operation_status",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "result_ref": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "title": "Id",
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "journal_entry",
+                    "communication_draft"
+                  ],
+                  "title": "Kind",
+                  "type": "string"
+                },
+                "version": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Version"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "version"
+              ],
+              "title": "ResultRefRecord",
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "recorded",
+            "unknown",
+            "in_progress"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "OperationStatusResult",
+      "type": "object"
+    },
+    "title": "Kontrollera sparad \u00e5tg\u00e4rd"
+  },
+  {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,

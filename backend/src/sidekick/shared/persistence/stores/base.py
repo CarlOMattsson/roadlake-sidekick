@@ -5,7 +5,7 @@ import json
 import re
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
-from typing import Any, TypeVar, cast
+from typing import Any, Literal, TypeVar, cast
 from uuid import UUID
 
 from sqlalchemy import delete, func, select, text
@@ -92,6 +92,16 @@ def _identifier_only(value: Any) -> bool:
         entries = cast("dict[Any, Any]", value)
         return all(isinstance(key, str) and _identifier_only(item) for key, item in entries.items())
     return False
+
+
+def _idempotency_lock_id(actor_id: UUID, operation: str, key: str) -> int:
+    """The advisory lock a write and a status read of one (actor, operation, key) both use."""
+
+    lock_material = f"{actor_id}:{operation}:{key}".encode()
+    return int.from_bytes(hashlib.sha256(lock_material).digest()[:8], signed=True)
+
+
+IdempotencyState = Literal["recorded", "unknown", "in_progress"]
 
 
 class StoreBase:
@@ -187,9 +197,9 @@ class StoreBase:
         """
         payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
         payload_hash = hashlib.sha256(payload_json.encode()).hexdigest()
-        lock_material = f"{actor_id}:{operation}:{key}".encode()
-        lock_id = int.from_bytes(hashlib.sha256(lock_material).digest()[:8], signed=True)
-        session.execute(select(func.pg_advisory_xact_lock(lock_id)))
+        session.execute(
+            select(func.pg_advisory_xact_lock(_idempotency_lock_id(actor_id, operation, key)))
+        )
         existing = session.scalar(
             select(IdempotencyRow).where(
                 IdempotencyRow.actor_id == actor_id,
@@ -215,6 +225,31 @@ class StoreBase:
             )
         )
         return record
+
+    @staticmethod
+    def idempotency_state(
+        session: Session, *, actor_id: UUID, operation: str, key: str
+    ) -> tuple[IdempotencyState, dict[str, Any] | None]:
+        """Whether this actor's (operation, key) write is recorded, still running, or unknown.
+
+        Only the actor's own rows are read, so another owner's key answers `unknown`, exactly as
+        a key that was never used. `in_progress` means a write for the key holds its lock right
+        now; the lock is tried before the row is read, so a write that commits in between is seen.
+        The caller must run this in a READ COMMITTED transaction (`transaction`, not
+        `snapshot_transaction`) so the row read sees what committed after the lock was tried.
+        """
+
+        lock_id = _idempotency_lock_id(actor_id, operation, key)
+        if not session.scalar(select(func.pg_try_advisory_xact_lock(lock_id))):
+            return "in_progress", None
+        record = session.scalar(
+            select(IdempotencyRow.result).where(
+                IdempotencyRow.actor_id == actor_id,
+                IdempotencyRow.operation == operation,
+                IdempotencyRow.idempotency_key == key,
+            )
+        )
+        return ("recorded", record) if record is not None else ("unknown", None)
 
     @staticmethod
     def replay_record(

@@ -53,19 +53,23 @@ export const EN_RECORD_NOUNS: Record<MemoryDomain, readonly [string, string]> =
 export type MemoryNoteLabels = {
   /** What the memory is and where its text goes, one short paragraph. */
   memoryExplain: string;
-  /** While memory is paused: what waits and what is kept. */
+  /** Under "Pausa minnet" before it is pressed: what a pause does, in the form of `sourcesNote` ("Paus: …"). */
+  pauseNote: string;
+  /** Under "Återuppta minnet" while memory is paused: what waits and what is kept. */
   pausedNote: string;
   /** Under "Sources": what Off means for a source, before the owner touches a switch. */
   sourcesNote: string;
   /** The fold that explains the four things apart. */
   howTitle: string;
-  /** Its entries, each a term and what it does. */
+  /** Its entries, each a situation (not an action: the buttons are the actions) and what it means. */
   how: readonly { term: string; text: string }[];
 };
 
 export const memoryNotesEn: MemoryNoteLabels = {
   memoryExplain:
     "Text from the sources that are on goes to the language model you connected to memory. It picks out facts, which are stored on your Sidekick server so Claude can ask about them later.",
+  pauseNote:
+    "Pause: new text waits. What Sidekick already remembers is kept, but Claude can’t ask about it.",
   pausedNote:
     "While memory is paused, new text waits and is added when you resume. What Sidekick already remembers is kept, but Claude can’t ask about it.",
   sourcesNote:
@@ -73,11 +77,11 @@ export const memoryNotesEn: MemoryNoteLabels = {
   howTitle: "How memory works",
   how: [
     {
-      term: "Pause memory",
+      term: "While memory is paused",
       text: "Applies to every source. Nothing new goes to the language model and Claude can’t ask the memory. Saved facts are kept, and what is waiting is added when you resume.",
     },
     {
-      term: "Turn a source off",
+      term: "When a source is off",
       text: "Sidekick stops reading the source and forgets its facts within a few minutes. Nothing on its way from it is kept. If you turn it on again, its memory is built up from the start.",
     },
     {
@@ -85,7 +89,7 @@ export const memoryNotesEn: MemoryNoteLabels = {
       text: "Memory never changes your journal entries, contacts, projects or tasks.",
     },
     {
-      term: "Deleted",
+      term: "Records in Deleted",
       text: "Claude can’t ask about what lies in Deleted. Sidekick forgets it only when it is deleted permanently.",
     },
   ],
@@ -94,6 +98,8 @@ export const memoryNotesEn: MemoryNoteLabels = {
 export const memoryNotesSv: MemoryNoteLabels = {
   memoryExplain:
     "Text från källorna som är på skickas till den språkmodell du har kopplat till minnet. Den plockar ut fakta, som sparas på din Sidekick-server så att Claude kan fråga om dem senare.",
+  pauseNote:
+    "Paus: ny text väntar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det.",
   pausedNote:
     "Under pausen väntar ny text och läggs till när du återupptar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det.",
   sourcesNote:
@@ -101,11 +107,11 @@ export const memoryNotesSv: MemoryNoteLabels = {
   howTitle: "Så fungerar minnet",
   how: [
     {
-      term: "Pausa minnet",
+      term: "När minnet är pausat",
       text: "Gäller alla källor. Inget nytt skickas till språkmodellen och Claude kan inte fråga om minnet. Sparade fakta finns kvar, och det som väntar läggs till när du återupptar.",
     },
     {
-      term: "Slå av en källa",
+      term: "När en källa är av",
       text: "Sidekick slutar läsa källan och glömmer fakta från den inom några minuter. Inget av det som är på väg därifrån sparas. Slår du på källan igen byggs minnet av den upp från början.",
     },
     {
@@ -113,7 +119,7 @@ export const memoryNotesSv: MemoryNoteLabels = {
       text: "Minnet ändrar aldrig dina anteckningar, kontakter, projekt eller uppgifter.",
     },
     {
-      term: "Borttaget",
+      term: "Poster i Borttaget",
       text: "Det som ligger i Borttaget kan Claude inte fråga om. Sidekick glömmer det först när det raderas för gott.",
     },
   ],
