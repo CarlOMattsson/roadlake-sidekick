@@ -1,44 +1,16 @@
 import { activityEn, activitySv } from "./activity-labels";
 import { connectionsEn, connectionsSv } from "./connections-labels";
 import { eraseEn, eraseSv } from "./erase-labels";
-import { memoryNotesEn, memoryNotesSv } from "./memory-labels";
+import {
+  EN_DOMAIN_FORMS,
+  EN_RECORD_NOUNS,
+  SV_DOMAIN_FORMS,
+  SV_RECORD_NOUNS,
+  memoryNotesEn,
+  memoryNotesSv,
+} from "./memory-labels";
 import { tableEn, tableSv } from "./table-labels";
 import type { ChangeRecord, MemoryDomain } from "./transport";
-
-/** How a memory domain reads inside a sentence. Swedish has an indefinite and a definite form. */
-type DomainForms = Record<
-  MemoryDomain,
-  { indefinite: string; definite: string }
->;
-
-const SV_DOMAIN_FORMS: DomainForms = {
-  journal: { indefinite: "dagbok", definite: "dagboken" },
-  contacts: { indefinite: "kontakter", definite: "kontakterna" },
-  projects: { indefinite: "projekt", definite: "projekten" },
-  tasks: { indefinite: "uppgifter", definite: "uppgifterna" },
-};
-
-const EN_DOMAIN_FORMS: DomainForms = {
-  journal: { indefinite: "journal", definite: "journal" },
-  contacts: { indefinite: "contacts", definite: "contacts" },
-  projects: { indefinite: "projects", definite: "projects" },
-  tasks: { indefinite: "tasks", definite: "tasks" },
-};
-
-/** One record of a memory source, singular and plural: what a row of `memory_sources` is for the domain. */
-const SV_RECORD_NOUNS: Record<MemoryDomain, readonly [string, string]> = {
-  journal: ["anteckning", "anteckningar"],
-  contacts: ["kontakt", "kontakter"],
-  projects: ["projekt", "projekt"],
-  tasks: ["uppgift", "uppgifter"],
-};
-
-const EN_RECORD_NOUNS: Record<MemoryDomain, readonly [string, string]> = {
-  journal: ["entry", "entries"],
-  contacts: ["contact", "contacts"],
-  projects: ["project", "projects"],
-  tasks: ["task", "tasks"],
-};
 
 /** The definite singular of one record of a memory source, for the text of "Forget …". */
 const SV_RECORD_DEFINITE: Record<MemoryDomain, string> = {
@@ -72,8 +44,8 @@ export const controlEn = {
   /** The second line when only some of the rows can be deleted for good (the phone): how many, so the rest is no surprise. */
   trashEraseMeta: (count: number, more = false) =>
     count === 0
-      ? "None can be deleted permanently"
-      : `${more ? `${count}+` : count} can be deleted permanently`,
+      ? "None of them can be deleted permanently"
+      : `${more ? `${count}+` : count} of them ${count === 1 && !more ? "is a task" : "are tasks"} and can be deleted permanently`,
   historyMeta: "What you and Claude have done, newest first",
   /** The meta of "Memory is on": how many of the sources are on. */
   sourcesOn: (on: number, all: number) => `${on} of ${all} sources on`,
@@ -150,14 +122,29 @@ export const controlEn = {
     `Memory is off for your ${EN_DOMAIN_FORMS[domain].definite}. Sidekick forgets it within a few minutes.`,
   confirmTitle: (domain: MemoryDomain) =>
     `Turn off memory for your ${EN_DOMAIN_FORMS[domain].definite}?`,
-  /** "Forget", not "delete": what goes is Sidekick's memory; "delete" is kept for the owner's own records (Borttaget). */
-  confirmCount: (domain: MemoryDomain, count: number | null) => {
+  /**
+   * Under the question, a sentence each, apart as the owner asks them: the saved facts, what is on its way, the owner's
+   * own records, and turning it on again. "Forget", not "delete": what goes is Sidekick's memory; "delete" is kept for
+   * the owner's own records (Borttaget). `count`: retained records, null when the server does not show it; `waiting`:
+   * records on their way or waiting.
+   */
+  confirmDetail: (
+    domain: MemoryDomain,
+    count: number | null,
+    waiting: number,
+  ): string[] => {
     const noun = EN_DOMAIN_FORMS[domain].definite;
-    return count === null
-      ? `Sidekick forgets what it remembers from your ${noun}. Your ${noun} won’t change.`
-      : `Sidekick forgets what it remembers from your ${noun} (${count === 1 ? "1 record" : `${count} records`}). Your ${noun} won’t change.`;
+    return [
+      `Sidekick stops reading your ${noun} and forgets ${
+        count === null
+          ? "what it remembers from it"
+          : `the facts from ${count} ${count === 1 ? EN_RECORD_NOUNS[domain][0] : EN_RECORD_NOUNS[domain][1]}`
+      } within a few minutes.`,
+      ...(waiting > 0 ? ["Nothing on its way from there is kept."] : []),
+      `Your ${noun} ${domain === "journal" ? "itself doesn’t" : "themselves don’t"} change.`,
+      "If you turn the source on again, its memory is built up from the start and the text goes to the language model again.",
+    ];
   },
-  confirmCost: "To get it back, the memory has to be rebuilt from scratch.",
   confirmYes: (domain: MemoryDomain) =>
     `Yes, turn off memory for your ${EN_DOMAIN_FORMS[domain].definite}`,
   confirmNo: "Cancel",
@@ -295,8 +282,8 @@ export const controlSv: ControlLabels = {
     `${more ? `${count}+` : count} ${count === 1 && !more ? "post kan" : "poster kan"} återställas`,
   trashEraseMeta: (count, more = false) =>
     count === 0
-      ? "Ingen kan raderas för gott"
-      : `${more ? `${count}+` : count} kan raderas för gott`,
+      ? "Ingen av dem kan raderas för gott"
+      : `${more ? `${count}+` : count} av dem ${count === 1 && !more ? "är en uppgift" : "är uppgifter"} och kan raderas för gott`,
   historyMeta: "Det du och Claude har gjort, senaste först",
   sourcesOn: (on, all) => `${on} av ${all} källor på`,
   sourcesTitle: "Källor",
@@ -361,13 +348,23 @@ export const controlSv: ControlLabels = {
     `Minnet av ${SV_DOMAIN_FORMS[domain].definite} är avslaget. Sidekick glömmer det inom några minuter.`,
   confirmTitle: (domain: MemoryDomain) =>
     `Slå av minnet av ${SV_DOMAIN_FORMS[domain].definite}?`,
-  confirmCount: (domain: MemoryDomain, count: number | null) => {
+  confirmDetail: (
+    domain: MemoryDomain,
+    count: number | null,
+    waiting: number,
+  ) => {
     const noun = SV_DOMAIN_FORMS[domain].definite;
-    return count === null
-      ? `Sidekick glömmer det den minns från ${noun}. Själva ${noun} ändras inte.`
-      : `Sidekick glömmer det den minns från ${noun} (${count === 1 ? "1 post" : `${count} poster`}). Själva ${noun} ändras inte.`;
+    return [
+      `Sidekick slutar läsa ${noun} och glömmer ${
+        count === null
+          ? "det den minns därifrån"
+          : `fakta från ${count} ${count === 1 ? SV_RECORD_NOUNS[domain][0] : SV_RECORD_NOUNS[domain][1]}`
+      } inom några minuter.`,
+      ...(waiting > 0 ? ["Inget av det som är på väg därifrån sparas."] : []),
+      `Själva ${noun} ändras inte.`,
+      "Slår du på källan igen byggs minnet av den upp från början, och texten skickas till språkmodellen på nytt.",
+    ];
   },
-  confirmCost: "Vill du ha minnet tillbaka måste det byggas upp igen.",
   confirmYes: (domain: MemoryDomain) =>
     `Ja, slå av minnet av ${SV_DOMAIN_FORMS[domain].definite}`,
   confirmNo: "Avbryt",

@@ -25,7 +25,7 @@ test("a note written in the day view is stored under that day", async ({
   await app.getByRole("button", { name: "Ny anteckning" }).click();
   await app.getByRole("button", { name: "Skriv själv" }).click();
   const form = app.getByRole("group", { name: "Ny anteckning" });
-  await form.getByLabel("Titel").fill(title);
+  await form.getByLabel("Rubrik").fill(title);
   await form.getByLabel("Din text").fill(text);
   await form.getByRole("button", { name: "Spara" }).click();
   // The receipt bar says it without a full stop and takes it away after 6 s, so it is looked for right after saving.

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId } from "react";
+import { createContext, useContext, useEffect, useId, useRef } from "react";
 
 import { Notice } from "@/features/mcp-apps/ui/notice";
 import { buttonClass } from "@/features/mcp-apps/ui/button";
@@ -17,11 +17,23 @@ export type UnsavedRegistry = {
   isDirty: (layers: readonly string[]) => boolean;
   /** Calls `listener` whenever a layer starts or stops holding unsaved edits; returns the unsubscribe. */
   subscribe: (listener: () => void) => () => void;
+  /**
+   * A view in layer `layer` (`token`) takes the system Back while `handler` is set: a writing view closes, or asks
+   * first, before the layer goes or the app leaves. Undefined gives Back back.
+   */
+  claimBack: (
+    layer: string,
+    token: string,
+    handler: (() => void) | undefined,
+  ) => void;
+  /** Runs the newest claim on Back in `layer` (useBackClaim) and returns true; false when there is none. */
+  takeBack: (layer: string | undefined) => boolean;
 };
 
 export function createUnsavedRegistry(): UnsavedRegistry {
   const dirty = new Map<string, Set<string>>();
   const listeners = new Set<() => void>();
+  const claims = new Map<string, Map<string, () => void>>();
   return {
     set(layer, token, on) {
       const was = dirty.has(layer);
@@ -38,11 +50,25 @@ export function createUnsavedRegistry(): UnsavedRegistry {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    claimBack(layer, token, handler) {
+      const held = claims.get(layer) ?? new Map<string, () => void>();
+      held.delete(token);
+      if (handler) held.set(token, handler);
+      if (held.size > 0) claims.set(layer, held);
+      else claims.delete(layer);
+    },
+    takeBack(layer) {
+      const held = layer === undefined ? undefined : claims.get(layer);
+      const claim = [...(held?.values() ?? [])].at(-1);
+      claim?.();
+      return claim !== undefined;
+    },
   };
 }
 
 /** What the shell gives each layer: its id and the registry function the forms in it report to. */
-export type UnsavedGuard = Pick<UnsavedRegistry, "set"> & { layer: string };
+export type UnsavedGuard = Pick<UnsavedRegistry, "set"> &
+  Partial<Pick<UnsavedRegistry, "claimBack">> & { layer: string };
 
 export const UnsavedGuardContext = createContext<UnsavedGuard>({
   layer: "",
@@ -58,6 +84,26 @@ export function useUnsavedGuard(dirty: boolean): void {
     set(layer, token, true);
     return () => set(layer, token, false);
   }, [dirty, layer, set, token]);
+}
+
+/**
+ * While `handler` is set, the system Back (the phone's Back) calls it instead of taking the layer away or leaving the
+ * app: a writing view that is not a layer of its own (the journal's new entry) closes itself, or asks first, on Back.
+ * Outside the shell the hook does nothing.
+ */
+export function useBackClaim(handler: (() => void) | undefined): void {
+  const { layer, claimBack } = useContext(UnsavedGuardContext);
+  const token = useId();
+  const latest = useRef(handler);
+  useEffect(() => {
+    latest.current = handler;
+  });
+  const on = handler !== undefined;
+  useEffect(() => {
+    if (!on || !claimBack) return undefined;
+    claimBack(layer, token, () => latest.current?.());
+    return () => claimBack(layer, token, undefined);
+  }, [on, layer, claimBack, token]);
 }
 
 /** `unsavedAsk` with its `unsavedDiscard` and `unsavedKeep` buttons: a small inline card under the Back row, never a dialog. */

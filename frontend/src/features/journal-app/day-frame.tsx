@@ -192,11 +192,15 @@ export function DayFrame({
   });
   const { canWrite, composing, created, addOpen } = write;
   const { clearCreated } = write;
+  // Saved without a network, the receipt says where the entry is until the phone has sent it (astra punkt 4); the row
+  // stays marked as waiting for the network meanwhile.
+  const createdText =
+    created === "phone" ? t.entrySavedOnPhone : t.entryCreated;
   useEffect(() => {
     if (!created || composing) return;
-    showReceipt({ message: receiptText(t.entryCreated) });
+    showReceipt({ message: receiptText(createdText) });
     clearCreated();
-  }, [created, composing, showReceipt, clearCreated, t.entryCreated]);
+  }, [created, composing, showReceipt, clearCreated, createdText]);
 
   function go(date: string) {
     // One day read at a time, as the disabled step buttons allowed before.
@@ -431,14 +435,20 @@ export function DayFrame({
     );
   }
 
-  // Writing is a view of its own (dagbok-ui fynd 4): the strip and the week's arrows are put away, and what is left is
-  // the room head and the form. Cancel and Save bring them back.
-  if (fullscreen && textForm) {
+  // Writing is a view of its own (dagbok-ui fynd 4, astra 2026-12-17 punkt 8): the strip, the week's arrows and the
+  // room head (Dag | Vecka, + and ⋯) are put away, so nothing in view starts a second entry or leaves the one being
+  // written. The form's own head takes their place: "‹ Dagbok" (Cancel) and Save. Either brings the day back.
+  if (fullscreen && composing && canWrite) {
     return (
       <article>
-        {head}
-        {morePanel}
-        {textForm}
+        <EntryTextForm
+          labels={t}
+          kind="new"
+          signatureBase={page.journal_date}
+          submit={write.writeEntry}
+          onCancel={() => write.setComposing(false)}
+          page
+        />
         <ReceiptBar receipt={receipt} />
       </article>
     );

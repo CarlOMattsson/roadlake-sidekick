@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { ConfirmErase } from "./confirm-erase";
 import type { ControlLabels } from "./labels";
 import {
   ControlRow,
@@ -7,6 +8,7 @@ import {
   confirmationNotice,
   type Notice,
 } from "./control-parts";
+import { Fold } from "../mcp-apps/ui/fold";
 import { PauseIcon, PlayIcon } from "../mcp-apps/ui/icons";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { ReceiptBar, useReceipt } from "../mcp-apps/ui/receipt";
@@ -29,6 +31,8 @@ type PendingOff = {
   domain: MemoryDomain;
   /** Records that leave memory; null when the server does not show the count. */
   documents: number | null;
+  /** Records of the domain on their way (sent, waiting or retried), which will not be kept either. */
+  waiting: number;
   /** The settings version the host answered for; the confirmed call repeats it. */
   version: number;
 };
@@ -75,11 +79,12 @@ export function MemoryView({
   // The status is being read again after "Try again" in the warning about the service.
   const [checking, setChecking] = useState(false);
   const [confirming, setConfirming] = useState<PendingOff | undefined>();
+  // "Så fungerar minnet", folded until the owner opens it.
+  const [howOpen, setHowOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
   const receipt = useReceipt();
   /** Domains switched off with confirm; their count reads "deleting" until a later status read. */
   const [deleting, setDeleting] = useState<MemoryDomain[]>([]);
-  const confirmRef = useRef<HTMLDivElement>(null);
   const settings = status.settings;
   const anyOn = MEMORY_DOMAINS.some((domain) => settings[domain]);
   // Nothing can be looked up while the service is off, and a search has nothing to ask when every source is off.
@@ -87,11 +92,6 @@ export function MemoryView({
     recall && status.provider !== "off" ? recallTools(transport) : undefined;
   // New text is not added while memory is paused or the service is off, so what is queued is waiting, not on its way.
   const held = settings.paused || status.provider === "off";
-
-  // Move focus to the question, so a screen reader reads it and the buttons are next in order.
-  useEffect(() => {
-    if (confirming) confirmRef.current?.focus();
-  }, [confirming]);
 
   /**
    * Reads the status again. The read right after a confirmed switch-off may still show the old count,
@@ -136,11 +136,15 @@ export function MemoryView({
       if (result.status === "needs_confirmation") {
         const domain = change.domain;
         if (domain) {
+          const source = status.sources.find(
+            (row) => row.kind === DOMAIN_KIND[domain],
+          );
           setConfirming({
             domain,
             documents:
               result.turning_off.find((row) => row.domain === domain)
                 ?.documents ?? null,
+            waiting: source ? source.pending + source.failed : 0,
             version: result.settings.version,
           });
         }
@@ -233,13 +237,12 @@ export function MemoryView({
                 MEMORY_DOMAINS.length,
               )}
             </p>
-            {/* What the memory is and where it goes: in the full view, beside what it holds. The inline card stays one
-              phone screen of status and switches (owner's rule); Öppna leads here. */}
+            {/* What the memory is and where its text goes, in the text colour: in the full view, beside what it holds.
+              The inline card stays one phone screen of status and switches (owner's rule); Öppna leads here. */}
             {recall && (
-              <>
-                <p className="control-explain">{labels.memoryExplain}</p>
-                <p className="control-explain">{labels.memoryExplainModel}</p>
-              </>
+              <p className="control-explain control-explain--lead">
+                {labels.memoryExplain}
+              </p>
             )}
           </div>
         </div>
@@ -258,13 +261,34 @@ export function MemoryView({
                 : labels.pause}
           </button>
         ) : null}
-        {/* What pausing does, before the owner presses it (and while it stands): it stops new updates, and recall
-          answers "paused" while it does, so Claude cannot ask about what is kept. The full view only; the inline card
-          stays one phone screen. */}
-        {anyOn && recall ? (
+        {/* While the pause stands, what it means: new text waits, what is kept stays, Claude cannot ask. What it does
+          before it is pressed stands in "Så fungerar minnet". The full view only; the inline card stays one phone
+          screen. */}
+        {anyOn && recall && settings.paused ? (
           <p className="control-explain control-pause-note">
-            {settings.paused ? labels.pausedNote : labels.pauseNote}
+            {labels.pausedNote}
           </p>
+        ) : null}
+        {/* "Så fungerar minnet": pausing, a source off, the owner's own records and Borttaget, apart, so the owner can
+          tell them apart before touching a switch. Folded: a returning owner does not read it again. */}
+        {recall ? (
+          <div className="control-how">
+            <Fold
+              text={labels.howTitle}
+              open={howOpen}
+              onToggle={() => setHowOpen((open) => !open)}
+            />
+            {howOpen ? (
+              <dl className="control-how-list">
+                {labels.how.map((entry) => (
+                  <div key={entry.term}>
+                    <dt>{entry.term}</dt>
+                    <dd>{entry.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+          </div>
         ) : null}
         <NoticeLine notice={notice} locale={labels.locale} />
         <h3 className="control-section">{labels.sourcesTitle}</h3>
@@ -301,7 +325,27 @@ export function MemoryView({
                     : `${labels.domainOff} · ${countText(status, domain, labels, deleting.includes(domain), held)}`
                 }
                 below={
-                  tools && on ? (
+                  confirming?.domain === domain ? (
+                    // The question stands under the source it is about; its switch keeps showing On until the yes.
+                    <ConfirmErase
+                      question={labels.confirmTitle(domain)}
+                      detail={labels.confirmDetail(
+                        domain,
+                        confirming.documents,
+                        confirming.waiting,
+                      )}
+                      yes={labels.confirmYes(domain)}
+                      no={labels.confirmNo}
+                      busy={busy}
+                      onYes={() =>
+                        void send(
+                          { domain, value: false, confirm: true },
+                          confirming.version,
+                        )
+                      }
+                      onNo={() => setConfirming(undefined)}
+                    />
+                  ) : tools && on ? (
                     <SourceRecall
                       kind={DOMAIN_KIND[domain]}
                       name={name}
@@ -324,51 +368,6 @@ export function MemoryView({
             );
           })}
         </ul>
-        {confirming ? (
-          <div
-            ref={confirmRef}
-            tabIndex={-1}
-            role="group"
-            aria-labelledby="control-confirm-title"
-            className="control-confirm"
-          >
-            <p id="control-confirm-title" className="control-confirm-title">
-              {labels.confirmTitle(confirming.domain)}
-            </p>
-            <p>
-              {labels.confirmCount(confirming.domain, confirming.documents)}{" "}
-              {labels.confirmCost}
-            </p>
-            <div className="control-confirm-actions">
-              {/* Cancel comes first in the DOM, so Tab reaches the safe button before the red one. */}
-              <button
-                type="button"
-                className="sk-btn--secondary"
-                disabled={busy}
-                onClick={() => setConfirming(undefined)}
-              >
-                {labels.confirmNo}
-              </button>
-              <button
-                type="button"
-                className="sk-btn--danger control-confirm-yes"
-                disabled={busy}
-                onClick={() =>
-                  void send(
-                    {
-                      domain: confirming.domain,
-                      value: false,
-                      confirm: true,
-                    },
-                    confirming.version,
-                  )
-                }
-              >
-                {labels.confirmYes(confirming.domain)}
-              </button>
-            </div>
-          </div>
-        ) : null}
         {tools && anyOn ? (
           <MemorySearch
             tools={tools}

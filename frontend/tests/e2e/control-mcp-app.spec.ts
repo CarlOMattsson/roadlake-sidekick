@@ -270,7 +270,7 @@ test("Control app asks before memory is turned off and forgets only after the ow
   await journalSwitch.click();
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(
-    "Sidekick glömmer det den minns från dagboken (12 poster)",
+    "Sidekick slutar läsa dagboken och glömmer fakta från 12 anteckningar inom några minuter.",
   );
   expect(await memoryCalls()).toEqual([
     {

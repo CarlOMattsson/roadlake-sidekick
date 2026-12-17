@@ -102,15 +102,14 @@ function renderMemory(transport: ControlTransport, labels = controlSv) {
 describe("Memory explanation", () => {
   it("states where the text goes, in both languages", () => {
     const { unmount } = renderMemory(makeTransport());
-    // Two short paragraphs: what is kept, and (on its own) where the text goes.
+    // One short paragraph: where the text goes and where the facts are kept.
     expect(screen.getByText(controlSv.memoryExplain)).toBeInTheDocument();
-    expect(screen.getByText(controlSv.memoryExplainModel)).toBeInTheDocument();
-    expect(controlSv.memoryExplainModel).toMatch(/Sidekick-server/);
+    expect(controlSv.memoryExplain).toMatch(/språkmodell/);
+    expect(controlSv.memoryExplain).toMatch(/Sidekick-server/);
     unmount();
     renderMemory(makeTransport(), controlEn);
     expect(screen.getByText(controlEn.memoryExplain)).toBeInTheDocument();
-    expect(screen.getByText(controlEn.memoryExplainModel)).toBeInTheDocument();
-    expect(controlEn.memoryExplainModel).toMatch(/language model/);
+    expect(controlEn.memoryExplain).toMatch(/language model/);
   });
 
   it("lets a source row's meta line wrap instead of cutting it", () => {

@@ -121,22 +121,22 @@ function plan(aiStatus: string, latest: unknown, startable = false) {
 const words = {
   sv: {
     run: "Kör nästa steg",
-    fold: "Visa stegen (2)",
+    fold: "Visa planen",
     queued: "I kö på servern",
     cancel: `Avbryt körningen av ${ai.title}`,
     review: "Granska resultatet",
-    spent: "0,12 USD använt hittills.",
-    month: "AI denna månad: 1,20 USD av 50,00 USD.",
+    spent: "Använt hittills",
+    month: "AI denna månad",
     budget: "Kostnadstaket är nått, så steget körs inte nu.",
   },
   en: {
     run: "Run the next step",
-    fold: "Show the steps (2)",
+    fold: "Show the plan",
     queued: "Queued on the server",
     cancel: `Cancel the run of ${ai.title}`,
     review: "Review the result",
-    spent: "0.12 USD used so far.",
-    month: "AI this month: 1.20 USD of 50.00 USD.",
+    spent: "Used so far",
+    month: "AI this month",
     budget: "The cost cap is reached, so the step will not run now.",
   },
 };
@@ -241,8 +241,8 @@ for (const locale of ["sv", "en"] as const)
           app.locator("li", { hasText: ai.title }).getByRole("img", {
             name:
               locale === "sv"
-                ? "Görs av AI, pågår"
-                : "Performed by AI, running",
+                ? "Görs av Claude, pågår"
+                : "Performed by Claude, running",
           }),
         ).toBeVisible();
         await shoot(page, `ai-run-queued-${locale}-${width}-${theme}`, cancel);
@@ -300,8 +300,8 @@ test("draws nothing of the server runner when it is off", async ({ page }) => {
     replies: { get_ai_plan: ok(off) },
   });
   await app.getByRole("button", { name: words.sv.fold }).click();
-  await expect(app.getByText(/^Beräknad kostnad för AI-stegen:/)).toBeVisible();
-  await expect(app.getByText(/använt hittills|AI denna månad/)).toHaveCount(0);
+  await expect(app.getByText("Tak för uppgiften")).toBeVisible();
+  await expect(app.getByText(/Använt hittills|AI denna månad/)).toHaveCount(0);
   await expect(app.getByRole("button", { name: words.sv.run })).toHaveCount(0);
   expect(failures).toEqual([]);
 });

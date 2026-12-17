@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 
 import { copyTime } from "../mcp-apps/app-timezone";
-import { draftForm, type DraftForm, type ServerDraft } from "./draft-state";
+import {
+  draftForm,
+  type DraftEditor,
+  type DraftForm,
+  type ServerDraft,
+} from "./draft-state";
 import type { CommunicationsLabels } from "./labels";
 import { momentText } from "./sources";
 
@@ -56,16 +61,29 @@ const WARNING = (
   </Glyph>
 );
 
-/** The glyph before the state (design 2.6). A draft that is being written, and one on its way, have none. */
+/** A page: what is written and not yet decided. */
+const PAGE = (
+  <Glyph width={1.5}>
+    <path d="M4 2.5h5.5L12.5 5.5v8h-8.5Z" />
+    <path d="M9.5 2.5v3h3M6.5 8.5h3.5M6.5 11h3.5" />
+  </Glyph>
+);
+const CLOCK = (
+  <Glyph width={1.5}>
+    <circle cx="8" cy="8" r="5.75" />
+    <path d="M8 5v3.25l2 1.25" />
+  </Glyph>
+);
+
+/**
+ * The glyph before the state (design 2.6, astra 2026-12-17 topp-10 3): a page while the draft waits for writing or for
+ * the owner, the tick only once something is done (approved, sent), ⚠ when it is not known or failed. Nothing while it
+ * is on its way.
+ */
 const FORM_GLYPH: Record<DraftForm, ReactNode> = {
-  draft: null,
-  ready: TICK,
-  approved: (
-    <Glyph width={1.5}>
-      <rect x="3" y="7" width="10" height="7" rx="1.5" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
-    </Glyph>
-  ),
+  draft: PAGE,
+  ready: PAGE,
+  approved: TICK,
   sending: null,
   sent: TICK,
   failed: WARNING,
@@ -104,23 +122,40 @@ export function DraftStatus({
   draft,
   labels,
   words,
+  notice = null,
 }: {
   draft: ServerDraft;
   labels: CommunicationsLabels;
   /** How the writer is named: `labels.wrote` on the card, `labels.wroteLast` under the heading. */
   words: CommunicationsLabels["wrote"];
+  /** What the editor knows of an approval this copy has lost (DraftEditor.notice); other notices leave the state. */
+  notice?: DraftEditor["notice"];
 }) {
   const form = draftForm(draft.state);
+  const t = labels.approval;
+  // A review due again is said instead of the bare state. The server keeps no mark of a lost approval, so only a copy
+  // seen approved on this screen can say it.
+  const again =
+    (notice === "withdrawn" || notice === "lapsed") &&
+    (form === "draft" || form === "ready")
+      ? notice
+      : null;
   return (
     <>
-      {FORM_GLYPH[form]}
+      {again === "lapsed" ? CLOCK : FORM_GLYPH[form]}
       <span className="comm-paper__state">
         <strong>
-          {form === "draft"
-            ? labels.draftForms.draft
-            : labels.draftStates[draft.state]}
+          {again === "withdrawn"
+            ? t.stateWithdrawn
+            : again === "lapsed"
+              ? t.stateLapsed
+              : form === "draft"
+                ? labels.draftForms.draft
+                : labels.draftStates[draft.state]}
         </strong>
-        {statusFacts(draft, labels, words).map((fact) => ` · ${fact}`)}
+        {(again === "lapsed" ? [] : statusFacts(draft, labels, words)).map(
+          (fact) => ` · ${fact}`,
+        )}
       </span>
     </>
   );

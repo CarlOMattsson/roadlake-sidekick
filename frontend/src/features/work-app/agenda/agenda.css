@@ -211,14 +211,15 @@
 }
 /* "Hög" and the Project, after another part: when they do not fit on the line, they wrap to a line of their own. Their
    negative margin makes that line 0 high at the meta's lower edge, so the meta does not grow and its clip hides them
-   whole. As the first part they keep their height, so the meta's first line is never 0 high. */
+   whole. As the first part they keep their height, so the meta's first line is never 0 high. The open Steps ("och 2 steg")
+   wrap the same way, so a cut "steg" never shows. */
 :is(
     .sidekick-work .work-agenda-body,
     .sidekick-work .work-board[data-layout="single"] .work-list > li.work-card
   )
   > .work-card-meta
   > *
-  + :is(.work-card-priority, .work-card-project) {
+  + :is(.work-card-priority, .work-card-project, .work-card-steps) {
   margin-block-end: calc(-1 * var(--sk-type-meta-line));
 }
 /* The Project shrinks to 4em with an ellipsis before it wraps. Its dot stays inside its own box (its overflow would

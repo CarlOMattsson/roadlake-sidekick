@@ -41,7 +41,10 @@ export function useQueuedRecords(
   return ids;
 }
 
-/** Whether the entry with this id waits in the outbox. */
+/**
+ * Whether the entry with this id waits in the outbox. A stand-in always does: it exists only on the phone, so it is
+ * marked as waiting from the moment it is saved, before the outbox has been read again.
+ */
 export function isQueued(ids: ReadonlySet<string>, id: string): boolean {
-  return ids.has(id.toLowerCase());
+  return isStandInId(id) || ids.has(id.toLowerCase());
 }

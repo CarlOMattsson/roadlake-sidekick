@@ -484,17 +484,21 @@ export function TaskFrame({
               approveOffered={aiApproveOffered}
             />
           )}
-          <AwaitingApproval plan={ai.plan}>
-            <TaskSteps
-              taskId={task.id}
-              transport={transport}
-              labels={t}
-              receipt={bar}
-              refreshKey={refreshKey + ai.stepsKey + stepWrites}
-              stepExtra={aiStepExtra(ai, transport, aiWords, t.dateLocale)}
-              onOpenCount={setListedOpen}
-            />
-          </AwaitingApproval>
+          {/* While the plan is written its form lists every Step with who does it, so the Step list (and its own
+              "Lägg till steg") steps aside until the form closes. */}
+          {!(ai.write.open && ai.readOffered) && (
+            <AwaitingApproval plan={ai.plan}>
+              <TaskSteps
+                taskId={task.id}
+                transport={transport}
+                labels={t}
+                receipt={bar}
+                refreshKey={refreshKey + ai.stepsKey + stepWrites}
+                stepExtra={aiStepExtra(ai, transport, aiWords, t.dateLocale)}
+                onOpenCount={setListedOpen}
+              />
+            </AwaitingApproval>
+          )}
           <TaskReferences taskId={task.id} transport={transport} labels={t} />
           {contactsOn && (
             <TaskContactsSection

@@ -86,7 +86,7 @@ for (const theme of ["light", "dark"] as const) {
       // matter's Resolved stays the one primary. Discarding is in ⋯, not beside the text.
       const draft = app.locator(".comm-draft");
       await expect(draft.locator(".comm-draft__meta")).toHaveText(
-        /^Utkast · Claude skrev senast /,
+        /^Utkast · Claude skrev /,
       );
       await expect(
         draft.getByRole("button", { name: "Markera som klart" }),

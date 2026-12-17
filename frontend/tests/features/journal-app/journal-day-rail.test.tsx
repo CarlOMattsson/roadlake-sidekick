@@ -281,8 +281,13 @@ describe("writing in a narrow frame", () => {
     expect(container.querySelector(".sk-day-strip")).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
-    // The room head stays, with the form: no strip, no week arrows, no day heading above the form.
-    expect(container.querySelector(".sk-room-head")).not.toBeNull();
+    // The form's own head (‹ Journal and Save) takes the room head's place: no Day | Week, no +, no strip, no week
+    // arrows, no day heading above the form (astra 2026-12-17 punkt 8).
+    expect(container.querySelector(".journal-write-head")).not.toBeNull();
+    expect(container.querySelector(".sk-room-head")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: journalEn.addEntry }),
+    ).toBeNull();
     expect(container.querySelector(".sk-day-strip")).toBeNull();
     expect(container.querySelector(".sk-day-strip-weekrow")).toBeNull();
     expect(screen.getAllByRole("textbox").length).toBeGreaterThan(0);

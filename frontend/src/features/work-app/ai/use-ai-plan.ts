@@ -114,8 +114,24 @@ export function useAiPlan(
     return () => clearTimeout(timer);
   }, [watching, beats, refresh]);
 
+  const write = useAiPlanWrite(
+    transport,
+    task,
+    (written) => {
+      shownPlan.current = written;
+      setPlan(written);
+      setPhase("ready");
+      setApproval("idle");
+      onTaskChanged?.();
+    },
+    () => onTaskChanged?.(),
+  );
+  // The form lists the Task's own Steps, so it reads the plan (every Step, with who does it) even on a Task not yet
+  // marked; the server answers state "none" there.
+  const read = (shown || write.open) && offers("get_ai_plan");
+
   useEffect(() => {
-    if (!shown || !taskId) return;
+    if (!read || !taskId) return;
     const taken = ++ticket.current;
     transport.getAiPlan(taskId).then(
       (result) => {
@@ -130,7 +146,7 @@ export function useAiPlan(
         setPhase("error");
       },
     );
-  }, [shown, taskId, task?.version, reads, transport, mounted]);
+  }, [read, taskId, task?.version, reads, transport, mounted]);
 
   const reload = useCallback(() => setReads((n) => n + 1), []);
   const retry = useCallback(() => {
@@ -186,25 +202,15 @@ export function useAiPlan(
   }, [plan]);
 
   const server = useAiServerRun(transport, plan, take, refresh);
-  const write = useAiPlanWrite(
-    transport,
-    task,
-    (written) => {
-      shownPlan.current = written;
-      setPlan(written);
-      setPhase("ready");
-      setApproval("idle");
-      onTaskChanged?.();
-    },
-    () => onTaskChanged?.(),
-  );
 
   return {
     shown,
     /** The plan card is drawn: the Task has a plan to show, or the owner is writing one. */
     drawn: shown || write.open,
+    /** The host answers get_ai_plan: without it the form starts empty rather than waiting for a read. */
+    readOffered: offers("get_ai_plan"),
     phase,
-    plan: shown ? plan : undefined,
+    plan: read ? plan : undefined,
     readError,
     retry,
     approval,

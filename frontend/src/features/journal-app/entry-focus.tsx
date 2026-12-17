@@ -12,7 +12,7 @@ import "./entry-read.css";
 
 /**
  * The writing view of an entry, in pieces (from the desktop user test of the journal): the title
- * and the text as bare fields in the reading type, a quiet line under them, and a bar of Save and Cancel that rests
+ * and the text as bare fields in the reading type under their small names, a quiet line under them, and a bar of Save and Cancel that rests
  * above the window's foot. The new entry, the text to add and the edit of an entry (entry-write.tsx, entry-edit.tsx)
  * are built from them, so the three look and answer the same keys: Ctrl or Cmd with Enter saves, Escape cancels.
  */
@@ -74,7 +74,10 @@ export function FocusForm({
   );
 }
 
-/** A field's name that is read out but not drawn: the placeholder and the position say what it is to the eye. */
+/**
+ * A field's name, drawn small and quiet above it and kept while text is typed (a placeholder goes with the first
+ * letter): the bare fields have no frame, so the names are what say the page is being written.
+ */
 export function FocusLabel({
   htmlFor,
   text,
@@ -83,13 +86,17 @@ export function FocusLabel({
   text: string;
 }) {
   return (
-    <label className="journal-visually-hidden" htmlFor={htmlFor}>
+    <label className="journal-focus-label" htmlFor={htmlFor}>
       {text}
     </label>
   );
 }
 
-/** The title: one line in the display type with no frame. Enter moves on to the text instead of submitting. */
+/**
+ * The title: a line in the display type with no frame, which wraps when the title is longer than the screen is wide (a
+ * one-line field cut it at 320 px and at large text). Enter moves on to the text instead of making a new line, and a
+ * pasted line break becomes a space: a title is one line of text.
+ */
 export function FocusTitle({
   id,
   label,
@@ -111,26 +118,27 @@ export function FocusTitle({
   disabled: boolean;
   invalid: boolean;
   describedBy?: string;
-  inputRef: Ref<HTMLInputElement>;
+  inputRef: Ref<HTMLTextAreaElement>;
   onChange: (value: string) => void;
   onEnter: () => void;
 }) {
   return (
     <>
       <FocusLabel htmlFor={id} text={label} />
-      <input
+      <textarea
         id={id}
         ref={inputRef}
         className="journal-focus-title"
-        type="text"
+        rows={1}
+        enterKeyHint="next"
         maxLength={maxLength}
         placeholder={placeholder}
         value={value}
         disabled={disabled}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy}
-        onChange={(event: ChangeEvent<HTMLInputElement>) =>
-          onChange(event.target.value)
+        onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
+          onChange(event.target.value.replace(/\r?\n/g, " "))
         }
         onKeyDown={(event) => {
           if (

@@ -152,7 +152,7 @@ describe("the phone's trash screen", () => {
     ).toBeVisible();
   });
 
-  it("offers deleting for good for the task only, and Töm papperskorgen", async () => {
+  it("offers deleting for good for the task only, and emptying names the one task that goes", async () => {
     const user = userEvent.setup();
     app(fakeNative(server()));
 
@@ -165,13 +165,16 @@ describe("the phone's trash screen", () => {
     expect(
       screen.queryByRole("button", { name: /Radera Kort dagbok/ }),
     ).toBeNull();
+    // The journal entry stays, so the button does not promise an empty trash.
     expect(
-      screen.getByRole("button", { name: "Töm papperskorgen" }),
+      screen.getByRole("button", { name: "Radera 1 uppgift för gott" }),
     ).toBeVisible();
     // The reason stands on the row it holds for (the journal entry), not in a note at the foot.
     expect(screen.getByText("Kan bara återställas")).toBeVisible();
     expect(screen.getByText("2 poster kan återställas")).toBeVisible();
-    expect(screen.getByText("1 kan raderas för gott")).toBeVisible();
+    expect(
+      screen.getByText("1 av dem är en uppgift och kan raderas för gott"),
+    ).toBeVisible();
   });
 
   it("offers no deleting for good or emptying to a device without the right", async () => {
@@ -234,7 +237,9 @@ describe("the phone's trash screen", () => {
       name: "Radera uppgiften för gott? Förbered pitchen",
     });
     expect(
-      within(question).getByText("Telefonen ber dig bekräfta i nästa steg."),
+      within(question).getByText(
+        "Sedan bekräftar du med skärmlåset på den här telefonen.",
+      ),
     ).toBeVisible();
     await user.click(
       within(question).getByRole("button", { name: "Radera för gott" }),
@@ -316,7 +321,7 @@ describe("the phone's trash screen", () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", { name: "Empty the trash" }),
+      screen.getByRole("button", { name: "Delete 1 task permanently" }),
     ).toBeVisible();
   });
 });

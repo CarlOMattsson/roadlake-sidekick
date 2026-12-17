@@ -188,11 +188,73 @@
   overflow-y: auto;
   field-sizing: content;
 }
+/* Under the phone's writing head the text needs no reserve for a bar at the foot: six lines, so the word count follows
+   a short note closely instead of floating under an empty page (astra D19). */
+.sidekick-journal .journal-write-head ~ .journal-focus-text {
+  min-height: 6lh;
+}
 /* Where the field grows with its text the page scrolls, not the field. */
 @supports (field-sizing: content) {
   .sidekick-journal .journal-focus-text {
     max-height: none;
     overflow-y: hidden;
+  }
+}
+/* The fields' names (astra 2026-12-17 punkt 8): small and quiet above each field, kept while text is typed. 4 to the
+   field they name, 16 from the field before. A hairline under the title parts it from the text without a frame. */
+.sidekick-journal .journal-focus-label {
+  margin-block: var(--sk-s2) calc(-1 * var(--sk-s1));
+  font: var(--sk-type-caption);
+  color: var(--sk-muted);
+}
+/* The title is a field of one or more lines (a long title wraps instead of being cut): as high as its text, at least
+   48 with one line on its middle, never a scrollbar. */
+.sidekick-journal .journal-focus-title {
+  min-height: 0;
+  padding-block: max(0px, calc((var(--sk-row-min) - 1lh) / 2));
+  overflow: hidden;
+  field-sizing: content;
+  border-bottom: var(--sk-hairline) solid var(--sk-line);
+}
+/* "Ny anteckning · tisdag 3 november": what is written and the day it is saved on, before the first field. */
+.sidekick-journal .journal-focus-context.journal-focus-context {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: var(--sk-type-label-strong);
+  color: var(--sk-fg-2);
+}
+/* The phone's writing head: "‹ Dagbok" and Save in one row that stays under the room strip while the page scrolls, so
+   Save is in view with the keyboard open. What went wrong and the question to discard stand under the row, in view too.
+   The page's own colour; a shadow under it only while text passes under it. */
+.sidekick-journal .journal-write-head {
+  position: sticky;
+  top: var(--sk-sticky-top, 0px);
+  z-index: 2;
+  display: grid;
+  gap: var(--sk-s2);
+  container-type: scroll-state;
+}
+.sidekick-journal .journal-write-head > * {
+  background: var(--color-background-primary, Canvas);
+}
+.sidekick-journal .journal-write-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s3);
+  min-height: var(--sk-row-min);
+}
+.sidekick-journal .journal-write-bar > .sk-back-header {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sidekick-journal .journal-write-head > .journal-undo {
+  margin: 0;
+}
+@container scroll-state(stuck: top) {
+  .sidekick-journal .journal-write-head > :last-child {
+    box-shadow: 0 8px 16px -8px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
   }
 }
 .sidekick-journal .journal-focus-title::placeholder,
@@ -239,7 +301,7 @@
   position: relative;
   margin: 0;
   padding-block: var(--sk-s2);
-  background: var(--sk-bg);
+  background: var(--color-background-primary, Canvas);
 }
 @container scroll-state(stuck: bottom) {
   .sidekick-journal .journal-focus-bar > .journal-actions {
@@ -249,7 +311,11 @@
     content: "";
     position: absolute;
     inset: calc(-1 * var(--sk-s5)) 0 100%;
-    background: linear-gradient(to top, var(--sk-bg), transparent);
+    background: linear-gradient(
+      to top,
+      var(--color-background-primary, Canvas),
+      transparent
+    );
     pointer-events: none;
   }
 }

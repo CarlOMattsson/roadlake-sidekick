@@ -83,6 +83,7 @@ export function RecordMeta({
   now,
   group,
   inStatus,
+  openSteps = 0,
 }: {
   item: WorkItemRecord;
   labels: WorkLabels;
@@ -93,6 +94,8 @@ export function RecordMeta({
    */
   group?: string | null;
   inStatus?: boolean;
+  /** The open Steps of an open Task, given by the agenda only: its meta ends with "och N steg", or "N steg" alone. */
+  openSteps?: number;
 }) {
   const projectInStatus = inStatus && item.kind === "project";
   const status = projectInStatus
@@ -123,17 +126,24 @@ export function RecordMeta({
   const tags = item.tags ?? [];
   const known = useContext(KnownTags);
   const ai = aiMarkOf(item);
-  if (
-    !status &&
-    !kind &&
-    !project &&
-    !marked &&
-    !due &&
-    !repeat &&
-    !ai &&
-    tags.length === 0
-  )
-    return null;
+  const others = Boolean(
+    status ||
+    kind ||
+    project ||
+    marked ||
+    due ||
+    repeat ||
+    ai ||
+    tags.length > 0,
+  );
+  // The open Steps of the Task, last: "och 2 steg" after the other parts, "2 steg" when it has none.
+  const steps =
+    openSteps > 0
+      ? others
+        ? t.andSteps(openSteps)
+        : t.stepsCount(openSteps)
+      : null;
+  if (!others && !steps) return null;
   return (
     <p className="work-card-meta">
       {due ? (
@@ -169,6 +179,7 @@ export function RecordMeta({
           {project}
         </span>
       ) : null}
+      {steps ? <span className="work-card-steps">{steps}</span> : null}
     </p>
   );
 }

@@ -8,8 +8,9 @@ import {
 } from "react";
 import { ownerToday } from "../mcp-apps/app-timezone";
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
+import { BackHeader } from "../mcp-apps/ui/back-header";
 import { ErrorNotice } from "../mcp-apps/ui/states";
-import { useUnsavedGuard } from "../mcp-apps/unsaved-guard";
+import { useBackClaim, useUnsavedGuard } from "../mcp-apps/unsaved-guard";
 import { calendarDate, formatDayHeading } from "./dates";
 import {
   countWords,
@@ -69,14 +70,22 @@ export function DiscardAsk({
   onDiscard: () => void;
   onKeep: () => void;
 }) {
+  // The safe choice takes the focus, as in the shell's own question (unsaved-guard.tsx): Enter keeps the text.
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => keep.current?.focus({ preventScroll: true }), []);
   return (
     <div className="journal-undo" role="group">
       <p role="status">{t.discardAsk}</p>
       <div className="journal-actions">
-        <button type="button" className="sk-btn--primary" onClick={onDiscard}>
+        <button type="button" className="sk-btn--danger" onClick={onDiscard}>
           {t.discardYes}
         </button>
-        <button type="button" className="sk-btn--quiet" onClick={onKeep}>
+        <button
+          ref={keep}
+          type="button"
+          className="sk-btn--secondary"
+          onClick={onKeep}
+        >
           {t.keepWriting}
         </button>
       </div>
@@ -92,7 +101,12 @@ type Failure = WriteFailure;
  * (text only). It keeps what was typed through every failure and says so calmly. `submit` writes with the idempotency
  * key of this attempt; the key is the same on a retry of the same values and a new one as soon as the values or
  * `signatureBase` (the target and version) differ. The form is closed by the parent after a successful write.
- * Ctrl or Cmd with Enter saves; Escape cancels, and asks first only when something is written.
+ * Ctrl or Cmd with Enter saves; Escape cancels, and asks first only when something is written. The phone's Back does what
+ * Cancel does (useBackClaim), so a Back never leaves the app with the text.
+ *
+ * `page`: the writing view is the whole page (the phone's day). A head that stays in view takes the room head's place:
+ * "‹ Journal" (Cancel, which asks first when something is written) and Save, which the keyboard never covers; what
+ * went wrong and the question to discard stand under it. Without it Save and Cancel rest at the foot.
  */
 export function EntryTextForm({
   labels: t,
@@ -103,6 +117,7 @@ export function EntryTextForm({
   submit,
   onCancel,
   onConflict,
+  page = false,
 }: {
   labels: JournalLabels;
   kind: "new" | "append";
@@ -119,6 +134,8 @@ export function EntryTextForm({
   onCancel: () => void;
   /** A stale version: the parent reads the entry again, and the text stays in the form. */
   onConflict?: () => void;
+  /** The form is the whole page, under its own head (see above). */
+  page?: boolean;
 }) {
   const isNew = kind === "new";
   const [title, setTitle] = useState("");
@@ -129,7 +146,7 @@ export function EntryTextForm({
   const [asking, setAsking] = useState(false);
   useUnsavedGuard(title.trim() !== "" || text.trim() !== "");
   const pendingKey = useRef<PendingKey | undefined>(undefined);
-  const titleInput = useRef<HTMLInputElement>(null);
+  const titleInput = useRef<HTMLTextAreaElement>(null);
   const textInput = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -188,12 +205,21 @@ export function EntryTextForm({
       .finally(() => setBusy(false));
   }
 
+  /** Closes the question and gives the focus back to the text, where the writing goes on. */
+  function keepWriting() {
+    setAsking(false);
+    textInput.current?.focus({ preventScroll: true });
+  }
+
   /** Escape asks only when something is written; a second Escape while it asks keeps writing. */
   function cancel() {
-    if (asking) setAsking(false);
+    if (busy) return;
+    if (asking) keepWriting();
     else if (title.trim() !== "" || text.trim() !== "") setAsking(true);
     else onCancel();
   }
+
+  useBackClaim(cancel);
 
   const failureText =
     failure === "conflict"
@@ -213,6 +239,33 @@ export function EntryTextForm({
     ? formatDayHeading(day, t.dateLocale, ownerToday())
     : note;
   const saveName = isNew ? t.save : t.appendTextSave;
+  const saveButton = (
+    <button
+      type="button"
+      className={`sk-btn--primary${page ? " sk-btn--compact" : ""}`}
+      disabled={busy}
+      aria-busy={busy || undefined}
+      aria-keyshortcuts="Control+Enter Meta+Enter"
+      title={`${saveName} (${saveKeyName()})`}
+      onClick={save}
+    >
+      {saveName}
+    </button>
+  );
+  const failureNotice = failureText ? (
+    <ErrorNotice placement="row" locale={t.dateLocale} message={failureText} />
+  ) : null;
+  const discardAsk = (
+    <DiscardAsk labels={t} onDiscard={onCancel} onKeep={keepWriting} />
+  );
+  // A new entry names what it is and the day it is saved on before anything is typed; added text keeps its heading for
+  // the reader only, as the entry it is added to stands above it.
+  // Mid-line a Swedish day keeps its own small letter ("Ny anteckning · tisdag 3 november"); English names stay capital.
+  const contextDay =
+    dayText && t.dateLocale.startsWith("sv")
+      ? dayText.charAt(0).toLocaleLowerCase(t.dateLocale) + dayText.slice(1)
+      : dayText;
+  const context = isNew && day ? `${heading} · ${contextDay}` : undefined;
 
   return (
     <FocusForm
@@ -222,7 +275,22 @@ export function EntryTextForm({
       onCancel={cancel}
       onFocus={keepVisible}
     >
-      <h3 className="journal-visually-hidden">{heading}</h3>
+      {page && (
+        <div className="journal-write-head">
+          <div className="journal-write-bar">
+            <BackHeader label={t.title} onBack={cancel} />
+            {saveButton}
+          </div>
+          {asking ? discardAsk : failureNotice}
+        </div>
+      )}
+      <h3
+        className={
+          context ? "journal-focus-context" : "journal-visually-hidden"
+        }
+      >
+        {context ?? heading}
+      </h3>
       {isNew && (
         <>
           <FocusTitle
@@ -275,48 +343,33 @@ export function EntryTextForm({
           {t.entryTooLong}
         </p>
       )}
-      <FocusMeta>{t.writeMeta(dayText, countWords(text))}</FocusMeta>
+      {/* The day stands in the context line of a new entry, so the quiet line under the text counts the words only. */}
+      <FocusMeta>
+        {t.writeMeta(context ? undefined : dayText, countWords(text))}
+      </FocusMeta>
       {!isNew && <p className="journal-muted">{t.appendTextNote}</p>}
-      {failureText && (
-        <ErrorNotice
-          placement="row"
-          locale={t.dateLocale}
-          message={failureText}
-        />
+      {!page && failureNotice}
+      {!page && (
+        <FocusBar>
+          {asking ? (
+            discardAsk
+          ) : (
+            <div className="journal-actions sk-form-actions">
+              {saveButton}
+              {/* Avbryt is the quiet text button beside Save, as in every form of the family. */}
+              <button
+                type="button"
+                className="sk-btn--quiet"
+                disabled={busy}
+                aria-keyshortcuts="Escape"
+                onClick={cancel}
+              >
+                {t.cancel}
+              </button>
+            </div>
+          )}
+        </FocusBar>
       )}
-      <FocusBar>
-        {asking ? (
-          <DiscardAsk
-            labels={t}
-            onDiscard={onCancel}
-            onKeep={() => setAsking(false)}
-          />
-        ) : (
-          <div className="journal-actions sk-form-actions">
-            <button
-              type="button"
-              className="sk-btn--primary"
-              disabled={busy}
-              aria-busy={busy || undefined}
-              aria-keyshortcuts="Control+Enter Meta+Enter"
-              title={`${saveName} (${saveKeyName()})`}
-              onClick={save}
-            >
-              {saveName}
-            </button>
-            {/* Avbryt is the quiet text button beside Save, as in every form of the family. */}
-            <button
-              type="button"
-              className="sk-btn--quiet"
-              disabled={busy}
-              aria-keyshortcuts="Escape"
-              onClick={cancel}
-            >
-              {t.cancel}
-            </button>
-          </div>
-        )}
-      </FocusBar>
     </FocusForm>
   );
 }

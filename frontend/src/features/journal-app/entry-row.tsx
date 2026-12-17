@@ -97,14 +97,16 @@ export function EntryRow({
       ) : null}
       {time || meta || tags.length > 0 || queued || entry.memory_excluded ? (
         <span className="journal-entry-meta">
+          {/* First, so a long meta line cut at its end never cuts it: what still waits on the phone. */}
+          {queued && <span className="sk-queued">{t.queued}</span>}
           {time || meta ? (
             <span className="sk-row-meta">
+              {queued ? " · " : null}
               {time}
               {time && meta ? " · " : null}
               {meta}
             </span>
           ) : null}
-          {queued && <span className="sk-queued">{t.queued}</span>}
           {entry.memory_excluded && <MemoryChip labels={t} />}
           {/* A few tags close the meta line; the text before them gives way first (tags.css). */}
           <TagChips

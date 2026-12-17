@@ -462,3 +462,87 @@ describe("the draft's card form and its save line", () => {
     ).toBeNull();
   });
 });
+
+describe("draftReducer: an approval the draft has lost (astra 2026-12-17, topp-10 3)", () => {
+  const approved = server({
+    state: "approved",
+    digest: "digest-approved",
+    recipients: ["anna@example.org"],
+    subject: "Offer",
+    approvalEndsAt: "2026-12-02T10:00:00.000Z",
+  });
+
+  it("says that a changed recipient took the approval, and names what changed", () => {
+    // The server takes a draft whose destination changed back to editing and clears the approval (apply_draft_change).
+    const changed = server({
+      version: 2,
+      digest: "digest-2",
+      recipients: ["anna@example.org", "board@example.org"],
+      subject: "Offer",
+    });
+    const next = loaded(clean(approved), changed);
+    expect(next).toMatchObject({
+      notice: "withdrawn",
+      changes: ["recipients"],
+    });
+    expect(next.server?.state).toBe("editing");
+  });
+
+  it("adds what a second change touched, and keeps the notice until the owner acts", () => {
+    const first = loaded(
+      clean(approved),
+      server({
+        version: 2,
+        digest: "digest-2",
+        recipients: ["board@example.org"],
+        subject: "Offer",
+      }),
+    );
+    const second = loaded(
+      first,
+      server({
+        version: 3,
+        digest: "digest-3",
+        recipients: ["board@example.org"],
+        subject: "Offer, again",
+        state: "ready_for_review",
+      }),
+    );
+    expect(second).toMatchObject({
+      notice: "withdrawn",
+      changes: ["recipients", "subject"],
+    });
+    expect(typed(second, "New words")).toMatchObject({
+      notice: null,
+      changes: [],
+    });
+  });
+
+  it("names nothing when the same copy is read again, and forgets once it is approved again", () => {
+    const same = loaded(clean(approved), approved);
+    expect(same).toMatchObject({ notice: null, changes: [] });
+    const withdrawn = loaded(
+      clean(approved),
+      server({
+        version: 2,
+        digest: "digest-2",
+        recipients: ["anna@example.org"],
+        subject: "Offer",
+        body: "Other words",
+      }),
+    );
+    expect(withdrawn.changes).toEqual(["text"]);
+    const again = loaded(
+      withdrawn,
+      server({
+        version: 3,
+        digest: "digest-2",
+        recipients: ["anna@example.org"],
+        subject: "Offer",
+        body: "Other words",
+        state: "approved",
+      }),
+    );
+    expect(again).toMatchObject({ notice: null, changes: [] });
+  });
+});

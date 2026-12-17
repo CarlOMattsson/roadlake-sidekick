@@ -7,8 +7,8 @@
 export const entryReadEn = {
   /** The fold under the owner's text, named by what it holds first. */
   claudeSummary: "Claude's summary",
-  /** The placeholders of the writing fields; the visible labels are hidden but stay the fields' names. */
-  titlePlaceholder: "Title",
+  /** The placeholders of the writing fields, under their visible labels. */
+  titlePlaceholder: "What is it about?",
   textPlaceholder: "How was the day?",
   appendPlaceholder: "Keep writing…",
   /** The quiet line under the field: the day, then the number of words ("Friday 20 November · 214 words"). */
@@ -24,7 +24,7 @@ export type EntryReadLabels = typeof entryReadEn;
 
 export const entryReadSv: EntryReadLabels = {
   claudeSummary: "Claudes sammanfattning",
-  titlePlaceholder: "Rubrik",
+  titlePlaceholder: "Vad handlar det om?",
   textPlaceholder: "Hur var dagen?",
   appendPlaceholder: "Fortsätt skriva…",
   writeMeta: (day: string | undefined, words: number): string =>

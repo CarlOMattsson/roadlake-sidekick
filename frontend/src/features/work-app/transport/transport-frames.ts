@@ -49,6 +49,7 @@ export type WorkItemRecord = Pick<
       | "tags"
       | "ai_possible"
       | "ai_plan_approved"
+      | "open_steps"
     >
   > & {
     /**

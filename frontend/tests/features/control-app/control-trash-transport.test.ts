@@ -86,8 +86,16 @@ describe("the delete texts", () => {
         labels.restoreOnly,
         labels.confirmOnPhone,
         labels.eraseConflict,
-        labels.emptyDetail(["x (1)"], 1),
+        ...labels.emptyDetail({
+          tasks: 2,
+          more: false,
+          kept: ["x (kontakt)"],
+          keptCount: 1,
+          named: true,
+        }),
         labels.emptyTrash,
+        labels.emptyTasks(2),
+        labels.emptyChanged,
         labels.emptyQuestion(2, true),
         labels.emptyDone(1, 1),
       ];

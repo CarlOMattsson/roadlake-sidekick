@@ -250,7 +250,8 @@ describe("MemoryView status", () => {
     expect(pause.previousElementSibling).toHaveClass("control-headrow");
   });
 
-  it("says what pausing does before it is pressed, and what stands while it is paused, as the server does it", () => {
+  it("sets pausing, a source off, the owner's records and Borttaget apart in Så fungerar minnet, as the server does them", async () => {
+    const user = userEvent.setup();
     const { unmount } = render(
       <MemoryView
         initial={status}
@@ -258,10 +259,24 @@ describe("MemoryView status", () => {
         labels={controlSv}
       />,
     );
-    // Pausing stops new updates; recall answers "paused", so Claude cannot ask about what is kept.
-    expect(screen.getByText(controlSv.pauseNote)).toBeVisible();
-    expect(controlSv.pauseNote).toMatch(/stoppar nya uppdateringar/);
-    expect(controlSv.pauseNote).toMatch(/Claude kan inte fråga/);
+    const fold = screen.getByRole("button", { name: "Så fungerar minnet" });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    await user.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "true");
+    const [pause, off, own, trash] = controlSv.how;
+    for (const entry of controlSv.how) {
+      const term = screen.getByText(entry.term, { selector: "dt" });
+      expect(term).toBeVisible();
+      expect(term.nextElementSibling).toHaveTextContent(entry.text);
+    }
+    // Pausing sends nothing new and recall answers "paused"; what is kept stays.
+    expect(pause!.text).toMatch(/Claude kan inte fråga/);
+    expect(pause!.text).toMatch(/Sparade fakta finns kvar/);
+    // Off: the sync forgets the source's facts, and on again imports it anew.
+    expect(off!.text).toMatch(/glömmer fakta från den/);
+    expect(off!.text).toMatch(/från början/);
+    expect(own!.text).toMatch(/aldrig/);
+    expect(trash!.text).toMatch(/raderas för gott/);
     expect(screen.queryByText(controlSv.pausedNote)).toBeNull();
     unmount();
     render(
@@ -272,21 +287,22 @@ describe("MemoryView status", () => {
       />,
     );
     expect(screen.getByText(controlSv.pausedNote)).toBeVisible();
-    expect(screen.queryByText(controlSv.pauseNote)).toBeNull();
   });
 
   it("says what Off means under Källor, and never calls the memory deleted, gone or permanent in its new lines", () => {
     for (const labels of [controlSv, controlEn]) {
       for (const text of [
-        labels.pauseNote,
         labels.pausedNote,
         labels.sourcesNote,
         labels.memoryExplain,
-        labels.memoryExplainModel,
+        ...labels.how.slice(0, 3).map((entry) => entry.text),
       ])
         expect(text).not.toMatch(/rader|borta|för gott|permanent|delet|gone/i);
+      // Off says, before any switch is touched, that the saved facts are forgotten and the owner's records stay.
+      expect(labels.sourcesNote).toMatch(/glömmer|forgets/);
+      expect(labels.how).toHaveLength(4);
     }
-    expect(controlEn.pauseNote).toMatch(/Claude can’t ask/);
+    expect(controlEn.how[0]!.text).toMatch(/Claude can’t ask/);
     expect(controlEn.sourcesNote).toMatch(/^Off:/);
   });
 
@@ -584,13 +600,18 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
     const question = screen.getByRole("group", {
       name: "Slå av minnet av dagboken?",
     });
-    expect(question).toHaveTextContent(
-      "Sidekick glömmer det den minns från dagboken (12 poster). Själva dagboken ändras inte.",
-    );
+    // Apart, a sentence each: the saved facts, what is on its way, the owner's own entries, turning it on again.
+    for (const line of [
+      "Sidekick slutar läsa dagboken och glömmer fakta från 12 anteckningar inom några minuter.",
+      "Inget av det som är på väg därifrån sparas.",
+      "Själva dagboken ändras inte.",
+      "Slår du på källan igen byggs minnet av den upp från början, och texten skickas till språkmodellen på nytt.",
+    ])
+      expect(within(question).getByText(line)).toBeVisible();
     expect(question).not.toHaveTextContent(/radera/i);
-    expect(question).toHaveTextContent(
-      "Vill du ha minnet tillbaka måste det byggas upp igen.",
-    );
+    // It stands under the Dagbok row, whose switch still says on.
+    expect(question.closest("li")).toHaveTextContent("Dagbok");
+    expect(screen.getByRole("switch", { name: "Dagbok: på" })).toBeChecked();
     await waitFor(() => expect(question).toHaveFocus());
     // The other controls wait while the question is open.
     expect(
@@ -688,7 +709,7 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
     expect(
       screen.getByRole("group", { name: "Slå av minnet av dagboken?" }),
     ).toHaveTextContent(
-      "Sidekick glömmer det den minns från dagboken. Själva dagboken ändras inte.",
+      "Sidekick slutar läsa dagboken och glömmer det den minns därifrån inom några minuter.",
     );
     expect(
       screen.getByRole("group", { name: "Slå av minnet av dagboken?" }),

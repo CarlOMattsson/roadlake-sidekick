@@ -173,6 +173,7 @@ export function OpenMatter({
         <DraftCard
           labels={labels}
           draft={current}
+          notice={server ? draft.editor.notice : null}
           onOpen={() => setDrafting(true)}
         />
       ) : (

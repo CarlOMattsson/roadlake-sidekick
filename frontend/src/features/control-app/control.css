@@ -722,9 +722,10 @@
   color: var(--sk-muted);
 }
 
-/* What revoking costs, under the question, in the muted colour. */
+/* What the act costs (what goes, what stays, that it cannot be undone), under the question in the text colour: it is
+   what the owner must read before the red button. Only the last line on the phone's own step is quiet. */
 .sidekick-control .control-confirm-detail {
-  color: var(--sk-muted);
+  color: var(--sk-fg);
 }
 
 /* The one sentence where this connection may not read the list: body type in the text colour, it is the view's content. */
@@ -749,6 +750,8 @@
 /* A line of its own under the meta line: "Kan bara återställas", "Gäller till 2 okt 2027". */
 .sidekick-control .control-row-note {
   grid-area: 3 / 1 / 4 / -1;
+  /* Two facts of one row ("Gäller till …" and where this phone is disconnected) stand on lines of their own. */
+  white-space: pre-line;
   font: var(--sk-type-meta);
   color: var(--sk-muted);
 }
@@ -815,4 +818,29 @@
 .sidekick-control .control-pause-note,
 .sidekick-control .control-sources-note {
   margin: 0;
+}
+
+/* Where the memory's text goes is what the owner must know, so it stands in the text colour, not as a quiet aside. */
+.sidekick-control .control-explain.control-explain--lead {
+  color: var(--sk-fg);
+}
+
+/* "Så fungerar minnet": the fold row, and under it each term in the text colour over its sentence in the meta type. */
+.sidekick-control .control-how-list {
+  display: grid;
+  gap: var(--sk-s3);
+  margin: var(--sk-s1) 0 var(--sk-s2);
+}
+.sidekick-control .control-how-list dt {
+  font-weight: var(--sk-weight-medium);
+  color: var(--sk-fg);
+}
+.sidekick-control .control-how-list dd {
+  margin: var(--sk-s1) 0 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+/* A source's question stands under its row, with air from the row's text. */
+.sidekick-control .control-list-wrap .control-row-below > .control-confirm {
+  margin-top: var(--sk-s2);
 }

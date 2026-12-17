@@ -86,7 +86,7 @@ export function StepRow({
   actions: boolean;
   /** The Step's Actions were read or changed; `count` is how many are active and `done` how many of them are done. */
   onActionCount: (count: number, done: number) => void;
-  /** True in a Task with AI Steps: the title ends in who does the Step ("Du", "AI · att granska"). */
+  /** True in a Task with AI Steps: a Claude Step's title ends in its mark ("Claude · granska resultatet"). */
   marked?: boolean;
   /** What the Task adds under the title (an AI Step's run to review); drawn before the Actions. */
   extra?: ReactNode;
@@ -101,7 +101,8 @@ export function StepRow({
   const showCount = actions && (actionsOpen || actionCount > 0);
   const s = stepActionsLabelsFor(t.dateLocale);
   const awaitingApproval = useAwaitingApproval();
-  const mark = marked && (
+  // Only a Claude Step is marked: the owner is who does a Step unless it says otherwise (astra 2026-12-17, C10).
+  const mark = marked && step.performer === "ai" && (
     <>
       {" "}
       <AiStepMark

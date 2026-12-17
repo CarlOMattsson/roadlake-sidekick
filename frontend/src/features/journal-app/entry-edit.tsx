@@ -67,7 +67,7 @@ export function EntryEditForm({
   const [asking, setAsking] = useState(false);
   const changed = Object.keys(changedFields(state)).length > 0;
   useUnsavedGuard(changed);
-  const titleInput = useRef<HTMLInputElement>(null);
+  const titleInput = useRef<HTMLTextAreaElement>(null);
   const textInput = useRef<HTMLTextAreaElement>(null);
   const pointInputs = useRef<(HTMLInputElement | null)[]>([]);
   const titleId = useId();
@@ -104,9 +104,14 @@ export function EntryEditForm({
     }
     onSave(changedFields(state));
   }
+  /** Closes the question and gives the focus back to the text, where the editing goes on. */
+  function keepEditing() {
+    setAsking(false);
+    textInput.current?.focus({ preventScroll: true });
+  }
   /** Escape asks only when something is changed; a second Escape while it asks keeps editing. */
   function cancel() {
-    if (asking) setAsking(false);
+    if (asking) keepEditing();
     else if (changed) setAsking(true);
     else onCancel();
   }
@@ -250,11 +255,7 @@ export function EntryEditForm({
       )}
       <FocusBar>
         {asking ? (
-          <DiscardAsk
-            labels={t}
-            onDiscard={onCancel}
-            onKeep={() => setAsking(false)}
-          />
+          <DiscardAsk labels={t} onDiscard={onCancel} onKeep={keepEditing} />
         ) : (
           <div className="journal-actions sk-form-actions">
             <button

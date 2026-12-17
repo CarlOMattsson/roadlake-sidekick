@@ -24,6 +24,7 @@ import { ControlTable } from "./control-table";
 import { focusRowNear } from "./focus-row";
 import { roomOfKind } from "./kind-room";
 import { openTargetOf } from "./open-target";
+import { emptyScope, emptyScopeChanged, emptyScopeText } from "./trash-scope";
 import {
   writeFailure,
   type TrashItem,
@@ -38,11 +39,13 @@ import { whenText } from "./when";
  * Trash as an inline card. Each row has a visible Restore button (restore_from_trash with the
  * version the list showed). A stale version or a vanished item reads the list again and says so.
  * Where the transport has `erase` and `empty` (the phone; Claude has neither) a Task row also has "Delete permanently",
- * and the view has "Empty the trash" after the list. Each asks first, inline, naming what goes (the Task's own title, or
- * how many Tasks go and which records stay) and that it cannot be undone, and calls the transport only after the owner
- * chose the red button. Any other record (a contact, a journal entry, a shopping item) never gets the button: the
- * server cannot remove it, only restore it, and its row says so ("Kan bara återställas"). The summary on top says how
- * many can be restored and, when it is fewer, how many can be deleted for good.
+ * and the view has an emptying button after the list: "Empty the trash" when every record is a Task, else "Delete 2 tasks
+ * permanently" (trash-scope.ts). Each asks first, inline, naming what goes (the Task's own title, or how many Tasks go
+ * and, by title, which records stay in the trash) and that it cannot be undone, and calls the transport only after the
+ * owner chose the red button. Emptying reads the list once more first and removes nothing when its Tasks changed
+ * meanwhile. Any other record (a contact, a journal entry, a shopping item) never gets the button: the server cannot
+ * remove it, only restore it, and its row says so ("Kan bara återställas"). The summary on top says how many can be
+ * restored and, when it is fewer, how many of them are Tasks that can be deleted for good.
  *
  * A restore or a delete that is saved takes the row out of the list at once and says what happened in the receipt bar
  * ("”Kalle” har återställts i Kontakter", "Raderad för gott: Pitchen"); a restored record the room can open has "Visa" in
@@ -265,17 +268,31 @@ export function TrashView({
     }
   }
 
-  /** Removes every Task in the trash for good, after the owner said yes; then reads the list again and says what went. */
+  /**
+   * Removes every Task in the trash for good, after the owner said yes; then reads the list again and says what went.
+   * First it reads the list once more: when the Tasks are no longer the ones the question named, nothing is removed, the
+   * list shows what is there now and the owner asks again.
+   */
   async function emptyAll(tasks: readonly TrashItem[]) {
     if (busy || !transport.empty) return;
     setBusy(EMPTYING);
     setNotice(undefined);
     setFailedRow(null);
-    pending.current = keyFor(
-      pending.current,
-      `empty:${tasks.map((task) => `${task.id}:${task.version}`).join(",")}`,
-    );
     try {
+      const fresh = await transport.trash();
+      if (emptyScopeChanged(tasks, list.has_more, fresh)) {
+        readTicket.current++;
+        setMore("idle");
+        change(() => fresh);
+        setConfirming(null);
+        setFailedRow(EMPTYING);
+        setNotice({ text: labels.emptyChanged });
+        return;
+      }
+      pending.current = keyFor(
+        pending.current,
+        `empty:${tasks.map((task) => `${task.id}:${task.version}`).join(",")}`,
+      );
       const result = await transport.empty(pending.current.key);
       pending.current = undefined;
       setConfirming(null);
@@ -298,26 +315,27 @@ export function TrashView({
   }
 
   const items = list.items;
-  const tasks = items.filter((row) => row.kind === "task");
+  // What emptying removes (the Tasks) and whether that is the whole trash; the button, its question and the receipt
+  // all name this one set.
+  const { tasks, whole } = emptyScope(list);
   const canErase = transport.erase !== undefined;
   // A failure stays at the top only when its row is gone (the list was read again and no longer holds it).
   const failureInRow =
     notice !== undefined &&
     failedRow !== null &&
     items.some((row) => row.id === failedRow);
-  // The failure of emptying the trash stands with the button that asked, after the list.
-  const emptyFailure = notice !== undefined && failedRow === EMPTYING;
   // Only some rows can go for good (the phone): the summary says how many, and the rest says why on its own row.
   const someErasable = canErase && tasks.length !== items.length;
-  // The other records, by kind, that "Empty the trash" leaves in place.
-  const keptKinds = new Map<string, number>();
-  for (const row of items)
-    if (row.kind !== "task")
-      keptKinds.set(row.kind, (keptKinds.get(row.kind) ?? 0) + 1);
   const hidden = Math.max(0, items.length - INLINE_ROWS);
   // The foot of the list (the next page, the note on what cannot be deleted) belongs to the full view; the inline card
   // leaves what it does not list behind its open link.
   const showFoot = full || !onOpenFull || hidden === 0;
+  const emptyShown =
+    showFoot && transport.empty !== undefined && tasks.length > 0;
+  // The failure of emptying the trash stands with the button that asked, after the list; at the top when the button is
+  // gone (the list read again holds no Task).
+  const emptyFailure =
+    notice !== undefined && failedRow === EMPTYING && emptyShown;
   /** A row's title, its buttons and what stands under it (a question or a failure), for the row list and the table. */
   function rowOf(item: TrashItem) {
     const title = item.label ?? labels.hiddenTitle;
@@ -478,8 +496,10 @@ export function TrashView({
             </button>
           </div>
         ) : null}
-        {showFoot && transport.empty && tasks.length > 0 ? (
+        {emptyShown ? (
           <div className="control-empty-trash">
+            {/* "Töm papperskorgen" only when every record in the trash is a Task; else it says how many Tasks go, so
+              the button never promises more than the server removes. */}
             <button
               ref={emptyButton}
               type="button"
@@ -491,20 +511,20 @@ export function TrashView({
                 setConfirming({ what: "all" });
               }}
             >
-              {labels.emptyTrash}
+              {whole
+                ? labels.emptyTrash
+                : labels.emptyTasks(tasks.length, list.has_more)}
             </button>
             {confirming?.what === "all" ? (
               <ConfirmErase
                 question={labels.emptyQuestion(tasks.length, list.has_more)}
-                detail={labels.emptyDetail(
-                  [...keptKinds].map(
-                    ([kind, count]) => `${kindName(labels, kind)} (${count})`,
-                  ),
-                  items.length - tasks.length,
-                  list.has_more,
-                )}
+                detail={labels.emptyDetail(emptyScopeText(list, labels))}
                 note={labels.confirmOnPhone}
-                yes={busy === EMPTYING ? labels.erasing : labels.eraseYes}
+                yes={
+                  busy === EMPTYING
+                    ? labels.erasing
+                    : labels.emptyTasks(tasks.length, list.has_more)
+                }
                 no={labels.eraseNo}
                 busy={busy !== null}
                 onYes={() => void emptyAll(tasks)}

@@ -154,7 +154,7 @@ export const communicationsEn = {
   drafts: "Drafts",
   draftStates: {
     editing: "Being written",
-    ready_for_review: "Ready to review",
+    ready_for_review: "To review",
     approved: "Approved",
     delivery_pending: "Being sent",
     sent: "Sent",
@@ -408,7 +408,7 @@ export const communicationsSv: CommunicationsLabels = {
   drafts: "Utkast",
   draftStates: {
     editing: "Skrivs",
-    ready_for_review: "Klart att granska",
+    ready_for_review: "Att granska",
     approved: "Godkänt",
     delivery_pending: "Skickas",
     sent: "Skickat",

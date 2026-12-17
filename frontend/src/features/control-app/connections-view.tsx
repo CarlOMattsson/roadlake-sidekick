@@ -48,9 +48,10 @@ type ConnectionsTransport = Pick<
  * call, proved by a decision ticket). A revoked row stays where it was, quiet and marked revoked, while the view is open;
  * the receipt bar says "Åtkomsten för Pixel 8 är återkallad".
  *
- * Which row is this very phone is not known to the page (the list names no current device and the pairing keeps its id
- * native), so no row is marked "Den här telefonen"; the server refuses a phone's revoke of itself (`own_device`) and the
- * row says so.
+ * The connection this very app is using (`current`, set by the server for the credential of the call) stands first and
+ * says so in place of its kind: "Den här telefonen · använd för 2 min sedan". This phone has no Återkalla (the server
+ * refuses a device's revoke of itself, `own_device`); its row says where it is disconnected instead. Another current
+ * connection (a personal token) keeps Återkalla, and its question says first that it is the one in use.
  *
  * Where this connection may not read the list (it lacks the owner scope), the view is one calm sentence that points to
  * the server's command line, with no Try again: asking again cannot change the answer.
@@ -202,9 +203,10 @@ export function ConnectionsView({
     );
 
   const items = list.items;
-  const active = items.filter(
-    (row) => row.status === "active" || revokedHere.has(row.id),
-  );
+  // The connection in use stands first, so the owner sees at once which row is this one.
+  const active = items
+    .filter((row) => row.status === "active" || revokedHere.has(row.id))
+    .sort((a, b) => Number(b.current) - Number(a.current));
   const ended = items.filter(
     (row) => row.status !== "active" && !revokedHere.has(row.id),
   );
@@ -221,9 +223,16 @@ export function ConnectionsView({
 
   /** The kind, then when it was last used (or when it ended), in the app's words for times. */
   function metaOf(row: ConnectionRecord): string {
-    const kind = isWatch(row)
-      ? labels.watchKind
-      : labels.connectionKinds[row.kind];
+    const watch = isWatch(row);
+    const kind = row.current
+      ? row.kind !== "companion_device"
+        ? labels.thisConnection
+        : watch
+          ? labels.thisWatch
+          : labels.thisPhone
+      : watch
+        ? labels.watchKind
+        : labels.connectionKinds[row.kind];
     if (row.status === "revoked")
       return `${kind} · ${labels.revokedWhen(whenText(row.revoked_at, now(), locale))}`;
     if (row.status === "expired")
@@ -260,6 +269,8 @@ export function ConnectionsView({
     const regionId = `${capsId}-${index}`;
     const asking = confirming === row.id;
     const validity = validityOf(row);
+    // This very phone is not revoked from itself (the server refuses it): its row says where it is disconnected.
+    const ownDevice = row.current && row.kind === "companion_device";
     const actions = live ? (
       <>
         {count > 0 ? (
@@ -275,7 +286,7 @@ export function ConnectionsView({
             <ChevronDownIcon size={16} />
           </button>
         ) : null}
-        {transport.revokeConnection && !asking ? (
+        {transport.revokeConnection && !asking && !ownDevice ? (
           <button
             type="button"
             className="sk-btn--secondary sk-btn--compact control-row-btn control-erase-btn control-revoke-btn"
@@ -313,11 +324,12 @@ export function ConnectionsView({
         {asking ? (
           <ConfirmErase
             question={labels.revokeQuestion(row.label)}
-            detail={
+            detail={[
+              ...(row.current ? [labels.revokeSelfDetail] : []),
               isWatch(row)
                 ? labels.revokeWatchDetail
-                : labels.revokeDetail[row.kind]
-            }
+                : labels.revokeDetail[row.kind],
+            ]}
             {...(transport.confirmsOnPhone
               ? { note: labels.confirmOnPhone }
               : {})}
@@ -336,7 +348,14 @@ export function ConnectionsView({
       <ControlRow
         primary={row.label}
         secondary={metaOf(row)}
-        {...(validity ? { note: validity } : {})}
+        {...(validity || (ownDevice && live)
+          ? {
+              // Each on a line of its own (control.css .control-row-note).
+              note: [validity, ownDevice && live ? labels.thisPhoneNote : ""]
+                .filter(Boolean)
+                .join("\n"),
+            }
+          : {})}
         quiet={!live}
         stackedAction
         action={actions}

@@ -222,17 +222,19 @@ it("marks a ready AI Step as awaiting approval until the plan is approved", asyn
   stepList(false);
   expect(
     await screen.findByRole("img", {
-      name: "Performed by AI, awaiting approval",
+      name: "Performed by Claude, awaiting approval",
     }),
-  ).toHaveTextContent("AI · awaiting approval");
+  ).toHaveTextContent("Claude · awaiting approval");
   expect(screen.queryByRole("img", { name: /, ready$/ })).toBeNull();
 });
 
 it("marks the AI Step ready once the plan is approved", async () => {
   stepList(true);
   expect(
-    await screen.findByRole("img", { name: "Performed by AI, ready" }),
-  ).toHaveTextContent("AI · ready");
+    await screen.findByRole("img", {
+      name: "Performed by Claude, ready to run",
+    }),
+  ).toHaveTextContent("Claude · ready to run");
 });
 
 it("says awaiting approval in Swedish and reads the owner as dig", () => {
@@ -243,13 +245,10 @@ it("says awaiting approval in Swedish and reads the owner as dig", () => {
 
 /* (d) The cost line */
 
-it("states the cost of the AI steps and the task's cap in a plain sentence, with the locale's numbers", () => {
-  expect(a.budget("1.00 USD", "2.00 USD")).toBe(
-    "Estimated cost of the AI steps: at most 1.00 USD (the task’s cap: 2.00 USD).",
-  );
-  expect(aiLabelsSv.budget("1,00 USD", "2,00 USD")).toBe(
-    "Beräknad kostnad för AI-stegen: högst 1,00 USD (uppgiftens tak: 2,00 USD).",
-  );
+it("names the cost rows as caps, not estimates: per attempt, and the task's", () => {
+  expect(a.costRun(1)).toBe("At most per attempt");
+  expect(aiLabelsSv.costRun(2)).toBe("Högst per försök, alla steg");
+  expect(aiLabelsSv.costTask).toBe("Tak för uppgiften");
 });
 
 /* (e) The answer field's name */

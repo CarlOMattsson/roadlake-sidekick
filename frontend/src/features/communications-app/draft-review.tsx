@@ -4,7 +4,13 @@ import { buttonClass } from "../mcp-apps/ui/button";
 import { ConfirmationNote } from "../mcp-apps/ui/confirmation-note";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { DraftLetter, OutLink } from "./draft-letter";
-import { draftForm, missingFor, type ServerDraft } from "./draft-state";
+import {
+  draftForm,
+  missingFor,
+  type DraftEditor,
+  type DraftPart,
+  type ServerDraft,
+} from "./draft-state";
 import { hiddenIn } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
 import type { Decision, ItemDetail } from "./transport";
@@ -69,7 +75,7 @@ export function DraftNotices({
   if (notice)
     return (
       <MessageBox severity="warning" title={t[notice]}>
-        {t[`${notice}Body`]}
+        {noticeBody(labels, notice, draft.editor.changes)}
       </MessageBox>
     );
   if (!["draft", "ready", "approved"].includes(form)) return null;
@@ -94,6 +100,22 @@ export function DraftNotices({
       </MessageBox>
     );
   return null;
+}
+
+/** What the notice says under its title: what changed, when the two copies tell, and what to do now. */
+function noticeBody(
+  labels: CommunicationsLabels,
+  notice: NonNullable<DraftEditor["notice"]>,
+  changes: readonly DraftPart[],
+): string {
+  const t = labels.approval;
+  if (notice === "lapsed" || changes.length === 0) return t[`${notice}Body`];
+  const parts = new Intl.ListFormat(labels.dateLocale).format(
+    changes.map((part) => t.partNames[part]),
+  );
+  return notice === "withdrawn"
+    ? `${t.changedSince(parts)} ${t.approveAgain}`
+    : `${t.changedWhat(parts)} ${t.changedBody}`;
 }
 
 /** A reply that goes anywhere but to the matter's own thread, said over the letter until it is on its way. */
@@ -424,6 +446,7 @@ export function DraftReview({
         item={item}
         labels={labels}
         onOpenLink={onOpenLink}
+        changed={around.draft.editor.changes}
       />
       {/* A question that was asked, and the time a tap must wait, belong to one state. */}
       <ReviewFoot key={server.state} {...around} onWrite={onWrite} />

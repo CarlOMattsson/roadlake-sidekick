@@ -1,6 +1,7 @@
 /* A Task's AI plan and an AI Step's run (ai-plan-card.tsx, ai-run-review.tsx). A section of the Task view like Steps:
    the heading, muted meta lines, compact buttons on one wrapping row; no surface of its own, so it reads as part of the
-   page. Only a plan changed since its approval takes the warning colours, as a Step that waits for the owner does. */
+   page. The plan's state stands under the heading: what waits for the owner in the warning text colour, an approval
+   quiet with its tick, and a plan changed since its approval in the warning box, as a Step that waits for the owner. */
 .sidekick-work .work-ai-meta {
   margin: 0;
   color: var(--sk-muted);
@@ -40,8 +41,7 @@
   align-items: center;
   gap: var(--sk-s1);
 }
-.sidekick-work .work-ai-fold[aria-expanded="true"] > svg,
-.sidekick-work .work-ai-step-line[aria-expanded="true"] > svg {
+.sidekick-work .work-ai-fold[aria-expanded="true"] > svg {
   transform: rotate(180deg);
 }
 /* "Be Claude planera" is not drawn on a phone: the host says it is a finger, or the frame's own query does. */
@@ -54,52 +54,100 @@
   }
 }
 
-/* The plan's Steps: one 44 row each, the mark first, the title, and ⌄ at the end of an AI Step that opens. */
+/* The plan's heading lands under the strip and Back row that stay on top when the view is scrolled to it (opened,
+   back from the form, after a save), not behind them. */
+.sidekick-work .work-ai-plan,
+.sidekick-work .work-ai-plan > h3 {
+  scroll-margin-block-start: calc(var(--sk-sticky-top, 0px) + var(--sk-s2));
+}
+/* The state under the heading. */
+.sidekick-work .work-ai-state {
+  margin: var(--sk-s1) 0 0;
+  font: var(--sk-type-label);
+}
+.sidekick-work .work-ai-state--waiting {
+  color: var(--sk-warning-fg);
+  font: var(--sk-type-label-strong);
+}
+.sidekick-work .work-ai-state--approved {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sk-s1);
+  color: var(--sk-fg-2);
+}
+
+/* The plan's summary (waiting for the owner, or opened): "Claude gör 1 av 3 steg" in the label type, each Claude Step
+   by its number and title with its whole instruction under it, the owner's share, then the cost rows. */
+.sidekick-work .work-ai-summary-block {
+  margin-top: var(--sk-s3);
+}
+.sidekick-work .work-ai-lead {
+  margin: 0;
+  color: var(--sk-fg);
+  font: var(--sk-type-label-strong);
+}
 .sidekick-work .work-ai-steps {
-  margin: var(--sk-s2) 0;
+  display: grid;
+  gap: var(--sk-s3);
+  margin: var(--sk-s2) 0 var(--sk-s3);
   padding: 0;
   list-style: none;
 }
 .sidekick-work .work-ai-step-line {
   display: flex;
-  align-items: center;
-  gap: var(--sk-s2);
-  box-sizing: border-box;
-  width: 100%;
-  min-height: var(--sk-tap);
-  padding: var(--sk-s1) 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
+  flex-direction: column;
+  margin: 0;
   color: var(--sk-fg);
   font: var(--sk-type-row);
-  text-align: start;
 }
-.sidekick-work button.work-ai-step-line:active:not(:disabled) {
-  background: var(--sk-surface);
-}
-.sidekick-work .work-ai-step-line > .sk-ai-mark {
-  flex: none;
-  min-width: 2.25rem;
-  justify-content: center;
+.sidekick-work .work-ai-step-no {
+  color: var(--sk-muted);
+  font: var(--sk-type-meta);
 }
 .sidekick-work .work-ai-step-title {
-  flex: 1 1 auto;
   min-width: 0;
+  font-weight: var(--sk-weight-semibold);
   overflow-wrap: anywhere;
 }
-.sidekick-work .work-ai-step-line > svg {
-  flex: none;
-  color: var(--sk-muted);
-}
-/* What an AI Step will do: short sentences on the title's x, in the meta type. */
+/* What a Claude Step will do: its goal in the row type and the text colour, under the semibold title; the rest as short
+   meta sentences; a hairline on the start side ties them to the Step. */
 .sidekick-work .work-ai-spec {
-  margin: 0 0 var(--sk-s2) calc(2.25rem + var(--sk-s2));
+  margin: var(--sk-s1) 0 0;
+  padding-inline-start: var(--sk-s3);
+  border-inline-start: var(--sk-hairline) solid var(--sk-line);
   color: var(--sk-fg-2);
   font: var(--sk-type-meta);
 }
 .sidekick-work .work-ai-spec > p {
   margin: 0 0 var(--sk-s1);
+}
+.sidekick-work .work-ai-spec > .work-ai-goal {
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  overflow-wrap: anywhere;
+}
+/* The cost: label and amount on one row each, amounts at the end in tabular figures; a hairline above. */
+.sidekick-work .work-ai-costs {
+  display: grid;
+  gap: var(--sk-s1);
+  margin: var(--sk-s3) 0 0;
+  padding-top: var(--sk-s2);
+  border-top: var(--sk-hairline) solid var(--sk-line);
+  font: var(--sk-type-meta);
+}
+.sidekick-work .work-ai-costs > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--sk-s3);
+}
+.sidekick-work .work-ai-costs dt {
+  color: var(--sk-fg-2);
+}
+.sidekick-work .work-ai-costs dd {
+  margin: 0;
+  color: var(--sk-fg);
+  font-variant-numeric: tabular-nums;
 }
 
 /* A run opened under its Step: indented to the title, as the Step's Actions are. */
@@ -182,11 +230,26 @@
   font: var(--sk-type-label);
 }
 
-/* The form where the owner writes a plan (ai-plan-editor.tsx; fields and sizes come from .work-edit): one block per Step,
-   its title (or the existing Step's title) and Du/AI on one line that wraps at 320 px, what an AI Step will do below. */
+/* The form where the owner writes a plan (ai-plan-editor.tsx; fields come from .work-edit). Under the heading the Task's
+   title, two lines at most, so what the plan is for stays in view. One block per Step, a hairline between: "Steg 2"
+   (and "Ta bort" on a new Step) on its own line, the title, "Vem gör steget?" with Du | Claude, and a Claude Step's
+   instruction with its hint. "Lägg till plansteg" ends the list; a hairline, what saving starts, then Save and Cancel. */
+.sidekick-work .work-ai-context {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: var(--sk-s1) 0 0;
+  color: var(--sk-fg-2);
+  font: var(--sk-type-meta);
+}
+.sidekick-work .work-ai-edit {
+  gap: var(--sk-s3);
+  margin-top: var(--sk-s2);
+}
 .sidekick-work .work-ai-edit-steps {
   display: grid;
-  gap: var(--sk-s3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -194,19 +257,93 @@
 .sidekick-work .work-ai-edit-step {
   display: grid;
   gap: var(--sk-s2);
+  padding: var(--sk-s3) 0;
+  border-top: var(--sk-hairline) solid var(--sk-line);
 }
-.sidekick-work .work-ai-edit-line {
+.sidekick-work .work-ai-edit-step:last-child {
+  border-bottom: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-work .work-ai-edit-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--sk-s2);
+  min-height: 1.5rem;
 }
-.sidekick-work .work-ai-edit-line > input,
-.sidekick-work .work-ai-edit-line > .work-ai-step-title {
-  flex: 1 1 12rem;
-  min-width: 0;
+.sidekick-work .work-ai-edit-no {
+  color: var(--sk-fg);
+  font: var(--sk-type-label-strong);
 }
-.sidekick-work .work-ai-edit-line > select {
-  flex: 0 0 auto;
-  width: auto;
+/* "Ta bort" at the end of the Step's line: a quiet text button, a whole fingertip to tap, its box reaching into the
+   padding around the line so the line does not grow. */
+.sidekick-work .work-ai-edit-head > .work-ai-remove {
+  margin-block: calc((1.5rem - var(--sk-tap)) / 2);
+  margin-inline-start: auto;
+  min-height: var(--sk-tap);
+}
+.sidekick-work .work-ai-edit-title {
+  margin: 0;
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  overflow-wrap: anywhere;
+}
+.sidekick-work .work-ai-edit-step[data-done="true"] .work-ai-edit-title {
+  color: var(--sk-muted);
+}
+.sidekick-work .work-ai-field {
+  display: grid;
+  gap: var(--sk-s1);
+}
+/* The labels over the fields, "Vem gör steget?" too, in one type (raised over .work-edit label's meta size). */
+.sidekick-work .work-ai-edit .work-ai-field > label,
+.sidekick-work .work-ai-edit .work-ai-edit-label {
+  font: var(--sk-type-label-strong);
+}
+.sidekick-work .work-ai-edit-who {
+  display: grid;
+  gap: var(--sk-s1);
+}
+/* Du | Claude: both choices visible, each a fingertip high. */
+.sidekick-work .work-ai-edit-who .sk-segmented .sk-segmented__option {
+  min-height: var(--sk-tap);
+}
+.sidekick-work .work-ai-hint {
+  margin: 0;
+  color: var(--sk-fg-2);
+  font: var(--sk-type-meta);
+}
+/* The fields grow with what is written and have no resize handle; the title starts at one line, the instruction at
+   three, and scrolls past twelve. Where field-sizing is missing they keep their rows and scroll. */
+.sidekick-work .work-ai-edit textarea.work-ai-grow {
+  min-height: var(--sk-tap);
+  max-height: 16rem;
+  resize: none;
+  field-sizing: content;
+}
+.sidekick-work .work-ai-edit textarea.work-ai-goal {
+  min-height: 5.5rem;
+}
+.sidekick-work .work-ai-add {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--sk-s2);
+  min-height: var(--sk-tap);
+  padding-inline: 0;
+}
+.sidekick-work .work-ai-add > svg {
+  flex: none;
+}
+.sidekick-work .work-ai-problem {
+  margin: 0;
+  color: var(--work-danger);
+  font: var(--sk-type-label);
+}
+/* The form's end: what saving starts, Save and Cancel, and a hairline under them, so what follows (Kontakter) is
+   plainly outside what Save and Cancel cover. */
+.sidekick-work .work-ai-edit-end {
+  padding: var(--sk-s1) 0 var(--sk-s3);
+  border-bottom: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-work .work-ai-edit-end .work-ai-consequence {
+  margin-top: 0;
 }

@@ -13,6 +13,17 @@ export type ConnectionsLabels = {
   connectionKinds: Record<Kind, string>;
   /** A paired device that is a watch, see `isWatch`. */
   watchKind: string;
+  /**
+   * The kind's place in the meta line of the connection this very app is using (`current`): "Den här telefonen", "Den här
+   * klockan", "Den här anslutningen".
+   */
+  thisPhone: string;
+  thisWatch: string;
+  thisConnection: string;
+  /** In place of Återkalla on this very phone: the server never lets a device revoke itself, so it says where instead. */
+  thisPhoneNote: string;
+  /** First in the question when the owner revokes the connection this very app is using: it cuts the app off. */
+  revokeSelfDetail: string;
   /** The view's first line: how many are active and how many have ended. */
   connectionsMeta: (active: number, ended: number) => string;
   connectionsEmpty: string;
@@ -100,6 +111,12 @@ export const connectionsEn: ConnectionsLabels = {
     webhook_token: "Webhook",
   },
   watchKind: "Watch",
+  thisPhone: "This phone",
+  thisWatch: "This watch",
+  thisConnection: "This connection",
+  thisPhoneNote: "You disconnect this phone in Settings.",
+  revokeSelfDetail:
+    "This is the connection you are using now. Sidekick stops answering here at once.",
   connectionsMeta: (active, ended) =>
     `${active === 0 ? "None active" : `${active} active`}${ended > 0 ? ` · ${ended} ended` : ""}`,
   connectionsEmpty: "No other connections.",
@@ -166,6 +183,12 @@ export const connectionsSv: ConnectionsLabels = {
     webhook_token: "Webhook",
   },
   watchKind: "Klocka",
+  thisPhone: "Den här telefonen",
+  thisWatch: "Den här klockan",
+  thisConnection: "Den här anslutningen",
+  thisPhoneNote: "Du kopplar från den här telefonen i Inställningar.",
+  revokeSelfDetail:
+    "Det här är anslutningen du använder nu. Sidekick slutar svara här direkt.",
   connectionsMeta: (active, ended) =>
     `${active === 0 ? "Ingen aktiv" : `${active} ${active === 1 ? "aktiv" : "aktiva"}`}${ended > 0 ? ` · ${ended} ${ended === 1 ? "avslutad" : "avslutade"}` : ""}`,
   connectionsEmpty: "Inga andra anslutningar.",

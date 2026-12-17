@@ -11,7 +11,13 @@ import {
   DraftReview,
   type DraftSurroundings,
 } from "./draft-review";
-import { draftForm, isLocked, saveLine, type ServerDraft } from "./draft-state";
+import {
+  draftForm,
+  isLocked,
+  saveLine,
+  type DraftEditor,
+  type ServerDraft,
+} from "./draft-state";
 import { DraftStatus, writtenAt } from "./draft-status";
 import { hiddenIn, removalOf, withoutHidden } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
@@ -20,17 +26,20 @@ import type { DraftEditorApi } from "./use-draft-editor";
 /**
  * The reply draft as a card in the matter (design 2.5, one column): the surface that tells the text that can leave
  * Sidekick from the text about the matter. The recipient always stands over the text, the text in three lines, and the
- * foot says its state and who wrote last ("**Ready to review** · Claude wrote 09:12 ›"), or how long an approval holds
+ * foot says its state and who wrote last ("**To review** · Claude wrote 09:12 ›"), or how long an approval holds
  * and what became of the reply. The whole card opens the draft; it has no button of its own, so nothing is approved on
  * three lines of a text.
  */
 export function DraftCard({
   labels,
   draft,
+  notice,
   onOpen,
 }: {
   labels: CommunicationsLabels;
   draft: ServerDraft;
+  /** An approval the copy has lost (DraftEditor.notice): the card says the review is due again. */
+  notice?: DraftEditor["notice"];
   onOpen: () => void;
 }) {
   const [first, ...others] = draft.recipients;
@@ -69,7 +78,12 @@ export function DraftCard({
             : labels.draftNoText}
       </span>
       <span className="comm-paper__foot">
-        <DraftStatus draft={draft} labels={labels} words={labels.wrote} />
+        <DraftStatus
+          draft={draft}
+          labels={labels}
+          words={labels.wrote}
+          notice={notice}
+        />
         {ready ? null : <ChevronRightIcon />}
       </span>
       {/* A reply waiting for the owner is the matter's main business: the card says what a tap does (astra 15). */}
@@ -85,7 +99,7 @@ export function DraftCard({
 
 /**
  * The reply draft of the open matter (design 2.5): where it goes and its text, saved by itself a moment after typing
- * stops, and the line under the text that says so. It is never sent from here. "Ready to review" is a state Claude sets
+ * stops, and the line under the text that says so. It is never sent from here. "To review" is a state Claude sets
  * or the owner ("Mark as ready", tertiary); from then on the text is read, not written, and the owner decides about it
  * (draft-review.tsx) until they keep writing. Discarding is in ⋯, with the question it always had, while the server
  * still takes it.
@@ -226,6 +240,7 @@ export function DraftPane({
             draft={server}
             labels={labels}
             words={labels.wroteLast}
+            notice={editor.notice}
           />
         </p>
       ) : null}
@@ -331,6 +346,7 @@ export function DraftPane({
               item={around.item}
               labels={labels}
               onOpenLink={around.onOpenLink}
+              changed={editor.changes}
             />
           ) : (
             <label className="comm-field" htmlFor={`${id}-to`}>

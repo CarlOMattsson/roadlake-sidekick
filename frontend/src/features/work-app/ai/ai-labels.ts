@@ -29,16 +29,38 @@ export const aiLabelsSv = {
   writePlan: "Skriv plan",
   writePlanMenu: "Skriv AI-plan",
   editPlan: "Ändra planen",
-  newStepNumber: (n: number) => `Nytt steg ${n}`,
-  performerFor: (title: string) => `Vem utför ${title}`,
-  performer: { owner: "Du", ai: "AI" },
-  goalFor: (title: string) => `Vad AI-steget ${title} ska göra`,
-  addPlanStep: "Lägg till steg",
-  removePlanStep: (title: string) => `Ta bort ${title}`,
+  /** The editor's intro: what saving does to the Task's own Steps. */
+  editIntro:
+    "Välj vem som gör varje steg. Nya steg läggs sist i uppgiftens steglista.",
+  /** The editor's intro when the Task has no Steps yet. */
+  editIntroEmpty: "Skriv stegen och välj vem som gör vart och ett.",
+  /** A Step's number in the editor and in the plan ("Steg 2"). */
+  stepNumber: (n: number) => `Steg ${n}`,
+  /** The label over a new Step's title. */
+  titleLabel: "Vad ska göras?",
+  /** The group of Du/Claude, and its name read aloud for one Step. */
+  performerLabel: "Vem gör steget?",
+  performerFor: (step: string) => `Vem gör ${step}?`,
+  performer: { owner: "Du", ai: "Claude" },
+  /** A done Step in the editor: it keeps who did it. */
+  stepDone: "Klart",
+  goalLabel: "Instruktion till Claude",
+  goalHint:
+    "Skriv vad Claude ska ta fram. Claude skickar, köper och raderar aldrig något.",
+  addPlanStep: "Lägg till plansteg",
+  remove: "Ta bort",
+  removePlanStep: (n: number) => `Ta bort steg ${n}`,
   savePlan: "Spara planen",
-  planTitleRequired: "Skriv en titel på steget.",
-  planGoalRequired: "Skriv vad AI-steget ska göra.",
-  planSaved: "Planen är sparad. Godkänn den när du är nöjd.",
+  /** Over Spara planen, after "Inget körs nu.": what comes after saving. */
+  saveNote: "När du har sparat granskar och godkänner du planen.",
+  saveNoteApproved:
+    "Planen är godkänd. Sparar du ändringar behöver du godkänna den igen.",
+  discardQuestion: "Kasta det du har ändrat i planen?",
+  discard: "Kasta ändringarna",
+  keepEditing: "Fortsätt ändra",
+  planTitleRequired: "Skriv vad steget gäller.",
+  planGoalRequired: "Skriv en instruktion till Claude.",
+  planSaved: "Planen är sparad. Läs igenom den och godkänn när du är nöjd.",
   planSaveFailed: "Planen sparades inte.",
   planConflict: "Uppgiften har ändrats sedan du läste den. Försök igen.",
   planInvalid: "Planen går inte att spara så här. Kontrollera stegen.",
@@ -46,19 +68,42 @@ export const aiLabelsSv = {
   askPlan: "Be Claude planera",
   askPlanMessage: (title: string, id: string) =>
     `Planera uppgiften "${title}" med AI-steg. Uppgiftens id är ${id}.`,
-  change: "Ändra",
+  change: "Ändra planen",
   changeMessage: (title: string, id: string) =>
     `Jag vill ändra AI-planen för uppgiften "${title}" (id ${id}).`,
-  approve: "Godkänn plan",
+  approve: "Godkänn planen",
   /** Over the approve button: what approving does and does not start, bold first sentence then the rest. */
   approveLead: "Inget körs nu.",
   approveRunner:
-    "Godkänner du kan du sedan köra AI-stegen ett i taget med Kör nästa steg. Ändras planen behöver den godkännas igen.",
+    "Du startar Claudes steg ett i taget med Kör nästa steg. Ändrar du planen behöver du godkänna den igen.",
   approveClaude:
-    "Godkänner du gör Claude AI-stegen först när du ber om det. Ändras planen behöver den godkännas igen.",
+    "Claude börjar först när du ber om det. Ändrar du planen behöver du godkänna den igen.",
   draft: "Väntar på ditt godkännande",
   approvedAt: (when: string) => `Godkänd ${when}`,
-  changed: "Planen har ändrats – godkänn igen",
+  changed: "Ändrad efter godkännandet. Granska och godkänn igen.",
+  /** The plan's summary: how many Steps Claude does, and that the owner does the rest. */
+  claudeDoes: (n: number, total: number) => `Claude gör ${n} av ${total} steg`,
+  ownerDoes: (n: number) =>
+    n === 1
+      ? "Du gör det andra steget själv."
+      : `Du gör de andra ${n} stegen själv.`,
+  noClaudeSteps: "Claude har inga steg i planen.",
+  /** Where an approved plan's Claude Steps stand, as short parts after "Claude gör 1 av 3 steg". */
+  notStarted: "börjar när du ber om det",
+  progress: {
+    done: (n: number) => `${n} klart`,
+    review: (n: number) => `${n} att granska`,
+    question: (n: number) => `${n} ${n === 1 ? "fråga" : "frågor"} till dig`,
+    running: (n: number) => `${n} pågår`,
+    failed: (n: number) => `${n} misslyckades`,
+  },
+  /** The cost rows: the most one attempt of every Claude Step may cost (a cap the server holds), and the Task's cap. */
+  costRun: (steps: number): string =>
+    steps === 1 ? "Högst per försök" : "Högst per försök, alla steg",
+  costTask: "Tak för uppgiften",
+  costSpent: "Använt hittills",
+  costMonth: "AI denna månad",
+  ofCap: (spent: string, cap: string) => `${spent} av ${cap}`,
   approvedNow: "Planen är godkänd.",
   /** Right after the approval where the server runs no AI Steps: who takes the next one. */
   approvedNext: "Planen är godkänd. Claude tar nästa steg när du ber om det.",
@@ -66,12 +111,12 @@ export const aiLabelsSv = {
   planWaiting: (aiSteps: number) =>
     `Plan väntar på granskning · ${aiSteps} AI-steg`,
   reviewPlan: "Granska planen",
-  approveFailed: "Godkännandet sparades inte.",
+  approveFailed:
+    "Det gick inte att bekräfta godkännandet. Försök igen – planen godkänns inte två gånger.",
   approveConflict: "Planen har ändrats sedan du läste den.",
   approveForbidden: "Du har inte behörighet att godkänna planen.",
-  showSteps: (count: number) => `Visa stegen (${count})`,
-  hideSteps: "Dölj stegen",
-  detailsFor: (title: string) => `Vad AI-steget ${title} ska göra`,
+  showPlan: "Visa planen",
+  hidePlan: "Dölj planen",
   doneWhen: (items: readonly string[]) => `Klart när ${listOf(items, "och")}.`,
   tools: (items: readonly string[]) =>
     items.length ? `Får använda ${listOf(items, "och")}.` : "Inga verktyg.",
@@ -85,12 +130,6 @@ export const aiLabelsSv = {
     `Lämnar ${FORMAT_SV[format]}, högst ${chars} tecken.`,
   asks: (items: readonly string[]) => `Frågar dig om ${listOf(items, "och")}.`,
   stepBudget: (usd: string) => `Högst ${usd} per försök.`,
-  budget: (steps: string, cap: string) =>
-    `Beräknad kostnad för AI-stegen: högst ${steps} (uppgiftens tak: ${cap}).`,
-  /** After the budget, only once the Task's AI Steps have cost something. */
-  spent: (usd: string) => `${usd} använt hittills.`,
-  /** The month's AI cost, only where the instance shows AI cost (the same setting as Control's row). */
-  month: (spent: string, cap: string) => `AI denna månad: ${spent} av ${cap}.`,
   /** The server runs the plan's next ready Step; a failed one is run again. */
   run: "Kör nästa steg",
   runAgain: "Kör igen",
@@ -178,16 +217,32 @@ export const aiLabelsEn: AiLabels = {
   writePlan: "Write a plan",
   writePlanMenu: "Write AI plan",
   editPlan: "Edit the plan",
-  newStepNumber: (n) => `New step ${n}`,
-  performerFor: (title) => `Who does ${title}`,
-  performer: { owner: "You", ai: "AI" },
-  goalFor: (title) => `What the AI step ${title} will do`,
-  addPlanStep: "Add a step",
-  removePlanStep: (title) => `Remove ${title}`,
+  editIntro:
+    "Choose who does each step. New steps go last in the task’s step list.",
+  editIntroEmpty: "Write the steps and choose who does each one.",
+  stepNumber: (n) => `Step ${n}`,
+  titleLabel: "What needs doing?",
+  performerLabel: "Who does the step?",
+  performerFor: (step) => `Who does ${step}?`,
+  performer: { owner: "You", ai: "Claude" },
+  stepDone: "Done",
+  goalLabel: "Instructions for Claude",
+  goalHint:
+    "Write what Claude should produce. Claude never sends, buys or deletes anything.",
+  addPlanStep: "Add a plan step",
+  remove: "Remove",
+  removePlanStep: (n) => `Remove step ${n}`,
   savePlan: "Save the plan",
-  planTitleRequired: "Write a title for the step.",
-  planGoalRequired: "Write what the AI step will do.",
-  planSaved: "The plan is saved. Approve it when you are happy with it.",
+  saveNote: "Once it is saved, you review and approve the plan.",
+  saveNoteApproved:
+    "The plan is approved. If you save changes, you must approve it again.",
+  discardQuestion: "Discard your changes to the plan?",
+  discard: "Discard changes",
+  keepEditing: "Keep editing",
+  planTitleRequired: "Write what the step is about.",
+  planGoalRequired: "Write instructions for Claude.",
+  planSaved:
+    "The plan is saved. Read it through and approve it when you are happy with it.",
   planSaveFailed: "The plan was not saved.",
   planConflict: "The task has changed since you read it. Try again.",
   planInvalid: "The plan cannot be saved like this. Check the steps.",
@@ -195,30 +250,51 @@ export const aiLabelsEn: AiLabels = {
   askPlan: "Ask Claude to plan",
   askPlanMessage: (title, id) =>
     `Plan the task "${title}" with AI steps. The task's id is ${id}.`,
-  change: "Change",
+  change: "Edit the plan",
   changeMessage: (title, id) =>
     `I want to change the AI plan for the task "${title}" (id ${id}).`,
-  approve: "Approve plan",
+  approve: "Approve the plan",
   approveLead: "Nothing runs now.",
   approveRunner:
-    "Once approved, you run the AI steps one at a time with Run the next step. If the plan changes, it must be approved again.",
+    "You start Claude’s steps one at a time with Run the next step. If you change the plan, you must approve it again.",
   approveClaude:
-    "Once approved, Claude does the AI steps only when you ask. If the plan changes, it must be approved again.",
+    "Claude starts only when you ask. If you change the plan, you must approve it again.",
   draft: "Waiting for your approval",
   approvedAt: (when) => `Approved ${when}`,
-  changed: "The plan has changed – approve it again",
+  changed: "Changed after the approval. Review and approve it again.",
+  claudeDoes: (n, total) =>
+    `Claude does ${n} of ${total} ${total === 1 ? "step" : "steps"}`,
+  ownerDoes: (n) =>
+    n === 1
+      ? "You do the other step yourself."
+      : `You do the other ${n} steps yourself.`,
+  noClaudeSteps: "Claude has no steps in the plan.",
+  notStarted: "starts when you ask",
+  progress: {
+    done: (n) => `${n} done`,
+    review: (n) => `${n} to review`,
+    question: (n) => `${n} ${n === 1 ? "question" : "questions"} for you`,
+    running: (n) => `${n} running`,
+    failed: (n) => `${n} failed`,
+  },
+  costRun: (steps) =>
+    steps === 1 ? "At most per attempt" : "At most per attempt, all steps",
+  costTask: "Cap for the task",
+  costSpent: "Used so far",
+  costMonth: "AI this month",
+  ofCap: (spent, cap) => `${spent} of ${cap}`,
   approvedNow: "The plan is approved.",
   approvedNext:
     "The plan is approved. Claude takes the next step when you ask.",
   planWaiting: (aiSteps) =>
     `Plan waiting for review · ${aiSteps} AI ${aiSteps === 1 ? "step" : "steps"}`,
   reviewPlan: "Review the plan",
-  approveFailed: "The approval was not saved.",
+  approveFailed:
+    "Could not confirm the approval. Try again – the plan is never approved twice.",
   approveConflict: "The plan has changed since you read it.",
   approveForbidden: "You don’t have permission to approve the plan.",
-  showSteps: (count) => `Show the steps (${count})`,
-  hideSteps: "Hide the steps",
-  detailsFor: (title) => `What the AI step ${title} will do`,
+  showPlan: "Show the plan",
+  hidePlan: "Hide the plan",
   doneWhen: (items) => `Done when ${listOf(items, "and")}.`,
   tools: (items) =>
     items.length ? `May use ${listOf(items, "and")}.` : "No tools.",
@@ -232,10 +308,6 @@ export const aiLabelsEn: AiLabels = {
     `Returns ${FORMAT_EN[format]}, at most ${chars} characters.`,
   asks: (items) => `Asks you about ${listOf(items, "and")}.`,
   stepBudget: (usd) => `At most ${usd} per attempt.`,
-  budget: (steps, cap) =>
-    `Estimated cost of the AI steps: at most ${steps} (the task’s cap: ${cap}).`,
-  spent: (usd) => `${usd} used so far.`,
-  month: (spent, cap) => `AI this month: ${spent} of ${cap}.`,
   run: "Run the next step",
   runAgain: "Run again",
   runState: {

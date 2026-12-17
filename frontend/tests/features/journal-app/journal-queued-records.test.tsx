@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EntryCard } from "@/features/journal-app/entry-card";
 import { journalEn, journalSv } from "@/features/journal-app/labels";
@@ -105,7 +106,7 @@ describe("a note that waits in the phone's outbox", () => {
       />,
     );
     await screen.findByText("Skrivet utan nät");
-    expect(await screen.findAllByText("Waiting…")).toHaveLength(2);
+    expect(await screen.findAllByText("Waiting for a network")).toHaveLength(2);
     // The stand-in has no entry on the server yet, so its row is plain content; the sent entry still opens.
     expect(
       screen.queryByRole("button", { name: /Skrivet utan nät/ }),
@@ -124,9 +125,51 @@ describe("a note that waits in the phone's outbox", () => {
         initial={{ entry: { id: entryId } }}
       />,
     );
-    expect(await screen.findByText("Waiting…")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Waiting for a network"),
+    ).toBeInTheDocument();
     await act(() => box.finish([]));
-    await waitFor(() => expect(screen.queryByText("Waiting…")).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByText("Waiting for a network")).toBeNull(),
+    );
+  });
+
+  it("says a note saved without a network is on the phone, and marks its row before the outbox is read again", async () => {
+    const user = userEvent.setup();
+    // The outbox has not been read since: only the stand-in's id says the note waits.
+    const box = outbox([]);
+    const { call, transport } = host(box.offline);
+    call.mockImplementation((name) => {
+      if (name === "write_journal_entry")
+        return Promise.resolve({ entry: STAND_IN });
+      if (name === "get_journal_day")
+        return Promise.resolve(day("2026-10-24", [entry, STAND_IN]));
+      return Promise.reject(new Error(`unexpected ${name}`));
+    });
+    render(
+      <JournalRoom
+        mode="full"
+        transport={transport}
+        initial={day("2026-10-24", [entry])}
+      />,
+    );
+    await user.click(
+      await screen.findByRole("button", { name: journalEn.addEntry }),
+    );
+    await user.type(
+      screen.getByLabelText(journalEn.titleLabel),
+      "Skrivet utan nät",
+    );
+    await user.type(screen.getByLabelText(journalEn.entryTextLabel), "Text");
+    await user.click(screen.getByRole("button", { name: journalEn.save }));
+
+    expect(
+      await screen.findByText(
+        /^Saved on the phone\. It is sent when there is a network/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Waiting for a network")).toHaveClass("sk-queued");
+    expect(screen.queryByText(/^Entry saved/)).toBeNull();
   });
 
   it("draws nothing where the host has no outbox", async () => {
@@ -138,14 +181,14 @@ describe("a note that waits in the phone's outbox", () => {
       />,
     );
     await screen.findByText("Mötet om offerten");
-    expect(screen.queryByText("Waiting…")).toBeNull();
+    expect(screen.queryByText("Waiting for a network")).toBeNull();
   });
 });
 
 describe("the inline entry card", () => {
   it.each([
-    ["en", journalEn, "Waiting…"],
-    ["sv", journalSv, "Väntar…"],
+    ["en", journalEn, "Waiting for a network"],
+    ["sv", journalSv, "Väntar på nätet"],
   ])("says the entry waits (%s)", (_name, labels, text) => {
     render(
       <EntryCard
@@ -168,6 +211,6 @@ describe("the inline entry card", () => {
         onOpen={() => undefined}
       />,
     );
-    expect(screen.queryByText("Waiting…")).toBeNull();
+    expect(screen.queryByText("Waiting for a network")).toBeNull();
   });
 });

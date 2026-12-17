@@ -12,6 +12,7 @@ import {
   aiTransport,
   noPlan,
   OWNER_STEP_ID,
+  ownerPlanStep,
   plan,
 } from "@tests/helpers/ai-plan-fixtures";
 import {
@@ -38,25 +39,29 @@ function phone(work: WorkTransport): WorkTransport {
   };
 }
 
+/** A field of Step `n`, named by its place and its label ("Step 2 What needs doing?"). */
+const field = (n: number, label: string) => `${a.stepNumber(n)} ${label}`;
+
 const saved = (overrides = {}) =>
   vi.fn().mockResolvedValue({
     plan: plan({ task_version: 2, ...overrides }),
   });
 
-it("starts a plan from the ⋯ menu of a Task that is not marked, and reads the Task again once it is saved", async () => {
+it("starts a plan from the ⋯ menu of a Task that is not marked: it lists the Task's Steps, adds a plan Step at the end, and reads the Task again once it is saved", async () => {
   const user = userEvent.setup();
   const setAiPlan = saved();
   const getTask = vi
     .fn()
     .mockResolvedValueOnce({ task: taskA })
     .mockResolvedValue({ task: { ...aiTask, version: 2 } });
-  const work = phone(
-    transport({
-      getTask,
-      setAiPlan,
-      getAiPlan: vi.fn().mockResolvedValue({ plan: plan() }),
-    }),
-  );
+  // A Task not yet marked: the server's plan has state "none" and lists its one Step, the owner's.
+  const getAiPlan = vi
+    .fn()
+    .mockResolvedValueOnce({
+      plan: plan({ state: "none", digest: "", steps: [ownerPlanStep()] }),
+    })
+    .mockResolvedValue({ plan: plan({ task_version: 2 }) });
+  const work = phone(transport({ getTask, setAiPlan, getAiPlan }));
   render(rootTask(work));
   await user.click(
     await screen.findByRole("button", { name: workEn.moreActions }),
@@ -65,23 +70,28 @@ it("starts a plan from the ⋯ menu of a Task that is not marked, and reads the 
   await user.click(screen.getByRole("button", { name: a.writePlanMenu }));
 
   const form = await screen.findByRole("form", { name: a.writePlan });
-  await user.type(
-    within(form).getByRole("textbox", { name: a.newStepNumber(1) }),
-    "Ring Anna",
-  );
+  expect(getAiPlan).toHaveBeenCalledWith(taskA.id);
+  // The Task's Step stands first, by its place and title, the owner's until it is handed to Claude.
+  expect(within(form).getByText(a.editIntro)).toBeInTheDocument();
+  expect(within(form).getByText("Ring Anna")).toBeInTheDocument();
+  expect(
+    within(
+      within(form).getByRole("group", {
+        name: a.performerFor("step 1, Ring Anna"),
+      }),
+    ).getByRole("button", { name: a.performer.owner }),
+  ).toHaveAttribute("aria-pressed", "true");
+  // The Task's own Step list (and its "Add a step") steps aside while the form lists the Steps.
+  expect(screen.queryByRole("button", { name: workEn.addStep })).toBeNull();
+
   await user.click(within(form).getByRole("button", { name: a.addPlanStep }));
   await user.type(
-    within(form).getByRole("textbox", { name: a.newStepNumber(2) }),
+    within(form).getByRole("textbox", { name: field(2, a.titleLabel) }),
     "Sök fram priser",
   );
-  await user.selectOptions(
-    within(form).getByRole("combobox", {
-      name: a.performerFor(a.newStepNumber(2)),
-    }),
-    "ai",
-  );
+  // A new plan Step is for Claude: its instruction is asked for at once.
   await user.type(
-    within(form).getByRole("textbox", { name: a.goalFor(a.newStepNumber(2)) }),
+    within(form).getByRole("textbox", { name: field(2, a.goalLabel) }),
     "Find three prices",
   );
   await user.click(within(form).getByRole("button", { name: a.savePlan }));
@@ -91,7 +101,7 @@ it("starts a plan from the ⋯ menu of a Task that is not marked, and reads the 
     taskA.id,
     taskA.version,
     [
-      { title: "Ring Anna", performer: "owner", ai_spec: null },
+      { step_id: OWNER_STEP_ID, performer: "owner", ai_spec: null },
       {
         title: "Sök fram priser",
         performer: "ai",
@@ -116,7 +126,7 @@ it("changes a plan: the Steps keep their id, an AI Step keeps the rest of its in
   // The Steps the Task has are listed by title, with no field for it.
   expect(within(form).getByText("Ring Anna")).toBeInTheDocument();
   const goal = within(form).getByRole("textbox", {
-    name: a.goalFor("Sök fram priser"),
+    name: field(2, a.goalLabel),
   });
   await user.clear(goal);
   await user.type(goal, "Find two prices");
@@ -167,14 +177,8 @@ it("will not save a new Step without a title or an AI Step without what it will 
   );
 
   await user.type(
-    within(form).getByRole("textbox", { name: a.newStepNumber(1) }),
+    within(form).getByRole("textbox", { name: field(1, a.titleLabel) }),
     "Sök fram priser",
-  );
-  await user.selectOptions(
-    within(form).getByRole("combobox", {
-      name: a.performerFor(a.newStepNumber(1)),
-    }),
-    "ai",
   );
   await user.click(within(form).getByRole("button", { name: a.savePlan }));
   expect(await within(form).findByRole("alert")).toHaveTextContent(
@@ -200,8 +204,13 @@ it("says why a save failed, keeps the form, and reads the Task again when it mov
   await user.click(await screen.findByRole("button", { name: a.writePlan }));
   const form = await screen.findByRole("form", { name: a.writePlan });
   await user.type(
-    within(form).getByRole("textbox", { name: a.newStepNumber(1) }),
+    within(form).getByRole("textbox", { name: field(1, a.titleLabel) }),
     "Ring Anna",
+  );
+  await user.click(
+    within(
+      within(form).getByRole("group", { name: a.performerFor("step 1") }),
+    ).getByRole("button", { name: a.performer.owner }),
   );
   await user.click(within(form).getByRole("button", { name: a.savePlan }));
   expect(await within(form).findByText(a.planSaveFailed)).toBeInTheDocument();
@@ -211,7 +220,7 @@ it("says why a save failed, keeps the form, and reads the Task again when it mov
   expect(keyOf(setAiPlan, 1)).toBe(keyOf(setAiPlan, 0));
   expect(work.getTask).toHaveBeenCalledTimes(2);
   expect(
-    within(form).getByRole("textbox", { name: a.newStepNumber(1) }),
+    within(form).getByRole("textbox", { name: field(1, a.titleLabel) }),
   ).toHaveValue("Ring Anna");
   await user.click(within(form).getByRole("button", { name: a.savePlan }));
   await waitFor(() => expect(setAiPlan).toHaveBeenCalledTimes(3));
@@ -235,6 +244,57 @@ it("cancels without writing", async () => {
   await user.click(await screen.findByRole("button", { name: a.cancel }));
   expect(screen.queryByRole("form", { name: a.writePlan })).toBeNull();
   expect(setAiPlan).not.toHaveBeenCalled();
+});
+
+it("asks before Cancel throws away what was written, and keeps it on Keep editing", async () => {
+  const user = userEvent.setup();
+  const setAiPlan = saved();
+  render(
+    rootTask(
+      phone(
+        aiTransport({
+          setAiPlan,
+          getAiPlan: vi.fn().mockResolvedValue({ plan: noPlan() }),
+        }),
+      ),
+    ),
+  );
+  await user.click(await screen.findByRole("button", { name: a.writePlan }));
+  const form = await screen.findByRole("form", { name: a.writePlan });
+  const title = within(form).getByRole("textbox", {
+    name: field(1, a.titleLabel),
+  });
+  await user.type(title, "Ring Anna");
+  await user.click(within(form).getByRole("button", { name: a.cancel }));
+  expect(within(form).getByText(a.discardQuestion)).toBeInTheDocument();
+  await user.click(within(form).getByRole("button", { name: a.keepEditing }));
+  expect(title).toHaveValue("Ring Anna");
+  await user.click(within(form).getByRole("button", { name: a.cancel }));
+  await user.click(within(form).getByRole("button", { name: a.discard }));
+  expect(screen.queryByRole("form", { name: a.writePlan })).toBeNull();
+  expect(setAiPlan).not.toHaveBeenCalled();
+});
+
+it("says over Save that nothing runs, and that a changed approved plan is approved again", async () => {
+  const user = userEvent.setup();
+  render(
+    rootTask(
+      phone(
+        aiTransport({
+          getAiPlan: vi.fn().mockResolvedValue({
+            plan: plan({
+              state: "approved",
+              approved_at: new Date().toISOString(),
+            }),
+          }),
+        }),
+      ),
+    ),
+  );
+  await user.click(await screen.findByRole("button", { name: a.editPlan }));
+  const form = await screen.findByRole("form", { name: a.writePlan });
+  expect(within(form).getByText(a.approveLead)).toBeInTheDocument();
+  expect(within(form).getByText(a.saveNoteApproved)).toBeInTheDocument();
 });
 
 it("offers no form where Claude can be asked, and none where the host does not answer set_ai_plan", async () => {

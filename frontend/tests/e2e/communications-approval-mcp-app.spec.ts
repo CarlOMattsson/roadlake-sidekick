@@ -381,9 +381,7 @@ test("an answer that decided nothing is not shown as an approval", async ({
   await expect(app.getByRole("alert")).toHaveText(
     "Godkännandet sparades inte. Försök igen.",
   );
-  await expect(app.locator(".comm-draft__meta")).toHaveText(
-    /^Klart att granska/,
-  );
+  await expect(app.locator(".comm-draft__meta")).toHaveText(/^Att granska/);
 });
 
 test("a text that changed before the tap is shown, and asks for a new one; offline nothing can be approved", async ({

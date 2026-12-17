@@ -4,16 +4,16 @@
  */
 const aiStepEn = {
   /** Who does the Step. */
-  performer: { owner: "You", ai: "AI" },
+  performer: { owner: "You", ai: "Claude" },
   /** Who does the Step, as the object of "Performed by". */
-  performedBy: { owner: "you", ai: "AI" },
+  performedBy: { owner: "you", ai: "Claude" },
   /** Where an AI Step stands; absent for a done Step. */
   status: {
     waiting: "waiting",
-    ready: "ready",
+    ready: "ready to run",
     running: "running",
-    to_review: "to review",
-    needs_input: "question",
+    to_review: "review the result",
+    needs_input: "question for you",
     failed: "failed",
     stopped: "stopped",
     exhausted: "out of attempts",
@@ -28,14 +28,14 @@ const aiStepEn = {
 export type AiStepLabels = typeof aiStepEn;
 
 const aiStepSv: AiStepLabels = {
-  performer: { owner: "Du", ai: "AI" },
-  performedBy: { owner: "dig", ai: "AI" },
+  performer: { owner: "Du", ai: "Claude" },
+  performedBy: { owner: "dig", ai: "Claude" },
   status: {
     waiting: "väntar",
-    ready: "redo",
+    ready: "redo att köras",
     running: "pågår",
-    to_review: "att granska",
-    needs_input: "fråga",
+    to_review: "granska resultatet",
+    needs_input: "fråga till dig",
     failed: "misslyckades",
     stopped: "stoppad",
     exhausted: "försöken slut",

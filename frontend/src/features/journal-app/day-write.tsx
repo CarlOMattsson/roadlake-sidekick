@@ -5,6 +5,7 @@ import { KeyScope } from "../mcp-apps/ui/key-scope";
 import { PlusIcon } from "../mcp-apps/ui/icons";
 import type { RoomHeadButton } from "../mcp-apps/ui/room-head";
 import { ownerNoon } from "../mcp-apps/app-timezone";
+import { isStandInId } from "./use-queued-records";
 
 /** A new entry on another day than today sits on that day (noon, owner zone); on today the server decides. */
 function occurredAtFor(
@@ -58,7 +59,8 @@ export function useDayWrite({
   const canWrite = transport.writeEntry !== undefined && !failedDate;
   const [addOpen, setAddOpen] = useState(false);
   const [composing, setComposing] = useState(composeFirst && canWrite);
-  const [created, setCreated] = useState(false);
+  // Where the last new entry was saved: on the server, or on the phone (its outbox holds it until there is a network).
+  const [created, setCreated] = useState<"server" | "phone" | false>(false);
   const panelId = useId();
   const { page } = frame;
 
@@ -77,8 +79,10 @@ export function useDayWrite({
     : tellMore;
   // With a tag chosen the view is a list over many days and no day is shown, so + has no day to write on: pressing it
   // clears the filter, which brings the day back, and then opens what + opens on a day. The + itself never goes.
-  const addAction =
-    filtered && openAdd
+  // While an entry is being written there is no +: a second press has nothing to start (astra 2026-12-17, D16).
+  const addAction = composing
+    ? undefined
+    : filtered && openAdd
       ? () => {
           onChange({ ...frame, tags: [] });
           openAdd();
@@ -103,7 +107,8 @@ export function useDayWrite({
       idempotencyKey,
     ).then(({ entry }) => {
       setComposing(false);
-      setCreated(true);
+      // Without a network the phone answers with a stand-in of the entry: saved there, not yet on the server.
+      setCreated(isStandInId(entry.id) ? "phone" : "server");
       // The day is read again so the entry sits where the server puts it; if that read fails the entry is added here.
       return transport.getDay(journalDate).then(
         (next) => {

@@ -75,7 +75,7 @@ describe("the draft's card", () => {
     const text = parts.findIndex((t) => t.startsWith("Hej! Tack"));
     expect(to).toBeGreaterThan(-1);
     expect(text).toBeGreaterThan(to);
-    expect(card.querySelector("strong")?.textContent).toBe("Klart att granska");
+    expect(card.querySelector("strong")?.textContent).toBe("Att granska");
     expect(card.textContent).toMatch(/Claude skrev \d\d:\d\d/);
     expect(card.dataset.form).toBe("ready");
     await userEvent.click(card);
@@ -124,7 +124,7 @@ describe("the draft editor", () => {
   it("offers Edit once the draft is ready to review", async () => {
     const draft = api(editorFrom(server({ state: "ready_for_review" })));
     render(<DraftPane labels={sv} draft={draft} />);
-    expect(standing()).toMatch(/^Klart att granska · /);
+    expect(standing()).toMatch(/^Att granska · /);
     // The text is read now, not written.
     expect(screen.queryByRole("textbox")).toBeNull();
     await settle();

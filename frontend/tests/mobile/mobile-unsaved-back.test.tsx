@@ -15,7 +15,10 @@ import {
   type RoomRegistry,
   type ShellRoomProps,
 } from "@/features/mcp-apps/sidekick-shell";
-import { useUnsavedGuard } from "@/features/mcp-apps/unsaved-guard";
+import {
+  useBackClaim,
+  useUnsavedGuard,
+} from "@/features/mcp-apps/unsaved-guard";
 
 // Capacitor's App plugin, as in mobile-platform-native.test.ts: the hardware Back button reaches the registered handler.
 type Listener = (event: unknown) => void;
@@ -128,6 +131,54 @@ it("Android Back without edits goes back at once, and leaves the app at the root
   });
   expect(screen.queryByText("Släng ändringarna?")).toBeNull();
   expect(screen.getByRole("button", { name: "open" })).toBeVisible();
+
+  act(() => {
+    pressAndroidBack();
+  });
+  expect(exitApp).toHaveBeenCalledTimes(1);
+});
+
+/** A root view with a writing mode of its own (the journal's new entry): while it writes, it takes Back. */
+function Writer() {
+  const [writing, setWriting] = useState(false);
+  useBackClaim(writing ? () => setWriting(false) : undefined);
+  return writing ? (
+    <input aria-label="note" />
+  ) : (
+    <button type="button" onClick={() => setWriting(true)}>
+      write
+    </button>
+  );
+}
+const writerRooms = Object.fromEntries(
+  ROOM_IDS.map((room) => [room, Writer]),
+) as unknown as RoomRegistry;
+
+it("Android Back at the root closes a writing view that claims it, and leaves the app only after", async () => {
+  const platform = await createNativePlatform();
+  const off = { current: undefined as (() => void) | undefined };
+  render(
+    <SidekickShell
+      locale="sv"
+      rooms={writerRooms}
+      start={{ room: "work", view: "board" }}
+      full
+      features={LOCAL}
+      registerBack={(handler) => {
+        off.current?.();
+        off.current = handler ? platform.onBack(handler) : undefined;
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "write" }));
+  expect(screen.getByLabelText("note")).toBeInTheDocument();
+
+  act(() => {
+    pressAndroidBack();
+  });
+  expect(exitApp).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText("note")).toBeNull();
+  expect(screen.getByRole("button", { name: "write" })).toBeVisible();
 
   act(() => {
     pressAndroidBack();

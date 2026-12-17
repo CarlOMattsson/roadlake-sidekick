@@ -184,6 +184,70 @@ const full4: ConnectionsRead = {
 
 afterEach(() => cleanup());
 
+describe("the connection in use (current)", () => {
+  const thisPhone: ConnectionRecord = { ...tablet, current: true };
+
+  it("marks this phone in place of its kind, puts it first, and offers no Återkalla but says where to disconnect it", () => {
+    const { transport } = makeTransport();
+    renderView({ items: [phone, thisPhone], truncated: false }, transport);
+
+    const rows = screen
+      .getByRole("list", { name: "Anslutningar" })
+      .querySelectorAll("li");
+    expect(rows[0]).toHaveTextContent("Surfplatta");
+    expect(within(rows[0]!).getByText("Den här telefonen")).toBeVisible();
+    expect(
+      within(rows[0]!).getByText(
+        /Du kopplar från den här telefonen i Inställningar\./,
+      ),
+    ).toBeVisible();
+    // The server never lets a device revoke itself, so the row has no button that would only be refused.
+    expect(
+      screen.queryByRole("button", { name: "Återkalla Surfplatta" }),
+    ).toBeNull();
+    expect(within(rows[1]!).getByText("Telefon")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Återkalla Pixel 8" }),
+    ).toBeVisible();
+  });
+
+  it("says first in the question that another kind of connection is the one in use", async () => {
+    const user = userEvent.setup();
+    const { transport, revokeConnection } = makeTransport();
+    renderView(
+      { items: [{ ...token, current: true }], truncated: false },
+      transport,
+    );
+
+    expect(screen.getByText("Den här anslutningen")).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Återkalla Skrivbordstoken" }),
+    );
+    const question = screen.getByRole("group", {
+      name: "Återkalla åtkomsten för Skrivbordstoken?",
+    });
+    const lines = [...question.querySelectorAll(".control-confirm-detail")].map(
+      (line) => line.textContent,
+    );
+    expect(lines[0]).toBe(
+      "Det här är anslutningen du använder nu. Sidekick slutar svara här direkt.",
+    );
+    expect(revokeConnection).not.toHaveBeenCalled();
+  });
+
+  it("says it in English too", () => {
+    const { transport } = makeTransport();
+    renderView({ items: [thisPhone], truncated: false }, transport, {
+      labels: controlEn,
+    });
+
+    expect(screen.getByText("This phone")).toBeVisible();
+    expect(
+      screen.getByText(/You disconnect this phone in Settings\./),
+    ).toBeVisible();
+  });
+});
+
 describe("the list of connections", () => {
   it("lists the active ones first with kind, last use and end, and counts them", () => {
     const { transport } = makeTransport();
@@ -452,7 +516,9 @@ describe("Återkalla", () => {
     await user.click(screen.getByRole("button", { name: "Återkalla Pixel 8" }));
 
     expect(
-      screen.getByText("Telefonen ber dig bekräfta i nästa steg."),
+      screen.getByText(
+        "Sedan bekräftar du med skärmlåset på den här telefonen.",
+      ),
     ).toBeVisible();
   });
 

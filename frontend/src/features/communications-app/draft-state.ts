@@ -108,6 +108,27 @@ export function saveLine(editor: DraftEditor): SaveLine {
   return editor.server ? "saved" : null;
 }
 
+/** The parts of a reply an approval covers, as the owner reads them: what a change since they looked can have touched. */
+export type DraftPart = "recipients" | "from" | "subject" | "thread" | "text";
+
+const PARTS: readonly (readonly [
+  DraftPart,
+  (draft: ServerDraft) => unknown,
+])[] = [
+  ["recipients", (draft) => draft.recipients],
+  ["from", (draft) => [draft.provider, draft.account]],
+  ["subject", (draft) => draft.subject],
+  ["thread", (draft) => draft.replyTarget],
+  ["text", (draft) => draft.body],
+];
+
+/** What differs between the copy the owner saw and the one the server holds now, in the letter's order. */
+export function changedParts(seen: ServerDraft, now: ServerDraft): DraftPart[] {
+  return PARTS.flatMap(([part, of]) =>
+    JSON.stringify(of(seen)) === JSON.stringify(of(now)) ? [] : [part],
+  );
+}
+
 export type DraftEditor = {
   /** The server copy the text on screen rests on; null before the matter has an open draft. */
   server: ServerDraft | null;
@@ -138,6 +159,8 @@ export type DraftEditor = {
    * (`changed`, or `withdrawn` when it took an approval with it), or 24 hours have passed (`lapsed`).
    */
   notice: "changed" | "withdrawn" | "lapsed" | null;
+  /** What a `changed` or `withdrawn` notice found changed; empty when it could not tell, and with no notice. */
+  changes: readonly DraftPart[];
 };
 
 export type DraftAction =
@@ -172,6 +195,7 @@ export const EMPTY_EDITOR: DraftEditor = {
   refused: null,
   confirmation: null,
   notice: null,
+  changes: [],
 };
 
 /** The open draft of a matter's drafts (newest first), with its text. A closed draft is not the one being written. */
@@ -244,17 +268,32 @@ function sameText(
   return a.body === b.body && a.label.trim() === b.label.trim();
 }
 
-/** What a fresh read says of the copy the owner was looking at (see DraftEditor.notice). */
+/** What a fresh read says of the copy the owner was looking at (see DraftEditor.notice), and what changed in it. */
 function noticeAfter(
-  { server: held, notice }: DraftEditor,
+  { server: held, notice, changes }: DraftEditor,
   draft: ServerDraft | null,
-): DraftEditor["notice"] {
-  if (!held || draft?.id !== held.id || isLocked(draft.state)) return null;
+): Pick<DraftEditor, "notice" | "changes"> {
+  const none = { notice: null, changes: [] };
+  if (!held || draft?.id !== held.id || isLocked(draft.state)) return none;
   if (draft.digest !== held.digest) {
-    if (held.state === "approved") return "withdrawn";
-    return held.state === "ready_for_review" ? "changed" : notice;
+    const next =
+      held.state === "approved"
+        ? "withdrawn"
+        : held.state === "ready_for_review"
+          ? "changed"
+          : notice;
+    if (next === null) return none;
+    // A second change under the same notice adds to what the first one named.
+    const before = next === notice ? changes : [];
+    const found = changedParts(held, draft);
+    return {
+      notice: next,
+      changes: PARTS.map(([part]) => part).filter(
+        (part) => before.includes(part) || found.includes(part),
+      ),
+    };
   }
-  return draft.state === "approved" ? null : notice;
+  return draft.state === "approved" ? none : { notice, changes };
 }
 
 export function draftReducer(
@@ -279,7 +318,7 @@ export function draftReducer(
         return {
           ...editorFrom(draft),
           failed: state.failed,
-          notice: noticeAfter(state, draft),
+          ...noticeAfter(state, draft),
           // Another version says by itself how it went.
           refused:
             draft?.version === state.server?.version ? state.refused : null,
@@ -318,6 +357,7 @@ export function draftReducer(
         dirty: !sameText({ body, label }, base),
         failed: false,
         notice: null,
+        changes: [],
       };
     }
     case "saveStarted":
@@ -328,6 +368,7 @@ export function draftReducer(
         refused: null,
         confirmation: null,
         notice: null,
+        changes: [],
       };
     case "saved": {
       const sent = action.sent ?? state.server ?? { body: "", label: "" };
@@ -359,6 +400,7 @@ export function draftReducer(
         refused: null,
         confirmation: null,
         notice: null,
+        changes: [],
       };
     case "decided":
       return {
@@ -409,6 +451,7 @@ export function draftReducer(
               decisions: undefined,
             },
             notice: state.server.state === "approved" ? "lapsed" : null,
+            changes: [],
             stale: true,
           }
         : state;

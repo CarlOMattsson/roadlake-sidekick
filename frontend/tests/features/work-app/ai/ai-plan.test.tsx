@@ -189,25 +189,17 @@ it("reads no plan for a Task that is not marked", async () => {
 
 /* 3. A draft */
 
-it("shows the draft's Steps with who does them and opens an AI Step to what it will do", async () => {
-  const user = userEvent.setup();
+it("sums up the draft before its button: what Claude does with its whole instruction, the owner's share, the cost", async () => {
   render(rootTask(aiTransport()));
   const card = (await screen.findByRole("heading", { name: a.heading }))
     .parentElement as HTMLElement;
   expect(await within(card).findByText(a.draft)).toBeInTheDocument();
-  expect(within(card).getByText(ownerStep.title)).toBeInTheDocument();
-  expect(
-    within(card).getByRole("img", { name: "Performed by you" }),
-  ).toBeInTheDocument();
-  expect(
-    within(card).getByRole("img", { name: "Performed by AI" }),
-  ).toBeInTheDocument();
-  expect(
-    within(card).queryByText("Find three prices for the service"),
-  ).toBeNull();
-  await user.click(
-    within(card).getByRole("button", { name: a.detailsFor(aiStep.title) }),
-  );
+  expect(within(card).getByText(a.claudeDoes(1, 2))).toBeInTheDocument();
+  // Claude's Step by its place in the Task, its instruction open: nothing of what is approved is folded away.
+  expect(within(card).getByText(a.stepNumber(2))).toBeInTheDocument();
+  expect(within(card).getByText(aiStep.title)).toBeInTheDocument();
+  expect(within(card).queryByText(ownerStep.title)).toBeNull();
+  expect(within(card).getByText(a.ownerDoes(1))).toBeInTheDocument();
   expect(
     within(card).getByText("Find three prices for the service"),
   ).toBeInTheDocument();
@@ -224,9 +216,19 @@ it("shows the draft's Steps with who does them and opens an AI Step to what it w
     within(card).getByText("Asks you about the budget."),
   ).toBeInTheDocument();
   expect(within(card).getByText(a.stepBudget("0.50 USD"))).toBeInTheDocument();
+  expect(within(card).getByText(a.costRun(1)).nextSibling).toHaveTextContent(
+    "0.50 USD",
+  );
+  expect(within(card).getByText(a.costTask).nextSibling).toHaveTextContent(
+    "2.00 USD",
+  );
+  // The consequence comes before the button, which is the last thing of the decision.
+  const consequence = within(card).getByText(a.approveLead);
+  const button = within(card).getByRole("button", { name: a.approve });
   expect(
-    within(card).getByText(a.budget("0.50 USD", "2.00 USD")),
-  ).toBeInTheDocument();
+    consequence.compareDocumentPosition(button) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });
 
 it("approves exactly the digest it read, then shows the approval time and drops the button", async () => {
@@ -277,7 +279,7 @@ it("offers no approval when the host does not answer approve_ai_plan", async () 
   expect(screen.queryByRole("button", { name: a.approve })).toBeNull();
 });
 
-it("says a plan is approved on one line with its Steps folded, and unfolds them", async () => {
+it("says a plan is approved on one line with where Claude's Steps stand, and unfolds the plan", async () => {
   const user = userEvent.setup();
   render(
     rootTask(
@@ -291,13 +293,15 @@ it("says a plan is approved on one line with its Steps folded, and unfolds them"
       }),
     ),
   );
-  const fold = await screen.findByRole("button", { name: a.showSteps(2) });
-  expect(screen.queryByText(a.budget("0.50 USD", "2.00 USD"))).toBeNull();
-  await user.click(fold);
+  const fold = await screen.findByRole("button", { name: a.showPlan });
   expect(
-    screen.getByText(a.budget("0.50 USD", "2.00 USD")),
+    screen.getByText(`${a.claudeDoes(1, 2)} · ${a.progress.review(1)}`),
   ).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: a.hideSteps })).toHaveAttribute(
+  expect(screen.queryByText(a.costTask)).toBeNull();
+  await user.click(fold);
+  expect(screen.getByText(a.costTask)).toBeInTheDocument();
+  expect(screen.getByText("Find three prices for the service")).toBeVisible();
+  expect(screen.getByRole("button", { name: a.hidePlan })).toHaveAttribute(
     "aria-expanded",
     "true",
   );
@@ -414,7 +418,7 @@ it("keeps the Swedish and English words in step, nested objects included", () =>
 
 /* 8. The Step mark */
 
-it("marks who does each Step in a Task with an AI Step, and where the AI Step stands", async () => {
+it("marks a Claude Step in a Task with an AI Step, and where it stands; an owner Step goes unmarked", async () => {
   render(rootTask(aiTransport()));
   const row = await screen.findByText(
     (_, node) =>
@@ -424,11 +428,13 @@ it("marks who does each Step in a Task with an AI Step, and where the AI Step st
   );
   const list = row.closest("ul") as HTMLElement;
   expect(
-    within(list).getByRole("img", { name: "Performed by AI, to review" }),
+    within(list).getByRole("img", {
+      name: "Performed by Claude, review the result",
+    }),
   ).toBeInTheDocument();
   expect(
-    within(list).getByRole("img", { name: "Performed by you" }),
-  ).toBeInTheDocument();
+    within(list).queryByRole("img", { name: "Performed by you" }),
+  ).toBeNull();
 });
 
 it("draws no Step marks in a Task without an AI Step", async () => {

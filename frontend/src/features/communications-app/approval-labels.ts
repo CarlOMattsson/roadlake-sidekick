@@ -1,4 +1,4 @@
-import type { Missing } from "./draft-state";
+import type { DraftPart, Missing } from "./draft-state";
 import type { Delivery, SourceKind } from "./transport";
 
 /**
@@ -15,7 +15,7 @@ export const approvalEn = {
   subject: "Subject",
   about: "Reply to",
   /** The fold under the matter's own thread that holds its id and account. */
-  threadDetails: "Details",
+  threadDetails: "Thread details",
   toThread: "The reply goes in the thread",
   noSubject: "None given",
   noAccount: "account not given",
@@ -66,12 +66,28 @@ export const approvalEn = {
     "Fill in the service, account and recipients of the reply in the matter I have open in Communications, and set it to ready for review.",
   /** The copy on screen was not the last word. */
   changed: "The draft has changed",
-  changedBody: "Read the new text before you approve.",
+  changedBody: "Read it again before you approve.",
   withdrawn: "The approval no longer holds",
   withdrawnBody:
     "The draft has changed since you approved it. Read it and approve again.",
   lapsed: "The approval expired after 24 hours",
   lapsedBody: "Read the text and approve again if it still holds.",
+  /** What a change touched, in a list after "Changed:". */
+  partNames: {
+    recipients: "the recipients",
+    from: "the sender",
+    subject: "the subject",
+    thread: "the thread",
+    text: "the text",
+  } satisfies Record<DraftPart, string>,
+  changedWhat: (parts: string) => `Changed: ${parts}.`,
+  changedSince: (parts: string) => `Changed since you approved: ${parts}.`,
+  approveAgain: "Read the draft and approve again.",
+  /** After a field's name in the letter when it changed since the owner looked. */
+  changedMark: "changed",
+  /** The state line once a change or the clock has taken an approval: the review is due again. */
+  stateWithdrawn: "Changed after approval",
+  stateLapsed: "Needs approving again",
   behind: "Couldn’t get the latest version",
   behindBody: "The draft may have changed, so nothing can be approved now.",
   unsure: "It’s unclear whether your choice was saved",
@@ -159,7 +175,7 @@ export const approvalSv: ApprovalLabels = {
   from: "Från",
   subject: "Ämne",
   about: "Svar på",
-  threadDetails: "Detaljer",
+  threadDetails: "Tråddetaljer",
   toThread: "Svaret går i tråden",
   noSubject: "Inget angivet",
   noAccount: "kontot är inte angivet",
@@ -201,12 +217,25 @@ export const approvalSv: ApprovalLabels = {
   askFillText:
     "Fyll i tjänst, konto och mottagare för svaret i ärendet jag har öppet i Kommunikation, och markera det som klart att granska.",
   changed: "Utkastet har ändrats",
-  changedBody: "Läs den nya texten innan du godkänner.",
+  changedBody: "Läs det igen innan du godkänner.",
   withdrawn: "Godkännandet gäller inte längre",
   withdrawnBody:
     "Utkastet har ändrats sedan du godkände det. Läs det och godkänn på nytt.",
   lapsed: "Godkännandet gick ut efter 24 timmar",
   lapsedBody: "Läs texten och godkänn på nytt om den fortfarande gäller.",
+  partNames: {
+    recipients: "mottagarna",
+    from: "avsändaren",
+    subject: "ämnet",
+    thread: "tråden",
+    text: "texten",
+  },
+  changedWhat: (parts) => `Ändrat: ${parts}.`,
+  changedSince: (parts) => `Ändrat sedan du godkände: ${parts}.`,
+  approveAgain: "Läs utkastet och godkänn på nytt.",
+  changedMark: "ändrat",
+  stateWithdrawn: "Ändrat efter godkännande",
+  stateLapsed: "Behöver godkännas igen",
   behind: "Det senaste kunde inte hämtas",
   behindBody: "Utkastet kan ha ändrats, så inget går att godkänna just nu.",
   unsure: "Det är oklart om ditt val sparades",

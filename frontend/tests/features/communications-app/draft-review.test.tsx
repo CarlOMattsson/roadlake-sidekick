@@ -154,9 +154,9 @@ describe("the reply before it is approved", () => {
     show();
     const id = screen.getByText(TARGET.external_id);
     expect(id.tagName).toBe("BDI");
-    // Folded under "Detaljer"; the line says the matter's own thread first.
+    // Folded under "Tråddetaljer"; the line says the matter's own thread first.
     expect(id.closest("details")?.querySelector("summary")?.textContent).toBe(
-      "Detaljer",
+      "Tråddetaljer",
     );
     expect(id.closest(".comm-letter__id")?.textContent).toBe(
       "Ärendets tråd · Id: thread-17 · Konto: privat",
@@ -276,8 +276,56 @@ describe("the reply before it is approved", () => {
 
   it("says when the text is another than the one last seen", () => {
     show({}, { editor: { notice: "changed" } });
+    expect(screen.getByText("Läs det igen innan du godkänner.")).toBeTruthy();
+  });
+
+  it.each([
+    [
+      communicationsSv,
+      "Ändrat efter godkännande",
+      "Ändrat sedan du godkände: mottagarna och texten. Läs utkastet och godkänn på nytt.",
+      "Till (2) · ändrat",
+    ],
+    [
+      communicationsEn,
+      "Changed after approval",
+      "Changed since you approved: the recipients and the text. Read the draft and approve again.",
+      "To (2) · changed",
+    ],
+  ] as const)(
+    "says a change took the approval, names what changed and marks it in the letter, before Approve (%#)",
+    (labels, state, body, mark) => {
+      show(
+        {},
+        {
+          labels,
+          editor: { notice: "withdrawn", changes: ["recipients", "text"] },
+        },
+      );
+      const meta = document.querySelector(".comm-draft__meta");
+      expect(meta?.querySelector("strong")?.textContent).toBe(state);
+      expect(screen.getByText(labels.approval.withdrawn)).toBeTruthy();
+      expect(screen.getByText(body)).toBeTruthy();
+      const letter = document.querySelector(".comm-letter") as HTMLElement;
+      const changed = letter.querySelectorAll("[data-changed] > dt");
+      expect([...changed].map((one) => one.textContent)).toEqual([mark]);
+      // Approving again is still possible, and only after the whole letter.
+      const approve = button(labels.approval.approve);
+      expect(
+        letter.compareDocumentPosition(approve) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+
+  it("says the approval ran out with a clock, not a tick, and asks for it again", () => {
+    show({}, { editor: { notice: "lapsed" } });
+    const meta = document.querySelector(".comm-draft__meta");
+    expect(meta?.textContent).toBe("Behöver godkännas igen");
     expect(
-      screen.getByText("Läs den nya texten innan du godkänner."),
+      screen.getByText(
+        "Läs texten och godkänn på nytt om den fortfarande gäller.",
+      ),
     ).toBeTruthy();
   });
 
@@ -495,7 +543,7 @@ describe("hidden characters", () => {
 
 it("says every state in English too", () => {
   const states = [
-    ["ready_for_review", "Ready to review", "Approve draft"],
+    ["ready_for_review", "To review", "Approve draft"],
     ["approved", "Approved", "Withdraw approval"],
     ["delivery_pending", "Being sent", null],
     ["delivery_unknown", "Unclear if it was sent", "Open again"],

@@ -52,11 +52,11 @@ it("draws no Run button and no cost where the server runner is off", async () =>
   render(
     rootTask(serving({ getAiPlan: vi.fn().mockResolvedValue({ plan: off }) })),
   );
-  await user.click(await screen.findByRole("button", { name: a.showSteps(2) }));
-  expect(
-    screen.getByText(a.budget("0.50 USD", "2.00 USD")),
-  ).toBeInTheDocument();
-  expect(screen.queryByText(/used so far/)).toBeNull();
+  await user.click(await screen.findByRole("button", { name: a.showPlan }));
+  expect(screen.getByText(a.costTask).nextSibling).toHaveTextContent(
+    "2.00 USD",
+  );
+  expect(screen.queryByText(a.costSpent)).toBeNull();
   expect(screen.queryByText(/AI this month/)).toBeNull();
   expect(screen.queryByRole("button", { name: a.run })).toBeNull();
 });
@@ -72,7 +72,7 @@ it("draws no Run button when the next Step is not one the server may run", async
     ),
   );
   expect(
-    await screen.findByRole("button", { name: a.showSteps(2) }),
+    await screen.findByRole("button", { name: a.showPlan }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: a.run })).toBeNull();
 });
@@ -84,7 +84,7 @@ it("draws no Run button when the host does not answer run_ai_plan", async () => 
     ),
   );
   expect(
-    await screen.findByRole("button", { name: a.showSteps(2) }),
+    await screen.findByRole("button", { name: a.showPlan }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: a.run })).toBeNull();
 });
@@ -381,13 +381,11 @@ it("adds the Task's cost to the folded budget only once it is above zero", async
   expect(
     await screen.findByRole("button", { name: a.run }),
   ).toBeInTheDocument();
-  expect(screen.queryByText(/used so far/)).toBeNull();
-  await user.click(screen.getByRole("button", { name: a.showSteps(2) }));
-  expect(
-    screen.getByText(
-      `${a.budget("0.50 USD", "2.00 USD")} ${a.spent("0.12 USD")}`,
-    ),
-  ).toBeInTheDocument();
+  expect(screen.queryByText(a.costSpent)).toBeNull();
+  await user.click(screen.getByRole("button", { name: a.showPlan }));
+  expect(screen.getByText(a.costSpent).nextSibling).toHaveTextContent(
+    "0.12 USD",
+  );
   expect(screen.queryByText(/AI this month/)).toBeNull();
 });
 
@@ -406,10 +404,10 @@ it("shows the month's AI cost only where the instance shows AI cost", async () =
       }),
     ),
   );
-  await user.click(await screen.findByRole("button", { name: a.showSteps(2) }));
-  expect(
-    screen.getByText(a.month("1.20 USD", "50.00 USD")),
-  ).toBeInTheDocument();
+  await user.click(await screen.findByRole("button", { name: a.showPlan }));
+  expect(screen.getByText(a.costMonth).nextSibling).toHaveTextContent(
+    a.ofCap("1.20 USD", "50.00 USD"),
+  );
   // A Task that has cost nothing says nothing about it.
-  expect(screen.queryByText(/used so far/)).toBeNull();
+  expect(screen.queryByText(a.costSpent)).toBeNull();
 });

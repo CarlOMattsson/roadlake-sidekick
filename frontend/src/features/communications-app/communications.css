@@ -670,7 +670,13 @@
 /* The muted tone is too weak on the chosen fill in the dark. */
 .sidekick-communications
   .comm-paper[data-form="approved"]
-  :is(.comm-paper__kick, .comm-paper__foot, .comm-letter__id, dt) {
+  :is(
+    .comm-paper__kick,
+    .comm-paper__foot,
+    .comm-letter__id,
+    .comm-letter__name,
+    dt
+  ) {
   color: var(--sk-fg);
 }
 .sidekick-communications button.comm-paper[data-form="failed"] {
@@ -751,7 +757,12 @@
   font: var(--sk-type-row);
   overflow-wrap: anywhere;
 }
-.sidekick-communications .comm-letter__address {
+/* A value that changed since the owner looked: its name says so in words, in the warning's colour. */
+.sidekick-communications .comm-letter__changed {
+  color: var(--sk-warning-fg);
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-communications .comm-letter__name {
   font: var(--sk-type-meta);
   color: var(--sk-muted);
 }

@@ -359,7 +359,7 @@ export const journalSv: JournalLabels = {
   untitledDraft: "Utkast utan titel",
   draft: "Utkast",
   draftNote: "Inget sparas förrän du sparar utkastet som anteckning.",
-  titleLabel: "Titel",
+  titleLabel: "Rubrik",
   summaryLabel: "Sammanfattning",
   noDraftSummary: "Ingen sammanfattning.",
   originalUnchanged: "Original, oförändrat",

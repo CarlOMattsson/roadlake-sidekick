@@ -137,6 +137,7 @@ export function SidekickShell({
   // and Back under it names the room Control was opened from (designsystem §3 "Rumsremsan": a missing strip read as a jump of the head). Its room in the strip
   // goes back to that room's layer, as Back does.
   const inControl = nav.stacks[nav.active].at(-1)?.room === "control";
+  const topLayer = layersOf(nav, nav.active).at(-1);
   const { wide, phone, shellEl } = useFrame(full);
   const roomStrip = useRoomStrip({
     primary: primaryRooms,
@@ -285,7 +286,7 @@ export function SidekickShell({
     kind: "back" | "root" | SplitAsk["kind"],
     split?: SplitAsk,
   ) {
-    const layer = layersOf(nav, nav.active).at(-1)?.id;
+    const layer = topLayer?.id;
     if (layer === undefined) return;
     askFrom.current = document.activeElement as HTMLElement | null;
     setAsk({ kind, layer, split });
@@ -293,8 +294,7 @@ export function SidekickShell({
 
   /** The Back of the row, the tab and the system: one layer back, after asking when the layer holds unsaved edits. */
   function requestBack() {
-    const top = layersOf(nav, nav.active).at(-1);
-    if (top && unsaved.isDirty([top.id])) askFirst("back");
+    if (topLayer && unsaved.isDirty([topLayer.id])) askFirst("back");
     else back();
   }
 
@@ -358,10 +358,12 @@ export function SidekickShell({
     dispatch({ type: "back" });
   }
 
-  // System Back (a host that registers it) goes one layer back, as the Back row does; at the root it is the host's.
+  // System Back (a host that registers it) goes one layer back, as the Back row does; at the root it is the host's. A
+  // writing view on the layer on top takes it first (useBackClaim): it closes, or asks, and nothing written is lost.
   const systemBack = useRef<() => boolean>(() => false);
   useEffect(() => {
     systemBack.current = () => {
+      if (!ask && unsaved.takeBack(topLayer?.id)) return true;
       if (mode !== "local" || !canGoBack(nav)) return false;
       // A second Back while the question is open is `unsavedKeep`.
       if (ask) keepEditing();
@@ -528,7 +530,7 @@ export function SidekickShell({
               locale={locale}
               paneEls={paneEls}
               roomProps={roomProps}
-              setUnsaved={unsaved.set}
+              unsaved={unsaved}
               strip={strip}
               backSlot={showBack ? backSlot : null}
               headSlot={headOn ? headSlot : null}

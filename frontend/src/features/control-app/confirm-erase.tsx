@@ -7,7 +7,7 @@ import { useEffect, useId, useRef } from "react";
  * is on its way (`busy`) neither button answers.
  *
  * `subject` names the one record the question is about (its title, on its own line, so the owner can check it before
- * the phone's own question); `detail` says what the removal costs; `note` is a last, quiet line (the phone asks for its
+ * the phone's own question); `detail` says what the removal costs, a sentence a paragraph; `note` is a last, quiet line (the phone asks for its
  * lock next). Detail and note are part of the group's description. The box is neutral, not an error: the owner asked for
  * this, and only the red button is the destructive act. It scrolls itself into view, so a question opened low in a list
  * is read whole.
@@ -25,7 +25,8 @@ export function ConfirmErase({
 }: {
   question: string;
   subject?: string;
-  detail?: string;
+  /** One sentence, or several that each stand as a paragraph. */
+  detail?: string | readonly string[];
   note?: string;
   yes: string;
   no: string;
@@ -56,7 +57,13 @@ export function ConfirmErase({
     node.addEventListener("keydown", onKey);
     return () => node.removeEventListener("keydown", onKey);
   }, []);
-  const described = [detail ? detailId : "", note ? noteId : ""]
+  // Each sentence of the detail is a paragraph of its own (what goes, what stays, that it cannot be undone).
+  const lines =
+    detail === undefined ? [] : typeof detail === "string" ? [detail] : detail;
+  const described = [
+    ...lines.map((_, index) => `${detailId}-${index}`),
+    note ? noteId : "",
+  ]
     .filter(Boolean)
     .join(" ");
   return (
@@ -70,11 +77,15 @@ export function ConfirmErase({
     >
       <p className="control-confirm-title">{question}</p>
       {subject ? <p className="control-confirm-subject">{subject}</p> : null}
-      {detail ? (
-        <p id={detailId} className="control-confirm-detail">
-          {detail}
+      {lines.map((line, index) => (
+        <p
+          key={index}
+          id={`${detailId}-${index}`}
+          className="control-confirm-detail"
+        >
+          {line}
         </p>
-      ) : null}
+      ))}
       {note ? (
         <p id={noteId} className="control-confirm-note">
           {note}

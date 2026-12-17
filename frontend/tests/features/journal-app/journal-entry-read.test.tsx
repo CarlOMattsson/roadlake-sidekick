@@ -413,15 +413,18 @@ describe("writing", () => {
     return { submit, onCancel };
   }
 
-  it("counts the words in the quiet line under the field, in both languages", async () => {
+  it("names the new entry and its day above the fields, and counts the words under them", async () => {
     const user = userEvent.setup();
     form();
-    expect(screen.getByText(/^Onsdag 18 mars · 0 ord$/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Ny anteckning · onsdag 18 mars" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^0 ord$/)).toBeInTheDocument();
     await user.type(
       screen.getByLabelText(journalSv.entryTextLabel),
       "en två tre",
     );
-    expect(screen.getByText(/^Onsdag 18 mars · 3 ord$/)).toBeInTheDocument();
+    expect(screen.getByText(/^3 ord$/)).toBeInTheDocument();
   });
 
   it("says 1 word and 2 words in English", async () => {
@@ -429,23 +432,22 @@ describe("writing", () => {
     form({}, journalEn);
     const text = screen.getByLabelText(journalEn.entryTextLabel);
     await user.type(text, "hello");
-    expect(screen.getByText("Wednesday 18 March · 1 word")).toBeInTheDocument();
-    await user.type(text, " there");
     expect(
-      screen.getByText("Wednesday 18 March · 2 words"),
+      screen.getByRole("heading", { name: "New entry · Wednesday 18 March" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("1 word")).toBeInTheDocument();
+    await user.type(text, " there");
+    expect(screen.getByText("2 words")).toBeInTheDocument();
   });
 
-  it("draws bare fields with the placeholders, and keeps the labels as their names", () => {
+  it("draws bare fields with the placeholders under names that stay drawn", () => {
     form();
     const title = screen.getByLabelText(journalSv.titleLabel);
     const text = screen.getByLabelText(journalSv.entryTextLabel);
     expect(title).toHaveAttribute("placeholder", entryReadSv.titlePlaceholder);
     expect(text).toHaveAttribute("placeholder", entryReadSv.textPlaceholder);
-    // The labels are read out but not drawn.
-    expect(document.querySelector("label")).toHaveClass(
-      "journal-visually-hidden",
-    );
+    // The names are drawn, so they say what each field is once the placeholder has gone (astra 2026-12-17 punkt 8).
+    expect(document.querySelector("label")).toHaveClass("journal-focus-label");
     // The line "Sparas på …" and the form's heading are gone from the page.
     expect(screen.queryByText(/Sparas på/)).toBeNull();
   });

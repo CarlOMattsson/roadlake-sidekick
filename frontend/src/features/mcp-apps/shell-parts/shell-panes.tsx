@@ -82,7 +82,7 @@ export function ShellPanes({
   locale,
   paneEls,
   roomProps,
-  setUnsaved,
+  unsaved,
   strip,
   backSlot,
   headSlot,
@@ -99,8 +99,8 @@ export function ShellPanes({
     layerId: string,
     shown: boolean,
   ) => ShellRoomProps;
-  /** Where a layer reports its unsaved edits (useUnsavedGuard). */
-  setUnsaved: UnsavedRegistry["set"];
+  /** Where a layer reports its unsaved edits (useUnsavedGuard) and a view in it takes the system Back (useBackClaim). */
+  unsaved: Pick<UnsavedRegistry, "set" | "claimBack">;
   /** Whether the strip names the room above the panes. */
   strip: boolean;
   /** Where the layer on top puts its own pen and ⋯ in the Back row; null when there is no Back row. */
@@ -192,7 +192,11 @@ export function ShellPanes({
                   />
                 ) : null}
                 <UnsavedGuardContext.Provider
-                  value={{ layer: layer.id, set: setUnsaved }}
+                  value={{
+                    layer: layer.id,
+                    set: unsaved.set,
+                    claimBack: unsaved.claimBack,
+                  }}
                 >
                   <RoomSurfaceContext.Provider
                     value={{

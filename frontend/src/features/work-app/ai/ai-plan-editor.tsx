@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { onEnterKey, preventSubmit } from "../../mcp-apps/ui/enter-key";
-import { CloseIcon, PlusIcon } from "../../mcp-apps/ui/icons";
+import { PlusIcon } from "../../mcp-apps/ui/icons";
+import { Segmented } from "../../mcp-apps/ui/segmented";
 import type { WorkAiPlan, WorkAiPlanItem } from "../transport/transport";
 import type { AiLabels } from "./ai-labels";
 import type { AiPlanWrite } from "./use-ai-plan-write";
@@ -10,32 +11,42 @@ const MAX_STEPS = 12;
 const TITLE_MAX = 200;
 const GOAL_MAX = 500;
 
-/** One line of the form: a Step the Task already has (by id) or a new one the owner is adding. */
+type Performer = "owner" | "ai";
+
+/** One Step of the form: a Step the Task already has (by id) or a new one the owner is adding. */
 type Row = {
   key: number;
   stepId?: string;
   title: string;
-  performer: "owner" | "ai";
+  /** A Step the Task has already completed: listed in its place, its performer kept and not offered. */
+  done?: boolean;
+  performer: Performer;
   goal: string;
   /** The instruction an existing AI Step already has; only its goal is edited here, the rest is sent back as it is. */
   spec?: NonNullable<WorkAiPlan["steps"][number]["ai_spec"]>;
 };
 
+/**
+ * The form's Steps: every Step the Task has, in its order (the plan lists them all, state "none" included), each for
+ * the owner unless the plan says Claude. A Task without Steps starts with one new Step for Claude to write; a new plan
+ * Step is for Claude too, the reason to add one here.
+ */
 function rowsOf(plan: WorkAiPlan | undefined): Row[] {
   const rows = (plan?.steps ?? []).map((entry, index): Row => ({
     key: index,
     stepId: entry.step.id,
     title: entry.step.title,
+    done: entry.step.status === "completed",
     performer: entry.step.performer === "ai" ? "ai" : "owner",
     goal: entry.ai_spec?.goal ?? "",
     ...(entry.ai_spec ? { spec: entry.ai_spec } : {}),
   }));
   return rows.length > 0
     ? rows
-    : [{ key: 0, title: "", performer: "owner", goal: "" }];
+    : [{ key: 0, title: "", performer: "ai", goal: "" }];
 }
 
-/** What set_ai_plan takes for the form: the Steps in order, each for the owner or for AI with its instruction. */
+/** What set_ai_plan takes for the form: the Steps in order, each for the owner or for Claude with its instruction. */
 function itemsOf(rows: readonly Row[]): WorkAiPlanItem[] {
   return rows.map((row): WorkAiPlanItem => {
     const aiSpec =
@@ -52,7 +63,7 @@ function itemsOf(rows: readonly Row[]): WorkAiPlanItem[] {
   });
 }
 
-/** The first line the form cannot send yet: a new Step without a title, or an AI Step without what it will do. */
+/** The first line the form cannot send yet: a new Step without a title, or a Claude Step without its instruction. */
 function problemOf(rows: readonly Row[]): "title" | "goal" | undefined {
   if (rows.some((row) => !row.stepId && !row.title.trim())) return "title";
   if (rows.some((row) => row.performer === "ai" && !row.goal.trim()))
@@ -61,10 +72,11 @@ function problemOf(rows: readonly Row[]): "title" | "goal" | undefined {
 }
 
 /**
- * The form where the owner writes or changes a Task's plan for AI steps, for a host with no Claude to ask (the phone).
- * Each Step is for the owner (Du) or for AI, which also needs what it will do; the Steps the Task already has keep their
- * title and place, and new ones are added at the end. Saving proposes the plan: the owner approves it afterwards, from the
- * plan card. Enter in a title saves; the buttons are as big as a fingertip.
+ * The form where the owner writes or changes a Task's AI plan, for a host with no Claude to ask (the phone). It lists
+ * the Task's own Steps, numbered, each with "Vem gör steget?" (Du or Claude); a Claude Step has its "Instruktion till
+ * Claude" under it. New plan Steps are added at the end, with a labelled title and a named "Ta bort". Over "Spara
+ * planen" the form says that nothing runs and that the plan is approved afterwards (again, when it was approved). A
+ * changed form asks before "Avbryt" throws the changes away. Enter in a title saves; every control is a fingertip big.
  */
 export function AiPlanEditor({
   plan,
@@ -79,13 +91,18 @@ export function AiPlanEditor({
   onSave: (steps: WorkAiPlanItem[]) => void;
   onCancel: () => void;
 }) {
-  const [rows, setRows] = useState<Row[]>(() => rowsOf(plan));
+  const [start] = useState<Row[]>(() => rowsOf(plan));
+  const [rows, setRows] = useState<Row[]>(start);
   const [shownProblem, setShownProblem] = useState<"title" | "goal">();
+  const [asking, setAsking] = useState(false);
   const nextKey = useRef(rows.length);
-  const newField = useRef<HTMLInputElement>(null);
+  const newField = useRef<HTMLTextAreaElement>(null);
   const focusNew = useRef(false);
   const formId = useId();
   const busy = status === "busy";
+  const changed =
+    JSON.stringify(itemsOf(rows)) !== JSON.stringify(itemsOf(start));
+  const hasSteps = start.some((row) => row.stepId);
   useEffect(() => {
     if (!focusNew.current) return;
     focusNew.current = false;
@@ -94,15 +111,17 @@ export function AiPlanEditor({
 
   function change(key: number, changes: Partial<Row>) {
     setShownProblem(undefined);
+    setAsking(false);
     setRows((all) =>
       all.map((row) => (row.key === key ? { ...row, ...changes } : row)),
     );
   }
   function add() {
     focusNew.current = true;
+    setAsking(false);
     setRows((all) => [
       ...all,
-      { key: nextKey.current++, title: "", performer: "owner", goal: "" },
+      { key: nextKey.current++, title: "", performer: "ai", goal: "" },
     ]);
   }
   function submit() {
@@ -111,10 +130,13 @@ export function AiPlanEditor({
     setShownProblem(problem);
     if (!problem) onSave(itemsOf(rows));
   }
+  function cancel() {
+    if (changed) setAsking(true);
+    else onCancel();
+  }
 
-  // The new Steps are numbered among themselves, so a screen reader hears "Nytt steg 2" however far the list is.
-  let added = 0;
   const lastNew = rows.findLast((row) => !row.stepId)?.key;
+  const approved = plan?.state === "approved";
   return (
     <form
       className="work-edit work-ai-edit"
@@ -122,21 +144,58 @@ export function AiPlanEditor({
       onSubmit={preventSubmit}
       noValidate
     >
+      <p className="work-ai-meta">
+        {hasSteps ? a.editIntro : a.editIntroEmpty}
+      </p>
       <ol className="work-ai-edit-steps">
-        {rows.map((row) => {
-          const name = row.stepId ? row.title : a.newStepNumber(++added);
+        {rows.map((row, index) => {
+          // Every Step has its place in the Task ("Steg 4"); its fields are named by it, and an existing Step's
+          // Du/Claude choice by its title too.
           const fieldId = `${formId}-${row.key}`;
+          const noId = `${fieldId}-no`;
+          const number = a.stepNumber(index + 1);
+          const who = row.stepId
+            ? `${number.toLowerCase()}, ${row.title}`
+            : number.toLowerCase();
           return (
-            <li key={row.key} className="work-ai-edit-step">
-              <div className="work-ai-edit-line">
-                {row.stepId ? (
-                  <span className="work-ai-step-title">{row.title}</span>
-                ) : (
-                  <input
+            <li
+              key={row.key}
+              className="work-ai-edit-step"
+              data-performer={row.performer}
+              data-done={row.done ? "true" : undefined}
+            >
+              <div className="work-ai-edit-head">
+                <span id={noId} className="work-ai-edit-no">
+                  {number}
+                </span>
+                {row.done && <span className="work-ai-meta">{a.stepDone}</span>}
+                {!row.stepId && (
+                  <button
+                    type="button"
+                    className="sk-btn--quiet sk-btn--compact work-ai-remove"
+                    aria-label={a.removePlanStep(index + 1)}
+                    disabled={busy}
+                    onClick={() =>
+                      setRows((all) => all.filter((r) => r.key !== row.key))
+                    }
+                  >
+                    {a.remove}
+                  </button>
+                )}
+              </div>
+              {row.stepId ? (
+                <p className="work-ai-edit-title">{row.title}</p>
+              ) : (
+                <div className="work-ai-field">
+                  <label id={`${fieldId}-label`} htmlFor={fieldId}>
+                    {a.titleLabel}
+                  </label>
+                  <textarea
                     id={fieldId}
                     ref={row.key === lastNew ? newField : undefined}
-                    type="text"
-                    aria-label={name}
+                    className="work-ai-grow"
+                    rows={1}
+                    aria-labelledby={`${noId} ${fieldId}-label`}
                     maxLength={TITLE_MAX}
                     value={row.title}
                     disabled={busy}
@@ -146,93 +205,129 @@ export function AiPlanEditor({
                         : undefined
                     }
                     onChange={(event) =>
-                      change(row.key, { title: event.target.value })
+                      // A title is one line: a pasted line break becomes a space.
+                      change(row.key, {
+                        title: event.target.value.replace(/\s*\n\s*/g, " "),
+                      })
                     }
                     onKeyDown={(event) => onEnterKey(event, submit)}
                   />
-                )}
-                <select
-                  aria-label={a.performerFor(name)}
-                  value={row.performer}
-                  disabled={busy}
-                  onChange={(event) =>
-                    change(row.key, {
-                      performer: event.target.value === "ai" ? "ai" : "owner",
-                    })
-                  }
-                >
-                  <option value="owner">{a.performer.owner}</option>
-                  <option value="ai">{a.performer.ai}</option>
-                </select>
-                {!row.stepId && (
-                  <button
-                    type="button"
-                    className="sk-iconbtn"
-                    aria-label={a.removePlanStep(name)}
+                </div>
+              )}
+              {!row.done && (
+                <div className="work-ai-edit-who">
+                  <span className="work-ai-edit-label" aria-hidden="true">
+                    {a.performerLabel}
+                  </span>
+                  <Segmented<Performer>
+                    label={a.performerFor(who)}
+                    options={[
+                      { value: "owner", label: a.performer.owner },
+                      { value: "ai", label: a.performer.ai },
+                    ]}
+                    value={row.performer}
                     disabled={busy}
-                    onClick={() =>
-                      setRows((all) => all.filter((r) => r.key !== row.key))
-                    }
+                    onChange={(performer) => change(row.key, { performer })}
+                  />
+                </div>
+              )}
+              {row.performer === "ai" && !row.done && (
+                <div className="work-ai-field">
+                  <label
+                    id={`${fieldId}-goal-label`}
+                    htmlFor={`${fieldId}-goal`}
                   >
-                    <CloseIcon />
-                  </button>
-                )}
-              </div>
-              {row.performer === "ai" && (
-                <textarea
-                  aria-label={a.goalFor(name)}
-                  rows={3}
-                  maxLength={GOAL_MAX}
-                  value={row.goal}
-                  disabled={busy}
-                  aria-invalid={
-                    shownProblem === "goal" && !row.goal.trim()
-                      ? true
-                      : undefined
-                  }
-                  onChange={(event) =>
-                    change(row.key, { goal: event.target.value })
-                  }
-                />
+                    {a.goalLabel}
+                  </label>
+                  <p id={`${fieldId}-hint`} className="work-ai-hint">
+                    {a.goalHint}
+                  </p>
+                  <textarea
+                    id={`${fieldId}-goal`}
+                    className="work-ai-grow work-ai-goal"
+                    rows={3}
+                    aria-labelledby={`${noId} ${fieldId}-goal-label`}
+                    aria-describedby={`${fieldId}-hint`}
+                    maxLength={GOAL_MAX}
+                    value={row.goal}
+                    disabled={busy}
+                    aria-invalid={
+                      shownProblem === "goal" && !row.goal.trim()
+                        ? true
+                        : undefined
+                    }
+                    onChange={(event) =>
+                      change(row.key, { goal: event.target.value })
+                    }
+                  />
+                </div>
               )}
             </li>
           );
         })}
       </ol>
+      {rows.length < MAX_STEPS && (
+        <button
+          type="button"
+          className="sk-btn--quiet work-ai-add"
+          disabled={busy}
+          onClick={add}
+        >
+          <PlusIcon />
+          {a.addPlanStep}
+        </button>
+      )}
       {shownProblem && (
-        <p role="alert">
+        <p role="alert" className="work-ai-problem">
           {shownProblem === "title" ? a.planTitleRequired : a.planGoalRequired}
         </p>
       )}
       <WriteNotice status={status} labels={a} />
-      <div className="work-ai-actions">
-        <button
-          type="button"
-          className="sk-btn--primary sk-btn--compact"
-          disabled={busy}
-          onClick={submit}
-        >
-          {a.savePlan}
-        </button>
-        {rows.length < MAX_STEPS && (
-          <button
-            type="button"
-            className="sk-btn--secondary sk-btn--compact"
-            disabled={busy}
-            onClick={add}
-          >
-            <PlusIcon />
-            {a.addPlanStep}
-          </button>
+      <div className="work-ai-edit-end">
+        <p className="work-ai-consequence">
+          <strong>{a.approveLead}</strong>{" "}
+          {approved ? a.saveNoteApproved : a.saveNote}
+        </p>
+        {asking ? (
+          <div role="group" aria-label={a.discardQuestion}>
+            <p className="work-ai-consequence">{a.discardQuestion}</p>
+            <div className="work-ai-actions">
+              <button
+                type="button"
+                className="sk-btn--secondary sk-btn--compact"
+                onClick={() => setAsking(false)}
+              >
+                {a.keepEditing}
+              </button>
+              <button
+                type="button"
+                className="sk-btn--quiet sk-btn--compact"
+                onClick={onCancel}
+              >
+                {a.discard}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="work-ai-actions">
+            <button
+              type="button"
+              className="sk-btn--primary sk-btn--compact"
+              disabled={busy}
+              onClick={submit}
+            >
+              {a.savePlan}
+            </button>
+            <button
+              type="button"
+              className="sk-btn--quiet sk-btn--compact"
+              disabled={busy}
+              onClick={cancel}
+            >
+              {a.cancel}
+            </button>
+          </div>
         )}
-        <button
-          type="button"
-          className="sk-btn--quiet sk-btn--compact"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          {a.cancel}
-        </button>
       </div>
     </form>
   );

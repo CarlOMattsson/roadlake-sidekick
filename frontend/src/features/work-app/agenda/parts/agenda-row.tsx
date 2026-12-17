@@ -28,6 +28,17 @@ import { AgendaNotice, rowSpot } from "./agenda-notice";
 import { RowMenuPanel } from "./row-menu-panel";
 import type { AgendaRowContext } from "./row-context";
 
+/** The open Steps of a Task still to do, which the row's meta and ring name (0 for anything else, and for a finished Task). */
+function openStepsOf(item: WorkItemRecord): number {
+  if (
+    item.kind !== "task" ||
+    item.status === "completed" ||
+    item.status === "cancelled"
+  )
+    return 0;
+  return item.open_steps ?? 0;
+}
+
 /** The ring (or glyph) that leads a row: a button that ticks a Task done or opens it again, else the status glyph alone. */
 function RowGlyph({
   ctx,
@@ -40,6 +51,7 @@ function RowGlyph({
 }) {
   const { labels: t, disabled, offers, writes } = ctx;
   const statusText = workStatusLabel(t, item.status);
+  const steps = openStepsOf(item);
   const ring =
     item.status === "completed"
       ? offers.statusOffered("todo", item.status)
@@ -50,7 +62,11 @@ function RowGlyph({
         type="button"
         className="work-agenda-glyph"
         aria-label={fillLabel(
-          item.status === "completed" ? t.agendaReopen : t.agendaComplete,
+          item.status === "completed"
+            ? t.agendaReopen
+            : steps > 0
+              ? t.agendaCompleteWithSteps(steps)
+              : t.agendaComplete,
           { title: item.title },
         )}
         // A Task made offline cannot be ticked until it has been sent.
@@ -258,7 +274,13 @@ export function AgendaRow({
               {parentDone ? (
                 <p className="work-card-meta">{a.parentDone}</p>
               ) : (
-                <RecordMeta item={item} labels={t} now={now} group={group} />
+                <RecordMeta
+                  item={item}
+                  labels={t}
+                  now={now}
+                  group={group}
+                  openSteps={openStepsOf(item)}
+                />
               )}
               {!parentDone && (
                 <WaitingMeta
