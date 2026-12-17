@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +19,10 @@ import {
   type RoomHost,
 } from "@/features/mcp-apps/sidekick-rooms";
 import type { ShellRoomProps } from "@/features/mcp-apps/sidekick-shell";
+import {
+  UnsavedGuardContext,
+  createUnsavedRegistry,
+} from "@/features/mcp-apps/unsaved-guard";
 
 /** A mock that answers whatever type the caller asks for, as the transport's generic `call` does. */
 const asCall = (mock: unknown) => mock as RoomTransport["call"];
@@ -312,10 +316,12 @@ describe("Control room, the Connections view", () => {
     expect(screen.getByRole("button", { name: "Anslutningar" })).toHaveFocus();
   });
 
-  it("draws one Back only in fullscreen: the shell's, with the view's title and no Back of its own", async () => {
+  it("draws one Back only in fullscreen under the shell's Back row: the shell's, with the view's title and no Back of its own", async () => {
     const user = userEvent.setup();
     const call = vi.fn<Call>((name) => answer(name));
-    render(<ControlRoom {...hiddenProps(call, "memory")} />);
+    render(
+      <ControlRoom {...hiddenProps(call, "memory")} onBack={() => undefined} />,
+    );
 
     await user.click(
       await screen.findByRole("button", { name: "Anslutningar" }),
@@ -328,6 +334,44 @@ describe("Control room, the Connections view", () => {
     expect(
       screen.queryByRole("group", { name: "Minne och kontroll" }),
     ).toBeNull();
+  });
+
+  it("draws its own Back in fullscreen where Control is the root (the phone), and the system Back leads to the tabs too", async () => {
+    const user = userEvent.setup();
+    const call = vi.fn<Call>((name) => answer(name));
+    const registry = createUnsavedRegistry();
+    render(
+      <UnsavedGuardContext.Provider
+        value={{
+          layer: "control",
+          set: registry.set,
+          claimBack: registry.claimBack,
+        }}
+      >
+        <ControlRoom {...hiddenProps(call, "memory")} />
+      </UnsavedGuardContext.Provider>,
+    );
+    // On the tabs nothing claims the system Back: at the root it is the host's (it leaves the app).
+    await screen.findByRole("button", { name: "Anslutningar" });
+    expect(registry.takeBack("control")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Anslutningar" }));
+    expect(await screen.findByText("Pixel 8")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Tillbaka till Minne och kontroll" }),
+    ).toHaveFocus();
+
+    act(() => {
+      expect(registry.takeBack("control")).toBe(true);
+    });
+    expect(
+      await screen.findByRole("button", {
+        name: "Sidekicks minne",
+        pressed: true,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Anslutningar" })).toHaveFocus();
+    expect(registry.takeBack("control")).toBe(false);
   });
 
   it("leads Back to Borttaget when Claude opened Connections directly", async () => {

@@ -35,8 +35,8 @@ import "./next-step.css";
  * nothing here sends, approves or marks anything. "Hoppa över" (named "Hoppa över i den här omgången") takes the card
  * out of the round in the app's memory and writes nothing; the receipt bar offers Ångra.
  *
- * The card is compact (astra #77: about 120 high at 320 and 375): the headline, the reason on one line, then the main action
- * and the skip side by side. A Task of today shown here is not listed again under "Att göra idag" (home-blocks.tsx),
+ * The card is compact: the headline, the reason on one line, then the main action
+ * and the skip side by side. A Task of today shown here is not listed again under "Idag och försenat" (home-blocks.tsx),
  * so the card carries that row's ring. It is the seed of a guide that helps prioritise: one move at a time, its reason,
  * and the way on.
  *
@@ -66,7 +66,7 @@ export function NextStepBlock({
   failed: ReactNode;
   /**
    * The ring of the card's Task when it is a task of today: the same tick as the row it stands for (use-task-done.ts),
-   * since that row leaves "Att göra idag" while the card shows it. Absent for any other card.
+   * since that row leaves "Idag och försenat" while the card shows it. Absent for any other card.
    */
   ring?: { label: string; busy: boolean; onComplete: () => void };
 }) {

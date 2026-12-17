@@ -13,7 +13,7 @@ const libraryEn = {
   /** The + and the field it opens. */
   add: "Save a link or text",
   addPlaceholder: "Paste a link or a text",
-  addHint: "Claude tidies it up the next time you ask.",
+  addHint: "Claude tidies it up when you ask.",
   save: "Save",
   saving: "Saving…",
   close: "Close",
@@ -30,18 +30,30 @@ const libraryEn = {
     count === 1 ? `1 match for “${query}”` : `${count} matches for “${query}”`,
   /** The filter over the lists: the topics as chips. */
   topicFilter: "Filter by topic",
+  /** The word before the topic chips: they narrow the list, unlike the tab Topics, which lists them. */
+  topicFilterWord: "Filter",
   clear: "Clear",
   clearTopic: "Clear the topic filter",
-  nothingInTopic: "Nothing unread in this topic.",
+  nothingInTopic: "Nothing left to read in this topic.",
   nothingInTopicAll: "Nothing saved in this topic.",
   showAllTopics: "Show all topics",
+  /**
+   * The reading tab keeps three things apart: what the owner marked to read next (a priority), what else is not read
+   * yet (unread or skimmed, the reading status), and what waits for Claude (the processing). Each count says only its
+   * own group's rows.
+   */
   readNext: "Read next",
-  unread: "Unread",
-  unreadHeading: (count: number) => `Unread (${count})`,
+  readNextHeading: (count: number) => `Read next (${count})`,
+  unread: "More to read",
+  unreadHeading: (count: number) => `More to read (${count})`,
+  /** The same group when nothing is marked to read next: then it is all that is left. */
+  leftToRead: "Left to read",
+  leftToReadHeading: (count: number) => `Left to read (${count})`,
   allRead: "You have read everything you saved.",
   allReadHint: "What you have read is still under All.",
-  toProcessHeading: (count: number) => `To be tidied (${count})`,
-  toProcessHint: "Saved as it came. Claude tidies the text and adds topics.",
+  toProcessHeading: (count: number) => `Waiting to be tidied (${count})`,
+  toProcessHint:
+    "The original is saved. Claude tidies the text and adds topics when you ask.",
   askProcess: "Ask Claude to tidy",
   askProcessPhrase: "Tidy up what is waiting in my library.",
   sent: "Sent to Claude",
@@ -63,9 +75,12 @@ const libraryEn = {
     companion: "Shared text",
     vault: "From Obsidian",
   },
-  state: { added: "Added", skimmed: "Skimmed", read: "Read" },
-  stateLabel: "How far you have come",
+  /** The reading status; `added` is a source not opened to read yet. */
+  state: { added: "Unread", skimmed: "Skimmed", read: "Read" },
+  stateLabel: "Reading status",
   markRead: "Mark as read",
+  /** Read ends the priority (the server takes a read source off Read next); Undo gives both back. */
+  readUnmarked: "Read, and taken off Read next",
   memorised: "Memorised",
   memorisedBy: (cards: number) =>
     cards === 1
@@ -148,8 +163,7 @@ const libraryEn = {
     count === 1 ? "1 to read" : `${count} to read`,
   cardReadNext: (count: number) =>
     count === 1 ? "1 to read next" : `${count} to read next`,
-  cardToProcess: (count: number) =>
-    count === 1 ? "1 to be tidied" : `${count} to be tidied`,
+  cardToProcess: (count: number) => `${count} waiting to be tidied`,
   cardSources: (count: number) =>
     count === 1 ? "1 source saved" : `${count} sources saved`,
   cardTopics: (count: number) => (count === 1 ? "1 topic" : `${count} topics`),
@@ -171,7 +185,7 @@ const librarySv: LibraryLabels = {
   tabs: { reading: "Att läsa", topics: "Ämnen", all: "Alla" },
   add: "Spara en länk eller text",
   addPlaceholder: "Klistra in en länk eller en text",
-  addHint: "Claude städar den nästa gång du ber om det.",
+  addHint: "Claude bearbetar den när du ber om det.",
   save: "Spara",
   saving: "Sparar…",
   close: "Stäng",
@@ -187,18 +201,23 @@ const librarySv: LibraryLabels = {
   hitsFor: (count, query) =>
     count === 1 ? `1 träff för ”${query}”` : `${count} träffar för ”${query}”`,
   topicFilter: "Filtrera på ämne",
+  topicFilterWord: "Filtrera",
   clear: "Rensa",
   clearTopic: "Rensa ämnesfiltret",
-  nothingInTopic: "Inget oläst i det här ämnet.",
+  nothingInTopic: "Inget kvar att läsa i det här ämnet.",
   nothingInTopicAll: "Inget sparat i det här ämnet.",
   showAllTopics: "Visa alla ämnen",
   readNext: "Läs härnäst",
-  unread: "Olästa",
-  unreadHeading: (count) => `Olästa (${count})`,
+  readNextHeading: (count) => `Läs härnäst (${count})`,
+  unread: "Övrigt att läsa",
+  unreadHeading: (count) => `Övrigt att läsa (${count})`,
+  leftToRead: "Kvar att läsa",
+  leftToReadHeading: (count) => `Kvar att läsa (${count})`,
   allRead: "Du har läst allt du sparat.",
   allReadHint: "Det du har läst finns kvar under Alla.",
-  toProcessHeading: (count) => `Att bearbeta (${count})`,
-  toProcessHint: "Sparat som det kom. Claude städar texten och lägger ämnen.",
+  toProcessHeading: (count) => `Väntar på bearbetning (${count})`,
+  toProcessHint:
+    "Originalet är sparat. Claude ordnar texten och lägger till ämnen när du ber om det.",
   askProcess: "Be Claude bearbeta",
   askProcessPhrase: "Bearbeta det som väntar i mitt bibliotek.",
   sent: "Skickat till Claude",
@@ -217,9 +236,10 @@ const librarySv: LibraryLabels = {
     companion: "Delad text",
     vault: "Från Obsidian",
   },
-  state: { added: "Tillagd", skimmed: "Skummad", read: "Läst" },
-  stateLabel: "Hur långt du har kommit",
+  state: { added: "Oläst", skimmed: "Skummad", read: "Läst" },
+  stateLabel: "Lässtatus",
   markRead: "Markera som läst",
+  readUnmarked: "Läst och borttagen från Läs härnäst",
   memorised: "Memorerad",
   memorisedBy: (cards) =>
     cards === 1
@@ -294,7 +314,7 @@ const librarySv: LibraryLabels = {
   cardTopic: "Bibliotek · ämne",
   cardToRead: (count) => `${count} att läsa`,
   cardReadNext: (count) => `${count} att läsa härnäst`,
-  cardToProcess: (count) => `${count} att bearbeta`,
+  cardToProcess: (count) => `${count} väntar på bearbetning`,
   cardSources: (count) =>
     count === 1 ? "1 källa sparad" : `${count} källor sparade`,
   cardTopics: (count) => (count === 1 ? "1 ämne" : `${count} ämnen`),

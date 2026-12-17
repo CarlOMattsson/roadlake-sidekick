@@ -15,6 +15,10 @@ export const dayStripLabelsEn = {
   today: "Today",
   todayMarker: "Today",
   selected: "selected",
+  /**
+   * A day's dot, said in its name: the day has at least one note. Photos and «Gjort» never mark a day (every day has
+   * «Gjort»), so the dot always means the same thing.
+   */
   withEntries: "has entries",
   calendar: "Calendar",
   previousMonth: "Previous month",

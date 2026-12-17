@@ -102,9 +102,9 @@ const section = async (name: string | RegExp) =>
 describe("the lists", () => {
   it("has what is read next on top, then the unread without it, then what waits for Claude", async () => {
     setup();
-    const next = await section("Läs härnäst");
-    const unread = await section(/^Olästa\s*\(2\)$/);
-    const waiting = await section(/^Att bearbeta\s*\(2\)$/);
+    const next = await section(/^Läs härnäst\s*\(2\)$/);
+    const unread = await section(/^Övrigt att läsa\s*\(2\)$/);
+    const waiting = await section(/^Väntar på bearbetning\s*\(2\)$/);
     expect(within(next).getAllByRole("button")).toHaveLength(2);
     expect(within(unread).getByText(rows.heat.title)).toBeInTheDocument();
     expect(within(unread).queryByText(rows.sleep.title)).toBeNull();
@@ -145,7 +145,7 @@ describe("the lists", () => {
       ).getByRole("button", { name: "Inlärning" }),
     );
     expect(
-      await screen.findByText("Inget oläst i det här ämnet."),
+      await screen.findByText("Inget kvar att läsa i det här ämnet."),
     ).toBeInTheDocument();
     expect(
       of("list_library").some(
@@ -203,7 +203,7 @@ describe("the lists", () => {
 
   it("reads again in place when another room has written", async () => {
     const { of, rerender } = setup({}, { refreshKey: 0 });
-    await section("Läs härnäst");
+    await section(/^Läs härnäst/);
     const before = of("list_library").length;
     rerender({ refreshKey: 1 });
     await waitFor(() =>
@@ -239,7 +239,7 @@ describe("saving with +", () => {
         return itemResult(rows.captured);
       },
     });
-    await section("Läs härnäst");
+    await section(/^Läs härnäst/);
     await userEvent.click(
       screen.getByRole("button", { name: "Spara en länk eller text" }),
     );
@@ -258,7 +258,7 @@ describe("saving with +", () => {
     const { onNavigate } = setup({
       capture_to_library: () => ({ capture: { id: "queued-1" } }),
     });
-    await section("Läs härnäst");
+    await section(/^Läs härnäst/);
     await userEvent.click(
       screen.getByRole("button", { name: "Spara en länk eller text" }),
     );
@@ -278,7 +278,7 @@ describe("saving with +", () => {
         already_saved: true,
       }),
     });
-    await section("Läs härnäst");
+    await section(/^Läs härnäst/);
     await userEvent.click(
       screen.getByRole("button", { name: "Spara en länk eller text" }),
     );
@@ -289,6 +289,85 @@ describe("saving with +", () => {
     expect(
       await screen.findByText(/Finns redan|fanns redan/i),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the reading tab's groups", () => {
+  it("names what is left 'Kvar att läsa' when nothing is marked, counting its own rows", async () => {
+    const unmarked = lists.unread.items.map((one) => ({
+      ...one,
+      read_next: false,
+    }));
+    setup({
+      list_library: (args) =>
+        args.view === "read_next"
+          ? list("read_next", [])
+          : args.view === "unread"
+            ? list("unread", unmarked)
+            : lists[args.view as keyof typeof lists],
+    });
+    const left = await section(/^Kvar att läsa\s*\(4\)$/);
+    expect(within(left).getAllByRole("button")).toHaveLength(4);
+    expect(screen.queryByRole("heading", { name: /^Läs härnäst/ })).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: /^Väntar på bearbetning/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("says that Läst took the source off Läs härnäst, and Ångra gives back both", async () => {
+    const { of } = item("sleep", {
+      update_library_item: (args) => {
+        const changes = args.changes as {
+          reading_state?: string;
+          read_next?: boolean;
+        };
+        return {
+          item: {
+            ...rows.sleep,
+            reading_state: changes.reading_state ?? rows.sleep.reading_state,
+            // The server's rule: a read source is no longer next.
+            read_next:
+              changes.reading_state === "read"
+                ? false
+                : (changes.read_next ?? rows.sleep.read_next),
+            version: (args.expected_version as number) + 1,
+          },
+        };
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Läst" }));
+    expect(
+      await screen.findByText("Läst och borttagen från Läs härnäst"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ångra" }));
+    await waitFor(() => expect(of("update_library_item")).toHaveLength(2));
+    expect(of("update_library_item")[1]!.args).toMatchObject({
+      expected_version: rows.sleep.version + 1,
+      changes: { reading_state: "added", read_next: true },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Oläst" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    expect(screen.getByRole("switch", { name: "Läs härnäst" })).toBeChecked();
+  });
+
+  it("says nothing more when Läst was not marked to read next", async () => {
+    item("heat", {
+      update_library_item: () => ({
+        item: { ...rows.heat, reading_state: "read", version: 9 },
+      }),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Läst" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Läst" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    expect(screen.queryByText(/borttagen från Läs härnäst/)).toBeNull();
   });
 });
 
@@ -306,7 +385,7 @@ describe("a source", () => {
           : { item: { ...updated, reading_state: "added", version: 6 } },
     });
     const steps = screen.getByRole("group", {
-      name: "Hur långt du har kommit",
+      name: "Lässtatus",
     });
     const step = (name: string) => within(steps).getByRole("button", { name });
     expect(step("Skummad")).toHaveAttribute("aria-pressed", "true");
@@ -315,9 +394,9 @@ describe("a source", () => {
     await waitFor(() =>
       expect(step("Läst")).toHaveAttribute("aria-pressed", "true"),
     );
-    await userEvent.click(step("Tillagd"));
+    await userEvent.click(step("Oläst"));
     await waitFor(() =>
-      expect(step("Tillagd")).toHaveAttribute("aria-pressed", "true"),
+      expect(step("Oläst")).toHaveAttribute("aria-pressed", "true"),
     );
     expect(
       of("update_library_item").map((call) => call.args.expected_version),
@@ -340,7 +419,7 @@ describe("a source", () => {
     });
     await userEvent.click(screen.getByRole("button", { name: "Läst" }));
     await waitFor(() => expect(of("get_library_item")).toHaveLength(1));
-    expect(screen.getByRole("button", { name: "Tillagd" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Oläst" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -515,7 +594,7 @@ describe("a search", () => {
 
   it("lists the topics apart from the sources, each with the words that matched", async () => {
     const { onNavigate } = setup({ search_library: () => found });
-    await section("Läs härnäst");
+    await section(/^Läs härnäst/);
     await userEvent.click(
       screen.getByRole("button", { name: "Sök i biblioteket" }),
     );

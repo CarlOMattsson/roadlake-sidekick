@@ -309,12 +309,14 @@ export interface SidekickNativePlugin {
     options: QueuePurchaseOptions,
   ): Promise<{ queued: boolean; purchased?: boolean }>;
   /**
-   * Takes back a purchase that waits in the outbox and has not been tried, so nothing is sent. `takenBack: false` when
-   * none waits, it has been tried (the server may have it) or the phone is not paired.
+   * Takes back a purchase that waits in the outbox. `takenBack: true` when it had not been tried and left the outbox, so
+   * nothing is sent. `undoQueued: true` when it is being sent or has been tried (the server may have it): the opposite
+   * purchase is queued behind it, so the server ends in the asked state. Both absent or false when none waits or the
+   * phone is not paired. An older phone build never sets `undoQueued`.
    */
   takeBackPurchase(options: {
     itemId: string;
-  }): Promise<{ takenBack: boolean }>;
+  }): Promise<{ takenBack: boolean; undoQueued?: boolean }>;
   /**
    * Puts items that got no answer when they were added in the outbox, to be sent with the same key as soon as a network
    * exists. `queued: false` when they could not be kept (no pairing, a full queue, a disk failure).

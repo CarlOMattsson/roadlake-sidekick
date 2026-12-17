@@ -15,6 +15,7 @@ import com.roadlake.sidekick.share.SharedContent
 import com.roadlake.sidekick.today.Outbox
 import com.roadlake.sidekick.today.OutboxEntry
 import com.roadlake.sidekick.today.OutboxKind
+import com.roadlake.sidekick.today.TakeBack
 import com.roadlake.sidekick.widget.TodaySync
 import com.roadlake.sidekick.widget.WidgetLocale
 import com.roadlake.sidekick.widget.WidgetLocaleStore
@@ -188,15 +189,18 @@ class SidekickNativePlugin : Plugin() {
     }
 
     /**
-     * Takes back a purchase that waits in the outbox and has not been tried: `{ itemId }`. Resolves `{ takenBack }`: true
-     * when it left the queue (nothing was sent), false when none waits, it has been tried (the server may have it), or
-     * the phone is not paired. Nothing is left to send, so no sync is requested.
+     * Takes back a purchase that waits in the outbox: `{ itemId }`. Resolves `{ takenBack, undoQueued }`. `takenBack`: it left
+     * the queue unsent (nothing was requested). `undoQueued`: it was being sent or had been tried (the server may have it), so
+     * the opposite purchase is queued behind it and a sync is requested; the row then waits with the other state. Both false
+     * when none waits or the phone is not paired.
      */
     @PluginMethod
     fun takeBackPurchase(call: PluginCall) = run(call) {
         val itemId = call.getString("itemId")?.lowercase()
         if (itemId == null || !UUID.matches(itemId)) throw CompanionException("bad_request")
-        JSObject().put("takenBack", SidekickRuntime.get(context).today.takeBackPurchase(itemId))
+        val taken = SidekickRuntime.get(context).today.takeBackPurchase(itemId)
+        if (taken == TakeBack.UNDO_QUEUED) TodaySync.requestSync(context)
+        JSObject().put("takenBack", taken == TakeBack.REMOVED).put("undoQueued", taken == TakeBack.UNDO_QUEUED)
     }
 
     /**

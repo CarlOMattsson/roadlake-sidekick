@@ -143,7 +143,7 @@ for (const width of [390, 320] as const)
       "Måndag 23 november",
       "Redo att prata",
       "Morgonplan",
-      "Att göra idag (4)",
+      "Idag och försenat (4)",
       "Väntar på andra (3)",
     ]);
     await expect(
@@ -271,12 +271,12 @@ test("a task of today is ticked done with its ring, and Ångra brings it back", 
   ).toBeVisible();
   await expect(ring).toHaveCount(0);
   await expect(
-    view.getByRole("heading", { level: 3, name: "Att göra idag (3)" }),
+    view.getByRole("heading", { level: 3, name: "Idag och försenat (3)" }),
   ).toBeVisible();
   await shot(page, "complete-receipt-390-light-sv");
   await app.getByRole("button", { name: "Ångra" }).click();
   await expect(
-    view.getByRole("heading", { level: 3, name: "Att göra idag (4)" }),
+    view.getByRole("heading", { level: 3, name: "Idag och försenat (4)" }),
   ).toBeVisible();
   await expect(ring).toBeVisible();
   const writes = await calls(page, "update_task");
@@ -315,7 +315,7 @@ test("a failed read offers Försök igen, which reads the day again", async ({
   await shot(page, "error-390-dark-sv");
   await app.getByRole("button", { name: "Försök igen" }).click();
   await expect(
-    home(app).getByRole("heading", { level: 3, name: "Att göra idag (4)" }),
+    home(app).getByRole("heading", { level: 3, name: "Idag och försenat (4)" }),
   ).toBeVisible();
 });
 

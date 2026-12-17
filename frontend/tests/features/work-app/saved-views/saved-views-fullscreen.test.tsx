@@ -284,7 +284,11 @@ describe("WorkFullscreen with saved views", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Blocked" }));
 
-    expect(fake.getWorkAgenda).toHaveBeenLastCalledWith({ status: "blocked" });
+    expect(fake.getWorkAgenda).toHaveBeenLastCalledWith(
+      { status: "blocked" },
+      undefined,
+      { undated: true },
+    );
     expect(await screen.findByText("Blocked item")).toBeInTheDocument();
     expect(screen.queryByText("Agenda item")).not.toBeInTheDocument();
     expect(
@@ -453,10 +457,11 @@ describe("WorkFullscreen with saved views", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Kunder" }));
 
-    expect(fake.getWorkAgenda).toHaveBeenLastCalledWith({
-      tags: ["kund"],
-      tag_match: "all",
-    });
+    expect(fake.getWorkAgenda).toHaveBeenLastCalledWith(
+      { tags: ["kund"], tag_match: "all" },
+      undefined,
+      { undated: true },
+    );
     const filter = await screen.findByRole("group", { name: tagEn.filter });
     expect(
       await within(filter).findByRole("button", { name: "kund" }),

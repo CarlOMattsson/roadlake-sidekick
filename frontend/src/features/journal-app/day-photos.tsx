@@ -184,7 +184,7 @@ function AddPhoto({
           className="sk-btn--quiet journal-photos-add-button"
           onClick={() => chooser.current?.click()}
         >
-          {/* A photo glyph, not a second +: the + in the head writes an entry (astra D2, D3). */}
+          {/* A photo glyph, not a second +: the + in the head writes an entry. */}
           <PhotoIcon />
           <span>{t.photosAdd}</span>
         </button>

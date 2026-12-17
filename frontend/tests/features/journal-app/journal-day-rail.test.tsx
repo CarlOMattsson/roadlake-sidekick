@@ -308,7 +308,7 @@ describe("writing in a narrow frame", () => {
 
     await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
     // The form's own head (‹ Journal and Save) takes the room head's place: no Day | Week, no +, no strip, no week
-    // arrows, no day heading above the form (astra 2026-12-17 punkt 8).
+    // arrows, no day heading above the form.
     expect(container.querySelector(".journal-write-head")).not.toBeNull();
     expect(container.querySelector(".sk-room-head")).toBeNull();
     expect(

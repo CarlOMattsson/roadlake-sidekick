@@ -290,6 +290,14 @@
   vertical-align: 0.0625rem;
 }
 
+/* "Pågår" or "Blockerad" under an open Step's title: the meta type, muted, as a Task's state in the Agenda's rows. The
+   square is the same for every open Step, so this line is what tells them apart. */
+.sidekick-work .work-steps .work-step-state {
+  display: block;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+
 /* The Step's square (StatusGlyph, 22 at 24, text colour) in the leading column, and the title on the x of "+ Lägg till
    steg": the + is --sk-icon wide (1.5rem), so the square's 24 takes the rest of that column as air (52 vs
    55 at 110 %). The native box lies over the label, unseen: a tap anywhere on it checks, and its focus is drawn on the
@@ -321,7 +329,7 @@
 .sidekick-work .work-steps .work-step-check:disabled + .sk-status-glyph {
   opacity: 0.38;
 }
-/* What ticking a Claude Step means, once under the list (astra C09): the meta type, muted, on the titles' x, so it
+/* What ticking a Claude Step means, once under the list: the meta type, muted, on the titles' x, so it
    reads as a note on the boxes above and not as one more Step. */
 .sidekick-work .work-step-hint {
   margin: var(--sk-s1) 0 var(--sk-s2);

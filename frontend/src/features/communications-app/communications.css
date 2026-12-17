@@ -728,7 +728,7 @@
   color: var(--sk-muted);
 }
 /* The recipients get the whole width under "Till (2)": a name over its address, and a step of air between two
-   recipients so the second is not read as part of the first (astra 2026-12-16, 25, 26). */
+   recipients so the second is not read as part of the first. */
 .sidekick-communications .comm-letter__fact[data-wide] {
   display: grid;
   gap: 2px;

@@ -103,7 +103,7 @@ describe("the Start room's home view", () => {
       "Måndag 23 november",
       "Redo att prata",
       "Morgonplan",
-      "Att göra idag (4)",
+      "Idag och försenat (4)",
       "Väntar på andra (3)",
     ]);
     expect(
@@ -384,7 +384,7 @@ describe("the Start room's home view", () => {
     render(
       <StartRoom mode="full" transport={transport} onNavigate={vi.fn()} />,
     );
-    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
     const tick = ring("Boka tid hos tandläkaren");
     expect(tick.className).toContain("sk-row-lead");
     fireEvent.click(tick);
@@ -395,7 +395,7 @@ describe("the Start room's home view", () => {
       ).toBeNull(),
     );
     expect(
-      screen.getByRole("heading", { name: /^Att göra idag\s*\(3\)$/ }),
+      screen.getByRole("heading", { name: /^Idag och försenat\s*\(3\)$/ }),
     ).toBeTruthy();
     expect(screen.getByText("Klar: Boka tid hos tandläkaren")).toBeTruthy();
     expect(
@@ -424,7 +424,9 @@ describe("the Start room's home view", () => {
     });
     expect(second.idempotency_key).not.toBe(first[0]!.idempotency_key);
     expect(
-      await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ }),
+      await screen.findByRole("heading", {
+        name: /^Idag och försenat\s*\(4\)$/,
+      }),
     ).toBeTruthy();
     expect(ring("Boka tid hos tandläkaren")).toBeTruthy();
     expect(
@@ -443,7 +445,7 @@ describe("the Start room's home view", () => {
       },
     });
     render(<StartRoom mode="full" transport={transport} />);
-    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
     fireEvent.click(ring("Boka tid hos tandläkaren"));
     expect(
       await screen.findByText(
@@ -451,7 +453,7 @@ describe("the Start room's home view", () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.getByRole("heading", { name: /^Att göra idag\s*\(4\)$/ }),
+      screen.getByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ }),
     ).toBeTruthy();
     await waitFor(() =>
       expect(
@@ -470,7 +472,7 @@ describe("the Start room's home view", () => {
       update_task: () => taskReply(homeIds.overdueOld, "todo", 3),
     });
     render(<StartRoom mode="full" transport={transport} />);
-    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
     fireEvent.click(ring("Boka tid hos tandläkaren"));
     expect(
       await screen.findByText("Klar: Boka tid hos tandläkaren"),
@@ -486,7 +488,7 @@ describe("the Start room's home view", () => {
     const first = render(
       <StartRoom mode="full" transport={without.transport} />,
     );
-    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
     expect(
       screen.queryByRole("button", { name: /^Markera .* som klar$/ }),
     ).toBeNull();
@@ -504,7 +506,7 @@ describe("the Start room's home view", () => {
         "completed",
     );
     render(<StartRoom mode="full" transport={completing.transport} />);
-    await screen.findByRole("heading", { name: /^Att göra idag\s*\(4\)$/ });
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
     fireEvent.click(ring("Boka tid hos tandläkaren"));
     expect(
       await screen.findByText("Klar: Boka tid hos tandläkaren"),
@@ -630,7 +632,7 @@ describe("the Start room's home view", () => {
     expect(
       await screen.findByText("Kunde inte uppdatera Kommunikation"),
     ).toBeTruthy();
-    expect(headingTexts()).toContain("Att göra idag (4)");
+    expect(headingTexts()).toContain("Idag och försenat (4)");
   });
 
   it("says the Communications row in English", async () => {
@@ -668,7 +670,7 @@ describe("the Start room's home view", () => {
     expect(screen.getByText("Waiting on others")).toBeTruthy();
     expect(screen.getByText("Say to Claude")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Skip today" })).toBeTruthy();
-    expect(screen.getByText("To do today")).toBeTruthy();
+    expect(screen.getByText("Today and overdue")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /^Open Agenda.*1 more task$/ }),
     ).toBeTruthy();

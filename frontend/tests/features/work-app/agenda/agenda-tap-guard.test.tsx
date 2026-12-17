@@ -20,7 +20,7 @@ import {
 } from "@tests/helpers/agenda-triage-fixtures";
 
 // A row that folds away moves the next row under the thumb: the tap that is still on its way (or the second half of a
-// double tap) must not tick or open that row (astra review, point 6). Simulated host (the view with a fake
+// double tap) must not tick or open that row. Simulated host (the view with a fake
 // transport), not a real phone.
 
 afterEach(() => {

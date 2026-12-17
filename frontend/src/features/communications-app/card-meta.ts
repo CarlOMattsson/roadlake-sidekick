@@ -1,8 +1,24 @@
 import { ownerToday } from "../mcp-apps/app-timezone";
+import { draftForm, withdrawnOf } from "./draft-state";
 import type { CommunicationsLabels } from "./labels";
 import type { ItemRow } from "./transport";
 
 const DAY_MS = 86_400_000;
+
+/**
+ * The draft's part of a row's meta: its state, or "changed after approval" while the server marks an approval a change
+ * took (until the next approval); null without a draft.
+ */
+export function draftMeta(
+  draft: ItemRow["draft"],
+  labels: CommunicationsLabels,
+): string | null {
+  if (!draft || draft.state === "cancelled") return null;
+  const waiting = ["draft", "ready"].includes(draftForm(draft.state));
+  return waiting && withdrawnOf(draft)
+    ? labels.draftShortWithdrawn
+    : labels.draftShort[draft.state];
+}
 
 /** A calendar day (YYYY-MM-DD) as «tis 1 dec» / «Tue 1 Dec»: read at noon in UTC so no zone moves it. */
 export function weekdayDay(day: string, locale: string): string {
@@ -53,8 +69,8 @@ export function cardRowMeta(
       );
   }
   rest.push(labels.cardNeed[row.attention]);
-  if (row.draft && row.draft.state !== "cancelled")
-    rest.push(labels.draftShort[row.draft.state]);
+  const draft = draftMeta(row.draft, labels);
+  if (draft) rest.push(draft);
   if (row.contact_name) rest.push(row.contact_name);
   const source = labels.source.names[row.source_kind];
   if (source) rest.push(source);

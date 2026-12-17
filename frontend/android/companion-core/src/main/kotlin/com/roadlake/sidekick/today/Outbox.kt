@@ -154,6 +154,9 @@ class OutboxEntry(
     )
 }
 
+/** What taking back a queued purchase did; see [Outbox.takeBackPurchase]. */
+enum class TakeBack { REMOVED, UNDO_QUEUED, NONE }
+
 /**
  * The phone's durable queue of reviewed writes (ADR-005: "a durable outbox only for reviewed task completion
  * commands"): the widget's task completions, and the shopping room's purchases made without a network. One queue, so
@@ -208,15 +211,33 @@ class Outbox(
     fun enqueuePurchase(itemId: String, version: Int, purchased: Boolean, idempotencyKey: String): OutboxEntry? =
         add(OutboxKind.SHOPPING_PURCHASE, itemId, version, idempotencyKey, purchased, payload = null)
 
-    /** Takes back an unsent purchase of this item. False when none waits, or when it has been tried or is being sent. */
+    /**
+     * Takes back the newest purchase of this item. One that has not been tried or claimed leaves the queue
+     * ([TakeBack.REMOVED]): nothing was requested. One that is being sent or has been tried may already be on the server, so
+     * it stays, and the opposite purchase is queued behind it ([TakeBack.UNDO_QUEUED]): written against the version the
+     * first one leaves (`version + 1`, a purchase that is applied bumps it once), under a key of its own, so the server ends
+     * in the asked state, and an undo that is replayed is never a second write. [TakeBack.NONE] when no purchase waits or
+     * the queue is full or could not be written.
+     */
     @Synchronized
-    fun takeBackPurchase(itemId: String): Boolean {
-        val all = read() ?: return false
-        val rest = all.entries.filterNot {
-            it.kind == OutboxKind.SHOPPING_PURCHASE && it.subjectId == itemId && it.failure == null && it.attempts == 0 &&
-                it.idempotencyKey !in sending
+    fun takeBackPurchase(itemId: String): TakeBack {
+        val all = read() ?: return TakeBack.NONE
+        val newest = all.entries.lastOrNull {
+            it.kind == OutboxKind.SHOPPING_PURCHASE && it.subjectId == itemId && it.failure == null
+        } ?: return TakeBack.NONE
+        if (newest.attempts == 0 && newest.idempotencyKey !in sending) {
+            return if (write(all.copy(entries = all.entries.filterNot { it === newest }))) TakeBack.REMOVED else TakeBack.NONE
         }
-        return rest.size != all.entries.size && write(all.copy(entries = rest))
+        if (all.entries.size >= MAX_ENTRIES) return TakeBack.NONE
+        val undo = OutboxEntry(
+            itemId,
+            newest.version + 1,
+            "${newest.idempotencyKey}.u${clock()}".takeLast(MAX_KEY_LENGTH),
+            clock(),
+            kind = OutboxKind.SHOPPING_PURCHASE,
+            purchased = !newest.purchased,
+        )
+        return if (write(all.copy(entries = all.entries + undo))) TakeBack.UNDO_QUEUED else TakeBack.NONE
     }
 
     /**
@@ -300,7 +321,8 @@ class Outbox(
             } else {
                 { it -> it.kind == kind && it.subjectId == subjectId && it.failure == null }
             }
-        current.entries.firstOrNull(same)?.let { existing ->
+        // A purchase that is being sent may have the opposite queued behind it: the newest is the state that will be sent.
+        current.entries.lastOrNull(same)?.let { existing ->
             if (kind.sendsPayload && existing.idempotencyKey != idempotencyKey) {
                 // A different edit of a row that already has one waiting: folded in, or refused; never dropped.
                 val folded = if (kind.mergesEdits && existing.attempts == 0 &&

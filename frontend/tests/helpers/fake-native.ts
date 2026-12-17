@@ -79,12 +79,19 @@ export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
       ) => Promise<{ queued: boolean; purchased?: boolean }>
     >
   >;
-  /** Takes an unsent purchase out of `outbox`; `takenBack` is false when none waits there. */
+  /**
+   * Takes an unsent purchase out of `outbox` (`takenBack`); one whose item is in `sending` (being sent, or tried) is
+   * undone by queueing the opposite behind it (`undoQueued`): the fake keeps the one entry, showing the state it ends in.
+   */
   takeBackPurchase: ReturnType<
     typeof vi.fn<
-      (options: { itemId: string }) => Promise<{ takenBack: boolean }>
+      (options: {
+        itemId: string;
+      }) => Promise<{ takenBack: boolean; undoQueued?: boolean }>
     >
   >;
+  /** The ids of purchases the phone has already begun to send: taking one back queues its opposite instead. */
+  sending: Set<string>;
   queueShoppingAdd: ReturnType<
     typeof vi.fn<
       (options: QueueShoppingAddOptions) => Promise<{ queued: boolean }>
@@ -226,9 +233,15 @@ export function fakeNative(
     return Promise.resolve({ queued: true, purchased: kept.purchased });
   });
 
-  const takeBackPurchase = vi.fn((options: { itemId: string }) =>
-    Promise.resolve({ takenBack: outbox.delete(options.itemId) }),
-  );
+  const sending = new Set<string>();
+  const takeBackPurchase = vi.fn((options: { itemId: string }) => {
+    const entry = outbox.get(options.itemId);
+    if (entry && sending.has(options.itemId)) {
+      outbox.set(options.itemId, { ...entry, purchased: !entry.purchased });
+      return Promise.resolve({ takenBack: false, undoQueued: true });
+    }
+    return Promise.resolve({ takenBack: outbox.delete(options.itemId) });
+  });
 
   // The same add queued again (same key) is the same add.
   const queueShoppingAdd = vi.fn((options: QueueShoppingAddOptions) => {
@@ -313,12 +326,14 @@ export function fakeNative(
         })),
       }),
     outbox,
+    sending,
     addOutbox,
     runOutbox: (
       sent = [...outbox.keys(), ...addOutbox.keys(), ...records.keys()],
     ) => {
       for (const id of sent) {
         outbox.delete(id);
+        sending.delete(id);
         addOutbox.delete(id);
         records.delete(id);
       }

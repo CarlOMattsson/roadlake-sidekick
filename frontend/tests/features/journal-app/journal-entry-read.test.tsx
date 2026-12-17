@@ -446,7 +446,7 @@ describe("writing", () => {
     const text = screen.getByLabelText(journalSv.entryTextLabel);
     expect(title).toHaveAttribute("placeholder", entryReadSv.titlePlaceholder);
     expect(text).toHaveAttribute("placeholder", entryReadSv.textPlaceholder);
-    // The names are drawn, so they say what each field is once the placeholder has gone (astra 2026-12-17 punkt 8).
+    // The names are drawn, so they say what each field is once the placeholder has gone.
     expect(document.querySelector("label")).toHaveClass("journal-focus-label");
     // The line "Sparas på …" and the form's heading are gone from the page.
     expect(screen.queryByText(/Sparas på/)).toBeNull();

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Fold } from "../../../mcp-apps/ui/fold";
-import { agendaLabelsFor } from "../agenda-labels";
+import { agendaGroupLabel, agendaLabelsFor } from "../agenda-labels";
 import { Counted } from "../../../mcp-apps/ui/count";
 import type { WorkItemRecord } from "../../transport/transport";
 import { RecordTitle } from "../../board/board-card";
@@ -118,6 +118,53 @@ export function AgendaSection({
       {/* A failed `moveAllOverdue` or its Ångra says so under the button, with its Try again. */}
       {overdue && (
         <AgendaNotice spot="moveAll" source={ctx.notice} labels={t} />
+      )}
+    </section>
+  );
+}
+
+/**
+ * The Utan datum fold: the open Tasks without a date (the agenda reads them with include_undated, they come last),
+ * folded until opened, in the markup of the `doneToday` fold. Its count is the rows read so far; "n+" while more pages
+ * follow, since those are all undated too.
+ */
+export function UndatedSection({
+  ctx,
+  section,
+  rows,
+  more,
+  open,
+  onToggle,
+}: {
+  ctx: AgendaRowContext;
+  section: DatedAgendaSection;
+  rows: WorkItemRecord[];
+  /** Another page follows, so more undated Tasks may come. */
+  more: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const name = agendaGroupLabel(
+    agendaLabelsFor(ctx.labels.dateLocale),
+    section.group,
+  );
+  const text = `${name} (${rows.length}${more ? "+" : ""})`;
+  return (
+    <section className="work-column" aria-label={name} data-agenda-undated="">
+      <h3>
+        <Fold text={text} open={open} onToggle={onToggle} />
+      </h3>
+      {open && (
+        <ul className="work-list">
+          {rows.map((record) => (
+            <AgendaRow
+              key={cardKey(record)}
+              ctx={ctx}
+              record={record}
+              group={section.group}
+            />
+          ))}
+        </ul>
       )}
     </section>
   );

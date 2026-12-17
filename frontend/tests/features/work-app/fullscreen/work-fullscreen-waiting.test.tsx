@@ -76,7 +76,9 @@ describe("the Agenda tab after the waiting view was shown", () => {
     await user.click(screen.getByRole("button", { name: "Agenda" }));
 
     expect(await screen.findByText("Dagens uppgift")).toBeInTheDocument();
-    expect(fake.getWorkAgenda).toHaveBeenCalledWith({});
+    expect(fake.getWorkAgenda).toHaveBeenCalledWith({}, undefined, {
+      undated: true,
+    });
     expect(screen.queryByText("Waiting on · 1")).toBeNull();
   });
 

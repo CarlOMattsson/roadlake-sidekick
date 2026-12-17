@@ -173,7 +173,7 @@ describe("Nästa steg on the Start home view", () => {
     });
   });
 
-  it("shows the card's Task of today once: in the card with its ring, not again under Att göra idag", async () => {
+  it("shows the card's Task of today once: in the card with its ring, not again under Idag och försenat", async () => {
     const { transport, call } = transportOf({
       get_start: () => tasksOnly,
       update_task: () => new Promise(() => undefined),
@@ -184,7 +184,7 @@ describe("Nästa steg on the Start home view", () => {
     // The kind is said to a screen reader, not shown: the main button names it.
     expect(section.querySelector(".sk-eyebrow")).toBeNull();
     const today = screen
-      .getByRole("heading", { name: /^Att göra idag\s*\(3\)$/ })
+      .getByRole("heading", { name: /^Idag och försenat\s*\(3\)$/ })
       .closest("section")!;
     expect(within(today).queryByText("Boka tid hos tandläkaren")).toBeNull();
     expect(

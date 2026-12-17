@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   draftForm,
+  draftNotice,
   draftReducer,
   editorFrom,
   EMPTY_EDITOR,
+  noticeParts,
   openDraft,
   saveLine,
   saveWrite,
   shouldAutosave,
+  withdrawnOf,
   type DraftEditor,
   type ServerDraft,
 } from "@/features/communications-app/draft-state";
@@ -465,7 +468,7 @@ describe("the draft's card form and its save line", () => {
   });
 });
 
-describe("draftReducer: an approval the draft has lost (astra 2026-12-17, topp-10 3)", () => {
+describe("draftReducer: an approval the draft has lost", () => {
   const approved = server({
     state: "approved",
     digest: "digest-approved",
@@ -474,8 +477,47 @@ describe("draftReducer: an approval the draft has lost (astra 2026-12-17, topp-1
     approvalEndsAt: "2026-12-02T10:00:00.000Z",
   });
 
-  it("says that a changed recipient took the approval, and names what changed", () => {
-    // The server takes a draft whose destination changed back to editing and clears the approval (apply_draft_change).
+  /** The server's mark of the approval a change took (apply_draft_change): when, and the parts that change touched. */
+  const mark = {
+    at: "2026-12-01T10:05:00.000Z",
+    parts: ["recipients"],
+  } as const;
+
+  it("reads the server's mark from a summary, in the letter's order and words", () => {
+    expect(
+      withdrawnOf(
+        summary({
+          approval_withdrawn_at: mark.at,
+          approval_withdrawn_fields: ["body", "account", "recipients"],
+        }),
+      ),
+    ).toEqual({ at: mark.at, parts: ["recipients", "from", "text"] });
+    expect(withdrawnOf(summary())).toBeNull();
+    // A server from before the mark sends neither field.
+    expect(withdrawnOf({})).toBeNull();
+  });
+
+  it("says a change took the approval from the server's mark alone, as after a reload or on the phone", () => {
+    const read = openDraft([
+      draftRecord({
+        state: "ready_for_review",
+        approval_withdrawn_at: mark.at,
+        approval_withdrawn_fields: ["recipients"],
+      }),
+    ]);
+    expect(read?.withdrawn).toEqual(mark);
+    const editor = clean(read as ServerDraft);
+    expect(editor).toMatchObject({ notice: null, changes: [] });
+    expect(draftNotice(editor, read as ServerDraft)).toBe("withdrawn");
+    expect(noticeParts(editor, read as ServerDraft)).toEqual(["recipients"]);
+    // Typing does not take the server's mark away: only the next approval does.
+    expect(draftNotice(typed(editor, "New words"), read as ServerDraft)).toBe(
+      "withdrawn",
+    );
+  });
+
+  it("does not say it without the mark, even when this screen saw an approved copy change", () => {
+    // The approval was taken back first (on another device), then the text changed: the server keeps no mark.
     const changed = server({
       version: 2,
       digest: "digest-2",
@@ -483,68 +525,58 @@ describe("draftReducer: an approval the draft has lost (astra 2026-12-17, topp-1
       subject: "Offer",
     });
     const next = loaded(clean(approved), changed);
-    expect(next).toMatchObject({
-      notice: "withdrawn",
-      changes: ["recipients"],
-    });
-    expect(next.server?.state).toBe("editing");
+    expect(next).toMatchObject({ notice: null, changes: [] });
+    expect(draftNotice(next, changed)).toBeNull();
   });
 
-  it("adds what a second change touched, and keeps the notice until the owner acts", () => {
-    const first = loaded(
-      clean(approved),
-      server({
-        version: 2,
-        digest: "digest-2",
-        recipients: ["board@example.org"],
-        subject: "Offer",
-      }),
-    );
-    const second = loaded(
-      first,
-      server({
-        version: 3,
-        digest: "digest-3",
-        recipients: ["board@example.org"],
-        subject: "Offer, again",
-        state: "ready_for_review",
-      }),
-    );
-    expect(second).toMatchObject({
-      notice: "withdrawn",
-      changes: ["recipients", "subject"],
+  it("adds what this screen saw a second change touch to the server's parts", () => {
+    const first = server({
+      version: 2,
+      digest: "digest-2",
+      recipients: ["board@example.org"],
+      subject: "Offer",
+      withdrawn: mark,
     });
-    expect(typed(second, "New words")).toMatchObject({
-      notice: null,
-      changes: [],
+    const seenFirst = loaded(clean(approved), first);
+    expect(seenFirst.changes).toEqual(["recipients"]);
+    const second = server({
+      version: 3,
+      digest: "digest-3",
+      recipients: ["board@example.org"],
+      subject: "Offer, again",
+      state: "ready_for_review",
+      withdrawn: mark,
     });
+    const next = loaded(seenFirst, second);
+    expect(next.changes).toEqual(["recipients", "subject"]);
+    expect(draftNotice(next, second)).toBe("withdrawn");
+    expect(noticeParts(next, second)).toEqual(["recipients", "subject"]);
   });
 
   it("names nothing when the same copy is read again, and forgets once it is approved again", () => {
     const same = loaded(clean(approved), approved);
     expect(same).toMatchObject({ notice: null, changes: [] });
-    const withdrawn = loaded(
-      clean(approved),
-      server({
-        version: 2,
-        digest: "digest-2",
-        recipients: ["anna@example.org"],
-        subject: "Offer",
-        body: "Other words",
-      }),
-    );
+    const lost = server({
+      version: 2,
+      digest: "digest-2",
+      recipients: ["anna@example.org"],
+      subject: "Offer",
+      body: "Other words",
+      withdrawn: { at: mark.at, parts: ["text"] },
+    });
+    const withdrawn = loaded(clean(approved), lost);
     expect(withdrawn.changes).toEqual(["text"]);
-    const again = loaded(
-      withdrawn,
-      server({
-        version: 3,
-        digest: "digest-2",
-        recipients: ["anna@example.org"],
-        subject: "Offer",
-        body: "Other words",
-        state: "approved",
-      }),
-    );
+    // The next approval clears the server's mark.
+    const approvedAgain = server({
+      version: 3,
+      digest: "digest-2",
+      recipients: ["anna@example.org"],
+      subject: "Offer",
+      body: "Other words",
+      state: "approved",
+    });
+    const again = loaded(withdrawn, approvedAgain);
     expect(again).toMatchObject({ notice: null, changes: [] });
+    expect(draftNotice(again, approvedAgain)).toBeNull();
   });
 });

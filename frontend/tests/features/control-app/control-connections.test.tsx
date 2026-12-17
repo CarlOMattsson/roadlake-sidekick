@@ -811,9 +811,10 @@ describe("the inline card", () => {
     const list = screen.getByRole("list", { name: "Anslutningar" });
     expect(list.querySelectorAll("li")).toHaveLength(2);
     expect(screen.queryByText("Surfplatta")).toBeNull();
-    // The fold of ended ones and the truncation note wait behind the link.
+    // The fold of ended ones, the truncation note and the connector note wait behind the link.
     expect(screen.queryByRole("button", { name: /^Avslutade/ })).toBeNull();
     expect(screen.queryByText(controlSv.connectionsTruncated)).toBeNull();
+    expect(screen.queryByText(controlSv.connectorNote)).toBeNull();
 
     const open = screen.getByRole("button", { name: /^Öppna Anslutningar/ });
     expect(open).toHaveTextContent("Öppna Anslutningar · 2 till");
@@ -835,5 +836,6 @@ describe("the inline card", () => {
       screen.getByRole("list", { name: "Anslutningar" }).querySelectorAll("li"),
     ).toHaveLength(4);
     expect(screen.queryByRole("button", { name: /^Öppna/ })).toBeNull();
+    expect(screen.getByText(controlSv.connectorNote)).toBeVisible();
   });
 });

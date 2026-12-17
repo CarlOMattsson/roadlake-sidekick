@@ -6,8 +6,10 @@ import { MessageBox } from "../mcp-apps/ui/message-box";
 import { DraftLetter, OutLink } from "./draft-letter";
 import {
   draftForm,
+  draftNotice,
   missingFor,
-  type DraftEditor,
+  noticeParts,
+  type DraftNotice,
   type DraftPart,
   type ServerDraft,
 } from "./draft-state";
@@ -58,7 +60,8 @@ export function DraftNotices({
   server: ServerDraft;
 } & DraftSurroundings) {
   const t = labels.approval;
-  const { notice, refused } = draft.editor;
+  const { refused } = draft.editor;
+  const notice = draftNotice(draft.editor, server);
   const form = draftForm(server.state);
   if (behind)
     return (
@@ -75,7 +78,7 @@ export function DraftNotices({
   if (notice)
     return (
       <MessageBox severity="warning" title={t[notice]}>
-        {noticeBody(labels, notice, draft.editor.changes)}
+        {noticeBody(labels, notice, noticeParts(draft.editor, server))}
       </MessageBox>
     );
   if (!["draft", "ready", "approved"].includes(form)) return null;
@@ -105,7 +108,7 @@ export function DraftNotices({
 /** What the notice says under its title: what changed, when the two copies tell, and what to do now. */
 function noticeBody(
   labels: CommunicationsLabels,
-  notice: NonNullable<DraftEditor["notice"]>,
+  notice: DraftNotice,
   changes: readonly DraftPart[],
 ): string {
   const t = labels.approval;
@@ -227,7 +230,7 @@ function ReviewFoot({
   const asked = question.state === "asked";
   const held = saving || deciding !== null || stale || behind;
   // A line that appears over the buttons pushes them down: after the phone's own dialog they are brought back into
-  // view with the line, moving the page as little as it must (astra 2026-12-16, 41).
+  // view with the line, moving the page as little as it must.
   const actionsRef = useRef<HTMLDivElement>(null);
   const shown = Boolean((confirmation || refused || failed) && !held);
   useEffect(() => {
@@ -446,7 +449,7 @@ export function DraftReview({
         item={item}
         labels={labels}
         onOpenLink={onOpenLink}
-        changed={around.draft.editor.changes}
+        changed={noticeParts(around.draft.editor, server)}
       />
       {/* A question that was asked, and the time a tap must wait, belong to one state. */}
       <ReviewFoot key={server.state} {...around} onWrite={onWrite} />

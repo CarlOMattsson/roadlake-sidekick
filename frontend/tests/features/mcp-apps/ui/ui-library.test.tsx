@@ -208,7 +208,7 @@ describe("Receipt", () => {
     expect(slot).toBeEmptyDOMElement();
   });
 
-  it("is cleared when the view moves on, so an old receipt never comes back (dagbok-ui fynd 1)", () => {
+  it("is cleared when the view moves on, so an old receipt never comes back", () => {
     const { rerender } = render(<Harness resetKey="a" />);
     act(() => void show({ message: "Anteckningen sparades" }));
     rerender(<Harness resetKey="b" />);

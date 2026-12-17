@@ -29,6 +29,7 @@ import { AgendaNotice, type NoticeSource } from "./parts/agenda-notice";
 import {
   AgendaSection,
   DoneTodaySection,
+  UndatedSection,
   WaitingSection,
 } from "./parts/agenda-sections";
 import type { AgendaRowContext } from "./parts/row-context";
@@ -61,7 +62,9 @@ export type { AgendaControls };
 
 /**
  * The Work agenda, the fullscreen view: dated records in the groups Förfallna, Idag, Denna vecka, Nästa
- * vecka, Senare and Utan datum (`agendaSections`). Only Försenade shows its count; Idag also names its day. A record opens its Task or Project.
+ * vecka and Senare (`agendaSections`), then a folded Utan datum group last: the open Tasks without a date, which the
+ * fullscreen reads with include_undated (`frame.undated`); its count says "n+" while more pages follow, so Agenda and
+ * Status can be told apart. Only Försenade shows its count; Idag also names its day. A record opens its Task or Project.
  * The glyph of a Task marks it done at once; the row's quick choices (a long press, Shift+F10 or the menu key; the row
  * has no ⋯) set any status and move its due date ("Tomorrow", "Next week", or a chosen day, 23:59).
  * Every change stays on its row as `completed` with `undo` for `UNDO_MS`, each row with its own Undo.
@@ -130,6 +133,8 @@ export function AgendaView({
   const { query, setQuery, clearSearch } = useAgendaQuery(controls);
   // The `doneToday` fold last in the Agenda is folded until opened, as the Work room's `completed` fold.
   const [doneOpen, setDoneOpen] = useState(false);
+  // The Utan datum fold is folded until opened too, and stays as the owner left it when the list is read again.
+  const [undatedOpen, setUndatedOpen] = useState(false);
 
   useEffect(() => {
     if (moves > 0) heading.current?.focus({ preventScroll: true });
@@ -171,6 +176,7 @@ export function AgendaView({
   const bulk = useAgendaBulk({
     transport,
     filters: frame.filters,
+    undated: frame.undated,
     now,
     session,
     rows,
@@ -195,6 +201,8 @@ export function AgendaView({
     now,
     locale: t.dateLocale,
     waitingView,
+    undatedFolded: frame.undated === true,
+    undatedOpen,
     rows,
     rowQueue: session.rowQueue,
   });
@@ -245,6 +253,11 @@ export function AgendaView({
     onRetry: session.retry,
   };
   // The Overdue group shows the notice of a failed `moveAllOverdue`; without the group (its Ångra failed) it stands above the groups.
+  // Only an agenda read with its undated Tasks folds them; a frame from Claude's tool result keeps them as a plain group.
+  const undated =
+    waitingView || !frame.undated
+      ? undefined
+      : layout.sections.find((section) => section.group === "undated");
   const overdueShown =
     !waitingView && layout.sections.some((s) => s.group === "overdue");
 
@@ -419,17 +432,29 @@ export function AgendaView({
         {/* The Undo (or "Moving…", or "Waiting…") takes the meta line of the row it belongs to, so it covers no row and moves none.
           A write with no row of its own (`moveAllOverdue`) shows none; the loading status speaks for it, and the
           Undo of the move is above. */}
-        {(waitingView ? [] : layout.sections).map((section) => (
-          <AgendaSection
-            key={section.group}
+        {(waitingView ? [] : layout.sections)
+          .filter((section) => section !== undated)
+          .map((section) => (
+            <AgendaSection
+              key={section.group}
+              ctx={ctx}
+              section={section}
+              rows={layout.shown(section)}
+              // Not while a search narrows the list: `moveAllOverdue` would read as moving the hits.
+              moveAllOffered={offers.rescheduleOffered && query.trim() === ""}
+              onMoveAll={bulk.moveAllOverdue}
+            />
+          ))}
+        {undated && (
+          <UndatedSection
             ctx={ctx}
-            section={section}
-            rows={layout.shown(section)}
-            // Not while a search narrows the list: `moveAllOverdue` would read as moving the hits.
-            moveAllOffered={offers.rescheduleOffered && query.trim() === ""}
-            onMoveAll={bulk.moveAllOverdue}
+            section={undated}
+            rows={layout.shown(undated).open}
+            more={Boolean(page.next_cursor)}
+            open={undatedOpen}
+            onToggle={() => setUndatedOpen((open) => !open)}
           />
-        ))}
+        )}
         {layout.doneToday.length > 0 && (
           <DoneTodaySection
             ctx={ctx}

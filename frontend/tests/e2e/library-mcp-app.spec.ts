@@ -84,13 +84,13 @@ for (const theme of ["light", "dark"] as const)
         theme,
       });
       await expect(
-        app.getByRole("heading", { name: "Läs härnäst" }),
+        app.getByRole("heading", { name: "Läs härnäst (2)" }),
       ).toBeVisible();
       await expect(
-        app.getByRole("heading", { name: "Olästa (2)" }),
+        app.getByRole("heading", { name: "Övrigt att läsa (2)" }),
       ).toBeVisible();
       await expect(
-        app.getByRole("heading", { name: "Att bearbeta (2)" }),
+        app.getByRole("heading", { name: "Väntar på bearbetning (2)" }),
       ).toBeVisible();
       await shot(page, app, `home-${width}-${theme}`);
       await sound(page, app);
@@ -136,12 +136,12 @@ test("one tap sets the reading step; memorised is a line and never a button", as
     tool: "get_library_item",
     result: itemResult(rows.sleep),
   });
-  const steps = app.getByRole("group", { name: "Hur långt du har kommit" });
-  await steps.getByRole("button", { name: "Läst" }).click();
-  await expect(steps.getByRole("button", { name: "Läst" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  const steps = app.getByRole("group", { name: "Lässtatus" });
+  // Exact: "Oläst" holds "Läst".
+  await steps.getByRole("button", { name: "Läst", exact: true }).click();
+  await expect(
+    steps.getByRole("button", { name: "Läst", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   const [call] = await calls(page, "update_library_item");
   expect(call!.arguments).toMatchObject({
     item_id: libraryIds.sleep,
@@ -293,7 +293,7 @@ test("at 200 % text the reading steps and the rows' lines are whole", async ({
       );
   expect(await cut(".sk-row-secondary")).toEqual([]);
   await app.getByRole("button", { name: /^Varför sömnen/ }).click();
-  const steps = app.getByRole("group", { name: "Hur långt du har kommit" });
+  const steps = app.getByRole("group", { name: "Lässtatus" });
   await expect(steps).toBeVisible();
   const widths = await steps
     .getByRole("button")

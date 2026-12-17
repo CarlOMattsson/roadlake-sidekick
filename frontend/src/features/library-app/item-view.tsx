@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import { BackMenu } from "../mcp-apps/ui/back-menu";
@@ -56,6 +56,11 @@ export function ItemView({
   const item = read.phase === "ready" ? read.value.item : undefined;
   const change = useItemChange(api, item, state.replace, state.reload);
   const receipt = useReceipt(id);
+  // Ångra runs after the write has landed: it needs the source at its new version, not the one it was shown at.
+  const latestChange = useRef(change);
+  useEffect(() => {
+    latestChange.current = change;
+  });
   // Moved to the trash here: the source leaves the page while its Ångra is offered, and then the view closes.
   const [gone, setGone] = useState(false);
 
@@ -86,6 +91,25 @@ export function ItemView({
 
   const row = change.shown ?? read.value.item;
   const waits = row.processing === "unprocessed";
+  // The reading status and "Läs härnäst" are two things, but Läst ends the priority: the server takes the source off
+  // the list, and the receipt says so with an Ångra that gives back both.
+  const setReading = (reading_state: ReadingState) => {
+    const before = row;
+    void change.change({ reading_state }).then((saved) => {
+      if (!saved || reading_state !== "read" || !before.read_next) return;
+      receipt.show({
+        message: t.readUnmarked,
+        undo: {
+          label: t.undo,
+          onUndo: () =>
+            latestChange.current.change({
+              reading_state: before.reading_state,
+              read_next: true,
+            }),
+        },
+      });
+    });
+  };
   const meta = [
     originOf(row, t),
     row.reading_minutes ? t.minutesLong(row.reading_minutes) : undefined,
@@ -134,7 +158,7 @@ export function ItemView({
             label: t.state[value],
           }))}
           value={row.reading_state}
-          onChange={(reading_state) => change.change({ reading_state })}
+          onChange={setReading}
         />
         {row.facts > 0 ? (
           <p className="lib-note" data-memorised={row.memorised || undefined}>
@@ -153,7 +177,7 @@ export function ItemView({
             <Switch
               label={t.readNext}
               checked={row.read_next}
-              onChange={(read_next) => change.change({ read_next })}
+              onChange={(read_next) => void change.change({ read_next })}
             />
           </div>
         )}
@@ -180,9 +204,7 @@ export function ItemView({
           truncated={read.value.item.body_truncated === true}
           onOpenLink={onOpenLink}
           onRead={
-            row.reading_state === "read"
-              ? undefined
-              : () => change.change({ reading_state: "read" })
+            row.reading_state === "read" ? undefined : () => setReading("read")
           }
         />
       )}

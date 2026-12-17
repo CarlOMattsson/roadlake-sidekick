@@ -24,7 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import StrEnum
@@ -810,8 +810,10 @@ def apply_draft_change(
 
     Changing the text or the destination takes a draft that was ready for review, or approved, back
     to editing, unless the same call sets the state. A draft that leaves `approved` this way loses
-    its approval. A draft with a delivery under way, of unknown outcome or failed cannot be changed
-    (the owner reopens it first), and one that is closed never can.
+    its approval. Each later change to the text or destination, before the next approval, adds
+    its parts to the trace of that withdrawal. A draft with a delivery under way, of unknown
+    outcome or failed cannot be changed (the owner reopens it first), and one that is closed never
+    can.
     """
 
     if current.closed_at is not None:
@@ -831,11 +833,15 @@ def apply_draft_change(
     if state in UNAPPROVED_STATES:
         updates["approved_digest"] = None
         updates["approved_at"] = None
-        if current.state is DraftState.APPROVED:
+        if current.state is DraftState.APPROVED or current.approval_withdrawn_at is not None:
             withdrawn = _withdrawn_by(current, updates)
             if withdrawn:
-                updates["approval_withdrawn_at"] = now
-                updates["approval_withdrawn_fields"] = withdrawn
+                updates["approval_withdrawn_at"] = (
+                    now if current.approval_withdrawn_at is None else current.approval_withdrawn_at
+                )
+                updates["approval_withdrawn_fields"] = _withdrawn_union(
+                    current.approval_withdrawn_fields, withdrawn
+                )
     if state is DraftState.CANCELLED:
         updates["closed_at"] = now
     changed = {name: value for name, value in updates.items() if getattr(current, name) != value}
@@ -855,6 +861,15 @@ def _withdrawn_by(current: Draft, updates: Mapping[str, object]) -> tuple[Withdr
         if name in _WITHDRAWING_UPDATE and getattr(current, name) != value
     }
     return tuple(part for part in WITHDRAWN_FIELDS if part in touched)
+
+
+def _withdrawn_union(
+    earlier: Iterable[WithdrawnField], later: Iterable[WithdrawnField]
+) -> tuple[WithdrawnField, ...]:
+    """The parts named in either trace, each once, in `WITHDRAWN_FIELDS` order."""
+
+    parts = {*earlier, *later}
+    return tuple(part for part in WITHDRAWN_FIELDS if part in parts)
 
 
 def _draft_content_updates(current: Draft, change: DraftChange) -> dict[str, object]:

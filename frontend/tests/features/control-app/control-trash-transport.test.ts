@@ -60,6 +60,7 @@ describe("createTrashTransport", () => {
 
     await transport.erase?.(task, "key-2");
     await transport.empty?.("key-3");
+    await transport.empty?.("key-4", [{ id: task.id, version: 4 }]);
 
     expect(call.mock.calls).toEqual([
       [
@@ -72,6 +73,14 @@ describe("createTrashTransport", () => {
         },
       ],
       ["empty_trash", { confirmed: true, idempotency_key: "key-3" }],
+      [
+        "empty_trash",
+        {
+          confirmed: true,
+          expected: [{ id: task.id, version: 4 }],
+          idempotency_key: "key-4",
+        },
+      ],
     ]);
   });
 });

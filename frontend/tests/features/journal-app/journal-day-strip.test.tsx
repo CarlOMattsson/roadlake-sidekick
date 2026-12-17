@@ -77,7 +77,7 @@ function sevenEndingOn(end: string): string[] {
 }
 
 describe("stripDays", () => {
-  it("returns the calendar week of the selected day, Monday to Sunday (dagbok-ui fynd 3)", () => {
+  it("returns the calendar week of the selected day, Monday to Sunday", () => {
     // 2026-11-20 is a Friday; its week is Monday 16 to Sunday 22 November.
     expect(stripDays("2026-11-20")).toEqual(sevenEndingOn("2026-11-22"));
     expect(stripDays("2026-11-16")[0]).toBe("2026-11-16");
@@ -160,7 +160,7 @@ describe("DayStrip rendering", () => {
     expect(dayButton("2026-10-20").textContent).toBe("Tue 20");
   });
 
-  it("keeps today's weekday on the cell and marks only today, in its name (astra D10)", () => {
+  it("keeps today's weekday on the cell and marks only today, in its name", () => {
     render(<DayStrip {...props()} />);
     expect(dayButton(TODAY).textContent).toBe("Sun 25");
     expect(dayButton(TODAY)).toHaveAttribute("data-today", "true");
@@ -198,11 +198,12 @@ describe("DayStrip rendering", () => {
     expect(head).not.toBeNull();
     // One form at every width, so the head carries no data-today-button.
     expect(head).not.toHaveAttribute("data-today-button");
+    // The 1rem box day-pick.tsx watches for a new text size is never seen, so it is not part of the order.
     expect(
       Array.from(
         head?.children ?? [],
         (child) => child.className || child.tagName,
-      ),
+      ).filter((name) => name !== "sk-day-strip-rem"),
     ).toEqual([
       "sk-day-strip-title",
       "sk-day-strip-tools",

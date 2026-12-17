@@ -131,7 +131,7 @@ export const workEn = {
   /** The meta line of a Step just checked or unchecked, beside its Undo. */
   stepDone: "Done",
   stepReopened: "Reopened",
-  /** A Claude Step the owner ticked: they did it themselves, and Claude won't (astra C09). Its receipt and meta line. */
+  /** A Claude Step the owner ticked: they did it themselves, and Claude won't. Its receipt and meta line. */
   stepDoneByYou: "Done by you",
   /** Under a Steps list with an open Claude Step: what ticking one means, said before any tick. */
   aiStepTick:

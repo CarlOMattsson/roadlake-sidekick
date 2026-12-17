@@ -79,7 +79,7 @@ export function useDayWrite({
     : tellMore;
   // With a tag chosen the view is a list over many days and no day is shown, so + has no day to write on: pressing it
   // clears the filter, which brings the day back, and then opens what + opens on a day. The + itself never goes.
-  // While an entry is being written there is no +: a second press has nothing to start (astra 2026-12-17, D16).
+  // While an entry is being written there is no +: a second press has nothing to start.
   const addAction = composing
     ? undefined
     : filtered && openAdd

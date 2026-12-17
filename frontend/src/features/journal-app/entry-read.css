@@ -189,7 +189,7 @@
   field-sizing: content;
 }
 /* Under the phone's writing head the text needs no reserve for a bar at the foot: six lines, so the word count follows
-   a short note closely instead of floating under an empty page (astra D19). */
+   a short note closely instead of floating under an empty page. */
 .sidekick-journal .journal-write-head ~ .journal-focus-text {
   min-height: 6lh;
 }
@@ -200,7 +200,7 @@
     overflow-y: hidden;
   }
 }
-/* The fields' names (astra 2026-12-17 punkt 8): small and quiet above each field, kept while text is typed. 4 to the
+/* The fields' names: small and quiet above each field, kept while text is typed. 4 to the
    field they name, 16 from the field before. A hairline under the title parts it from the text without a frame. */
 .sidekick-journal .journal-focus-label {
   margin-block: var(--sk-s2) calc(-1 * var(--sk-s1));
@@ -286,7 +286,7 @@
 /* Save and Cancel rest above the foot of the window while the page is taller than it. Text passes under them, so they
    take the surface, a tone that fades it in from above and a shadow cast upward: the text is not cut off by a bar. */
 /* The bar is the page's own colour, and only while it is held over the text (stuck at the bottom) does it take a fade and
-   a shadow above it, so it never reads as a grey block under a short text (dagbok-desktop fynd 17). The stuck state is a
+   a shadow above it, so it never reads as a grey block under a short text. The stuck state is a
    scroll-state query on the bar; a browser without it draws the plain bar, never a wrong shadow. */
 .sidekick-journal .journal-focus-bar {
   position: sticky;

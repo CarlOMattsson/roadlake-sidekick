@@ -21,8 +21,8 @@ import type {
   WorkTransport,
 } from "@/features/work-app/transport/transport";
 
-// A Step's tick and its Ångra give back exactly what was there (astra 2026-12-17, punkt 7), and a Claude Step's box
-// means one thing only: the owner did the Step, and Claude will not (C09). Simulated-host tests (the Task view with a
+// A Step's tick and its Ångra give back exactly what was there, and a Claude Step's box
+// means one thing only: the owner did the Step, and Claude will not. Simulated-host tests (the Task view with a
 // fake transport), not tests in a real Claude or Android host.
 
 const undoInBar = () =>
@@ -76,8 +76,13 @@ it("Ångra of a tick gives an in-progress Step its status back, not to do", asyn
   const going: WorkStep = { ...ownerStep, status: "in_progress" };
   const host = stepsHost([going]);
   render(rootTask(host));
+  // An open Step in progress says so in its check's name ("Ring Anna, In progress").
   await user.click(
-    await screen.findByRole("checkbox", { name: ownerStep.title }),
+    await screen.findByRole("checkbox", {
+      name: new RegExp(
+        `^${ownerStep.title},\\s*${workEn.taskStatus.in_progress}$`,
+      ),
+    }),
   );
   await waitFor(() =>
     expect(receiptText()).toBe(`${workEn.stepDone}: ${ownerStep.title}`),

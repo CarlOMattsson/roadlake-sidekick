@@ -3,6 +3,7 @@ package com.roadlake.sidekick.wear.data
 import com.roadlake.sidekick.companion.CompanionException
 import com.roadlake.sidekick.today.EnqueueResult
 import com.roadlake.sidekick.today.OfflineReads
+import com.roadlake.sidekick.today.TakeBack
 import com.roadlake.sidekick.today.TodayRepository
 import org.json.JSONException
 import org.json.JSONObject
@@ -83,7 +84,7 @@ class WatchShopping(private val reads: OfflineReads, private val repository: Tod
 
     /** Ticks or unticks [row] in the queue; the sync sends it. An unsent tick is simply taken back. False when it could not be kept. */
     fun toggle(row: ShoppingRow): Boolean {
-        if (row.waiting) return repository.takeBackPurchase(row.item.id)
+        if (row.waiting) return repository.takeBackPurchase(row.item.id) != TakeBack.NONE
         val written = repository.enqueuePurchase(
             repository.pairingGeneration(),
             row.item.id,

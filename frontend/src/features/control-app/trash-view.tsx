@@ -24,8 +24,9 @@ import { ControlTable } from "./control-table";
 import { focusRowNear } from "./focus-row";
 import { roomOfKind } from "./kind-room";
 import { openTargetOf } from "./open-target";
-import { emptyScope, emptyScopeChanged, emptyScopeText } from "./trash-scope";
+import { emptyPlan, emptyScope, emptyScopeText } from "./trash-scope";
 import {
+  errorReason,
   writeFailure,
   type TrashItem,
   type TrashList,
@@ -42,8 +43,8 @@ import { whenText } from "./when";
  * and the view has an emptying button after the list: "Empty the trash" when every record is a Task, else "Delete 2 tasks
  * permanently" (trash-scope.ts). Each asks first, inline, naming what goes (the Task's own title, or how many Tasks go
  * and, by title, which records stay in the trash) and that it cannot be undone, and calls the transport only after the
- * owner chose the red button. Emptying reads the list once more first and removes nothing when its Tasks changed
- * meanwhile. Any other record (a contact, a journal entry, a shopping item) never gets the button: the server cannot
+ * owner chose the red button. Emptying names the Tasks it was asked over, and the server removes nothing when they
+ * changed meanwhile. Any other record (a contact, a journal entry, a shopping item) never gets the button: the server cannot
  * remove it, only restore it, and its row says so ("Kan bara återställas"). The summary on top says how many can be
  * restored and, when it is fewer, how many of them are Tasks that can be deleted for good.
  *
@@ -132,11 +133,12 @@ export function TrashView({
     );
   }
 
-  async function reload() {
+  /** Shows the first page as it is now: `known` when it was just read, else read here. */
+  async function reload(known?: TrashList) {
     readTicket.current++;
     setMore("idle");
     try {
-      const fresh = await transport.trash();
+      const fresh = known ?? (await transport.trash());
       change(() => fresh);
     } catch {
       // Keep the old rows; the notice already told the owner what happened.
@@ -268,10 +270,23 @@ export function TrashView({
     }
   }
 
+  /** The trash changed while the question stood open: nothing was removed; say so and show the list as it is now. */
+  async function emptyRefused(fresh?: TrashList) {
+    setConfirming(null);
+    setFailedRow(EMPTYING);
+    setNotice({ text: labels.emptyChanged });
+    await reload(fresh);
+  }
+
   /**
    * Removes every Task in the trash for good, after the owner said yes; then reads the list again and says what went.
-   * First it reads the list once more: when the Tasks are no longer the ones the question named, nothing is removed, the
-   * list shows what is there now and the owner asks again.
+   * The call names the Tasks the question was asked over (`expected`, id and version as listed), so the server removes
+   * nothing when they are no longer what the trash holds (conflict `trash_changed`): the list is read again, shows
+   * what is there now, and the owner asks again.
+   *
+   * A trash with more Tasks than `expected` may name (over 1000, or too many pages to read them all) is emptied without
+   * the list. Then, as before the server took one, the first page is read once more first and nothing is removed when
+   * its Tasks changed; a change past the first page, or in the moment before the call, is not caught.
    */
   async function emptyAll(tasks: readonly TrashItem[]) {
     if (busy || !transport.empty) return;
@@ -279,26 +294,19 @@ export function TrashView({
     setNotice(undefined);
     setFailedRow(null);
     try {
-      const fresh = await transport.trash();
-      if (emptyScopeChanged(tasks, list.has_more, fresh)) {
-        readTicket.current++;
-        setMore("idle");
-        change(() => fresh);
-        setConfirming(null);
-        setFailedRow(EMPTYING);
-        setNotice({ text: labels.emptyChanged });
-        return;
-      }
-      pending.current = keyFor(
-        pending.current,
-        `empty:${tasks.map((task) => `${task.id}:${task.version}`).join(",")}`,
-      );
-      const result = await transport.empty(pending.current.key);
+      const plan = await emptyPlan(list, tasks, transport.trash);
+      if ("changed" in plan) return await emptyRefused(plan.changed);
+      pending.current = keyFor(pending.current, plan.signature);
+      const result = await transport.empty(pending.current.key, plan.expected);
       pending.current = undefined;
       setConfirming(null);
       await reload();
       receipt.show({ message: labels.emptyDone(result.removed, result.kept) });
     } catch (error) {
+      if (errorReason(error) === "trash_changed") {
+        pending.current = undefined;
+        return await emptyRefused();
+      }
       setConfirming(null);
       setFailedRow(EMPTYING);
       const failure = writeFailure(error);

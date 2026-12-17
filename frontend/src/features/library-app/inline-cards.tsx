@@ -167,7 +167,7 @@ export function ItemCard({
             type="button"
             className="sk-chip"
             aria-pressed={row.read_next}
-            onClick={() => change.change({ read_next: !row.read_next })}
+            onClick={() => void change.change({ read_next: !row.read_next })}
           >
             {t.readNext}
           </button>

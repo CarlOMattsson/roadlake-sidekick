@@ -4,7 +4,7 @@ import type { DayStripLabels } from "./day-strip-labels";
 
 /**
  * Below this width in rem (336 px at a 16 px root: seven 48 px days side by side) the day view's head gives up the week
- * of days for one row, "‹ Tisdag 3 november ⌄ ›" (astra 2026-12-17, D9): a 320 or 360 px phone, and large text at 375
+ * of days for one row, "‹ Tisdag 3 november ⌄ ›": a 320 or 360 px phone, and large text at 375
  * and 412. In rem, so the line moves with the text size as the days' labels do.
  */
 export const compactBelowRem = 21;

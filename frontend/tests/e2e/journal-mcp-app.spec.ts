@@ -148,7 +148,7 @@ test("sandboxed Journal App moves from day to entry to original and back on a mo
     app.getByText("Commitment: Skicka offerten på torsdag."),
   ).toBeVisible();
   // A text the owner wrote by hand (manual_text) is the entry's main text, read from its original: there is no
-  // "Show original" under it, as the original is what is shown (dagbok-desktop fynd 2).
+  // "Show original" under it, as the original is what is shown.
   await expect(
     app.getByText("Råtext: Anna vill ha offerten före fredag."),
   ).toBeVisible();
@@ -540,7 +540,7 @@ test("sandboxed Journal App day head at 320 and 190 px is one row in 48 px targe
   page,
 }) => {
   // Today is 21 Oct 2026, in the week of the shown day (24 Oct). Seven 48 px days do not fit either width, so the head
-  // is the narrow one (day-pick.tsx, astra D9): "‹ the day ⌄ ›", and the heading opens the week as a list.
+  // is the narrow one (day-pick.tsx): "‹ the day ⌄ ›", and the heading opens the week as a list.
   await page.clock.setFixedTime(new Date("2026-10-21T12:00:00Z"));
   const failures: string[] = [];
   page.on("pageerror", (error) => failures.push(error.message));

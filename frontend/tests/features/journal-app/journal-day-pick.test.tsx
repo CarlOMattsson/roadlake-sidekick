@@ -60,7 +60,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("the narrow day head (astra D9)", () => {
+describe("the narrow day head", () => {
   it("keeps the seven days where they fit as 48 px targets", () => {
     narrow(351);
     render(<DayStrip {...props()} />);
@@ -164,6 +164,37 @@ describe("the narrow day head (astra D9)", () => {
       screen.getByRole("button", { name: "Wednesday 21 October" }),
     );
     expect(onSelect).toHaveBeenCalledWith(SELECTED);
+  });
+
+  it("inline, without the room head, keeps the heading on its row and puts 'Choose a day' between the arrows", async () => {
+    narrow();
+    const onSelect = vi.fn();
+    render(
+      <DayStrip
+        {...props({ head: undefined, onSelect, more: <button>More</button> })}
+      />,
+    );
+    // No week that scrolls sideways: the narrow head's one row, as in the room.
+    expect(document.querySelectorAll(".sk-day-strip-day")).toHaveLength(0);
+    expect(document.querySelector(".sk-day-strip-head")).toHaveAttribute(
+      "data-compact",
+      "true",
+    );
+    expect(
+      document.querySelector(".sk-day-strip-title > h2"),
+    ).toHaveTextContent("Wednesday 21 October");
+    expect(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next day" }));
+    expect(onSelect).toHaveBeenLastCalledWith("2026-10-22");
+    const toggle = screen.getByRole("button", { name: "Choose a day" });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Tuesday 20 October/ }),
+    );
+    expect(onSelect).toHaveBeenLastCalledWith("2026-10-20");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
   });
 });
 

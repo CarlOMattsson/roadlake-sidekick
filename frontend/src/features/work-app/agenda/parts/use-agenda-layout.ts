@@ -30,7 +30,7 @@ export function useAgendaQuery(controls: AgendaControls | undefined) {
 /**
  * What the agenda shows from the page it read: the records the filter keeps, their groups, the rows of each group in
  * the order they are shown (with those that left or wait for a decision apart), the `doneToday` fold, and the records j and k
- * step through.
+ * step through (not those of a closed Utan datum fold).
  */
 export function useAgendaLayout({
   items,
@@ -38,6 +38,8 @@ export function useAgendaLayout({
   now,
   locale,
   waitingView,
+  undatedFolded,
+  undatedOpen,
   rows,
   rowQueue,
 }: {
@@ -46,6 +48,10 @@ export function useAgendaLayout({
   now: Date;
   locale: string;
   waitingView: boolean;
+  /** The agenda was read with its undated Tasks, so they stand in the Utan datum fold. */
+  undatedFolded: boolean;
+  /** The Utan datum fold is open: while it is closed, j and k do not step into its rows. */
+  undatedOpen: boolean;
   rows: RowState;
   rowQueue: RowQueue;
 }) {
@@ -121,6 +127,9 @@ export function useAgendaLayout({
         });
   // The records j and k step through: those with a frame, in the order they are shown.
   const stepping = sections
+    .filter(
+      (section) => !undatedFolded || section.group !== "undated" || undatedOpen,
+    )
     .flatMap((section) => {
       const shownRows = shown(section);
       return [...shownRows.open, ...shownRows.handled];

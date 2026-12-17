@@ -50,7 +50,7 @@ const ROW_TAGS_NARROW = 2;
 const ROW_TAGS_WIDE = 4;
 /**
  * A title longer than this takes about three lines on a 320 px phone (≈ 27 characters a line): there the excerpt under
- * it keeps one line (journal.css), and the whole text is a tap away (astra D7). A count, not a measure, so no row
+ * it keeps one line (journal.css), and the whole text is a tap away. A count, not a measure, so no row
  * re-renders on a resize.
  */
 const longTitleChars = 50;

@@ -238,16 +238,30 @@ describe("the transport offline", () => {
     });
     let told = 0;
     transport.offline.onQueueChanged(() => told++);
-    expect(await transport.offline.takeBackPurchase?.(MILK)).toBe(true);
+    expect(await transport.offline.takeBackPurchase?.(MILK)).toBe("removed");
     expect(takeBackPurchase).toHaveBeenCalledWith({ itemId: MILK });
     expect(told).toBe(1);
   });
 
-  it("answers false when the phone cannot take a purchase back, or says none waits", async () => {
+  it("reports that the opposite purchase was queued behind one that is being sent, and tells the room's listeners", async () => {
+    const transport = new CompanionRoomTransport({
+      ...fakeNative(() => ok({})),
+      takeBackPurchase: () =>
+        Promise.resolve({ takenBack: false, undoQueued: true }),
+    });
+    let told = 0;
+    transport.offline.onQueueChanged(() => told++);
+    expect(await transport.offline.takeBackPurchase?.(MILK)).toBe(
+      "undo_queued",
+    );
+    expect(told).toBe(1);
+  });
+
+  it("answers none when the phone cannot take a purchase back, or says none waits", async () => {
     // An older phone build has no such method.
     const older = { ...fakeNative(() => ok({})), takeBackPurchase: undefined };
     const withoutMethod = new CompanionRoomTransport(older);
-    expect(await withoutMethod.offline.takeBackPurchase?.(MILK)).toBe(false);
+    expect(await withoutMethod.offline.takeBackPurchase?.(MILK)).toBe("none");
     for (const takeBackPurchase of [
       () => Promise.reject(nativeError("internal")),
       () => Promise.resolve({ takenBack: false }),
@@ -258,7 +272,7 @@ describe("the transport offline", () => {
       });
       let told = 0;
       transport.offline.onQueueChanged(() => told++);
-      expect(await transport.offline.takeBackPurchase?.(MILK)).toBe(false);
+      expect(await transport.offline.takeBackPurchase?.(MILK)).toBe("none");
       expect(told).toBe(0);
     }
   });
@@ -772,7 +786,34 @@ describe("the Shopping room in a shop without coverage", () => {
     expect(screen.queryByText(shoppingEn.waitingForNetwork)).toBeNull();
   });
 
-  it("says when a purchase is being sent and cannot be taken back yet", async () => {
+  it("undoes a purchase the phone is already sending by queueing the opposite behind it", async () => {
+    const user = userEvent.setup();
+    const { native } = phone({ online: false });
+    await user.click(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    );
+    await waitFor(() => expect(native.outbox.size).toBe(1));
+    // The outbox has begun to send it (the server may have it), so it cannot leave the queue.
+    native.sending.add(MILK);
+    await user.click(
+      screen.getByRole("button", { name: shoppingEn.undoPurchase }),
+    );
+    await waitFor(() =>
+      expect(native.takeBackPurchase).toHaveBeenCalledWith({ itemId: MILK }),
+    );
+    // The opposite is what waits now: no "being sent" error, the row is not bought and waits for the network.
+    await waitFor(() => expect(native.outbox.get(MILK)?.purchased).toBe(false));
+    expect(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(shoppingEn.waitingForNetwork).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(shoppingEn.takeBackSending("Milk"))).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says so when a purchase being sent could not be undone either", async () => {
     const user = userEvent.setup();
     const { native } = phone({ online: false });
     native.takeBackPurchase.mockResolvedValue({ takenBack: false });

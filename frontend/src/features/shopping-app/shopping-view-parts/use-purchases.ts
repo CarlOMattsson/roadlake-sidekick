@@ -186,13 +186,18 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
       });
     };
     return rowQueue.enqueue(id, async () => {
-      // The purchase still waits in the outbox: it leaves it, and the row is the server's again. Nothing is sent.
+      // The purchase still waits in the outbox: either it leaves it and the row is the server's again (nothing is sent),
+      // or the phone is sending it (or has tried) and the opposite purchase is queued behind it, so the server ends
+      // in the asked state. The row then keeps waiting, with the state that will be sent last.
       if (id in waitingNow.current) {
-        if (await offline?.takeBackPurchase?.(id)) {
-          const rest = { ...waitingNow.current };
-          delete rest[id];
-          waitingNow.current = rest;
-          setWaiting(rest);
+        const taken = (await offline?.takeBackPurchase?.(id)) ?? "none";
+        if (taken !== "none") {
+          if (taken === "removed") {
+            const rest = { ...waitingNow.current };
+            delete rest[id];
+            waitingNow.current = rest;
+            setWaiting(rest);
+          }
           settle();
           if (undoing)
             setHeld((before) => {
@@ -200,10 +205,12 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
               delete next[id];
               return next;
             });
+          // What the outbox holds now is the truth: the row waits with the state it will end in, or it left the outbox.
+          await refreshOutbox();
           return;
         }
-        // The phone is sending it now (or has tried): it can be changed once it is sent. "Try again" taps again, then a
-        // plain purchase when the outbox has sent it meanwhile.
+        // Nothing could be queued (the phone is sending it and its queue is full or unwritable, or it has been sent
+        // meanwhile). "Try again" taps again, then a plain purchase when the outbox has sent it meanwhile.
         settle();
         back();
         setFailedWrite(() => () => {

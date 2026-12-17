@@ -307,6 +307,7 @@ export function ControlRoom(props: RoomProps) {
       labels={labels}
       titled={titled}
       heading={!titled}
+      shellBack={props.onBack !== undefined}
       initialView={shown.current}
       initialData={shown.known}
       refreshKey={props.refreshKey}

@@ -12,7 +12,7 @@ const taskCountEn = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
 const taskCountSv = (n: number) => `${n} ${n === 1 ? "uppgift" : "uppgifter"}`;
 
 export const moveAllEn = {
-  // "all" says that the whole group above goes, not a choice of it (astra 2026-12-17, Agenda 3.2).
+  // "all" says that the whole group above goes, not a choice of it.
   moveAllOverdue: (n: number) =>
     n === 1 ? "Move 1 overdue task to tomorrow" : `Move all ${n} to tomorrow`,
   moveAllDone: (n: number) =>

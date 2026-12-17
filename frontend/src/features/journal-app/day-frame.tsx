@@ -137,7 +137,7 @@ export function DayFrame({
   }, [startComposing]);
 
   // A saved note is confirmed in the receipt bar, which goes by itself and is cleared on another day: it never stays
-  // in the day's content to come back later (dagbok-ui fynd 1).
+  // in the day's content to come back later.
   const receipt = useReceipt(page.journal_date);
   const { show: showReceipt } = receipt;
   // A message to Claude goes into the conversation, and the host shows no answer here: the receipt says where it comes.
@@ -192,7 +192,7 @@ export function DayFrame({
   });
   const { canWrite, composing, created, addOpen } = write;
   const { clearCreated } = write;
-  // Saved without a network, the receipt says where the entry is until the phone has sent it (astra punkt 4); the row
+  // Saved without a network, the receipt says where the entry is until the phone has sent it; the row
   // stays marked as waiting for the network meanwhile.
   const createdText =
     created === "phone" ? t.entrySavedOnPhone : t.entryCreated;
@@ -437,7 +437,7 @@ export function DayFrame({
     );
   }
 
-  // Writing is a view of its own (dagbok-ui fynd 4, astra 2026-12-17 punkt 8): the strip, the week's arrows and the
+  // Writing is a view of its own: the strip, the week's arrows and the
   // room head (Dag | Vecka, + and ⋯) are put away, so nothing in view starts a second entry or leaves the one being
   // written. The form's own head takes their place: "‹ Dagbok" (Cancel) and Save. Either brings the day back.
   if (fullscreen && composing && canWrite) {
@@ -458,7 +458,7 @@ export function DayFrame({
 
   // With a tag chosen the list spans many days: the heading names the list, and no day in the strip is chosen (a tap on
   // one opens that day and leaves the filter). The photos stand over the notes; a day without photos has only "Lägg
-  // till foto", which waits after the notes, so the notes start higher on most days (astra D1, D2).
+  // till foto", which waits after the notes, so the notes start higher on most days.
   return (
     <article>
       <DayStrip

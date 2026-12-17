@@ -41,7 +41,7 @@
 
 /* The card, 8 under the heading as the ready cards stand under theirs; right under the line of a source that could
    not be read, whose own button already holds the air. */
-/* The card is compact (astra #77): 12 inside like the ready card, the headline and its reason 2 apart as a row's title
+/* The card is compact: 12 inside like the ready card, the headline and its reason 2 apart as a row's title
    and meta are, the actions 8 under them. About 120 high at 320 and 375 with one line of headline. */
 .sidekick-start .start-next__card {
   container-type: inline-size;
@@ -59,7 +59,7 @@
   min-width: 0;
 }
 /* The ring of a task of today (data-ring): the row's 48 target, hung 12 into the card's edge so the 24 ring starts on
-   the text edge, as the ring of a row in "Att göra idag" starts on the page margin; its centre on the headline's first
+   the text edge, as the ring of a row in "Idag och försenat" starts on the page margin; its centre on the headline's first
    line. The headline and reason follow it; the actions keep the card's full width under both. */
 .sidekick-start .start-next__card[data-ring] {
   grid-template-columns: auto minmax(0, 1fr);

@@ -94,7 +94,7 @@ function Target({
   );
   if (target.is_matter_thread)
     // The server has checked that it is the matter's own thread, so its name is enough to read; the ids that prove it
-    // wait one tap away and the recipients and the text keep the first screen (astra 2026-12-16, 28, 29, 36).
+    // wait one tap away and the recipients and the text keep the first screen.
     return (
       <>
         {link(own ? own.title : t.matterThread)}
@@ -156,7 +156,7 @@ function Fact({
 /**
  * "Anna Andersson <anna@example>" as the name over its address, without the brackets; anything else as it stands. The
  * address is what the reply goes to, so every address has the same size and contrast whether a name stands over it or
- * not; the name is the smaller line (astra 2026-12-17, Kommunikation 5).
+ * not; the name is the smaller line.
  */
 function Recipient({ value }: { value: string }) {
   const match = /^\s*"?([^"<]*?)"?\s*<([^<>\s]+)>\s*$/.exec(value);
@@ -172,7 +172,7 @@ function Recipient({ value }: { value: string }) {
 
 /**
  * An address that may break after its @ and before a dot, so a long one on a narrow phone wraps at a seam rather than
- * leaving one letter on a line of its own; it is never cut short (astra 2026-12-17, Kommunikation 27).
+ * leaving one letter on a line of its own; it is never cut short.
  */
 function breakable(address: string): ReactNode[] {
   return address

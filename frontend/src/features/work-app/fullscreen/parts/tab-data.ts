@@ -87,7 +87,8 @@ export async function readTab(
       return {
         kind: "agenda",
         filters: {},
-        page: await transport.getWorkAgenda({}),
+        undated: true,
+        page: await transport.getWorkAgenda({}, undefined, { undated: true }),
       };
     case "board":
       return {

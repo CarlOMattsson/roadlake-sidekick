@@ -98,6 +98,9 @@ export type RoomTransport = Pick<
   offline?: OfflineSupport;
 };
 
+/** What taking back a queued purchase did; see `OfflineSupport.takeBackPurchase`. */
+export type TakeBackResult = "removed" | "undo_queued" | "none";
+
 /**
  * The mobile app's offline help (frontend/src/mobile/companion-transport.ts). A read that got no answer may be answered
  * from the phone's copy of what was last read, and a purchase that got no answer waits in the phone's outbox, which
@@ -120,11 +123,12 @@ export type OfflineSupport = {
    */
   queuedRecordIds?: () => Promise<ReadonlySet<string>>;
   /**
-   * Takes back a purchase that waits in the outbox and has not been tried: true when it left the outbox (nothing was
-   * sent). False when none waits, it has been tried or is being sent, or the phone could not do it. Absent where the host
-   * has no such outbox.
+   * Takes back a purchase that waits in the outbox: `removed` when it had not been tried and left the outbox (nothing was
+   * sent); `undo_queued` when it is being sent or has been tried, so the opposite purchase is queued behind it and the
+   * row waits with the other state; `none` when none waits or the phone could not do it. Absent where the host has no
+   * such outbox.
    */
-  takeBackPurchase?: (itemId: string) => Promise<boolean>;
+  takeBackPurchase?: (itemId: string) => Promise<TakeBackResult>;
   /** Calls `listener` when a run of the outbox has ended; returns the unsubscribe. */
   onQueueChanged: (listener: () => void) => () => void;
 };

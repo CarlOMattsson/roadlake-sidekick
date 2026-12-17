@@ -19,6 +19,7 @@ export const NO_DESTINATION = {
   replyTarget: null,
   deliveries: [],
   approvalEndsAt: null,
+  withdrawn: null,
   erased: false,
 } satisfies Partial<ServerDraft>;
 

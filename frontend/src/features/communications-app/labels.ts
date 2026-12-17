@@ -71,6 +71,8 @@ export const communicationsEn = {
     delivery_unknown: "check if sent",
     cancelled: "draft discarded",
   } satisfies Record<DraftState, string>,
+  /** A draft a change took the approval from, until it is approved again: said instead of "draft"/"draft to review". */
+  draftShortWithdrawn: "changed after approval",
   showAll: (n: number) => `Show all ${n}`,
   loadMore: "Show more",
   moreFailed: "Could not load more.",
@@ -331,6 +333,7 @@ export const communicationsSv: CommunicationsLabels = {
     delivery_unknown: "kolla om skickat",
     cancelled: "utkast kastat",
   },
+  draftShortWithdrawn: "ändrat efter godkännande",
   showAll: (n) => `Visa alla ${n}`,
   loadMore: "Visa fler",
   moreFailed: "Det gick inte att hämta fler.",

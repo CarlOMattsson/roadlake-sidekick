@@ -2,6 +2,7 @@ import { Fragment } from "react";
 
 import { relativeDue, workDate } from "../mcp-apps/ui/due";
 import { StatusGlyph } from "../mcp-apps/ui/status-glyph";
+import { draftMeta } from "./card-meta";
 import type { CommunicationsLabels } from "./labels";
 import type { Turn } from "./queue-state";
 import type { ItemRow } from "./transport";
@@ -45,8 +46,8 @@ export function rowMetaParts(
     !(row.attention === "needs_follow_up" && row.follow_up_on)
   )
     parts.push({ text: labels.rowNeed[row.attention] });
-  if (row.draft && row.draft.state !== "cancelled")
-    parts.push({ text: labels.draftShort[row.draft.state] });
+  const draft = draftMeta(row.draft, labels);
+  if (draft) parts.push({ text: draft });
   if (row.contact_name) parts.push({ text: row.contact_name });
   const source = labels.source.names[row.source_kind];
   if (source) parts.push({ text: source });

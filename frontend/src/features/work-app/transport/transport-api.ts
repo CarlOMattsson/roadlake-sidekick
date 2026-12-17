@@ -233,10 +233,14 @@ export type WorkTransport = ToolSupport & {
     filters: WorkFilters,
     cursor?: string | null,
   ) => Promise<WorkBoardPage>;
-  /** One agenda page with the given filters; omit the cursor for the first page. */
+  /**
+   * One agenda page with the given filters; omit the cursor for the first page. With `options.undated` the open
+   * Tasks without a date come last (include_undated). A cursor only fits the same `undated` value it was read with.
+   */
   getWorkAgenda: (
     filters: WorkFilters,
     cursor?: string | null,
+    options?: { undated?: boolean },
   ) => Promise<WorkAgendaPage>;
   /**
    * One page of the Work hierarchy as a frame (get_work_hierarchy); resolves a hierarchy frame or rejects. With

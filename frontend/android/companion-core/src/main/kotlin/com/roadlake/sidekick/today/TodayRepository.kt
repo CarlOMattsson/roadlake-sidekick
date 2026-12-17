@@ -183,13 +183,14 @@ class TodayRepository(
     }
 
     /**
-     * Takes back a purchase that has not been sent: it leaves the queue and nothing was requested. False when there is none,
-     * or when it has been tried (the server may have it), so it can only be undone by the opposite purchase later.
+     * Takes back a purchase: one that has not been sent leaves the queue and nothing was requested ([TakeBack.REMOVED]); one
+     * that is being sent or has been tried (the server may have it) gets the opposite purchase queued behind it
+     * ([TakeBack.UNDO_QUEUED]), which [sync] sends. [TakeBack.NONE] when none waits.
      */
-    fun takeBackPurchase(itemId: String): Boolean {
+    fun takeBackPurchase(itemId: String): TakeBack {
         val captured = generation.current()
-        if (!client.status().paired) return false
-        var taken = false
+        if (!client.status().paired) return TakeBack.NONE
+        var taken = TakeBack.NONE
         generation.runIfCurrent(captured) { taken = outbox.takeBackPurchase(itemId) }
         return taken
     }

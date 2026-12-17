@@ -462,6 +462,15 @@
   justify-self: stretch;
 }
 
+/* The emptying button names how many Tasks go ("Radera 2 uppgifter för gott"): at large text on a narrow phone it
+   wraps inside the card instead of running past its edge (a compact button keeps to one line elsewhere). */
+.sidekick-control .control-empty-trash > button.control-erase-btn {
+  max-width: 100%;
+  padding-block: var(--sk-s2);
+  white-space: normal;
+  text-align: start;
+}
+
 /* The AI cost row (ai-usage-row.tsx), on the update row's shape: what the month cost stands in the text colour, the
    rest of the row (today's starts, Claude Code's own estimate) stays muted. */
 .sidekick-control .control-ai-usage__spent strong {

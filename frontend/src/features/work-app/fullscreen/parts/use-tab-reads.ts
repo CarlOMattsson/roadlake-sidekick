@@ -170,7 +170,10 @@ export function useTabReads({
             ? {
                 kind: "agenda",
                 filters,
-                page: await transport.getWorkAgenda(filters),
+                undated: true,
+                page: await transport.getWorkAgenda(filters, undefined, {
+                  undated: true,
+                }),
               }
             : {
                 kind: "board",

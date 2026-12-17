@@ -22,7 +22,7 @@ import type {
 import { WorkView } from "@/features/work-app/view/work-view";
 
 // "Markera klar" completes the Task's open Steps with it (the server does it, and opens exactly those again when the
-// status is written back). The control names that before the press and the receipt after it (astra review, point 6).
+// status is written back). The control names that before the press and the receipt after it.
 // Simulated-host tests (the view with a fake transport), not tests in a real Claude or Android host.
 
 const step = (n: number, status: string): WorkStep => ({
@@ -176,7 +176,7 @@ it("words the button and the receipt in Swedish and English", () => {
   expect(workEn.doneWithSteps(2)).toBe("The task and 2 steps are done.");
 });
 
-it("after Ångra of a Task done with three Steps, exactly the Step that was done before is done again (astra punkt 7)", async () => {
+it("after Ångra of a Task done with three Steps, exactly the Step that was done before is done again", async () => {
   // The server's side, as migration 134 keeps it: completing the Task completes its open Steps and remembers what each
   // was; writing the status back opens those Steps with what they had.
   let steps: WorkStep[] = [
@@ -246,6 +246,11 @@ it("after Ångra of a Task done with three Steps, exactly the Step that was done
   ).toBeInTheDocument();
   expect(screen.getByRole("checkbox", { name: "Steg 1" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Steg 2" })).not.toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "Steg 3" })).not.toBeChecked();
+  // Step 3 is in progress again, and says so in its name.
+  expect(
+    screen.getByRole("checkbox", {
+      name: new RegExp(`^Steg 3,\\s*${workEn.taskStatus.in_progress}$`),
+    }),
+  ).not.toBeChecked();
   expect(host.listTaskSteps).toHaveBeenCalledTimes(3);
 });

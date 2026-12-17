@@ -136,7 +136,7 @@ export function useReady({
 }
 
 /**
- * One conversation that is ready now, as a compact card (astra S01, S06–S08): its title with "sedan 07:00" on the same
+ * One conversation that is ready now, as a compact card: its title with "sedan 07:00" on the same
  * line, then the one thing to do and the way out. Where the host can send a message, "Starta" sends the phrase. Where
  * it cannot (the phone has no chat) and the frame has a clipboard, one line says where it starts and the primary answer
  * "Kopiera startfras" copies the exact phrase. With neither, "Säg till Claude" stands on a line of its own over the

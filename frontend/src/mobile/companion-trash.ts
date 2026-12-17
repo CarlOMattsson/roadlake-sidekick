@@ -13,11 +13,15 @@
  * names that no room of Claude has:
  *
  *   erase_trashed_task  -> POST /companion/v1/tasks/{task_id}/erase  ({ version, confirm: true })
- *   empty_trash         -> POST /companion/v1/trash/empty            ({ confirm: true })
+ *   empty_trash         -> POST /companion/v1/trash/empty            ({ confirm: true, expected? })
  *
  * Both are refused here, before anything is sent, unless the caller passes `confirmed: true`, which only the trash
  * view sets after the owner has said yes in a dialog. A Journal entry and a Shopping item cannot be erased at all: the
  * server refuses them and this planner has no route for them.
+ *
+ * `expected` on `empty_trash` is the list of trashed Tasks the owner was shown, each `{ id, version }` as `list_trash`
+ * gave it, at most `MAX_EXPECTED_TASKS`; the server then removes nothing unless the trash holds exactly those (409
+ * `trash_changed`). Without it the whole trash is emptied.
  */
 import {
   isRecord,
@@ -27,6 +31,9 @@ import {
   type PlanHelpers,
   type Planned,
 } from "./companion-plan";
+
+/** The most Tasks `empty_trash` may name in `expected` (`MAX_EXPECTED_ITEMS` of the backend). */
+export const MAX_EXPECTED_TASKS = 1000;
 
 /** The kinds the app may move to the trash and back; the server answers no route for any other. */
 export const TRASH_KINDS = ["task", "journal_entry", "shopping_item"] as const;
@@ -128,9 +135,14 @@ export function planTrash(
       });
     }
     case "empty_trash": {
-      h.onlyKeys(args, ["confirmed", "idempotency_key"]);
+      h.onlyKeys(args, ["confirmed", "expected", "idempotency_key"]);
       confirmed();
-      return write("/companion/v1/trash/empty", { confirm: true });
+      return write("/companion/v1/trash/empty", {
+        confirm: true,
+        ...(args.expected === undefined
+          ? {}
+          : { expected: expectedOf(args.expected, h) }),
+      });
     }
     case "list_trash": {
       const query = queryOf(args, ["kind", "limit", "cursor"], [], [], h);
@@ -146,6 +158,20 @@ export function planTrash(
     default:
       return undefined;
   }
+}
+
+/** The Tasks `empty_trash` names: a list of at most `MAX_EXPECTED_TASKS` `{ id, version }`, nothing else in them. */
+function expectedOf(
+  value: unknown,
+  h: PlanHelpers,
+): { id: string; version: number }[] {
+  if (!Array.isArray(value) || value.length > MAX_EXPECTED_TASKS)
+    return h.invalid();
+  return value.map((item: unknown) => {
+    if (!isRecord(item)) return h.invalid();
+    h.onlyKeys(item, ["id", "version"]);
+    return { id: h.uuidOf(item.id), version: h.versionOf(item.version) };
+  });
 }
 
 /** True when `args` names a record the trash tools answer: no kind (a question about the tool), or an allowed one. */

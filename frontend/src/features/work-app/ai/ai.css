@@ -16,7 +16,7 @@
 .sidekick-work .work-ai-consequence > strong {
   font-weight: var(--sk-weight-semibold);
 }
-/* The phone's screen lock, said quietly right over the buttons it guards (astra C05). */
+/* The phone's screen lock, said quietly right over the buttons it guards. */
 .sidekick-work .work-ai-lock {
   margin-top: var(--sk-s1);
 }

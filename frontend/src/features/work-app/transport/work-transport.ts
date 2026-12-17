@@ -240,9 +240,10 @@ export function createWorkTransport(
         limit: 25,
         cursor: cursor ?? null,
       }),
-    getWorkAgenda: (filters, cursor) =>
+    getWorkAgenda: (filters, cursor, options) =>
       call<WorkAgendaPage>("get_work_agenda", {
         ...filters,
+        ...(options?.undated ? { include_undated: true } : {}),
         limit: 25,
         cursor: cursor ?? null,
       }),

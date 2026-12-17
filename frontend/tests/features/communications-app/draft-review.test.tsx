@@ -293,17 +293,22 @@ describe("the reply before it is approved", () => {
       "To (2) · changed",
     ],
   ] as const)(
-    "says a change took the approval, names what changed and marks it in the letter, before Approve (%#)",
+    "says a change took the approval from the server's mark alone, names what changed and marks it, before Approve (%#)",
     (labels, state, body, mark) => {
+      // A fresh read, as after a reload or on the phone: nothing seen on this screen, only what the server keeps.
       show(
-        {},
         {
-          labels,
-          editor: { notice: "withdrawn", changes: ["recipients", "text"] },
+          approval_withdrawn_at: "2026-12-11T09:12:00Z",
+          approval_withdrawn_fields: ["body", "recipients"],
         },
+        { labels },
       );
       const meta = document.querySelector(".comm-draft__meta");
       expect(meta?.querySelector("strong")?.textContent).toBe(state);
+      // When the change took it, not who wrote last.
+      expect(meta?.textContent).toMatch(
+        new RegExp(`^${state} · \\d\\d[:.]\\d\\d$`),
+      );
       expect(screen.getByText(labels.approval.withdrawn)).toBeTruthy();
       expect(screen.getByText(body)).toBeTruthy();
       const letter = document.querySelector(".comm-letter") as HTMLElement;
@@ -317,6 +322,36 @@ describe("the reply before it is approved", () => {
       ).toBeTruthy();
     },
   );
+
+  it("adds what this screen saw change after the change that took the approval", () => {
+    show(
+      {
+        approval_withdrawn_at: "2026-12-11T09:12:00Z",
+        approval_withdrawn_fields: ["recipients"],
+      },
+      { editor: { changes: ["subject"] } },
+    );
+    expect(
+      screen.getByText(
+        "Ändrat sedan du godkände: mottagarna och ämnet. Läs utkastet och godkänn på nytt.",
+      ),
+    ).toBeTruthy();
+    const letter = document.querySelector(".comm-letter") as HTMLElement;
+    const changed = letter.querySelectorAll("[data-changed] > dt");
+    expect([...changed].map((one) => one.textContent)).toEqual([
+      "Till (2) · ändrat",
+      "Ämne · ändrat",
+    ]);
+  });
+
+  it("says nothing of a lost approval without the server's mark, even when this screen saw the text change", () => {
+    // A change of a draft that was not approved when it came: the server keeps no mark, so no "Changed after approval".
+    show({ state: "editing" }, { editor: { changes: ["text"] } });
+    expect(
+      document.querySelector(".comm-draft__meta")?.textContent,
+    ).not.toMatch(/godkännande/);
+    expect(screen.queryByText(communicationsSv.approval.withdrawn)).toBeNull();
+  });
 
   it("says the approval ran out with a clock, not a tick, and asks for it again", () => {
     show({}, { editor: { notice: "lapsed" } });

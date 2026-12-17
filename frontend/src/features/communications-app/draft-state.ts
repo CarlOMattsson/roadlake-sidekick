@@ -48,11 +48,20 @@ export type ServerDraft = {
   deliveries: readonly Delivery[];
   /** When the owner's approval ends, on the server's clock; null unless it holds. */
   approvalEndsAt: string | null;
+  /** The approval a change took, as the server keeps it until the next approval; null when none was lost so. */
+  withdrawn: Withdrawn | null;
   /** The text of a sent reply was erased after a day. */
   erased: boolean;
   /** What can be decided from here, as the read of this very copy said; absent until that read has come. */
   decisions?: readonly Decision[];
 };
+
+/**
+ * When a change took the owner's approval, and the parts that change touched (`approval_withdrawn_at`,
+ * `approval_withdrawn_fields`). The server keeps it until the draft is approved again, so a reload and the phone say it
+ * too.
+ */
+export type Withdrawn = { at: string; parts: readonly DraftPart[] };
 
 /** The forms the draft's card takes (design 2.5, 2.6): written, to approve, and what became of it. */
 export type DraftForm =
@@ -122,6 +131,35 @@ const PARTS: readonly (readonly [
   ["text", (draft) => draft.body],
 ];
 
+/** The server's names of the covered parts (WITHDRAWN_FIELDS), as the letter names them. */
+const SERVER_PARTS: Record<
+  DraftSummary["approval_withdrawn_fields"][number],
+  DraftPart
+> = {
+  recipients: "recipients",
+  account: "from",
+  subject: "subject",
+  thread: "thread",
+  body: "text",
+};
+
+/** The server's mark of a lost approval. A summary from a server that keeps none reads as none. */
+export function withdrawnOf(
+  summary: Partial<
+    Pick<DraftSummary, "approval_withdrawn_at" | "approval_withdrawn_fields">
+  >,
+): Withdrawn | null {
+  const at = summary.approval_withdrawn_at;
+  if (!at) return null;
+  const fields = summary.approval_withdrawn_fields ?? [];
+  return { at, parts: inOrder(fields.map((field) => SERVER_PARTS[field])) };
+}
+
+/** `parts` once each, in the letter's order. */
+function inOrder(parts: readonly DraftPart[]): DraftPart[] {
+  return PARTS.map(([part]) => part).filter((part) => parts.includes(part));
+}
+
 /** What differs between the copy the owner saw and the one the server holds now, in the letter's order. */
 export function changedParts(seen: ServerDraft, now: ServerDraft): DraftPart[] {
   return PARTS.flatMap(([part, of]) =>
@@ -155,11 +193,15 @@ export type DraftEditor = {
   /** The decision the phone did not send because the owner's confirmation gave no yes; nothing happened, so nothing is read again. */
   confirmation: ConfirmationRefusal | null;
   /**
-   * Why what the owner was about to approve, or had approved, is no longer that: another text or destination
-   * (`changed`, or `withdrawn` when it took an approval with it), or 24 hours have passed (`lapsed`).
+   * Why what the owner was about to review, or had approved, is no longer that, as only this screen saw it: another
+   * text or destination under a review (`changed`), or 24 hours have passed (`lapsed`). An approval a change took is
+   * the server's to say (ServerDraft.withdrawn, see draftNotice).
    */
-  notice: "changed" | "withdrawn" | "lapsed" | null;
-  /** What a `changed` or `withdrawn` notice found changed; empty when it could not tell, and with no notice. */
+  notice: "changed" | "lapsed" | null;
+  /**
+   * What this screen saw change while a `changed` notice or the server's mark of a lost approval stood. It adds to the
+   * server's parts where it saw more (a second change after the one that took the approval); empty otherwise.
+   */
   changes: readonly DraftPart[];
 };
 
@@ -252,6 +294,7 @@ function serverDraft(
     provider: summary.destination.provider,
     account: summary.destination.account_label,
     approvalEndsAt: summary.approval_expires_at,
+    withdrawn: withdrawnOf(summary),
   };
 }
 
@@ -276,24 +319,57 @@ function noticeAfter(
   const none = { notice: null, changes: [] };
   if (!held || draft?.id !== held.id || isLocked(draft.state)) return none;
   if (draft.digest !== held.digest) {
+    // A change that took an approval is the server's to say (draft.withdrawn); one under a review only this screen saw.
     const next =
       held.state === "approved"
-        ? "withdrawn"
+        ? null
         : held.state === "ready_for_review"
           ? "changed"
           : notice;
-    if (next === null) return none;
-    // A second change under the same notice adds to what the first one named.
-    const before = next === notice ? changes : [];
-    const found = changedParts(held, draft);
+    if (next === null && draft.withdrawn === null) return none;
+    // A second change under the same notice, or the same lost approval, adds to what the first one named.
+    const goesOn =
+      (next !== null && next === notice) ||
+      (held.withdrawn !== null && held.withdrawn.at === draft.withdrawn?.at);
     return {
       notice: next,
-      changes: PARTS.map(([part]) => part).filter(
-        (part) => before.includes(part) || found.includes(part),
-      ),
+      changes: inOrder([
+        ...(goesOn ? changes : []),
+        ...changedParts(held, draft),
+      ]),
     };
   }
   return draft.state === "approved" ? none : { notice, changes };
+}
+
+/** Why the copy on screen is not what the owner was about to approve, or had approved. */
+export type DraftNotice = "changed" | "withdrawn" | "lapsed";
+
+/**
+ * The notice over the draft: the server's mark of a lost approval while the draft waits for another, so a reload and
+ * the phone say the same, else what this screen saw (DraftEditor.notice).
+ */
+export function draftNotice(
+  editor: Pick<DraftEditor, "notice">,
+  draft: ServerDraft,
+): DraftNotice | null {
+  const form = draftForm(draft.state);
+  if (draft.withdrawn && (form === "draft" || form === "ready"))
+    return "withdrawn";
+  return editor.notice;
+}
+
+/** The parts the notice names and the letter marks: the server's, and what this screen saw change besides. */
+export function noticeParts(
+  editor: Pick<DraftEditor, "notice" | "changes">,
+  draft: ServerDraft,
+): DraftPart[] {
+  const notice = draftNotice(editor, draft);
+  if (notice === null || notice === "lapsed") return [];
+  return inOrder([
+    ...(notice === "withdrawn" ? (draft.withdrawn?.parts ?? []) : []),
+    ...editor.changes,
+  ]);
 }
 
 export function draftReducer(

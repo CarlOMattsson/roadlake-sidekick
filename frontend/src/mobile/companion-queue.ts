@@ -6,6 +6,8 @@
  */
 import { HostToolError } from "@/features/mcp-apps/bridge";
 
+import type { TakeBackResult } from "@/features/mcp-apps/room-types";
+
 import type { Planned, Queueable } from "./companion-plan";
 import { queuedAddResult, withQueuedAdds } from "./companion-queued-adds";
 import {
@@ -113,17 +115,21 @@ export class TransportOutbox {
   }
 
   /**
-   * Takes back a purchase that waits in the outbox and has not been tried: true when it left the outbox (nothing was
-   * sent), and the room's listeners are told. False when none waits, or the phone cannot do it.
+   * Takes back a purchase that waits in the outbox, and the room's listeners are told when the outbox changed. `removed`
+   * when it had not been tried (nothing was sent); `undo_queued` when it is being sent or has been tried, so the opposite
+   * purchase waits behind it; `none` when none waits, or the phone cannot do it.
    */
-  async takeBackPurchase(itemId: string): Promise<boolean> {
-    if (!this.native.takeBackPurchase) return false;
+  async takeBackPurchase(itemId: string): Promise<TakeBackResult> {
+    if (!this.native.takeBackPurchase) return "none";
     try {
-      const { takenBack } = await this.native.takeBackPurchase({ itemId });
-      if (takenBack) this.notify();
-      return takenBack;
+      const { takenBack, undoQueued } = await this.native.takeBackPurchase({
+        itemId,
+      });
+      if (!takenBack && !undoQueued) return "none";
+      this.notify();
+      return takenBack ? "removed" : "undo_queued";
     } catch {
-      return false;
+      return "none";
     }
   }
 

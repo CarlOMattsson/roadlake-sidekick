@@ -59,9 +59,9 @@ const homeEn = {
   taskReopened: (title: string) => `Reopened: ${title}`,
   completeFailed: "Could not mark it as done. Try again.",
   reopenFailed: "Could not undo. Try again.",
-  /** Today's work list: the tasks due today and the late ones, so not "Today" alone. */
-  todayTitle: "To do today",
-  todayHeading: (count: number) => `To do today (${count})`,
+  /** Today's work list says its rule: the tasks due today and the overdue ones, the Agenda's Idag and Försenade groups. */
+  todayTitle: "Today and overdue",
+  todayHeading: (count: number) => `Today and overdue (${count})`,
   openAgenda: "Open Agenda",
   /** Beside "Open Agenda": how many of today's tasks the list does not show. */
   moreTasks: (count: number) =>
@@ -215,8 +215,8 @@ const homeSv: HomeLabels = {
   taskReopened: (title) => `Öppen igen: ${title}`,
   completeFailed: "Det gick inte att markera som klar. Försök igen.",
   reopenFailed: "Det gick inte att ångra. Försök igen.",
-  todayTitle: "Att göra idag",
-  todayHeading: (count) => `Att göra idag (${count})`,
+  todayTitle: "Idag och försenat",
+  todayHeading: (count) => `Idag och försenat (${count})`,
   openAgenda: "Öppna Agenda",
   moreTasks: (count) =>
     count === 1 ? "1 uppgift till" : `${count} uppgifter till`,

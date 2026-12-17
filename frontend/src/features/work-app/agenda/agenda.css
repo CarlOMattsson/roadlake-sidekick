@@ -863,7 +863,7 @@
   margin-top: var(--sk-s2);
 }
 /* «Flytta alla N till imorgon» is the group's action, not one more of its rows: a hairline over it and 8 of air
-   between it and the last row, so it does not read as a task (astra 2026-12-17, Agenda 3.1). It stays a quiet text
+   between it and the last row, so it does not read as a task. It stays a quiet text
    action, 48 high; held, it takes the surface with square corners under the line. */
 .sidekick-work .work-agenda button.work-agenda-move-all {
   margin-top: var(--sk-s2);
@@ -898,24 +898,32 @@
   }
 }
 
-/* "Klar idag (n) ⌄" last in the Agenda: the rows done here whose Undo ran out, folded,
+/* "Utan datum (n) ⌄" (the open Tasks without a date) and "Klar idag (n) ⌄" last in the Agenda: the rows done here whose Undo ran out, folded,
    in the same form as Status's "Klar (n) ⌄". It reuses the board's column markup, so the column's card is taken back:
    no surface, no frame, no padding; the heading is a group heading (24 over, 4 under), its button the fold's 48 row. */
-.sidekick-work .work-agenda > section[data-agenda-done] {
+.sidekick-work
+  .work-agenda
+  > section:is([data-agenda-done], [data-agenda-undated]) {
   margin: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.sidekick-work .work-agenda > section[data-agenda-done] > h3 {
+.sidekick-work
+  .work-agenda
+  > section:is([data-agenda-done], [data-agenda-undated])
+  > h3 {
   margin: var(--sk-section-above) 0 var(--sk-section-below);
   padding: 0;
   border: 0;
   font: var(--sk-type-section);
   color: var(--sk-fg);
 }
-.sidekick-work .work-agenda > section[data-agenda-done] > .work-list {
+.sidekick-work
+  .work-agenda
+  > section:is([data-agenda-done], [data-agenda-undated])
+  > .work-list {
   margin: 0;
   padding: 0;
   list-style: none;

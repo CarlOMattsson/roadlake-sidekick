@@ -6,7 +6,7 @@
   margin-top: var(--sk-s2);
 }
 /* The add row is one compact quiet button, a photo glyph and "Lägg till foto" in the meta type, its glyph on the
-   content edge and its target 48 high: most days have no photo, so it asks for no more room than a line (astra D2). */
+   content edge and its target 48 high: most days have no photo, so it asks for no more room than a line. */
 .sidekick-journal .journal-photos-add-button {
   display: inline-flex;
   align-items: center;

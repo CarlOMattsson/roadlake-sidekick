@@ -184,9 +184,9 @@ export const shoppingEn = {
     "You can tick off and add items. Changes sync when you’re back online.",
   /** After the progress and on the closed `boughtCount` fold: the purchases still waiting on the phone. */
   waitingCount: (count: number) => `${count} waiting`,
-  /** A purchase the phone is sending right now cannot be taken back; it can be undone once it is sent. */
+  /** A purchase the phone is sending right now could not be undone (its undo could not be queued): tap again. */
   takeBackSending: (name: string) =>
-    `“${name}” is being sent now. Undo once it has synced`,
+    `“${name}” is being sent now and the undo could not be queued. Try again`,
   /** The word of a held row whose change waits on the phone: "Bought · waiting". */
   heldWaiting: (word: string) => `${word} · waiting`,
   /** A change that could not wait on the phone failed for want of a connection. */
@@ -384,7 +384,7 @@ export const shoppingSv: ShoppingLabels = {
   waitingCount: (count: number) => `${count} väntar`,
   heldWaiting: (word: string) => `${word} · väntar`,
   takeBackSending: (name: string) =>
-    `”${name}” skickas just nu. Ångra när den är synkad`,
+    `”${name}” skickas just nu och ångringen kunde inte köas. Försök igen`,
   markOffline: (name: string, bought: boolean) =>
     `Ingen anslutning: ”${name}” markerades inte som ${bought ? "köpt" : "ej köpt"}`,
   failedOffline:

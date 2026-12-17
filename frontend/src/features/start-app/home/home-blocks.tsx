@@ -40,7 +40,7 @@ import type { TaskDoneState } from "./use-task-done";
 /**
  * The page under its title: the blocks get_start sent, in their order, or the quiet day's one line. "Nästa steg" (one
  * card at a time, next-step.tsx) stands first under the day's sentences; everything the page showed before it is
- * still there under it. The order is fixed; the weight follows what asks for the owner (astra §8): the day's sentence
+ * still there under it. The order is fixed; the weight follows what asks for the owner: the day's sentence
  * opens what it speaks of, the ready card is compact with its act first, the ways on are one line each, and today's
  * work list comes high on the first screen.
  */
@@ -90,7 +90,7 @@ export function HomeBlocks({
       />
     ) : null;
   const rows = readyRows(start, ready.hidden);
-  // The Task the "Nästa steg" card shows is not listed again under "Att göra idag" (astra #77): the card stands for
+  // The Task the "Nästa steg" card shows is not listed again under "Idag och försenat": the card stands for
   // its row, with its ring, and the heading's count and "N uppgifter till" are of the rows left. Skipped or done, the
   // card moves on and the row is back in the list.
   const shownTask = cardTaskId(next.view)?.toLowerCase();
@@ -113,7 +113,7 @@ export function HomeBlocks({
   const quiet = isQuiet(start, ready.hidden);
 
   const insight = start.insight?.text.trim() ? start.insight : undefined;
-  // The sentence opens the waiting Task it speaks of, when that row is known (astra S03, S20).
+  // The sentence opens the waiting Task it speaks of, when that row is known.
   const source = insight ? insightSource(start) : undefined;
   const moreToday = today ? todayMore(today) : 0;
   const openReview =
@@ -205,9 +205,9 @@ export function HomeBlocks({
         </section>
       ) : null}
 
-      {/* The two ways on share one block, one line each where they fit (astra S10, S11): the name, then its count
-          on the right. The suggestions' count is in the text colour (they wait on the owner's answer, S13); the
-          review's is muted (it is there for the day, S04). A review card is asked in the review, never here. */}
+      {/* The two ways on share one block, one line each where they fit: the name, then its count
+          on the right. The suggestions' count is in the text colour (they wait on the owner's answer); the
+          review's is muted (it is there for the day). A review card is asked in the review, never here. */}
       {openReview || openSuggestions ? (
         <div className="start-home-block start-home-block--ways">
           {notice("suggestions")}
@@ -312,7 +312,7 @@ export function HomeBlocks({
                   );
                 })}
               </ul>
-              {/* The list's way on is a row like the other ways on (astra S19): "Öppna Agenda", how many more, ›. */}
+              {/* The list's way on is a row like the other ways on: "Öppna Agenda", how many more, ›. */}
               {onNavigate ? (
                 <ul className="start-home-links start-home-agenda">
                   <Row

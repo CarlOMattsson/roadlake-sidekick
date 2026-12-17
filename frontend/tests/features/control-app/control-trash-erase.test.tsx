@@ -569,11 +569,10 @@ describe("emptying the trash", () => {
     await waitFor(() => expect(open).toHaveFocus());
   });
 
-  it("reads the list once before it removes, then again after, and says what went and what stayed", async () => {
+  it("names the tasks the question showed, reads the list after, and says what went and what stayed", async () => {
     const user = userEvent.setup();
     const { transport, empty } = makeTransport({
       empty: vi.fn<Empty>(() => Promise.resolve({ removed: 1, kept: 1 })),
-      reads: [whole([task, second, note])],
       again: whole([second, note]),
     });
     renderTrash([task, second, note], transport);
@@ -588,15 +587,51 @@ describe("emptying the trash", () => {
     );
 
     await waitFor(() => expect(empty).toHaveBeenCalledTimes(1));
-    expect(empty).toHaveBeenCalledWith(expect.any(String));
+    expect(empty).toHaveBeenCalledWith(expect.any(String), [
+      { id: task.id, version: 4 },
+      { id: second.id, version: 2 },
+    ]);
     expect(
       await screen.findByText(
         "1 uppgift raderad för gott · 1 kvar med steg eller länkar",
       ),
     ).toBeVisible();
-    expect(transport.trash).toHaveBeenCalledTimes(2);
+    // Only the read after: the server checks the list, so none is read before.
+    expect(transport.trash).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Förbered pitchen")).toBeNull();
     expect(screen.getByText("Boka lokal")).toBeVisible();
+  });
+
+  it("reads the rest of the trash first when the list holds only its first rows, and names every task in it", async () => {
+    const user = userEvent.setup();
+    const later = { ...second, id: "019f0000-0000-7000-8000-000000000105" };
+    const { transport, empty } = makeTransport({
+      reads: [
+        { items: [note, later], has_more: true, next_cursor: "page-3" },
+        whole([goods]),
+      ],
+    });
+    renderTrash([task, second], transport, controlSv, true);
+
+    await user.click(
+      screen.getByRole("button", { name: "Radera alla uppgifter för gott" }),
+    );
+    await user.click(
+      within(screen.getByRole("group")).getByRole("button", {
+        name: "Radera alla uppgifter för gott",
+      }),
+    );
+
+    await waitFor(() => expect(empty).toHaveBeenCalledTimes(1));
+    expect(transport.trash.mock.calls.slice(0, 2)).toEqual([
+      ["page-2"],
+      ["page-3"],
+    ]);
+    expect(empty).toHaveBeenCalledWith(expect.any(String), [
+      { id: task.id, version: 4 },
+      { id: second.id, version: 2 },
+      { id: later.id, version: 2 },
+    ]);
   });
 
   it.each([
@@ -604,10 +639,17 @@ describe("emptying the trash", () => {
     ["a task was restored elsewhere", [second]],
     ["a task was changed elsewhere", [{ ...task, version: 9 }, second]],
   ])(
-    "removes nothing when %s while the question stood open, and shows the list as it is now",
+    "removes nothing when %s while the question stood open (the server says the trash changed), and shows the list as it is now",
     async (_, now) => {
       const user = userEvent.setup();
-      const { transport, empty } = makeTransport({ reads: [whole(now)] });
+      const { transport, empty } = makeTransport({
+        empty: vi.fn<Empty>(() =>
+          Promise.reject(
+            Object.assign(fail("conflict"), { reason: "trash_changed" }),
+          ),
+        ),
+        again: whole(now),
+      });
       renderTrash([task, second], transport);
 
       await user.click(
@@ -624,11 +666,65 @@ describe("emptying the trash", () => {
           "Papperskorgen har ändrats, så inget raderades. Listan är uppdaterad – kontrollera den och försök igen.",
         ),
       ).toBeVisible();
-      expect(empty).not.toHaveBeenCalled();
+      expect(empty).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("group")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Försök igen" })).toBeNull();
+      await waitFor(() =>
+        expect(screen.getAllByRole("listitem")).toHaveLength(now.length),
+      );
     },
   );
 
+  it.each([["a task was restored elsewhere", [second]]])(
+    "with more tasks than it can name, reads the first page again and removes nothing when %s",
+    async (_, now) => {
+      const user = userEvent.setup();
+      // The page after the shown rows says there is more but gives no way on: the list cannot be named in full.
+      const { transport, empty } = makeTransport({
+        reads: [{ items: [], has_more: true, next_cursor: null }, whole(now)],
+      });
+      renderTrash([task, second], transport, controlSv, true);
+
+      await user.click(
+        screen.getByRole("button", { name: "Radera alla uppgifter för gott" }),
+      );
+      await user.click(
+        within(screen.getByRole("group")).getByRole("button", {
+          name: "Radera alla uppgifter för gott",
+        }),
+      );
+
+      expect(
+        await screen.findByText(
+          "Papperskorgen har ändrats, så inget raderades. Listan är uppdaterad – kontrollera den och försök igen.",
+        ),
+      ).toBeVisible();
+      expect(empty).not.toHaveBeenCalled();
+    },
+  );
+
+  it("with more tasks than it can name, empties without the list when the first page is unchanged", async () => {
+    const user = userEvent.setup();
+    const { transport, empty } = makeTransport({
+      reads: [
+        { items: [], has_more: true, next_cursor: null },
+        whole([task, second], true),
+      ],
+    });
+    renderTrash([task, second], transport, controlSv, true);
+
+    await user.click(
+      screen.getByRole("button", { name: "Radera alla uppgifter för gott" }),
+    );
+    await user.click(
+      within(screen.getByRole("group")).getByRole("button", {
+        name: "Radera alla uppgifter för gott",
+      }),
+    );
+
+    await waitFor(() => expect(empty).toHaveBeenCalledTimes(1));
+    expect(empty).toHaveBeenCalledWith(expect.any(String), undefined);
+  });
   it("says it in English too", async () => {
     const user = userEvent.setup();
     const { transport } = makeTransport({

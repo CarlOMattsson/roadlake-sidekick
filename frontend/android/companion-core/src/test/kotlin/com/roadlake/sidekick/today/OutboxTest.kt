@@ -455,20 +455,59 @@ class OutboxTest {
     }
 
     @Test
-    fun anUnsentPurchaseCanBeTakenBackButNotOneThatWasTriedOrIsBeingSent() {
+    fun anUnsentPurchaseIsTakenBackOutOfTheQueue() {
         val outbox = outbox()
         outbox.enqueuePurchase(TASK_A, 3, purchased = true, "watch-key-1")
-        assertTrue(outbox.takeBackPurchase(TASK_A))
+        assertEquals(TakeBack.REMOVED, outbox.takeBackPurchase(TASK_A))
         assertTrue(outbox.pending().isEmpty())
-        assertFalse("there is nothing to take back twice", outbox.takeBackPurchase(TASK_A))
+        assertEquals("there is nothing to take back twice", TakeBack.NONE, outbox.takeBackPurchase(TASK_A))
+    }
 
+    @Test
+    fun aPurchaseBeingSentIsUndoneByTheOppositeOneQueuedBehindIt() {
+        val outbox = outbox()
         val sending = outbox.enqueuePurchase(TASK_A, 3, purchased = true, "watch-key-2")!!
         assertTrue(outbox.claim(sending))
-        assertFalse(outbox.takeBackPurchase(TASK_A))
+        assertEquals(TakeBack.UNDO_QUEUED, outbox.takeBackPurchase(TASK_A))
         outbox.release(sending)
-        outbox.recordAttempt(TASK_A, "watch-key-2")
-        assertFalse("the server may have it", outbox.takeBackPurchase(TASK_A))
-        assertEquals("watch-key-2", outbox.pending().single().idempotencyKey)
+
+        val queue = outbox.pending()
+        assertEquals("the first stays: the server may have it", listOf("watch-key-2"), queue.take(1).map { it.idempotencyKey })
+        val undo = queue.last()
+        assertEquals(2, queue.size)
+        assertFalse("the opposite state", undo.purchased)
+        assertEquals("rests on the version the first one leaves", 4, undo.version)
+        assertTrue("a key of its own, so it is not mistaken for a replay of the first", undo.idempotencyKey != "watch-key-2")
+        assertEquals(TASK_A, undo.subjectId)
+        assertEquals(OutboxKind.SHOPPING_PURCHASE, undo.kind)
+        assertEquals("the state that will be sent is the newest", false, outbox.enqueuePurchase(TASK_A, 3, true, "page-key")!!.purchased)
+        assertEquals("no third write for the item", 2, outbox.pending().size)
+    }
+
+    @Test
+    fun aPurchaseThatWasTriedIsUndoneBehindItAndTheUndoCanBeTakenBack() {
+        val outbox = outbox()
+        outbox.enqueuePurchase(TASK_A, 3, purchased = true, "watch-key-3")
+        outbox.recordAttempt(TASK_A, "watch-key-3")
+        assertEquals(TakeBack.UNDO_QUEUED, outbox.takeBackPurchase(TASK_A))
+        assertEquals(2, outbox.pending().size)
+        // The undo has not been tried: taking it back again leaves the first purchase as the one that will be sent.
+        assertEquals(TakeBack.REMOVED, outbox.takeBackPurchase(TASK_A))
+        assertEquals("watch-key-3", outbox.pending().single().idempotencyKey)
+    }
+
+    @Test
+    fun aPurchaseThatIsSentThenLeavesOnlyItsUndoWhichSendsTheOpposite() {
+        val outbox = outbox()
+        val first = outbox.enqueuePurchase(TASK_A, 3, purchased = true, "watch-key-4")!!
+        assertTrue(outbox.claim(first))
+        assertEquals(TakeBack.UNDO_QUEUED, outbox.takeBackPurchase(TASK_A))
+        outbox.remove(TASK_A, "watch-key-4")
+        outbox.release(first)
+        val undo = outbox.pending().single()
+        assertFalse(undo.purchased)
+        assertEquals(4, undo.version)
+        assertTrue(undo.bodyJson().contains("\"purchased\":false"))
     }
 
     @Test
@@ -476,8 +515,8 @@ class OutboxTest {
         val outbox = outbox()
         outbox.enqueue(TASK_A, 3, "widget-key-1")
         outbox.enqueuePurchase(TASK_B, 3, purchased = true, "watch-key-1")
-        assertFalse(outbox.takeBackPurchase(TASK_A))
-        assertTrue(outbox.takeBackPurchase(TASK_B))
+        assertEquals(TakeBack.NONE, outbox.takeBackPurchase(TASK_A))
+        assertEquals(TakeBack.REMOVED, outbox.takeBackPurchase(TASK_B))
         assertEquals("widget-key-1", outbox.pending().single().idempotencyKey)
     }
 }

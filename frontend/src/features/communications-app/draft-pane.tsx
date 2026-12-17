@@ -14,6 +14,7 @@ import {
 import {
   draftForm,
   isLocked,
+  noticeParts,
   saveLine,
   type DraftEditor,
   type ServerDraft,
@@ -38,7 +39,7 @@ export function DraftCard({
 }: {
   labels: CommunicationsLabels;
   draft: ServerDraft;
-  /** An approval the copy has lost (DraftEditor.notice): the card says the review is due again. */
+  /** An approval that ran out while this screen watched (DraftEditor.notice); one a change took the draft says itself. */
   notice?: DraftEditor["notice"];
   onOpen: () => void;
 }) {
@@ -86,7 +87,7 @@ export function DraftCard({
         />
         {ready ? null : <ChevronRightIcon />}
       </span>
-      {/* A reply waiting for the owner is the matter's main business: the card says what a tap does (astra 15). */}
+      {/* A reply waiting for the owner is the matter's main business: the card says what a tap does. */}
       {ready ? (
         <span className="comm-paper__cta">
           {labels.reviewDraft}
@@ -346,7 +347,7 @@ export function DraftPane({
               item={around.item}
               labels={labels}
               onOpenLink={around.onOpenLink}
-              changed={editor.changes}
+              changed={noticeParts(editor, open)}
             />
           ) : (
             <label className="comm-field" htmlFor={`${id}-to`}>

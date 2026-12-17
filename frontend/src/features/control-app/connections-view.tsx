@@ -212,8 +212,8 @@ export function ConnectionsView({
   );
   const limit = !full && onOpenFull ? INLINE_CONNECTIONS : undefined;
   const hidden = limit === undefined ? 0 : Math.max(0, active.length - limit);
-  // The fold of ended ones and the truncation note belong to the full view; the inline card leaves them behind its link
-  // when it does not list every active row.
+  // The fold of ended ones, the truncation note and the connector note belong to the full view; the inline card leaves
+  // them behind its link when it does not list every active row, so two rows and the link fit one phone screen at 320 px.
   const showFoot = full || !onOpenFull || hidden === 0;
   const failureInRow =
     notice !== undefined &&
@@ -432,7 +432,7 @@ export function ConnectionsView({
         {showFoot && list.truncated ? (
           <p className="control-note">{labels.connectionsTruncated}</p>
         ) : null}
-        {connectorNote}
+        {showFoot ? connectorNote : null}
         <ViewOpenLink
           labels={labels}
           view="connections"

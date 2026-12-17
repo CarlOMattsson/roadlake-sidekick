@@ -449,7 +449,7 @@ it("draws no Step marks in a Task without an AI Step", async () => {
   expect(screen.queryByRole("img", { name: /Performed by/ })).toBeNull();
 });
 
-it("on the phone, says by the approval that the screen lock confirms it; in Claude it says nothing of it (astra C05)", async () => {
+it("on the phone, says by the approval that the screen lock confirms it; in Claude it says nothing of it", async () => {
   render(rootTask(aiTransport({ confirmsOnPhone: true })));
   const card = (await screen.findByRole("heading", { name: a.heading }))
     .parentElement as HTMLElement;

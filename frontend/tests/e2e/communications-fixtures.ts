@@ -57,6 +57,8 @@ export function draftSummary(overrides: Record<string, unknown> = {}) {
       account_label: null,
     },
     approval_expires_at: null,
+    approval_withdrawn_at: null,
+    approval_withdrawn_fields: [],
     digest: digest(1),
     body_length: 40,
     closed_at: null,

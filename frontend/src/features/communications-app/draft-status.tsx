@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { copyTime } from "../mcp-apps/app-timezone";
 import {
   draftForm,
+  draftNotice,
   type DraftEditor,
   type DraftForm,
   type ServerDraft,
@@ -10,13 +11,18 @@ import {
 import type { CommunicationsLabels } from "./labels";
 import { momentText } from "./sources";
 
-/** When the draft was written, in the owner's clock: the time today, else the short date and the time. */
+/** A moment in the owner's clock: the time today, else the short date and the time; "" when unknown. */
+function clockTime(iso: string, labels: CommunicationsLabels): string {
+  const at = Date.parse(iso);
+  return Number.isNaN(at) ? "" : copyTime(at, labels.dateLocale);
+}
+
+/** When the draft was written, in the owner's clock. */
 export function writtenAt(
   draft: ServerDraft,
   labels: CommunicationsLabels,
 ): string {
-  const at = Date.parse(draft.updatedAt);
-  return Number.isNaN(at) ? "" : copyTime(at, labels.dateLocale);
+  return clockTime(draft.updatedAt, labels);
 }
 
 /** "Claude wrote 09:12" on the card, "Claude wrote last at 09:12" under the heading; the time left out when unknown. */
@@ -76,7 +82,7 @@ const CLOCK = (
 );
 
 /**
- * The glyph before the state (design 2.6, astra 2026-12-17 topp-10 3): a page while the draft waits for writing or for
+ * The glyph before the state : a page while the draft waits for writing or for
  * the owner, the tick only once something is done (approved, sent), ⚠ when it is not known or failed. Nothing while it
  * is on its way.
  */
@@ -128,18 +134,22 @@ export function DraftStatus({
   labels: CommunicationsLabels;
   /** How the writer is named: `labels.wrote` on the card, `labels.wroteLast` under the heading. */
   words: CommunicationsLabels["wrote"];
-  /** What the editor knows of an approval this copy has lost (DraftEditor.notice); other notices leave the state. */
+  /** What this screen saw of the copy (DraftEditor.notice): an approval that ran out here; other notices leave the state. */
   notice?: DraftEditor["notice"];
 }) {
   const form = draftForm(draft.state);
   const t = labels.approval;
-  // A review due again is said instead of the bare state. The server keeps no mark of a lost approval, so only a copy
-  // seen approved on this screen can say it.
+  // A review due again is said instead of the bare state: the server's mark of an approval a change took (with when,
+  // after a reload and on the phone too), or one that ran out while this screen watched.
+  const said = draftNotice({ notice }, draft);
   const again =
-    (notice === "withdrawn" || notice === "lapsed") &&
-    (form === "draft" || form === "ready")
-      ? notice
-      : null;
+    said !== "changed" && (form === "draft" || form === "ready") ? said : null;
+  const facts =
+    again === "withdrawn"
+      ? [clockTime(draft.withdrawn?.at ?? "", labels)].filter(Boolean)
+      : again === "lapsed"
+        ? []
+        : statusFacts(draft, labels, words);
   return (
     <>
       {again === "lapsed" ? CLOCK : FORM_GLYPH[form]}
@@ -153,9 +163,7 @@ export function DraftStatus({
                 ? labels.draftForms.draft
                 : labels.draftStates[draft.state]}
         </strong>
-        {(again === "lapsed" ? [] : statusFacts(draft, labels, words)).map(
-          (fact) => ` · ${fact}`,
-        )}
+        {facts.map((fact) => ` · ${fact}`)}
       </span>
     </>
   );

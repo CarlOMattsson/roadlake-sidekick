@@ -32,9 +32,17 @@ export function createTrashTransport(
               confirmed: true,
               idempotency_key: key,
             }),
-          empty: (key) =>
+          empty: (key, expected) =>
             call<EmptyResult>("empty_trash", {
               confirmed: true,
+              ...(expected === undefined
+                ? {}
+                : {
+                    expected: expected.map(({ id, version }) => ({
+                      id,
+                      version,
+                    })),
+                  }),
               idempotency_key: key,
             }),
         }

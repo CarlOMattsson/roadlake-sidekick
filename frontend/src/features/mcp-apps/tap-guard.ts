@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 
 /**
  * A tap this soon after the rows under the thumb moved was aimed at what stood there before, or is the second half of a
- * double tap on the row that just left: it decides nothing (astra review, "förlåtande vardagshandlingar"). A second
+ * double tap on the row that just left: it decides nothing. A second
  * tap on the same, unmoved row is not a double tap to guard against: it is the way back ("done, then open again").
  */
 export const TAP_SETTLE_MS = 600;

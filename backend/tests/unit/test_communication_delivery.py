@@ -168,14 +168,35 @@ def test_the_trace_stays_through_later_edits_and_goes_with_the_next_approval() -
     later = NOW + timedelta(minutes=5)
     edited = _edit(_approve(_draft()), DraftChange(body="Something else"), later)
     again = _edit(edited, DraftChange(recipients=("other@example.test",)), later + SECOND)
-    assert (again.approval_withdrawn_at, again.approval_withdrawn_fields) == (later, ("body",))
+    assert (again.approval_withdrawn_at, again.approval_withdrawn_fields) == (
+        later,
+        ("recipients", "body"),
+    )
 
     ready = _edit(again, DraftChange(state=DraftState.READY_FOR_REVIEW), later + SECOND)
-    assert ready.approval_withdrawn_fields == ("body",)
+    assert ready.approval_withdrawn_fields == ("recipients", "body")
     approved = _approve(ready, later + 2 * SECOND)
 
     assert approved.state is DraftState.APPROVED
     assert (approved.approval_withdrawn_at, approved.approval_withdrawn_fields) == (None, ())
+
+
+def test_each_later_change_before_the_next_approval_adds_its_part_to_the_trace() -> None:
+    later = NOW + timedelta(minutes=5)
+    approved = _approve(_draft())
+
+    recipients = _edit(approved, DraftChange(recipients=("other@example.test",)), later)
+    subject = _edit(recipients, DraftChange(subject="Rent"), later + SECOND)
+
+    assert subject.approval_withdrawn_at == later
+    assert subject.approval_withdrawn_fields == ("recipients", "subject")
+    ready = _edit(subject, DraftChange(state=DraftState.READY_FOR_REVIEW), later + 2 * SECOND)
+    assert ready.approval_withdrawn_fields == ("recipients", "subject")
+    approved_again = _approve(ready, later + 3 * SECOND)
+    assert (
+        approved_again.approval_withdrawn_at,
+        approved_again.approval_withdrawn_fields,
+    ) == (None, ())
 
 
 def test_an_approval_is_bound_to_the_text_the_owner_was_shown() -> None:

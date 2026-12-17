@@ -128,12 +128,13 @@ function dayOfMonth(date: string): string {
  * A seven-day strip for the journal day view (`stripDays`). Each day shows its short weekday and day number; today's
  * number stands on an inked disc as in the month calendar, the selected day is filled, and a 6 px dot under the number
  * marks each day with entries (journal.css). The strip chooses the day; ‹ › on the title row and a horizontal swipe on
- * the strip step a week (O and F read day steps beside a strip of days as two ways to do one thing), and the arrow keys
+ * the strip step a week (day steps beside a strip of days would be two ways to do one thing), and the arrow keys
  * step a day. A day after today is never offered: a step forward stops at today.
  *
- * In fullscreen on a head narrower than seven 48 px days (day-pick.tsx) the strip is one row instead: the day's heading
- * between ‹ and ›, which step a day, and the heading opens the week as a list of whole rows under it, with the week's
- * own ‹ › over the list (astra 2026-12-17, D9). Journal text never reaches the component: it only receives dates, so
+ * On a head narrower than seven 48 px days (day-pick.tsx) the strip is one row instead: the day's heading between ‹ and
+ * ›, which step a day, and the heading opens the week as a list of whole rows under it, with the week's own ‹ › over the
+ * list. Inline, without the room head, the heading stays on the title row with + and ⋯, and
+ * "Välj dag ⌄" between the arrows opens the list. Journal text never reaches the component: it only receives dates, so
  * nothing here can send text to the model.
  */
 export function DayStrip({
@@ -167,7 +168,7 @@ export function DayStrip({
   const atToday = days.includes(today) || selected >= today;
   const headBox = useRef<HTMLDivElement>(null);
   const remBox = useRef<HTMLSpanElement>(null);
-  const compact = useCompact(headBox, remBox, Boolean(head));
+  const compact = useCompact(headBox, remBox, true);
   // The narrow head's week list: open or not, and its id. Closed, it gives the focus back to the button that opens it.
   const [picking, setPicking] = useState(false);
   const pickId = useId();
@@ -295,22 +296,28 @@ export function DayStrip({
     if (date !== selected || unmarked) onSelect(date);
   };
 
+  // "Välj dag ⌄": opens the week as a list where the day's heading is not the button for it.
+  const chooseDay = (
+    <button
+      type="button"
+      className="sk-day-pick-toggle"
+      aria-expanded={showPick}
+      aria-controls={showPick ? pickId : undefined}
+      disabled={disabled}
+      onClick={togglePick}
+    >
+      <span className="sk-day-pick-text">{t.chooseDay}</span>
+      <ChevronDownIcon />
+    </button>
+  );
+
   // The narrow head's one row: ‹ the day's heading ⌄ ›, the arrows a day back and forth on the content edges, the
-  // heading the button that opens the week. A tag list has no day to step from: the row is "Välj dag ⌄" alone.
+  // heading the button that opens the week. Without the room head (an inline day) the heading keeps its own row beside
+  // + and ⋯, so the middle is "Välj dag ⌄". A tag list has no day to step from: the row is "Välj dag ⌄" alone.
   const dayRow = (
     <div className="sk-day-strip-dayrow">
       {unmarked ? (
-        <button
-          type="button"
-          className="sk-day-pick-toggle"
-          aria-expanded={showPick}
-          aria-controls={showPick ? pickId : undefined}
-          disabled={disabled}
-          onClick={togglePick}
-        >
-          <span className="sk-day-pick-text">{t.chooseDay}</span>
-          <ChevronDownIcon />
-        </button>
+        chooseDay
       ) : (
         <>
           <button
@@ -322,14 +329,18 @@ export function DayStrip({
           >
             <ChevronLeftIcon />
           </button>
-          <div className="sk-day-strip-title">
-            {headingFor({
-              expanded: showPick,
-              controls: showPick ? pickId : undefined,
-              label: t.chooseDay,
-              onToggle: togglePick,
-            })}
-          </div>
+          {head ? (
+            <div className="sk-day-strip-title">
+              {headingFor({
+                expanded: showPick,
+                controls: showPick ? pickId : undefined,
+                label: t.chooseDay,
+                onToggle: togglePick,
+              })}
+            </div>
+          ) : (
+            chooseDay
+          )}
           <button
             type="button"
             className="sk-iconbtn sk-day-strip-arrow"
@@ -357,9 +368,8 @@ export function DayStrip({
         data-tabs={head ? "true" : undefined}
         data-compact={compact ? "true" : undefined}
       >
-        {head ? (
-          <span ref={remBox} className="sk-day-strip-rem" aria-hidden="true" />
-        ) : (
+        <span ref={remBox} className="sk-day-strip-rem" aria-hidden="true" />
+        {head ? null : (
           <>
             <div className="sk-day-strip-title">{headingFor(undefined)}</div>
             <div className="sk-day-strip-tools">
@@ -440,7 +450,7 @@ export function DayStrip({
                     onClick={() => onSelect(date)}
                     onKeyDown={(event) => onDayKey(event, date)}
                   >
-                    {/* Every day keeps its weekday, today too (astra D10): today is its inked number (journal.css). */}
+                    {/* Every day keeps its weekday, today too: today is its inked number (journal.css). */}
                     <span className="sk-day-strip-weekday" aria-hidden="true">
                       {weekdayShort(date, t.dateLocale)}
                     </span>{" "}

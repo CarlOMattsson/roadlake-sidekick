@@ -111,6 +111,8 @@ export type RevokeResult = ToolResults["revoke_connection"];
 
 /** What emptying the trash did: Tasks removed, and Tasks that had Steps or links left and so stayed. */
 export type EmptyResult = { removed: number; kept: number };
+/** A trashed Task as the owner was shown it: emptying names these, and the server removes nothing when they differ. */
+export type ExpectedTask = { id: string; version: number };
 
 export type ControlTransport = {
   /** One page of the trash, newest first; with a cursor, the page after the one that issued it. */
@@ -121,8 +123,15 @@ export type ControlTransport = {
    * the trash view then offers no way to delete anything permanently. Only a Task can be removed this way.
    */
   erase?: (item: TrashItem, key: string) => Promise<unknown>;
-  /** Removes every trashed Task for good, with how many went and how many had to stay. Absent with `erase`. */
-  empty?: (key: string) => Promise<EmptyResult>;
+  /**
+   * Removes every trashed Task for good, with how many went and how many had to stay. Absent with `erase`. `expected`:
+   * the Tasks the owner was shown; then nothing is removed unless the trash holds exactly those (conflict, reason
+   * `trash_changed`). Without it the whole trash is emptied.
+   */
+  empty?: (
+    key: string,
+    expected?: readonly ExpectedTask[],
+  ) => Promise<EmptyResult>;
   changes: () => Promise<ChangesList>;
   /** Reverses a purchase or a put-back with set_shopping_item_purchased (the change's undo_tool). */
   undoPurchase: (change: ChangeRecord, key: string) => Promise<unknown>;

@@ -45,6 +45,20 @@ function totalOf(list: ListState): number | undefined {
 }
 
 /**
+ * The heading of what is left to read besides "Läs härnäst": "Övrigt att läsa (2)" under it, "Kvar att läsa (4)" when
+ * nothing is marked. Its count is its own rows only (not the marked ones, not what waits for Claude); without a count
+ * (more rows wait and the server gave no total) the name alone.
+ */
+function restHeading(
+  t: LibraryLabels,
+  afterMarked: boolean,
+  count: number | undefined,
+): string {
+  if (count === undefined) return afterMarked ? t.unread : t.leftToRead;
+  return afterMarked ? t.unreadHeading(count) : t.leftToReadHeading(count);
+}
+
+/**
  * The room in the full view: "Att läsa" (what the owner marked to read next, then the rest unread, then what Claude has
  * not tidied), "Ämnen" (the wiki pages) and "Alla". The topic chips narrow the two lists of sources. + saves a link or
  * a text, search lies at the window's foot, and every row opens its record: a layer on a phone, beside the list in a
@@ -155,7 +169,7 @@ export function LibraryHome({
     <TagFilter
       locale={t.dateLocale}
       words={{
-        tags: t.topics,
+        tags: t.topicFilterWord,
         filter: t.topicFilter,
         clear: t.clear,
         clearLabel: t.clearTopic,
@@ -264,21 +278,26 @@ export function LibraryHome({
         <>
           {topicFilter}
           {marked.length > 0 ? (
-            <Section title={t.readNext}>
+            <Section title={t.readNextHeading(marked.length)}>
               <SourceRows rows={marked} t={t} onNavigate={onNavigate} />
             </Section>
           ) : null}
           {rest.length > 0 || unread.hasMore ? (
             <Section
-              title={
+              title={restHeading(
+                t,
+                marked.length > 0,
                 unread.hasMore && total === undefined
-                  ? t.unread
-                  : t.unreadHeading(
-                      unread.hasMore
-                        ? Math.max(rest.length, total! - marked.length)
-                        : rest.length,
-                    )
-              }
+                  ? undefined
+                  : unread.hasMore
+                    ? Math.max(
+                        rest.length,
+                        total! -
+                          marked.length -
+                          (totalOf(waiting) ?? waiting.rows.length),
+                      )
+                    : rest.length,
+              )}
             >
               <SourceRows rows={rest} t={t} onNavigate={onNavigate} />
               <MoreRows list={unread} t={t} />

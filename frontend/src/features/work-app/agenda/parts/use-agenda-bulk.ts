@@ -10,6 +10,7 @@ import {
 } from "../../transport/transport";
 import { cardKey } from "../../shared/work-items";
 import { remindAt } from "../../shared/waiting";
+import { readAgendaPage } from "./agenda-helpers";
 import type { AgendaSession } from "./use-agenda-session";
 import type { RowState } from "./use-row-state";
 
@@ -48,6 +49,7 @@ function dueOverdue(item: WorkItemRecord, now: Date): boolean {
 export function useAgendaBulk({
   transport,
   filters,
+  undated,
   now,
   session,
   rows,
@@ -55,6 +57,8 @@ export function useAgendaBulk({
 }: {
   transport: WorkTransport;
   filters: WorkFilters;
+  /** The agenda frame was read with its undated Tasks: every read after a move reads them too. */
+  undated?: boolean;
   now: Date;
   session: AgendaSession;
   rows: RowState;
@@ -124,8 +128,7 @@ export function useAgendaBulk({
    * again, so the rows show the new dates, and the move can be undone for a while. A refused or stale write shows the
    * notice; "Try again" repeats the move. Each chunk is one transaction, so a move of more than 20 (or one whose
    * follow-up write fails) can stop halfway: what moved is then offered for Ångra ("3 av 5 flyttades"), the agenda is
-   * read again so the Tasks that did not move stay in Overdue, and the notice names them, with Try again for those
-   * (astra 2026-12-17, Agenda 3.4).
+   * read again so the Tasks that did not move stay in Overdue, and the notice names them, with Try again for those.
    */
   function moveAllOverdue(records: WorkItemRecord[]) {
     if (reading.isRunning()) return;
@@ -213,7 +216,7 @@ export function useAgendaBulk({
             });
         }
         bulkPending.current = undefined;
-        session.showRead(await transport.getWorkAgenda(filters));
+        session.showRead(await readAgendaPage(transport, filters, undated));
         if (mounted.current && landed.length > 0)
           setMoved({ tasks: landed, total });
       } catch (error) {
@@ -224,7 +227,7 @@ export function useAgendaBulk({
           bulkPending.current = undefined;
           setMoved({ tasks: [...landed], total });
           try {
-            const fresh = await transport.getWorkAgenda(filters);
+            const fresh = await readAgendaPage(transport, filters, undated);
             session.showRead(fresh);
             rest = fresh.items.filter(
               (item) => item.agenda_group === "overdue",
@@ -271,7 +274,7 @@ export function useAgendaBulk({
           pending.current.delete(undoKey());
           left.shift();
         }
-        session.showRead(await transport.getWorkAgenda(filters));
+        session.showRead(await readAgendaPage(transport, filters, undated));
       } catch (error) {
         if (writeFailure(error) !== "failed") pending.current.delete(undoKey());
         if (!mounted.current || readAfterConflict(error)) return;

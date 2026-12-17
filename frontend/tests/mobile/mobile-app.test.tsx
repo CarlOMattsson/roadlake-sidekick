@@ -264,7 +264,8 @@ describe("MobileApp", () => {
     expect(native.requests[0]).toEqual({
       method: "GET",
       path: "/companion/v1/work/agenda",
-      query: { limit: "25" },
+      // The Agenda reads the open Tasks without a date too (include_undated), so its count matches Status.
+      query: { include_undated: "true", limit: "25" },
     });
     // The strip names the rooms the companion serves, with Contacts under Mer, and leaves out Kontroll.
     const strip = screen.getByRole("navigation", { name: "Rum" });

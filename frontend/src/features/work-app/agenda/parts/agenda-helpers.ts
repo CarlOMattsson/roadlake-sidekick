@@ -8,7 +8,13 @@ import {
   triageDueAt,
   type DatedAgendaSection,
 } from "../../shared/work-items";
-import type { WorkItemRecord, WorkTask } from "../../transport/transport";
+import type {
+  WorkAgendaPage,
+  WorkFilters,
+  WorkItemRecord,
+  WorkTask,
+  WorkTransport,
+} from "../../transport/transport";
 
 /**
  * A status as this view last saw or wrote it, with the version that goes with it. A due-date move
@@ -281,4 +287,21 @@ export function dueChoiceOf(item: WorkItemRecord, now: Date, t: WorkLabels) {
             ? a.triageNextWeek
             : workDate(item.due_at, now, t.dateLocale);
   return { dueDay, dueShortcut, dueMeta };
+}
+
+/**
+ * One agenda page read the way the frame was first read: a frame read with `undated` reads again with it (its cursor is
+ * bound to it), and any other frame is read with no options at all, as before.
+ */
+export function readAgendaPage(
+  transport: WorkTransport,
+  filters: WorkFilters,
+  undated: boolean | undefined,
+  cursor?: string,
+): Promise<WorkAgendaPage> {
+  if (undated)
+    return transport.getWorkAgenda(filters, cursor, { undated: true });
+  return cursor === undefined
+    ? transport.getWorkAgenda(filters)
+    : transport.getWorkAgenda(filters, cursor);
 }

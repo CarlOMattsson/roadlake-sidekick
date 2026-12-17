@@ -9,6 +9,7 @@ import { ErrorNotice, Skeleton } from "../mcp-apps/ui/states";
 import { Tabs } from "../mcp-apps/ui/tabs";
 import { RoomHead } from "../mcp-apps/ui/room-head";
 import { BackHeader } from "../mcp-apps/ui/back-header";
+import { useBackClaim } from "../mcp-apps/unsaved-guard";
 import { ChevronRightIcon } from "../mcp-apps/ui/icons";
 import { LicenseRow } from "../mcp-apps/license-mark";
 import { UpdateReminderRow } from "../mcp-apps/update-reminder";
@@ -156,6 +157,7 @@ export function ControlApp({
   onOpenFull,
   titled = true,
   heading = false,
+  shellBack = true,
 }: {
   transport: ControlTransport;
   labels: ControlLabels;
@@ -171,6 +173,12 @@ export function ControlApp({
    * title, instead of the card's kicker. The full view sets it (designsystem §3).
    */
   heading?: boolean;
+  /**
+   * The shell draws a Back row above the full view (the room has `onBack`). False where Control is the root of the
+   * stack (the phone): then Connections draws its own Back row to the tabs, and the system Back goes there too, not
+   * out of the app.
+   */
+  shellBack?: boolean;
   /**
    * Changes when the data should be read again (room-types). The value at mount is not a request.
    * A change reads the view on screen again, in place: the tab and the views' own state stay.
@@ -310,6 +318,10 @@ export function ControlApp({
     moveFocus.current = true;
     choose(lastTab);
   }
+  // Connections drawn with its own Back row (the card, or a full view with no shell Back above) takes the system Back
+  // too, so the phone's Back leads to the tabs as the row does, instead of leaving the app.
+  const ownBack = view === "connections" && (!heading || !shellBack);
+  useBackClaim(ownBack ? leaveConnections : undefined);
   useEffect(() => {
     if (!moveFocus.current) return;
     moveFocus.current = false;
@@ -357,16 +369,17 @@ export function ControlApp({
         {/* Fullscreen: the shell's Back row names the room where it leads, and the view's title `control` stands under
             it as a detail view's, then the tabs; "Anslutningar ›" sits at the end of that name's line. Connections is
             one step below the tabs: in the card a Back row to them, named by the card, and its title; fullscreen only
-            its title, since the shell's Back row is already there (two Back rows stacked read as one too many). */}
-        {view === "connections" && heading ? (
-          // Fullscreen: the shell's Back row above is the one way back, so the view only adds its title.
-          <h2 className="control-title">{labels.connectionsTitle}</h2>
-        ) : view === "connections" ? (
+            its title when the shell's Back row is already there (two Back rows stacked read as one too many), else its
+            own Back row as in the card (the phone, where Control is the root and has no Back above). */}
+        {ownBack ? (
           <BackHeader
             label={labels.title}
             onBack={leaveConnections}
             title={labels.connectionsTitle}
           />
+        ) : view === "connections" ? (
+          // Fullscreen under the shell's Back row: that row is the one way back, so the view only adds its title.
+          <h2 className="control-title">{labels.connectionsTitle}</h2>
         ) : entry ? (
           <div className="control-headline">
             {named}

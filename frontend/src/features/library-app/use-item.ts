@@ -23,22 +23,27 @@ export function useItemChange(
   const [notice, setNotice] = useState<ChangeNotice>();
   const key = useRef<PendingKey | undefined>(undefined);
 
-  function change(changes: ItemChange) {
-    if (!item || pending) return;
+  /** Resolves true once the server has the change, false when it was not sent or did not land. */
+  function change(changes: ItemChange): Promise<boolean> {
+    if (!item || pending) return Promise.resolve(false);
     key.current = keyFor(
       key.current,
       JSON.stringify([item.id, item.version, changes]),
     );
     setPending(changes);
     setNotice(undefined);
-    api
+    return api
       .update(item.id, item.version, changes, key.current.key)
       .then(
-        (result) => onSaved({ ...item, ...result.item }),
+        (result) => {
+          onSaved({ ...item, ...result.item });
+          return true;
+        },
         (error: unknown) => {
           const stale = isStale(error) && onStale !== undefined;
           setNotice(stale ? "changed" : "failed");
           if (stale) onStale();
+          return false;
         },
       )
       .finally(() => setPending(undefined));

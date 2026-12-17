@@ -334,8 +334,7 @@ function chosenKey(selected: readonly string[]): string {
  * server takes. Nothing is drawn while there is no tag to offer.
  *
  * `wrap`: the row is laid out on as many lines as it needs (the Journal's rail, desktop spec 3.2), so every tag is in
- * sight and the chosen ones stay where they are: a chip never moves under the pointer that chose it (dagbok-desktop
- * fynd 14). The caller's stylesheet does the wrapping.
+ * sight and the chosen ones stay where they are: a chip never moves under the pointer that chose it. The caller's stylesheet does the wrapping.
  *
  * `words` names the row for what a room filters by when that is not a tag (the Library's topics).
  */

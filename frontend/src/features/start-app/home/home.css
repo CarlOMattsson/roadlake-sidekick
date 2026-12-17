@@ -11,7 +11,7 @@
   outline: none;
 }
 
-/* The insight: the sentence, then who wrote it when a model did. It belongs to the day's title (astra S05): about 12
+/* The insight: the sentence, then who wrote it when a model did. It belongs to the day's title: about 12
    under the title's words rather than the grid's 20, and the usual 24 to the next block. */
 .sidekick-start .start-home-insight {
   display: grid;
@@ -72,7 +72,7 @@
 .sidekick-start .start-home-meta [data-tone="overdue"] {
   color: var(--sk-overdue-fg);
 }
-/* Today's clock time in the text colour: "Idag 16:00" says what comes next (astra S15); the red stays for what is late. */
+/* Today's clock time in the text colour: "Idag 16:00" says what comes next; the red stays for what is late. */
 .sidekick-start .start-home-meta .start-home-time {
   color: var(--sk-fg);
   font-weight: var(--sk-weight-medium);
@@ -86,7 +86,7 @@
   color: var(--sk-fg);
   font-weight: var(--sk-weight-medium);
 }
-/* A way on in one line where it fits (astra S10, S11): the name on the left, its count on the right before the ›,
+/* A way on in one line where it fits: the name on the left, its count on the right before the ›,
    both on one baseline, so the row is 48 rather than 70. When the two do not fit (320, large text, a long line of the
    automations) the count wraps under the name and starts on its edge, as a meta line does. */
 .sidekick-start .start-home-links .sk-row-text {
@@ -119,7 +119,7 @@
   margin: 0;
 }
 
-/* A ready conversation (ready.tsx, astra S06–S08): the family's card at 12 inside rather than 16, the title and
+/* A ready conversation (ready.tsx): the family's card at 12 inside rather than 16, the title and
    "sedan 07:00" on one line (the time wraps under a long title), the phrase, then the answers in one row. About 135
    high at 375 with the phrase and 95 without it; it grows with the text. */
 .sidekick-start .start-ready {
@@ -155,7 +155,7 @@
   margin-top: var(--sk-s2);
 }
 
-/* The phrase to say where the card cannot send it (astra S08): "Säg till Claude" muted on a line of its own, the exact
+/* The phrase to say where the card cannot send it: "Säg till Claude" muted on a line of its own, the exact
    phrase under it in the text colour. Text, never a control. */
 /* Where the two do not fit on one row ("Kopiera startfras" and "Hoppa över" need about 16rem; at 320 px they fit, at
    130 % text they do not), they stand stacked on purpose rather than wrap by chance: each the card's full width, the

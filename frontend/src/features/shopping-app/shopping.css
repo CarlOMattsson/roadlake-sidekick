@@ -530,7 +530,7 @@
   white-space: normal;
 }
 /* The offline copy's box says the list still works: calm, a divider-weight edge, the title in medium and what still
-   works in the secondary text colour, so it reads as information and not as a warning (astra I17). */
+   works in the secondary text colour, so it reads as information and not as a warning. */
 .sidekick-shopping .shopping-offline {
   border-color: var(--sk-line);
 }
@@ -619,7 +619,7 @@
   width: var(--sk-ring-glyph);
   height: var(--sk-ring-glyph);
 }
-/* The name keeps at least 7rem beside the ring (astra #4: "Mängdreglage på andra raden"): where − + ⋯ leave it less
+/* The name keeps at least 7rem beside the ring: where − + ⋯ leave it less
    (320 px, large text), they move whole to a line of their own under the name, on the content edge, instead of
    squeezing the name to a letter a line. The basis is in rem, so it moves with the text size. */
 .sidekick-shopping .shopping-store-row {

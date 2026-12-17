@@ -82,6 +82,32 @@ describe("the draft's card", () => {
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    [communicationsSv, "Ändrat efter godkännande"],
+    [communicationsEn, "Changed after approval"],
+  ] as const)(
+    "says a change took the approval, and when, from the server's mark alone (%#)",
+    (labels, state) => {
+      // Now, so the line says the time alone (an earlier day would add its date).
+      const at = new Date().toISOString();
+      render(
+        <DraftCard
+          labels={labels}
+          draft={server({
+            state: "ready_for_review",
+            withdrawn: { at, parts: ["recipients"] },
+          })}
+          onOpen={vi.fn()}
+        />,
+      );
+      const foot = document.querySelector(".comm-paper__state");
+      expect(foot?.querySelector("strong")?.textContent).toBe(state);
+      expect(foot?.textContent).toMatch(
+        new RegExp(`^${state} · \\d\\d[:.]\\d\\d$`),
+      );
+    },
+  );
+
   it("names a missing recipient rather than leaving the line out", () => {
     render(
       <DraftCard

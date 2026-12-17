@@ -7,6 +7,7 @@ import {
   weekdayDay,
 } from "@/features/communications-app/card-meta";
 import { InlineCard } from "@/features/communications-app/inline-card";
+import { rowMeta } from "@/features/communications-app/queue-row";
 import {
   communicationsEn,
   communicationsSv,
@@ -186,6 +187,29 @@ describe("card row meta", () => {
     );
     expect(later.rest).toEqual(["follow up Thu 3 Dec", "Reply"]);
   });
+
+  it.each([
+    [communicationsSv, "ändrat efter godkännande", "utkast godkänt"],
+    [communicationsEn, "changed after approval", "draft approved"],
+  ] as const)(
+    "says a draft a change took the approval from is changed after approval, in the card and the queue (%#)",
+    (labels, withdrawn, approved) => {
+      const marked = {
+        approval_withdrawn_at: "2026-12-01T09:40:00Z",
+        approval_withdrawn_fields: ["recipients"],
+      };
+      const lost = row({
+        draft: { state: "ready_for_review", ...marked } as ItemRow["draft"],
+      });
+      expect(cardRowMeta(lost, labels, NOW).rest).toContain(withdrawn);
+      expect(rowMeta(lost, labels, "mine", NOW)).toContain(withdrawn);
+      // Approved again, the server's mark is gone; one left on an approved row would not be said.
+      const again = row({
+        draft: { state: "approved", ...marked } as ItemRow["draft"],
+      });
+      expect(cardRowMeta(again, labels, NOW).rest).toContain(approved);
+    },
+  );
 
   it("writes a weekday and a short date without periods", () => {
     expect(weekdayDay("2026-12-01", "sv-SE")).toBe("tis 1 dec");

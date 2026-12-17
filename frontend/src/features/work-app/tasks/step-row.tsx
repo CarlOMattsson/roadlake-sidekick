@@ -42,7 +42,7 @@ function StepReadMark({ done, label }: { done: boolean; label: string }) {
 /**
  * Whether the owner's tick is the one thing a press on the Step's box would mean. Not while Claude runs the Step or
  * its result waits for review: that result has its own actions under the title, so the box would read as accepting
- * it (astra 2026-12-17, C09). The Step then shows its state as a mark, not as a box.
+ * it. The Step then shows its state as a mark, not as a box.
  */
 export function ownerCanTick(step: WorkStep): boolean {
   return !(
@@ -121,8 +121,8 @@ export function StepRow({
   const showCount = actions && (actionsOpen || actionCount > 0);
   const s = stepActionsLabelsFor(t.dateLocale);
   const awaitingApproval = useAwaitingApproval();
-  // Only a Claude Step is marked: the owner is who does a Step unless it says otherwise (astra 2026-12-17, C10).
-  // An open Claude Step's box says what a tick means: the owner did the Step, and Claude will not (astra C09).
+  // Only a Claude Step is marked: the owner is who does a Step unless it says otherwise.
+  // An open Claude Step's box says what a tick means: the owner did the Step, and Claude will not.
   const tickHint = ticksClaudeStep(step) ? t.aiStepTickHint : undefined;
   const description = [hasMenu ? rowMenuHint(t, true) : undefined, tickHint]
     .filter(Boolean)
@@ -136,6 +136,16 @@ export function StepRow({
         awaitingApproval={awaitingApproval}
         locale={t.dateLocale}
       />
+    </>
+  );
+  // An open Step in progress or blocked says so on a muted line under its title, as a Task's row does in the Agenda
+  // ("Pågår"): the box stays the same empty square (the glyph tells only done or not), and the word is part of the
+  // check's name.
+  const state = (step.status === "in_progress" ||
+    step.status === "blocked") && (
+    <>
+      <span className="work-visually-hidden">, </span>
+      <span className="work-step-state">{workStatusLabel(t, step.status)}</span>
     </>
   );
   return (
@@ -168,6 +178,7 @@ export function StepRow({
           <span>
             {step.title}
             {mark}
+            {state}
           </span>
         </label>
       ) : (
@@ -181,6 +192,7 @@ export function StepRow({
           <span>
             {step.title}
             {mark}
+            {state}
           </span>
         </div>
       )}

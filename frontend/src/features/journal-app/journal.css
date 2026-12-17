@@ -75,6 +75,26 @@
 .sidekick-journal .journal-done .sk-fold-meta {
   white-space: normal;
 }
+/* «Gjort», «Kommunikation» and «Viktigast då» are folded, read-only summaries beside the notes: their name is in the row
+   type at 500, a step under «Anteckningar» (section type, 600), and the count line carries them. The whole
+   row stays the fold's 48 button; ⌄ keeps the label's line. */
+.sidekick-journal .journal-done > :is(h3, h4) > .sk-fold {
+  font: var(--sk-weight-medium) var(--sk-type-row-size) /
+    var(--sk-type-row-line) var(--sk-font);
+}
+.sidekick-journal
+  .journal-done
+  > :is(h3, h4)
+  > .sk-fold:has(.sk-fold-meta)
+  > svg {
+  /* The same glyph size row.css gives the fold's svg (24 at 19,8 px), declared here so this sheet reads no token it does not own. */
+  --sk-fold-glyph: calc(1em * 24 / 19.8);
+  margin-top: calc((var(--sk-type-row-line) - var(--sk-fold-glyph)) / 2);
+}
+/* The notes' heading after a fold: 16 over it, as after the summary, so the fold sits with the day's head. */
+.sidekick-journal .journal-done + h3 {
+  margin-top: var(--sk-s4);
+}
 /* «Viktigast då», open: the one line of titles, in the body type under the fold row. */
 .sidekick-journal .journal-then-line {
   margin: var(--sk-s2) 0 0;
@@ -633,8 +653,7 @@ button.journal-entry-card {
     --sk-chevron: 16px;
   }
 }
-/* The title at 500, the excerpt at 400: a run of rows reads title by title, not by the times and the air alone
-   (astra D6). */
+/* The title at 500, the excerpt at 400: a run of rows reads title by title, not by the times and the air alone. */
 .sidekick-journal .journal-entry-card > .sk-row-primary {
   font: var(--sk-type-row);
   font-weight: var(--sk-weight-medium);
@@ -681,7 +700,7 @@ button.journal-entry-card {
   overflow: hidden;
 }
 /* The narrowest phones (320–360 px, or large text): under a title of about three lines (entry-row.tsx) the excerpt
-   keeps one line, so one note does not take a third of the screen (astra D7). */
+   keeps one line, so one note does not take a third of the screen. */
 @container sk-frame (max-width: 23rem) {
   .sidekick-journal
     .journal-entry-row[data-long-title="true"]
@@ -847,7 +866,7 @@ button.journal-entry-card {
   margin: calc(-1 * var(--sk-s1));
   padding: var(--sk-s1);
 }
-/* Under 400 px the cells meet, so each is 49 wide at 375 (a 48 target, astra D9); narrower than seven 48 px days the
+/* Under 400 px the cells meet, so each is 49 wide at 375 (a 48 target); narrower than seven 48 px days the
    fullscreen head is one row instead (day-pick.tsx). */
 @media (max-width: 24.99rem) {
   .sidekick-journal .sk-day-strip-week {
@@ -903,7 +922,7 @@ button.journal-entry-card {
   font-variant-numeric: tabular-nums;
 }
 /* Today keeps its weekday and stands on an inked disc, as in the month calendar (month-rail.css), whether or not it is
-   the chosen day (astra D10): "Idag" in the weekday's place hid which weekday it was. */
+   the chosen day: "Idag" in the weekday's place hid which weekday it was. */
 .sidekick-journal .sk-day-strip-day[data-today="true"] .sk-day-strip-number {
   border-radius: var(--sk-radius-pill);
   background: var(--sk-inverse-bg);
@@ -915,7 +934,7 @@ button.journal-entry-card {
   font-weight: var(--sk-weight-semibold);
 }
 /* A day after today cannot be chosen: its number in the muted colour at the regular weight, its weekday a step
-   fainter, at full opacity, so the week still reads in the dark theme (astra D11) and the 50 % of a held-off button
+   fainter, at full opacity, so the week still reads in the dark theme and the 50 % of a held-off button
    does not wash it out. A whole strip held off while a day loads keeps that 50 %. */
 .sidekick-journal .sk-day-strip-day[data-future="true"] {
   color: var(--sk-muted);
@@ -944,7 +963,7 @@ button.journal-entry-card {
 .sidekick-journal .sk-day-strip-day[aria-current="date"] .sk-day-strip-number {
   font-weight: var(--sk-weight-semibold);
 }
-/* The chosen weekday at 600 too, so the choice reads by weight as well as by the fill on a dim screen (astra D12). */
+/* The chosen weekday at 600 too, so the choice reads by weight as well as by the fill on a dim screen. */
 .sidekick-journal .sk-day-strip-day[aria-current="date"] .sk-day-strip-weekday {
   color: inherit;
   font-weight: var(--sk-weight-semibold);
@@ -1184,8 +1203,7 @@ button.journal-entry-card {
 /* The head in fullscreen (day and week view), the same two rows in both views and every week: row 1 is the room head
    (ui/room-head.tsx: Dag | Vecka packed from the start, `today`, + and ⋯ at the places they have in every room, one
    hairline under the whole row; in the shell's row when the frame is wide); row 2, here, is "‹ Vecka 47 · 16–22 nov ›".
-   Nothing on these rows comes or goes except `today`, which stands before the tools so its arrival moves nothing else
-   (dagbok-ui fynd 3–5). The day's title follows under the strip. */
+   Nothing on these rows comes or goes except `today`, which stands before the tools so its arrival moves nothing else. The day's title follows under the strip. */
 .sidekick-journal .sk-day-strip-head[data-tabs] {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "arrows";
@@ -1205,7 +1223,8 @@ button.journal-entry-card {
 }
 /* The week's name between the arrows, in the section type: the same words in both views ("Vecka 47 · 16–22 nov"). In
    the week view it is the view's h2. */
-.sidekick-journal .sk-day-strip-head[data-tabs] .journal-day-range {
+.sidekick-journal .sk-day-strip-head[data-tabs] .journal-day-range,
+.sidekick-journal .sk-day-pick .journal-day-range {
   margin: 0;
   white-space: normal;
   font: var(--sk-type-section);
@@ -1227,8 +1246,10 @@ button.journal-entry-card {
 }
 /* ‹ and › on the content's two edges and the name in the middle, in the fullscreen head's week row and in the narrow
    head's day row alike: the arrows keep their places when the name changes length, so the thumb finds them again on
-   every step (astra D14). Their glyphs, not their 48 boxes, stand on the edges. */
+   every step. Their glyphs, not their 48 boxes, stand on the edges. The narrow head's week list has the
+   same row at its top, with or without the room head. */
 .sidekick-journal .sk-day-strip-head[data-tabs] .sk-day-strip-weekrow,
+.sidekick-journal .sk-day-pick .sk-day-strip-weekrow,
 .sidekick-journal .sk-day-strip-dayrow {
   grid-area: arrows;
   display: grid;
@@ -1243,6 +1264,7 @@ button.journal-entry-card {
   .sk-day-strip-head[data-tabs]
   .sk-day-strip-weekrow
   > :last-child,
+.sidekick-journal .sk-day-pick .sk-day-strip-weekrow > :last-child,
 .sidekick-journal .sk-day-strip-dayrow > :last-child {
   grid-column: 3;
 }
@@ -1302,16 +1324,18 @@ button.journal-entry-card {
 /* The week as a list under the day row: an inline card with a hairline (never a dialog), the week's own ‹ name › at
    its top and one 48 row a day, the chosen day filled as in the strip. */
 .sidekick-journal .sk-day-pick {
+  /* The whole width under the title row too, where the head has two columns (no room head). */
+  grid-column: 1 / -1;
   margin-block: var(--sk-s2);
   padding: var(--sk-s1);
   border: var(--sk-hairline) solid var(--sk-line);
   border-radius: var(--sk-radius);
 }
-.sidekick-journal
-  .sk-day-strip-head[data-tabs]
-  .sk-day-pick
-  .sk-day-strip-weekrow {
+.sidekick-journal .sk-day-strip-head .sk-day-pick .sk-day-strip-weekrow {
   margin: 0;
+}
+.sidekick-journal .sk-day-pick .sk-day-strip-weekrow > .sk-iconbtn {
+  margin-top: 0;
 }
 .sidekick-journal .sk-day-pick-list {
   display: grid;
@@ -1369,7 +1393,7 @@ button.journal-entry-card {
   color: var(--sk-fg);
 }
 /* The day's title under the strip (with tabs), 12 under the cells (whose dot row holds air of its own), as the first
-   heading of the day's content (astra D1: the notes start higher). */
+   heading of the day's content. */
 .sidekick-journal .sk-day-strip-title--below {
   margin-top: var(--sk-s3);
 }

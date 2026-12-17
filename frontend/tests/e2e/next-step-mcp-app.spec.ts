@@ -184,7 +184,7 @@ for (const [width, theme] of [
     await expect(next.locator("h4")).toHaveCount(1);
     // The rest of Start is still there under it.
     await expect(
-      app.getByRole("heading", { level: 3, name: "Att göra idag (4)" }),
+      app.getByRole("heading", { level: 3, name: "Idag och försenat (4)" }),
     ).toBeVisible();
     await expectFits(next);
     await shot(page, `forsta-kort-${width}-${theme}-sv`);
@@ -527,7 +527,10 @@ test("with Tasks only, as on the phone, the card opens the Task in Work", async 
   await expect(
     next.getByRole("heading", { level: 4, name: "Boka tid hos tandläkaren" }),
   ).toBeVisible();
-  await expect(next.getByText("Uppgift", { exact: true })).toBeVisible();
+  // The kind is not shown as an eyebrow : the main button names it.
+  await expect(
+    next.getByRole("button", { name: "Öppna uppgiften" }),
+  ).toBeVisible();
   await expectFits(next);
   await shot(page, "bara-uppgifter-375-light-sv");
   await next.getByRole("button", { name: "Öppna uppgiften" }).click();

@@ -14,6 +14,7 @@ import {
   type WorkFilters,
   type WorkTransport,
 } from "../../transport/transport";
+import { readAgendaPage } from "./agenda-helpers";
 import type { RowState } from "./use-row-state";
 
 /**
@@ -105,6 +106,7 @@ export function useAgendaSession({
     onChange({
       ...frame,
       filters: filters.current,
+      undated: frame.undated,
       page: { ...next, items: rows.held(page.items, next.items) },
     });
     onRead?.();
@@ -113,7 +115,9 @@ export function useAgendaSession({
   function reread() {
     const started = run("reload", async () => {
       try {
-        showRead(await transport.getWorkAgenda(filters.current));
+        showRead(
+          await readAgendaPage(transport, filters.current, frame.undated),
+        );
       } catch (error) {
         if (mounted.current) setNotice(failureNotice(error, "reload"));
       }
@@ -135,7 +139,12 @@ export function useAgendaSession({
     if (!cursor) return;
     run("more", async () => {
       try {
-        const later = await transport.getWorkAgenda(filters.current, cursor);
+        const later = await readAgendaPage(
+          transport,
+          filters.current,
+          frame.undated,
+          cursor,
+        );
         if (mounted.current)
           onChange({
             ...frame,

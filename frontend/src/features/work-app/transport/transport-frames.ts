@@ -135,6 +135,13 @@ export type WorkAgendaFrame = {
   kind: "agenda";
   filters: WorkFilters;
   page: WorkAgendaPage;
+  /**
+   * The page was read with include_undated: open Tasks without a date come last. Every further read of this frame
+   * (reread, "Visa fler", the read after a move-all) uses the same value, because the cursor is bound to it. This is
+   * not an owner's filter: it is not in `filters` and a saved view does not hold it. Absent for a frame that came
+   * from Claude's tool result.
+   */
+  undated?: boolean;
 };
 type HierarchyResult = Results["get_work_hierarchy"];
 /** One node of get_work_hierarchy (HierarchyNodeRecord); `status`, `version` and `accent` are optional. */

@@ -182,4 +182,49 @@ describe("permanent removal over the companion routes", () => {
       },
     ]);
   });
+
+  it("sends the Tasks the app showed as expected, the id in lower case", async () => {
+    const native = fakeNative(() => ok({ removed: 1, kept: 0 }));
+    const transport = new CompanionRoomTransport(native);
+
+    await transport.call("empty_trash", {
+      confirmed: true,
+      expected: [{ id: TASK_ID.toUpperCase(), version: 3 }],
+      idempotency_key: KEY,
+    });
+
+    expect(native.requests).toEqual([
+      {
+        method: "POST",
+        path: "/companion/v1/trash/empty",
+        body: { confirm: true, expected: [{ id: TASK_ID, version: 3 }] },
+        idempotencyKey: KEY,
+      },
+    ]);
+  });
+
+  it.each([
+    ["not a list", { id: TASK_ID, version: 3 }],
+    ["an id that is no uuid", [{ id: "x", version: 3 }]],
+    ["no version", [{ id: TASK_ID }]],
+    [
+      "a key outside id and version",
+      [{ id: TASK_ID, version: 3, kind: "task" }],
+    ],
+    [
+      "more than 1000 Tasks",
+      Array.from({ length: 1001 }, () => ({ id: TASK_ID, version: 3 })),
+    ],
+  ])(
+    "refuses an expected that is %s before anything is sent",
+    async (_, expected) => {
+      const native = fakeNative(() => ok({ removed: 1, kept: 0 }));
+      const transport = new CompanionRoomTransport(native);
+
+      await expect(
+        transport.call("empty_trash", { confirmed: true, expected }),
+      ).rejects.toMatchObject({ code: "validation_error" });
+      expect(native.requests).toEqual([]);
+    },
+  );
 });

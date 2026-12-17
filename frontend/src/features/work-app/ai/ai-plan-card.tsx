@@ -17,7 +17,7 @@ import type { AiPlanState } from "./use-ai-plan";
 import "./ai.css";
 
 /**
- * The Task's AI plan, under its description, in the modes the plan really has (astra 2026-12-17, punkt 1):
+ * The Task's AI plan, under its description, in the modes the plan really has:
  * - none: "Ingen plan än." and "Be Claude planera" (a message to Claude; not drawn on a phone) or "Skriv plan" (the phone).
  * - writing: the form (ai-plan-editor.tsx), under the Task's title, so what the plan is for stays in view.
  * - waiting for the owner (a draft, or a plan changed since its approval): the state under the heading, then the
@@ -145,7 +145,7 @@ export function AiPlanCard({
             <p className="work-ai-meta">{progressLine(plan, a)}</p>
           )}
           {waiting && approveOffered && approval !== "approved" && (
-            // What the approval starts and what it does not, right before the button (astra 2026-12-16, punkt 1).
+            // What the approval starts and what it does not, right before the button.
             <p className="work-ai-consequence">
               <strong>{a.approveLead}</strong>{" "}
               {plan.server_runner === "available"
@@ -156,7 +156,7 @@ export function AiPlanCard({
           {confirmsOnPhone &&
             ((waiting && approveOffered && approval !== "approved") ||
               server.next) && (
-              // The phone's own question comes after the tap; said here, by the buttons, so it is no surprise (astra C05).
+              // The phone's own question comes after the tap; said here, by the buttons, so it is no surprise.
               <p className="work-ai-meta work-ai-lock">{a.confirmOnPhone}</p>
             )}
           <ApprovalNotice ai={ai} labels={a} locale={locale} />
