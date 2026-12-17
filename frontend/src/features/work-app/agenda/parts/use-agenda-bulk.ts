@@ -74,11 +74,13 @@ export function useAgendaBulk({
   const remindedRef = useRef(new Set<string>());
   // The key of `moveAllOverdue`: the same group, unchanged, sends the same key again.
   const bulkPending = useRef<PendingKey | undefined>(undefined);
-  // The Tasks of the last move-all while Ångra is offered; undefined when there is nothing to undo.
-  const [moved, setMoved] = useState<MovedTask[]>();
+  // The Tasks of the last move-all while Ångra is offered, and how many it set out to move; undefined when there is
+  // nothing to undo.
+  const [moved, setMoved] = useState<{ tasks: MovedTask[]; total: number }>();
   const dismissMoveUndo = useCallback(() => setMoved(undefined), []);
   const moveUndo = useMemo(
-    () => (moved ? { count: moved.length } : undefined),
+    () =>
+      moved ? { count: moved.tasks.length, total: moved.total } : undefined,
     [moved],
   );
 
@@ -120,7 +122,10 @@ export function useAgendaBulk({
    * has come also gets its follow-up moved to 09:00 tomorrow (update_task), or it would stay in the group; one that is
    * there only by its follow-up keeps its due date. Then the agenda is read
    * again, so the rows show the new dates, and the move can be undone for a while. A refused or stale write shows the
-   * notice; "Try again" repeats the move.
+   * notice; "Try again" repeats the move. Each chunk is one transaction, so a move of more than 20 (or one whose
+   * follow-up write fails) can stop halfway: what moved is then offered for Ångra ("3 av 5 flyttades"), the agenda is
+   * read again so the Tasks that did not move stay in Overdue, and the notice names them, with Try again for those
+   * (astra 2026-12-17, Agenda 3.4).
    */
   function moveAllOverdue(records: WorkItemRecord[]) {
     if (reading.isRunning()) return;
@@ -135,10 +140,14 @@ export function useAgendaBulk({
         );
     if (openRows().length === 0) return;
     run("moveAll", async () => {
+      // What has landed so far, and how many Tasks the move set out to move: a failure halfway keeps both.
+      const landed: MovedTask[] = [];
+      let total = 0;
       try {
         // The rows' own writes have settled (run waits for them), so this is each row as it now stands.
         const open = openRows();
         if (open.length === 0) return;
+        total = open.length;
         const targets = await Promise.all(
           open.map(async (item) => ({
             id: item.id,
@@ -159,7 +168,6 @@ export function useAgendaBulk({
         const attempt = keyFor(bulkPending.current, signature);
         bulkPending.current = attempt;
         const byId = new Map(targets.map((row) => [row.id.toLowerCase(), row]));
-        const landed: MovedTask[] = [];
         const dueTargets = targets.filter((row) => row.reschedule);
         for (
           let start = 0;
@@ -206,11 +214,34 @@ export function useAgendaBulk({
         }
         bulkPending.current = undefined;
         session.showRead(await transport.getWorkAgenda(filters));
-        if (mounted.current && landed.length > 0) setMoved(landed);
+        if (mounted.current && landed.length > 0)
+          setMoved({ tasks: landed, total });
       } catch (error) {
-        if (!mounted.current || readAfterConflict(error)) return;
-        retryWrite.current = () => moveAllOverdue(records);
-        setNotice(failureNotice(error, "moveAll"));
+        if (!mounted.current) return;
+        // Stopped halfway: the Tasks that moved can be undone, and the rest are read again for Try again.
+        let rest = records;
+        if (landed.length > 0) {
+          bulkPending.current = undefined;
+          setMoved({ tasks: [...landed], total });
+          try {
+            const fresh = await transport.getWorkAgenda(filters);
+            session.showRead(fresh);
+            rest = fresh.items.filter(
+              (item) => item.agenda_group === "overdue",
+            );
+          } catch {
+            // The rows keep what they showed; Try again then moves from them.
+          }
+          if (!mounted.current) return;
+        }
+        if (readAfterConflict(error)) return;
+        retryWrite.current = () => moveAllOverdue(rest);
+        const notice = failureNotice(error, "moveAll");
+        setNotice(
+          notice.kind === "failed" && landed.length > 0
+            ? { ...notice, left: total - landed.length }
+            : notice,
+        );
       }
     });
   }
@@ -254,10 +285,13 @@ export function useAgendaBulk({
     reminded,
     remind,
     moveAllOverdue,
-    /** The last move-all while Ångra is offered: how many Tasks it moved (the same object until it changes). */
+    /**
+     * The last move-all while Ångra is offered: how many Tasks it moved, of how many it set out to move (the same object
+     * until it changes).
+     */
     moveUndo,
     undoMoveAll: () => {
-      if (moved) restoreDates(moved);
+      if (moved) restoreDates(moved.tasks);
     },
     dismissMoveUndo,
   };

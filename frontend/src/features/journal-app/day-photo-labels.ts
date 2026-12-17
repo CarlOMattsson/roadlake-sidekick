@@ -5,7 +5,6 @@
  */
 export const dayPhotoEn = {
   photosAdd: "Add photo",
-  photosAddHint: "From the camera or your pictures.",
   photosCaption: "Caption (optional)",
   photosCaptionHint:
     "Describe the photo for someone who can’t see it. It stays out of Claude’s memory.",
@@ -24,7 +23,6 @@ export const dayPhotoEn = {
 
 export const dayPhotoSv: typeof dayPhotoEn = {
   photosAdd: "Lägg till foto",
-  photosAddHint: "Från kameran eller dina bilder.",
   photosCaption: "Bildtext (valfri)",
   photosCaptionHint:
     "Beskriv fotot för den som inte ser det. Den hålls utanför Claudes minne.",

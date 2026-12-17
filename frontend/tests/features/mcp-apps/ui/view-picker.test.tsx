@@ -25,7 +25,7 @@ function Picker({
   placeholder?: string;
   onChange?: (value: Room) => void;
 }) {
-  const { button, menu } = useViewPicker<Room>({
+  const { button, menu, dismiss } = useViewPicker<Room>({
     label: "Rum",
     options,
     value,
@@ -37,9 +37,27 @@ function Picker({
     <>
       {button}
       {menu}
+      {/* What the shell's scrim does with `dismiss` (shell-bar.tsx). */}
+      {dismiss ? (
+        <button type="button" tabIndex={-1} onClick={dismiss}>
+          scrim
+        </button>
+      ) : null}
     </>
   );
 }
+
+it("offers dismiss only while open: it closes the menu, nothing chosen, the focus back on the button", () => {
+  const onChange = vi.fn();
+  render(<Picker value="arbete" onChange={onChange} />);
+  expect(screen.queryByRole("button", { name: "scrim" })).toBeNull();
+  const button = screen.getByRole("button", { name: /Arbete/ });
+  fireEvent.click(button);
+  fireEvent.click(screen.getByRole("button", { name: "scrim" }));
+  expect(screen.queryByRole("menuitemradio")).toBeNull();
+  expect(button).toHaveFocus();
+  expect(onChange).not.toHaveBeenCalled();
+});
 
 it("with no chosen option it shows the placeholder, marks no option, and focuses the first one when it opens", () => {
   render(<Picker placeholder="Rum" />);

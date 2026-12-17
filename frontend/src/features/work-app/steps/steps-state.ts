@@ -1,4 +1,4 @@
-import type { WorkStep } from "../transport/transport";
+import type { TaskStatusValue, WorkStep } from "../transport/transport";
 import { appendSteps } from "./step-pages";
 
 export type StepsPhase = "loading" | "ready" | "forbidden" | "error";
@@ -19,13 +19,17 @@ export type ArchivedStep = {
 
 /**
  * The Step checked or unchecked last: `done` is the state the check gave it, so Undo writes the other
- * state against the version the check left (`version`).
+ * state against the version the check left (`version`). `was` is the open status the Step had before a check (to do,
+ * in progress, blocked): Undo of the check gives exactly that back. `byOwner` marks a Claude Step the owner ticked
+ * themselves (its receipt says so).
  */
 export type StepUndo = {
   id: string;
   title: string;
   version: number;
   done: boolean;
+  was?: TaskStatusValue;
+  byOwner?: boolean;
 };
 
 export type StepsState = {

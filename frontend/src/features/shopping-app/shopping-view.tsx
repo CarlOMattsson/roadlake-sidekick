@@ -6,14 +6,12 @@ import type {
 } from "./transport";
 import type { ShoppingLabels } from "./labels";
 import { finePointer } from "../mcp-apps/ui/shortcuts";
-import { copyTime } from "../mcp-apps/app-timezone";
 import { roomEnabled } from "../mcp-apps/enabled-rooms";
 import { useMoreMark } from "../mcp-apps/update-reminder";
 import { useLicenseMenu } from "../mcp-apps/license-mark";
 import { controlEntry } from "../mcp-apps/ui/control-entry";
 import { EmptyState } from "../mcp-apps/ui/states";
 import { PlusIcon } from "../mcp-apps/ui/icons";
-import { MessageBox } from "../mcp-apps/ui/message-box";
 import { OpenLink } from "../mcp-apps/ui/open-link";
 import { ReceiptBar, useReceipt } from "../mcp-apps/ui/receipt";
 import { ShoppingPanes } from "./shopping-view-parts/shopping-panes";
@@ -42,7 +40,7 @@ import { useWriteForms } from "./shopping-view-parts/use-write-forms";
 import { useItemTrash } from "./shopping-view-parts/use-item-trash";
 import { useQuickChanges } from "./shopping-view-parts/use-quick-changes";
 import { useTickReceipt } from "./shopping-view-parts/use-tick-receipt";
-import { ViewNotices } from "./shopping-view-parts/view-notices";
+import { OfflineCopy, ViewNotices } from "./shopping-view-parts/view-notices";
 import {
   useWideFrame,
   useWideLists,
@@ -203,6 +201,9 @@ export function ShoppingView({
     folded,
     limited,
   } = view;
+  // The changes of this list still waiting on the phone (purchases, and items added offline): counted where the list
+  // says how far it is, so they are seen also when the bought ones are folded away.
+  const waitingCount = items.filter((item) => item.id in waiting).length;
   const toggle = useTickReceipt({
     labels: t,
     receipt,
@@ -259,6 +260,7 @@ export function ShoppingView({
     held,
     rowQueue,
     waiting,
+    canTakeBack: purchases.canTakeBack,
     conflict,
     error,
     failedWrite,
@@ -347,13 +349,7 @@ export function ShoppingView({
           onSubmit={forms.rename}
         />
       )}
-      {/* The offline copy: the list as it was last read, said with when (the phone had no answer). */}
-      {copiedAt !== null && (
-        <MessageBox
-          severity="info"
-          title={t.offlineCopy(copyTime(copiedAt, t.dateLocale))}
-        />
-      )}
+      <OfflineCopy labels={t} copiedAt={copiedAt} waitingCount={waitingCount} />
       <p aria-live="polite" className="shopping-visually-hidden">
         {items.some((item) => rowQueue.queued(item.id))
           ? t.queued
@@ -375,6 +371,7 @@ export function ShoppingView({
             storeMode={storeMode}
             folded={folded && !panels.editOpen}
             purchasedCount={purchased.length}
+            waitingCount={waitingCount}
             shopLabel={view.shopLabel}
             busy={busy}
             onArchive={() =>

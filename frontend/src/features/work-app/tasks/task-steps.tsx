@@ -10,7 +10,7 @@ import { rowReceipt, useUndoReceipts } from "../shared/use-undo-receipts";
 import type { WorkStep, WorkTransport } from "../transport/transport";
 import { StepCreate } from "../steps/step-create";
 import { useTaskSteps } from "../steps/use-task-steps";
-import { StepRow } from "./step-row";
+import { StepRow, ticksClaudeStep } from "./step-row";
 
 /**
  * Steps of one Task with a checkbox per Step. Checking completes the Step; unchecking sets it
@@ -66,7 +66,14 @@ export function TaskSteps({
     undos: stepUndos,
     receipt,
     describe: (_key, undo) => ({
-      message: rowReceipt(undo.done ? t.stepDone : t.stepReopened, undo.title),
+      message: rowReceipt(
+        undo.done
+          ? undo.byOwner
+            ? t.stepDoneByYou
+            : t.stepDone
+          : t.stepReopened,
+        undo.title,
+      ),
       undo: { label: t.agendaUndo, onUndo: () => steps.undoToggle(undo) },
     }),
     onEnd: steps.expireStepUndo,
@@ -98,6 +105,9 @@ export function TaskSteps({
   const listBusy = state.busyId !== undefined || write.busy || state.refreshing;
   // Who does each Step is said only in a Task where some Step is done by AI; elsewhere every Step is the owner's.
   const marked = state.steps.some((step) => step.performer === "ai");
+  // Said once under the list, before any tick, where an open Claude Step can be ticked: the tick is the owner's own.
+  const claudeTickable =
+    canToggle && state.steps.some((step) => ticksClaudeStep(step));
   const doneCount = state.steps.filter(
     (step) => step.status === "completed",
   ).length;
@@ -194,6 +204,9 @@ export function TaskSteps({
             />
           ))}
         </ul>
+      )}
+      {phase === "ready" && claudeTickable && (
+        <p className="work-step-hint">{t.aiStepTick}</p>
       )}
       {phase === "ready" && more === "busy" && <p role="status">{t.loading}</p>}
       {phase === "ready" && more === "failed" && (

@@ -48,7 +48,12 @@ export function useViewPicker<T extends string>({
   reselect?: boolean;
   /** The button's words while no option is chosen (`value` undefined, e.g. `stripLabel` in Control); else the first option's. */
   placeholder?: string;
-}): { button: ReactNode; menu: ReactNode } {
+}): {
+  button: ReactNode;
+  menu: ReactNode;
+  /** Closes the open menu, the focus back on the button (a press beside it, the system Back); undefined while closed. */
+  dismiss: (() => void) | undefined;
+} {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -168,5 +173,5 @@ export function useViewPicker<T extends string>({
     </KeyScope>
   ) : null;
 
-  return { button, menu };
+  return { button, menu, dismiss: menuOpen ? close : undefined };
 }

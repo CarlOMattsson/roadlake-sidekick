@@ -17,6 +17,17 @@ type Params = {
   writtenTick?: number;
 };
 
+/** A failed write or read: `rowId` is the row it belongs to (null: the view's own notice at the top). */
+export type ViewError = {
+  rowId: string | null;
+  /** The row's amount or move was refused, not its bought mark: the notice does not name a purchase. */
+  change?: boolean;
+  /** The bought mark could not be taken back out of the phone's outbox: the phone is sending it now. */
+  sending?: boolean;
+  /** No connection, and the write could not wait on the phone: it can be tried again once the network is back. */
+  offline?: boolean;
+};
+
 /**
  * Reading side of the view: the lists page, the chosen list and its rows, the busy flag and the list-level
  * error. `reload` is the one read (lists and list together); a changed transport, list, page or `refreshKey`
@@ -47,11 +58,7 @@ export function useShoppingRead({
   }, []);
   // The failure notice ("Try again", "Refresh"). A row's own failed write is shown in that row; null is
   // the list-level notice at the top (a failed read, a create, an add or an Undo).
-  const [error, setError] = useState<{
-    rowId: string | null;
-    /** The row's amount or move was refused, not its bought mark: the notice does not name a purchase. */
-    change?: boolean;
-  } | null>(null);
+  const [error, setError] = useState<ViewError | null>(null);
   // When the last read got no answer and was answered from the phone's offline copy: when that copy was read (epoch
   // millis). Null for a read the server answered. Only the mobile app has a copy (`transport.offline`).
   const [copiedAt, setCopiedAt] = useState<number | null>(null);

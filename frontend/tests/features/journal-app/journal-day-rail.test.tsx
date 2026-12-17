@@ -265,6 +265,32 @@ describe("the Journal's day in a wide frame", () => {
       }),
     ).toBeInTheDocument();
   });
+
+  it("asks before Week takes away what is written, and shows the week only after Discard (C4)", async () => {
+    const user = userEvent.setup();
+    const { container } = renderRail(transportMock({ writeEntry: vi.fn() }));
+
+    await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
+    await user.type(
+      within(aside).getByLabelText(journalEn.titleLabel),
+      "Lunch with Bo",
+    );
+    await user.click(screen.getByRole("button", { name: journalEn.viewWeek }));
+    expect(within(aside).getByText(journalEn.discardAsk)).toBeInTheDocument();
+    expect(container.querySelectorAll("button[data-week]")).toHaveLength(0);
+    // Keep writing: the text stays and the day stays.
+    await user.click(
+      within(aside).getByRole("button", { name: journalEn.keepWriting }),
+    );
+    expect(within(aside).getByLabelText(journalEn.titleLabel)).toHaveValue(
+      "Lunch with Bo",
+    );
+    await user.click(screen.getByRole("button", { name: journalEn.viewWeek }));
+    await user.click(
+      within(aside).getByRole("button", { name: journalEn.discardYes }),
+    );
+    expect(container.querySelectorAll("button[data-week]")).toHaveLength(7);
+  });
 });
 
 describe("writing in a narrow frame", () => {

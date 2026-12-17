@@ -34,11 +34,14 @@ export function AiPlanCard({
   title,
   locale,
   approveOffered,
+  confirmsOnPhone = false,
 }: {
   ai: AiPlanState;
   title: string;
   locale: string;
   approveOffered: boolean;
+  /** The phone asks for its screen lock before approving or running the plan (WorkTransport `confirmsOnPhone`). */
+  confirmsOnPhone?: boolean;
 }) {
   const a = aiLabelsFor(locale);
   const send = useContext(RoomMessageContext);
@@ -150,6 +153,12 @@ export function AiPlanCard({
                 : a.approveClaude}
             </p>
           )}
+          {confirmsOnPhone &&
+            ((waiting && approveOffered && approval !== "approved") ||
+              server.next) && (
+              // The phone's own question comes after the tap; said here, by the buttons, so it is no surprise (astra C05).
+              <p className="work-ai-meta work-ai-lock">{a.confirmOnPhone}</p>
+            )}
           <ApprovalNotice ai={ai} labels={a} locale={locale} />
           {ai.finished && (
             <p role="status" className="work-visually-hidden">

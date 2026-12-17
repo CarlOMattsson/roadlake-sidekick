@@ -143,6 +143,10 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
         "A device does not revoke itself. Revoke it from another device or from Claude, "
         "or unpair it in its own settings."
     ),
+    "trash_changed": (
+        "The trash changed since it was listed, so nothing was emptied. Read the trash again "
+        "and confirm the empty with the new list."
+    ),
 }
 
 # A stale version on a named record: the spoken first line names it and says what to do.

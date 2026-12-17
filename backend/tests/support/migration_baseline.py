@@ -52,6 +52,7 @@ PAIRING_REQUESTS = "131_companion_pairing_requests"
 COMMUNICATION_DELIVERIES = "132_communication_deliveries"
 REVIEW_SUPERSEDES = "133_review_log_supersedes"
 STEP_STATUS_BEFORE_COMPLETION = "134_step_status_before_completion"
+DRAFT_APPROVAL_WITHDRAWN = "135_draft_approval_withdrawn"
 
 
 # The catalogue facts a migration can change, each as sorted text rows. Deparsed definitions

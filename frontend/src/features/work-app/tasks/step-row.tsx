@@ -40,6 +40,26 @@ function StepReadMark({ done, label }: { done: boolean; label: string }) {
 }
 
 /**
+ * Whether the owner's tick is the one thing a press on the Step's box would mean. Not while Claude runs the Step or
+ * its result waits for review: that result has its own actions under the title, so the box would read as accepting
+ * it (astra 2026-12-17, C09). The Step then shows its state as a mark, not as a box.
+ */
+export function ownerCanTick(step: WorkStep): boolean {
+  return !(
+    step.performer === "ai" &&
+    step.status !== "completed" &&
+    (step.ai_status === "running" || step.ai_status === "to_review")
+  );
+}
+
+/** Whether ticking the Step is the owner doing a Claude Step themselves: an open AI Step whose box can be ticked. */
+export function ticksClaudeStep(step: WorkStep): boolean {
+  return (
+    step.performer === "ai" && step.status !== "completed" && ownerCanTick(step)
+  );
+}
+
+/**
  * One Step of the list: the checkbox and the title, and the Step's Actions under the title. A long press (touch), a
  * right click, Shift+F10 or the menu key on the Step opens its menu (as Work's rows; the ⋯ is gone): one row of
  * buttons under the title, Up, Down and Archive, and × at its end, which closes it as Escape does. A Step that has
@@ -102,6 +122,11 @@ export function StepRow({
   const s = stepActionsLabelsFor(t.dateLocale);
   const awaitingApproval = useAwaitingApproval();
   // Only a Claude Step is marked: the owner is who does a Step unless it says otherwise (astra 2026-12-17, C10).
+  // An open Claude Step's box says what a tick means: the owner did the Step, and Claude will not (astra C09).
+  const tickHint = ticksClaudeStep(step) ? t.aiStepTickHint : undefined;
+  const description = [hasMenu ? rowMenuHint(t, true) : undefined, tickHint]
+    .filter(Boolean)
+    .join(" ");
   const mark = marked && step.performer === "ai" && (
     <>
       {" "}
@@ -125,7 +150,7 @@ export function StepRow({
       }
       {...(hasMenu ? rowMenuHandlers(open, setOpen) : {})}
     >
-      {onToggle ? (
+      {onToggle && ownerCanTick(step) ? (
         <label>
           {/* The native box is kept for its semantics and keys, but drawn as the app's Step square in the text
               colour (Chromium's blue box was the only system control on the screen); the input covers the whole label. */}
@@ -134,7 +159,7 @@ export function StepRow({
             className="work-step-check"
             data-manage={`${step.id}:more`}
             aria-keyshortcuts={hasMenu ? "Shift+F10" : undefined}
-            {...(hasMenu ? { "aria-description": rowMenuHint(t, true) } : {})}
+            {...(description ? { "aria-description": description } : {})}
             checked={step.status === "completed"}
             disabled={listBusy}
             onChange={() => onToggle(step)}
@@ -163,7 +188,13 @@ export function StepRow({
         // A new check gets a new key, so its Ångra starts its own time.
         <UndoMeta
           key={`${undo.id}:${undo.version}`}
-          text={undo.done ? t.stepDone : t.stepReopened}
+          text={
+            undo.done
+              ? undo.byOwner
+                ? t.stepDoneByYou
+                : t.stepDone
+              : t.stepReopened
+          }
           labels={t}
         />
       )}

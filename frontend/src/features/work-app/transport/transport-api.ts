@@ -58,6 +58,12 @@ export type WorkTransport = ToolSupport & {
     OfflineSupport,
     "readAt" | "queuedCompletions" | "queuedRecordIds" | "onQueueChanged"
   >;
+  /**
+   * True where the phone asks for its own confirmation (fingerprint or screen lock) before a decision is sent: the mobile
+   * app, for approving or running an AI plan (decision-confirm.ts). The plan says so before its buttons, so the phone's
+   * dialog is no surprise. Absent in Claude, which asks nothing more.
+   */
+  confirmsOnPhone?: boolean;
   getTask: (taskId: string) => Promise<{ task: WorkTask }>;
   getProject: (projectId: string) => Promise<{ project: WorkProject }>;
   /** Writes the given changes against `version`; resolves the Project as stored, with its new version. */

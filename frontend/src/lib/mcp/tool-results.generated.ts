@@ -235,6 +235,10 @@ export type ToolResults = {
   get_communication_item: {
     drafts: Array<{
       approval_expires_at: string | null;
+      approval_withdrawn_at: string | null;
+      approval_withdrawn_fields: Array<
+        "recipients" | "account" | "subject" | "thread" | "body"
+      >;
       body: string;
       body_erased_at: string | null;
       body_length: number;
@@ -3848,6 +3852,10 @@ export type DomainRecord = {
 
 export type DraftSummaryRecord = {
   approval_expires_at: string | null;
+  approval_withdrawn_at: string | null;
+  approval_withdrawn_fields: Array<
+    "recipients" | "account" | "subject" | "thread" | "body"
+  >;
   body_length: number;
   closed_at: string | null;
   created_at: string;

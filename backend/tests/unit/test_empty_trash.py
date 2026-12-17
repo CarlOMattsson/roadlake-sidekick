@@ -11,10 +11,15 @@ import pytest
 from sidekick import composition
 from sidekick.admin import cli as auth_cli
 from sidekick.lifecycle import RecordKind, RecordLifecycleService, TrashItem
-from sidekick.lifecycle.application.empty_trash import empty_trash
+from sidekick.lifecycle.application.empty_trash import (
+    ExpectedTrashItem,
+    empty_owner_trash,
+    empty_trash,
+)
+from sidekick.lifecycle.application.service import LIFECYCLE_SCOPES
 from sidekick.shared.db_timeouts import DatabaseTimeouts
 from sidekick.shared.errors import ConflictError
-from sidekick.shared.types import CursorCodec, new_uuid7
+from sidekick.shared.types import Actor, CursorCodec, new_uuid7
 from tests.support.record_lifecycle import NOW, FakeLifecycleStore, FixedClock
 
 OWNER = new_uuid7()
@@ -116,6 +121,68 @@ def test_records_the_removal_rules_refuse_are_kept_not_forced() -> None:
     assert dict(result.removed) == {RecordKind.TASK: 1}
     assert dict(result.kept) == {RecordKind.CONTACT: 1, RecordKind.SHOPPING_ITEM: 1}
     assert len(store.items) == 2
+
+
+def owner_sweep(
+    service: RecordLifecycleService, expected: list[ExpectedTrashItem] | None
+) -> dict[RecordKind, int]:
+    actor = Actor(OWNER, LIFECYCLE_SCOPES)
+    result = empty_owner_trash(
+        service, actor, kinds=frozenset({RecordKind.TASK}), expected=expected
+    )
+    return dict(result.removed)
+
+
+def seen(*items: TrashItem) -> list[ExpectedTrashItem]:
+    return [ExpectedTrashItem(item.id, item.version) for item in items]
+
+
+def test_a_matching_expected_list_removes_the_trash() -> None:
+    store = FakeLifecycleStore()
+    first, second = trashed(RecordKind.TASK, 3), trashed(RecordKind.TASK, 4)
+    service = make(store, first, second)
+
+    assert owner_sweep(service, seen(second, first)) == {RecordKind.TASK: 2}
+    assert store.items == []
+
+
+@pytest.mark.parametrize("change", ["added", "missing", "newer_version"])
+def test_a_changed_trash_removes_nothing_and_says_the_list_changed(change: str) -> None:
+    store = FakeLifecycleStore()
+    first, second = trashed(RecordKind.TASK, 3), trashed(RecordKind.TASK, 4)
+    service = make(store, first, second)
+    listed = seen(first, second)
+    if change == "added":
+        store.items.append(trashed(RecordKind.TASK, 1))
+    elif change == "missing":
+        listed = seen(first)
+    else:
+        listed = [ExpectedTrashItem(first.id, first.version + 1), *seen(second)]
+
+    with pytest.raises(ConflictError) as refused:
+        owner_sweep(service, listed)
+
+    assert refused.value.reason == "trash_changed"
+    assert store.removed == [] and store.audit == []
+    assert len(store.items) == (3 if change == "added" else 2)
+
+
+def test_an_empty_expected_list_matches_only_an_empty_trash() -> None:
+    store = FakeLifecycleStore()
+    service = make(store, trashed(RecordKind.TASK, 3))
+
+    with pytest.raises(ConflictError):
+        owner_sweep(service, [])
+    assert store.removed == []
+    assert owner_sweep(make(FakeLifecycleStore()), []) == {}
+
+
+def test_without_an_expected_list_the_whole_trash_is_emptied_as_before() -> None:
+    store = FakeLifecycleStore()
+    service = make(store, trashed(RecordKind.TASK, 3), trashed(RecordKind.TASK, 4))
+
+    assert owner_sweep(service, None) == {RecordKind.TASK: 2}
+    assert store.items == []
 
 
 def run_cli(

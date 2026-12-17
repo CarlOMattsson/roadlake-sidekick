@@ -149,6 +149,8 @@ export type WorkProjectChanges = Inputs["update_project"]["changes"];
  * One Step as the Step tools return it. `action_count` (the Step's active Actions),
  * `action_done_count` (how many of them are done) and `ai_status` (where an AI Step stands) come from
  * list_task_steps only: the Step writes leave them out, and an older server never sends them.
+ * `status_before_completion` is what a done Step was before it was ticked (to do, in progress, blocked); unticking
+ * gives it back. An older server, and a Step ticked before it kept it, have none.
  */
 export type WorkStep = WithOptional<
   Pick<
@@ -164,6 +166,7 @@ export type WorkStep = WithOptional<
     | "action_done_count"
     | "performer"
     | "ai_status"
+    | "status_before_completion"
   >,
   | "position"
   | "archived_at"
@@ -171,6 +174,7 @@ export type WorkStep = WithOptional<
   | "action_done_count"
   | "performer"
   | "ai_status"
+  | "status_before_completion"
 >;
 /** One Action under a Step as list_step_actions and the Action writes return it (ActionRecord). */
 export type WorkAction = WithOptional<

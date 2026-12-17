@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ownerDateFormat } from "../mcp-apps/app-timezone";
-import { workDate } from "../mcp-apps/ui/due";
 import { AppFrame } from "../mcp-apps/ui/layout";
 import type { ShoppingLabels } from "./labels";
+import { whenText } from "./shopping-view-parts/helpers";
 import { quantityText } from "./shopping-card";
 import { OpenLink } from "../mcp-apps/ui/open-link";
 import type { ShoppingItem } from "./transport";
@@ -87,24 +86,6 @@ function writtenAt(items: ShoppingItem[]): string | undefined {
     )
     .sort()
     .at(-1);
-}
-
-/** "10:22" in the owner's time zone, the clock the list is kept in. */
-function clock(at: string, locale: string): string {
-  return ownerDateFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(at));
-}
-
-/**
- * When the list was written, with its day: the `today` or `yesterday` word and the time, else the short date and the time (the
- * day as every date in the app reads it), so a card read later does not pass yesterday's time off as today's.
- */
-function updatedWhen(at: string, t: ShoppingLabels): string {
-  const day = workDate(at, new Date(), t.dateLocale, { inline: true });
-  const time = clock(at, t.dateLocale);
-  return day ? t.dayAt(day, time) : time;
 }
 
 /** Recognises a batch result. A list detail has shopping_list and is never a batch. */
@@ -221,7 +202,7 @@ export function BatchCard({
         <div className="shopping-card-body shopping-batch-body sk-card">
           <p className="sk-eyebrow">
             {t.updatedKicker(
-              summary.at ? updatedWhen(summary.at, t) : undefined,
+              summary.at ? whenText(summary.at, t) : undefined,
               summary.open,
             )}
           </p>

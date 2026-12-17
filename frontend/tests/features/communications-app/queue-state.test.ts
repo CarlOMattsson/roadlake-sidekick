@@ -79,6 +79,8 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
     closed_at: null,
     created_at: at(0),
     approval_expires_at: null,
+    approval_withdrawn_at: null,
+    approval_withdrawn_fields: [],
     destination: {
       label: "Anna, e-mail",
       provider: null,

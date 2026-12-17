@@ -195,7 +195,15 @@ def approve(draft: Draft, *, shown_digest: str, by: Performer, now: datetime) ->
             "a reply needs its text, its service and a recipient or a message to answer"
         )
     check_shown(draft, shown_digest)
-    return _moved(draft, state, now, approved_digest=shown_digest, approved_at=now)
+    return _moved(
+        draft,
+        state,
+        now,
+        approved_digest=shown_digest,
+        approved_at=now,
+        approval_withdrawn_at=None,
+        approval_withdrawn_fields=(),
+    )
 
 
 def check_shown(draft: Draft, shown_digest: str) -> None:

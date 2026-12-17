@@ -285,6 +285,8 @@ class CommunicationDraftRow(Base):
     approved_digest: Mapped[str | None] = mapped_column(String(64))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     body_purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approval_withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approval_withdrawn_fields: Mapped[list[str] | None] = mapped_column(JSONB)
 
 
 class CommunicationDeliveryRow(Base):

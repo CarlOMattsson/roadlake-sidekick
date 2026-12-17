@@ -12,9 +12,104 @@
   --sk-tap: 3rem;
   --sk-compact: 3rem;
 }
-/* The room strip's cells, drawn 40 in Claude, are 48 here for the same reason; the strip grows by 8. */
-:root.sk-mobile .sk-rooms .sk-rooms__tab {
+/* The room strip's cells, drawn 40 in Claude, are 48 here for the same reason; the strip grows by 8. The room picker
+   that takes their place at large text is as high, so the strip keeps its 56 and nothing under it moves. */
+:root.sk-mobile .sk-rooms :is(.sk-rooms__tab, .sk-pick) {
   min-height: 48px;
+}
+/* The strip in the phone's frame (nav-icons.ts `label`, the default here; designsystem §3 "Rumsremsan"; the owner's
+   2026-11-23: the open room shows its glyph and name, the others their glyph). Five equal cells, so every room's glyph
+   stands at the same x whichever room is open, a room of Mer's too: the open room's name goes under its glyph instead
+   of beside it, and the raised pill is behind the glyph alone. A name wider than its cell (Kommunikation) runs out
+   under the empty foot of its neighbour, kept within the strip at its ends, and the row never gives way to the room
+   picker at ordinary text sizes. */
+@container sk-frame (max-width: 32rem) {
+  :root.sk-mobile .sk-rooms[data-icons="label"] .sk-rooms__tabs {
+    gap: 0;
+  }
+  /* Every glyph 14 from its cell's top (centred in the 48), so a taller cell at large text moves none of them. */
+  :root.sk-mobile .sk-rooms[data-icons="label"] .sk-rooms__tab {
+    flex: 1 1 0;
+    align-items: flex-start;
+    min-width: 48px;
+    min-height: max(48px, calc(34px + var(--sk-type-caption-line)));
+    padding: 14px 0 0;
+  }
+  /* Mer's cell is the wider one, at every width and whichever room is open: its glyph and ⌄ are a wider face, and the
+     long names of its rooms (Kommunikation) mostly fit under it. The four other cells keep 48 at 320. */
+  :root.sk-mobile .sk-rooms[data-icons="label"] .sk-rooms__more {
+    flex-grow: 1.8;
+  }
+  :root.sk-mobile .sk-rooms[data-icons="label"] .sk-rooms__tab svg {
+    position: relative;
+  }
+  :root.sk-mobile
+    .sk-rooms[data-icons="label"]
+    .sk-rooms__tab:is([aria-current="page"], [aria-expanded="true"]) {
+    background: none;
+    box-shadow: none;
+  }
+  /* The open room's glyph rises 8 to make room for its name; the pill, 28 high, is round behind it. */
+  :root.sk-mobile
+    .sk-rooms[data-icons="label"]
+    .sk-rooms__tab[aria-current="page"] {
+    padding-top: 6px;
+  }
+  :root.sk-mobile
+    .sk-rooms[data-icons="label"]
+    .sk-rooms__tab:is([aria-current="page"], [aria-expanded="true"])::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    width: min(56px, 100%);
+    height: 28px;
+    border-radius: 14px;
+    background: var(--sk-press);
+    transform: translateX(-50%);
+  }
+  :root.sk-mobile
+    .sk-rooms[data-icons="label"]
+    .sk-rooms__tab[aria-current="page"]::before {
+    top: 2px;
+    background: var(--sk-nav-active-bg);
+    box-shadow: var(--sk-nav-active-shadow);
+  }
+  :root.sk-mobile
+    .sk-rooms[data-icons="label"]
+    .sk-rooms__tab[aria-current="page"]
+    .sk-rooms__name {
+    position: absolute;
+    top: 34px;
+    left: 50%;
+    margin: 0;
+    transform: translateX(-50%);
+    font: var(--sk-weight-semibold) var(--sk-type-caption-size) /
+      var(--sk-type-caption-line) var(--sk-font);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  :root.sk-mobile
+    .sk-rooms[data-icons="label"]
+    .sk-rooms__tab[aria-current="page"]:is(:first-child, :last-child)
+    .sk-rooms__name {
+    min-width: 100%;
+    transform: none;
+    text-align: center;
+  }
+  :root.sk-mobile
+    .sk-rooms[data-icons="label"]
+    .sk-rooms__tab[aria-current="page"]:first-child
+    .sk-rooms__name {
+    left: 0;
+  }
+  :root.sk-mobile
+    .sk-rooms[data-icons="label"]
+    .sk-rooms__tab[aria-current="page"]:last-child
+    .sk-rooms__name {
+    left: auto;
+    right: 0;
+  }
 }
 /* And a row's ring column is 48 wide (44 in Claude), still hanging into the side margin so the ring keeps its x. */
 :root.sk-mobile .sk-frame > .sk-frame__body {

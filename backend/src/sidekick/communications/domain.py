@@ -48,6 +48,26 @@ MAX_RECIPIENTS: Final = 20
 MAX_RECIPIENT_CHARS: Final = 320
 """A display name with an address; the address alone may be 254 characters."""
 MAX_SUBJECT_CHARS: Final = 200
+WithdrawnField = Literal["recipients", "account", "subject", "thread", "body"]
+WITHDRAWN_FIELDS: Final[tuple[WithdrawnField, ...]] = (
+    "recipients",
+    "account",
+    "subject",
+    "thread",
+    "body",
+)
+"""The parts of a reply whose change takes an approval away, in the order a reader is told them:
+who it goes to, which service and account (and the destination label) it goes through, the
+subject, the message it answers, and the text."""
+_WITHDRAWING_UPDATE: Final[Mapping[str, WithdrawnField]] = {
+    "recipients": "recipients",
+    "provider": "account",
+    "account_label": "account",
+    "destination_label": "account",
+    "subject": "subject",
+    "reply_target": "thread",
+    "body": "body",
+}
 MAX_ITEMS_PER_CALL: Final = 10
 """Matters one `save_communication_items` call may create or change."""
 MAX_MODEL_STATE_CHANGES: Final = 3
@@ -335,6 +355,11 @@ class Draft:
     approved_digest: str | None = None
     approved_at: datetime | None = None
     body_purged_at: datetime | None = None
+    approval_withdrawn_at: datetime | None = None
+    approval_withdrawn_fields: tuple[WithdrawnField, ...] = ()
+    """When an edit took the owner's approval away, and which parts of the reply it changed. Kept
+    until the owner approves the draft again; an edit of a draft that was never approved sets
+    neither."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -806,6 +831,11 @@ def apply_draft_change(
     if state in UNAPPROVED_STATES:
         updates["approved_digest"] = None
         updates["approved_at"] = None
+        if current.state is DraftState.APPROVED:
+            withdrawn = _withdrawn_by(current, updates)
+            if withdrawn:
+                updates["approval_withdrawn_at"] = now
+                updates["approval_withdrawn_fields"] = withdrawn
     if state is DraftState.CANCELLED:
         updates["closed_at"] = now
     changed = {name: value for name, value in updates.items() if getattr(current, name) != value}
@@ -814,6 +844,17 @@ def apply_draft_change(
     return replace(
         current, **changed, last_edited_by=editor, version=current.version + 1, updated_at=now
     )
+
+
+def _withdrawn_by(current: Draft, updates: Mapping[str, object]) -> tuple[WithdrawnField, ...]:
+    """The parts of an approved reply that `updates` really change, in `WITHDRAWN_FIELDS` order."""
+
+    touched = {
+        _WITHDRAWING_UPDATE[name]
+        for name, value in updates.items()
+        if name in _WITHDRAWING_UPDATE and getattr(current, name) != value
+    }
+    return tuple(part for part in WITHDRAWN_FIELDS if part in touched)
 
 
 def _draft_content_updates(current: Draft, change: DraftChange) -> dict[str, object]:

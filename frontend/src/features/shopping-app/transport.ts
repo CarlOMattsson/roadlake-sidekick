@@ -1,7 +1,7 @@
 /** Shared command contract for the browser and the MCP host bridge. */
 import type { Item, WithOptional } from "../../lib/mcp/derived";
 import type { OfflineSupport } from "../mcp-apps/room-types";
-import { isConflict as isConflictCode } from "../../lib/mcp/errors";
+import { errorCode, isConflict as isConflictCode } from "../../lib/mcp/errors";
 import type {
   ToolInputs,
   ToolResults,
@@ -128,6 +128,15 @@ export function queuedPurchase(error: unknown): { purchased: boolean } | null {
 export function isConflict(error: unknown): boolean {
   const failure = error as { status?: unknown } | null | undefined;
   return isConflictCode(error) || failure?.status === 409;
+}
+
+/**
+ * Whether a write got no answer for want of a connection and could not wait on the phone (the mobile transport's
+ * CompanionNetworkError, codes network and timeout): it can be tried again once the network is back.
+ */
+export function isNoConnection(error: unknown): boolean {
+  const code = errorCode(error);
+  return code === "network" || code === "timeout";
 }
 
 export function localDay(): string {

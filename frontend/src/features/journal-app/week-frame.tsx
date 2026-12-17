@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef } from "react";
 import { ownerToday } from "../mcp-apps/app-timezone";
 import { ChevronLeftIcon, ChevronRightIcon } from "../mcp-apps/ui/icons";
 import type { HostSettingsEntry } from "../mcp-apps/room-types";
-import { ErrorNotice } from "../mcp-apps/ui/states";
+import { ReadNotices } from "./read-notices";
 import { RoomSurfaceContext } from "../mcp-apps/ui/room-context";
 import { useRoomShortcuts } from "../mcp-apps/ui/shortcut-registry";
 import { useTagVocabulary } from "../mcp-apps/ui/tag-vocabulary";
@@ -232,11 +232,14 @@ export function WeekFrame({
   ) : undefined;
   const days = (
     <>
-      {read.phase === "loading" && <p role="status">{t.weekLoading}</p>}
-      {read.phase === "forbidden" && <p>{t.forbidden}</p>}
-      {read.phase === "error" && (
-        <ErrorNotice locale={t.dateLocale} cause={read.cause} onRetry={retry} />
-      )}
+      <ReadNotices
+        phase={read.phase}
+        loading={t.weekLoading}
+        forbidden={t.forbidden}
+        locale={t.dateLocale}
+        cause={read.phase === "error" ? read.cause : undefined}
+        onRetry={retry}
+      />
       {read.phase === "ready" &&
         segments.map((segment) => {
           if (segment.kind === "day")

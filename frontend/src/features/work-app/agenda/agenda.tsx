@@ -286,7 +286,7 @@ export function AgendaView({
   // The move of every overdue Task has no row of its own: its receipt is the same bar's.
   const { moveUndo } = bulk;
   const moveUndos = useMemo(
-    (): Record<string, { count: number }> =>
+    (): Record<string, { count: number; total: number }> =>
       moveUndo ? { moveAll: moveUndo } : {},
     [moveUndo],
   );
@@ -294,7 +294,11 @@ export function AgendaView({
     undos: moveUndos,
     receipt,
     describe: (_key, moved) => ({
-      message: t.moveAllDone(moved.count),
+      // A move that stopped halfway says how many of all moved; its Ångra puts back those that did.
+      message:
+        moved.count < moved.total
+          ? t.moveAllPartial(moved.count, moved.total)
+          : t.moveAllDone(moved.count),
       undo: { label: t.agendaUndo, onUndo: bulk.undoMoveAll },
     }),
     onEnd: bulk.dismissMoveUndo,

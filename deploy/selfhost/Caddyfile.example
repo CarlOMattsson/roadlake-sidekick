@@ -150,7 +150,12 @@
 	}
 	@companion_post_trash {
 		method POST
-		path_regexp ^/companion/v1/(tasks/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(trash|untrash|erase)|journal/entries/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(trash|untrash)|shopping/items/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(trash|untrash)|trash/empty)$
+		path_regexp ^/companion/v1/(tasks/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(trash|untrash|erase)|journal/entries/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(trash|untrash)|shopping/items/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(trash|untrash))$
+	}
+	# Emptying the trash lists what it removes, so it has its own cap (api/companion_trash.py).
+	@companion_post_trash_empty {
+		method POST
+		path /companion/v1/trash/empty
 	}
 	# The reading library and the day's repetition (api/companion_library.py, api/companion_review.py).
 	@companion_get_library {
@@ -222,6 +227,13 @@
 		# Bodies here are {"version"} and {"confirm": true}; the api caps them at 4 KiB.
 		request_body {
 			max_size 4KB
+		}
+		reverse_proxy api:8000
+	}
+	handle @companion_post_trash_empty {
+		# Up to 1000 {"id", "version"} rows in "expected"; the api caps the body at 128 KiB.
+		request_body {
+			max_size 128KiB
 		}
 		reverse_proxy api:8000
 	}

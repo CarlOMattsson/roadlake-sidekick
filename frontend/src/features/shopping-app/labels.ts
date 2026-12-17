@@ -175,8 +175,26 @@ export const shoppingEn = {
   queued: "Waiting…",
   /** A purchase made without a network: it waits on the phone and is sent once there is one. */
   waitingForNetwork: "Waiting for connection",
-  /** Over a list read from the phone's offline copy, with when it was last fetched: "No connection · last fetched 14:02". */
-  offlineCopy: (time: string) => `No connection · last fetched ${time}`,
+  /**
+   * Over a list read from the phone's offline copy, with when it was last fetched ("today at 08:00", "yesterday at
+   * 18:20", "14 Dec at 09:15"), then `offlineHint`: what still works.
+   */
+  offlineCopy: (when: string) => `Offline · fetched ${when}`,
+  offlineHint:
+    "You can tick off and add items. Changes sync when you’re back online.",
+  /** After the progress and on the closed `boughtCount` fold: the purchases still waiting on the phone. */
+  waitingCount: (count: number) => `${count} waiting`,
+  /** A purchase the phone is sending right now cannot be taken back; it can be undone once it is sent. */
+  takeBackSending: (name: string) =>
+    `“${name}” is being sent now. Undo once it has synced`,
+  /** The word of a held row whose change waits on the phone: "Bought · waiting". */
+  heldWaiting: (word: string) => `${word} · waiting`,
+  /** A change that could not wait on the phone failed for want of a connection. */
+  markOffline: (name: string, bought: boolean) =>
+    `No connection: “${name}” wasn’t marked as ${bought ? "bought" : "not bought"}`,
+  failedOffline:
+    "No connection. The change wasn’t saved. Try again when you’re back online.",
+  offlineTitle: "No connection",
   /** The meta line of a bought row while its Undo holds: "Bought · Undo". */
   bought: "Bought",
   /** The meta line of an item ticked off as not bought while its Undo holds: "Not bought · Undo". */
@@ -360,7 +378,18 @@ export const shoppingSv: ShoppingLabels = {
     `Det gick inte att ångra flytten av “${name}”`,
   queued: "Väntar…",
   waitingForNetwork: "Väntar på anslutning",
-  offlineCopy: (time: string) => `Ingen anslutning · senast hämtad ${time}`,
+  offlineCopy: (when: string) => `Offline · hämtad ${when}`,
+  offlineHint:
+    "Du kan bocka av och lägga till varor. Ändringarna synkas när nätet är tillbaka.",
+  waitingCount: (count: number) => `${count} väntar`,
+  heldWaiting: (word: string) => `${word} · väntar`,
+  takeBackSending: (name: string) =>
+    `”${name}” skickas just nu. Ångra när den är synkad`,
+  markOffline: (name: string, bought: boolean) =>
+    `Ingen anslutning: ”${name}” markerades inte som ${bought ? "köpt" : "ej köpt"}`,
+  failedOffline:
+    "Ingen anslutning. Ändringen sparades inte. Försök igen när nätet är tillbaka.",
+  offlineTitle: "Ingen anslutning",
   bought: "Köpt",
   notBought: "Inte köpt",
   boughtReceipt: (name: string) => `${name} markerad som köpt.`,

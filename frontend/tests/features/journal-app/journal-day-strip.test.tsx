@@ -160,25 +160,28 @@ describe("DayStrip rendering", () => {
     expect(dayButton("2026-10-20").textContent).toBe("Tue 20");
   });
 
-  it("says Today where the weekday is, above today's number, and nowhere else", () => {
+  it("keeps today's weekday on the cell and marks only today, in its name (astra D10)", () => {
     render(<DayStrip {...props()} />);
-    expect(dayButton(TODAY).textContent).toBe("Today 25");
-    const word = dayButton(TODAY).querySelector(".sk-day-strip-today");
-    expect(word?.textContent).toBe("Today");
-    // The word is the weekday row: the weekday span, and the number comes right after it.
-    expect(word).toHaveClass("sk-day-strip-weekday");
-    expect(word?.nextElementSibling).toHaveClass("sk-day-strip-number");
-    expect(document.querySelectorAll(".sk-day-strip-today")).toHaveLength(1);
-    expect(dayButton(TODAY)).toHaveAccessibleName("Today 25 October, Sunday");
+    expect(dayButton(TODAY).textContent).toBe("Sun 25");
+    expect(dayButton(TODAY)).toHaveAttribute("data-today", "true");
+    expect(document.querySelectorAll('[data-today="true"]')).toHaveLength(1);
+    expect(dayButton(TODAY)).toHaveAccessibleName("Sun 25 October, Today");
   });
 
-  it("says Idag where the weekday is, in Swedish", () => {
+  it("names today with Idag after its date, in Swedish", () => {
     render(<DayStrip {...props({ labels: dayStripLabelsSv })} />);
-    expect(dayButton(TODAY).textContent).toBe("Idag 25");
-    expect(
-      dayButton(TODAY).querySelector(".sk-day-strip-today")?.textContent,
-    ).toBe("Idag");
-    expect(dayButton(TODAY)).toHaveAccessibleName("Idag 25 oktober, söndag");
+    expect(dayButton(TODAY).textContent).toBe("sön 25");
+    expect(dayButton(TODAY)).toHaveAccessibleName("sön 25 oktober, Idag");
+  });
+
+  it("marks the days after today as days to come, not today or before", () => {
+    // Today is Wednesday 21 October: Thursday to Sunday are to come.
+    render(<DayStrip {...props({ today: SELECTED })} />);
+    const future = WEEK.filter((date) =>
+      dayButton(date).hasAttribute("data-future"),
+    );
+    expect(future).toEqual(WEEK.slice(3));
+    for (const date of future) expect(dayButton(date)).toBeDisabled();
   });
 
   it("puts the title, Idag and ⋯, and the week row ('‹ range ›') in the head, in that order", () => {
@@ -247,12 +250,13 @@ describe("DayStrip rendering", () => {
     );
     const head = document.querySelector<HTMLElement>(".sk-day-strip-head");
     expect(head).toHaveAttribute("data-tabs", "true");
-    // The head is drawn before the strip's head, as its sibling; the strip's head holds the week row only.
+    // The head is drawn before the strip's head, as its sibling; the strip's head holds the week row only, beside the
+    // empty 1rem box the narrow head is measured by (day-pick.tsx).
     const roomHead = screen.getByTestId("room-head");
     expect(roomHead.nextElementSibling).toBe(head);
     expect(
       Array.from(head?.children ?? [], (child) => child.className),
-    ).toEqual(["sk-day-strip-weekrow"]);
+    ).toEqual(["sk-day-strip-rem", "sk-day-strip-weekrow"]);
     // Neither the title row's tools nor `more` are drawn when a head is given.
     expect(head?.querySelector(".sk-day-strip-tools")).toBeNull();
     expect(screen.queryByText("Not drawn")).toBeNull();
@@ -509,7 +513,7 @@ describe("DayStrip labels", () => {
       (date) =>
         dayButton(date).querySelector(".sk-day-strip-weekday")?.textContent,
     );
-    // Today (the last day) says "Idag" in its weekday place, not "sön".
+    // Today (the last day) keeps its weekday; its number is marked instead.
     expect(weekdays).toEqual([
       "mån",
       "tis",
@@ -517,7 +521,7 @@ describe("DayStrip labels", () => {
       "tors",
       "fre",
       "lör",
-      "Idag",
+      "sön",
     ]);
     const numbers = WEEK.map(
       (date) =>

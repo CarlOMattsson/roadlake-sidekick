@@ -188,6 +188,18 @@ class SidekickNativePlugin : Plugin() {
     }
 
     /**
+     * Takes back a purchase that waits in the outbox and has not been tried: `{ itemId }`. Resolves `{ takenBack }`: true
+     * when it left the queue (nothing was sent), false when none waits, it has been tried (the server may have it), or
+     * the phone is not paired. Nothing is left to send, so no sync is requested.
+     */
+    @PluginMethod
+    fun takeBackPurchase(call: PluginCall) = run(call) {
+        val itemId = call.getString("itemId")?.lowercase()
+        if (itemId == null || !UUID.matches(itemId)) throw CompanionException("bad_request")
+        JSObject().put("takenBack", SidekickRuntime.get(context).today.takeBackPurchase(itemId))
+    }
+
+    /**
      * Queues items the page could not add: `{ listId, body: { items, merge_duplicates? }, idempotencyKey }` (the key of the
      * attempt that got no answer) and the `generation` that attempt's rejection carried, bound as for [queuePurchase].
      * Resolves `{ queued }`; the same key queued again is the same add.

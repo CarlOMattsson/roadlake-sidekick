@@ -5,20 +5,23 @@
 .sidekick-journal .journal-photos-add {
   margin-top: var(--sk-s2);
 }
-/* The add row is a quiet button with a plus; its hint stands under the label and the whole row is one 44 px target. */
+/* The add row is one compact quiet button, a photo glyph and "Lägg till foto" in the meta type, its glyph on the
+   content edge and its target 48 high: most days have no photo, so it asks for no more room than a line (astra D2). */
 .sidekick-journal .journal-photos-add-button {
   display: inline-flex;
   align-items: center;
   gap: var(--sk-s2);
-  min-height: 2.75rem;
+  min-height: 48px;
+  padding-inline: 0 var(--sk-s2);
+  font: var(--sk-type-meta);
+  font-weight: var(--sk-weight-medium);
+  color: var(--sk-fg-2);
   text-align: start;
 }
 .sidekick-journal .journal-photos-add-button > svg {
   flex: none;
-}
-.sidekick-journal .journal-photos-add-button > span {
-  display: flex;
-  flex-direction: column;
+  width: 20px;
+  height: 20px;
 }
 .sidekick-journal .journal-photos-hint {
   margin: 0;

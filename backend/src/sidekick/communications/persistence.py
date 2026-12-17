@@ -30,6 +30,7 @@ from sidekick.communications.delivery import (
 from sidekick.communications.delivery_store import DeliveryStore
 from sidekick.communications.domain import (
     MAX_LIVE_ITEMS,
+    WITHDRAWN_FIELDS,
     Attention,
     Draft,
     DraftState,
@@ -41,6 +42,7 @@ from sidekick.communications.domain import (
     Resolution,
     Responsibility,
     SourceKind,
+    WithdrawnField,
 )
 from sidekick.priorities.domain import Tier
 from sidekick.priorities.persistence import PriorityTierLookup
@@ -124,6 +126,13 @@ def item_from_row(row: CommunicationItemRow) -> Item:
     )
 
 
+def _withdrawn_fields(stored: list[str] | None) -> tuple[WithdrawnField, ...]:
+    """The stored parts in the domain's order; a name a later build wrote is left out."""
+
+    kept = set(stored or ())
+    return tuple(part for part in WITHDRAWN_FIELDS if part in kept)
+
+
 def _reply_target(row: ExternalReferenceRow | None) -> ReplyTarget | None:
     if row is None:
         return None
@@ -165,6 +174,8 @@ def draft_from_row(row: CommunicationDraftRow, target: ExternalReferenceRow | No
         approved_digest=row.approved_digest,
         approved_at=row.approved_at,
         body_purged_at=row.body_purged_at,
+        approval_withdrawn_at=row.approval_withdrawn_at,
+        approval_withdrawn_fields=_withdrawn_fields(row.approval_withdrawn_fields),
     )
 
 
@@ -230,6 +241,10 @@ def _apply_draft(row: CommunicationDraftRow, draft: Draft) -> None:
     row.approved_digest = draft.approved_digest
     row.approved_at = draft.approved_at
     row.body_purged_at = draft.body_purged_at
+    row.approval_withdrawn_at = draft.approval_withdrawn_at
+    row.approval_withdrawn_fields = (
+        list(draft.approval_withdrawn_fields) if draft.approval_withdrawn_fields else None
+    )
 
 
 def _constraint_of(error: IntegrityError) -> str | None:

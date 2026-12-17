@@ -27,6 +27,12 @@ const ROOM_GLYPHS: Record<StripRoomId, (props: RoomIconProps) => ReactNode> = {
   control: ShieldIcon,
 };
 
+/** A room's glyph, 20, as its cell in the strip draws it (also before its name in Mer's menu). */
+export function RoomGlyph({ room }: { room: StripRoomId }) {
+  const Glyph = ROOM_GLYPHS[room];
+  return <Glyph size={20} />;
+}
+
 /**
  * What a cell of the room strip draws (designsystem §3 "Rumsremsan"): the name alone (`off`), a 20 glyph before the
  * name (`label`) or the glyph alone (`only`). `room` is the room whose glyph it is; without one it is the Mer cell at

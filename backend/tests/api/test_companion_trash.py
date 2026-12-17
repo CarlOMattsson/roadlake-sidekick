@@ -423,6 +423,60 @@ def test_emptying_removes_trashed_tasks_only_and_asks_for_confirmation() -> None
 
 
 @pytest.mark.integration
+def test_emptying_with_the_listed_tasks_removes_them_and_a_changed_trash_removes_nothing() -> None:
+    app = companion_app()
+    user_id = owner(app)
+    lifecycle = app.state.container.lifecycle
+    actor = owner_actor(user_id)
+    first, second = (create_task(app, user_id, title=f"Lista {index}") for index in range(2))
+    for task in (first, second):
+        lifecycle.trash(
+            actor, RecordKind.TASK, task.id, version=task.version, idempotency_key=f"seed-{task.id}"
+        )
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id)
+        url = f"{COMPANION}/trash/empty"
+        listed = client.get(f"{COMPANION}/trash", headers=bearer(token)).json()["items"]
+        expected = [{"id": item["id"], "version": item["version"]} for item in listed]
+        assert len(expected) == 2
+        # A Task trashed again meanwhile has another trash version than the one listed.
+        stale = [{**expected[0], "version": expected[0]["version"] + 1}, expected[1]]
+        for wrong in (stale, expected[:1], []):
+            refused = client.post(
+                url, headers=bearer(token), json={"confirm": True, "expected": wrong}
+            )
+            assert_problem(refused, 409, "conflict", "trash_changed")
+        assert len(trashed(app, user_id)) == 2
+        late = create_task(app, user_id, title="Kom efter listan")
+        lifecycle.trash(
+            actor, RecordKind.TASK, late.id, version=late.version, idempotency_key="seed-late"
+        )
+        assert_problem(
+            client.post(url, headers=bearer(token), json={"confirm": True, "expected": expected}),
+            409,
+            "conflict",
+            "trash_changed",
+        )
+        assert len(trashed(app, user_id)) == 3
+        relisted = client.get(f"{COMPANION}/trash", headers=bearer(token)).json()["items"]
+        current = [{"id": item["id"], "version": item["version"]} for item in relisted]
+        emptied = client.post(
+            url, headers=bearer(token), json={"confirm": True, "expected": current}
+        )
+        assert emptied.status_code == 200, emptied.text
+        assert emptied.json() == {"removed": 3, "kept": 0}
+        assert trashed(app, user_id) == {}
+        # A malformed list is a plain 422 and removes nothing.
+        assert_problem(
+            client.post(
+                url, headers=bearer(token), json={"confirm": True, "expected": [{"id": "x"}]}
+            ),
+            422,
+            "validation_error",
+        )
+
+
+@pytest.mark.integration
 def test_a_room_that_is_off_has_no_trash_route_and_lists_nothing_of_its_kind() -> None:
     settings = make_settings().model_copy(
         update={"companion_enabled": True, "enabled_rooms": "work,shopping"}

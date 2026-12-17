@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -199,12 +200,47 @@ it("opens with ↓ on the first room and closes on Escape with the focus back on
   expect(more).toHaveFocus();
 });
 
-it("closes the panel on a press outside it, with nothing chosen", () => {
-  setup();
+it("lays a scrim under the open panel: a press on it only closes the menu, the focus back on Mer", () => {
+  const { container } = setup();
+  const more = moreCell()!;
+  fireEvent.click(more);
+  const bar = container.querySelector(".sk-rooms__bar")!;
+  expect(bar).toHaveAttribute("data-menu", "open");
+  const scrim = bar.querySelector(".sk-rooms__scrim")!;
+  expect(scrim).toHaveAttribute("aria-hidden", "true");
+  fireEvent.click(scrim);
+  expect(screen.queryByRole("group", { name: "Fler rum" })).toBeNull();
+  expect(bar.querySelector(".sk-rooms__scrim")).toBeNull();
+  expect(bar).not.toHaveAttribute("data-menu");
+  expect(more).toHaveFocus();
+  expect(pane("work")).not.toHaveAttribute("hidden");
+});
+
+it("closes the open panel on the system Back first, staying in the room", () => {
+  let systemBack: (() => boolean) | undefined;
+  setup({
+    registerBack: (handler) => {
+      systemBack = handler;
+    },
+  });
   fireEvent.click(moreCell()!);
-  fireEvent.pointerDown(screen.getByRole("heading", { name: "work/agenda" }));
+  let taken = false;
+  act(() => {
+    taken = systemBack?.() ?? false;
+  });
+  expect(taken).toBe(true);
   expect(screen.queryByRole("group", { name: "Fler rum" })).toBeNull();
   expect(pane("work")).not.toHaveAttribute("hidden");
+  // At the room's root with nothing open, Back is the host's again.
+  expect(systemBack?.()).toBe(false);
+});
+
+it("closes the open panel when another room's cell is pressed, and opens that room", () => {
+  setup();
+  fireEvent.click(moreCell()!);
+  fireEvent.click(within(strip()).getByRole("button", { name: "Dagbok" }));
+  expect(screen.queryByRole("group", { name: "Fler rum" })).toBeNull();
+  expect(pane("journal")).not.toHaveAttribute("hidden");
 });
 
 it("opens Mer on g 5 with the focus on its first room, and lists the key in the help", () => {

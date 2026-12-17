@@ -432,6 +432,11 @@ COMPANION_EXTRA: dict[str, dict[str, Any]] = {
 # it changes nothing and shows nothing of A, and its own card must not be `card_gone`.
 COMPANION_ANSWERS_PER_CARD = frozenset({"POST /review/answers"})
 
+# The list of trashed Tasks the app saw is compared with the caller's own trash, so another owner's
+# Task in it is not a 404 but a 409 `trash_changed`, the answer for any list that is not the
+# caller's trash. The route still removes nothing and shows nothing of A.
+COMPANION_REFUSES_CHANGED_LIST = frozenset({"POST /trash/empty"})
+
 # Routes with no record id in the path or the body: the owner is the credential's, so there is
 # nothing to point at another owner. The baseline call still runs for B and is checked for leaks.
 COMPANION_NO_REFERENCE: dict[str, str] = {
@@ -443,7 +448,6 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "GET /work/hierarchy": "reads the caller's own work; its Process filter has own tests",
     "GET /work/today": "reads the caller's own Idag, a limit only",
     "GET /trash": "pages the caller's own trash",
-    "POST /trash/empty": "removes the caller's own trashed Tasks; takes no id",
     "GET /start": "reads the caller's own Start view; takes no id",
     "GET /suggestions": "pages the caller's own suggestion inbox",
     "POST /library/captures": "saves the caller's own capture from a text and an address",
@@ -667,6 +671,13 @@ def test_no_companion_route_reads_or_changes_another_owners_data() -> None:
                             )
                         elif changed := _changed_tables(before_all, whole_digest(admin)):
                             violations.append(f"{label}: an answer still changed rows in {changed}")
+                    elif key in COMPANION_REFUSES_CHANGED_LIST:
+                        if response.status_code != 409 or "trash_changed" not in response.text:
+                            violations.append(
+                                f"{label}: answered {response.status_code} {response.text[:160]}"
+                            )
+                        elif changed := _changed_tables(before_all, whole_digest(admin)):
+                            violations.append(f"{label}: a refused list still changed {changed}")
                     elif (
                         _tool_of(route),
                         str(slot.path[0]),

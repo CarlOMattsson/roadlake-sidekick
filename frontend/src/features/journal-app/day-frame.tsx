@@ -17,7 +17,7 @@ import {
 import { DayDone } from "./day-done";
 import { JournalViewSwitch } from "./view-switch";
 import { weekTitle } from "./week-frame";
-import { EntryTextForm } from "./entry-write";
+import { EntryTextForm, useLeaveForm } from "./entry-write";
 import { EntryRow } from "./entry-row";
 import { DaySummary, hasDaySummary } from "./day-summary";
 import { DayTags, useDayTags } from "./day-tags";
@@ -34,7 +34,7 @@ import { RoomHead } from "../mcp-apps/ui/room-head";
 import { useMounted } from "../mcp-apps/ui/use-mounted";
 import type { HostSettingsEntry } from "../mcp-apps/room-types";
 import { ownerToday } from "../mcp-apps/app-timezone";
-import { ErrorNotice } from "../mcp-apps/ui/states";
+import { ReadNotices } from "./read-notices";
 import { ReceiptBar, useReceipt } from "../mcp-apps/ui/receipt";
 import { receiptText } from "./receipt-text";
 import type { FrameProps } from "./frame-props";
@@ -291,8 +291,12 @@ export function DayFrame({
     </button>
   ) : undefined;
 
+  // Vecka and an opened entry go through the form's Cancel, which asks first when something is written (C4).
+  const { leaveRef, afterForm } = useLeaveForm();
+  const showWeek = onShowWeek ? () => afterForm(onShowWeek) : undefined;
+
   // Fullscreen: the room head (Dag | Vecka, `today`, + and ⋯ at their fixed places), in the shell's row when wide.
-  const head = onShowWeek ? (
+  const head = showWeek ? (
     <RoomHead
       scope="sidekick-journal"
       keysTitle={t.title}
@@ -301,12 +305,12 @@ export function DayFrame({
           value="day"
           labels={t}
           disabled={phase === "loading"}
-          onChange={onShowWeek}
+          onChange={showWeek}
         />
       }
       views={[
         { key: "d", label: t.viewDay, onChoose: () => undefined },
-        { key: "w", label: t.viewWeek, onChoose: onShowWeek },
+        { key: "w", label: t.viewWeek, onChoose: showWeek },
       ]}
       extra={todayButton}
       add={dayAddTool(write, t, phase === "loading")}
@@ -323,19 +327,14 @@ export function DayFrame({
   ) : undefined;
 
   const notices = (
-    <>
-      {phase === "loading" && <p role="status">{t.loading}</p>}
-      {phase === "forbidden" && <p>{t.forbidden}</p>}
-      {phase === "error" && (
-        <ErrorNotice
-          locale={t.dateLocale}
-          cause={cause}
-          onRetry={() => {
-            if (target) go(target);
-          }}
-        />
-      )}
-    </>
+    <ReadNotices
+      phase={phase}
+      loading={t.loading}
+      forbidden={t.forbidden}
+      locale={t.dateLocale}
+      cause={cause}
+      onRetry={() => target && go(target)}
+    />
   );
   const textForm =
     composing && canWrite ? (
@@ -346,6 +345,7 @@ export function DayFrame({
         signatureBase={page.journal_date}
         submit={write.writeEntry}
         onCancel={() => write.setComposing(false)}
+        leaveRef={leaveRef}
       />
     ) : null;
   const empty = (
@@ -372,8 +372,10 @@ export function DayFrame({
       wrap={rail}
     />
   );
-  const openEntry = (id: string) => onOpen({ kind: "entry", id });
+  const openEntry = (id: string) =>
+    afterForm(() => onOpen({ kind: "entry", id }));
   const photoBlock = !failedDate && !dayTags.filtered ? photos.block : null;
+  const hasPhotos = (page.day_attachments?.ids.length ?? 0) > 0;
 
   // A photo opened from the day is a layer: it takes the place of the day, and closing it returns to the day.
   if (photos.viewer) return <article>{photos.viewer}</article>;
@@ -454,10 +456,11 @@ export function DayFrame({
     );
   }
 
+  // With a tag chosen the list spans many days: the heading names the list, and no day in the strip is chosen (a tap on
+  // one opens that day and leaves the filter). The photos stand over the notes; a day without photos has only "Lägg
+  // till foto", which waits after the notes, so the notes start higher on most days (astra D1, D2).
   return (
     <article>
-      {/* With a tag chosen the list spans many days: the heading names the list, and no day in the strip is chosen
-          (a tap on one opens that day and leaves the filter). */}
       <DayStrip
         selected={shownDate}
         unmarked={dayTags.filtered}
@@ -469,9 +472,10 @@ export function DayFrame({
         head={head}
         // The same name as the week view's: "Vecka 47 · 16–22 nov", for the Monday-to-Sunday week the strip shows.
         weekLabel={shownDays[0] ? weekTitle(shownDays[0], t, today) : undefined}
-        heading={
+        heading={(toggle) => (
           <DayHeading
             ref={heading}
+            toggle={toggle}
             long={
               dayTags.filtered
                 ? t.taggedEntries
@@ -483,7 +487,7 @@ export function DayFrame({
                 : formatDayHeading(shownDate, t.dateLocale, today, "short")
             }
           />
-        }
+        )}
         more={
           write.addAction || more.hasMore ? (
             <>
@@ -517,7 +521,7 @@ export function DayFrame({
           <DaySummary day={page} fullscreen={fullscreen} labels={t} />
           {/* «Gjort» under the day's summary, or first on a day with notes and no summary. */}
           {(summaryShown || page.entries.length > 0) && done}
-          {photoBlock}
+          {hasPhotos && photoBlock}
           {page.entries.length > 0 ? <h3>{t.entries}</h3> : null}
           {page.entries.length === 0 && (
             <>
@@ -557,6 +561,7 @@ export function DayFrame({
             </p>
           )}
           {page.next_cursor && <p role="status">{t.moreEntries}</p>}
+          {!hasPhotos && photoBlock}
         </>
       )}
       <ReceiptBar receipt={receipt} />

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { isConflict, writeKey } from "../transport";
+import { isConflict, isNoConnection, writeKey } from "../transport";
 import type { ShoppingRead } from "./use-shopping-read";
 
 /**
@@ -51,7 +51,7 @@ export function useShoppingWrites(read: ShoppingRead) {
       setFailedWrite(
         () => () => void write(fingerprint, action, success, rowId),
       );
-      setError({ rowId });
+      setError({ rowId, offline: isNoConnection(caught) || undefined });
       setBusy(false);
       return false;
     }

@@ -51,6 +51,7 @@ export const CONFLICT_REASONS: ReadonlySet<string> = new Set([
   "library_item_processed",
   "fact_already_decided",
   "matter_resolved",
+  "trash_changed",
 ]);
 
 /** The closed reason of a 409 when its body names one of the known reasons; never free text. */

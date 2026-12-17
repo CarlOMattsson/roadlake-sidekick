@@ -536,10 +536,11 @@ test("sandboxed Journal App reviews a draft: pick one link, save as entry throug
   expect(networkRequests).toBe(0);
 });
 
-test("sandboxed Journal App day strip fits seven days at 320 px and scrolls inside itself at 190 px, keeping today in view", async ({
+test("sandboxed Journal App day head at 320 and 190 px is one row in 48 px targets, and the week opens as 48 px rows", async ({
   page,
 }) => {
-  // Today is 21 Oct 2026, in the week of the shown day (24 Oct), so the strip scrolls to today.
+  // Today is 21 Oct 2026, in the week of the shown day (24 Oct). Seven 48 px days do not fit either width, so the head
+  // is the narrow one (day-pick.tsx, astra D9): "‹ the day ⌄ ›", and the heading opens the week as a list.
   await page.clock.setFixedTime(new Date("2026-10-21T12:00:00Z"));
   const failures: string[] = [];
   page.on("pageerror", (error) => failures.push(error.message));
@@ -567,66 +568,34 @@ test("sandboxed Journal App day strip fits seven days at 320 px and scrolls insi
     await expect(
       app.getByRole("heading", { level: 2, name: "Saturday 24 Oct" }),
     ).toBeVisible();
-    // Inline, the day shows as its glance; Open expands the day inline, and the strip lives in that view.
+    // Inline, the day shows as its glance; Open expands the day, and the head lives in that view.
     await app.getByRole("button", { name: /^(Open|Show all)/ }).click();
-    const readStrip = () =>
-      app.locator(".sk-day-strip").evaluate((root) => {
-        const week = root.querySelector<HTMLElement>(".sk-day-strip-week")!;
-        const list = week.getBoundingClientRect();
-        const today = root.querySelector('[data-today="true"]');
-        const todayBox = today?.getBoundingClientRect();
-        const inList = (box: DOMRect) =>
-          box.left >= list.left - 0.5 && box.right <= list.right + 0.5;
-        const days = Array.from(
-          root.querySelectorAll(".sk-day-strip-day"),
-          (button) => button.getBoundingClientRect(),
-        );
-        return {
-          dayCount: days.length,
-          dayWidths: days.map((box) => box.width),
-          dayHeights: days.map((box) => box.height),
-          // The arrows stay in the title row at every width, 44x44 (a swipe steps the days too).
-          navSizes: Array.from(
-            document.querySelectorAll<HTMLElement>(".sk-day-strip-arrow"),
-            (button) => ({
-              position: getComputedStyle(button).position,
-              box: button.getBoundingClientRect(),
-            }),
-          )
-            .filter((arrow) => arrow.position !== "absolute")
-            .map((arrow) => ({
-              width: arrow.box.width,
-              height: arrow.box.height,
-            })),
-          allDaysInList: days.every(inList),
-          scrolls: week.scrollWidth > week.clientWidth + 1,
-          todayVisible: todayBox !== undefined && inList(todayBox),
-        };
-      });
-    // The strip scrolls to today after it renders, so the check waits for it.
-    await expect.poll(async () => (await readStrip()).todayVisible).toBe(true);
-    const strip = await readStrip();
-    expect(strip.dayCount).toBe(7);
-    // Touch height stays 44 px for the arrows (on the title row) and 56 px for the days; a day is about 39 px at 320 px and
-    // at least 30 px at 190 px (the full view pads 16 px each side).
-    const heights = [
-      ...strip.dayHeights,
-      ...strip.navSizes.map((s) => s.height),
-    ];
-    for (const height of heights) expect(height).toBeGreaterThanOrEqual(43.5);
-    expect(strip.navSizes).toHaveLength(2);
-    for (const size of strip.navSizes)
-      expect(size.width).toBeGreaterThanOrEqual(43.5);
-    for (const dayWidth of strip.dayWidths)
-      expect(dayWidth).toBeGreaterThanOrEqual(29.5);
-    if (width === 320) {
-      // Seven days fit without horizontal scroll: every day is inside the strip.
-      expect(strip.scrolls).toBe(false);
-      expect(strip.allDaysInList).toBe(true);
-    } else {
-      // Narrow: the week scrolls inside the strip, and today is brought into view.
-      expect(strip.scrolls).toBe(true);
+    await expect(
+      app.locator('.sk-day-strip-head[data-compact="true"]'),
+    ).toBeVisible();
+    await expect(app.locator(".sk-day-strip-day")).toHaveCount(0);
+    const arrows = await app
+      .locator(".sk-day-strip-dayrow > .sk-day-strip-arrow")
+      .all();
+    expect(arrows).toHaveLength(2);
+    for (const arrow of arrows) {
+      const size = (await arrow.boundingBox())!;
+      expect([size.width, size.height]).toEqual([48, 48]);
     }
+    const toggle = app.getByRole("button", { name: /Choose a day$/ });
+    expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    await toggle.click();
+    const rows = await app.locator(".sk-day-pick-day").all();
+    expect(rows).toHaveLength(7);
+    for (const row of rows)
+      expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    // Today is a row of its own, named so; the days after it cannot be chosen.
+    await expect(
+      app.getByRole("button", { name: /^Wednesday 21 October, Today/ }),
+    ).toBeEnabled();
+    await expect(
+      app.getByRole("button", { name: /^Thursday 22 October/ }),
+    ).toBeDisabled();
     const overflow = await app.locator("body").evaluate((body) => ({
       width: body.scrollWidth,
       viewport: window.innerWidth,
@@ -672,11 +641,12 @@ test("sandboxed Journal App head with Today shown fits 360 px at 200 % text with
   await app.locator("html").evaluate((root) => {
     root.style.fontSize = "32px";
   });
-  // The room head (ui/room-head.tsx) is the first row, drawn before the strip's head, which holds the week row only.
+  // The room head (ui/room-head.tsx) is the first row, drawn before the strip's head. At 200 % text seven days no
+  // longer fit as 48 px targets, so the strip's head is the narrow one: one row, "‹ the day ⌄ ›" (day-pick.tsx).
   const head = app.locator(".sk-room-head");
-  const weekrow = app.locator(".sk-day-strip-head .sk-day-strip-weekrow");
+  const weekrow = app.locator(".sk-day-strip-head .sk-day-strip-dayrow");
   await expect(weekrow).toBeVisible();
-  // "Idag" stands on the first row, in the head before search, + and ⋯ (it is not on the week row any more).
+  // "Idag" stands on the first row, in the head before search, + and ⋯ (it is not on the day row).
   await expect(
     head.getByRole("button", { name: "Today", exact: true }),
   ).toBeVisible();
@@ -684,9 +654,7 @@ test("sandboxed Journal App head with Today shown fits 360 px at 200 % text with
   const read = () =>
     head.evaluate((element) => {
       const frame = document.documentElement;
-      const week = document.querySelector<HTMLElement>(
-        ".sk-day-strip-weekrow",
-      )!;
+      const week = document.querySelector<HTMLElement>(".sk-day-strip-dayrow")!;
       const rows = [element as HTMLElement, week];
       const kids = Array.from(week.children, (child) =>
         child.getBoundingClientRect(),
@@ -837,7 +805,7 @@ test("sandboxed Journal App day heading shortens its weekday where the long form
     },
   };
   for (const [width, shown] of [
-    [270, "Wed 4 November"],
+    [320, "Wed 4 November"],
     [700, "Wednesday 4 November"],
   ] as const) {
     await mountJournalFrame(page, {
@@ -851,9 +819,12 @@ test("sandboxed Journal App day heading shortens its weekday where the long form
     const heading = app.locator(".sk-day-strip-title > h2");
     await expect(heading).toHaveText(shown);
     await expect(heading).toHaveAccessibleName("Wednesday 4 November");
+    // At 320 the heading is the narrow head's button between ‹ and › (day-pick.tsx): its text is what wraps or not.
     const lines = await heading.evaluate((element) => {
-      const line = parseFloat(getComputedStyle(element).lineHeight);
-      return Math.round(element.getBoundingClientRect().height / line);
+      const text =
+        element.querySelector<HTMLElement>(".sk-day-pick-text") ?? element;
+      const line = parseFloat(getComputedStyle(text).lineHeight);
+      return Math.round(text.getBoundingClientRect().height / line);
     });
     expect(lines).toBe(1);
   }

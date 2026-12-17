@@ -26,6 +26,7 @@ export type NativeForTransport = Pick<SidekickNativePlugin, "request"> &
       SidekickNativePlugin,
       | "uploadJournalPhoto"
       | "queuePurchase"
+      | "takeBackPurchase"
       | "queueShoppingAdd"
       | "queueRecordWrite"
       | "queuedWrites"
@@ -108,6 +109,21 @@ export class TransportOutbox {
         return this.keepAdd(queue, key, generation);
       case "record":
         return this.keepRecord(queue, key, generation);
+    }
+  }
+
+  /**
+   * Takes back a purchase that waits in the outbox and has not been tried: true when it left the outbox (nothing was
+   * sent), and the room's listeners are told. False when none waits, or the phone cannot do it.
+   */
+  async takeBackPurchase(itemId: string): Promise<boolean> {
+    if (!this.native.takeBackPurchase) return false;
+    try {
+      const { takenBack } = await this.native.takeBackPurchase({ itemId });
+      if (takenBack) this.notify();
+      return takenBack;
+    } catch {
+      return false;
     }
   }
 

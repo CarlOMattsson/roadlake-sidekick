@@ -175,3 +175,77 @@ it("words the button and the receipt in Swedish and English", () => {
   expect(workEn.markDoneWithSteps(1)).toBe("Mark as done (and 1 step)");
   expect(workEn.doneWithSteps(2)).toBe("The task and 2 steps are done.");
 });
+
+it("after Ångra of a Task done with three Steps, exactly the Step that was done before is done again (astra punkt 7)", async () => {
+  // The server's side, as migration 134 keeps it: completing the Task completes its open Steps and remembers what each
+  // was; writing the status back opens those Steps with what they had.
+  let steps: WorkStep[] = [
+    step(1, "completed"),
+    step(2, "todo"),
+    step(3, "in_progress"),
+  ];
+  let before: WorkStep[] = [];
+  const host = transport({
+    getTask: vi.fn(() =>
+      Promise.resolve({
+        task: {
+          ...taskA,
+          steps_total: steps.length,
+          steps_done: steps.filter((entry) => entry.status === "completed")
+            .length,
+        },
+      }),
+    ),
+    listTaskSteps: vi.fn(() =>
+      Promise.resolve({ items: steps, next_cursor: null }),
+    ),
+    updateTask: vi.fn(
+      (_id: string, version: number, changes: WorkTaskChanges) => {
+        if (changes.status === "completed") {
+          before = steps;
+          steps = steps.map((entry) => ({
+            ...entry,
+            status: "completed",
+            version: entry.version + 1,
+          }));
+        } else if (changes.status) {
+          steps = before.map((entry) => ({ ...entry, version: 3 }));
+        }
+        return Promise.resolve({
+          task: { ...taskA, ...changes, version: version + 1 } as WorkTask,
+        });
+      },
+    ),
+  });
+  render(
+    <WorkView
+      transport={host}
+      initial={{ kind: "task", id: taskA.id }}
+      labels={workEn}
+    />,
+  );
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", {
+      name: workEn.markDoneWithSteps(2),
+    }),
+  );
+  // The list is read again after the write and shows all three done.
+  expect(
+    await screen.findByRole("heading", { name: workEn.stepsProgress(3, 3) }),
+  ).toBeInTheDocument();
+  await user.click(
+    within(document.querySelector(".sk-receipt-slot") as HTMLElement).getByRole(
+      "button",
+      { name: workEn.agendaUndo },
+    ),
+  );
+  // Read again after Ångra: one of three done, and it is the first.
+  expect(
+    await screen.findByRole("heading", { name: workEn.stepsProgress(1, 3) }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Steg 1" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Steg 2" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Steg 3" })).not.toBeChecked();
+  expect(host.listTaskSteps).toHaveBeenCalledTimes(3);
+});

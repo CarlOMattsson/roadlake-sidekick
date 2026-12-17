@@ -253,3 +253,36 @@ export function ShellPanes({
     );
   });
 }
+
+/**
+ * The inline card (not a full view): always the card the tool result gave (the original card), whatever the stack
+ * holds, with none of the shell's chrome around it.
+ */
+export function InlineRoom({
+  Room,
+  props,
+  start,
+  refreshKey,
+  locale,
+}: {
+  Room: ComponentType<ShellRoomProps>;
+  props: ShellRoomProps;
+  start: NavEntry;
+  refreshKey: number;
+  locale: AppLocale;
+}) {
+  return (
+    <RoomSurfaceContext.Provider
+      value={{
+        active: true,
+        framed: false,
+        room: start.room,
+        view: start.view,
+      }}
+    >
+      <RenderErrorBoundary locale={locale} scope={start.room}>
+        <Room {...props} entry={start} refreshKey={refreshKey} />
+      </RenderErrorBoundary>
+    </RoomSurfaceContext.Provider>
+  );
+}

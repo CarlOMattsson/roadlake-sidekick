@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import { maybeConnection, networkFailure } from "@/features/mcp-apps/ui/states";
 import { ShoppingView } from "@/features/shopping-app/shopping-view";
@@ -26,6 +26,65 @@ const LIST_ID = "019f0000-0000-7000-8000-000000000001";
 const MILK = "019f0000-0000-7000-8000-0000000000a1";
 const BREAD = "019f0000-0000-7000-8000-0000000000a2";
 const KEY = "key-0123456789";
+// The app reads every clock in the owner's zone (DEFAULT_OWNER_TIMEZONE), whatever zone the test host runs in.
+const OWNER_ZONE = "Europe/Stockholm";
+
+interface OwnerParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+/** The owner's calendar date and clock for an instant. */
+function ownerParts(at: number): OwnerParts {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: OWNER_ZONE,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  }).formatToParts(at);
+  const field = (type: Intl.DateTimeFormatPartTypes): number => {
+    const part = parts.find((candidate) => candidate.type === type);
+    if (!part) throw new Error(`${OWNER_ZONE} has no ${type} field`);
+    return Number(part.value);
+  };
+  return {
+    year: field("year"),
+    month: field("month"),
+    day: field("day"),
+    hour: field("hour"),
+    minute: field("minute"),
+    second: field("second"),
+  };
+}
+
+/** The instant of a wall-clock time in the owner's zone, so the fixture reads the same on any host. */
+function ownerInstant(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+): number {
+  const guess = Date.UTC(year, month - 1, day, hour, minute);
+  const p = ownerParts(guess);
+  const shownAsUtc = Date.UTC(
+    p.year,
+    p.month - 1,
+    p.day,
+    p.hour,
+    p.minute,
+    p.second,
+  );
+  return guess - (shownAsUtc - guess);
+}
 
 const list = {
   id: LIST_ID,
@@ -166,6 +225,42 @@ describe("the transport offline", () => {
     expect(await transport.offline.queuedPurchases()).toEqual(
       new Map([[MILK, true]]),
     );
+  });
+
+  it("takes back a waiting purchase through the phone and tells the room's listeners", async () => {
+    const takeBackPurchase = vi.fn((options: { itemId: string }) => {
+      void options;
+      return Promise.resolve({ takenBack: true });
+    });
+    const transport = new CompanionRoomTransport({
+      ...fakeNative(() => ok({})),
+      takeBackPurchase,
+    });
+    let told = 0;
+    transport.offline.onQueueChanged(() => told++);
+    expect(await transport.offline.takeBackPurchase?.(MILK)).toBe(true);
+    expect(takeBackPurchase).toHaveBeenCalledWith({ itemId: MILK });
+    expect(told).toBe(1);
+  });
+
+  it("answers false when the phone cannot take a purchase back, or says none waits", async () => {
+    // An older phone build has no such method.
+    const older = { ...fakeNative(() => ok({})), takeBackPurchase: undefined };
+    const withoutMethod = new CompanionRoomTransport(older);
+    expect(await withoutMethod.offline.takeBackPurchase?.(MILK)).toBe(false);
+    for (const takeBackPurchase of [
+      () => Promise.reject(nativeError("internal")),
+      () => Promise.resolve({ takenBack: false }),
+    ]) {
+      const transport = new CompanionRoomTransport({
+        ...fakeNative(() => ok({})),
+        takeBackPurchase,
+      });
+      let told = 0;
+      transport.offline.onQueueChanged(() => told++);
+      expect(await transport.offline.takeBackPurchase?.(MILK)).toBe(false);
+      expect(told).toBe(0);
+    }
   });
 
   it("queues nothing for a connection failure that does not say which pairing it began under", async () => {
@@ -438,8 +533,13 @@ describe("the Shopping room in a shop without coverage", () => {
     });
     await user.click(milk);
     await waitFor(() => expect(native.queuePurchase).toHaveBeenCalledTimes(1));
+    // The ring stays a way back (it takes the purchase out of the outbox); the change form waits for the network.
+    const ring = screen.getByRole("button", {
+      name: "Mark Milk as not bought",
+    });
+    expect(ring).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "Mark Milk as not bought" }),
+      ring.closest("li")?.querySelector(".shopping-store-row"),
     ).toBeDisabled();
     expect(
       screen.getAllByText(shoppingEn.waitingForNetwork).length,
@@ -573,33 +673,176 @@ describe("the Shopping room in a shop without coverage", () => {
     expect(native.addOutbox.size).toBe(0);
   });
 
-  it("opens the offline copy with when it was fetched", async () => {
-    const at = new Date();
-    at.setHours(14, 2, 0, 0);
-    phone({ online: false, cachedAt: at.getTime() });
+  it("opens the offline copy with the day it was fetched, and says what still works", async () => {
+    // Today in the owner's calendar, at 00:02 on the owner's clock.
+    const today = ownerParts(Date.now());
+    const at = ownerInstant(today.year, today.month, today.day, 0, 2);
+    phone({ online: false, cachedAt: at });
     expect(
-      await screen.findByText(
-        /^No connection · last fetched .*\d{2}[:.]\d{2}$/,
-      ),
+      await screen.findByText(/^Offline · fetched today at \d{2}[:.]\d{2}$/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(shoppingEn.offlineHint)).toBeInTheDocument();
+  });
+
+  it("names the day of a copy fetched before today", async () => {
+    // Yesterday in the owner's calendar, at 18:20 on the owner's clock.
+    const today = ownerParts(Date.now());
+    const yesterday = new Date(
+      Date.UTC(today.year, today.month - 1, today.day - 1),
+    );
+    const at = ownerInstant(
+      yesterday.getUTCFullYear(),
+      yesterday.getUTCMonth() + 1,
+      yesterday.getUTCDate(),
+      18,
+      20,
+    );
+    phone({ online: false, cachedAt: at });
+    expect(
+      await screen.findByText(/^Offline · fetched yesterday at 18[:.]20$/),
     ).toBeInTheDocument();
   });
 
   it("says nothing about a copy when the server answered", async () => {
     phone({ online: true });
     await screen.findByRole("button", { name: "Mark Milk as bought" });
-    expect(screen.queryByText(/last fetched/)).toBeNull();
+    expect(screen.queryByText(/^Offline/)).toBeNull();
+  });
+
+  it("buys two offline, takes one back, and sends only the other once the network is back", async () => {
+    const user = userEvent.setup();
+    const { native, state } = phone({ online: false });
+    await user.click(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Mark Bread as bought" }),
+    );
+    await waitFor(() => expect(native.outbox.size).toBe(2));
+    // Both are counted as waiting where the list says how far it is.
+    expect(
+      await screen.findByText(
+        `${shoppingEn.boughtOf(2, 2)} · ${shoppingEn.waitingCount(2)}`,
+      ),
+    ).toBeInTheDocument();
+    const posts = native.requests.filter((r) => r.method === "POST").length;
+    // The ring of the held Milk row takes that purchase back out of the outbox: nothing is sent for it.
+    await user.click(
+      screen.getByRole("button", { name: "Mark Milk as not bought" }),
+    );
+    await waitFor(() =>
+      expect(native.takeBackPurchase).toHaveBeenCalledWith({ itemId: MILK }),
+    );
+    await waitFor(() => expect([...native.outbox.keys()]).toEqual([BREAD]));
+    expect(native.requests.filter((r) => r.method === "POST").length).toBe(
+      posts,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    ).toBeEnabled();
+    expect(
+      await screen.findByText(
+        `${shoppingEn.boughtOf(1, 2)} · ${shoppingEn.waitingCount(1)}`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Back in coverage the phone sends what is left; the list is read again and nothing waits.
+    state.online = true;
+    act(() => native.runOutbox());
+    await waitFor(() =>
+      expect(screen.queryByText(shoppingEn.waitingForNetwork)).toBeNull(),
+    );
+    expect(native.takeBackPurchase).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the last purchase back with the receipt's Undo", async () => {
+    const user = userEvent.setup();
+    const { native } = phone({ online: false });
+    await user.click(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    );
+    await waitFor(() => expect(native.outbox.size).toBe(1));
+    await user.click(
+      screen.getByRole("button", { name: shoppingEn.undoPurchase }),
+    );
+    await waitFor(() => expect(native.outbox.size).toBe(0));
+    expect(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    ).toBeEnabled();
+    expect(screen.queryByText(shoppingEn.waitingForNetwork)).toBeNull();
+  });
+
+  it("says when a purchase is being sent and cannot be taken back yet", async () => {
+    const user = userEvent.setup();
+    const { native } = phone({ online: false });
+    native.takeBackPurchase.mockResolvedValue({ takenBack: false });
+    await user.click(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    );
+    await waitFor(() => expect(native.outbox.size).toBe(1));
+    await user.click(
+      screen.getByRole("button", { name: shoppingEn.undoPurchase }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByText(shoppingEn.takeBackSending("Milk")),
+      ).toBeInTheDocument(),
+    );
+    // It stays bought and waiting: nothing was lost and nothing was sent twice.
+    expect(native.outbox.size).toBe(1);
+    expect(
+      screen.getByText(
+        `${shoppingEn.boughtOf(1, 2)} · ${shoppingEn.waitingCount(1)}`,
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a change that cannot wait on the phone", () => {
+  it("says it needs the network instead of a vague failure", async () => {
+    const user = userEvent.setup();
+    const native = fakeNative((request: NativeRequest) => {
+      if (request.path.endsWith(LIST_ID))
+        return ok(detailOf([item({ quantity: "2", unit: "l" })]));
+      return ok({ lists: [list], next_offset: null });
+    });
+    const transport = {
+      ...shoppingOver(new CompanionRoomTransport(native)),
+      update: () => Promise.reject(new CompanionNetworkError("network")),
+    };
+    render(
+      <ShoppingView
+        transport={transport}
+        labels={shoppingEn}
+        listId={LIST_ID}
+        fullscreen
+      />,
+    );
+    await user.click(
+      await screen.findByRole("button", {
+        name: shoppingEn.increaseQuantity("Milk"),
+      }),
+    );
+    expect(
+      await screen.findByText(shoppingEn.failedOffline, {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
   });
 });
 
 describe("the offline texts", () => {
   it("are written in Swedish first and in English", () => {
     expect(shoppingSv.waitingForNetwork).toBe("Väntar på anslutning");
-    expect(shoppingSv.offlineCopy("14:02")).toBe(
-      "Ingen anslutning · senast hämtad 14:02",
+    expect(shoppingSv.offlineCopy("idag 14:02")).toBe(
+      "Offline · hämtad idag 14:02",
     );
+    expect(shoppingSv.offlineHint).toBe(
+      "Du kan bocka av och lägga till varor. Ändringarna synkas när nätet är tillbaka.",
+    );
+    expect(shoppingSv.waitingCount(1)).toBe("1 väntar");
     expect(shoppingEn.waitingForNetwork).toBe("Waiting for connection");
-    expect(shoppingEn.offlineCopy("14:02")).toBe(
-      "No connection · last fetched 14:02",
+    expect(shoppingEn.offlineCopy("today at 14:02")).toBe(
+      "Offline · fetched today at 14:02",
     );
+    expect(shoppingEn.waitingCount(1)).toBe("1 waiting");
   });
 });

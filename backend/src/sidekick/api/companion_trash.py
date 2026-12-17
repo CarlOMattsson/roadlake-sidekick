@@ -18,7 +18,11 @@ names the record) and calls the lifecycle use case the MCP tools `move_to_trash`
 - `POST /companion/v1/tasks/{task_id}/erase`  removes one trashed Task for good
   (`{"version", "confirm": true}`; answers `{"removed": true}`; needs `companion:work:erase`)
 - `POST /companion/v1/trash/empty`  removes every trashed Task that can be removed
-  (`{"confirm": true}`, no key needed; answers `{"removed", "kept"}`, the counts of Tasks)
+  (`{"confirm": true}`, no key needed; answers `{"removed", "kept"}`, the counts of Tasks).
+  The optional `"expected": [{"id", "version"}]` is the list of trashed Tasks the app showed
+  (`version` is the one `GET /trash` gave): when present, nothing is removed unless the trash holds
+  exactly those, otherwise 409 `conflict` with reason `trash_changed`. Without it the whole trash is
+  emptied, as before.
 
 Permanent removal is not an MCP tool (D-031). Here it is a human action in the app: it needs an
 explicit `confirm: true` in the body, only a Task already in the trash can be removed (the use case
@@ -67,7 +71,7 @@ from sidekick.companion.operations import (
 from sidekick.companion.push_outbox_store import acting_device
 from sidekick.composition import container_of
 from sidekick.lifecycle import RecordKind
-from sidekick.lifecycle.application.empty_trash import empty_owner_trash
+from sidekick.lifecycle.application.empty_trash import ExpectedTrashItem, empty_owner_trash
 from sidekick.shared.auth import CompanionCredential
 from sidekick.shared.types import MAX_CURSOR_LENGTH
 from sidekick.structured.trash import (
@@ -77,6 +81,10 @@ from sidekick.structured.trash import (
 )
 
 MAX_TRASH_BODY_BYTES = 4096
+# The emptying body may carry the list the app saw: up to MAX_EXPECTED_ITEMS rows of an id and a
+# version, about 70 bytes each.
+MAX_EXPECTED_ITEMS = 1000
+MAX_EMPTY_BODY_BYTES = 128 * 1024
 
 Version = Annotated[int, Field(ge=1)]
 # The kinds the list may be narrowed to: the kinds with a trash route of this module.
@@ -109,13 +117,22 @@ class EraseBody(_Body):
     confirm: Confirmed
 
 
+class ExpectedItem(_Body):
+    id: UUID
+    version: Version
+
+
 class EmptyBody(_Body):
+    """`expected` is optional: the Tasks (id and trash version) the app listed. When it is there,
+    nothing is removed unless the trash holds exactly those; otherwise 409 `trash_changed`."""
+
     confirm: Confirmed
+    expected: Annotated[list[ExpectedItem], Field(max_length=MAX_EXPECTED_ITEMS)] | None = None
 
 
 VERSION_BODY = RequestBody(VersionBody, MAX_TRASH_BODY_BYTES)
 ERASE_BODY = RequestBody(EraseBody, MAX_TRASH_BODY_BYTES)
-EMPTY_BODY = RequestBody(EmptyBody, MAX_TRASH_BODY_BYTES)
+EMPTY_BODY = RequestBody(EmptyBody, MAX_EMPTY_BODY_BYTES)
 
 
 def _answer(structured: BaseModel | Mapping[str, object]) -> JSONResponse:
@@ -321,7 +338,12 @@ def _add_list_and_empty_routes(router: CompanionRouter, rooms: Collection[str]) 
         # Repeating it is harmless without a key of its own: every record is removed under its own
         # key (`empty-trash-{id}-{version}`) and a removed record is gone.
         actor = operation_actor(credential, TRASH_EMPTY)
-        await EMPTY_BODY.read(request)
+        body = await EMPTY_BODY.read(request)
+        expected = (
+            None
+            if body.expected is None
+            else [ExpectedTrashItem(item.id, item.version) for item in body.expected]
+        )
         container = container_of(request)
 
         def run() -> dict[str, int]:
@@ -330,6 +352,7 @@ def _add_list_and_empty_routes(router: CompanionRouter, rooms: Collection[str]) 
                     container.lifecycle,
                     actor,
                     kinds=frozenset({RecordKind.TASK}),
+                    expected=expected,
                     correlation_id=_correlation(request),
                 )
             return {

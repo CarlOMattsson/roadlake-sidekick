@@ -502,11 +502,28 @@
       },
       "EmptyBody": {
         "additionalProperties": false,
+        "description": "`expected` is optional: the Tasks (id and trash version) the app listed. When it is there,\nnothing is removed unless the trash holds exactly those; otherwise 409 `trash_changed`.",
         "properties": {
           "confirm": {
             "const": true,
             "title": "Confirm",
             "type": "boolean"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExpectedItem"
+                },
+                "maxItems": 1000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expected"
           }
         },
         "required": [
@@ -535,6 +552,27 @@
           "confirm"
         ],
         "title": "EraseBody",
+        "type": "object"
+      },
+      "ExpectedItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "ExpectedItem",
         "type": "object"
       },
       "GroupApprovalBody": {
@@ -1103,7 +1141,8 @@
               "renewal_not_due",
               "run_not_open",
               "stale_version",
-              "step_not_ready"
+              "step_not_ready",
+              "trash_changed"
             ],
             "type": "string"
           },
@@ -14816,6 +14855,35 @@
                 "description": "With state approved: when the owner's approval ends.",
                 "title": "Approval Expires At"
               },
+              "approval_withdrawn_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "When an edit took the owner's approval away; cleared by the next approval.",
+                "title": "Approval Withdrawn At"
+              },
+              "approval_withdrawn_fields": {
+                "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                "items": {
+                  "enum": [
+                    "recipients",
+                    "account",
+                    "subject",
+                    "thread",
+                    "body"
+                  ],
+                  "type": "string"
+                },
+                "title": "Approval Withdrawn Fields",
+                "type": "array"
+              },
               "body_length": {
                 "title": "Body Length",
                 "type": "integer"
@@ -17126,6 +17194,35 @@
                   "description": "With state approved: when the owner's approval ends.",
                   "title": "Approval Expires At"
                 },
+                "approval_withdrawn_at": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "When an edit took the owner's approval away; cleared by the next approval.",
+                  "title": "Approval Withdrawn At"
+                },
+                "approval_withdrawn_fields": {
+                  "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                  "items": {
+                    "enum": [
+                      "recipients",
+                      "account",
+                      "subject",
+                      "thread",
+                      "body"
+                    ],
+                    "type": "string"
+                  },
+                  "title": "Approval Withdrawn Fields",
+                  "type": "array"
+                },
                 "body": {
                   "description": "Empty when the text was erased after it was sent.",
                   "title": "Body",
@@ -17687,6 +17784,35 @@
                         "default": null,
                         "description": "With state approved: when the owner's approval ends.",
                         "title": "Approval Expires At"
+                      },
+                      "approval_withdrawn_at": {
+                        "anyOf": [
+                          {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "When an edit took the owner's approval away; cleared by the next approval.",
+                        "title": "Approval Withdrawn At"
+                      },
+                      "approval_withdrawn_fields": {
+                        "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                        "items": {
+                          "enum": [
+                            "recipients",
+                            "account",
+                            "subject",
+                            "thread",
+                            "body"
+                          ],
+                          "type": "string"
+                        },
+                        "title": "Approval Withdrawn Fields",
+                        "type": "array"
                       },
                       "body_length": {
                         "title": "Body Length",
@@ -18326,6 +18452,35 @@
                           "default": null,
                           "description": "With state approved: when the owner's approval ends.",
                           "title": "Approval Expires At"
+                        },
+                        "approval_withdrawn_at": {
+                          "anyOf": [
+                            {
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "description": "When an edit took the owner's approval away; cleared by the next approval.",
+                          "title": "Approval Withdrawn At"
+                        },
+                        "approval_withdrawn_fields": {
+                          "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                          "items": {
+                            "enum": [
+                              "recipients",
+                              "account",
+                              "subject",
+                              "thread",
+                              "body"
+                            ],
+                            "type": "string"
+                          },
+                          "title": "Approval Withdrawn Fields",
+                          "type": "array"
                         },
                         "body_length": {
                           "title": "Body Length",
@@ -32816,6 +32971,35 @@
                 "description": "With state approved: when the owner's approval ends.",
                 "title": "Approval Expires At"
               },
+              "approval_withdrawn_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "When an edit took the owner's approval away; cleared by the next approval.",
+                "title": "Approval Withdrawn At"
+              },
+              "approval_withdrawn_fields": {
+                "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                "items": {
+                  "enum": [
+                    "recipients",
+                    "account",
+                    "subject",
+                    "thread",
+                    "body"
+                  ],
+                  "type": "string"
+                },
+                "title": "Approval Withdrawn Fields",
+                "type": "array"
+              },
               "body_length": {
                 "title": "Body Length",
                 "type": "integer"
@@ -33101,6 +33285,35 @@
                               "default": null,
                               "description": "With state approved: when the owner's approval ends.",
                               "title": "Approval Expires At"
+                            },
+                            "approval_withdrawn_at": {
+                              "anyOf": [
+                                {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "When an edit took the owner's approval away; cleared by the next approval.",
+                              "title": "Approval Withdrawn At"
+                            },
+                            "approval_withdrawn_fields": {
+                              "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                              "items": {
+                                "enum": [
+                                  "recipients",
+                                  "account",
+                                  "subject",
+                                  "thread",
+                                  "body"
+                                ],
+                                "type": "string"
+                              },
+                              "title": "Approval Withdrawn Fields",
+                              "type": "array"
                             },
                             "body_length": {
                               "title": "Body Length",
@@ -56780,7 +56993,7 @@
             }
           },
           "required": true,
-          "x-sidekick-max-bytes": 4096
+          "x-sidekick-max-bytes": 131072
         },
         "responses": {
           "200": {
@@ -57329,6 +57542,7 @@
         "library_item_processed",
         "fact_already_decided",
         "matter_resolved",
+        "trash_changed",
         "no_subscription",
         "renewal_not_due",
         "pairing_closed"

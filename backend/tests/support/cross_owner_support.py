@@ -40,6 +40,8 @@ MARKER_B = "bravoown"
 
 # The identifier parameter names, and the kind of seeded record each one points at.
 NAME_KIND: dict[str, str] = {
+    # The listed trashed Tasks of `POST /companion/v1/trash/empty`.
+    "expected": "task",
     "task_id": "task",
     "task_ids": "task",
     "project_id": "project",

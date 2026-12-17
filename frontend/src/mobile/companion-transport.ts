@@ -409,6 +409,7 @@ export class CompanionRoomTransport implements RoomTransport {
 
   /** The phone's offline copy and outbox, for the Shopping room (room-types.ts `OfflineSupport`). */
   offline: OfflineSupport = {
+    takeBackPurchase: (itemId) => this.outbox.takeBackPurchase(itemId),
     readAt: (result) => this.copies.get(result),
     // Items added without a network are listed with the purchases, by the id of their stand-in row: waiting, not bought.
     queuedPurchases: async () => {

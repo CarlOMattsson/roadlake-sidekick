@@ -633,8 +633,11 @@ button.journal-entry-card {
     --sk-chevron: 16px;
   }
 }
+/* The title at 500, the excerpt at 400: a run of rows reads title by title, not by the times and the air alone
+   (astra D6). */
 .sidekick-journal .journal-entry-card > .sk-row-primary {
   font: var(--sk-type-row);
+  font-weight: var(--sk-weight-medium);
 }
 .sidekick-journal .journal-entry-meta,
 .sidekick-journal .journal-entry-excerpt {
@@ -676,6 +679,15 @@ button.journal-entry-card {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+/* The narrowest phones (320–360 px, or large text): under a title of about three lines (entry-row.tsx) the excerpt
+   keeps one line, so one note does not take a third of the screen (astra D7). */
+@container sk-frame (max-width: 23rem) {
+  .sidekick-journal
+    .journal-entry-row[data-long-title="true"]
+    .journal-entry-excerpt {
+    -webkit-line-clamp: 1;
+  }
 }
 /* An empty day (designsystem §3, Tomt): one muted sentence 12 under the strip (the week row's 9 is paid here), then "Berätta om dagen" 16 under it. */
 .sidekick-journal .journal-empty {
@@ -835,9 +847,11 @@ button.journal-entry-card {
   margin: calc(-1 * var(--sk-s1));
   padding: var(--sk-s1);
 }
+/* Under 400 px the cells meet, so each is 49 wide at 375 (a 48 target, astra D9); narrower than seven 48 px days the
+   fullscreen head is one row instead (day-pick.tsx). */
 @media (max-width: 24.99rem) {
   .sidekick-journal .sk-day-strip-week {
-    column-gap: 2px;
+    column-gap: 0;
   }
 }
 .sidekick-journal .sk-day-strip-week > li {
@@ -856,11 +870,11 @@ button.journal-entry-card {
     scroll-snap-align: center;
   }
 }
-/* A cell: weekday (or "Idag"), the number, and an 8 px marker row for the entry dot. No frame and no fill; the chosen
-   day has the chosen outline (below). */
+/* A cell: the weekday, the number, and an 8 px marker row for the entry dot. No frame; the chosen day is filled
+   (below). The number's row is as high as today's disc, so every number stands on the same line. */
 .sidekick-journal .sk-day-strip-day {
   display: grid;
-  grid-template-rows: var(--sk-type-caption-line) 1.375rem 0.5rem;
+  grid-template-rows: var(--sk-type-caption-line) 1.625rem 0.5rem;
   align-content: center;
   justify-items: center;
   width: 100%;
@@ -878,14 +892,40 @@ button.journal-entry-card {
   color: var(--sk-muted);
   white-space: nowrap;
 }
-.sidekick-journal .sk-day-strip-today {
-  font-weight: var(--sk-weight-semibold);
-}
 .sidekick-journal .sk-day-strip-number {
+  display: grid;
+  place-items: center;
+  min-inline-size: 1.625rem;
+  block-size: 1.625rem;
   font-size: var(--sk-type-card-size);
   line-height: 1.375rem;
   font-weight: var(--sk-weight-medium);
   font-variant-numeric: tabular-nums;
+}
+/* Today keeps its weekday and stands on an inked disc, as in the month calendar (month-rail.css), whether or not it is
+   the chosen day (astra D10): "Idag" in the weekday's place hid which weekday it was. */
+.sidekick-journal .sk-day-strip-day[data-today="true"] .sk-day-strip-number {
+  border-radius: var(--sk-radius-pill);
+  background: var(--sk-inverse-bg);
+  color: var(--sk-inverse-fg);
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-journal .sk-day-strip-day[data-today="true"] .sk-day-strip-weekday {
+  color: var(--sk-fg);
+  font-weight: var(--sk-weight-semibold);
+}
+/* A day after today cannot be chosen: its number in the muted colour at the regular weight, its weekday a step
+   fainter, at full opacity, so the week still reads in the dark theme (astra D11) and the 50 % of a held-off button
+   does not wash it out. A whole strip held off while a day loads keeps that 50 %. */
+.sidekick-journal .sk-day-strip-day[data-future="true"] {
+  color: var(--sk-muted);
+  opacity: 1;
+}
+.sidekick-journal .sk-day-strip-day[data-future="true"] .sk-day-strip-number {
+  font-weight: var(--sk-weight-normal);
+}
+.sidekick-journal .sk-day-strip-day[data-future="true"] .sk-day-strip-weekday {
+  color: var(--sk-tertiary);
 }
 /* The chosen day: a filled cell in the chosen tone, the weekday in --sk-fg and the number at 600. Never a frame, so it
    cannot be read as the focus ring (helhet rule 3); the weight and the text colour carry the choice beside the fill.
@@ -904,14 +944,18 @@ button.journal-entry-card {
 .sidekick-journal .sk-day-strip-day[aria-current="date"] .sk-day-strip-number {
   font-weight: var(--sk-weight-semibold);
 }
+/* The chosen weekday at 600 too, so the choice reads by weight as well as by the fill on a dim screen (astra D12). */
 .sidekick-journal .sk-day-strip-day[aria-current="date"] .sk-day-strip-weekday {
   color: inherit;
+  font-weight: var(--sk-weight-semibold);
 }
 /* No day chosen (the tagged list spans many days): the numbers drop to the muted colour and the regular weight so
    the strip reads as "none of these", yet a tap still opens that day. No opacity, so the contrast stays the muted
-   colour's. */
-.sidekick-journal .sk-day-strip[data-unmarked="true"] .sk-day-strip-number,
-.sidekick-journal .sk-day-strip[data-unmarked="true"] .sk-day-strip-today {
+   colour's. Today keeps its disc. */
+.sidekick-journal
+  .sk-day-strip[data-unmarked="true"]
+  .sk-day-strip-day:not([data-today="true"])
+  .sk-day-strip-number {
   color: var(--sk-muted);
   font-weight: var(--sk-weight-normal);
 }
@@ -1173,9 +1217,161 @@ button.journal-entry-card {
   font: inherit;
   color: inherit;
 }
-/* The day's title under the strip (with tabs), 16 under the cells, as the first heading of the day's content. */
+/* An empty box 1rem wide that day-pick.tsx watches for a new text size; out of the flow, never seen. */
+.sidekick-journal .sk-day-strip-rem {
+  position: absolute;
+  inline-size: 1rem;
+  block-size: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* ‹ and › on the content's two edges and the name in the middle, in the fullscreen head's week row and in the narrow
+   head's day row alike: the arrows keep their places when the name changes length, so the thumb finds them again on
+   every step (astra D14). Their glyphs, not their 48 boxes, stand on the edges. */
+.sidekick-journal .sk-day-strip-head[data-tabs] .sk-day-strip-weekrow,
+.sidekick-journal .sk-day-strip-dayrow {
+  grid-area: arrows;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  justify-self: stretch;
+  max-width: none;
+  margin-inline: -12px;
+  padding-inline-end: 0;
+}
+.sidekick-journal
+  .sk-day-strip-head[data-tabs]
+  .sk-day-strip-weekrow
+  > :last-child,
+.sidekick-journal .sk-day-strip-dayrow > :last-child {
+  grid-column: 3;
+}
+.sidekick-journal .sk-day-strip-dayrow {
+  margin-top: var(--sk-s1);
+}
+/* The narrow head's day row (day-pick.tsx): the day's heading is the button between the arrows, centred, "Tisdag 3
+   november ⌄", in the section type the week's name has in that place in the wider head, so the long form fits 320 px
+   and a word never breaks at 200 % text; over a tag list "Välj dag ⌄" stands alone in the middle. */
+/* The whole middle column, so the heading measures the room it has (day-heading.tsx) and its button centres in it. */
+.sidekick-journal .sk-day-strip-dayrow > .sk-day-strip-title {
+  grid-area: 1 / 2;
+  min-width: 0;
+  text-align: center;
+}
+.sidekick-journal .sk-day-strip-dayrow > .sk-day-strip-title > h2 {
+  margin: 0;
+  font: var(--sk-type-section);
+  text-align: center;
+}
+.sidekick-journal .sk-day-strip-dayrow > .sk-day-pick-toggle {
+  grid-area: 1 / 2;
+  justify-self: center;
+  font: var(--sk-type-section);
+}
+.sidekick-journal .sk-day-pick-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 var(--sk-s1);
+  border: 0;
+  border-radius: var(--sk-radius);
+  background: none;
+  color: var(--sk-fg);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sidekick-journal .sk-day-pick-text {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.sidekick-journal .sk-day-pick-toggle > svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--sk-muted);
+}
+.sidekick-journal .sk-day-pick-toggle[aria-expanded="true"] > svg {
+  rotate: 180deg;
+}
+/* The week as a list under the day row: an inline card with a hairline (never a dialog), the week's own ‹ name › at
+   its top and one 48 row a day, the chosen day filled as in the strip. */
+.sidekick-journal .sk-day-pick {
+  margin-block: var(--sk-s2);
+  padding: var(--sk-s1);
+  border: var(--sk-hairline) solid var(--sk-line);
+  border-radius: var(--sk-radius);
+}
+.sidekick-journal
+  .sk-day-strip-head[data-tabs]
+  .sk-day-pick
+  .sk-day-strip-weekrow {
+  margin: 0;
+}
+.sidekick-journal .sk-day-pick-list {
+  display: grid;
+  margin: var(--sk-s1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sidekick-journal .sk-day-pick-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: var(--sk-s1) 12px;
+  border: 0;
+  border-radius: var(--sk-radius);
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sidekick-journal .sk-day-pick-day[aria-current="date"] {
+  background: var(--sk-selected-bg);
+  font-weight: var(--sk-weight-semibold);
+}
+@media (forced-colors: active) {
+  .sidekick-journal .sk-day-pick-day[aria-current="date"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.sidekick-journal .sk-day-pick-day[data-future="true"] {
+  color: var(--sk-muted);
+  opacity: 1;
+  cursor: default;
+}
+.sidekick-journal .sk-day-pick-name {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.sidekick-journal .sk-day-pick-marks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sk-s2);
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-journal .sk-day-pick-today {
+  font-weight: var(--sk-weight-semibold);
+  color: var(--sk-fg);
+}
+/* The day's title under the strip (with tabs), 12 under the cells (whose dot row holds air of its own), as the first
+   heading of the day's content (astra D1: the notes start higher). */
 .sidekick-journal .sk-day-strip-title--below {
-  margin-top: var(--sk-s4);
+  margin-top: var(--sk-s3);
 }
 .sidekick-journal .sk-day-strip-title--below > h2 {
   margin: 0;

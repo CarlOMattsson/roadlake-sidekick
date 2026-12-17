@@ -286,6 +286,9 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     # Adds the status a completed Step had before it was ticked off: undo state, never exported (a
     # restored Step reopens as to do). No exported column changes.
     ("134_step_status_before_completion", True),
+    # Adds when an edit took a draft's approval away and what it changed: a trace for the app,
+    # never exported (it describes an approval that no longer stands). No exported column changes.
+    ("135_draft_approval_withdrawn", True),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -447,7 +450,12 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
     # the matters. The review (what Claude looked at, never message text) comes before the matters.
     ExportSource("communication_reviews", CommunicationReviewRow),
     ExportSource("communication_items", CommunicationItemRow),
-    ExportSource("communication_drafts", CommunicationDraftRow),
+    # The trace of a withdrawn approval is transient app state, so it is not exported.
+    ExportSource(
+        "communication_drafts",
+        CommunicationDraftRow,
+        redacted_fields=frozenset({"approval_withdrawn_at", "approval_withdrawn_fields"}),
+    ),
     # An attempt to send names its draft; it holds an outcome and a digest, never any text.
     ExportSource("communication_deliveries", CommunicationDeliveryRow),
     # The board's version row comes first: every priority names it. A priority links to an area, a

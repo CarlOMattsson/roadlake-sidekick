@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isConflict, writeKey } from "../transport";
+import { isConflict, isNoConnection, writeKey } from "../transport";
 import type { ShoppingItem, ShoppingTransport } from "../transport";
 import type { ShoppingLabels } from "../labels";
 import type { RowQueue } from "../../mcp-apps/ui/row-queue";
@@ -200,7 +200,11 @@ export function useQuickChanges({
         }
         // The row goes back to the amount it had; "Try again" asks for the amount once more with the same key.
         setFailedWrite(() => () => requestQuantity(id, want, true));
-        setError({ rowId: id, change: true });
+        setError({
+          rowId: id,
+          change: true,
+          offline: isNoConnection(caught) || undefined,
+        });
       }
     });
   }
@@ -289,7 +293,11 @@ export function useQuickChanges({
           return;
         }
         setFailedWrite(() => () => moveItem(snapshot, to));
-        setError({ rowId: id, change: true });
+        setError({
+          rowId: id,
+          change: true,
+          offline: isNoConnection(caught) || undefined,
+        });
       }
     });
   }

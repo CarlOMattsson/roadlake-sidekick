@@ -107,10 +107,15 @@ export function PurchasedFold({
   onToggle: () => void;
 }) {
   if (purchased.length === 0) return null;
+  // Bought offline and not yet sent: said on the fold, so a closed fold does not hide what waits on the phone.
+  const waiting = purchased.filter((row) => row.id in env.waiting).length;
   return (
     <div className="shopping-purchased">
       <Fold
-        text={env.labels.boughtCount(purchased.length)}
+        text={
+          env.labels.boughtCount(purchased.length) +
+          (waiting > 0 ? ` · ${env.labels.waitingCount(waiting)}` : "")
+        }
         open={open}
         onToggle={onToggle}
       />

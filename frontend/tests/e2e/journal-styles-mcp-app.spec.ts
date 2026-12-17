@@ -100,7 +100,7 @@ async function openDay(
 
 for (const [width, gap] of [
   [500, 4],
-  [320, 2],
+  [375, 0],
 ] as const) {
   test(`Journal day view at ${width} px: seven equal day cells ${gap} px apart, no frame on a day, a selected day filled in the chosen tone`, async ({
     page,
@@ -164,10 +164,54 @@ for (const [width, gap] of [
   });
 }
 
+test("Journal day view at 320 px: one row '‹ the day ⌄ ›' in 48 px targets in place of the week, and the week opens as 48 px rows", async ({
+  page,
+}) => {
+  const { app, failures } = await openDay(page, 320);
+  const head = app.locator(".sk-day-strip-head");
+  await expect(head).toHaveAttribute("data-compact", "true");
+  await expect(app.locator(".sk-day-strip-day")).toHaveCount(0);
+  const tabs = await box(app.locator(".sk-room-head__tabs > *").first());
+  const arrows = await app.locator(".sk-day-strip-dayrow > .sk-iconbtn").all();
+  expect(arrows).toHaveLength(2);
+  for (const arrow of arrows) {
+    const size = await box(arrow);
+    expect([size.width, size.height]).toEqual([48, 48]);
+  }
+  // The arrows' glyphs stand on the content's two edges; the heading's button is a 48 px target between them, on one line.
+  const glyphs = await Promise.all(
+    arrows.map((arrow) => box(arrow.locator("svg"))),
+  );
+  const headBox = await box(head);
+  expect(glyphs[0]!.x).toBeCloseTo(tabs.x, 0);
+  expect(glyphs[1]!.x + glyphs[1]!.width).toBeCloseTo(
+    headBox.x + headBox.width,
+    0,
+  );
+  const toggle = app.getByRole("button", { name: /Choose a day$/ });
+  const toggleBox = await box(toggle);
+  expect(toggleBox.height).toBeGreaterThanOrEqual(48);
+  expect(toggleBox.height).toBeLessThan(56);
+  await toggle.click();
+  const rows = await app.locator(".sk-day-pick-day").all();
+  expect(rows).toHaveLength(7);
+  const rowBoxes = await Promise.all(rows.map(box));
+  for (const row of rowBoxes) {
+    expect(row.height).toBeGreaterThanOrEqual(48);
+    expect(row.width).toBeCloseTo(rowBoxes[0]!.width, 0);
+  }
+  expect(
+    await app
+      .locator("html")
+      .evaluate((root) => root.scrollWidth <= root.clientWidth),
+  ).toBe(true);
+  expect(failures).toEqual([]);
+});
+
 test("Journal day view: the tabs row holds Dag | Vecka with the + at its end, the week row sits under it at the start in 48 px icon buttons, the title stands under the strip", async ({
   page,
 }) => {
-  const { app, failures } = await openDay(page, 360);
+  const { app, failures } = await openDay(page, 375);
   const head = app.locator(".sk-day-strip-head");
   await expect(head).toHaveAttribute("data-tabs", "true");
   const tabs = await box(app.locator(".sk-room-head__tabs > *").first());
@@ -447,7 +491,7 @@ test("Journal day view: forced colours give the chosen day a real 2 px outline",
   page,
 }) => {
   await page.emulateMedia({ forcedColors: "active" });
-  const { app, failures } = await openDay(page, 360);
+  const { app, failures } = await openDay(page, 375);
   const selected = app.locator('.sk-day-strip-day[aria-current="date"]');
   await expect(selected).toBeVisible();
   expect(await style(selected, "outlineWidth", "outlineStyle")).toEqual({

@@ -54,6 +54,8 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
     closed_at: null,
     created_at: AT,
     approval_expires_at: null,
+    approval_withdrawn_at: null,
+    approval_withdrawn_fields: [],
     destination: { label: LABEL, provider: null, account_label: null },
     digest: "digest-2",
     last_edited_by: "owner",

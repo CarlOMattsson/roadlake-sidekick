@@ -131,6 +131,12 @@
 .sk-rooms .sk-rooms__more[aria-expanded="true"] svg:last-child {
   transform: rotate(180deg);
 }
+/* Mer while its menu is open, in a room that is not one of Mer's: the pressed tone in its cell, so the control that is
+   open reads apart from the room that is chosen (the raised pill). */
+.sk-rooms .sk-rooms__more[aria-expanded="true"]:not([aria-current="page"]) {
+  background-color: var(--sk-press);
+  color: var(--sk-fg);
+}
 @media (prefers-reduced-motion: reduce) {
   .sk-rooms .sk-rooms__more svg:last-child {
     transition: none;
@@ -210,10 +216,16 @@
     margin-top: 0;
     padding-top: 0;
   }
+  /* The strip is at least 48 here: a cell or the picker 40 in its 4 frame, so the 48 target is the strip itself and
+     never reaches into the Back row 4 under it (at 150 % a 32 picker made a 40 strip whose target ended 4 into the
+     row's ‹). At 200 % the text line is taller than 40 and decides, as before. */
+  .sk-rooms .sk-rooms__tab,
+  .sk-rooms .sk-pick {
+    min-height: 40px;
+  }
   .sk-rooms .sk-rooms__tab::after,
   .sk-rooms .sk-pick::after {
-    inset: calc(-1 * var(--sk-s1)) 0 auto;
-    height: 48px;
+    inset: calc(-1 * var(--sk-s1)) 0;
   }
 }
 
@@ -411,31 +423,64 @@
 }
 
 /* The room picker's menu, and Mer's panel on a phone, lie over the room: opening them moves nothing below, so a
-   scrolled room keeps its scroll through a room change. */
-.sk-rooms__bar > :is(.sk-pick-menu, .sk-rooms__more-panel) {
+   scrolled room keeps its scroll through a room change. They hang from the strip (shell-bar.tsx), at its width and 4
+   under it, over a Back row as over the room: a layer of their own, as the popover is, in its tone and shadow, over a
+   scrim (below). */
+.sk-rooms > :is(.sk-pick-menu, .sk-rooms__more-panel) {
   position: absolute;
-  /* Within the strip's edges: the bar itself reaches the frame's edges. Here 100 % is the bar's width, the shell's
-     and both pads, so the inset is worked out again from it. */
-  --sk-menu-inset: max(
-    0px,
-    calc(
-      (
-          100% - var(--sk-frame-pad-left, 0px) -
-            var(--sk-frame-pad-right, 0px) - var(--sk-room-max)
-        ) /
-        2
-    )
-  );
-  inset-inline: calc(var(--sk-frame-pad-left, 0px) + var(--sk-menu-inset))
-    calc(var(--sk-frame-pad-right, 0px) + var(--sk-menu-inset));
-  top: 100%;
+  z-index: 2;
+  inset-inline: 0;
+  top: calc(100% + var(--sk-s1));
+  /* The bar is sticky, so a menu taller than the screen under it (the room picker at 200 %) scrolls in itself. */
+  max-height: calc(100dvh - var(--sk-bar-h, 0px) - var(--sk-s4));
+  overflow-y: auto;
   margin: 0;
-  box-shadow: 0 0 0 var(--sk-hairline, 1px) var(--sk-line);
+  background: light-dark(
+    var(--sk-bg),
+    color-mix(in srgb, var(--sk-fg) 6%, var(--sk-bg))
+  );
+  box-shadow: var(--sk-shadow-2);
 }
 
-/* Mer's rooms in the phone's panel: a hairline between them, as in every room's ⋯ panel. */
+/* The scrim under an open menu of the strip (shell-bar.tsx): it dims the room and the Back row and takes the press
+   beside the menu, which only closes it, so no row or ring under it is pressed by the way. The strip and the menu
+   stand over it, clear: a room's cell still leads to its room (and closes the menu). The bar rises over the rooms' own
+   sticky rows while it is there, so none of them is left bright, or pressable, beside the menu. */
+.sk-rooms__bar[data-menu="open"] {
+  z-index: 5;
+}
+.sk-rooms__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.45));
+  animation: sk-rooms-scrim-in var(--sk-dur-fast) var(--sk-ease-out);
+}
+.sk-rooms__bar[data-menu="open"] > .sk-rooms {
+  z-index: 2;
+}
+@keyframes sk-rooms-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-rooms__scrim {
+    animation: none;
+  }
+}
+
+/* Mer's rooms in the phone's panel: a hairline between them, as in every room's ⋯ panel, and each room's glyph before
+   its name, the one its cell draws in the strip (strip-cell.tsx), when the strip draws glyphs. */
 .sk-rooms__more-panel .sk-menu-item + .sk-menu-item {
   border-top: var(--sk-hairline) solid var(--sk-line);
+}
+.sk-rooms__more-menu .sk-rooms__more-item {
+  gap: var(--sk-s3);
+}
+.sk-rooms__more-menu .sk-rooms__more-item > svg {
+  flex: none;
+  color: var(--sk-muted);
 }
 
 /* "Släng ändringarna?" under the Back row (unsaved-guard.tsx): the two answers side by side, wrapping when large text needs it. */

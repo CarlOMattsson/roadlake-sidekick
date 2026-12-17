@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostFeatures } from "@/features/mcp-apps/bridge";
 import {
@@ -280,14 +286,17 @@ describe.each(LOCALES)("the room strip in %s", (locale, labels, navName) => {
     },
   );
 
-  it("keeps Mer's menu rows as names in every mode", () => {
+  it("draws each room's glyph before its name in Mer's menu when the strip draws glyphs", () => {
     for (const mode of ["auto", "off", "label", "only"] as const) {
       setup({ locale, navIcons: mode });
       fireEvent.click(moreCell());
       const menu = screen.getByRole("group", { name: labels.moreMenu });
-      const row = menu.querySelector("button");
-      expect(row).toHaveTextContent(labels.rooms.contacts);
-      expect(row?.querySelector("svg")).toBeNull();
+      const row = within(menu).getByRole("button", {
+        name: labels.rooms.contacts,
+      });
+      // jsdom's frame is not a phone's, so `auto` draws the names alone, as `off` does.
+      const glyphs = mode === "label" || mode === "only";
+      expect(row.querySelector("svg") !== null).toBe(glyphs);
       cleanup();
     }
   });

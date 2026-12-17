@@ -3,6 +3,26 @@ import type { EmptyAsk } from "../../mcp-apps/ui/states";
 import type { ShoppingItem } from "../transport";
 import type { ShoppingLabels } from "../labels";
 import { workDate } from "../../mcp-apps/ui/due";
+import { ownerDateFormat } from "../../mcp-apps/app-timezone";
+
+/** "10:22" in the owner's time zone, the clock the list is kept in. */
+function clock(at: string, locale: string): string {
+  return ownerDateFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(at));
+}
+
+/**
+ * A moment with its day: the `today` or `yesterday` word and the time, else the short date and the time (the day as
+ * every date in the app reads it), so a list written or fetched earlier does not pass yesterday's time off as today's.
+ * The batch card's "updated" time and the offline copy's "fetched" time read this way.
+ */
+export function whenText(at: string, t: ShoppingLabels): string {
+  const day = workDate(at, new Date(), t.dateLocale, { inline: true });
+  const time = clock(at, t.dateLocale);
+  return day ? t.dayAt(day, time) : time;
+}
 
 /** The most item names one add may carry (the tool's limit). */
 export const MAX_ADD_ITEMS = 50;

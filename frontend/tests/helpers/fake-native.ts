@@ -37,6 +37,7 @@ type MockedMethod =
   | "deviceStatus"
   | "sendTestPush"
   | "queuePurchase"
+  | "takeBackPurchase"
   | "queueShoppingAdd"
   | "queueRecordWrite"
   | "retryQueuedWrite"
@@ -76,6 +77,12 @@ export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
       (
         options: QueuePurchaseOptions,
       ) => Promise<{ queued: boolean; purchased?: boolean }>
+    >
+  >;
+  /** Takes an unsent purchase out of `outbox`; `takenBack` is false when none waits there. */
+  takeBackPurchase: ReturnType<
+    typeof vi.fn<
+      (options: { itemId: string }) => Promise<{ takenBack: boolean }>
     >
   >;
   queueShoppingAdd: ReturnType<
@@ -219,6 +226,10 @@ export function fakeNative(
     return Promise.resolve({ queued: true, purchased: kept.purchased });
   });
 
+  const takeBackPurchase = vi.fn((options: { itemId: string }) =>
+    Promise.resolve({ takenBack: outbox.delete(options.itemId) }),
+  );
+
   // The same add queued again (same key) is the same add.
   const queueShoppingAdd = vi.fn((options: QueueShoppingAddOptions) => {
     if (!addOutbox.has(options.idempotencyKey))
@@ -267,6 +278,7 @@ export function fakeNative(
       for (const listener of shareListeners) listener();
     },
     queuePurchase,
+    takeBackPurchase,
     failedWrites,
     completions,
     retryQueuedWrite,

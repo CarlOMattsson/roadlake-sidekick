@@ -524,10 +524,12 @@ def test_the_head_is_the_newest_migration_and_each_format_keeps_its_heads() -> N
     photo_details = "124_journal_attachment_details"
     # Migration 126 widens a provider list and leaves every exported table alone, so format 13
     # is read at 125 and at 126.
-    assert SCHEMA_HEAD == "134_step_status_before_completion"
-    # Migration 134 adds a column that is never exported, so format 18 is read at 133 and at 134.
+    assert SCHEMA_HEAD == "135_draft_approval_withdrawn"
+    # Migrations 134 and 135 add columns that are never exported, so format 18 is read at 133, 134
+    # and 135.
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
         "133_review_log_supersedes",
+        "134_step_status_before_completion",
         SCHEMA_HEAD,
     }
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_CHANGED_ANSWERS] == {

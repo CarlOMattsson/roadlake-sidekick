@@ -229,6 +229,36 @@ def test_a_changed_draft_loses_its_approval_in_the_database_too(world: World) ->
 
 
 @pytest.mark.integration
+def test_the_trace_of_a_withdrawn_approval_is_stored_and_cleared_by_the_next_approval(
+    world: World,
+) -> None:
+    draft = world.approved()
+    assert (draft.approval_withdrawn_at, draft.approval_withdrawn_fields) == (None, ())
+    changed = apply_draft_change(
+        draft,
+        DraftChange(body="Another", recipients=("someone@example.test",)),
+        editor="owner",
+        now=world.now,
+    )
+
+    after = world.save(changed, draft.version)
+
+    assert after.approval_withdrawn_at == world.now
+    assert after.approval_withdrawn_fields == ("recipients", "body")
+    ready = world.save(
+        apply_draft_change(
+            after, DraftChange(state=DraftState.READY_FOR_REVIEW), editor="owner", now=world.now
+        ),
+        after.version,
+    )
+    assert ready.approval_withdrawn_fields == ("recipients", "body")
+    again = approve(ready, shown_digest=draft_digest(ready), by="owner", now=world.now)
+    stored = world.save(again, ready.version)
+    assert stored.state is DraftState.APPROVED
+    assert (stored.approval_withdrawn_at, stored.approval_withdrawn_fields) == (None, ())
+
+
+@pytest.mark.integration
 def test_code_that_skips_the_domain_cannot_rewrite_an_approved_text(world: World) -> None:
     draft = world.approved()
     rewritten = replace(draft, body="Another text", version=draft.version + 1)

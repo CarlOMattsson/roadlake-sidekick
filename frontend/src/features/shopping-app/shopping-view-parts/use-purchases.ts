@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isConflict, queuedPurchase, writeKey } from "../transport";
+import {
+  isConflict,
+  isNoConnection,
+  queuedPurchase,
+  writeKey,
+} from "../transport";
 import type { ShoppingItem, ShoppingTransport } from "../transport";
 import { useRowQueue } from "../../mcp-apps/ui/row-queue";
 import type { ShoppingRead } from "./use-shopping-read";
@@ -18,8 +23,10 @@ type Params = {
  * place with its Undo (`held`) until the server's reply replaces the row.
  *
  * Offline (the mobile app): a purchase that got no answer waits in the phone's outbox (`waiting`, item id → the state
- * that will be sent). The row keeps that state and says `waitingForNetwork` instead of going back; it takes no new tap until
- * the outbox has sent it. When the outbox has run and the row has left it, the list is read again.
+ * that will be sent). The row keeps that state and says `waitingForNetwork` instead of going back. A new tap on it (its
+ * ring, or the bar's Ångra) takes the purchase back out of the outbox before it is sent (`canTakeBack`), so nothing reaches
+ * the server twice; where the phone cannot take it back the row takes no tap until the outbox has sent it. When the
+ * outbox has run and the row has left it, the list is read again.
  */
 export function usePurchases({ transport, read, writes, onWritten }: Params) {
   const { written, detailNow, setDetail, setError, reload } = read;
@@ -80,6 +87,13 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
       { base: ShoppingItem; buying: boolean; key: string; fingerprint: string }
     >(),
   );
+  /**
+   * Whether a tap on a row waiting in the outbox takes its purchase back: the phone can do it, and the row is a purchase
+   * (a queued buy, or a change ticked in this view; an item added offline also waits, as not bought, and is no purchase).
+   */
+  const canTakeBack = (id: string) =>
+    Boolean(offline?.takeBackPurchase) &&
+    (waitingNow.current[id] === true || id in held);
   /** Forgets every purchase of the list that was left (held rows, asked states, keys, unsure deliveries). */
   function resetPurchases() {
     setHeld({});
@@ -95,8 +109,9 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
   // The answer settles once the row's write has run (or was given up), for a caller that waits on it (the bar's Ångra).
   function togglePurchase(row: ShoppingItem): Promise<void> {
     const id = row.id;
-    // A row waiting in the outbox is sent as it is; a new tap would race it with a version it does not know yet.
-    if (id in waitingNow.current) return Promise.resolve();
+    // A row waiting in the outbox is sent as it is, unless the tap takes it back: a purchase sent beside it would race
+    // it with a version it does not know yet.
+    if (id in waitingNow.current && !canTakeBack(id)) return Promise.resolve();
     const buying = !row.purchased;
     // A tap on a row that holds its Undo (Undo itself, or the ring of the row) takes the change back; any other tap
     // holds the row in its place with the line of what happened and its Undo.
@@ -171,6 +186,34 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
       });
     };
     return rowQueue.enqueue(id, async () => {
+      // The purchase still waits in the outbox: it leaves it, and the row is the server's again. Nothing is sent.
+      if (id in waitingNow.current) {
+        if (await offline?.takeBackPurchase?.(id)) {
+          const rest = { ...waitingNow.current };
+          delete rest[id];
+          waitingNow.current = rest;
+          setWaiting(rest);
+          settle();
+          if (undoing)
+            setHeld((before) => {
+              const next = { ...before };
+              delete next[id];
+              return next;
+            });
+          return;
+        }
+        // The phone is sending it now (or has tried): it can be changed once it is sent. "Try again" taps again, then a
+        // plain purchase when the outbox has sent it meanwhile.
+        settle();
+        back();
+        setFailedWrite(() => () => {
+          const now = detailNow.current?.items.find((entry) => entry.id === id);
+          void togglePurchase(now ? { ...now, purchased: !buying } : row);
+        });
+        setError({ rowId: id, sending: true });
+        await refreshOutbox();
+        return;
+      }
       try {
         const replay = unsure.current.get(id);
         if (replay)
@@ -233,7 +276,7 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
         }
         // "Try again" repeats this tap; the same version and state reuse the key of this attempt.
         setFailedWrite(() => () => togglePurchase(row));
-        setError({ rowId: id });
+        setError({ rowId: id, offline: isNoConnection(caught) || undefined });
       }
     });
   }
@@ -254,5 +297,6 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
     releaseAll,
     resetPurchases,
     togglePurchase,
+    canTakeBack,
   };
 }

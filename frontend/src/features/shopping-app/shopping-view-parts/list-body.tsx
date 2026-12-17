@@ -18,6 +18,7 @@ export function ListSummary({
   storeMode,
   folded,
   purchasedCount,
+  waitingCount = 0,
   shopLabel,
   busy,
   onArchive,
@@ -28,6 +29,8 @@ export function ListSummary({
   storeMode: boolean;
   folded: boolean;
   purchasedCount: number;
+  /** The changes still waiting on the phone: "2 of 8 bought · 1 waiting". */
+  waitingCount?: number;
   shopLabel?: string;
   busy: boolean;
   onArchive: () => void;
@@ -46,9 +49,10 @@ export function ListSummary({
               done={purchasedCount}
               total={detail.items.length}
               label={
-                shopLabel
+                (shopLabel
                   ? list.name
-                  : t.boughtOf(purchasedCount, detail.items.length)
+                  : t.boughtOf(purchasedCount, detail.items.length)) +
+                (waitingCount > 0 ? ` · ${t.waitingCount(waitingCount)}` : "")
               }
             />
           </div>

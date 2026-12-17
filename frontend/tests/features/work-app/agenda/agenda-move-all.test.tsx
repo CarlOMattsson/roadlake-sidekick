@@ -279,3 +279,119 @@ it("moves the follow-up that has come too, only the follow-up of a Task that is 
     ["t-2", { follow_up_at: "2026-10-22T09:00:00" }],
   ]);
 });
+
+it("a move cut off after its first 20 offers Ångra for what moved, names what is left, and Try again moves only those", async () => {
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  const many = Array.from({ length: 22 }, (_, n) =>
+    overdue(
+      `t-${n + 1}`,
+      `Uppgift ${n + 1}`,
+      `2026-10-${String(n + 1).padStart(2, "0")}T0${n % 10}:30:00`,
+    ),
+  );
+  // The first chunk lands; the second fails before it commits (each chunk is one transaction).
+  const reschedule = vi.fn((items: { taskId: string; version: number }[]) =>
+    Promise.resolve({
+      count: items.length,
+      tasks: items.map((item) => ({
+        id: item.taskId,
+        version: item.version + 1,
+        due_at: "2026-10-29T23:59:00",
+      })),
+    }),
+  );
+  reschedule
+    .mockImplementationOnce((items) =>
+      Promise.resolve({
+        count: items.length,
+        tasks: items.map((item) => ({
+          id: item.taskId,
+          version: 4,
+          due_at: "2026-10-29T23:59:00",
+        })),
+      }),
+    )
+    .mockRejectedValueOnce(new Error("network"));
+  const left = many.slice(20);
+  const agenda = vi.fn(() =>
+    Promise.resolve({ items: left, next_cursor: null }),
+  );
+  Object.assign(mock, { rescheduleTasks: reschedule, getWorkAgenda: agenda });
+  renderAgenda(many, transport);
+  await user.click(
+    screen.getByRole("button", { name: workEn.moveAllOverdue(22) }),
+  );
+  expect(
+    await screen.findByText(workEn.moveAllPartial(20, 22)),
+  ).toBeInTheDocument();
+  expect(screen.getByText(workEn.moveAllLeft(2))).toBeInTheDocument();
+  // Read again, so the two that did not move stand in Overdue (the view shows the read through onChange).
+  expect(agenda).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: workEn.retry }));
+  await waitFor(() => expect(reschedule).toHaveBeenCalledTimes(3));
+  expect(
+    (reschedule.mock.calls[2]![0] as { taskId: string }[]).map((r) => r.taskId),
+  ).toEqual(["t-21", "t-22"]);
+});
+
+it("Ångra of a move cut off halfway writes back each of the moved Tasks' own date and time", async () => {
+  const user = userEvent.setup();
+  const { transport, mock } = makeTransport();
+  const many = Array.from({ length: 21 }, (_, n) =>
+    overdue(
+      `t-${n + 1}`,
+      `Uppgift ${n + 1}`,
+      `2026-10-${String(n + 1).padStart(2, "0")}T0${n % 10}:30:00`,
+    ),
+  );
+  const reschedule = vi
+    .fn()
+    .mockImplementationOnce((items: { taskId: string }[]) =>
+      Promise.resolve({
+        count: items.length,
+        tasks: items.map((item) => ({
+          id: item.taskId,
+          version: 4,
+          due_at: "2026-10-29T23:59:00",
+        })),
+      }),
+    )
+    .mockRejectedValueOnce(new Error("network"));
+  Object.assign(mock, {
+    rescheduleTasks: reschedule,
+    getWorkAgenda: vi.fn(() =>
+      Promise.resolve({ items: many.slice(20), next_cursor: null }),
+    ),
+  });
+  renderAgenda(many, transport);
+  await user.click(
+    screen.getByRole("button", { name: workEn.moveAllOverdue(21) }),
+  );
+  const bar = receiptBar();
+  await within(bar).findByText(workEn.moveAllPartial(20, 21));
+  const undo = within(bar).getByRole("button", { name: workEn.agendaUndo });
+  await waitFor(() => expect(undo).toBeEnabled());
+  await user.click(undo);
+  await waitFor(() => expect(mock.updateTask).toHaveBeenCalledTimes(20));
+  const back = (mock.updateTask.mock.calls as unknown[][]).map(
+    ([id, version, changes]) => [id, version, changes],
+  );
+  expect(back).toEqual(
+    many.slice(0, 20).map((task) => [task.id, 4, { due_at: task.due_at }]),
+  );
+});
+
+it("words the button with all of the group, and a move cut off halfway, in Swedish and English", () => {
+  expect(workSv.moveAllOverdue(5)).toBe("Flytta alla 5 till imorgon");
+  expect(workSv.moveAllOverdue(1)).toBe("Flytta 1 försenad till imorgon");
+  expect(workEn.moveAllOverdue(5)).toBe("Move all 5 to tomorrow");
+  expect(workEn.moveAllOverdue(1)).toBe("Move 1 overdue task to tomorrow");
+  expect(workSv.moveAllPartial(3, 5)).toBe("3 av 5 flyttades till imorgon.");
+  expect(workEn.moveAllPartial(3, 5)).toBe(
+    "3 of 5 tasks were moved to tomorrow.",
+  );
+  expect(workSv.moveAllLeft(2)).toBe("2 uppgifter kunde inte flyttas.");
+  expect(workSv.moveAllLeft(1)).toBe("1 uppgift kunde inte flyttas.");
+  expect(workEn.moveAllLeft(1)).toBe("1 task couldn’t be moved.");
+});

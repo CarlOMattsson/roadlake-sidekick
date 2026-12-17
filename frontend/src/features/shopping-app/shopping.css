@@ -371,14 +371,19 @@
   display: flex;
   visibility: hidden;
 }
+/* "Köpt · väntar" (a held row whose purchase waits on the phone) can be longer than that room at large text: it wraps
+   inside it, ending on its edge, instead of running past the screen. */
 .sidekick-shopping .shopping-quick-held > .shopping-held {
   position: absolute;
   inset-block-start: 0;
-  inset-inline-end: 0;
+  inset-inline: 0;
   display: flex;
   align-items: center;
-  height: var(--sk-tap-lg);
+  justify-content: flex-end;
+  min-height: var(--sk-tap-lg);
   color: var(--sk-muted);
+  white-space: normal;
+  text-align: end;
 }
 .sidekick-shopping .shopping-held {
   flex: none;
@@ -512,6 +517,28 @@
    the content edge, 4 under the list name, so the head is title · 4 · meta as every detail head. */
 .sidekick-shopping .shopping-progress {
   margin: var(--sk-s1) 0 0;
+}
+/* "3 av 8 köpta · 2 väntar" at large text on a narrow phone: the line wraps and the bar goes under it, instead of the
+   row growing past the screen's edge. */
+.sidekick-shopping .shopping-progress .sk-progress {
+  flex-wrap: wrap;
+  row-gap: var(--sk-s1);
+}
+.sidekick-shopping .shopping-progress .sk-progress__text {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+}
+/* The offline copy's box says the list still works: calm, a divider-weight edge, the title in medium and what still
+   works in the secondary text colour, so it reads as information and not as a warning (astra I17). */
+.sidekick-shopping .shopping-offline {
+  border-color: var(--sk-line);
+}
+.sidekick-shopping .shopping-offline .sk-message__title {
+  font-weight: var(--sk-weight-medium);
+}
+.sidekick-shopping .shopping-offline .sk-message__text {
+  color: var(--sk-fg-2);
 }
 /* The create field, opened in the place of "+ Lägg till vara" (designsystem §3 Skapa). */
 .sidekick-shopping .shopping-create {

@@ -8,7 +8,7 @@ import {
 } from "react";
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import { onEnterKey, preventSubmit } from "../mcp-apps/ui/enter-key";
-import { PlusIcon } from "../mcp-apps/ui/icons";
+import { PhotoIcon } from "../mcp-apps/ui/icons";
 import { PhotoGrid, type Photo } from "../mcp-apps/ui/photos";
 import { PhotoViewer } from "../mcp-apps/ui/photo-viewer";
 import type { JournalLabels } from "./labels";
@@ -184,11 +184,9 @@ function AddPhoto({
           className="sk-btn--quiet journal-photos-add-button"
           onClick={() => chooser.current?.click()}
         >
-          <PlusIcon />
-          <span>
-            {t.photosAdd}{" "}
-            <span className="journal-photos-hint">{t.photosAddHint}</span>
-          </span>
+          {/* A photo glyph, not a second +: the + in the head writes an entry (astra D2, D3). */}
+          <PhotoIcon />
+          <span>{t.photosAdd}</span>
         </button>
       )}
       {adding?.phase === "preparing" && (

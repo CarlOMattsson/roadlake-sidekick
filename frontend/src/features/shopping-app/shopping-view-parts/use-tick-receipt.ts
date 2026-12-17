@@ -68,7 +68,7 @@ export function useTickReceipt({
   error,
   conflict,
 }: Params) {
-  const { held, waiting, togglePurchase, releaseAll } = purchases;
+  const { held, waiting, togglePurchase, releaseAll, canTakeBack } = purchases;
   const shown = receipt.current;
   const guard = useTapGuard();
   const heldNow = useRef(held);
@@ -107,7 +107,9 @@ export function useTickReceipt({
   }, [error, conflict, dismiss]);
 
   return function toggle(item: ShoppingItem) {
-    if (item.id in waiting || !guard.allows()) return;
+    // A row waiting in the phone's outbox takes a tap only when the tap takes its purchase back out of it.
+    if ((item.id in waiting && !canTakeBack(item.id)) || !guard.allows())
+      return;
     // A tap on a held row takes its change back: that is the undo, so its receipt offers none.
     const undoing = item.id in held;
     void togglePurchase(item);

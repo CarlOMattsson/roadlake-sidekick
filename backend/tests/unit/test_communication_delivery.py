@@ -114,6 +114,70 @@ def _report(
 # --- the approval --------------------------------------------------------------------------
 
 
+def _edit(draft: Draft, change: DraftChange, now: datetime) -> Draft:
+    return apply_draft_change(draft, change, editor="owner", now=now)
+
+
+def test_an_edit_after_the_approval_leaves_a_trace_of_what_it_changed() -> None:
+    approved = _approve(_draft())
+    assert (approved.approval_withdrawn_at, approved.approval_withdrawn_fields) == (None, ())
+    later = NOW + timedelta(minutes=5)
+
+    edited = _edit(
+        approved,
+        DraftChange(
+            body="Something else",
+            recipients=("someone@example.test",),
+            subject="Rent",
+            reply_target=None,
+        ),
+        later,
+    )
+
+    assert (edited.state, edited.approved_digest, edited.approved_at) == (
+        DraftState.EDITING,
+        None,
+        None,
+    )
+    assert edited.approval_withdrawn_at == later
+    assert edited.approval_withdrawn_fields == ("recipients", "subject", "thread", "body")
+    account = _edit(approved, DraftChange(account_label="Work"), later)
+    assert account.approval_withdrawn_fields == ("account",)
+
+
+def test_a_change_that_changes_nothing_keeps_the_approval_and_leaves_no_trace() -> None:
+    approved = _approve(_draft())
+
+    same = _edit(approved, DraftChange(body=approved.body), NOW + timedelta(minutes=5))
+
+    assert same is approved
+    assert (same.approval_withdrawn_at, same.approval_withdrawn_fields) == (None, ())
+
+
+def test_an_edit_before_the_approval_leaves_no_trace() -> None:
+    draft = _draft()
+
+    edited = _edit(draft, DraftChange(body="Another text"), NOW)
+
+    assert (edited.approval_withdrawn_at, edited.approval_withdrawn_fields) == (None, ())
+    taken_back = revoke(_approve(draft), by="owner", now=NOW)
+    assert (taken_back.approval_withdrawn_at, taken_back.approval_withdrawn_fields) == (None, ())
+
+
+def test_the_trace_stays_through_later_edits_and_goes_with_the_next_approval() -> None:
+    later = NOW + timedelta(minutes=5)
+    edited = _edit(_approve(_draft()), DraftChange(body="Something else"), later)
+    again = _edit(edited, DraftChange(recipients=("other@example.test",)), later + SECOND)
+    assert (again.approval_withdrawn_at, again.approval_withdrawn_fields) == (later, ("body",))
+
+    ready = _edit(again, DraftChange(state=DraftState.READY_FOR_REVIEW), later + SECOND)
+    assert ready.approval_withdrawn_fields == ("body",)
+    approved = _approve(ready, later + 2 * SECOND)
+
+    assert approved.state is DraftState.APPROVED
+    assert (approved.approval_withdrawn_at, approved.approval_withdrawn_fields) == (None, ())
+
+
 def test_an_approval_is_bound_to_the_text_the_owner_was_shown() -> None:
     draft = _draft()
     shown = draft_digest(draft)

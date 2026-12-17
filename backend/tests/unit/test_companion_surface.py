@@ -847,13 +847,24 @@ def test_the_caddy_example_forwards_the_trash_routes_by_exact_method_and_path() 
         "@companion_post_trash {\n\t\tmethod POST\n"
         "\t\tpath_regexp ^/companion/v1/"
         f"(tasks/{uuid}/(trash|untrash|erase)|journal/entries/{uuid}/(trash|untrash)"
-        f"|shopping/items/{uuid}/(trash|untrash)|trash/empty)$\n\t}}\n"
+        f"|shopping/items/{uuid}/(trash|untrash))$\n\t}}\n"
     )
     assert matcher in caddy
     assert (
         "handle @companion_post_trash {\n"
         '\t\t# Bodies here are {"version"} and {"confirm": true}; the api caps them at 4 KiB.\n'
         "\t\trequest_body {\n\t\t\tmax_size 4KB\n\t\t}\n"
+        "\t\treverse_proxy api:8000\n\t}"
+    ) in caddy
+    # Emptying the trash has its own exact path and a 128 KiB cap, and nothing else shares it.
+    empty = (
+        "@companion_post_trash_empty {\n\t\tmethod POST\n\t\tpath /companion/v1/trash/empty\n\t}\n"
+    )
+    assert empty in caddy
+    assert (
+        "handle @companion_post_trash_empty {\n"
+        '\t\t# Up to 1000 {"id", "version"} rows in "expected"; the api caps the body at 128 KiB.\n'
+        "\t\trequest_body {\n\t\t\tmax_size 128KiB\n\t\t}\n"
         "\t\treverse_proxy api:8000\n\t}"
     ) in caddy
 

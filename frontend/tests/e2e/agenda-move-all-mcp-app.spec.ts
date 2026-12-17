@@ -9,7 +9,7 @@ import {
   waitForAppInitialized,
 } from "./mcp-host-fixture";
 
-// "Flytta N försenade till imorgon" in a real Chromium on the simulated host (mcp-host-fixture.ts), not a real Claude or
+// "Flytta alla N till imorgon" in a real Chromium on the simulated host (mcp-host-fixture.ts), not a real Claude or
 // Android host: every tool answer is a fixture and the network is closed. The receipt after the move ("5 flyttade till
 // imorgon" with Ångra) is the shared receipt bar at the agenda's foot; at a phone's width it must stand below the
 // stuck tab row, not under it.
@@ -53,7 +53,7 @@ for (const theme of ["light", "dark"] as const)
     await settled(app);
 
     const move = app.getByRole("button", {
-      name: `Flytta ${overdue.length} försenade till imorgon`,
+      name: `Flytta alla ${overdue.length} till imorgon`,
     });
     await expect(move).toBeVisible();
     // The list is read again without the moved Tasks, so the line stands above a shorter list.

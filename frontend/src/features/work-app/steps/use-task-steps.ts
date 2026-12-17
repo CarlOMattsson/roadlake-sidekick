@@ -13,7 +13,9 @@ import { useSingleFlight } from "../shared/use-single-flight";
 import { useWorkWrite } from "../shared/use-work-write";
 import {
   isForbidden,
+  isTaskStatus,
   writeFailure,
+  type TaskStatusValue,
   type WorkStep,
   type WorkTransport,
 } from "../transport/transport";
@@ -169,13 +171,15 @@ export function useTaskSteps(
     dispatch({ type: "retryLoad" });
   }
   /**
-   * Sets one Step done or to-do against the version the view holds. The signature names the action,
-   * so the same Step, version and direction reuse one key. `onDone` runs once the server has answered.
+   * Sets one Step done, or open again with `reopen` (to do unless said otherwise), against the version the view holds.
+   * The signature names the action, so the same Step, version and direction reuse one key. `onDone` runs once the
+   * server has answered.
    */
   function setDone(
     step: { id: string; version: number },
     complete: boolean,
     onDone: (result: WorkStep) => void,
+    reopen: TaskStatusValue = "todo",
   ) {
     if (!flight.enter()) return;
     const signature = JSON.stringify([step.id, step.version, complete]);
@@ -187,7 +191,7 @@ export function useTaskSteps(
       : transport.updateTaskStep(
           step.id,
           step.version,
-          { status: "todo" },
+          { status: reopen },
           pendingKey.key,
         );
     request
@@ -220,34 +224,54 @@ export function useTaskSteps(
       });
   }
 
-  /** Checking completes the Step, unchecking sets it to do; the check then offers Ångra in its row. */
+  /**
+   * Checking completes the Step; unchecking opens it with the status it had before it was ticked (in progress stays in
+   * progress), else to do. The check then offers Ångra in the receipt bar, which gives back exactly what was there.
+   */
   function toggle(step: WorkStep) {
     const complete = step.status !== "completed";
-    setDone(step, complete, (result) => {
-      dispatch({
-        type: "stepUndoSet",
-        stepUndo: {
-          id: step.id,
-          title: step.title,
-          version: result.version,
-          done: complete,
-        },
-      });
-    });
+    const was = isTaskStatus(step.status) ? step.status : undefined;
+    const before = step.status_before_completion;
+    setDone(
+      step,
+      complete,
+      (result) => {
+        dispatch({
+          type: "stepUndoSet",
+          stepUndo: {
+            id: step.id,
+            title: step.title,
+            version: result.version,
+            done: complete,
+            ...(complete && was ? { was } : {}),
+            ...(complete && step.performer === "ai" ? { byOwner: true } : {}),
+          },
+        });
+      },
+      before && isTaskStatus(before) && before !== "completed"
+        ? before
+        : "todo",
+    );
   }
 
   /**
-   * Undo writes the other state of the check, against the version the check left. It comes from the receipt bar, whose
-   * button leaves with it, so focus goes back to the Step's box.
+   * Undo writes the other state of the check, against the version the check left: a Step ticked done goes back to the
+   * status it had (`was`). It comes from the receipt bar, whose button leaves with it, so focus goes back to the
+   * Step's box.
    */
   function undoToggle(undoItem: StepUndo) {
-    setDone(undoItem, !undoItem.done, () => {
-      focusWish.current = {
-        kind: "row",
-        stepId: undoItem.id,
-        prefer: "archive",
-      };
-    });
+    setDone(
+      undoItem,
+      !undoItem.done,
+      () => {
+        focusWish.current = {
+          kind: "row",
+          stepId: undoItem.id,
+          prefer: "archive",
+        };
+      },
+      undoItem.was && undoItem.was !== "completed" ? undoItem.was : "todo",
+    );
   }
 
   /** Moves the Step one place up or down; the whole order goes to the server with the versions held. */

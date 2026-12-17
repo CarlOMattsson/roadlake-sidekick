@@ -220,6 +220,7 @@ CONFLICT_REASONS: tuple[str, ...] = (
     "library_item_processed",
     "fact_already_decided",
     "matter_resolved",
+    "trash_changed",
 )
 
 # Every refusal a companion route can answer. `tests/unit/test_companion_contract.py` checks that

@@ -5,6 +5,7 @@ import type {
   ShoppingTransport,
 } from "../transport";
 import type { ShoppingLabels } from "../labels";
+import type { ViewError } from "./use-shopping-read";
 import type { RowQueue } from "../../mcp-apps/ui/row-queue";
 import { FailureNotice } from "./failure-notice";
 import { intoView } from "./helpers";
@@ -25,8 +26,10 @@ export type RowEnv = {
   rowQueue: RowQueue;
   /** Purchases waiting in the phone's outbox for a network (item id → the state that will be sent). */
   waiting: Record<string, boolean>;
+  /** Whether a tap on the ring of a waiting row takes its purchase back out of the outbox (use-purchases.ts). */
+  canTakeBack: (id: string) => boolean;
   conflict: { rowId: string | null } | null;
-  error: { rowId: string | null; change?: boolean } | null;
+  error: ViewError | null;
   failedWrite: (() => void) | null;
   editing: ShoppingItem | null;
   editorByKey: RefObject<boolean>;
@@ -107,6 +110,7 @@ export function rowFailure(item: ShoppingItem, env: RowEnv) {
       brief={
         env.editing?.id !== item.id && !env.error.change ? item : undefined
       }
+      why={env.error}
       onRefresh={env.onRefresh}
     />
   );

@@ -8,7 +8,7 @@ and never a title, text or id.
 """
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -41,6 +41,14 @@ NOT_REMOVABLE: frozenset[RecordKind] = frozenset(
 )
 
 _PAGE = 100
+
+
+@dataclass(frozen=True, slots=True)
+class ExpectedTrashItem:
+    """One trashed record the caller saw: its id and the version of its trash record."""
+
+    id: UUID
+    version: int
 
 
 @dataclass(slots=True)
@@ -89,12 +97,18 @@ def empty_owner_trash(
     actor: Actor,
     *,
     kinds: frozenset[RecordKind],
+    expected: Collection[ExpectedTrashItem] | None = None,
     correlation_id: str | None = None,
 ) -> EmptyTrashResult:
     """Permanently remove one owner's trashed records of `kinds`, as the actor's scopes allow.
 
     The caller names the kinds and holds the scopes (`tasks:read` and `tasks:write` for Tasks); a
     record the removal rules refuse is counted as kept, exactly as in the operator sweep.
+
+    `expected` is the list the caller saw (id and trash version of each record). When given, nothing
+    is removed unless the owner's removable trash of `kinds` matches it exactly: a record added,
+    restored or changed since is a `ConflictError` with reason `trash_changed`, raised before any
+    removal. Without it the whole trash is emptied, as before.
     """
 
     result = EmptyTrashResult()
@@ -105,6 +119,7 @@ def empty_owner_trash(
         remove=True,
         kinds=kinds,
         cutoff=None,
+        expected=expected,
         correlation_id=correlation_id,
     )
     return result
@@ -119,8 +134,11 @@ def _sweep_owner(
     kinds: frozenset[RecordKind] | None,
     cutoff: datetime | None,
     correlation_id: str | None,
+    expected: Collection[ExpectedTrashItem] | None = None,
 ) -> None:
     items = _trashed_items(lifecycle, actor, kinds, cutoff)
+    if expected is not None:
+        _require_expected(items, expected)
     covered = _sweep_entry_photos(
         lifecycle, actor, items, result, remove=remove, kinds=kinds, correlation_id=correlation_id
     )
@@ -136,6 +154,16 @@ def _sweep_owner(
             result.kept[item.kind] += 1
         else:
             result.removed[item.kind] += 1
+
+
+def _require_expected(items: Iterable[TrashItem], expected: Collection[ExpectedTrashItem]) -> None:
+    """Refuse, before anything is removed, when the removable trash is not what the caller saw."""
+
+    current = {
+        ExpectedTrashItem(item.id, item.version) for item in items if item.kind not in NOT_REMOVABLE
+    }
+    if current != set(expected):
+        raise ConflictError("the trash changed since it was listed", reason="trash_changed")
 
 
 def _sweep_entry_photos(

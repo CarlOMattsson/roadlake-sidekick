@@ -448,3 +448,23 @@ it("draws no Step marks in a Task without an AI Step", async () => {
   await screen.findByText(ownerStep.title);
   expect(screen.queryByRole("img", { name: /Performed by/ })).toBeNull();
 });
+
+it("on the phone, says by the approval that the screen lock confirms it; in Claude it says nothing of it (astra C05)", async () => {
+  render(rootTask(aiTransport({ confirmsOnPhone: true })));
+  const card = (await screen.findByRole("heading", { name: a.heading }))
+    .parentElement as HTMLElement;
+  const lock = await within(card).findByText(a.confirmOnPhone);
+  const button = within(card).getByRole("button", { name: a.approve });
+  expect(
+    lock.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(aiLabelsSv.confirmOnPhone).toBe("Bekräftas med telefonens skärmlås.");
+});
+
+it("in Claude the approval has no screen-lock line", async () => {
+  render(rootTask(aiTransport()));
+  const card = (await screen.findByRole("heading", { name: a.heading }))
+    .parentElement as HTMLElement;
+  await within(card).findByRole("button", { name: a.approve });
+  expect(within(card).queryByText(a.confirmOnPhone)).toBeNull();
+});

@@ -36,6 +36,7 @@ export function ShellBar({
   collapse,
   ask,
   headSlotRef,
+  onScrim,
 }: {
   labels: SidekickShellLabels;
   barRef: Ref<HTMLDivElement>;
@@ -65,6 +66,12 @@ export function ShellBar({
   ask?: ShellAsk;
   /** A wide frame: the place after the strip where the room on top draws its head (ui/room-head.tsx), one row. */
   headSlotRef?: (element: HTMLDivElement | null) => void;
+  /**
+   * While Mer's menu or the room picker's lies open over the room as a panel: what a press beside it does (closes it).
+   * A scrim then dims the room and the bar under the menu and takes that press, so it never reaches a row or a ring
+   * under it: the first press beside a menu only closes it.
+   */
+  onScrim?: () => void;
 }) {
   const collapseButton = collapse ? (
     <button
@@ -76,7 +83,15 @@ export function ShellBar({
     </button>
   ) : undefined;
   return (
-    <div className="sk-rooms__bar" ref={barRef}>
+    <div
+      className="sk-rooms__bar"
+      ref={barRef}
+      data-menu={onScrim ? "open" : undefined}
+    >
+      {onScrim ? (
+        // Not a control (hidden from assistive technology): the menu's own Escape and its button close it from the keys.
+        <div className="sk-rooms__scrim" aria-hidden="true" onClick={onScrim} />
+      ) : null}
       {strip ? (
         <nav
           className="sk-rooms"
@@ -121,13 +136,14 @@ export function ShellBar({
             {more.cell}
           </KeyScope>
           {picker.button}
+          {/* The menus hang under the strip itself, over the Back row and the room alike. */}
+          {picker.menu}
+          {more.menu}
         </nav>
       ) : null}
       {headSlotRef ? (
         <div className="sk-rooms__head" ref={headSlotRef} />
       ) : null}
-      {picker.menu}
-      {more.menu}
       {back ? (
         <BackHeader
           // "‹ X" names where it leads, also in Control (the room's name over the `control` title).

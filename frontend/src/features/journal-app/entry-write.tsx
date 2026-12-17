@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -72,7 +73,12 @@ export function DiscardAsk({
 }) {
   // The safe choice takes the focus, as in the shell's own question (unsaved-guard.tsx): Enter keeps the text.
   const keep = useRef<HTMLButtonElement>(null);
-  useEffect(() => keep.current?.focus({ preventScroll: true }), []);
+  // Asked from outside the form (Vecka, an entry opened beside it), the question may stand below the view: it comes
+  // into view, no further than it must.
+  useEffect(() => {
+    keep.current?.focus({ preventScroll: true });
+    keep.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   return (
     <div className="journal-undo" role="group">
       <p role="status">{t.discardAsk}</p>
@@ -93,6 +99,23 @@ export function DiscardAsk({
   );
 }
 
+/** The form's Cancel with a step after it: the step runs once nothing written is lost (EntryTextForm `leaveRef`). */
+export type LeaveForm = (then: () => void) => void;
+
+/**
+ * The view's side of `leaveRef`: `afterForm(step)` takes the step at once while no form is open, and through the
+ * open form's Cancel (which asks first when something is written) while one is.
+ */
+export function useLeaveForm() {
+  const leaveRef = useRef<LeaveForm | null>(null);
+  const afterForm = useCallback((then: () => void) => {
+    const leave = leaveRef.current;
+    if (leave) leave(then);
+    else then();
+  }, []);
+  return { leaveRef, afterForm };
+}
+
 type Problem = "title" | "text" | "tooLong";
 type Failure = WriteFailure;
 
@@ -107,6 +130,10 @@ type Failure = WriteFailure;
  * `page`: the writing view is the whole page (the phone's day). A head that stays in view takes the room head's place:
  * "‹ Journal" (Cancel, which asks first when something is written) and Save, which the keyboard never covers; what
  * went wrong and the question to discard stand under it. Without it Save and Cancel rest at the foot.
+ *
+ * `leaveRef`: where the form is not the whole page (the rail, an inline day) the view around it can still take it away
+ * (Dag | Vecka, an entry opened). The form puts its Cancel there with a step to take after it: the step runs at once
+ * when nothing is written, and after Discard when something is; Keep writing drops it.
  */
 export function EntryTextForm({
   labels: t,
@@ -118,6 +145,7 @@ export function EntryTextForm({
   onCancel,
   onConflict,
   page = false,
+  leaveRef,
 }: {
   labels: JournalLabels;
   kind: "new" | "append";
@@ -136,6 +164,8 @@ export function EntryTextForm({
   onConflict?: () => void;
   /** The form is the whole page, under its own head (see above). */
   page?: boolean;
+  /** Filled with the form's Cancel and a step to take after it (see above). */
+  leaveRef?: RefObject<LeaveForm | null>;
 }) {
   const isNew = kind === "new";
   const [title, setTitle] = useState("");
@@ -205,21 +235,52 @@ export function EntryTextForm({
       .finally(() => setBusy(false));
   }
 
+  // The step a `leaveRef` asked for, taken after Discard; Keep writing drops it.
+  const afterDiscard = useRef<(() => void) | undefined>(undefined);
+  const written = title.trim() !== "" || text.trim() !== "";
+
   /** Closes the question and gives the focus back to the text, where the writing goes on. */
   function keepWriting() {
+    afterDiscard.current = undefined;
     setAsking(false);
     textInput.current?.focus({ preventScroll: true });
+  }
+
+  function discard() {
+    const then = afterDiscard.current;
+    afterDiscard.current = undefined;
+    onCancel();
+    then?.();
   }
 
   /** Escape asks only when something is written; a second Escape while it asks keeps writing. */
   function cancel() {
     if (busy) return;
     if (asking) keepWriting();
-    else if (title.trim() !== "" || text.trim() !== "") setAsking(true);
+    else if (written) setAsking(true);
     else onCancel();
   }
 
+  /** Cancel with a step after it, for the view around the form (`leaveRef`). */
+  function leaveThen(then: () => void) {
+    if (busy) return;
+    if (!written) {
+      onCancel();
+      then();
+      return;
+    }
+    afterDiscard.current = then;
+    setAsking(true);
+  }
+
   useBackClaim(cancel);
+  useEffect(() => {
+    if (!leaveRef) return undefined;
+    leaveRef.current = leaveThen;
+    return () => {
+      leaveRef.current = null;
+    };
+  });
 
   const failureText =
     failure === "conflict"
@@ -256,7 +317,7 @@ export function EntryTextForm({
     <ErrorNotice placement="row" locale={t.dateLocale} message={failureText} />
   ) : null;
   const discardAsk = (
-    <DiscardAsk labels={t} onDiscard={onCancel} onKeep={keepWriting} />
+    <DiscardAsk labels={t} onDiscard={discard} onKeep={keepWriting} />
   );
   // A new entry names what it is and the day it is saved on before anything is typed; added text keeps its heading for
   // the reader only, as the entry it is added to stands above it.

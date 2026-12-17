@@ -32,9 +32,7 @@ import {
 } from "@/features/mcp-apps/shell-nav-reducer";
 import { createUnsavedRegistry } from "@/features/mcp-apps/unsaved-guard";
 import { AppFrame } from "@/features/mcp-apps/ui/layout";
-import { RenderErrorBoundary } from "@/features/mcp-apps/ui/error-boundary";
 import { controlEntry } from "@/features/mcp-apps/ui/control-entry";
-import { RoomSurfaceContext } from "@/features/mcp-apps/ui/room-context";
 import {
   ShortcutHelpOpenerContext,
   ShortcutRegistryContext,
@@ -53,7 +51,7 @@ import {
   scrollTop,
   setScrollTop,
 } from "./shell-parts/shell-layers";
-import { ShellPanes } from "./shell-parts/shell-panes";
+import { InlineRoom, ShellPanes } from "./shell-parts/shell-panes";
 import type {
   ShellRoomProps,
   SidekickShellProps,
@@ -201,6 +199,8 @@ export function SidekickShell({
     shown: narrow && stripVisible,
     reselect: true,
   });
+  // Mer's menu or the room picker's, open over the room: a press beside it, or the system Back, only closes it.
+  const dismissMenu = roomStrip.closeMore ?? picker.dismiss;
   const licenseHost = useContext(LicenseHostContext);
   const modelContext = useRef(onModelContext);
   useEffect(() => {
@@ -254,6 +254,8 @@ export function SidekickShell({
   }
 
   function choose(room: RoomId) {
+    // A room's cell pressed while a menu of the strip is open beside it: the menu closes as the room opens.
+    dismissMenu?.();
     if (mode === "reserve") {
       if (room !== nav.active) send(room);
       return;
@@ -363,6 +365,10 @@ export function SidekickShell({
   const systemBack = useRef<() => boolean>(() => false);
   useEffect(() => {
     systemBack.current = () => {
+      if (dismissMenu) {
+        dismissMenu();
+        return true;
+      }
       if (!ask && unsaved.takeBack(topLayer?.id)) return true;
       if (mode !== "local" || !canGoBack(nav)) return false;
       // A second Back while the question is open is `unsavedKeep`.
@@ -443,28 +449,16 @@ export function SidekickShell({
     };
   }
 
-  if (!full) {
-    // Inline always draws the card the tool result gave (the original card), whatever the stack holds.
-    const Room = rooms[start.room];
+  if (!full)
     return (
-      <RoomSurfaceContext.Provider
-        value={{
-          active: true,
-          framed: false,
-          room: start.room,
-          view: start.view,
-        }}
-      >
-        <RenderErrorBoundary locale={locale} scope={start.room}>
-          <Room
-            {...roomProps(start.room)}
-            entry={start}
-            refreshKey={inlineKey}
-          />
-        </RenderErrorBoundary>
-      </RoomSurfaceContext.Provider>
+      <InlineRoom
+        Room={rooms[start.room]}
+        props={roomProps(start.room)}
+        start={start}
+        refreshKey={inlineKey}
+        locale={locale}
+      />
     );
-  }
 
   // In a split pane the detail's own head holds the Back (PaneHead), beside the list it leads to.
   const showBack = mode === "local" && canGoBack(nav) && !besideOpen;
@@ -517,6 +511,7 @@ export function SidekickShell({
                     : undefined
                 }
                 headSlotRef={headOn ? setHeadSlot : undefined}
+                onScrim={stripVisible ? dismissMenu : undefined}
               />
             ) : null}
             <p className="sk-rooms__note" role="status" aria-live="polite">

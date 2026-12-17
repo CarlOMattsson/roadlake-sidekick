@@ -68,6 +68,9 @@ export class SidekickNativeWeb implements SidekickNativePlugin {
   queuePurchase(): Promise<{ queued: boolean }> {
     return Promise.resolve({ queued: false });
   }
+  takeBackPurchase(): Promise<{ takenBack: boolean }> {
+    return Promise.resolve({ takenBack: false });
+  }
   queueShoppingAdd(): Promise<{ queued: boolean }> {
     return Promise.resolve({ queued: false });
   }

@@ -78,6 +78,7 @@ export const aiLabelsSv = {
     "Du startar Claudes steg ett i taget med Kör nästa steg. Ändrar du planen behöver du godkänna den igen.",
   approveClaude:
     "Claude börjar först när du ber om det. Ändrar du planen behöver du godkänna den igen.",
+  confirmOnPhone: "Bekräftas med telefonens skärmlås.",
   draft: "Väntar på ditt godkännande",
   approvedAt: (when: string) => `Godkänd ${when}`,
   changed: "Ändrad efter godkännandet. Granska och godkänn igen.",
@@ -259,6 +260,7 @@ export const aiLabelsEn: AiLabels = {
     "You start Claude’s steps one at a time with Run the next step. If you change the plan, you must approve it again.",
   approveClaude:
     "Claude starts only when you ask. If you change the plan, you must approve it again.",
+  confirmOnPhone: "Confirmed with your phone’s screen lock.",
   draft: "Waiting for your approval",
   approvedAt: (when) => `Approved ${when}`,
   changed: "Changed after the approval. Review and approve it again.",

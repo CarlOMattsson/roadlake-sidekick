@@ -48,6 +48,12 @@ const ROW_LINK_LIMIT = 2;
 /** The tags a row names before it counts the rest: two on a phone, four where the frame is wide. */
 const ROW_TAGS_NARROW = 2;
 const ROW_TAGS_WIDE = 4;
+/**
+ * A title longer than this takes about three lines on a 320 px phone (≈ 27 characters a line): there the excerpt under
+ * it keeps one line (journal.css), and the whole text is a tap away (astra D7). A count, not a measure, so no row
+ * re-renders on a resize.
+ */
+const longTitleChars = 50;
 
 /**
  * One Journal entry in a day's timeline (designsystem §3, Anteckningsrad): a row with no frame, no surface and no
@@ -125,6 +131,7 @@ export function EntryRow({
   return (
     <li
       className="journal-entry-row"
+      data-long-title={entry.title.length > longTitleChars ? "true" : undefined}
       data-navigates={onOpen ? "true" : undefined}
       data-sk-row={onOpen ? "" : undefined}
       {...recordRow}

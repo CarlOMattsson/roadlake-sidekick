@@ -43,11 +43,17 @@ export function StoreRow({
       : itemMeta(item, t);
   // A row that cannot be changed (an archived list, or a change still in the phone's outbox) cannot be opened either.
   const locked = env.archived || item.id in env.waiting;
+  // The ring of a purchase still waiting there takes it back out of the outbox, so a wrong tap offline can be undone.
+  const ringLocked =
+    env.archived || (item.id in env.waiting && !env.canTakeBack(item.id));
   // An open row can step its amount and move to another list without opening the change form.
   const quick = hasQuickChanges(item, env, Boolean(locked), holding);
   // A held row that had the quick changes keeps their room, unseen, and says `bought` there: its text keeps the width
-  // it had, so a long name wraps as before and the row keeps its height.
-  const heldSlot = holding && !locked && Boolean(env.onStep && env.onMove);
+  // it had, so a long name wraps as before and the row keeps its height. A held row that now waits on the phone keeps
+  // that room too, and says it there (`heldWaiting`), so going to the outbox never moves the rows under the thumb.
+  const waiting = item.id in env.waiting;
+  const heldSlot =
+    holding && !env.archived && Boolean(env.onStep && env.onMove);
   const [menuOpen, setMenuOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -73,7 +79,7 @@ export function StoreRow({
         <button
           type="button"
           className="shopping-ring"
-          disabled={locked}
+          disabled={ringLocked}
           aria-label={(item.purchased ? t.markOpen : t.markBought)(item.name)}
           onClick={() => {
             // The tip names the ring too: the first tap on one has taught it.
@@ -129,7 +135,7 @@ export function StoreRow({
               ) : (
                 amount && <span className="shopping-store-qty">{amount}</span>
               )}
-              {queuedMark(item, env)}
+              {!heldSlot && queuedMark(item, env)}
             </span>
             {/* What the shop needs to know without opening the form: occasion, date, offer, note. */}
             {meta && <span className="shopping-store-meta">{meta}</span>}
@@ -164,7 +170,11 @@ export function StoreRow({
                 onToggleMenu={() => undefined}
               />
             </span>
-            <span className="shopping-held">{heldWord(item, env)}</span>
+            <span className="shopping-held">
+              {waiting
+                ? t.heldWaiting(heldWord(item, env))
+                : heldWord(item, env)}
+            </span>
           </span>
         )}
       </KeyScope>

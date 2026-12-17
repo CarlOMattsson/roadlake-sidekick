@@ -482,6 +482,7 @@ export function TaskFrame({
               title={task.title}
               locale={t.dateLocale}
               approveOffered={aiApproveOffered}
+              confirmsOnPhone={transport.confirmsOnPhone === true}
             />
           )}
           {/* While the plan is written its form lists every Step with who does it, so the Step list (and its own

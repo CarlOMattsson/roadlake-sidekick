@@ -119,6 +119,12 @@ export type OfflineSupport = {
    * host has no such outbox.
    */
   queuedRecordIds?: () => Promise<ReadonlySet<string>>;
+  /**
+   * Takes back a purchase that waits in the outbox and has not been tried: true when it left the outbox (nothing was
+   * sent). False when none waits, it has been tried or is being sent, or the phone could not do it. Absent where the host
+   * has no such outbox.
+   */
+  takeBackPurchase?: (itemId: string) => Promise<boolean>;
   /** Calls `listener` when a run of the outbox has ended; returns the unsubscribe. */
   onQueueChanged: (listener: () => void) => () => void;
 };

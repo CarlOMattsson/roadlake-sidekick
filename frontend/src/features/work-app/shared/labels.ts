@@ -131,6 +131,13 @@ export const workEn = {
   /** The meta line of a Step just checked or unchecked, beside its Undo. */
   stepDone: "Done",
   stepReopened: "Reopened",
+  /** A Claude Step the owner ticked: they did it themselves, and Claude won't (astra C09). Its receipt and meta line. */
+  stepDoneByYou: "Done by you",
+  /** Under a Steps list with an open Claude Step: what ticking one means, said before any tick. */
+  aiStepTick:
+    "Ticking a Claude step marks it as done by you. Claude then won’t do it.",
+  /** The same, read with the box of an open Claude Step. */
+  aiStepTickHint: "Ticking it marks it as done by you, and Claude won’t do it.",
   stepCreateFailed: "Couldn’t add the step.",
   linkContact: "Link contact",
   contactSearchHint: "Type at least two characters to search.",
@@ -382,6 +389,11 @@ export const workSv: WorkLabels = {
   tasksProgress: (done: number, total: number) => `${done} av ${total} klara`,
   stepDone: "Klar",
   stepReopened: "Öppen igen",
+  stepDoneByYou: "Gjort av dig",
+  aiStepTick:
+    "Bockar du av ett Claude-steg räknas det som gjort av dig. Claude gör det då inte.",
+  aiStepTickHint:
+    "Bockar du av det räknas det som gjort av dig, och Claude gör det inte.",
   stepCreateFailed: "Det gick inte att lägga till steget.",
   linkContact: "Koppla kontakt",
   contactSearchHint: "Skriv minst två tecken för att söka.",

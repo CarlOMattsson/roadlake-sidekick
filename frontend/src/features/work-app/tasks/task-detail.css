@@ -321,6 +321,14 @@
 .sidekick-work .work-steps .work-step-check:disabled + .sk-status-glyph {
   opacity: 0.38;
 }
+/* What ticking a Claude Step means, once under the list (astra C09): the meta type, muted, on the titles' x, so it
+   reads as a note on the boxes above and not as one more Step. */
+.sidekick-work .work-step-hint {
+  margin: var(--sk-s1) 0 var(--sk-s2);
+  padding-inline-start: calc(var(--sk-icon) + var(--sk-s3));
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
 /* A Step row is the label alone, the whole width (no ⋯ and no line around the label; a long press, a right click or
    Shift+F10 opens the row's menu of Up, Down and Archive under the title). */
 /* The menu sits under the title, indented past the checkbox: one row of buttons, Up, Down and Archive

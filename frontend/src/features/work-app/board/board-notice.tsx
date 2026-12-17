@@ -24,7 +24,14 @@ export type BoardNotice =
       action: BoardAction;
       row?: NoticeRow;
     }
-  | { kind: "failed"; action: BoardAction; cause?: unknown; row?: NoticeRow };
+  | {
+      kind: "failed";
+      action: BoardAction;
+      cause?: unknown;
+      row?: NoticeRow;
+      /** A `moveAll` that stopped halfway: how many Tasks did not move (those that did are offered for Ångra). */
+      left?: number;
+    };
 
 export function failureNotice(
   error: unknown,
@@ -122,7 +129,9 @@ export function NoticeView({
                   ? b.rowChangeFailed(notice.row.title)
                   : b.moveFailed
                 : notice.action === "moveAll"
-                  ? t.moveAllFailed
+                  ? failed && notice.left
+                    ? t.moveAllLeft(notice.left)
+                    : t.moveAllFailed
                   : notice.action === "more"
                     ? b.moreFailed
                     : undefined

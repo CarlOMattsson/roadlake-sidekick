@@ -23,11 +23,11 @@ import type { SidekickShellLabels } from "@/features/mcp-apps/sidekick-shell-lab
 import { ChevronDownIcon } from "@/features/mcp-apps/ui/icons";
 import {
   Menu,
-  MenuItem,
   menuButtonKeys,
   openMenuByKey,
+  useMenuPopover,
 } from "@/features/mcp-apps/ui/menu";
-import { StripCellFace, stripCellNames } from "./strip-cell";
+import { RoomGlyph, StripCellFace, stripCellNames } from "./strip-cell";
 
 /** What `useRoomStrip` works out: the strip's rooms and how its cells are drawn, for the shell and its bar. */
 export type RoomStrip = {
@@ -49,6 +49,11 @@ export type RoomStrip = {
   moreParts: { cell: ReactNode; menu: ReactNode };
   /** Opens the Mer menu from a shortcut (`g 5`); undefined when there is no Mer cell. */
   openMore: (() => void) | undefined;
+  /**
+   * Closes the Mer menu while it lies open over the room as a panel (a phone), the focus back on its cell; undefined
+   * otherwise. The shell's scrim and the system Back call it, so a press beside the menu only closes it.
+   */
+  closeMore: (() => void) | undefined;
 };
 
 /**
@@ -62,10 +67,12 @@ export type RoomStrip = {
  *
  * `icons` is the mode (nav-icons.ts), which with `phone`, a phone's frame at an ordinary text size, gives the face the
  * cells draw (strip-cell.tsx): with glyphs the Mer cell has four tiles before its ⌄,
- * or the glyph of its room that is open. The menu's rows are names in every case.
+ * or the glyph of its room that is open, and the menu's rows carry the same glyph before each name.
  *
  * The Mer cell and its menu come apart, as the room picker's do: the cell stands in the strip's row of tabs (it takes
- * part in their roving focus and is measured with them), the menu on a line of its own under the bar.
+ * part in their roving focus and is measured with them), the menu hangs under the strip. As the phone's panel it lies
+ * over the room on the shell's scrim (shell-bar.tsx), which takes a press beside it (`closeMore`): that press only
+ * closes the menu and never reaches a row under it.
  */
 export function useRoomStrip({
   primary = PRIMARY_ROOM_IDS,
@@ -97,6 +104,7 @@ export function useRoomStrip({
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  const popover = useMenuPopover();
 
   const icons = stripFace(mode, phone);
   // `label` leaves the names of the other rooms out in every frame of a phone's width (sidekick-shell.css); `phone`
@@ -124,6 +132,7 @@ export function useRoomStrip({
       ...base,
       moreParts: { cell: null, menu: null },
       openMore: undefined,
+      closeMore: undefined,
     };
 
   const name = moreCurrent ? labels.rooms[moreCurrent] : labels.more;
@@ -165,24 +174,28 @@ export function useRoomStrip({
     </button>
   );
 
+  // The menu's rows carry the glyphs the cells draw, so a room is found by the same mark in both places.
   const menu = open ? (
     <Menu
       id={menuId}
       anchor={button}
       align="start"
-      overlay
       label={labels.moreMenu}
       className="sk-rooms__more-menu"
       panelClassName="sk-menu-panel sk-rooms__more-panel"
       onClose={() => setOpen(false)}
     >
       {moreRooms.map((room) => (
-        <MenuItem
+        <button
           key={room}
-          label={labels.rooms[room]}
-          current={room === moreCurrent}
-          onChoose={() => choose(room)}
-        />
+          type="button"
+          className="sk-menu-item sk-rooms__more-item"
+          aria-current={room === moreCurrent ? "page" : undefined}
+          onClick={() => choose(room)}
+        >
+          {icons === "off" ? null : <RoomGlyph room={room} />}
+          {labels.rooms[room]}
+        </button>
       ))}
     </Menu>
   ) : null;
@@ -191,5 +204,12 @@ export function useRoomStrip({
     ...base,
     moreParts: { cell, menu },
     openMore: () => openMenuByKey(button.current, setOpen),
+    closeMore:
+      open && !popover
+        ? () => {
+            setOpen(false);
+            button.current?.focus({ preventScroll: true });
+          }
+        : undefined,
   };
 }

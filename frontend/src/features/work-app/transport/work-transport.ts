@@ -26,7 +26,8 @@ export function createWorkTransport(
   offline?: RoomTransport["offline"],
 ): WorkTransport {
   return {
-    ...(offline ? { offline } : {}),
+    // Only the mobile app has an offline layer, and only it confirms a decision on the phone (decision-confirm.ts).
+    ...(offline ? { offline, confirmsOnPhone: true } : {}),
     ...(support.supportsTool ? { supportsTool: support.supportsTool } : {}),
     ...(support.supportsCall ? { supportsCall: support.supportsCall } : {}),
     getTask: (taskId) => call("get_task", { task_id: taskId }),

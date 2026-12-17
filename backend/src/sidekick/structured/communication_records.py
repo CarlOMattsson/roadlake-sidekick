@@ -46,6 +46,7 @@ from sidekick.communications.domain import (
     Resolution,
     Responsibility,
     SourceKind,
+    WithdrawnField,
     draft_digest,
 )
 from sidekick.communications.source_service import ContextWrite, ReviewWrite
@@ -181,6 +182,14 @@ class DraftSummaryRecord(Output):
     destination: DestinationRecord
     approval_expires_at: datetime | None = Field(
         default=None, description="With state approved: when the owner's approval ends."
+    )
+    approval_withdrawn_at: datetime | None = Field(
+        default=None,
+        description="When an edit took the owner's approval away; cleared by the next approval.",
+    )
+    approval_withdrawn_fields: list[WithdrawnField] = Field(
+        default_factory=list[WithdrawnField],
+        description="The parts that edit changed: recipients, account, subject, thread, body.",
     )
     digest: str = Field(description="64 hex characters; changes when text or destination do.")
     body_length: int
@@ -375,6 +384,8 @@ def draft_summary(view: DraftView) -> DraftSummaryRecord:
             account_label=draft.account_label,
         ),
         approval_expires_at=view.approval_expires_at,
+        approval_withdrawn_at=draft.approval_withdrawn_at,
+        approval_withdrawn_fields=list(draft.approval_withdrawn_fields),
         digest=draft_digest(draft),
         body_length=len(draft.body),
         closed_at=draft.closed_at,

@@ -862,6 +862,14 @@
 .sidekick-work .work-agenda .work-list + .work-list.work-agenda-handled {
   margin-top: var(--sk-s2);
 }
+/* «Flytta alla N till imorgon» is the group's action, not one more of its rows: a hairline over it and 8 of air
+   between it and the last row, so it does not read as a task (astra 2026-12-17, Agenda 3.1). It stays a quiet text
+   action, 48 high; held, it takes the surface with square corners under the line. */
+.sidekick-work .work-agenda button.work-agenda-move-all {
+  margin-top: var(--sk-s2);
+  border-top: var(--sk-hairline) solid var(--sk-line);
+  border-radius: 0 0 var(--sk-radius) var(--sk-radius);
+}
 
 /* A done row whose Undo ran out folds away in 200 ms and leaves its group; with reduced motion it goes at once
    (agenda.tsx skips the fold). Only its own height closes: the rows above do not move. */
