@@ -11359,6 +11359,10 @@
                 "title": "Created At",
                 "type": "string"
               },
+              "current": {
+                "title": "Current",
+                "type": "boolean"
+              },
               "expires_at": {
                 "anyOf": [
                   {
@@ -11433,7 +11437,8 @@
               "created_at",
               "last_used_at",
               "expires_at",
-              "revoked_at"
+              "revoked_at",
+              "current"
             ],
             "title": "ConnectionRecord",
             "type": "object"
@@ -11534,6 +11539,10 @@
               "title": "Created At",
               "type": "string"
             },
+            "current": {
+              "title": "Current",
+              "type": "boolean"
+            },
             "expires_at": {
               "anyOf": [
                 {
@@ -11608,7 +11617,8 @@
             "created_at",
             "last_used_at",
             "expires_at",
-            "revoked_at"
+            "revoked_at",
+            "current"
           ],
           "title": "ConnectionRecord",
           "type": "object"
@@ -35266,6 +35276,18 @@
                 "title": "Status",
                 "type": "string"
               },
+              "status_before_completion": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Status Before Completion"
+              },
               "task_id": {
                 "format": "uuid",
                 "title": "Task Id",
@@ -35587,6 +35609,18 @@
             "status": {
               "title": "Status",
               "type": "string"
+            },
+            "status_before_completion": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Status Before Completion"
             },
             "task_id": {
               "format": "uuid",
@@ -35966,6 +36000,18 @@
               "title": "Status",
               "type": "string"
             },
+            "status_before_completion": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Status Before Completion"
+            },
             "task_id": {
               "format": "uuid",
               "title": "Task Id",
@@ -36104,6 +36150,18 @@
             "status": {
               "title": "Status",
               "type": "string"
+            },
+            "status_before_completion": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Status Before Completion"
             },
             "task_id": {
               "format": "uuid",
@@ -36251,6 +36309,18 @@
               "title": "Status",
               "type": "string"
             },
+            "status_before_completion": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Status Before Completion"
+            },
             "task_id": {
               "format": "uuid",
               "title": "Task Id",
@@ -36396,6 +36466,18 @@
             "status": {
               "title": "Status",
               "type": "string"
+            },
+            "status_before_completion": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Status Before Completion"
             },
             "task_id": {
               "format": "uuid",
@@ -36562,6 +36644,18 @@
               "status": {
                 "title": "Status",
                 "type": "string"
+              },
+              "status_before_completion": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Status Before Completion"
               },
               "task_id": {
                 "format": "uuid",
@@ -38244,6 +38338,11 @@
                   "default": null,
                   "title": "Last Completed At"
                 },
+                "open_steps": {
+                  "default": 0,
+                  "title": "Open Steps",
+                  "type": "integer"
+                },
                 "parent_id": {
                   "anyOf": [
                     {
@@ -39005,6 +39104,11 @@
                 ],
                 "default": null,
                 "title": "Last Completed At"
+              },
+              "open_steps": {
+                "default": 0,
+                "title": "Open Steps",
+                "type": "integer"
               },
               "parent_id": {
                 "anyOf": [
@@ -44653,6 +44757,18 @@
                         "title": "Status",
                         "type": "string"
                       },
+                      "status_before_completion": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Status Before Completion"
+                      },
                       "task_id": {
                         "format": "uuid",
                         "title": "Task Id",
@@ -45275,6 +45391,18 @@
                       "status": {
                         "title": "Status",
                         "type": "string"
+                      },
+                      "status_before_completion": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Status Before Completion"
                       },
                       "task_id": {
                         "format": "uuid",
@@ -45958,6 +46086,18 @@
                         "title": "Status",
                         "type": "string"
                       },
+                      "status_before_completion": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Status Before Completion"
+                      },
                       "task_id": {
                         "format": "uuid",
                         "title": "Task Id",
@@ -46618,6 +46758,18 @@
                       "status": {
                         "title": "Status",
                         "type": "string"
+                      },
+                      "status_before_completion": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Status Before Completion"
                       },
                       "task_id": {
                         "format": "uuid",

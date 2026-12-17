@@ -462,7 +462,7 @@ describe("control entry actions call the existing tools with exact arguments", (
 
     await user.click(
       screen.getByRole("button", {
-        name: "Ja, radera minnet av dagboken",
+        name: "Ja, slå av minnet av dagboken",
       }),
     );
 

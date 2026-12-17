@@ -35,7 +35,7 @@ You can also open the task and tap the date or the status under the title.
 
 ## Move overdue tasks to tomorrow
 
-When the agenda has overdue tasks, the row "Flytta … försenade till imorgon" (Move … overdue to tomorrow) sits under the Overdue heading. Tap it and confirm the question "Flytta N till imorgon?" (Move N to tomorrow?) with "Flytta" (Move); "Avbryt" (Cancel) leaves it. The tasks move together, and a line "N flyttade till imorgon" with "Ångra" (Undo) stays for a short while, so you can put them back.
+When the agenda has overdue tasks, the row "Flytta … försenade till imorgon" (Move … overdue to tomorrow) sits after the last overdue task. Tap it and the tasks move to tomorrow at once, without a question; a line "N uppgifter flyttades till imorgon." (N tasks were moved to tomorrow.) with "Ångra" (Undo) stays for a short while, so you can put them back on their own dates.
 
 ## Split a task into steps
 

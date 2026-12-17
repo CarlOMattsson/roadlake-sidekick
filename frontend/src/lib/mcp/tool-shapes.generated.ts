@@ -436,6 +436,7 @@ export const getWorkAgendaResultShape: Shape = {
           id: { type: "string" },
           kind: { type: "string" },
           last_completed_at: { anyOf: [{ type: "string" }, { type: "null" }] },
+          open_steps: { type: "number" },
           parent_id: { anyOf: [{ type: "string" }, { type: "null" }] },
           priority: { anyOf: [{ type: "string" }, { type: "null" }] },
           priority_tier: { anyOf: [{ type: "string" }, { type: "null" }] },

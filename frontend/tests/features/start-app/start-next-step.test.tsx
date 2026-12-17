@@ -173,6 +173,35 @@ describe("Nästa steg on the Start home view", () => {
     });
   });
 
+  it("shows the card's Task of today once: in the card with its ring, not again under Att göra idag", async () => {
+    const { transport, call } = transportOf({
+      get_start: () => tasksOnly,
+      update_task: () => new Promise(() => undefined),
+    });
+    renderRoom(transport);
+    const section = await nextSection();
+    expect(cardTitle(section)).toBe("Boka tid hos tandläkaren");
+    // The kind is said to a screen reader, not shown: the main button names it.
+    expect(section.querySelector(".sk-eyebrow")).toBeNull();
+    const today = screen
+      .getByRole("heading", { name: /^Att göra idag\s*\(3\)$/ })
+      .closest("section")!;
+    expect(within(today).queryByText("Boka tid hos tandläkaren")).toBeNull();
+    expect(
+      within(today).getByText("Godkänn designförslaget för köket"),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(section).getByRole("button", {
+        name: "Markera Boka tid hos tandläkaren som klar",
+      }),
+    );
+    await waitFor(() =>
+      expect(call.mock.calls.map(([name]) => name)).toContain("update_task"),
+    );
+    const [, args] = call.mock.calls.find(([name]) => name === "update_task")!;
+    expect(args).toMatchObject({ task_id: homeIds.overdueOld });
+  });
+
   it("says once that nothing needs the owner, in place of the old empty line", async () => {
     const { transport } = homeOf(quietWithNext);
     renderRoom(transport);

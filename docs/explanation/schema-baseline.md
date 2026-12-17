@@ -315,6 +315,17 @@ Rolling it back deletes the replaced rows and drops the column, so that a replac
 replacement. The owner export carries the column (format 18), and a restore writes a replaced answer before the one that
 replaces it.
 
+## Migration 134: what a Step was before it was completed
+
+`134_step_status_before_completion.py` is an additive (expand) migration. `steps` gains the nullable
+`status_before_completion`, the status (to do, in progress or blocked) the Step had when it was ticked off. A completed
+Step used to come back as "to do" whatever it had been, both on Undo and when the Task it belongs to was reopened;
+now each Step gets its own status back, and a Step with no record (every Step completed before this migration) still
+reopens as "to do". The column is cleared when the Step is opened. No grant changes.
+
+Rolling it back drops the column, which forgets the earlier statuses of the Steps that are completed at that moment. The
+owner export leaves the column out (the export format is unchanged): a restored Step reopens as "to do".
+
 ## Changing the schema: the checked-in fingerprint
 
 `backend/tests/fixtures/baseline-catalogue.json` is the schema fingerprint: after `yoyo apply` on an empty database,

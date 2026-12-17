@@ -712,50 +712,9 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-/* "Flytta N försenade till imorgon" is the action row (row.css .sk-action-row) after the group's last row,
-   so it belongs to Försenade and is no flag on the heading's line. A tap on it asks "Flytta 3 till imorgon?" on the same
-   place ("Flytta" and "Avbryt" beside the question, under it when the line is too narrow, 320 px included), and after
-   the move "3 flyttade till imorgon" and Ångra stand above the groups (UNDO_MS). Every button is 48 high at least. */
-.sidekick-work .work-agenda-move-ask,
-.sidekick-work .work-agenda-move-undo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sk-s1) var(--sk-s3);
-  min-height: var(--sk-row-min);
-}
-/* The question stands apart from the group's last row, where the button stood with its own 48 of air. */
-.sidekick-work .work-agenda-move-ask {
-  padding-block: var(--sk-s2);
-}
-/* The line after a move-all stands above the groups, so the scroll that shows it (and the focus that lands on its
-   Ångra) stops 8 under the tab row that sticks over the list (--sk-sticky-top holds it there), not behind it. */
-.sidekick-work :is(.work-agenda-move-undo, .work-agenda-move-undo > *) {
-  scroll-margin-block-start: calc(var(--sk-sticky-top, 0px) + var(--sk-s2));
-}
-.sidekick-work .work-agenda-move-ask > p,
-.sidekick-work .work-agenda-move-undo > p {
-  flex: 1 1 12rem;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.sidekick-work .work-agenda-move-ask > p {
-  font: var(--sk-weight-medium) var(--sk-type-row-size) /
-    var(--sk-type-row-line) var(--sk-font);
-  color: var(--sk-fg);
-}
-.sidekick-work .work-agenda-move-undo > p {
-  font: var(--sk-type-meta);
-  color: var(--sk-muted);
-}
-.sidekick-work .work-agenda-move-ask-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sk-s1) var(--sk-s2);
-}
-.sidekick-work .work-agenda-move-ask-actions > button {
-  min-width: var(--sk-tap);
-}
+/* "Flytta N försenade till imorgon" is the action row (row.css .sk-action-row) after the group's last row, so it
+   belongs to Försenade and is no flag on the heading's line. A tap moves at once, no question first (the move can be
+   undone): "3 uppgifter flyttades till imorgon." with Ångra stands in the receipt bar (UNDO_MS). */
 
 /* A waiting Task's own line under its meta line (WaitingMeta): who it waits on and since when, then the one date the meta
    line does not carry. It is a meta line itself (.work-card-meta, whose parts hang their "·" in the gap, so a wrapped line

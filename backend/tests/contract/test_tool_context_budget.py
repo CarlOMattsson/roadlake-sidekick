@@ -211,7 +211,11 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # sources that could not be read; 2 613 characters, class docstrings left out of the schema);
 # measured 389 695, rounded up. Only `get_start` carries it, and the tool's description stays within
 # its cap.
-OUTPUT_SCHEMA_CHAR_CAP = 389_700
+# 2026-12-17: raised to 391 000 for `current` on a connection record (which one the call is made
+# with; 2 tools), `status_before_completion` on a step record (what an undo of a completion gives
+# back, in every output that carries a step) and `open_steps` on a Work item (the open Steps of a
+# Task on the agenda); measured 390 696, rounded up. Each is one short nullable or numeric field.
+OUTPUT_SCHEMA_CHAR_CAP = 391_000
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

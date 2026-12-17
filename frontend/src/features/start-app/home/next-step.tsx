@@ -13,6 +13,7 @@ import type { RoomTarget } from "../../mcp-apps/room-types";
 import { buttonClass } from "../../mcp-apps/ui/button";
 import { ChevronRightIcon } from "../../mcp-apps/ui/icons";
 import { ErrorNotice, SkeletonRows } from "../../mcp-apps/ui/states";
+import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
 import type { HomeLabels } from "./labels";
 import {
   cardPlan,
@@ -31,8 +32,13 @@ import "./next-step.css";
  * "Nästa steg" on Start: one card at a time, at most three in a round. A card says what to do (the headline), why now
  * (from the server's closed code) and has one main action: open the Task in Work, open the matter in Communications,
  * or read the matter's draft here. A draft is only read on this page: it is changed and decided in Communications, and
- * nothing here sends, approves or marks anything. "Hoppa över i den här omgången" takes the card out of the round in
- * the app's memory and writes nothing; the receipt bar offers Ångra.
+ * nothing here sends, approves or marks anything. "Hoppa över" (named "Hoppa över i den här omgången") takes the card
+ * out of the round in the app's memory and writes nothing; the receipt bar offers Ångra.
+ *
+ * The card is compact (astra #77: about 120 high at 320 and 375): the headline, the reason on one line, then the main action
+ * and the skip side by side. A Task of today shown here is not listed again under "Att göra idag" (home-blocks.tsx),
+ * so the card carries that row's ring. It is the seed of a guide that helps prioritise: one move at a time, its reason,
+ * and the way on.
  *
  * The states are told apart: nothing needs the owner, everything is deferred, a source could not be read, the draft
  * is out of date, and the round is gone through. Without the part (the session reads neither Tasks nor
@@ -49,6 +55,7 @@ export function NextStepBlock({
   onNavigate,
   onRetry,
   failed,
+  ring,
 }: {
   next: NextStepState;
   t: HomeLabels;
@@ -57,6 +64,11 @@ export function NextStepBlock({
   onRetry: () => void;
   /** The line of a part that could not be read at all (get_start's `unavailable`). */
   failed: ReactNode;
+  /**
+   * The ring of the card's Task when it is a task of today: the same tick as the row it stands for (use-task-done.ts),
+   * since that row leaves "Att göra idag" while the card shows it. Absent for any other card.
+   */
+  ring?: { label: string; busy: boolean; onComplete: () => void };
 }) {
   const ids = useId();
   const words = t.nextStep;
@@ -114,12 +126,13 @@ export function NextStepBlock({
     const reason = reasonText(item, now, t);
     const openTask = () => go(taskTarget(item));
     const openMatter = () => go(matterTarget(item));
+    // The kind (Uppgift, Kommunikation) is said, not shown: the main button names it ("Öppna uppgiften").
     body = (
       <>
         <span className="start-visually-hidden">
-          {words.announce(card.position, card.total)}{" "}
+          {words.announce(card.position, card.total)} {kickerText(item, t)}
+          .{" "}
         </span>
-        <p className="sk-eyebrow">{kickerText(item, t)}</p>
         <h4 className="sk-card__title start-next__title">{item.headline}</h4>
         <p className="start-next__why">
           <span className="start-next__why-label">{`${words.whyNow}:`}</span>{" "}
@@ -157,7 +170,7 @@ export function NextStepBlock({
             key="read"
             ref={readButton}
             type="button"
-            className={buttonClass("primary")}
+            className={buttonClass("primary", "sk-btn--compact")}
             onClick={() =>
               next.openDraft ? next.openDraft(item) : openMatter()
             }
@@ -168,7 +181,7 @@ export function NextStepBlock({
           <button
             key={plan.primary}
             type="button"
-            className={buttonClass("primary")}
+            className={buttonClass("primary", "sk-btn--compact")}
             onClick={plan.primary === "task" ? openTask : openMatter}
           >
             {plan.primary === "task" ? words.openTask : words.openMatter}
@@ -178,7 +191,7 @@ export function NextStepBlock({
           <button
             key={`other-${plan.other}`}
             type="button"
-            className={buttonClass("quiet")}
+            className={buttonClass("quiet", "sk-btn--compact")}
             onClick={plan.other === "task" ? openTask : openMatter}
           >
             {plan.other === "task" ? words.openTask : words.openMatter}
@@ -187,13 +200,14 @@ export function NextStepBlock({
         <button
           key="skip"
           type="button"
-          className={buttonClass("quiet")}
+          className={buttonClass("quiet", "sk-btn--compact")}
+          aria-label={words.skip}
           onClick={() => {
             pressed.current = "skip";
             next.skip(item);
           }}
         >
-          {words.skip}
+          {words.skipShort}
         </button>
       </>
     );
@@ -269,7 +283,19 @@ export function NextStepBlock({
       <div
         className={card ? "sk-card start-next__card" : "start-next__state"}
         data-open={open ? "" : undefined}
+        data-ring={card && ring && !open ? "" : undefined}
       >
+        {card && ring && !open ? (
+          <button
+            type="button"
+            className="sk-row-lead start-next__ring"
+            aria-label={ring.label}
+            disabled={ring.busy}
+            onClick={ring.onComplete}
+          >
+            <StatusGlyph kind="task" status="todo" />
+          </button>
+        ) : null}
         <div className="start-next__live" aria-live="polite" aria-atomic="true">
           {body}
         </div>

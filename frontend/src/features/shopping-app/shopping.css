@@ -364,6 +364,8 @@
   display: flex;
   flex: none;
   align-self: flex-start;
+  /* As .shopping-quick: on a line of its own under a name, on the content edge. */
+  margin-inline-start: auto;
 }
 .sidekick-shopping .shopping-quick-held__room {
   display: flex;
@@ -530,6 +532,7 @@
 .sidekick-shopping .shopping-store-line {
   --shopping-row-top: max(11px, calc((48px - var(--sk-type-row-line)) / 2));
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
 }
 .sidekick-shopping :is(.shopping-ring, .shopping-store-row) {
@@ -589,9 +592,12 @@
   width: var(--sk-ring-glyph);
   height: var(--sk-ring-glyph);
 }
+/* The name keeps at least 7rem beside the ring (astra #4: "Mängdreglage på andra raden"): where − + ⋯ leave it less
+   (320 px, large text), they move whole to a line of their own under the name, on the content edge, instead of
+   squeezing the name to a letter a line. The basis is in rem, so it moves with the text size. */
 .sidekick-shopping .shopping-store-row {
   display: flex;
-  flex: 1;
+  flex: 1 1 7rem;
   min-width: 0;
   align-items: flex-start;
   box-sizing: border-box;
@@ -689,7 +695,10 @@
   align-self: flex-start;
   gap: var(--sk-s1);
   margin-block: 2px;
-  margin-inline-start: var(--sk-s1);
+  /* Beside the name the row takes the free width, so this is the 4 between them; on a line of its own it ends on the
+     content edge. */
+  margin-inline-start: auto;
+  padding-inline-start: var(--sk-s1);
 }
 /* ⋯ stands apart from the − + pair, so a thumb on + in a trolley does not open the menu: 4 between − and +, 12 before ⋯. */
 .sidekick-shopping .shopping-quick > .shopping-row-more {

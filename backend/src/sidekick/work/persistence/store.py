@@ -1,6 +1,6 @@
 """The store of the Work use cases."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -119,6 +119,12 @@ class SqlWorkStore(
     @staticmethod
     def task_step_counts(session: TxSession, owner_id: UUID, *, task_id: UUID) -> dict[str, int]:
         return ProjectTaskStore.task_step_counts(session, owner_id, task_id=task_id)
+
+    @staticmethod
+    def open_step_counts(
+        session: TxSession, owner_id: UUID, task_ids: Iterable[UUID]
+    ) -> dict[UUID, int]:
+        return ProjectTaskStore.open_step_counts(session, owner_id, task_ids)
 
     @staticmethod
     def board_manual_statuses(

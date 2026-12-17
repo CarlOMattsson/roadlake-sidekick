@@ -35,6 +35,7 @@ const CONNECTIONS = {
       last_used_at: "2026-11-29T09:30:00Z",
       expires_at: null,
       revoked_at: null,
+      current: false,
     },
     {
       kind: "companion_device",
@@ -46,6 +47,7 @@ const CONNECTIONS = {
       last_used_at: null,
       expires_at: null,
       revoked_at: null,
+      current: false,
     },
   ],
   truncated: false,
@@ -122,6 +124,7 @@ function serverFor(revoking: "ok" | "own_device") {
           ...CONNECTIONS.items[0],
           status: "revoked",
           revoked_at: "2026-11-29T09:59:50Z",
+          current: false,
         },
       });
     }
@@ -284,7 +287,7 @@ describe("the Control room on the phone", () => {
     expect(native.confirmDecision).not.toHaveBeenCalled();
 
     await user.click(
-      screen.getByRole("button", { name: "Ja, radera minnet av dagboken" }),
+      screen.getByRole("button", { name: "Ja, slå av minnet av dagboken" }),
     );
 
     await waitFor(() =>

@@ -110,7 +110,13 @@ export function viewOf(
   return { kind: "nothing" };
 }
 
-const taskIdOf = (item: NextStepItem) => item.open_in.work?.task_id;
+export const taskIdOf = (item: NextStepItem) => item.open_in.work?.task_id;
+
+/** The Task of today the card shown now stands for (its id), so its row is not listed twice; none for another card. */
+export function cardTaskId(view: NextStepView | undefined): string | undefined {
+  if (view?.kind !== "card" || view.item.kind !== "task") return undefined;
+  return taskIdOf(view.item) ?? undefined;
+}
 
 /** True while the card offers a draft to read: one the server calls current and names for Communications. */
 export function hasCurrentDraft(item: NextStepItem): boolean {

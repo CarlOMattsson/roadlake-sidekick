@@ -155,6 +155,9 @@ def step_from_row(row: StepRow) -> Step:
         row.completed_at,
         Performer(row.performer),
         AiStepSpecV1.model_validate(row.ai_spec) if row.ai_spec is not None else None,
+        TaskStatus(row.status_before_completion)
+        if row.status_before_completion is not None
+        else None,
     )
 
 
@@ -176,6 +179,9 @@ def step_to_row(step: Step) -> StepRow:
         completed_at=step.completed_at,
         performer=step.performer.value,
         ai_spec=step.ai_spec.model_dump(mode="json") if step.ai_spec is not None else None,
+        status_before_completion=(
+            step.status_before_completion.value if step.status_before_completion else None
+        ),
     )
 
 

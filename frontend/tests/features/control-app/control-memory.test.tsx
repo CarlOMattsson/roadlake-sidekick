@@ -554,7 +554,7 @@ describe("MemoryView changes", () => {
 });
 
 describe("MemoryView turning a domain OFF needs an explicit confirmation", () => {
-  it("asks first, shows what is deleted, and sends confirm only after the button", async () => {
+  it("asks first, shows what Sidekick forgets, and sends confirm only after the button", async () => {
     const user = userEvent.setup();
     const setMemory = vi
       .fn<ControlTransport["setMemory"]>()
@@ -585,8 +585,9 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
       name: "Slå av minnet av dagboken?",
     });
     expect(question).toHaveTextContent(
-      "Bara Sidekicks minne av dagboken raderas (12 poster). Dagboken ändras inte.",
+      "Sidekick glömmer det den minns från dagboken (12 poster). Själva dagboken ändras inte.",
     );
+    expect(question).not.toHaveTextContent(/radera/i);
     expect(question).toHaveTextContent(
       "Vill du ha minnet tillbaka måste det byggas upp igen.",
     );
@@ -598,7 +599,7 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
 
     // Step 2: only the explicit button sends confirm: true, with the version the host answered for.
     await user.click(
-      screen.getByRole("button", { name: "Ja, radera minnet av dagboken" }),
+      screen.getByRole("button", { name: "Ja, slå av minnet av dagboken" }),
     );
     expect(setMemory).toHaveBeenCalledTimes(2);
     expect(setMemory).toHaveBeenLastCalledWith({
@@ -657,7 +658,7 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
       within(question)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Avbryt", "Ja, radera minnet av dagboken"]);
+    ).toEqual(["Avbryt", "Ja, slå av minnet av dagboken"]);
 
     await user.tab();
     expect(
@@ -666,12 +667,12 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
     await user.tab();
     expect(
       within(question).getByRole("button", {
-        name: "Ja, radera minnet av dagboken",
+        name: "Ja, slå av minnet av dagboken",
       }),
     ).toHaveFocus();
   });
 
-  it("without a count the question says all facts go", async () => {
+  it("without a count the question says Sidekick forgets what it remembers", async () => {
     const user = userEvent.setup();
     const setMemory = vi
       .fn<ControlTransport["setMemory"]>()
@@ -687,8 +688,11 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
     expect(
       screen.getByRole("group", { name: "Slå av minnet av dagboken?" }),
     ).toHaveTextContent(
-      "Bara Sidekicks minne av dagboken raderas. Dagboken ändras inte.",
+      "Sidekick glömmer det den minns från dagboken. Själva dagboken ändras inte.",
     );
+    expect(
+      screen.getByRole("group", { name: "Slå av minnet av dagboken?" }),
+    ).not.toHaveTextContent(/radera/i);
   });
 
   it("a stale version on the confirmed call closes the question and reads again", async () => {
@@ -703,7 +707,7 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
     );
     await user.click(screen.getByRole("switch", { name: "Dagbok: på" }));
     await user.click(
-      screen.getByRole("button", { name: "Ja, radera minnet av dagboken" }),
+      screen.getByRole("button", { name: "Ja, slå av minnet av dagboken" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       controlSv.memoryConflict,
@@ -714,7 +718,7 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
     expect(transport.memoryStatus).toHaveBeenCalledTimes(1);
   });
 
-  it("after the confirmed switch-off the count reads deleting until a later status read", async () => {
+  it("after the confirmed switch-off the count reads forgetting until a later status read", async () => {
     const user = userEvent.setup();
     const offSettings = { ...settings, journal: false, version: 5 };
     const setMemory = vi
@@ -740,15 +744,15 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
     );
     await user.click(screen.getByRole("switch", { name: "Dagbok: på" }));
     await user.click(
-      screen.getByRole("button", { name: "Ja, radera minnet av dagboken" }),
+      screen.getByRole("button", { name: "Ja, slå av minnet av dagboken" }),
     );
 
     expect(
       await screen.findByText(
-        "Minnet av dagboken är avslaget, det Sidekick mindes raderas inom några minuter",
+        "Minnet av dagboken är avslaget. Sidekick glömmer det inom några minuter.",
       ),
     ).toBeVisible();
-    expect(screen.getByText("· raderas…")).toBeVisible();
+    expect(screen.getByText("· glöms…")).toBeVisible();
     expect(
       screen.queryByText(metaLine("På · 12 anteckningar i minnet · 2 på väg")),
     ).toBeNull();
@@ -760,7 +764,7 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
       domain: "contacts",
       value: true,
     });
-    await waitFor(() => expect(screen.queryByText("· raderas…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("· glöms…")).toBeNull());
     expect(
       screen.getAllByText(metaLine("Av · inte med i minnet")),
     ).toHaveLength(3);

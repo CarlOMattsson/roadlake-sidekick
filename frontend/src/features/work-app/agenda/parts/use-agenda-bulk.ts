@@ -115,7 +115,7 @@ export function useAgendaBulk({
   }
 
   /**
-   * `moveAllOverdue`, once the owner confirmed: every open Task of the overdue group moves to 23:59
+   * `moveAllOverdue`, at the owner's tap (no question first, the receipt offers Ångra): every open Task of the overdue group moves to 23:59
    * tomorrow with reschedule_tasks, which takes 20 at most, so the group goes in chunks. A waiting Task whose follow-up
    * has come also gets its follow-up moved to 09:00 tomorrow (update_task), or it would stay in the group; one that is
    * there only by its follow-up keeps its due date. Then the agenda is read

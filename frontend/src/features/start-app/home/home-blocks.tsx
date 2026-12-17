@@ -32,6 +32,7 @@ import {
   type StartPart,
 } from "./model";
 import { NextStepBlock } from "./next-step";
+import { cardTaskId } from "./next-step-model";
 import { ReadyCard, type ReadyState } from "./ready";
 import type { NextStepState } from "./use-next-step";
 import type { TaskDoneState } from "./use-task-done";
@@ -89,7 +90,24 @@ export function HomeBlocks({
       />
     ) : null;
   const rows = readyRows(start, ready.hidden);
-  const today = start.today;
+  // The Task the "Nästa steg" card shows is not listed again under "Att göra idag" (astra #77): the card stands for
+  // its row, with its ring, and the heading's count and "N uppgifter till" are of the rows left. Skipped or done, the
+  // card moves on and the row is back in the list.
+  const shownTask = cardTaskId(next.view)?.toLowerCase();
+  const cardRow = shownTask
+    ? start.today?.items.find((row) => row.id.toLowerCase() === shownTask)
+    : undefined;
+  const today = cardRow
+    ? withoutDone(start, new Set([cardRow.id])).today
+    : start.today;
+  const cardRing =
+    cardRow && done.complete
+      ? {
+          label: t.completeTask(cardRow.title),
+          busy: done.busy.has(cardRow.id),
+          onComplete: () => done.complete?.(cardRow),
+        }
+      : undefined;
   const waiting = start.waiting;
   const agenda: RoomTarget = { room: "work", view: "agenda" };
   const quiet = isQuiet(start, ready.hidden);
@@ -147,6 +165,7 @@ export function HomeBlocks({
         onNavigate={onNavigate}
         onRetry={onRetry}
         failed={notice("next_step")}
+        ring={cardRing}
       />
       {/* With the next step on the page its own line says that nothing waits. */}
       {quiet && !start.next_step ? (

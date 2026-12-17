@@ -1409,6 +1409,7 @@
 "steps.performer character varying(8) notnull=true generated= identity= default='owner'::character varying",
 "steps.position integer notnull=true generated= identity= default=",
 "steps.status character varying(20) notnull=true generated= identity= default=",
+"steps.status_before_completion character varying(20) notnull=false generated= identity= default=",
 "steps.task_id uuid notnull=true generated= identity= default=",
 "steps.title character varying(200) notnull=true generated= identity= default=",
 "steps.trashed_at timestamp with time zone notnull=false generated= identity= default=",

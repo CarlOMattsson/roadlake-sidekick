@@ -35,7 +35,7 @@ Du kan också öppna uppgiften och trycka på datumet eller statusen under titel
 
 ## Flytta försenade uppgifter till imorgon
 
-När agendan har försenade uppgifter finns raden "Flytta … försenade till imorgon" under rubriken Försenade. Tryck på den och bekräfta frågan "Flytta N till imorgon?" med "Flytta"; "Avbryt" lämnar den. Uppgifterna flyttas tillsammans, och en rad "N flyttade till imorgon" med "Ångra" ligger kvar en kort stund, så att du kan lägga tillbaka dem.
+När agendan har försenade uppgifter finns raden "Flytta … försenade till imorgon" efter den sista försenade uppgiften. Tryck på den så flyttas uppgifterna till imorgon direkt, utan fråga. En rad "N uppgifter flyttades till imorgon." med "Ångra" ligger kvar en kort stund, så att du kan lägga tillbaka dem på sina gamla datum.
 
 ## Dela upp en uppgift i steg
 

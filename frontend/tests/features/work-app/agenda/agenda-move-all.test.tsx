@@ -52,34 +52,20 @@ function setup() {
   return { mock, reschedule, agenda };
 }
 
-/** Taps the move-all button and confirms. */
+/** Taps the move-all button once; the tap writes at once. */
 async function moveAll(user: ReturnType<typeof userEvent.setup>) {
   await user.click(moveAllButton());
-  await user.click(
-    screen.getByRole("button", { name: workEn.moveAllConfirmYes }),
-  );
 }
 
-it("asks before moving: the question replaces the button, focus is on Move, and Cancel and Escape write nothing and give the button back with focus", async () => {
+it("a single tap writes at once: no question first, and no 'till imorgon?' or 'to tomorrow?' text appears", async () => {
   const user = userEvent.setup();
   const { reschedule } = setup();
   await user.click(moveAllButton());
-  expect(screen.getByText(workEn.moveAllConfirm(2))).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: workEn.moveAllOverdue(2) }),
-  ).toBeNull();
-  expect(
-    screen.getByRole("button", { name: workEn.moveAllConfirmYes }),
-  ).toHaveFocus();
-  await user.click(screen.getByRole("button", { name: workEn.cancel }));
-  expect(moveAllButton()).toHaveFocus();
-  await user.click(moveAllButton());
-  await user.keyboard("{Escape}");
-  expect(moveAllButton()).toHaveFocus();
-  expect(reschedule).not.toHaveBeenCalled();
+  await waitFor(() => expect(reschedule).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText(/till imorgon\?|to tomorrow\?/)).toBeNull();
 });
 
-it("writes once on Move, confirms the count with Undo in the receipt bar, and Undo writes each old due date back against the version the move left", async () => {
+it("writes once on the tap, confirms the count with Undo in the receipt bar, and Undo writes each old due date back against the version the move left", async () => {
   const user = userEvent.setup();
   const { mock, reschedule, agenda } = setup();
   await moveAll(user);
@@ -90,7 +76,6 @@ it("writes once on Move, confirms the count with Undo in the receipt bar, and Un
   expect(bar).toHaveAttribute("role", "status");
   expect(bar).toHaveAttribute("aria-live", "polite");
   expect(bar).toContainElement(message);
-  expect(document.querySelector(".work-agenda-move-undo")).toBeNull();
   await waitFor(() => expect(agenda).toHaveBeenCalledTimes(1));
   const undo = within(bar).getByRole("button", { name: workEn.agendaUndo });
   await waitFor(() => expect(undo).toBeEnabled());
@@ -113,9 +98,6 @@ it("the move's receipt runs for the family's Undo time and then goes, with its U
   vi.useFakeTimers();
   setup();
   fireEvent.click(moveAllButton());
-  fireEvent.click(
-    screen.getByRole("button", { name: workEn.moveAllConfirmYes }),
-  );
   // Lets the writes settle under fake timers; waitFor would hang here because it polls with timers.
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
@@ -139,9 +121,6 @@ it("the pointer over the move's receipt pauses its time, and it runs on with the
   vi.useFakeTimers();
   setup();
   fireEvent.click(moveAllButton());
-  fireEvent.click(
-    screen.getByRole("button", { name: workEn.moveAllConfirmYes }),
-  );
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -199,10 +178,7 @@ it("a failed Undo says the same and Try again writes back only what is not back 
   expect((mock.updateTask.mock.calls as unknown[][])[2]?.[0]).toBe("t-2");
 });
 
-it("words the question, the confirming button and the done line in Swedish and English", () => {
-  expect(workSv.moveAllConfirm(3)).toBe("Flytta 3 till imorgon?");
-  expect(workEn.moveAllConfirm(3)).toBe("Move 3 tasks to tomorrow?");
-  expect(workSv.moveAllConfirmYes).toBe("Flytta");
+it("words the done line and the failure in Swedish and English", () => {
   expect(workSv.moveAllDone(3)).toBe("3 uppgifter flyttades till imorgon.");
   expect(workSv.moveAllDone(1)).toBe("1 uppgift flyttades till imorgon.");
   expect(workEn.moveAllDone(3)).toBe("3 tasks were moved to tomorrow.");
@@ -260,9 +236,6 @@ it("moves the follow-up that has come too, only the follow-up of a Task that is 
   renderAgenda([both, followOnly, plain], transport);
   await user.click(
     screen.getByRole("button", { name: workEn.moveAllOverdue(3) }),
-  );
-  await user.click(
-    screen.getByRole("button", { name: workEn.moveAllConfirmYes }),
   );
   await waitFor(() => expect(mock.updateTask).toHaveBeenCalledTimes(2));
   // The due date moves for the Tasks that are overdue by it, and for no other.

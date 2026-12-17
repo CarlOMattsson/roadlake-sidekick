@@ -232,7 +232,7 @@ for (const width of [320, 190]) {
   });
 }
 
-test("Control app asks before memory is turned off and deletes only after the owner confirms", async ({
+test("Control app asks before memory is turned off and forgets only after the owner confirms", async ({
   page,
 }) => {
   const { app, failures, networkRequests } = await openSimulatedApp(page, {
@@ -266,11 +266,11 @@ test("Control app asks before memory is turned off and deletes only after the ow
   const dialog = app.getByRole("group", { name: "Slå av minnet av dagboken?" });
   const journalSwitch = app.getByRole("switch", { name: "Dagbok: på" });
 
-  // The first press asks the host without confirm; the host answers with what would be deleted.
+  // The first press asks the host without confirm; the host answers with what Sidekick would forget.
   await journalSwitch.click();
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(
-    "Bara Sidekicks minne av dagboken raderas (12 poster)",
+    "Sidekick glömmer det den minns från dagboken (12 poster)",
   );
   expect(await memoryCalls()).toEqual([
     {
@@ -293,9 +293,9 @@ test("Control app asks before memory is turned off and deletes only after the ow
     arguments: { expected_version: 2, journal: false },
   });
 
-  // Only the explicit "Ja, radera minnet av dagboken" sends the confirmed call.
+  // Only the explicit "Ja, slå av minnet av dagboken" sends the confirmed call.
   await app
-    .getByRole("button", { name: "Ja, radera minnet av dagboken" })
+    .getByRole("button", { name: "Ja, slå av minnet av dagboken" })
     .click();
   await expect.poll(async () => (await memoryCalls()).length).toBe(3);
   expect((await memoryCalls())[2]).toEqual({

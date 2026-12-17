@@ -384,6 +384,7 @@ class StepsService:
         attention_requested: bool | UnsetType = UNSET,
         instruction: str | UnsetType | None = UNSET,
         only_if_status: TaskStatus | None = None,
+        restore_earlier_status: bool = False,
         correlation_id: str | None = None,
     ) -> Step:
         """Update one Step under optimistic concurrency and an idempotency key.
@@ -391,6 +392,11 @@ class StepsService:
         `only_if_status` guards the Step's current status inside the write's own transaction (the
         companion's reopen is only for a completed Step); it runs only when the key is not a
         replay, so a replay still answers with the stored result.
+
+        `restore_earlier_status` turns a `status = todo` on a completed Step into the undo of its
+        completion: the Step gets the status it had before it was ticked off (in progress or
+        blocked), and to do when that was not recorded. It is not part of the idempotency payload,
+        so the phone's undo and `update_task_step` with `status = todo` share one record.
         """
 
         actor.require("tasks:write")
@@ -399,10 +405,13 @@ class StepsService:
             current = self.store.get_step(session, actor.user_id, step_id)
             if only_if_status is not None and current.status is not only_if_status:
                 raise ConflictError("step is not in the required status", reason="not_completed")
+            written = status
+            if restore_earlier_status and status is TaskStatus.TODO:
+                written = current.reopened_status()
             updated = current.update(
                 now=self.clock.now(),
                 title=title,
-                status=status,
+                status=written,
                 due_at=due_at,
                 attention_requested=attention_requested,
                 instruction=instruction,

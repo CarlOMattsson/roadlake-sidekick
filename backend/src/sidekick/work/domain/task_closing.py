@@ -62,8 +62,8 @@ def reopen_with_task(
 ) -> StepsChanged:
     """The Steps and Actions that were done at `completed_at` opened again.
 
-    What was done earlier, or later by hand, stays done. Without a record of their earlier
-    status the Steps come back as to do.
+    What was done earlier, or later by hand, stays done. Each Step comes back with the status it
+    had before the completion closed it (to do when none was recorded).
     """
 
     reopened_steps: list[Step] = []
@@ -71,7 +71,7 @@ def reopen_with_task(
     for step in steps:
         if step.status is not TaskStatus.COMPLETED or step.completed_at != completed_at:
             continue
-        reopened_steps.append(step.update(now=now, status=TaskStatus.TODO))
+        reopened_steps.append(step.reopen(now=now))
         reopened_actions.extend(
             action.update(now=now, status=ActionStatus.OPEN)
             for action in actions_by_step.get(step.id, ())

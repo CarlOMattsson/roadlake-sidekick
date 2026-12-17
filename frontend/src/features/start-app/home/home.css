@@ -157,6 +157,24 @@
 
 /* The phrase to say where the card cannot send it (astra S08): "Säg till Claude" muted on a line of its own, the exact
    phrase under it in the text colour. Text, never a control. */
+/* Where the two do not fit on one row ("Kopiera startfras" and "Hoppa över" need about 16rem; at 320 px they fit, at
+   130 % text they do not), they stand stacked on purpose rather than wrap by chance: each the card's full width, the
+   act on top and the way out under it, its words centred in their own 48. The card is the size container, so the
+   query follows its width; the threshold is in rem, so it moves with the text size. */
+.sidekick-start .start-ready {
+  container-type: inline-size;
+}
+@container (max-width: 16.25rem) {
+  .sidekick-start .start-ready__answers {
+    display: grid;
+    gap: var(--sk-s1);
+  }
+  .sidekick-start .start-ready__answers > .sk-btn {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
 .sidekick-start .start-home-say {
   margin: 0;
   font: var(--sk-type-meta);

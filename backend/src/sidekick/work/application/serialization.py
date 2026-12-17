@@ -132,6 +132,7 @@ def task_work_item(
     now: datetime | None = None,
     project_title: str | None = None,
     domain_accent: str | None = None,
+    open_steps: int = 0,
 ) -> WorkRow:
     at = now or datetime.now(UTC)
     return WorkRow(
@@ -169,6 +170,7 @@ def task_work_item(
         ai_possible=task.ai_possible_since is not None,
         ai_plan_approved=task.ai_plan_approved_at is not None,
         tags=tags,
+        open_steps=open_steps,
     )
 
 

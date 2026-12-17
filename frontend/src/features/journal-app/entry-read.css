@@ -175,7 +175,8 @@
 .sidekick-journal .journal-focus-title {
   box-sizing: border-box;
   width: 100%;
-  min-height: 0;
+  /* A field is a target: 48 to tap at any text size (it measured 36 at 130 %), the title on its middle. */
+  min-height: var(--sk-row-min);
   margin: 0;
   padding: 0;
   font: var(--sk-type-display);

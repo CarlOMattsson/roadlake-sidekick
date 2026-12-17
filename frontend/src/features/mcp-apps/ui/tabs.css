@@ -57,11 +57,12 @@
   visibility: hidden;
   font-weight: var(--sk-weight-semibold);
 }
-/* 48 to tap: 2 above, and 2 below past the line. */
+/* 48 to tap: 2 above, and 2 below past the line; a tab narrower than 48 (a short label such as "Dag" at large text)
+   reaches out evenly on both sides to 48 wide (the inset's % is of the tab's own width). */
 .sk-tabs .sk-tabs__tab::after {
   content: "";
   position: absolute;
-  inset: -2px 0 -5px;
+  inset: -2px min(0px, calc((100% - 48px) / 2)) -5px;
 }
 .sk-tabs.sk-tabs--equal .sk-tabs__tab {
   flex: 1 0 0;

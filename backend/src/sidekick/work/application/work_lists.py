@@ -300,6 +300,8 @@ class WorkListService:
         page_domain_ids.update(d for d in task_domain_ids.values() if d is not None)
         domain_accents = self.store.domain_accents(session, owner_id, tuple(page_domain_ids))
 
+        open_steps = self.store.open_step_counts(session, owner_id, tuple(tasks))
+
         items: list[WorkRow] = []
         for key in keys:
             record = records.get(key.kind, {}).get(key.id)
@@ -331,6 +333,7 @@ class WorkListService:
                             titles.get(record.project_id) if record.project_id else None
                         ),
                         domain_accent=domain_accents.get(task_domain) if task_domain else None,
+                        open_steps=open_steps.get(record.id, 0),
                     )
                 case Step():
                     item = step_work_item(record, record.task_id)

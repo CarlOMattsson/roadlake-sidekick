@@ -1,5 +1,5 @@
 /* "Nästa steg" on the home view (next-step.tsx). The card is the family's (family.css .sk-card: surface, hairline,
-   radius 12, 16 inside); this file places its parts: the heading row with the round's marks, the headline, the reason,
+   radius 12, here 12 inside); this file places its parts: the heading row with the round's marks, the headline, the reason,
    the draft read in place, and the actions. The card is a size container, so its actions follow its own width. */
 
 /* The heading and, at its end, where the card stands in the round: one mark per card and "1 av 3" in the meta type. */
@@ -41,30 +41,49 @@
 
 /* The card, 8 under the heading as the ready cards stand under theirs; right under the line of a source that could
    not be read, whose own button already holds the air. */
+/* The card is compact (astra #77): 12 inside like the ready card, the headline and its reason 2 apart as a row's title
+   and meta are, the actions 8 under them. About 120 high at 320 and 375 with one line of headline. */
 .sidekick-start .start-next__card {
   container-type: inline-size;
+  gap: var(--sk-s2);
   margin-top: var(--sk-s2);
+  /* 8 over the headline: its line's own leading makes up the rest of the 12 the sides have. */
+  padding: var(--sk-s2) var(--sk-s3) var(--sk-s3);
 }
 .sidekick-start .sk-error + .start-next__card {
   margin-top: 0;
 }
 .sidekick-start .start-next__live {
   display: grid;
-  gap: var(--sk-s2);
+  gap: 2px;
   min-width: 0;
 }
-/* Kicker and headline are one unit, 4 apart (as in every card of the family). */
-.sidekick-start .start-next__live > .sk-eyebrow + .start-next__title {
-  margin-top: calc(var(--sk-s1) - var(--sk-s2));
+/* The ring of a task of today (data-ring): the row's 48 target, hung 12 into the card's edge so the 24 ring starts on
+   the text edge, as the ring of a row in "Att göra idag" starts on the page margin; its centre on the headline's first
+   line. The headline and reason follow it; the actions keep the card's full width under both. */
+.sidekick-start .start-next__card[data-ring] {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0;
+}
+.sidekick-start
+  .start-next__card[data-ring]
+  > :not(.start-next__ring, .start-next__live) {
+  grid-column: 1 / -1;
+}
+.sidekick-start .start-next__ring {
+  align-self: start;
+  margin: calc((var(--sk-type-card-line) - var(--sk-row-min)) / 2) 0 0
+    calc(var(--sk-s3) * -1);
 }
 /* The headline is the action: it may take a third line before it is cut. */
 .sidekick-start .start-next__title {
   -webkit-line-clamp: 3;
 }
-/* "Varför nu: 8 dagar försenad": the lead muted, the reason in the text colour, a passed deadline in the overdue tone. */
+/* "Varför nu: 8 dagar försenad" in the meta type, as a row's meta line: the lead muted, the reason in the text colour,
+   a passed deadline in the overdue tone. */
 .sidekick-start .start-next__why {
   margin: 0;
-  font: var(--sk-type-row);
+  font: var(--sk-type-meta);
   color: var(--sk-fg);
   overflow-wrap: anywhere;
   text-wrap: pretty;
@@ -79,27 +98,24 @@
   display: block;
 }
 
-/* The actions: the main one first. In a narrow card each takes the card's width, the main one 48 high and the others
-   as text under it; from 30rem they stand in one row from the start edge. 4 more over them than between the parts. */
+/* The actions: the main one first, the skip beside it as text, in one row from the start edge (compact buttons, 40
+   drawn and 48 to tap). They fit down to a 320 px phone; where the card is narrower than the two need (about 16.5rem:
+   large text), they stand stacked on purpose, each the card's full width. The threshold is in rem, so it moves with
+   the text size. */
 .sidekick-start .start-next__card .start-next__actions {
-  display: grid;
-  gap: var(--sk-s1);
-  /* The last one is text in a 44 target, which holds its own air: the card keeps 8 under it, not 16. */
-  margin: var(--sk-s1) 0 calc(var(--sk-s2) * -1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s2);
 }
-.sidekick-start .start-next__actions .sk-btn {
-  width: 100%;
-}
-@container (min-width: 30rem) {
+@container (max-width: 16.5rem) {
   .sidekick-start .start-next__card .start-next__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--sk-s2);
-    margin-bottom: 0;
+    display: grid;
+    gap: var(--sk-s1);
   }
-  .sidekick-start .start-next__actions .sk-btn {
-    width: auto;
+  .sidekick-start .start-next__card .start-next__actions .sk-btn {
+    width: 100%;
+    white-space: normal;
   }
 }
 

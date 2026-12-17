@@ -38,6 +38,7 @@ const phone: ConnectionRecord = {
   last_used_at: "2026-11-29T09:30:00Z",
   expires_at: null,
   revoked_at: null,
+  current: false,
 };
 
 const list: ConnectionList = { items: [phone], truncated: false };

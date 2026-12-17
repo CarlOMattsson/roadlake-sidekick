@@ -233,6 +233,9 @@ class World:
             body["decision_ticket"] = ticket
         return call(self.client, token or self.holder, "revoke_connection", body)
 
+    def lost_token_with_admin(self) -> str:
+        return paired_token(self.client, self.app, self.owner_id, scopes=ADMIN)
+
     def lost_works(self) -> bool:
         return self.client.get("/companion/v1/device", headers=bearer(self.lost)).status_code == 200
 
@@ -280,6 +283,17 @@ def test_a_lost_phone_is_revoked_from_another_phone_and_stops_at_once(world: Wor
     assert {item["id"]: item["status"] for item in fresh_listed["items"]}[str(world.lost_id)] == (
         "revoked"
     )
+
+
+@pytest.mark.integration
+def test_the_list_marks_only_the_phone_that_asks_as_current(world: World) -> None:
+    listed, _ = world.listed()
+    assert {item["id"] for item in listed["items"] if item["current"]} == {str(world.holder_id)}
+
+    # Another phone of the same owner asking sees itself marked, not the first one.
+    other, _ = world.listed(world.lost_token_with_admin())
+    marked = {item["id"] for item in other["items"] if item["current"]}
+    assert marked and str(world.holder_id) not in marked
 
 
 @pytest.mark.integration
@@ -400,6 +414,7 @@ def test_nothing_secret_of_any_connection_is_in_an_answer(world: World) -> None:
         "last_used_at",
         "expires_at",
         "revoked_at",
+        "current",
     }
     _, tickets = world.listed()
     ticket = tickets[f"revoke_connection:{world.lost_id}"]

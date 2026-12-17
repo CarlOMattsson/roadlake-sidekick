@@ -283,6 +283,9 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     ("132_communication_deliveries", False),
     # Adds the answer that a changed answer replaces, an exported column (format 18).
     ("133_review_log_supersedes", False),
+    # Adds the status a completed Step had before it was ticked off: undo state, never exported (a
+    # restored Step reopens as to do). No exported column changes.
+    ("134_step_status_before_completion", True),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -386,7 +389,8 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
     ExportSource("projects", ProjectRow),
     ExportSource("tasks", TaskRow),
     ExportSource("task_status_history", TaskStatusHistoryRow),
-    ExportSource("steps", StepRow),
+    # `status_before_completion` is what an undo gives back: transient, so it is not exported.
+    ExportSource("steps", StepRow, redacted_fields=frozenset({"status_before_completion"})),
     ExportSource("ai_step_runs", AiStepRunRow),
     ExportSource("actions", ActionRow),
     ExportSource("work_tags", WorkTagRow),

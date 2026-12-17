@@ -215,6 +215,8 @@ class WorkRow:
     ai_possible: bool = False
     ai_plan_approved: bool = False
     tags: tuple[str, ...] = ()
+    open_steps: int = 0
+    """On a Task: how many of its Steps are not completed (archived ones left out); 0 elsewhere."""
 
     def to_data(self) -> dict[str, object]:
         return {field.name: getattr(self, field.name) for field in fields(self)}

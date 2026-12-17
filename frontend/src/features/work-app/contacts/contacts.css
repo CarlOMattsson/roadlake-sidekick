@@ -281,8 +281,9 @@
   user-select: none;
 }
 
-/* At large text the initials outgrow 32: a Task's avatar (a linked Contact, a hit in the link sheet) grows with them,
-   never under 32, so "AW" stays inside its circle at 200 % (54 there, 32 up to about 140 %). */
+/* At large text the initials outgrow 32: the avatar (a list row, a linked Contact, a hit in the link sheet) grows with
+   them, never under 32, so "AW" stays inside its circle at 200 % (54 there, 32 up to about 140 %). */
+.sidekick-work .work-contact-avatar,
 .sidekick-work .work-link-avatar {
   width: max(32px, 2.25em);
   height: max(32px, 2.25em);

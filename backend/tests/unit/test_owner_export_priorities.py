@@ -190,8 +190,12 @@ def test_a_priority_row_has_no_link_columns_and_carries_the_interpretation() -> 
 
 
 def test_the_head_and_the_heads_each_format_keeps() -> None:
-    assert SCHEMA_HEAD == "133_review_log_supersedes"
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {SCHEMA_HEAD}
+    assert SCHEMA_HEAD == "134_step_status_before_completion"
+    # Migration 134 adds a column that is never exported, so format 18 is read at 133 and at 134.
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
+        "133_review_log_supersedes",
+        SCHEMA_HEAD,
+    }
     # Migration 131 adds the pairing window and its requests, which are never exported.
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_DELIVERIES] == {
         "129_library",

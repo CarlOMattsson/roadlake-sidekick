@@ -64,8 +64,8 @@ for (const theme of ["light", "dark"] as const)
     // scrolls it back into view.
     const frameScroll = app.locator("html");
     await frameScroll.evaluate(() => window.scrollTo(0, 400));
+    // One tap writes at once; there is no question to confirm.
     await move.click();
-    await app.getByRole("button", { name: "Flytta", exact: true }).click();
 
     // The receipt and its Ångra are the shared receipt bar's, at the agenda's foot.
     const bar = app.locator(".sk-receipt-slot");
@@ -74,7 +74,6 @@ for (const theme of ["light", "dark"] as const)
     await expect(
       bar.getByText(`${overdue.length} uppgifter flyttades till imorgon.`),
     ).toBeVisible();
-    await expect(app.locator(".work-agenda-move-undo")).toHaveCount(0);
     await settled(app);
 
     const tabs = await app.locator(".sk-shell-tabs").boundingBox();

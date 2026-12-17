@@ -265,6 +265,9 @@ class StepActionStore:
             setattr(row, field, value.value if isinstance(value, TaskStatus) else value)
         row.performer = step.performer.value
         row.ai_spec = step.ai_spec.model_dump(mode="json") if step.ai_spec is not None else None
+        row.status_before_completion = (
+            step.status_before_completion.value if step.status_before_completion else None
+        )
 
     @staticmethod
     def list_actions(

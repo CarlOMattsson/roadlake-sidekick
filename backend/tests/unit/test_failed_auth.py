@@ -440,14 +440,15 @@ def count_token_checks(monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
     from sidekick.shared.auth import AuthService
 
     calls = 0
-    original = AuthService.verify_personal_token
+    # The one method the MCP personal-token verifier calls; `verify_personal_token` delegates to it.
+    original = AuthService.verify_personal_token_with_id
 
     def counting(self: AuthService, token: str) -> Any:
         nonlocal calls
         calls += 1
         return original(self, token)
 
-    monkeypatch.setattr(AuthService, "verify_personal_token", counting)
+    monkeypatch.setattr(AuthService, "verify_personal_token_with_id", counting)
     return lambda: calls
 
 

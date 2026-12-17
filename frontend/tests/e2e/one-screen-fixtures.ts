@@ -714,6 +714,7 @@ export const bigConnections = {
       last_used_at: n % 4 === 2 ? null : iso(-(n % 3)),
       expires_at: kind === "personal_token" ? null : iso(300 - n),
       revoked_at: status === "revoked" ? iso(-10 - n) : null,
+      current: false,
     };
   }),
   truncated: true,

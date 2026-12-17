@@ -112,5 +112,7 @@ async def test_agenda_and_board_statement_count_does_not_grow_with_tasks() -> No
         "Kontakt 1",
         "Kontakt 2",
     }
+    # Each Task has two open Steps; reading them took no statement per Task (the counts below).
+    assert {item["open_steps"] for item in agenda} == {2}
     for tool in ("get_work_agenda", "get_work_board"):
         assert many[tool][0] == few[tool][0], tool

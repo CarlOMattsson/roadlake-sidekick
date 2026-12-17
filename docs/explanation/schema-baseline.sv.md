@@ -321,6 +321,17 @@ En återställning av migreringen raderar de ersatta raderna och tar bort kolumn
 bredvid sin ersättning. Ägarexporten innehåller kolumnen (format 18), och en återläsning skriver ett ersatt svar före det
 som ersätter det.
 
+## Migrering 134: vad ett steg var innan det blev klart
+
+`134_step_status_before_completion.py` är en additiv (expand) migrering. `steps` får den nullbara
+`status_before_completion`, den status (att göra, pågående eller blockerat) steget hade när det bockades av. Ett klart steg
+blev tidigare alltid "att göra" igen, oavsett vad det varit, både vid Ångra och när uppgiften det hör till öppnades igen;
+nu får varje steg tillbaka sin egen status, och ett steg utan notering (alla steg som blev klara före migreringen) öppnas
+fortfarande som "att göra". Kolumnen töms när steget öppnas. Inga behörigheter ändras.
+
+En återställning av migreringen tar bort kolumnen, vilket glömmer de tidigare statusarna hos de steg som är klara just då.
+Ägarexporten utelämnar kolumnen (exportformatet är oförändrat): ett återläst steg öppnas som "att göra".
+
 ## Ändra schemat: det incheckade fingeravtrycket
 
 `backend/tests/fixtures/baseline-catalogue.json` är schemats fingeravtryck: efter `yoyo apply` på en tom databas de

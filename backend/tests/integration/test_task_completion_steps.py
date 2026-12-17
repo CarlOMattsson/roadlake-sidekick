@@ -17,6 +17,7 @@ from fastmcp import Client
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.errors import PermissionDeniedError
 from sidekick.shared.types import Actor, new_uuid7
+from sidekick.structured.work import step_record
 from sidekick.tasks.application.models import UpdateTaskCommand
 from sidekick.tasks.domain import Task, TaskStatus
 from sidekick.tasks.domain.recurrence import RecurrenceData
@@ -269,6 +270,102 @@ def test_a_step_opened_and_ticked_again_by_hand_stays_done_when_the_task_reopens
     world.reopen(task)
 
     assert world.steps(task)["Only step"].status is TaskStatus.COMPLETED
+
+
+def _in_status(world: World, task: Task, title: str, status: TaskStatus) -> Step:
+    step = world.step(task, title)
+    if status is TaskStatus.TODO:
+        return step
+    return world.container.steps.update_step(
+        world.actor, step.id, version=step.version, idempotency_key=world.key(), status=status
+    )
+
+
+def test_reopening_a_task_gives_each_step_back_its_own_earlier_status() -> None:
+    world = World()
+    task = world.task()
+    earlier = {
+        "Not started": TaskStatus.TODO,
+        "Going": TaskStatus.IN_PROGRESS,
+        "Stuck": TaskStatus.BLOCKED,
+    }
+    for title, status in earlier.items():
+        _in_status(world, task, title, status)
+    done = world.complete(task)
+
+    closed = world.steps(task)
+    assert {title: s.status_before_completion for title, s in closed.items()} == earlier
+    assert {s.status for s in closed.values()} == {TaskStatus.COMPLETED}
+    assert {s.completed_at for s in closed.values()} == {done.completed_at}
+
+    world.reopen(task)
+
+    reopened = world.steps(task)
+    assert {title: s.status for title, s in reopened.items()} == earlier
+    assert {s.status_before_completion for s in reopened.values()} == {None}
+    assert {s.completed_at for s in reopened.values()} == {None}
+
+
+def test_undoing_a_step_gives_back_its_status_unless_the_caller_names_another() -> None:
+    world = World()
+    task = world.task()
+    step = _in_status(world, task, "Going", TaskStatus.IN_PROGRESS)
+    done = world.complete_step(step)
+    assert done.status_before_completion is TaskStatus.IN_PROGRESS
+
+    undone = world.container.steps.update_step(
+        world.actor,
+        step.id,
+        version=done.version,
+        idempotency_key=world.key(),
+        status=TaskStatus.TODO,
+        only_if_status=TaskStatus.COMPLETED,
+        restore_earlier_status=True,
+    )
+    assert undone.status is TaskStatus.IN_PROGRESS
+
+    # Ticked off again, an explicit "todo" is what it says: no restore without the flag.
+    again = world.complete_step(undone)
+    named = world.container.steps.update_step(
+        world.actor,
+        step.id,
+        version=again.version,
+        idempotency_key=world.key(),
+        status=TaskStatus.TODO,
+    )
+    assert named.status is TaskStatus.TODO
+    assert named.status_before_completion is None
+
+
+def test_the_companion_undo_of_a_step_gives_back_in_progress_and_blocked() -> None:
+    world = World()
+    task = world.task()
+    wanted = {"Going": TaskStatus.IN_PROGRESS, "Stuck": TaskStatus.BLOCKED}
+    done = {
+        title: world.complete_step(_in_status(world, task, title, status))
+        for title, status in wanted.items()
+    }
+    with TestClient(world.app) as client:
+        token = paired_token(client, world.app, world.user_id)
+        for index, (title, step) in enumerate(done.items()):
+            response = client.post(
+                f"/companion/v1/steps/{step.id}/reopen",
+                headers={**bearer(token), "Idempotency-Key": f"reopen-step-000{index}"},
+                json={"version": step.version},
+            )
+            assert response.status_code == 200, response.text
+            assert response.json()["step"]["status"] == wanted[title].value
+            assert response.json()["step"]["status_before_completion"] is None
+
+
+def test_a_step_record_names_the_earlier_status_only_while_completed() -> None:
+    world = World()
+    task = world.task()
+    step = _in_status(world, task, "Going", TaskStatus.BLOCKED)
+    done = world.complete_step(step)
+
+    assert step_record(step).status_before_completion is None
+    assert step_record(done).status_before_completion == "blocked"
 
 
 def test_a_repeating_task_starts_its_steps_and_actions_over_for_the_next_run() -> None:

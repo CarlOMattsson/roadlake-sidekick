@@ -658,13 +658,18 @@
    the start, the entry on the end edge, both on the line's centre. */
 .sidekick-control .control-headline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sk-s3);
+  gap: 0 var(--sk-s3);
   min-width: 0;
 }
+/* The name keeps at least 7em of its own type (or the whole line): where the entry would leave it less (large text,
+   "Min/ne och/ kont/roll" at 200 % in 320 px), the entry moves under it, and a word is never broken in the middle. */
 .sidekick-control .control-headline > :first-child {
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: min(100%, 7em);
+  overflow-wrap: break-word;
 }
 
 /* "Anslutningar ›": quiet text in the label type and the muted colour, its › the 24 glyph at 16 on the end edge. Its box

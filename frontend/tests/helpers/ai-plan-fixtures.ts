@@ -55,6 +55,7 @@ export function stepRecord(step: WorkStep): WorkAiPlanStep["step"] {
     performer: step.performer ?? "owner",
     position: 1,
     status: step.status,
+    status_before_completion: null,
     task_id: taskA.id,
     title: step.title,
     version: step.version,

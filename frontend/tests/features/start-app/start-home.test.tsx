@@ -248,10 +248,12 @@ describe("the Start room's home view", () => {
       expect(within(card).getByText("Starta samtalet i Claude.")).toBeTruthy();
       expect(within(card).queryByText("Säg till Claude")).toBeNull();
       const answers = within(card).getAllByRole("button");
+      // The skip's words are short so both fit on a 320 px phone; its name still says what it does.
       expect(answers.map((button) => button.textContent)).toEqual([
         "Kopiera startfras",
-        "Hoppa över idag",
+        "Hoppa över",
       ]);
+      expect(answers[1]).toHaveAccessibleName("Hoppa över idag");
       expect(answers[0]!.className).toContain("sk-btn--primary");
       expect(answers[1]!.className).toContain("sk-btn--quiet");
 

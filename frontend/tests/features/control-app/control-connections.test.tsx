@@ -46,6 +46,7 @@ const phone: ConnectionRecord = {
   last_used_at: "2026-11-29T09:30:00Z",
   expires_at: "2027-02-01T12:00:00Z",
   revoked_at: null,
+  current: false,
 };
 
 const token: ConnectionRecord = {
@@ -58,6 +59,7 @@ const token: ConnectionRecord = {
   last_used_at: null,
   expires_at: null,
   revoked_at: null,
+  current: false,
 };
 
 const oldHook: ConnectionRecord = {
@@ -70,6 +72,7 @@ const oldHook: ConnectionRecord = {
   last_used_at: "2026-09-20T08:00:00Z",
   expires_at: null,
   revoked_at: "2026-10-10T12:00:00Z",
+  current: false,
 };
 
 const lapsed: ConnectionRecord = {
@@ -82,6 +85,7 @@ const lapsed: ConnectionRecord = {
   last_used_at: null,
   expires_at: "2026-09-15T12:00:00Z",
   revoked_at: null,
+  current: false,
 };
 
 const hook: ConnectionRecord = {
@@ -94,6 +98,7 @@ const hook: ConnectionRecord = {
   last_used_at: "2026-11-28T08:00:00Z",
   expires_at: null,
   revoked_at: null,
+  current: false,
 };
 
 const tablet: ConnectionRecord = {
@@ -113,6 +118,7 @@ function revoked(connection: ConnectionRecord): Promise<RevokeResult> {
       ...connection,
       status: "revoked",
       revoked_at: "2026-11-29T09:59:50Z",
+      current: false,
     },
   });
 }
@@ -524,6 +530,7 @@ describe("Återkalla", () => {
         ...phone,
         status: "revoked",
         revoked_at: "2026-11-29T09:59:50Z",
+        current: false,
       },
     });
     expect(

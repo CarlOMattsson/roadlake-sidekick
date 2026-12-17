@@ -280,6 +280,7 @@ class WorkItemRecord(Output):
     """A Task whose AI plan the owner approved; false for every other kind."""
     tags: list[str] = Field(default_factory=list)
     priority_tier: PriorityTierName | None = None
+    open_steps: int = 0
 
 
 class WorkItemPageOutput(Output):
@@ -393,6 +394,9 @@ class StepRecord(Output):
     instruction: str | None = None
     performer: Literal["owner", "ai"] = "owner"
     """Who does the step. The instruction an AI step follows is in `get_ai_plan`."""
+    status_before_completion: str | None = None
+    # On a completed step: the status it had before it was ticked off, which an undo puts back
+    # (write it as `status` with `update_task_step`). None when not completed or not recorded.
 
 
 class ActionRecord(Output):

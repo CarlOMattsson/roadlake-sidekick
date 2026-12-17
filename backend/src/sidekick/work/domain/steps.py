@@ -46,11 +46,17 @@ class Step:
     performer: Performer = Performer.OWNER
     """Who does the step. An AI step has a spec; an owner step has none."""
     ai_spec: AiStepSpecV1 | None = None
+    status_before_completion: TaskStatus | None = None
+    """What the step was (to do, in progress, blocked) when it was ticked off, so reopening it gives
+    that status back instead of always to do. Set only while the step is completed; older steps
+    have none and reopen as to do."""
 
     def __post_init__(self) -> None:
         title = self.title.strip()
         if not title or len(title) > 200:
             raise ValidationError("step title must contain 1-200 characters")
+        if self.status_before_completion is TaskStatus.COMPLETED:
+            raise ValidationError("a step's earlier status is never completed")
         if self.position < 0 or self.version < 1:
             raise ValidationError("step position and version must be non-negative/positive")
         if self.instruction is not None and len(self.instruction) > MAX_STEP_INSTRUCTION_LENGTH:
@@ -84,6 +90,9 @@ class Step:
             raise ValidationError("at least one step change is required")
         if status is not UNSET and status != self.status:
             changes["completed_at"] = now if status is TaskStatus.COMPLETED else None
+            changes["status_before_completion"] = (
+                self.status if status is TaskStatus.COMPLETED else None
+            )
         candidate = replace(self, **changes)
         if candidate == self:
             return self
@@ -96,9 +105,24 @@ class Step:
             self,
             status=TaskStatus.COMPLETED,
             completed_at=now,
+            status_before_completion=self.status,
             updated_at=now,
             version=self.version + 1,
         )
+
+    def reopened_status(self) -> TaskStatus:
+        """The status a completed step gets back when it is opened again: the one it had before it
+        was ticked off, or to do when that was not recorded."""
+
+        return self.status_before_completion or TaskStatus.TODO
+
+    def reopen(self, *, now: datetime) -> "Step":
+        """A completed step opened again with `reopened_status`. Any other step is returned as it
+        is."""
+
+        if self.status is not TaskStatus.COMPLETED:
+            return self
+        return self.update(now=now, status=self.reopened_status())
 
     def archive(self, *, now: datetime) -> "Step":
         if self.archived_at is not None:

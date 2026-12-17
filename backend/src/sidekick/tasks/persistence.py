@@ -399,6 +399,32 @@ class ProjectTaskStore:
         return {"steps_total": int(row[0]), "steps_done": int(row[1])}
 
     @staticmethod
+    def open_step_counts(
+        session: Session, owner_id: UUID, task_ids: Iterable[UUID]
+    ) -> dict[UUID, int]:
+        """How many Steps of each named Task are not completed, in one grouped query.
+
+        The Steps counted are the ones `task_step_counts` counts (archived and trashed ones are
+        left out). A Task with no open Step is absent from the answer.
+        """
+
+        ids = tuple(task_ids)
+        if not ids:
+            return {}
+        rows = session.execute(
+            select(StepRow.task_id, func.count(StepRow.id))
+            .where(
+                StepRow.owner_id == owner_id,
+                StepRow.task_id.in_(ids),
+                StepRow.status != TaskStatus.COMPLETED.value,
+                StepRow.archived_at.is_(None),
+                StepRow.trashed_at.is_(None),
+            )
+            .group_by(StepRow.task_id)
+        ).all()
+        return {row[0]: int(row[1]) for row in rows}
+
+    @staticmethod
     def board_manual_statuses(
         session: Session,
         owner_id: UUID,

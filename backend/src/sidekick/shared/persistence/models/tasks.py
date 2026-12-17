@@ -154,6 +154,7 @@ class StepRow(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     performer: Mapped[str] = mapped_column(String(8), default="owner")
     ai_spec: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    status_before_completion: Mapped[str | None] = mapped_column(String(20))
 
 
 class ActionRow(Base):

@@ -413,6 +413,8 @@ export function DraftReview({
   onWrite: () => void;
 } & DraftSurroundings) {
   const { labels, server, item, onOpenLink } = around;
+  // The decision follows the letter in natural order, never fixed to the screen: it cannot be reached (and so approved)
+  // without having scrolled past the letter's end.
   return (
     <>
       <Outcome labels={labels} server={server} />

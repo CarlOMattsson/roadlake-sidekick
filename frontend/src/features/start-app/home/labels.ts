@@ -29,6 +29,8 @@ const homeEn = {
   readySince: (time: string) => `since ${time}`,
   start: "Start",
   skip: "Skip today",
+  /** The skip's visible words where the card is narrow; its name stays `skip` (the words are the start of it). */
+  skipShort: "Skip",
   /** What the card says where it cannot send the phrase itself (the phone app has no chat), on a line of its own. */
   sayInClaude: "Say to Claude",
   /** Where the card cannot send the phrase: the primary answer puts it on the clipboard, and the receipt says so. */
@@ -132,6 +134,8 @@ const homeEn = {
     readDraft: "Read the draft",
     /** Changes nothing: the card only leaves this round, here in the app. */
     skip: "Skip for this round",
+    /** The skip's visible words in the compact card; its name stays `skip` (the words are the start of it). */
+    skipShort: "Skip",
     skipped: "Skipped for this round, nothing was changed",
     /** A draft written before the source was last read: not offered as a reply. */
     staleDraft:
@@ -190,6 +194,7 @@ const homeSv: HomeLabels = {
   readySince: (time) => `sedan ${time}`,
   start: "Starta",
   skip: "Hoppa över idag",
+  skipShort: "Hoppa över",
   sayInClaude: "Säg till Claude",
   copyPhrase: "Kopiera startfras",
   copyHint: "Starta samtalet i Claude.",
@@ -263,6 +268,7 @@ const homeSv: HomeLabels = {
     openMatter: "Öppna ärendet",
     readDraft: "Läs förslaget",
     skip: "Hoppa över i den här omgången",
+    skipShort: "Hoppa över",
     skipped: "Överhoppad i den här omgången, inget är ändrat",
     staleDraft:
       "Utkastet är inaktuellt: källan kan ha ändrats sedan det skrevs.",

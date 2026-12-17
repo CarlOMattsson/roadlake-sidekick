@@ -170,11 +170,7 @@ it("moves every open overdue Task to tomorrow with one reschedule_tasks call, an
   await userEvent.click(
     screen.getByRole("button", { name: workEn.moveAllOverdue(1) }),
   );
-  // The tap only asks; "Move" writes.
-  expect(reschedule).not.toHaveBeenCalled();
-  await userEvent.click(
-    screen.getByRole("button", { name: workEn.moveAllConfirmYes }),
-  );
+  // The single tap writes at once.
   await waitFor(() => expect(reschedule).toHaveBeenCalledTimes(1));
   const [items] = reschedule.mock.calls[0] as unknown as [
     { taskId: string; version: number; when: string }[],

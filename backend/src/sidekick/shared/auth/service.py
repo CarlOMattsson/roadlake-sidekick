@@ -361,11 +361,19 @@ class AuthService:
         that is unknown or no longer defined (a chat scope in an old row) is carried no further.
         """
 
+        verified = self.verify_personal_token_with_id(token)
+        return None if verified is None else verified[0]
+
+    def verify_personal_token_with_id(self, token: str) -> tuple[Actor, UUID] | None:
+        """The actor of `verify_personal_token` and the id of the token row that proved it, so a
+        connection list can mark the credential the caller is using."""
+
         row = self._verify_token_row(token, TOKEN_PURPOSE_MCP)
         if row is None:
             return None
         mark_verified()
-        return Actor(row.user_id, frozenset(row.scopes) & (TOKEN_SCOPES | OPT_IN_SCOPES))
+        actor = Actor(row.user_id, frozenset(row.scopes) & (TOKEN_SCOPES | OPT_IN_SCOPES))
+        return actor, row.id
 
     def verify_companion_token(self, token: str) -> CompanionCredential | None:
         """A companion device credential (ADR-005). A personal MCP token is never one.

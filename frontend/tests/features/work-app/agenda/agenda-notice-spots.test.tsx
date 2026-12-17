@@ -84,9 +84,6 @@ it("a failed Flytta alla stands under its button with Try again in focus", async
   await user.click(
     screen.getByRole("button", { name: workEn.moveAllOverdue(2) }),
   );
-  await user.click(
-    screen.getByRole("button", { name: workEn.moveAllConfirmYes }),
-  );
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent(workEn.moveAllFailed);
   const group = alert.closest("section");

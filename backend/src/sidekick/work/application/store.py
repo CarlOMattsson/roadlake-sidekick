@@ -1,6 +1,6 @@
 """The store port of the Work context use cases."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
@@ -66,6 +66,9 @@ class ContextStore(TransactionalStore, IdempotentStore, AuditingStore, Protocol)
     def task_step_counts(
         self, session: TxSession, owner_id: UUID, *, task_id: UUID
     ) -> dict[str, int]: ...
+    def open_step_counts(
+        self, session: TxSession, owner_id: UUID, task_ids: Iterable[UUID]
+    ) -> dict[UUID, int]: ...
     def list_steps(
         self,
         session: TxSession,

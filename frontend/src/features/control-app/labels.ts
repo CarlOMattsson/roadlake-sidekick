@@ -48,11 +48,6 @@ const SV_RECORD_DEFINITE: Record<MemoryDomain, string> = {
   tasks: "uppgiften",
 };
 
-/** Capitalises the first letter, for a sentence that starts with the noun. */
-function upperFirst(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 /** Texts of the Control app. English is the type; Swedish is the default (app language setting). */
 export const controlEn = {
   title: "Memory and control",
@@ -150,20 +145,21 @@ export const controlEn = {
   countStuck: (count: number) => `${count} waiting for memory`,
   countUnknown: "Count unknown",
   countOff: "not in memory",
-  countDeleting: "deleting…",
+  countDeleting: "forgetting…",
   deletionStarted: (domain: MemoryDomain) =>
-    `Memory is off for your ${EN_DOMAIN_FORMS[domain].definite}, what Sidekick remembered is deleted within a few minutes`,
+    `Memory is off for your ${EN_DOMAIN_FORMS[domain].definite}. Sidekick forgets it within a few minutes.`,
   confirmTitle: (domain: MemoryDomain) =>
     `Turn off memory for your ${EN_DOMAIN_FORMS[domain].definite}?`,
+  /** "Forget", not "delete": what goes is Sidekick's memory; "delete" is kept for the owner's own records (Borttaget). */
   confirmCount: (domain: MemoryDomain, count: number | null) => {
     const noun = EN_DOMAIN_FORMS[domain].definite;
     return count === null
-      ? `This deletes only what Sidekick remembers about your ${noun}. Your ${noun} won’t change.`
-      : `This deletes only what Sidekick remembers about your ${noun} (${count === 1 ? "1 record" : `${count} records`}). Your ${noun} won’t change.`;
+      ? `Sidekick forgets what it remembers from your ${noun}. Your ${noun} won’t change.`
+      : `Sidekick forgets what it remembers from your ${noun} (${count === 1 ? "1 record" : `${count} records`}). Your ${noun} won’t change.`;
   },
   confirmCost: "To get it back, the memory has to be rebuilt from scratch.",
   confirmYes: (domain: MemoryDomain) =>
-    `Yes, delete what Sidekick remembers about your ${EN_DOMAIN_FORMS[domain].definite}`,
+    `Yes, turn off memory for your ${EN_DOMAIN_FORMS[domain].definite}`,
   confirmNo: "Cancel",
   memoryBusy: "Saving…",
   memorySaved: "Saved",
@@ -360,20 +356,20 @@ export const controlSv: ControlLabels = {
   countStuck: (count) => `${count} väntar på minnet`,
   countUnknown: "Antal okänt",
   countOff: "inte med i minnet",
-  countDeleting: "raderas…",
+  countDeleting: "glöms…",
   deletionStarted: (domain: MemoryDomain) =>
-    `Minnet av ${SV_DOMAIN_FORMS[domain].definite} är avslaget, det Sidekick mindes raderas inom några minuter`,
+    `Minnet av ${SV_DOMAIN_FORMS[domain].definite} är avslaget. Sidekick glömmer det inom några minuter.`,
   confirmTitle: (domain: MemoryDomain) =>
     `Slå av minnet av ${SV_DOMAIN_FORMS[domain].definite}?`,
   confirmCount: (domain: MemoryDomain, count: number | null) => {
     const noun = SV_DOMAIN_FORMS[domain].definite;
     return count === null
-      ? `Bara Sidekicks minne av ${noun} raderas. ${upperFirst(noun)} ändras inte.`
-      : `Bara Sidekicks minne av ${noun} raderas (${count === 1 ? "1 post" : `${count} poster`}). ${upperFirst(noun)} ändras inte.`;
+      ? `Sidekick glömmer det den minns från ${noun}. Själva ${noun} ändras inte.`
+      : `Sidekick glömmer det den minns från ${noun} (${count === 1 ? "1 post" : `${count} poster`}). Själva ${noun} ändras inte.`;
   },
   confirmCost: "Vill du ha minnet tillbaka måste det byggas upp igen.",
   confirmYes: (domain: MemoryDomain) =>
-    `Ja, radera minnet av ${SV_DOMAIN_FORMS[domain].definite}`,
+    `Ja, slå av minnet av ${SV_DOMAIN_FORMS[domain].definite}`,
   confirmNo: "Avbryt",
   memoryBusy: "Sparar…",
   memorySaved: "Sparat",

@@ -674,8 +674,9 @@ def reopen_step_structured(
     idempotency_key: str,
     correlation_id: str | None = None,
 ) -> StepOutput:
-    """Set a completed Step back to "todo": `update_task_step` with exactly `status = todo`,
-    guarded by the use case so it only ever applies to a completed Step."""
+    """Set a completed Step back: `update_task_step` with exactly `status = todo`, except that the
+    Step gets the status it had before it was ticked off (to do when none was recorded). The use
+    case guards that it only ever applies to a completed Step."""
 
     step = container.steps.update_step(
         actor,
@@ -684,6 +685,7 @@ def reopen_step_structured(
         idempotency_key=idempotency_key,
         status=TaskStatus.TODO,
         only_if_status=TaskStatus.COMPLETED,
+        restore_earlier_status=True,
         correlation_id=correlation_id,
     )
     return StepOutput(step=step_record(step))
@@ -703,6 +705,9 @@ def step_record(step: Step) -> StepRecord:
             "archived_at": step.archived_at,
             "instruction": step.instruction,
             "performer": step.performer.value,
+            "status_before_completion": (
+                step.status_before_completion.value if step.status_before_completion else None
+            ),
         }
     )
 

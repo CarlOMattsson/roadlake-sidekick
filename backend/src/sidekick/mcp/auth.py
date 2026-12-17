@@ -25,6 +25,8 @@ from sidekick.shared.types import Actor
 LOGGER = logging.getLogger("sidekick.mcp.auth")
 
 OAUTH_CLIENT_ID = "sidekick-github-oauth"
+PERSONAL_TOKEN_CLIENT_ID = "sidekick-personal-token"  # noqa: S105  # a client name, not a secret
+TOKEN_ID_CLAIM = "token_id"  # noqa: S105  # a claim name, not a secret
 SESSION_PLACEHOLDER = "sidekick-oauth-session"
 # A successful GitHub answer is reused for `SIDEKICK_MCP_OAUTH_UPSTREAM_CACHE_SECONDS` (default
 # five minutes, 0 turns the cache off). Only the upstream *token check* is cached; the
@@ -44,15 +46,18 @@ class PersonalTokenVerifier(TokenVerifier):
 
     async def verify_token(self, token: str) -> AccessToken | None:
         # Synchronous database work: off the event loop so other requests keep moving.
-        actor = await anyio.to_thread.run_sync(self._auth.verify_personal_token, token)
-        if actor is None:
+        verified = await anyio.to_thread.run_sync(self._auth.verify_personal_token_with_id, token)
+        if verified is None:
             return None
+        actor, token_id = verified
         return AccessToken(
             token=token,
-            client_id="sidekick-personal-token",
+            client_id=PERSONAL_TOKEN_CLIENT_ID,
             scopes=sorted(actor.scopes),
             subject=str(actor.user_id),
-            claims={"user_id": str(actor.user_id)},
+            # The token id lets `list_connections` mark the token the call is made with; it is an
+            # identifier, not a secret.
+            claims={"user_id": str(actor.user_id), TOKEN_ID_CLAIM: str(token_id)},
         )
 
 

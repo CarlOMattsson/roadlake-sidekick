@@ -140,9 +140,10 @@ export function useReady({
  * line, then the one thing to do and the way out. Where the host can send a message, "Starta" sends the phrase. Where
  * it cannot (the phone has no chat) and the frame has a clipboard, one line says where it starts and the primary answer
  * "Kopiera startfras" copies the exact phrase. With neither, "Säg till Claude" stands on a line of its own over the
- * exact phrase, to say or type. "Hoppa över idag" is a tertiary text button
+ * exact phrase, to say or type. "Hoppa över" (named "Hoppa över idag") is a tertiary text button
  * beside it with its full 48 target: skipping is the way out, never the main act, and the receipt offers Ångra.
- * The answers share one row and wrap under each other when the card is too narrow for both.
+ * The answers share one row down to a 320 px phone; where the card is too narrow for both (large text) they stand
+ * stacked on purpose, each the card's full width (home.css).
  */
 export function ReadyCard({
   row,
@@ -201,10 +202,11 @@ export function ReadyCard({
               <button
                 type="button"
                 className={buttonClass("quiet", "sk-btn--compact")}
+                aria-label={t.skip}
                 {...held}
                 onClick={busy ? undefined : () => ready.skip?.(row)}
               >
-                {t.skip}
+                {t.skipShort}
               </button>
             ) : null}
           </div>

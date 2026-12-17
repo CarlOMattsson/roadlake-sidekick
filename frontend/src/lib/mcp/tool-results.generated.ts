@@ -1278,6 +1278,7 @@ export type ToolResults = {
       performer: "owner" | "ai";
       position: number;
       status: string;
+      status_before_completion: string | null;
       task_id: string;
       title: string;
       version: number;
@@ -3703,6 +3704,7 @@ export type CheckSummary = {
 export type ConnectionRecord = {
   capabilities: Array<string>;
   created_at: string;
+  current: boolean;
   expires_at: string | null;
   id: string;
   kind: "personal_token" | "companion_device" | "webhook_token";
@@ -4467,6 +4469,7 @@ export type StepRecord = {
   performer: "owner" | "ai";
   position: number;
   status: string;
+  status_before_completion: string | null;
   task_id: string;
   title: string;
   version: number;
@@ -4597,6 +4600,7 @@ export type WorkItemRecord = {
   id: string;
   kind: string;
   last_completed_at: string | null;
+  open_steps: number;
   parent_id: string | null;
   priority: string | null;
   priority_tier: "top" | "important" | "not_now" | null;

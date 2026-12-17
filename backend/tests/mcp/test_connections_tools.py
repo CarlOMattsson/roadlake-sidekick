@@ -15,9 +15,11 @@ from uuid import uuid4
 import httpx
 import pytest
 from fastmcp.client.client import CallToolResult
+from fastmcp.server.auth import AccessToken
 from sqlalchemy import select
 
 from sidekick.mcp.annotations import DESTRUCTIVE, READ
+from sidekick.mcp.auth import PERSONAL_TOKEN_CLIENT_ID, TOKEN_ID_CLAIM, PersonalTokenVerifier
 from sidekick.mcp.change_source import REQUIRES_APP_META
 from sidekick.mcp.connections import CONNECTION_TOOL_NAMES, CONNECTION_TOOL_SCOPES, CONNECTOR_NOTE
 from sidekick.mcp.decision_ticket import (
@@ -58,6 +60,7 @@ RECORD_KEYS = {
     "last_used_at",
     "expires_at",
     "revoked_at",
+    "current",
 }
 
 
@@ -170,6 +173,84 @@ async def test_the_list_holds_the_fields_a_view_needs_and_no_secret() -> None:
     text = " ".join(getattr(part, "text", "") for part in answer.content)
     assert CONNECTOR_NOTE in text
     assert "Found 3 connections, 3 of them active." in text
+
+
+def _as_access_token(
+    monkeypatch: pytest.MonkeyPatch, client_id: str, claims: dict[str, str]
+) -> None:
+    """The request's access token, as the verifier on `/mcp/` would have set it."""
+
+    token = AccessToken(token="t", client_id=client_id, scopes=[], claims=claims)
+    monkeypatch.setattr("sidekick.mcp.connections.get_access_token", lambda: token)
+
+
+def _current_ids(answer: CallToolResult) -> set[str]:
+    return {item["id"] for item in (answer.structured_content or {})["items"] if item["current"]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_the_list_marks_the_personal_token_the_call_is_made_with(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = build_connections()
+    _as_access_token(monkeypatch, PERSONAL_TOKEN_CLIENT_ID, {TOKEN_ID_CLAIM: str(world.token_id)})
+
+    answer = await _call(world, world.actor, "list_connections")
+
+    assert _current_ids(answer) == {str(world.token_id)}
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_no_connection_is_current_for_the_connector_or_an_unknown_token_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = build_connections()
+    # No access token at all (stdio), the OAuth connector, a malformed id and an id that is not
+    # on the list: none of them marks a connection.
+    assert _current_ids(await _call(world, world.actor, "list_connections")) == set()
+    for client_id, claims in (
+        ("sidekick-github-oauth", {TOKEN_ID_CLAIM: str(world.token_id)}),
+        (PERSONAL_TOKEN_CLIENT_ID, {TOKEN_ID_CLAIM: "not-a-uuid"}),
+        (PERSONAL_TOKEN_CLIENT_ID, {}),
+        (PERSONAL_TOKEN_CLIENT_ID, {TOKEN_ID_CLAIM: str(uuid4())}),
+    ):
+        _as_access_token(monkeypatch, client_id, claims)
+        answer = await _call(world, world.actor, "list_connections")
+        assert not answer.is_error
+        assert _current_ids(answer) == set()
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_another_owners_token_id_marks_nothing_and_reveals_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = build_connections()
+    stranger = build_connections(world.app, "stranger")
+    _as_access_token(
+        monkeypatch, PERSONAL_TOKEN_CLIENT_ID, {TOKEN_ID_CLAIM: str(stranger.token_id)}
+    )
+
+    answer = await _call(world, world.actor, "list_connections")
+
+    assert _current_ids(answer) == set()
+    assert str(stranger.token_id) not in _everything(answer)
+    assert not [secret for secret in stranger.secrets if secret in _everything(answer)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_the_personal_token_verifier_puts_the_token_id_on_the_access_token() -> None:
+    world = build_connections()
+
+    verified = await PersonalTokenVerifier(world.container.auth).verify_token(world.token)
+
+    assert verified is not None
+    assert verified.client_id == PERSONAL_TOKEN_CLIENT_ID
+    assert verified.claims[TOKEN_ID_CLAIM] == str(world.token_id)
+    assert world.token not in json.dumps(verified.claims)
 
 
 @pytest.mark.asyncio

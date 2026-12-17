@@ -52,6 +52,7 @@ from tests.support.migration_baseline import (
     REFERENCE_PROVIDERS,
     REVIEW,
     REVIEW_SUPERSEDES,
+    STEP_STATUS_BEFORE_COMPLETION,
     TAG_LINKS,
     TASK_AMBITION,
     TASK_REVIEW,
@@ -250,6 +251,7 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         PAIRING_REQUESTS,
         COMMUNICATION_DELIVERIES,
         REVIEW_SUPERSEDES,
+        STEP_STATUS_BEFORE_COMPLETION,
     }
     engine = create_engine(_admin_url())
     try:
@@ -499,7 +501,8 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "ALTER TABLE sidekick.tasks DROP COLUMN ai_possible_since, "
         "DROP COLUMN ai_plan_digest, DROP COLUMN ai_plan_approved_at, "
         "DROP COLUMN ai_task_cap_microusd; "
-        "ALTER TABLE sidekick.steps DROP COLUMN performer, DROP COLUMN ai_spec"
+        "ALTER TABLE sidekick.steps DROP COLUMN performer, DROP COLUMN ai_spec, "
+        "DROP COLUMN status_before_completion"
     )
     _stamp_as_folded_chain(FOLDED_HEAD)
 
@@ -533,6 +536,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         PAIRING_REQUESTS,
         COMMUNICATION_DELIVERIES,
         REVIEW_SUPERSEDES,
+        STEP_STATUS_BEFORE_COMPLETION,
     }
     engine = create_engine(_admin_url())
     try:
@@ -574,6 +578,7 @@ def _stamp(ids: list[str]) -> None:
         PAIRING_REQUESTS,
         COMMUNICATION_DELIVERIES,
         REVIEW_SUPERSEDES,
+        STEP_STATUS_BEFORE_COMPLETION,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:
