@@ -43,6 +43,7 @@ from sidekick.communications.delivery import (
     time_out,
 )
 from sidekick.communications.domain import (
+    ATTACHMENT_DIGEST_VERSION,
     Draft,
     DraftAction,
     DraftState,
@@ -50,6 +51,7 @@ from sidekick.communications.domain import (
     ItemState,
     Performer,
     check_performer,
+    digest_version,
     editor_of,
 )
 from sidekick.communications.source_service import SourceStoreProtocol
@@ -123,6 +125,18 @@ class DeliveryStoreProtocol(SourceStoreProtocol, Protocol):
     ) -> dict[UUID, SourcePointer]: ...
 
 
+def needs_newer_client(draft: Draft, shows_digest: str | None) -> bool:
+    """Whether a client that did not say it can show this draft may not approve it. One with
+    attachments or to be left at the service has a `v3` digest; a client built before it would
+    have the owner approve something it does not show. The statement is the client's own: it
+    guards against an outdated app, not a dishonest one."""
+
+    return (
+        digest_version(draft) == ATTACHMENT_DIGEST_VERSION
+        and shows_digest != ATTACHMENT_DIGEST_VERSION
+    )
+
+
 def decisions_for(view: DraftView, item_state: ItemState) -> tuple[Decision, ...]:
     """What the owner can decide about a draft as it reads now; `decide` applies the same rules."""
 
@@ -132,7 +146,7 @@ def decisions_for(view: DraftView, item_state: ItemState) -> tuple[Decision, ...
     if view.state is DraftState.APPROVED:
         return (Decision.REVOKE,)
     if view.state in {DraftState.FAILED, DraftState.DELIVERY_UNKNOWN}:
-        return (Decision.REOPEN,)
+        return (Decision.REOPEN,) if view.draft.body_purged_at is None else ()
     return ()
 
 
@@ -174,14 +188,16 @@ class DeliveryService:
         digest: str,
         decision: Decision,
         idempotency_key: str,
+        shows_digest: str | None = None,
         correlation_id: str | None = None,
     ) -> DecidedDraft:
         """Approve, revoke or reopen one draft. Only the owner's own app may ask.
 
         `digest` is that of the draft the owner was shown; when the draft has changed since, the
-        decision is refused whatever it is. A matter in the trash is not found, and no reply to a
-        resolved one is approved. A retry with the same key decides nothing again: it answers only
-        while the decision still stands, and is a conflict when the draft has moved on.
+        decision is refused whatever it is. `shows_digest` is the newest digest version the app
+        says it can show (`needs_newer_client`). A matter in the trash is not found, and no reply
+        to a resolved one is approved. A retry with the same key decides nothing again: it answers
+        only while the decision still stands, and is a conflict when the draft has moved on.
         """
 
         actor.require(WRITE_SCOPE)
@@ -194,6 +210,10 @@ class DeliveryService:
             check_shown(draft, digest)
             if decision is Decision.APPROVE:
                 _refuse_resolved(item)
+                if needs_newer_client(draft, shows_digest):
+                    raise ConflictError(
+                        "this app cannot show all of the reply", reason="client_update_required"
+                    )
                 self._approve(session, draft, digest, by, now)
             else:
                 if decision is Decision.REOPEN:
@@ -332,17 +352,20 @@ class DeliveryService:
         """Write down what became of an attempt, also when its matter is in the trash or resolved.
 
         Reporting the outcome the attempt already has changes nothing. An attempt that went ten
-        minutes without a report is of unknown outcome, so `sent` and `failed` then need a look in
-        the source. `message` points to the sent message and must belong to the service the reply
-        went through. When the owner has reopened the draft meanwhile, that service is no longer
-        known here, so the outcome is written without the pointer.
+        minutes without a report is of unknown outcome, so any other outcome then needs a look in
+        the source. `message` points to the sent message, or for `drafted` to the draft that was
+        saved, and must belong to the service the reply went through. When the owner has reopened
+        the draft meanwhile, that service is no longer known here, so the outcome is written
+        without the pointer.
         """
 
         actor.require(DELIVER_SCOPE)
         actor.require(READ_SCOPE)
         by = _performer()
-        if message is not None and report.outcome is not Outcome.SENT:
-            raise ValidationError("only a sent reply points to a message")
+        if message is not None and report.outcome not in {Outcome.SENT, Outcome.DRAFTED}:
+            raise ValidationError("only a sent or saved reply points to a message")
+        if report.outcome is Outcome.DRAFTED and message is None:
+            raise ValidationError("name the draft you saved, as message")
 
         def operation(session: TxSession) -> dict[str, Any]:
             named = self.store.get_attempt(session, actor.user_id, delivery_id)
@@ -504,5 +527,6 @@ __all__ = [
     "RecordedDelivery",
     "decisions_for",
     "lock_draft",
+    "needs_newer_client",
     "write_time_out",
 ]

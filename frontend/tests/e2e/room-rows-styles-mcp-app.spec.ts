@@ -68,15 +68,27 @@ test("Kontroll: the title is a visible h2 in the title type under the Back row, 
     paddingTop: air,
     paddingBottom: air,
   });
-  // One meta line, cut with an ellipsis, with no margin of its own under the title.
+  // The meta line breaks onto more lines instead of being cut (when it was deleted decides what to restore), with no
+  // margin of its own under the title.
   const secondary = row.locator(".control-row-secondary");
   expect(
-    await style(secondary, "marginTop", "whiteSpace", "textOverflow"),
+    await style(
+      secondary,
+      "marginTop",
+      "whiteSpace",
+      "textOverflow",
+      "overflowX",
+    ),
   ).toEqual({
     marginTop: "0px",
-    whiteSpace: "nowrap",
-    textOverflow: "ellipsis",
+    whiteSpace: "normal",
+    textOverflow: "clip",
+    overflowX: "visible",
   });
+  for (const line of await app.locator(".control-row-secondary").all())
+    expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
   // The action stands in the second column, centred on the row across both of its lines.
   const [action, primary, meta] = await Promise.all([
     box(row.locator(".control-row-action")),

@@ -60,6 +60,7 @@ def delivery_from_row(row: CommunicationDeliveryRow) -> Delivery:
         evidence=_known(Evidence, row.evidence, Evidence.AGENT_REPORTED),
         message_reference_id=row.message_reference_id,
         error_code=_known(DeliveryError, row.error_code, DeliveryError.OTHER),
+        drafted_at=row.drafted_at,
     )
 
 
@@ -189,6 +190,7 @@ class DeliveryStore:
             row.evidence = None if attempt.evidence is None else attempt.evidence.value
             row.error_code = None if attempt.error_code is None else attempt.error_code.value
             row.message_reference_id = attempt.message_reference_id
+            row.drafted_at = attempt.drafted_at
 
     @staticmethod
     def overdue_attempts(session: Session, now: datetime, limit: int) -> list[tuple[UUID, UUID]]:

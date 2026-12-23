@@ -55,14 +55,14 @@ const ONLY = process.env.ONE_SCREEN_ONLY
 const SHOTS = process.env.ONE_SCREEN_SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
-const hostInline = (theme: string) => ({
-  locale: "sv",
+const hostInline = (theme: string, locale: string) => ({
+  locale,
   theme,
   displayMode: "inline",
   availableDisplayModes: ["inline"],
 });
-const hostOffer = (theme: string) => ({
-  locale: "sv",
+const hostOffer = (theme: string, locale: string) => ({
+  locale,
   theme,
   displayMode: "inline",
   availableDisplayModes: ["inline", "fullscreen"],
@@ -74,6 +74,8 @@ type Scenario = {
   resource: "work" | "journal" | "shopping" | "control";
   result: unknown;
   replies: Record<string, unknown>;
+  /** The card's language; Swedish without it. */
+  locale?: "sv" | "en";
   /** Interactions before measuring (for example choosing a tab). */
   steps?: Step;
 };
@@ -206,6 +208,14 @@ const scenarios: Scenario[] = [
     replies: controlReplies,
   },
   {
+    // Its English sentences are the longer ones.
+    name: "control-minne-en",
+    resource: "control",
+    result: memoryStatus,
+    replies: controlReplies,
+    locale: "en",
+  },
+  {
     name: "control-anslutningar",
     resource: "control",
     result: bigConnections,
@@ -252,11 +262,15 @@ for (const scenario of scenarios) {
       page,
     }) => {
       await page.clock.setFixedTime(FIXTURE_NOW);
+      const locale = scenario.locale ?? "sv";
       const opened = await openSimulatedApp(page, {
-        resource: readBuiltApp(scenario.resource, "sv"),
+        resource: readBuiltApp(scenario.resource, locale),
         width: combo.width,
         height: 1600,
-        hostContext: (combo.offer ? hostOffer : hostInline)(combo.theme),
+        hostContext: (combo.offer ? hostOffer : hostInline)(
+          combo.theme,
+          locale,
+        ),
         // A host that proxies tools: the strip would show here if inline cards had one.
         hostCapabilities: { serverTools: {}, message: {} },
         replies: scenario.replies,

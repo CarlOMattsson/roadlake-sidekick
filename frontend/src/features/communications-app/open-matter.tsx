@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomTarget } from "../mcp-apps/room-types";
 import { PlusIcon } from "../mcp-apps/ui/icons";
 import { DraftCard, DraftPane } from "./draft-pane";
-import { draftForm, sentDraft } from "./draft-state";
+import { draftForm, sentDraft } from "./server-draft";
 import { ItemPane } from "./item-pane";
 import type { CommunicationsLabels } from "./labels";
 import type { PollOutcome } from "./queue-state";

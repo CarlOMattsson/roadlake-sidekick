@@ -20,7 +20,7 @@
    soft shadow, 48 high at least. A tick in the success line colour, the message in row type, then the actions as
    compact tertiary buttons at the end, the last one 4 from the edge. When the message and a long action ("Ångra
    klarmarkering") do not fit side by side, the actions take a line of their own at the end, so the message keeps
-   its width. */
+   its width. The message asks for 9.5rem: beside a short "Ångra" it fits a card at 320 px. */
 .sk-receipt {
   display: flex;
   flex-wrap: wrap;
@@ -43,7 +43,7 @@
   color: var(--sk-success-line);
 }
 .sk-receipt .sk-receipt__message {
-  flex: 1 1 10rem;
+  flex: 1 1 9.5rem;
   min-width: 0;
   margin: var(--sk-s2) 0;
   font: var(--sk-type-row);

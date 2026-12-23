@@ -14,6 +14,7 @@ from sidekick.owner_export.catalogue import (
     COLLECTIONS_ADDED_IN_FORMAT_15,
     EXPORT_FORMAT_VERSION,
     EXPORT_SOURCES,
+    FORMAT_WITHOUT_ATTACHMENTS,
     FORMAT_WITHOUT_DELIVERIES,
     FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PRIORITIES,
@@ -153,7 +154,6 @@ def _document(
 
 
 def test_the_export_carries_the_board_the_priorities_and_the_links_of_format_15() -> None:
-    assert EXPORT_FORMAT_VERSION == 18
     assert {"priority_boards", "priorities", "priority_links"} == COLLECTIONS_ADDED_IN_FORMAT_15
     assert FORMAT_WITHOUT_PRIORITIES == 14
     names = [source.name for source in EXPORT_SOURCES]
@@ -163,7 +163,7 @@ def test_the_export_carries_the_board_the_priorities_and_the_links_of_format_15(
 
     document = _document(links=[_link()], domains=[_blank("domains", DOMAIN_ID)])
 
-    assert document["format_version"] == 18
+    assert document["format_version"] == EXPORT_FORMAT_VERSION
     counts = verify_export(document).collection_counts
     assert (counts["priority_boards"], counts["priorities"], counts["priority_links"]) == (1, 1, 1)
     verify_restorable(document)
@@ -190,14 +190,15 @@ def test_a_priority_row_has_no_link_columns_and_carries_the_interpretation() -> 
 
 
 def test_the_head_and_the_heads_each_format_keeps() -> None:
-    assert SCHEMA_HEAD == "136_draft_withdrawn_recipients"
+    assert SCHEMA_HEAD == "137_communication_attachments"
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {SCHEMA_HEAD}
     # Migrations 134, 135 and 136 add columns that are never exported, so format 18 is read at
     # 133, 134, 135 and 136.
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_ATTACHMENTS] == {
         "133_review_log_supersedes",
         "134_step_status_before_completion",
         "135_draft_approval_withdrawn",
-        SCHEMA_HEAD,
+        "136_draft_withdrawn_recipients",
     }
     # Migration 131 adds the pairing window and its requests, which are never exported.
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_DELIVERIES] == {

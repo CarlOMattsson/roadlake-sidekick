@@ -48,6 +48,11 @@ läsa det, kan inte ändra något och har ingen åtkomst till Dagboken. Lägg ti
 (`docker compose --env-file selfhost.env up -d --force-recreate api`). Om Claude inte märker ändringen: ta
 bort anslutningen och lägg till den igen.
 
+Ett svar kan ha bilagor uppräknade, eller vara tänkt som ett utkast som Claude sparar i mejltjänsten så att du skickar det
+själv. Ditt godkännande täcker då det valet och varje fils namn, typ, storlek och kontrollsumma. Uppgifterna är vad Claude
+anger: Sidekick tar aldrig emot eller öppnar någon fil och kan därför inte veta om filen som skickas är den du godkände. Appen
+erbjuder godkännande av ett sådant svar bara när den kan visa allt.
+
 **Långsamma klienter.** API:et ger en publik begäran en enda tidsgräns för att hela kroppen ska hinna fram, så en klient
 som droppar byte för byte får `408 Request Timeout` i stället för att binda en arbetare:
 `SIDEKICK_BODY_READ_TIMEOUT_SECONDS` (förval 30) för begäranden i allmänhet och den kortare

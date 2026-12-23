@@ -362,6 +362,13 @@ function DraftPreview({
   const { read } = open;
   const checked = item.checked_at ? Date.parse(item.checked_at) : Number.NaN;
   const draft = read.phase === "ready" ? read.draft : undefined;
+  // What the approval is about besides the text; it is given in Communications, which shows each file.
+  const way = [
+    draft?.mode ? words.draftWay[draft.mode] : null,
+    draft?.files ? words.draftFiles(draft.files) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div
       ref={boxRef}
@@ -404,6 +411,7 @@ function DraftPreview({
           <p className="start-next__text">{draft.body}</p>
         </div>
       ) : null}
+      {draft && way ? <p className="sk-card__meta">{way}</p> : null}
       <p className="sk-card__meta">
         {Number.isNaN(checked)
           ? words.draftHandOff

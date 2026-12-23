@@ -23,21 +23,29 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
-import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Final, Literal, cast
 from uuid import UUID
 
-from sidekick.shared.errors import (
-    ConflictError,
-    FieldValidationError,
-    PermissionDeniedError,
-    ValidationError,
+from sidekick.communications.domain.attachments import (
+    Attachment,
+    AttachmentChange,
+    clean_attachments,
+    net_attachment_change,
 )
+from sidekick.communications.domain.text_rules import EMOJI_STYLE, JOINERS, check_body, check_seen
+from sidekick.communications.domain.withdrawal import (
+    WITHDRAWING_UPDATE,
+    WITHDRAWN_FIELDS,
+    RecipientChange,
+    WithdrawnField,
+    net_recipient_change,
+    withdrawn_union,
+)
+from sidekick.shared.errors import ConflictError, PermissionDeniedError, ValidationError
 from sidekick.shared.types import UNSET, UnsetType
 
 MAX_TITLE_CHARS: Final = 120
@@ -49,26 +57,6 @@ MAX_RECIPIENTS: Final = 20
 MAX_RECIPIENT_CHARS: Final = 320
 """A display name with an address; the address alone may be 254 characters."""
 MAX_SUBJECT_CHARS: Final = 200
-WithdrawnField = Literal["recipients", "account", "subject", "thread", "body"]
-WITHDRAWN_FIELDS: Final[tuple[WithdrawnField, ...]] = (
-    "recipients",
-    "account",
-    "subject",
-    "thread",
-    "body",
-)
-"""The parts of a reply whose change takes an approval away, in the order a reader is told them:
-who it goes to, which service and account (and the destination label) it goes through, the
-subject, the message it answers, and the text."""
-_WITHDRAWING_UPDATE: Final[Mapping[str, WithdrawnField]] = {
-    "recipients": "recipients",
-    "provider": "account",
-    "account_label": "account",
-    "destination_label": "account",
-    "subject": "subject",
-    "reply_target": "thread",
-    "body": "body",
-}
 MAX_ITEMS_PER_CALL: Final = 10
 """Matters one `save_communication_items` call may create or change."""
 MAX_MODEL_STATE_CHANGES: Final = 3
@@ -83,6 +71,9 @@ DETAIL_DRAFTS: Final = 2
 DIGEST_VERSION: Final = "v1"
 """The digest of a draft that names no service to send through."""
 DESTINATION_DIGEST_VERSION: Final = "v2"
+"""The digest of a reply that is to be sent and has no attachments."""
+ATTACHMENT_DIGEST_VERSION: Final = "v3"
+"""The digest of a reply with attachments, or one to be left as a draft at the service."""
 
 Editor = Literal["owner", "assistant"]
 """Who made a change: the owner in the app, or the assistant (Claude) through a tool."""
@@ -135,6 +126,14 @@ class Resolution(StrEnum):
     OTHER = "other"
 
 
+# What the owner's approval lets happen to a reply. A comment, not a docstring: a docstring would
+# be repeated in every tool schema that names the mode.
+class DeliveryMode(StrEnum):
+    SEND = "send"
+    PROVIDER_DRAFT = "provider_draft"
+    """Left as a draft at the service, for the owner to send; it does not approve sending."""
+
+
 class DraftState(StrEnum):
     """Where a draft stands, from the first words to an honest outcome."""
 
@@ -142,6 +141,7 @@ class DraftState(StrEnum):
     READY_FOR_REVIEW = "ready_for_review"
     APPROVED = "approved"
     DELIVERY_PENDING = "delivery_pending"
+    PROVIDER_DRAFT = "provider_draft"
     SENT = "sent"
     FAILED = "failed"
     DELIVERY_UNKNOWN = "delivery_unknown"
@@ -158,6 +158,7 @@ class DraftAction(StrEnum):
     APPROVE = "approve"
     REVOKE = "revoke"
     BEGIN = "begin"
+    REPORT_DRAFTED = "report_drafted"
     REPORT_SENT = "report_sent"
     REPORT_FAILED = "report_failed"
     REPORT_UNKNOWN = "report_unknown"
@@ -177,6 +178,7 @@ DRAFT_PERFORMERS: Final[Mapping[DraftAction, frozenset[Performer]]] = {
     DraftAction.APPROVE: _OWNER,
     DraftAction.REVOKE: _OWNER,
     DraftAction.BEGIN: _ASSISTANT,
+    DraftAction.REPORT_DRAFTED: _ASSISTANT,
     DraftAction.REPORT_SENT: _ASSISTANT,
     DraftAction.REPORT_FAILED: _ASSISTANT,
     DraftAction.REPORT_UNKNOWN: _ASSISTANT,
@@ -207,6 +209,12 @@ DRAFT_TRANSITIONS: Final[Mapping[tuple[DraftState, DraftAction], DraftState]] = 
     (DraftState.DELIVERY_UNKNOWN, DraftAction.REPORT_SENT): DraftState.SENT,
     (DraftState.DELIVERY_UNKNOWN, DraftAction.REPORT_FAILED): DraftState.FAILED,
     (DraftState.DELIVERY_UNKNOWN, DraftAction.REOPEN): DraftState.EDITING,
+    # A draft left at the service waits for its owner there, without a time limit, until it was
+    # sent or thrown away; nothing here changes it meanwhile.
+    (DraftState.DELIVERY_PENDING, DraftAction.REPORT_DRAFTED): DraftState.PROVIDER_DRAFT,
+    (DraftState.DELIVERY_UNKNOWN, DraftAction.REPORT_DRAFTED): DraftState.PROVIDER_DRAFT,
+    (DraftState.PROVIDER_DRAFT, DraftAction.REPORT_SENT): DraftState.SENT,
+    (DraftState.PROVIDER_DRAFT, DraftAction.REPORT_FAILED): DraftState.FAILED,
     (DraftState.FAILED, DraftAction.CANCEL): DraftState.CANCELLED,
     (DraftState.FAILED, DraftAction.REOPEN): DraftState.EDITING,
 }
@@ -332,14 +340,6 @@ class ReplyTarget:
 
 
 @dataclass(frozen=True, slots=True)
-class RecipientChange:
-    """Recipients added to and removed from a reply, each as written, in the order they came."""
-
-    added: tuple[str, ...] = ()
-    removed: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
 class Draft:
     """A reply. `approved_digest` and `approved_at` are written by the owner's approval only and
     mean nothing on their own: `delivery.approval_is_valid` is the one test of an approval."""
@@ -374,6 +374,11 @@ class Draft:
     added and removed again, or removed and added back, is in neither list. None when no edit has
     touched the recipients (or the trace was written before this was kept); cleared with the
     rest of the trace by the next approval."""
+    delivery_mode: DeliveryMode = DeliveryMode.SEND
+    attachments: tuple[Attachment, ...] = ()
+    """The files that go with the reply, in order, as the assistant describes them."""
+    approval_withdrawn_attachments: AttachmentChange | None = None
+    """The attachments added and removed since the approval, netted like the recipients."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -406,6 +411,8 @@ class DraftChange:
     recipients: tuple[str, ...] | UnsetType = UNSET
     subject: str | UnsetType | None = UNSET
     reply_target: ReplyTarget | UnsetType | None = UNSET
+    delivery_mode: DeliveryMode | UnsetType = UNSET
+    attachments: tuple[Attachment, ...] | UnsetType = UNSET
 
 
 def digest(body: str, destination_label: str | None) -> str:
@@ -423,30 +430,47 @@ def _canonical_digest(value: list[object]) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+def digest_version(draft: Draft) -> str:
+    """The version of the digest the draft as it is now has. `v3` is used only where it says more
+    than `v2`, so a reply without attachments that is to be sent keeps the digest it had."""
+
+    if draft.provider is None:
+        return DIGEST_VERSION
+    if draft.attachments or draft.delivery_mode is not DeliveryMode.SEND:
+        return ATTACHMENT_DIGEST_VERSION
+    return DESTINATION_DIGEST_VERSION
+
+
 def draft_digest(draft: Draft) -> str:
     """The digest of everything that would be sent, computed from the draft as it is now.
 
     A draft that names a service has version `v2`: sha256 over canonical JSON of
     `["v2", body, provider, account_label, recipients, subject, reply_target]`, where
     `recipients` keeps the order the room shows and `reply_target` is `null` or the list
-    `[kind, provider, account_ref, external_id, instance_ref, url]`. One without a service keeps
-    `v1`. An approval is bound to this value, so its composition changes only with a new version.
+    `[kind, provider, account_ref, external_id, instance_ref, url]`. One with attachments, or to
+    be left as a draft at the service, has version `v3`: the same list followed by
+    `delivery_mode` and by `[file_name, media_type, size_bytes, sha256]` for each attachment, in
+    the order shown. One without a service keeps `v1`. An approval is bound to this value, so its
+    composition changes only with a new version.
     """
 
     if draft.provider is None:
         return digest(draft.body, draft.destination_label)
     target = draft.reply_target
-    return _canonical_digest(
-        [
-            DESTINATION_DIGEST_VERSION,
-            draft.body,
-            draft.provider.value,
-            draft.account_label,
-            list(draft.recipients),
-            draft.subject,
-            None if target is None else list(target.covered),
-        ]
-    )
+    version = digest_version(draft)
+    covered: list[object] = [
+        version,
+        draft.body,
+        draft.provider.value,
+        draft.account_label,
+        list(draft.recipients),
+        draft.subject,
+        None if target is None else list(target.covered),
+    ]
+    if version == ATTACHMENT_DIGEST_VERSION:
+        covered.append(draft.delivery_mode.value)
+        covered.append([attachment.covered for attachment in draft.attachments])
+    return _canonical_digest(covered)
 
 
 def state_as_of(state: ItemState, deferred_until: datetime | None, now: datetime) -> ItemState:
@@ -516,7 +540,7 @@ def clean_account_label(value: str | None) -> str | None:
         return None
     if len(label) > MAX_ACCOUNT_LABEL_CHARS:
         raise ValidationError(f"account label must be at most {MAX_ACCOUNT_LABEL_CHARS} characters")
-    _check_seen("account_label", label, _EMOJI_STYLE)
+    check_seen("account_label", label, EMOJI_STYLE)
     return label
 
 
@@ -530,83 +554,8 @@ def clean_label(value: str | None) -> str | None:
         raise ValidationError(
             f"destination label must be at most {MAX_DESTINATION_CHARS} characters"
         )
-    _check_seen("label", label, _EMOJI_STYLE)
+    check_seen("label", label, EMOJI_STYLE)
     return label
-
-
-_EMOJI_STYLE: Final = frozenset("\ufe0e\ufe0f")
-"""The variation selectors that show a symbol as text or as an emoji; allowed where text is."""
-_JOINERS: Final = _EMOJI_STYLE | frozenset("\u200c\u200d")
-"""Zero-width characters that emoji and some scripts need; allowed in a subject and
-the text."""
-_BODY_ALLOWED: Final = _JOINERS | frozenset("\n\t")
-MAX_NAMED_CHARACTERS: Final = 3
-"""Hidden characters a refusal names."""
-_BLANK: Final = frozenset(
-    "\u034f\u115f\u1160\u17b4\u17b5\u2065\u2800\u3164\uffa0"
-    + "".join(
-        map(
-            chr,
-            (
-                *range(0x180B, 0x1810),
-                *range(0xFE00, 0xFE10),
-                *range(0xFFF0, 0xFFF9),
-                *range(0xE0000, 0xE1000),
-            ),
-        )
-    )
-)
-"""Characters that show nothing although Unicode does not file them as controls: the Hangul
-fillers, the empty braille cell, the variation selectors, and the code points it sets aside to be
-ignored, with the whole block of the tag characters."""
-
-
-def _hidden_in(value: str, allowed: frozenset[str]) -> tuple[str, ...]:
-    """The control, zero-width, blank and direction-changing characters of a text, each once, in
-    the order they come: the owner cannot see them, so what the room shows would not be what is
-    sent."""
-
-    return tuple(dict.fromkeys(c for c in value if _is_hidden(c) and c not in allowed))
-
-
-def _is_hidden(character: str) -> bool:
-    return character in _BLANK or unicodedata.category(character) in {"Cc", "Cf"}
-
-
-def _refuse_hidden(field: str, hidden: tuple[str, ...]) -> None:
-    """Refuse a field with hidden characters, naming them: nobody can look for what does not show.
-
-    The row reaches the caller (`FieldValidationError`), so it holds the names of the characters
-    and nothing else of the text.
-    """
-
-    if hidden:
-        names = ", ".join(
-            f"U+{ord(c):04X} {unicodedata.name(c, 'CONTROL CHARACTER')}"
-            for c in hidden[:MAX_NAMED_CHARACTERS]
-        )
-        raise FieldValidationError([f"{field}: remove the invisible characters {names}"])
-
-
-def _check_seen(field: str, value: str, allowed: frozenset[str] = frozenset()) -> None:
-    _refuse_hidden(field, _hidden_in(value, allowed))
-
-
-def hidden_in_body(body: str) -> tuple[str, ...]:
-    """The characters of a reply's text its owner cannot see, each once, in the order they come.
-
-    Line breaks (also as Windows writes them), tabs, and what emoji and some scripts are joined
-    with are part of ordinary text. Everything else that shows nothing, or turns the direction the
-    text is read in, would be sent without the owner having seen it.
-    """
-
-    return _hidden_in(body.replace("\r\n", "\n"), _BODY_ALLOWED)
-
-
-def check_body(body: str) -> None:
-    """Refuse a text its owner cannot see all of."""
-
-    _refuse_hidden("body", hidden_in_body(body))
 
 
 def clean_recipients(values: tuple[str, ...]) -> tuple[str, ...]:
@@ -620,7 +569,7 @@ def clean_recipients(values: tuple[str, ...]) -> tuple[str, ...]:
             raise ValidationError("a recipient must not be blank")
         if len(recipient) > MAX_RECIPIENT_CHARS:
             raise ValidationError(f"a recipient must be at most {MAX_RECIPIENT_CHARS} characters")
-        _check_seen("recipients", recipient)
+        check_seen("recipients", recipient)
     return cleaned
 
 
@@ -632,7 +581,7 @@ def clean_subject(value: str | None) -> str | None:
         return None
     if len(subject) > MAX_SUBJECT_CHARS:
         raise ValidationError(f"subject must be at most {MAX_SUBJECT_CHARS} characters")
-    _check_seen("subject", subject, _JOINERS)
+    check_seen("subject", subject, JOINERS)
     return subject
 
 
@@ -853,7 +802,7 @@ def apply_draft_change(
                 updates["approval_withdrawn_at"] = (
                     now if current.approval_withdrawn_at is None else current.approval_withdrawn_at
                 )
-                updates["approval_withdrawn_fields"] = _withdrawn_union(
+                updates["approval_withdrawn_fields"] = withdrawn_union(
                     current.approval_withdrawn_fields, withdrawn
                 )
                 # A row from before migration 136 has "recipients" in its fields but no trace
@@ -864,6 +813,12 @@ def apply_draft_change(
                         current.approval_withdrawn_recipients,
                         current.recipients,
                         cast("tuple[str, ...]", updates["recipients"]),
+                    )
+                if "attachments" in withdrawn:
+                    updates["approval_withdrawn_attachments"] = net_attachment_change(
+                        current.approval_withdrawn_attachments,
+                        current.attachments,
+                        cast("tuple[Attachment, ...]", updates["attachments"]),
                     )
     if state is DraftState.CANCELLED:
         updates["closed_at"] = now
@@ -879,60 +834,11 @@ def _withdrawn_by(current: Draft, updates: Mapping[str, object]) -> tuple[Withdr
     """The parts of an approved reply that `updates` really change, in `WITHDRAWN_FIELDS` order."""
 
     touched = {
-        _WITHDRAWING_UPDATE[name]
+        WITHDRAWING_UPDATE[name]
         for name, value in updates.items()
-        if name in _WITHDRAWING_UPDATE and getattr(current, name) != value
+        if name in WITHDRAWING_UPDATE and getattr(current, name) != value
     }
     return tuple(part for part in WITHDRAWN_FIELDS if part in touched)
-
-
-_ADDRESS: Final = re.compile(r"<([^<>\s]+)>\s*$")
-
-
-def _recipient_key(recipient: str) -> str:
-    """The address a recipient goes to, compared without case: `Anna <a@x>` and `a@x` are one."""
-
-    found = _ADDRESS.search(recipient)
-    return (found.group(1) if found else recipient).strip().lower()
-
-
-def net_recipient_change(
-    earlier: RecipientChange | None, before: tuple[str, ...], after: tuple[str, ...]
-) -> RecipientChange:
-    """`earlier` with the move from `before` to `after` laid on top. Who an earlier edit added and
-    this one removes (or the other way round) drops out, so the result always compares the
-    recipients at the approval with the recipients now."""
-
-    added = list((earlier or RecipientChange()).added)
-    removed = list((earlier or RecipientChange()).removed)
-    kept_before = {_recipient_key(one) for one in before}
-    kept_after = {_recipient_key(one) for one in after}
-    for one in after:
-        key = _recipient_key(one)
-        if key in kept_before:
-            continue
-        if any(_recipient_key(gone) == key for gone in removed):
-            removed = [gone for gone in removed if _recipient_key(gone) != key]
-        elif all(_recipient_key(came) != key for came in added):
-            added.append(one)
-    for one in before:
-        key = _recipient_key(one)
-        if key in kept_after:
-            continue
-        if any(_recipient_key(came) == key for came in added):
-            added = [came for came in added if _recipient_key(came) != key]
-        elif all(_recipient_key(gone) != key for gone in removed):
-            removed.append(one)
-    return RecipientChange(added=tuple(added), removed=tuple(removed))
-
-
-def _withdrawn_union(
-    earlier: Iterable[WithdrawnField], later: Iterable[WithdrawnField]
-) -> tuple[WithdrawnField, ...]:
-    """The parts named in either trace, each once, in `WITHDRAWN_FIELDS` order."""
-
-    parts = {*earlier, *later}
-    return tuple(part for part in WITHDRAWN_FIELDS if part in parts)
 
 
 def _draft_content_updates(current: Draft, change: DraftChange) -> dict[str, object]:
@@ -951,10 +857,13 @@ def _draft_content_updates(current: Draft, change: DraftChange) -> dict[str, obj
 
 
 def _destination_updates(current: Draft, change: DraftChange) -> dict[str, object]:
-    """The service, account, recipients, subject and reply target after `change`.
+    """The service, account, recipients, subject, reply target, attachments and delivery mode
+    after `change`.
 
-    All of them belong to one service: naming another (or none) clears what the old one had, unless
-    the same change names it anew, so a reply never keeps the recipients of a service it left.
+    All but the mode belong to one service: naming another (or none) clears what the old one had,
+    unless the same change names it anew, so a reply never keeps the recipients or the files of a
+    service it left. The mode is what the owner wants done, so it stays with another service and
+    goes back to `send` only when there is no service at all.
     """
 
     provider = current.provider if isinstance(change.provider, UnsetType) else change.provider
@@ -968,7 +877,10 @@ def _destination_updates(current: Draft, change: DraftChange) -> dict[str, objec
             "recipients": (),
             "subject": None,
             "reply_target": None,
+            "attachments": (),
         }
+        if provider is None:
+            updates["delivery_mode"] = DeliveryMode.SEND
     if not isinstance(change.account_label, UnsetType):
         updates["account_label"] = clean_account_label(change.account_label)
     if not isinstance(change.recipients, UnsetType):
@@ -977,7 +889,16 @@ def _destination_updates(current: Draft, change: DraftChange) -> dict[str, objec
         updates["subject"] = clean_subject(change.subject)
     if not isinstance(change.reply_target, UnsetType):
         updates["reply_target"] = change.reply_target
-    if provider is None and any(value for name, value in updates.items() if name != "provider"):
+    if not isinstance(change.attachments, UnsetType):
+        updates["attachments"] = clean_attachments(change.attachments)
+    if not isinstance(change.delivery_mode, UnsetType):
+        updates["delivery_mode"] = change.delivery_mode
+    if provider is None and (
+        updates.get("delivery_mode", DeliveryMode.SEND) is not DeliveryMode.SEND
+        or any(
+            value for name, value in updates.items() if name not in {"provider", "delivery_mode"}
+        )
+    ):
         raise ValidationError("name the service the reply goes through")
     if provider not in SUBJECT_SERVICES and updates.get("subject"):
         raise ValidationError("only an e-mail has a subject")

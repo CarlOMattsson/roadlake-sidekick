@@ -503,9 +503,10 @@ test("the inline card says the source, and what is covered when nothing waits", 
     },
   });
   const card = busy.app.locator(".comm-card");
-  await expect(card.locator("li").first()).toContainText(
-    "Anna Andersson · Gmail",
-  );
+  // The card's row says the person, then what is needed (Svar, no draft yet), then the source, in that order.
+  await expect(
+    card.locator("li").first().locator(".sk-row-secondary"),
+  ).toHaveText("Anna Andersson · Svar · Gmail");
   await expect(card).not.toContainText("kontrollerad");
   await shot(page, busy.app, "card-source-375-light");
   for (const theme of ["light", "dark"] as const) {

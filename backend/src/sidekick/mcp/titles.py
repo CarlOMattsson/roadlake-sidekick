@@ -135,8 +135,8 @@ TOOL_TITLES: dict[str, LocalizedText] = {
     "poll_communications": {"sv": "Uppdatera kommunikation", "en": "Refresh communications"},
     "decide_communication_draft": {"sv": "Besluta om svar", "en": "Decide on a reply"},
     "begin_communication_delivery": {
-        "sv": "Hämta godkänt svar för att skicka",
-        "en": "Take an approved reply to send",
+        "sv": "Hämta godkänt svar",
+        "en": "Take an approved reply",
     },
     "record_communication_delivery": {
         "sv": "Notera hur det gick att skicka",

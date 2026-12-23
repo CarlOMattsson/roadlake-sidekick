@@ -220,6 +220,7 @@ CONFLICT_REASONS: tuple[str, ...] = (
     "library_item_processed",
     "fact_already_decided",
     "matter_resolved",
+    "client_update_required",
     "trash_changed",
 )
 

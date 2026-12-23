@@ -7,8 +7,9 @@ reply is the exception: it can be read until a worker has erased it.
 
 `purge` erases expired source context and reviews older than 90 days; a matter keeps its
 `last_checked_at`. `settle_silent_attempts` writes an overdue attempt down as unknown, and nothing
-is tried again. `purge_sent_texts` erases the text of a reply sent 24 hours ago when the matter's
-source is reference only, with the digests that could confirm a guess of it.
+is tried again. `purge_sent_texts` erases the text of a reply
+sent, or saved as a draft at the service, 24 hours ago when the matter's source is reference only,
+with its attachments and the digests that could confirm a guess of it.
 
 Each run handles a bounded batch and only counts are returned, so the caller can log counts and
 nothing else. The last two take one draft at a time, in a transaction of its own and under the locks
@@ -98,18 +99,22 @@ def purge_sent_texts(
     now: Callable[[], datetime],
     policy_of: Callable[[SourceKind], ContextPolicy],
 ) -> int:
-    """Erase the text of sent replies past their time; returns how many. The matter keeps its place
-    in the queue: nothing happened that the owner needs to look at."""
+    """Erase the text of replies past their time, sent or saved as a draft at the service; returns
+    how many. The matter keeps its place in the queue: nothing happened that the owner needs to
+    look at."""
 
     kept = [kind for kind in SourceKind if policy_of(kind) is not ContextPolicy.REFERENCE_ONLY]
 
     def erase(session: TxSession, owner_id: UUID, draft_id: UUID) -> bool:
         item, draft = lock_draft(store, session, owner_id, draft_id, include_trashed=True)
         moment = now()
-        expires_at = sent_text_expires_at(draft, policy_of(item.source_kind))
+        attempts = store.attempts_of(session, owner_id, draft_id)
+        drafted_at = attempts[0].drafted_at if attempts else None
+        expires_at = sent_text_expires_at(draft, policy_of(item.source_kind), drafted_at)
         if expires_at is None or moment < expires_at:
             return False
-        store.save_purged_draft(session, purge_sent_text(draft, now=moment), draft.version)
+        purged = purge_sent_text(draft, now=moment, drafted_at=drafted_at)
+        store.save_purged_draft(session, purged, draft.version)
         return True
 
     found = store.transaction(

@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.api.app import Container, create_container
-from sidekick.owner_export.catalogue import ExportRefused
+from sidekick.owner_export.catalogue import EXPORT_FORMAT_VERSION, ExportRefused
 from sidekick.owner_export.document import export_checksum
 from sidekick.owner_export.export import OwnerExportService
 from sidekick.owner_export.restore import OwnerRestoreService
@@ -208,7 +208,7 @@ def test_an_export_carries_the_library_and_not_the_vault_manifest(env: Env) -> N
     document = env.export()
 
     counts = document["manifest"]["collection_counts"]
-    assert document["format_version"] == 18
+    assert document["format_version"] == EXPORT_FORMAT_VERSION
     assert {name: counts[name] for name in counts if name.startswith("library_")} == {
         "library_settings": 1,
         "library_items": 3,

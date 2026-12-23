@@ -538,6 +538,13 @@
   justify-content: flex-end;
   gap: var(--sk-s2);
 }
+/* The buttons name what is approved in full: at large text the words take two lines rather than widen the letter. */
+.sidekick-communications .comm-draft__actions > .sk-btn {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
 /* A decision about what is sent is drawn as tall as the other full controls, not as a compact one. */
 .sidekick-communications .comm-draft__actions > .sk-btn--compact {
   min-height: var(--sk-tap);
@@ -679,6 +686,9 @@
     .comm-paper__foot,
     .comm-letter__id,
     .comm-letter__name,
+    .comm-letter__more > summary,
+    .comm-file__facts,
+    .comm-hint,
     dt
   ) {
   color: var(--sk-fg);
@@ -705,7 +715,7 @@
 }
 .sidekick-communications
   .comm-letter[data-form="approved"]
-  > .comm-letter__head {
+  > :is(.comm-letter__head, .comm-files) {
   border-color: var(--sk-border);
 }
 /* The names share a column as wide as the longest of them; at large text the value moves under its name. */
@@ -717,7 +727,7 @@
 }
 .sidekick-communications .comm-letter__fact > dt {
   flex: none;
-  min-width: 3.375rem;
+  min-width: 3.75rem;
   color: var(--sk-muted);
 }
 .sidekick-communications .comm-letter__fact > dd {
@@ -825,6 +835,94 @@
   font: var(--sk-type-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* The files that go with the reply: under its text after a hairline, a name in the text's own size over what it is. */
+.sidekick-communications .comm-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s2);
+  padding-block-start: var(--sk-s3);
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-communications .comm-files__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--sk-s3);
+}
+.sidekick-communications .comm-files__title {
+  margin: 0;
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-semibold);
+}
+/* The way past a long list is a whole tap high, and its words line up with the column's edges on either line. */
+.sidekick-communications .comm-files__head > .sk-btn {
+  min-height: var(--sk-tap);
+  margin-inline: calc(var(--sk-s4) * -1);
+}
+.sidekick-communications .comm-files__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sidekick-communications .comm-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* A name breaks where it must; its ending stays in one piece, so ".pdf.exe" is never read as ".pdf". */
+.sidekick-communications .comm-file__name {
+  min-width: 0;
+  font: var(--sk-type-body);
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sidekick-communications .comm-file__ending {
+  white-space: nowrap;
+}
+.sidekick-communications .comm-file__facts {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  overflow-wrap: anywhere;
+}
+.sidekick-communications .comm-file[data-mark="removed"] {
+  color: var(--sk-muted);
+}
+/* A shortened name is the button for the whole one, which then stands under it. */
+.sidekick-communications .comm-file__more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+  min-height: var(--sk-tap);
+  cursor: pointer;
+  list-style: none;
+}
+.sidekick-communications .comm-file__more > summary::-webkit-details-marker {
+  display: none;
+}
+.sidekick-communications .comm-file__more > summary > svg {
+  flex: none;
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-file__more[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.sidekick-communications .comm-file__whole {
+  display: block;
+  margin-block-end: var(--sk-s1);
+  padding-inline-start: var(--sk-s3);
+  border-inline-start: 2px solid var(--sk-line);
+}
+/* While the draft is written the files stand under the text field, read only. */
+.sidekick-communications .comm-draft__files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s2);
 }
 /* A link out: underlined words and the glyph for leaving. Its target reaches past it to a whole one, and the rows stay
    as close as the others. */

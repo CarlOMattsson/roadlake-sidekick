@@ -35,20 +35,33 @@ test("Task view: no frame of its own, the status and due date are property chips
     await expect(chip).toHaveClass(/sk-chip/);
     expect((await box(chip)).height).toBeGreaterThanOrEqual(44);
   }
-  // The family's compact primary: as wide as its text, one line, 44 high like the chips beside it, last of its row.
+  // The family's compact primary: 44 high like the rows under it, first of the list of properties. It names the Steps it
+  // marks too ("Markera uppgiften och 12 steg som klara"), so at 320 px it takes the row and a second line, never more
+  // than the row and never cut.
   const done = app.locator("button.work-task-done").first();
   await expect(done).toBeVisible();
   const [doneBox, rowBox] = await Promise.all([
     box(done),
     box(done.locator("xpath=..")),
   ]);
-  expect(doneBox.width).toBeLessThan(rowBox.width - 1);
+  await expect(done).toHaveText("Markera uppgiften och 12 steg som klara");
+  expect(doneBox.y).toBeCloseTo(rowBox.y, 0);
+  expect(doneBox.width).toBeLessThanOrEqual(rowBox.width);
   expect(doneBox.height).toBeGreaterThanOrEqual(44);
-  expect((await style(done, "whiteSpace")).whiteSpace).toBe("nowrap");
+  // The text itself, not the button's scroll size: its ::after target reaches past the box on purpose.
   expect(
-    await done.evaluate(
-      (button) => button.parentElement?.lastElementChild === button,
-    ),
+    await done.evaluate((button) => {
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      const inner = text.getBoundingClientRect();
+      const outer = button.getBoundingClientRect();
+      return (
+        inner.left >= outer.left &&
+        inner.right <= outer.right &&
+        inner.top >= outer.top &&
+        inner.bottom <= outer.bottom
+      );
+    }),
   ).toBe(true);
   // A Step is a row of the row template: at least 48, the row padding over and under its text.
   const step = app
@@ -61,6 +74,15 @@ test("Task view: no frame of its own, the status and due date are property chips
     paddingTop: air,
     paddingBottom: air,
   });
+  // Where the text fits (390 px) the button is as wide as its text, on one line.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.locator("iframe").evaluate((frame) => {
+    frame.style.width = "390px";
+  });
+  await expect.poll(async () => (await box(done)).height).toBeCloseTo(44, 0);
+  expect((await box(done)).width).toBeLessThan(
+    (await box(done.locator("xpath=.."))).width - 1,
+  );
   expect(failures).toEqual([]);
 });
 

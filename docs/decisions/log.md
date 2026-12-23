@@ -60,6 +60,7 @@ Replaced decisions (D-036, D-051, D-056, D-085, D-086) are in the [archive](arch
 | D-098 | [Automations, suggestions and journal photos](#d-098---automations-suggestions-and-journal-photos) |
 | D-099 | [Communications: the host sends, the owner approves](#d-099---communications-the-host-sends-the-owner-approves) |
 | D-100 | [Priorities: one board, three tiers](#d-100---priorities-one-board-three-tiers) |
+| D-101 | [Communications: the approval covers attachments and delivery mode](#d-101---communications-the-approval-covers-attachments-and-delivery-mode) |
 
 ### D-004 - One set of use cases for HTTP and MCP
 
@@ -460,3 +461,20 @@ row is a short text with at most one link to a Domain, Project, Process or Conta
 periods, so a changed or removed row closes its period and the board can be read as it stood on any day. The board
 steers the assistant through a compact data block that travels with the reads Claude already makes and through a
 derived tie-break tier on linked records. A task's own priority is never rewritten.
+
+### D-101 - Communications: the approval covers attachments and delivery mode
+
+Status: Accepted (2026-12-23); an amendment to [ADR-015](adr/ADR-015-communications-send-approval.md) that builds on
+[D-099](#d-099---communications-the-host-sends-the-owner-approves). The app shows the
+attachments and the mode before the approval; an app that does not show them cannot approve such a draft.
+The approval of a reply now also covers its attachments and whether the reply is sent or saved as a draft at the mail
+service. Sidekick still never fetches and never sends, and only the owner approves, one draft at a time, in the app. A
+draft lists at most 10 attachments as metadata only: file name, media type, size and a SHA-256 hash when the host can
+compute one. Sidekick never stores, receives or opens a file, so the metadata is what the assistant states, and
+nothing guarantees that the attached file is the approved one. Saving a draft at the service needs the same approval as
+sending, and approving a draft does not approve sending. Any change to the attachments or the mode clears the approval.
+A reply saved as a draft has its own outcome, `drafted`, which later becomes `sent` or `failed` only after a check in the
+source; the text may have been changed at the service. A file that is too large fails with `attachment_too_large` and is
+never retried. For reference-only sources the attachment metadata is purged with the text, 24 hours after the reply was
+sent or drafted; for other sources it is kept with the text. The owner export carries the metadata, and file names,
+sizes and hashes never reach logs, search, memory or notifications.

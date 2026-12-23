@@ -1,12 +1,10 @@
-import type { DraftPart, Missing } from "./draft-state";
-import type { Decision, Delivery, SourceKind } from "./transport";
-
-/** How an approved reply goes out, as far as the draft says: in its thread, and through which service and account. */
-export type SendRoute = { thread: boolean; via: string | null };
+import type { DraftPart, Missing } from "./server-draft";
+import type { Decision, Delivery, DeliveryMode, SourceKind } from "./transport";
 
 /**
- * The words of approving a reply and of what became of it (ADR-015 §3, §4). English is the type, Swedish the default;
- * labels.ts hands them on as `approval`. They promise no more than Sidekick knows, and only about this reply: approving
+ * The words of approving a reply and of what became of it (ADR-015 §3, §4), whatever the approval allows; what differs
+ * between a sending and a draft at the service is in mode-labels.ts. English is the type, Swedish the default; labels.ts
+ * hands them on as `approval`. They promise no more than Sidekick knows, and only about this reply: approving
  * sends nothing, Claude sends it through the owner's connection when asked, and an outcome is what someone reported.
  */
 export const approvalEn = {
@@ -33,10 +31,14 @@ export const approvalEn = {
   noThreadTitle: "The matter has no thread of its own to compare with",
   otherThreadBody:
     "Check the link, the id and the account under Reply to before you approve.",
-  textErased: "The text has been erased.",
+  /** The names of files go with the text, and nothing is left that says whether there were any. */
+  textErased:
+    "The text has been erased, and the details of any attachments with it.",
+  /** The letter's row that names what the approval allows (mode-labels.ts `delivery`). */
+  delivery: "Delivery",
   hidden: "The text contains invisible characters",
   hiddenReview: (names: string) =>
-    `They would be sent without you seeing them, so the reply can’t be approved: ${names}. Ask Claude to write the text again.`,
+    `They would go along without you seeing them, so the reply can’t be approved: ${names}. Ask Claude to write the text again.`,
   hiddenWrite: (names: string) =>
     `It can’t be saved until they are gone: ${names}.`,
   /** What "Remove them" does besides taking them out. */
@@ -47,21 +49,14 @@ export const approvalEn = {
   askRewrite: "Ask Claude to rewrite",
   askRewriteText:
     "Write the reply in the matter I have open in Communications again without invisible characters, and set it to ready for review.",
-  /** Waiting for the owner. */
-  approve: "Approve draft",
-  /** The button once a change took an earlier approval: a new decision, not the old one. */
-  approveAgainButton: "Approve again",
   approving: "Approving…",
-  /** Said in bold over the approve button: in many apps the last dark button sends. */
-  approveLead: "Nothing is sent now.",
-  /** `connection` is one of `connections`: what Claude sends this reply through. */
-  approveHint: (connection: string) =>
-    `You approve the draft here. The approval lasts 24 hours. Claude sends it through ${connection} when you ask.`,
-  approveAgainHint: (connection: string) =>
-    `A new approval lasts 24 hours. Claude sends it through ${connection} when you ask.`,
   resolved: "The matter is resolved. Open it again to approve the reply.",
   notHere:
     "You can’t approve here. This app doesn’t support it, or the connection may not change anything.",
+  /** The reply holds something this version of the app does not know how to show, so it is not approved here. */
+  outdatedLead: "The app needs an update.",
+  outdatedHint:
+    "The reply holds something this version can’t show, so it can’t be approved here. In Claude: open the room again. On the phone: install the latest version.",
   missingTitle: "Can’t be approved yet",
   missing: (what: string) => `Missing: ${what}.`,
   missingNames: {
@@ -86,7 +81,12 @@ export const approvalEn = {
   /** Recipients a change added or removed since the approval, by name (or address), as this screen saw it. */
   recipientsAdded: (names: string) => `Recipient added: ${names}.`,
   recipientsRemoved: (names: string) => `Recipient removed: ${names}.`,
-  /** What else changed, after the recipients were named. */
+  /** The mode changed: what applies now, and what does not. */
+  modeNow: {
+    send: "The reply is now to be sent, not saved as a draft.",
+    provider_draft: "The reply is now to be saved as a draft, not sent.",
+  } satisfies Record<DeliveryMode, string>,
+  /** What else changed, after what could be named. */
   changedAlso: (parts: string) => `Also changed: ${parts}.`,
   /** The recipients changed and it can't be shown who: the owner is told to check them all. */
   recipientsUnknown: (count: number) =>
@@ -113,6 +113,8 @@ export const approvalEn = {
     subject: "the subject",
     thread: "the thread",
     text: "the text",
+    files: "the attachments",
+    delivery: "how it is delivered",
   } satisfies Record<DraftPart, string>,
   changedWhat: (parts: string) => `Changed: ${parts}.`,
   changedSince: (parts: string) => `Changed since you approved: ${parts}.`,
@@ -167,54 +169,26 @@ export const approvalEn = {
   reopenFailed: "The draft couldn’t be opened. Try again.",
   /** Approved. */
   until: (when: string) => `holds until ${when}`,
-  /** Said in bold once approved: the approval is not the sending, so the work is not done yet. */
-  approvedLead: "The draft is approved. Not sent yet.",
-  /** On the state line beside "Approved", until a sending is reported. */
-  notSent: "Not sent",
-  sendHint: (connection: string) =>
-    `Ask Claude to send it through ${connection} while the approval holds.`,
-  /**
-   * Where this view cannot ask Claude (the phone): the same sentence naming the reply by its subject, then the exact
-   * instruction to copy. The instruction changes nothing: only Claude's sending does, while the approval holds.
-   */
-  sendHintAbout: (subject: string, connection: string) =>
-    `Ask Claude to send your approved reply about “${subject}” through ${connection} while the approval holds.`,
-  /**
-   * `route.thread`: it answers a thread; `route.via`: the service and account it goes out through ("Gmail · Private"),
-   * as the draft's From line says it, or null when that is not known.
-   */
-  sendInstruction: (subject: string, route: SendRoute) =>
-    `Get my approved reply about “${subject}” in Sidekick and send it${
-      route.thread ? " in the same thread" : ""
-    }${route.via ? ` through ${route.via}` : ""}.`,
-  /**
-   * After the instruction and the asks, for Claude: the matter's id and the start of the approved version's digest, so
-   * two replies with one subject are not mixed up and an old copy cannot send a version approved no longer.
-   */
-  approvedCode: (itemId: string, digest: string) =>
-    `(Sidekick matter ${itemId}, draft digest starting ${digest.slice(0, 12)}. Send nothing unless that version is still approved.)`,
   /** The label over the instruction when `approvedCode` is copied with it. */
   approvedCodeNote: "Copies with a code for this exact version",
   /** After an ask about a matter, for Claude: which matter. */
   matterCode: (itemId: string) => `(Sidekick matter ${itemId}.)`,
   revoke: "Withdraw approval",
   revoking: "Withdrawing…",
-  askSend: "Ask Claude to send",
-  askSendText:
-    "Send the approved reply in the matter I have open in Communications.",
   asked: "Claude has your request. What happens shows here.",
   askFailed: "The request didn’t get through. Ask Claude in the conversation.",
   /** After the queue ring's name and its receipt, for a matter with a reply waiting: resolving it sends nothing. */
   resolveSendsNothing: "The reply is not sent.",
   resolvedDraftStays: "The draft stays, nothing was sent.",
+  /** The same for a reply that is a draft at the service. */
+  resolvedDraftedStays: (service: string) =>
+    `The draft stays in ${service}, not sent.`,
   /** A sent reply that only Claude reported: "Sent" is said only once the service has been checked. */
   reportedSent: "Reported as sent",
   /** The queue row of a sent reply the service itself confirmed; `draftShort.sent` is only reported. */
   rowSent: "reply sent",
   /** On its way, and what became of it. */
   taken: (when: string) => `Claude took the text ${when}`,
-  sendingHint: (service: string) =>
-    `No outcome is reported yet. If it takes long, check ${service} before you try again.`,
   tried: (when: string) => `tried ${when}`,
   /** A draft that has been tried and is written on again. */
   changedAt: (time: string) => `changed ${time}`,
@@ -225,26 +199,34 @@ export const approvalEn = {
     NonNullable<Delivery["evidence"]>,
     (service: string) => string
   >,
-  uncertainTitle: "It’s unclear whether the reply was sent",
-  uncertainBody: (service: string) =>
-    `Check ${service} to see if it got through before you try again. Otherwise it may be sent twice.`,
   askCheck: "Ask Claude to check",
-  askCheckText:
-    "Check in the source whether the reply in the matter I have open in Communications was sent, and record what you find. Don’t send it again.",
-  failedTitle: "The reply wasn’t sent",
-  failedWhy: {
-    declined_by_user: () => "You said no when Claude was about to send.",
-    connector_unavailable: (service: string) =>
-      `Claude couldn’t reach your connection to ${service}.`,
-    provider_error: (service: string) =>
-      `The reply was refused when it was to go through ${service}.`,
-    timeout: () => "It took too long.",
-    other: () => "The reason is not known.",
-  } satisfies Record<
-    NonNullable<Delivery["error_code"]>,
-    (service: string) => string
-  >,
+  /** Saved as a draft at the service: it waits there for the owner, for as long as they like. */
+  draftedTitle: (service: string) => `The reply is a draft in ${service}`,
+  draftedBody:
+    "It is not sent. You send it from there yourself. The text may have been changed there.",
+  /** Only a sending was approved, and a draft is what was reported. */
+  draftedInstead: "You approved that it was sent, but it was saved as a draft.",
+  draftedNext:
+    "Once you have sent it or thrown it away there, ask Claude to check, so that the matter says what happened.",
+  openDrafted: (service: string) => `Open the draft in ${service}`,
+  askDraftedText:
+    "Check in the source whether the draft reply in the matter I have open in Communications has been sent or thrown away, and record what you find. Send nothing and save nothing new.",
+  /** Sent after it was a draft there. */
+  sentFromDraft: (service: string) =>
+    `The reply was first a draft in ${service}. The text may have been changed there before it was sent.`,
+  /** Sent though the owner approved a draft, and no draft was ever reported. */
+  beyondTitle: "The reply was sent, but you approved only a draft",
+  beyondBody:
+    "No saved draft was reported first. If you didn’t send it yourself, it went beyond your approval.",
+  discardedTitle: (service: string) =>
+    `The draft in ${service} was thrown away`,
   reopenHint: "Open the draft again to change it. Then approve it again.",
+  /** A file was too large: the reply holds another file only once Claude has put it there. */
+  reopenSmaller:
+    "Open the draft again and ask Claude to switch to a smaller file. Then approve it again.",
+  /** What was thrown away or failed has no text left to open. */
+  reopenErased:
+    "The text is erased, so the draft can’t be opened again. Discard it to write a new one.",
   reopen: "Open again",
   reopening: "Opening…",
   openSent: "Open the sent message",
@@ -252,10 +234,14 @@ export const approvalEn = {
   /** A draft that was opened again while an earlier attempt is not settled, or turned out to be sent. */
   earlierTitle: "An earlier attempt is unclear",
   earlierBody: (service: string) =>
-    `Check ${service} to see if the reply already got through. Nothing more can be sent until that is settled.`,
+    `Check ${service} to see if the reply is already there. Nothing more can be sent or saved as a draft until that is settled.`,
+  earlierDraftedTitle: (service: string) =>
+    `An earlier version is a draft in ${service}`,
+  earlierDraftedBody:
+    "Nothing more can be sent or saved until that one is sent or thrown away there.",
   earlierSentTitle: "An earlier version was sent",
   earlierSentBody:
-    "This draft can’t be sent again. Discard it and write a new one.",
+    "This draft can’t be used again. Discard it and write a new one.",
   lockedTitle: "The reply has gone further",
   lockedBody:
     "Your text can’t be saved here any more. Copy it if you want to keep it.",
@@ -302,10 +288,11 @@ export const approvalSv: ApprovalLabels = {
   noThreadTitle: "Ärendet har ingen egen tråd att jämföra med",
   otherThreadBody:
     "Kontrollera länken, id:t och kontot under Svar på innan du godkänner.",
-  textErased: "Texten är raderad.",
+  textErased: "Texten och uppgifterna om eventuella bilagor är raderade.",
+  delivery: "Leverans",
   hidden: "Texten innehåller osynliga tecken",
   hiddenReview: (names) =>
-    `De skulle skickas utan att du ser dem, så svaret kan inte godkännas: ${names}. Be Claude skriva om texten.`,
+    `De skulle följa med utan att du ser dem, så svaret kan inte godkännas: ${names}. Be Claude skriva om texten.`,
   hiddenWrite: (names) =>
     `Den går inte att spara förrän de är borta: ${names}.`,
   removalTurns:
@@ -315,17 +302,13 @@ export const approvalSv: ApprovalLabels = {
   askRewrite: "Be Claude skriva om",
   askRewriteText:
     "Skriv om svaret i ärendet jag har öppet i Kommunikation utan osynliga tecken, och markera det som klart att granska.",
-  approve: "Godkänn utkast",
-  approveAgainButton: "Godkänn igen",
   approving: "Godkänner…",
-  approveLead: "Inget skickas nu.",
-  approveHint: (connection) =>
-    `Du godkänner utkastet här. Godkännandet gäller i 24 timmar. Claude skickar det via ${connection} när du ber om det.`,
-  approveAgainHint: (connection) =>
-    `Ett nytt godkännande gäller i 24 timmar. Claude skickar det via ${connection} när du ber om det.`,
   resolved: "Ärendet är löst. Öppna det igen för att godkänna svaret.",
   notHere:
     "Det går inte att godkänna här. Appen stöder det inte, eller så får anslutningen inte ändra något.",
+  outdatedLead: "Appen behöver uppdateras.",
+  outdatedHint:
+    "Svaret innehåller något som den här versionen inte kan visa, så det går inte att godkänna här. I Claude: öppna rummet på nytt. På telefonen: installera den senaste versionen.",
   missingTitle: "Kan inte godkännas än",
   missing: (what) => `Saknas: ${what}.`,
   missingNames: { text: "text", service: "tjänst", recipient: "mottagare" },
@@ -343,6 +326,10 @@ export const approvalSv: ApprovalLabels = {
     "Utkastet har ändrats sedan du godkände det. Läs det och godkänn igen.",
   recipientsAdded: (names) => `Mottagare: ${names} lades till.`,
   recipientsRemoved: (names) => `Mottagare: ${names} togs bort.`,
+  modeNow: {
+    send: "Nu ska svaret skickas, inte läggas som utkast.",
+    provider_draft: "Nu ska svaret läggas som utkast, inte skickas.",
+  },
   changedAlso: (parts) => `Ändrat också: ${parts}.`,
   recipientsUnknown: (count) =>
     `Mottagarna har ändrats, och det går inte att visa vilka. ${
@@ -367,6 +354,8 @@ export const approvalSv: ApprovalLabels = {
     subject: "ämnet",
     thread: "tråden",
     text: "texten",
+    files: "bilagorna",
+    delivery: "leveranssättet",
   },
   changedWhat: (parts) => `Ändrat: ${parts}.`,
   changedSince: (parts) => `Ändrat sedan du godkände: ${parts}.`,
@@ -405,56 +394,45 @@ export const approvalSv: ApprovalLabels = {
   revokeFailed: "Godkännandet finns kvar. Försök igen.",
   reopenFailed: "Utkastet kunde inte öppnas. Försök igen.",
   until: (when) => `gäller till ${when}`,
-  approvedLead: "Utkastet är godkänt. Inget är skickat än.",
-  notSent: "Inte skickat",
-  sendHint: (connection) =>
-    `Be Claude skicka det via ${connection} medan godkännandet gäller.`,
-  sendHintAbout: (subject, connection) =>
-    `Be Claude skicka ditt godkända svar om ”${subject}” via ${connection} medan godkännandet gäller.`,
-  sendInstruction: (subject, route) =>
-    `Hämta mitt godkända svar om ”${subject}” i Sidekick och skicka det${
-      route.thread ? " i samma tråd" : ""
-    }${route.via ? ` via ${route.via}` : ""}.`,
-  approvedCode: (itemId, digest) =>
-    `(Sidekick-ärende ${itemId}, utkastets digest börjar ${digest.slice(0, 12)}. Skicka inget om inte just den versionen fortfarande är godkänd.)`,
   approvedCodeNote: "Kopieras med kod för exakt denna version",
   matterCode: (itemId) => `(Sidekick-ärende ${itemId}.)`,
   revoke: "Återkalla",
   revoking: "Återkallar…",
-  askSend: "Be Claude skicka",
-  askSendText:
-    "Skicka det godkända svaret i ärendet jag har öppet i Kommunikation.",
   asked: "Claude har fått frågan. Vad som händer syns här.",
   askFailed: "Frågan kom inte fram. Be Claude i samtalet.",
   resolveSendsNothing: "Svaret skickas inte.",
   resolvedDraftStays: "Utkastet ligger kvar, inget skickades.",
+  resolvedDraftedStays: (service) =>
+    `Utkastet ligger kvar i ${service}, inte skickat.`,
   reportedSent: "Rapporterat som skickat",
   rowSent: "svar skickat",
   taken: (when) => `Claude hämtade texten ${when}`,
-  sendingHint: (service) =>
-    `Inget utfall är rapporterat än. Dröjer det, titta i ${service} innan du försöker igen.`,
   tried: (when) => `försök ${when}`,
   changedAt: (time) => `ändrat ${time}`,
   evidence: {
     agent_reported: () => "enligt Claude",
     source_verified: (service) => `kontrollerat i ${service}`,
   },
-  uncertainTitle: "Det är oklart om svaret skickades",
-  uncertainBody: (service) =>
-    `Titta i ${service} om det kom fram innan du försöker igen. Annars kan det skickas två gånger.`,
   askCheck: "Be Claude kontrollera",
-  askCheckText:
-    "Kontrollera i källan om svaret i ärendet jag har öppet i Kommunikation skickades, och anteckna vad du ser. Skicka det inte igen.",
-  failedTitle: "Svaret skickades inte",
-  failedWhy: {
-    declined_by_user: () => "Du sa nej när Claude skulle skicka.",
-    connector_unavailable: (service) =>
-      `Claude nådde inte din koppling till ${service}.`,
-    provider_error: (service) =>
-      `Svaret nekades när det skulle skickas via ${service}.`,
-    timeout: () => "Det tog för lång tid.",
-    other: () => "Orsaken är inte känd.",
-  },
+  draftedTitle: (service) => `Svaret ligger som utkast i ${service}`,
+  draftedBody:
+    "Det är inte skickat. Du skickar det själv därifrån. Texten kan ha ändrats där.",
+  draftedInstead: "Du godkände att det skickades, men det lades som utkast.",
+  draftedNext:
+    "När du har skickat eller kastat det där, be Claude kontrollera det så att ärendet stämmer.",
+  openDrafted: (service) => `Öppna utkastet i ${service}`,
+  askDraftedText:
+    "Kontrollera i källan om svarsutkastet i ärendet jag har öppet i Kommunikation har skickats eller kastats, och anteckna vad du ser. Skicka inget och lägg inget nytt utkast.",
+  sentFromDraft: (service) =>
+    `Svaret låg först som utkast i ${service}. Texten kan ha ändrats där innan det skickades.`,
+  beyondTitle: "Svaret skickades, men du godkände bara ett utkast",
+  beyondBody:
+    "Inget sparat utkast rapporterades först. Har du inte skickat det själv gick det utöver ditt godkännande.",
+  discardedTitle: (service) => `Utkastet i ${service} kastades`,
+  reopenSmaller:
+    "Öppna utkastet igen och be Claude byta till en mindre fil. Sedan godkänner du på nytt.",
+  reopenErased:
+    "Texten är raderad, så utkastet går inte att öppna igen. Kasta det för att skriva ett nytt.",
   reopenHint:
     "Öppna utkastet igen för att ändra det. Sedan godkänner du på nytt.",
   reopen: "Öppna igen",
@@ -463,10 +441,14 @@ export const approvalSv: ApprovalLabels = {
   openFailed: "Länken gick inte att öppna härifrån.",
   earlierTitle: "Ett tidigare försök är oklart",
   earlierBody: (service) =>
-    `Titta i ${service} om svaret redan kom fram. Inget mer kan skickas förrän det är utrett.`,
+    `Titta i ${service} om svaret redan finns där. Inget mer kan skickas eller läggas som utkast förrän det är utrett.`,
+  earlierDraftedTitle: (service) =>
+    `En tidigare version ligger som utkast i ${service}`,
+  earlierDraftedBody:
+    "Inget mer kan skickas eller sparas förrän det är skickat eller kastat där.",
   earlierSentTitle: "En tidigare version skickades",
   earlierSentBody:
-    "Det här utkastet kan inte skickas igen. Kasta det och skriv ett nytt.",
+    "Det här utkastet kan inte användas igen. Kasta det och skriv ett nytt.",
   lockedTitle: "Svaret har gått vidare",
   lockedBody:
     "Din text går inte att spara här längre. Kopiera den om du vill ha den kvar.",

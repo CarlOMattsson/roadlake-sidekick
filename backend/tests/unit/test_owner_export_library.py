@@ -205,7 +205,6 @@ def _document(**collections: list[dict[str, object]]) -> dict[str, Any]:
 
 
 def test_the_export_carries_the_six_library_collections_of_format_16() -> None:
-    assert EXPORT_FORMAT_VERSION == 18
     assert FORMAT_WITHOUT_LIBRARY == 15
     assert {
         "library_settings",
@@ -220,7 +219,7 @@ def test_the_export_carries_the_six_library_collections_of_format_16() -> None:
 
     document = _document()
 
-    assert document["format_version"] == 18
+    assert document["format_version"] == EXPORT_FORMAT_VERSION
     counts = verify_export(document).collection_counts
     assert [counts[name] for name in sorted(COLLECTIONS_ADDED_IN_FORMAT_16)] == [1] * 6
     verify_restorable(document)

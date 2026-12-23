@@ -11,12 +11,13 @@ import androidx.fragment.app.FragmentActivity
 import com.roadlake.sidekick.R
 
 /**
- * What the page asks the owner to confirm (frontend/src/mobile/decision-confirm.ts names the same five): approving a
- * reply to be sent, approving an automation or a plan, running a plan, taking something away for good, cutting a
- * connection off. The wire name is the one the page sends.
+ * What the page asks the owner to confirm (frontend/src/mobile/decision-confirm.ts names the same six): approving a
+ * reply to be sent, approving one to be saved as a draft at the service, approving an automation or a plan, running a
+ * plan, taking something away for good, cutting a connection off. The wire name is the one the page sends.
  */
 internal enum class ConfirmReason(val wire: String) {
     SEND("send"),
+    DRAFT("draft"),
     APPROVE("approve"),
     RUN("run"),
     ERASE("erase"),
@@ -112,6 +113,7 @@ internal object DecisionConfirmation {
 
     private fun titleOf(reason: ConfirmReason): Int = when (reason) {
         ConfirmReason.SEND -> R.string.confirm_send
+        ConfirmReason.DRAFT -> R.string.confirm_draft
         ConfirmReason.APPROVE -> R.string.confirm_approve
         ConfirmReason.RUN -> R.string.confirm_run
         ConfirmReason.ERASE -> R.string.confirm_erase

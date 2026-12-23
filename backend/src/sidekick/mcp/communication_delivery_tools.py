@@ -22,10 +22,10 @@ from pydantic import Field
 
 from sidekick.communications.delivery import DeliveryError, DeliveryReport, Evidence, Outcome
 from sidekick.communications.delivery_service import Decision
-from sidekick.communications.domain import effective_state
+from sidekick.communications.domain import DeliveryMode, effective_state
 from sidekick.mcp.annotations import DESTRUCTIVE, WRITE
 from sidekick.mcp.change_source import OWNER_DECISION_META
-from sidekick.mcp.communication_decisions import DECIDE_TOOL, decision_entries
+from sidekick.mcp.communication_decisions import DECIDE_TOOL, ShowsDigest, decision_entries
 from sidekick.mcp.communication_tools import SourcePointerInput, reference_details
 from sidekick.mcp.correlation import request_correlation_id_or_new
 from sidekick.mcp.decision_ticket import (
@@ -48,19 +48,21 @@ from sidekick.structured.communication_records import (
 
 DECIDE_DESCRIPTION = "The owner's decision about one reply draft, made in the app. App only."
 BEGIN_DESCRIPTION = (
-    "Use when the user asks you to send a reply they approved in the app. First read the "
-    "conversation again in its source; if something new came, send nothing and set the draft to "
-    "ready_for_review. Takes the draft's one attempt and answers with the exact approved reply. "
-    "If draft.digest in the answer differs from the digest you sent, send nothing. Otherwise send "
-    "the reply unchanged, to those recipients only, with the source's own connector, then call "
-    "record_communication_delivery. A refusal or no reply: send nothing. Sidekick itself sends "
-    "nothing."
+    "Use when the user asks you to send, or draft, a reply they approved in the app. "
+    "First reread its source; if something new came, do neither and set it to ready_for_review. "
+    "Takes the one attempt and answers with the reply. If draft.digest differs from the digest "
+    "you sent, or on a refusal or no answer: send nothing, save nothing. Else by the source's "
+    "connector do as reply.delivery_mode says (provider_draft: only save a draft), unchanged, "
+    "with exactly its recipients and attachments, then call record_communication_delivery. "
+    "Sidekick sends nothing."
 )
 RECORD_DESCRIPTION = (
-    "Say what became of an attempt: sent, failed (with error_code) or unknown when you cannot "
-    "tell. evidence is agent_reported, or source_verified only when you looked in the source. "
-    "message points to the sent message. Never send again after unknown: look in the source, then "
-    "report sent or failed. The outcome is final."
+    "Say what became of an attempt: sent, failed (with error_code; a refused size is "
+    "attachment_too_large), unknown when you cannot tell, or drafted when you only saved a draft "
+    "there (message: that draft). evidence is agent_reported, or source_verified only when you "
+    "looked in the source. After unknown or drafted never send again: look in the source, then "
+    "report sent or failed (from drafted: draft_discarded, only when neither draft nor sent "
+    "message is there). sent and failed are final."
 )
 
 Digest = Annotated[
@@ -88,6 +90,7 @@ def _register_decide(mcp: FastMCP, ctx: ToolContext) -> None:
         decision: Decision,
         idempotency_key: IdempotencyKey,
         decision_ticket: DecisionTicket = None,
+        shows_digest: ShowsDigest = None,
     ) -> ToolResult:
         del decision_ticket  # checked before the tool runs
         actor = ctx.actor_provider()
@@ -97,6 +100,7 @@ def _register_decide(mcp: FastMCP, ctx: ToolContext) -> None:
             digest=digest,
             decision=decision,
             idempotency_key=idempotency_key,
+            shows_digest=shows_digest,
             correlation_id=request_correlation_id_or_new(),
         )
         output = decided_draft_output(decided)
@@ -106,7 +110,36 @@ def _register_decide(mcp: FastMCP, ctx: ToolContext) -> None:
             f"communication_draft {output.draft.id} v{output.draft.version}: "
             f"{output.draft.state.value}",
         )
-        return ctx.with_tickets(reply, decision_entries(actor, decided.draft, state))
+        return ctx.with_tickets(reply, decision_entries(actor, decided.draft, state, shows_digest))
+
+
+def _handover_line(output: BegunDeliveryOutput) -> str:
+    """What to do with the reply that was handed out. A model follows this line, so it says what
+    the owner approved: the delivery mode and the files. It never names a file."""
+
+    attempt = f"communication_delivery {output.delivery.id}"
+    reply = output.reply
+    if reply is None:
+        return (
+            f"{attempt} is no longer open ({output.delivery.outcome.value}): send nothing and "
+            "save no draft."
+        )
+    if reply.delivery_mode is DeliveryMode.PROVIDER_DRAFT:
+        act = (
+            "save the reply below unchanged as a draft in the service named in reply.provider and "
+            "do not send it: the owner approved a draft only."
+        )
+        report = "Then record outcome drafted, with message pointing to that draft."
+    else:
+        act = "send the reply below unchanged."
+        report = "Then record the outcome."
+    files = (
+        " Attach exactly the attachments in reply.attachments and no others, and never send or "
+        "save it without them; if you cannot attach them, send and save nothing and record failed."
+        if reply.attachments
+        else ""
+    )
+    return f"{attempt} started: {act}{files} {report}"
 
 
 def _register_begin(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -136,14 +169,7 @@ def _register_begin(mcp: FastMCP, ctx: ToolContext) -> None:
             correlation_id=request_correlation_id_or_new(),
         )
         output = begun_delivery_output(begun)
-        line = (
-            f"communication_delivery {output.delivery.id} started: send the reply below unchanged, "
-            "then record the outcome."
-            if output.reply is not None
-            else f"communication_delivery {output.delivery.id} is no longer open "
-            f"({output.delivery.outcome.value}): send nothing."
-        )
-        return result(output.model_dump(mode="json"), line)
+        return result(output.model_dump(mode="json"), _handover_line(output))
 
 
 def _register_record(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -156,7 +182,7 @@ def _register_record(mcp: FastMCP, ctx: ToolContext) -> None:
     @ctx.instrument("record_communication_delivery")
     def record_communication_delivery(
         delivery_id: UUID,
-        outcome: Literal["sent", "failed", "unknown"],
+        outcome: Literal["sent", "failed", "unknown", "drafted"],
         evidence: Evidence,
         idempotency_key: IdempotencyKey,
         error_code: DeliveryError | None = None,

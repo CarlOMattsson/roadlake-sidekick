@@ -91,7 +91,7 @@ test("Row: a 48 px floor with no hairline, 6 px of air over and under the open a
   expect(failures).toEqual([]);
 });
 
-test("Action row: a list's tertiary row is 48 high in medium ink with no fill or edge, its glyph in the ring's column", async ({
+test("Action row: a list's tertiary row is 48 high in medium ink with no fill, its glyph in the ring's column, and the group's action has a hairline over it alone", async ({
   page,
 }) => {
   const { app, failures } = await openSidekick(page, {
@@ -107,12 +107,29 @@ test("Action row: a list's tertiary row is 48 high in medium ink with no fill or
   await expect(action).toBeVisible();
   expect((await box(action)).height).toBeGreaterThanOrEqual(48);
   expect(
-    await style(action, "color", "borderTopWidth", "backgroundColor"),
+    await style(
+      action,
+      "color",
+      "borderTopWidth",
+      "borderTopColor",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "backgroundColor",
+    ),
   ).toEqual({
     color: await resolved(app, "color", "var(--sk-fg)"),
-    borderTopWidth: "0px",
+    // The hairline and 8 of air part it from the last overdue Task, so it does not read as one more row.
+    borderTopWidth: "1px",
+    borderTopColor: await resolved(app, "border-top-color", "var(--sk-line)"),
+    borderRightWidth: "0px",
+    borderBottomWidth: "0px",
+    borderLeftWidth: "0px",
     backgroundColor: "rgba(0, 0, 0, 0)",
   });
+  expect((await style(action, "marginTop")).marginTop).toBe(
+    await resolved(app, "margin-top", "var(--sk-s2)"),
+  );
   expect((await style(action, "fontWeight")).fontWeight).toBe(
     await resolved(app, "font-weight", "var(--sk-weight-medium)"),
   );
@@ -124,7 +141,7 @@ test("Action row: a list's tertiary row is 48 high in medium ink with no fill or
   expect(failures).toEqual([]);
 });
 
-test("Fold: the section type in ink on a 48 px target with no fill or edge, its meta line in the meta type, and its ⌄ turns up when open and not before", async ({
+test("Fold: the day's «Gjort» in the row type at 500 in ink on a 48 px target with no fill or edge, its meta line in the meta type, and its ⌄ turns up when open and not before", async ({
   page,
 }) => {
   const { app, failures } = await openSidekick(page, {
@@ -154,15 +171,12 @@ test("Fold: the section type in ink on a 48 px target with no fill or edge, its 
     borderTopWidth: "0px",
     backgroundColor: "rgba(0, 0, 0, 0)",
   });
-  const section = await typed(app, "--sk-type-section");
-  const foldType = await style(
-    fold.locator(".sk-fold-text"),
-    "fontSize",
-    "fontWeight",
-  );
-  expect(foldType).toEqual({
-    fontSize: section.fontSize,
-    fontWeight: section.fontWeight,
+  // A read-only summary beside the notes: a step under «Anteckningar», which keeps the section type.
+  expect(
+    await style(fold.locator(".sk-fold-text"), "fontSize", "fontWeight"),
+  ).toEqual({
+    fontSize: (await typed(app, "--sk-type-row")).fontSize,
+    fontWeight: await resolved(app, "font-weight", "var(--sk-weight-medium)"),
   });
   const meta = fold.locator(".sk-fold-meta");
   await expect(meta).toBeVisible();
@@ -183,7 +197,7 @@ test("Fold: the section type in ink on a 48 px target with no fill or edge, its 
   expect(failures).toEqual([]);
 });
 
-test("Fold: a closed fold's ⌄ does not turn, and the shopping list's fold is a 48 px target too", async ({
+test("Fold: a closed fold's ⌄ does not turn, and the shopping list's fold is a 48 px target in the section type", async ({
   page,
 }) => {
   const { app, failures } = await openSidekick(page, {
@@ -201,6 +215,13 @@ test("Fold: a closed fold's ⌄ does not turn, and the shopping list's fold is a
     "none",
   );
   expect((await box(fold)).height).toBeGreaterThanOrEqual(48);
+  const section = await typed(app, "--sk-type-section");
+  expect(
+    await style(fold.locator(".sk-fold-text"), "fontSize", "fontWeight"),
+  ).toEqual({
+    fontSize: section.fontSize,
+    fontWeight: section.fontWeight,
+  });
   expect(failures).toEqual([]);
 });
 

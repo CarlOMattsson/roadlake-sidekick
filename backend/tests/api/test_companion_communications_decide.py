@@ -425,3 +425,46 @@ def test_no_log_line_carries_the_text_a_ticket_or_the_recipient_of_a_decision(
     assert logged
     for secret in (*SECRETS, ticket, read["digest"]):
         assert secret not in logged
+
+
+@pytest.mark.integration
+def test_a_phone_approves_a_reply_with_attachments_only_after_saying_it_shows_them(
+    app: FastAPI,
+) -> None:
+    """The statement travels as a tool argument through the gateway, on the read and on the tap."""
+
+    user_id = owner(app)
+    attachment = {"file_name": "page.html", "media_type": "text/html", "size_bytes": 12}
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id, scopes=FULL)
+        draft = ready_draft(client, token, destination={**DESTINATION, "attachments": [attachment]})
+        older, none = shown(client, token, draft["item_id"])
+        assert approve_key(older["id"]) not in none
+        assert older["approval_requires"] == "shows_v3"
+
+        response = call(
+            client,
+            token,
+            "get_communication_item",
+            {"item_id": draft["item_id"], "shows_digest": "v3"},
+        )
+        read = structured(response)["drafts"][0]
+        ticket = response.json()["tickets"][approve_key(read["id"])]
+        refused = decide(client, token, read, ticket=ticket)
+        assert (refused.status_code, refused.json()["reason"]) == (409, "client_update_required")
+
+        response = call(
+            client,
+            token,
+            "get_communication_item",
+            {"item_id": draft["item_id"], "shows_digest": "v3"},
+        )
+        body = {
+            "draft_id": read["id"],
+            "digest": read["digest"],
+            "decision": "approve",
+            "decision_ticket": response.json()["tickets"][approve_key(read["id"])],
+            "shows_digest": "v3",
+        }
+        decided = structured(call(client, token, DECIDE_TOOL, body, key=True))
+        assert decided["draft"]["state"] == "approved"

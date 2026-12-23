@@ -145,11 +145,15 @@ export function sameDraft(
   );
 }
 
-/** The text of a card's draft as it is read: where it goes, its subject and its body. */
+/** The text of a card's draft as it is read: where it goes, its subject and its body, and what goes with it. */
 export type DraftText = {
   to: string | null;
   subject: string | null;
   body: string;
+  /** What approving it would allow; null for a way this version has no words for, which is then not described. */
+  mode: "send" | "provider_draft" | null;
+  /** How many files go along. They are listed in Communications, where the reply is approved. */
+  files: number;
 };
 
 /**
@@ -172,10 +176,13 @@ export function draftText(
     draft.body.trim() === ""
   )
     return undefined;
+  const mode: string = draft.destination.delivery_mode ?? "send";
   return {
     to: draft.destination.label?.trim() || null,
     subject: draft.subject?.trim() || null,
     body: draft.body,
+    mode: mode === "send" || mode === "provider_draft" ? mode : null,
+    files: draft.attachments?.length ?? 0,
   };
 }
 

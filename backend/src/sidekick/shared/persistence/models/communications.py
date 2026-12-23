@@ -13,6 +13,7 @@ hours. Nothing but the Communications use cases may read or write it.
 """
 
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -215,20 +216,39 @@ class CommunicationDraftRow(Base):
             name="ck_communication_drafts_subject",
         ),
         CheckConstraint(
-            "(approved_at IS NOT NULL) = (state IN ('approved', 'delivery_pending', 'sent', "
-            "'failed', 'delivery_unknown')) AND (approved_digest IS NOT NULL) = "
+            "(approved_at IS NOT NULL) = (state IN ('approved', 'delivery_pending', "
+            "'provider_draft', 'sent', 'failed', 'delivery_unknown')) "
+            "AND (approved_digest IS NOT NULL) = "
             "(approved_at IS NOT NULL AND body_purged_at IS NULL) "
             "AND (approved_digest IS NULL OR approved_digest ~ '^[0-9a-f]{64}$')",
             name="ck_communication_drafts_approval",
         ),
         CheckConstraint(
             "CASE WHEN state = 'sent' THEN closed_at IS NOT NULL ELSE state NOT IN ('approved', "
-            "'delivery_pending', 'failed', 'delivery_unknown') OR closed_at IS NULL END",
+            "'delivery_pending', 'provider_draft', 'failed', 'delivery_unknown') "
+            "OR closed_at IS NULL END",
             name="ck_communication_drafts_delivery_open",
         ),
         CheckConstraint(
-            "body_purged_at IS NULL OR (state = 'sent' AND body = '')",
+            "body_purged_at IS NULL OR (state IN ('sent', 'provider_draft', 'failed', "
+            "'cancelled') AND body = '' AND attachments = '[]'::jsonb)",
             name="ck_communication_drafts_purged",
+        ),
+        CheckConstraint(
+            "delivery_mode IN ('send', 'provider_draft') "
+            "AND (provider IS NOT NULL OR delivery_mode = 'send')",
+            name="ck_communication_drafts_delivery_mode",
+        ),
+        CheckConstraint(
+            "CASE WHEN jsonb_typeof(attachments) = 'array' "
+            "THEN jsonb_array_length(attachments) <= 10 "
+            "AND (provider IS NOT NULL OR attachments = '[]'::jsonb) "
+            "AND jsonb_array_length(jsonb_path_query_array(attachments, "
+            '\'strict $[*] ? (@.file_name.type() == "string" '
+            '&& @.media_type.type() == "string" && @.size_bytes.type() == "number" '
+            '&& (@.sha256.type() == "string" || @.sha256.type() == "null"))\')) '
+            "= jsonb_array_length(attachments) ELSE false END",
+            name="ck_communication_drafts_attachments",
         ),
         Index(
             "ix_communication_drafts_reply_reference",
@@ -288,6 +308,15 @@ class CommunicationDraftRow(Base):
     approval_withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approval_withdrawn_fields: Mapped[list[str] | None] = mapped_column(JSONB)
     approval_withdrawn_recipients: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB)
+    delivery_mode: Mapped[str] = mapped_column(
+        String(16), default="send", server_default=text("'send'")
+    )
+    attachments: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    approval_withdrawn_attachments: Mapped[dict[str, list[dict[str, Any]]] | None] = mapped_column(
+        JSONB
+    )
 
 
 class CommunicationDeliveryRow(Base):
@@ -312,7 +341,7 @@ class CommunicationDeliveryRow(Base):
             name="ck_communication_deliveries_digest",
         ),
         CheckConstraint(
-            "outcome IN ('pending', 'sent', 'failed', 'unknown')",
+            "outcome IN ('pending', 'drafted', 'sent', 'failed', 'unknown')",
             name="ck_communication_deliveries_outcome",
         ),
         CheckConstraint(
@@ -331,8 +360,18 @@ class CommunicationDeliveryRow(Base):
             name="ck_communication_deliveries_error",
         ),
         CheckConstraint(
-            "message_reference_id IS NULL OR outcome = 'sent'",
+            "error_code IS NULL OR error_code NOT IN ('attachment_too_large', "
+            "'draft_discarded') OR outcome = 'failed'",
+            name="ck_communication_deliveries_failed_only",
+        ),
+        CheckConstraint(
+            "message_reference_id IS NULL OR outcome IN ('sent', 'drafted')",
             name="ck_communication_deliveries_message",
+        ),
+        CheckConstraint(
+            "(outcome <> 'drafted' OR drafted_at IS NOT NULL) "
+            "AND (drafted_at IS NULL OR outcome IN ('drafted', 'sent', 'failed'))",
+            name="ck_communication_deliveries_drafted",
         ),
         Index(
             "uq_communication_deliveries_live",
@@ -341,6 +380,11 @@ class CommunicationDeliveryRow(Base):
             postgresql_where=text("outcome <> 'failed'"),
         ),
         Index("ix_communication_deliveries_draft", "owner_id", "draft_id", "started_at"),
+        Index(
+            "ix_communication_deliveries_drafted",
+            "drafted_at",
+            postgresql_where=text("drafted_at IS NOT NULL"),
+        ),
         Index(
             "ix_communication_deliveries_pending",
             "started_at",
@@ -366,6 +410,7 @@ class CommunicationDeliveryRow(Base):
     evidence: Mapped[str | None] = mapped_column(String(16))
     message_reference_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
     error_code: Mapped[str | None] = mapped_column(String(24))
+    drafted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class CommunicationReviewRow(Base):

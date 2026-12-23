@@ -18,7 +18,6 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
-from enum import Enum
 from typing import Any, Final, Protocol
 from uuid import UUID
 
@@ -52,9 +51,15 @@ from sidekick.communications.domain import (
     draft_is_current,
     editor_of,
     effective_state,
-    hidden_in_body,
     link_titles_of,
     state_change_for_new,
+)
+from sidekick.communications.domain.text_rules import hidden_in_body
+from sidekick.communications.payloads import (
+    destination_payload,
+    plain,
+    pointer_payload,
+    replay_items,
 )
 from sidekick.communications.source_service import SourceService
 from sidekick.communications.sources import (
@@ -570,11 +575,11 @@ class CommunicationService:
                     "item_id": str(row.item_id) if row.item_id else None,
                     "expected_version": row.expected_version,
                     "change": {
-                        name: _plain(getattr(row.change, name))
+                        name: plain(getattr(row.change, name))
                         for name in row.change.__dataclass_fields__
-                        if not _is_unset(getattr(row.change, name))
+                        if not isinstance(getattr(row.change, name), UnsetType)
                     },
-                    "source_reference": _pointer_payload(row.source_reference),
+                    "source_reference": pointer_payload(row.source_reference),
                 }
                 for row in rows
             ]
@@ -588,7 +593,7 @@ class CommunicationService:
                 key=idempotency_key,
                 payload=payload,
                 execute=lambda: operation(session),
-                replay=_replay_items,
+                replay=replay_items,
             )
             entries = record["items"]
             items = [
@@ -654,13 +659,13 @@ class CommunicationService:
             "item_id": str(item_id) if item_id else None,
             "draft_id": str(draft_id) if draft_id else None,
             "expected_version": expected_version,
-            "body": _plain(change.body),
-            "destination_label": _plain(change.destination_label),
-            "state": _plain(change.state),
-            **_destination_payload(change),
+            "body": plain(change.body),
+            "destination_label": plain(change.destination_label),
+            "state": plain(change.state),
+            **destination_payload(change),
         }
         if not isinstance(reply_reference, UnsetType):
-            payload["reply_reference"] = _pointer_payload(reply_reference)
+            payload["reply_reference"] = pointer_payload(reply_reference)
 
         def run(session: TxSession) -> SavedDraft:
             record = self.store.idempotent(
@@ -919,54 +924,6 @@ class _SaveRun:
             target_id=item.id,
             correlation_id=self.correlation_id,
         )
-
-
-def _replay_items(result: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "items": [
-            {"id": entry["id"], "created": entry["created"], "changed": entry["changed"]}
-            for entry in result["items"]
-        ]
-    }
-
-
-def _pointer_payload(pointer: ExternalReferenceDetails | UnsetType | None) -> object:
-    """The source pointer as the idempotency payload hashes it: identity, title and link."""
-
-    if isinstance(pointer, UnsetType):
-        return "<unset>"
-    if pointer is None:
-        return None
-    return {"identity": pointer.identity_fingerprint(), "title": pointer.title, "url": pointer.url}
-
-
-def _destination_payload(change: DraftChange) -> dict[str, object]:
-    """The destination fields the change names, as the idempotency payload hashes them. One that is
-    not named is left out, so a call without any hashes as it did before they existed."""
-
-    fields: dict[str, object] = {
-        "provider": change.provider,
-        "account_label": change.account_label,
-        "subject": change.subject,
-    }
-    named = {name: _plain(value) for name, value in fields.items() if not _is_unset(value)}
-    if not isinstance(change.recipients, UnsetType):
-        named["recipients"] = list(change.recipients)
-    return named
-
-
-def _is_unset(value: object) -> bool:
-    return isinstance(value, UnsetType)
-
-
-def _plain(value: object) -> object:
-    """A value as the idempotency payload hashes it: text, numbers and closed words only."""
-
-    if _is_unset(value):
-        return "<unset>"
-    if isinstance(value, Enum):
-        return value.value
-    return value if value is None or isinstance(value, bool | int | float | str) else str(value)
 
 
 def _moment(value: object) -> datetime:

@@ -6,12 +6,8 @@
  * falls back to what this screen saw while it held the approved copy (DraftEditor.approvedRecipients), and without
  * either says only that the recipients changed.
  */
-import {
-  draftNotice,
-  type DraftPart,
-  type DraftEditor,
-  type ServerDraft,
-} from "./draft-state";
+import { draftNotice, type DraftEditor } from "./draft-state";
+import { type DraftPart, type ServerDraft } from "./server-draft";
 import type { Draft } from "./transport";
 
 /** Recipients a change added and removed since the approval, as the server wrote them. */
@@ -26,6 +22,7 @@ export type WithdrawnFacts = Pick<
   | "approval_withdrawn_at"
   | "approval_withdrawn_fields"
   | "approval_withdrawn_recipients"
+  | "approval_withdrawn_attachments"
 >;
 
 /**
@@ -38,6 +35,8 @@ export type Withdrawn = {
   at: string;
   parts: readonly DraftPart[];
   recipients?: RecipientChange;
+  /** The names of the files it added and removed (`approval_withdrawn_attachments`); one replaced is in both. */
+  files?: RecipientChange;
 };
 
 /** "Anna Andersson <anna@example>" as its name and address, without the brackets; anything else as an address alone. */
@@ -62,6 +61,18 @@ function addressOf(recipient: string): string {
   return recipientParts(recipient).address.trim().toLowerCase();
 }
 
+/** Whether a notice stands that a changed copy is compared under: a lost approval, or a change this screen saw. */
+export function comparesCopies(
+  editor: Pick<DraftEditor, "notice">,
+  draft: ServerDraft,
+): boolean {
+  return (
+    draftNotice({ notice: null }, draft) === "withdrawn" ||
+    editor.notice === "changed" ||
+    editor.notice === "interrupted"
+  );
+}
+
 /**
  * Who was added to and removed from the recipients since the approval, while the server's mark of the lost approval
  * stands: what this screen saw against the approved copy it held, else what the server names; and, under a change this
@@ -71,14 +82,8 @@ export function recipientChange(
   editor: Pick<DraftEditor, "notice" | "approvedRecipients">,
   draft: ServerDraft,
 ): RecipientChange | null {
-  const withdrawn = draftNotice({ notice: null }, draft) === "withdrawn";
-  if (
-    !withdrawn &&
-    editor.notice !== "changed" &&
-    editor.notice !== "interrupted"
-  )
-    return null;
-  const named = withdrawn ? (draft.withdrawn?.recipients ?? null) : null;
+  if (!comparesCopies(editor, draft)) return null;
+  const named = draft.withdrawn?.recipients ?? null;
   const before = editor.approvedRecipients;
   if (before === null) return named;
   const had = new Set(before.map(addressOf));

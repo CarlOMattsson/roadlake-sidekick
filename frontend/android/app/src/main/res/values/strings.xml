@@ -64,6 +64,7 @@
 
     <!-- The question before a decision the app guards (fingerprint, or the screen lock as the fallback). -->
     <string name="confirm_send">Bekräfta att svaret får skickas</string>
+    <string name="confirm_draft">Bekräfta att svaret får läggas som utkast</string>
     <string name="confirm_approve">Bekräfta godkännandet</string>
     <string name="confirm_run">Bekräfta att planen körs</string>
     <string name="confirm_erase">Bekräfta att det tas bort för gott</string>

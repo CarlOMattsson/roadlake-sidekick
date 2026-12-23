@@ -100,6 +100,13 @@ sista ordet i `update-state/journal.log`, visar vilket fall du är i:
   `echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ABORTED manual" >> update-state/journal.log`. Tills den raden finns i
   journalen vägras nästa `--apply`.
 
+**Gå inte tillbaka till en tidigare image ensam efter migration 137 (Kommunikation).** Det gäller så snart ett svar har
+haft bilagor, har ställts in på att sparas som utkast eller ligger kvar som utkast. En tidigare utgåva känner inte till de
+värdena men startar ändå mot den nyare databasen. Den visar ett svar med bilagor eller utkastläge som ett vanligt svar att
+granska, låter dig godkänna det utan att visa något av det och säger sedan åt assistenten att skicka det. Ett ärende vars
+svar ligger som utkast hos tjänsten går inte att öppna där. Rätta framåt, eller återställ ögonblicksbilden från före
+uppdateringen med den föregående imagen, vilket förlorar det som skrivits efter den.
+
 **Docker-nätverksfel vid `up` eller `update.sh`.** Caddy och API:et pratar över ett litet internt Docker-nätverk
 (`proxy`) med det fasta adressblocket `198.51.100.0/29` (reserverat för dokumentation, så det routas aldrig på
 internet). API:et litar på klientadress och schema från vidarebefordrade huvuden bara från Caddys adress där. Svarar

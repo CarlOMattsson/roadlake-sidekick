@@ -363,7 +363,12 @@ async def test_a_draft_has_its_own_version_and_never_raises_the_matters() -> Non
         "editing",
         "assistant",
     )
-    assert created["destination"] == {"label": LABEL, "provider": None, "account_label": None}
+    assert created["destination"] == {
+        "label": LABEL,
+        "provider": None,
+        "account_label": None,
+        "delivery_mode": "send",
+    }
     assert len(created["digest"]) == 64 and created["body_length"] == len(BODY)
 
     detail = await _ok(world, world.claude, "get_communication_item", item_id=item["id"])

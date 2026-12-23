@@ -138,14 +138,23 @@ function expectGlyphsAndOpenName(strip: Strip, names: string[]) {
 
 for (const locale of ["sv", "en"] as const) {
   for (const width of [360, 320]) {
-    test(`names alone: one row of 40 at ${width} px in ${locale}`, async ({
+    // The row must hold its widest form, the longest name the Mer cell can carry included (use-shell-measures.ts), so
+    // that a room change never swaps the strip for the picker. "Communications" does not fit beside the English names
+    // at 320 px: the room picker stands there from the start, in every room.
+    const fits = !(locale === "en" && width === 320);
+    test(`names alone: one row of 40 at ${width} px in ${locale}${fits ? "" : ", as the room picker"}`, async ({
       page,
     }) => {
-      const strip = await measure(
-        await open(page, { mode: "off", width, locale }),
-      );
+      const app = await open(page, { mode: "off", width, locale });
+      const strip = await measure(app);
       expect(strip.icons).toBeNull();
-      expect(strip.picker).toBe(false);
+      expect(strip.picker).toBe(!fits);
+      const picker = app.locator("nav.sk-rooms .sk-pick");
+      await expect(picker).toHaveCount(fits ? 0 : 1);
+      if (!fits) {
+        await expect(picker).toBeVisible();
+        await expect(picker).toContainText("Work");
+      }
       expect(strip.height).toBe(40);
       expect(strip.cells.map((cell) => cell.text)).toEqual(NAMES[locale]);
       for (const cell of strip.cells) {

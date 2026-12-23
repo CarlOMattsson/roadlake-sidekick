@@ -41,6 +41,7 @@ MAY: dict[str, set[str]] = {
     "revoke": {"owner"},
     "reopen": {"owner"},
     "begin": {"assistant"},
+    "report_drafted": {"assistant"},
     "report_sent": {"assistant"},
     "report_failed": {"assistant"},
     "report_unknown": {"assistant"},
@@ -66,6 +67,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("delivery_unknown", "report_sent"): "sent",
     ("delivery_unknown", "report_failed"): "failed",
     ("delivery_unknown", "reopen"): "editing",
+    ("delivery_pending", "report_drafted"): "provider_draft",
+    ("delivery_unknown", "report_drafted"): "provider_draft",
+    ("provider_draft", "report_sent"): "sent",
+    ("provider_draft", "report_failed"): "failed",
     ("failed", "cancel"): "cancelled",
     ("failed", "reopen"): "editing",
 }

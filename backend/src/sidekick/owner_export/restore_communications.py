@@ -22,6 +22,7 @@ from uuid import UUID
 
 from sidekick.communications.delivery import ATTEMPT_TIMEOUT, DeliveryError, Outcome
 from sidekick.communications.domain import UNAPPROVED_STATES, DraftState
+from sidekick.communications.domain.attachments import Attachment, names_are_seen
 from sidekick.owner_export.catalogue import ExportRefused
 
 DRAFT_SOURCE = "communication_drafts"
@@ -40,6 +41,7 @@ CLEARABLE_LINKS: dict[str, dict[str, str]] = {
     DELIVERY_SOURCE: {"message_reference_id": "external_references"},
 }
 _OUTCOMES = frozenset(outcome.value for outcome in Outcome)
+_DRAFTABLE = frozenset({Outcome.DRAFTED.value, Outcome.SENT.value, Outcome.FAILED.value})
 _APPROVED_STATES = frozenset(state.value for state in DraftState if state not in UNAPPROVED_STATES)
 
 
@@ -92,6 +94,30 @@ def require_one_open_draft_per_matter(drafts: list[Mapping[str, Any]]) -> None:
         open_for.add(item_id)
 
 
+def _readable_attachments(value: Any) -> bool:
+    """Whether a draft's attachments are what the use cases would have stored."""
+
+    if not isinstance(value, list):
+        return False
+    found: list[Attachment] = []
+    for one in cast(list[Any], value):
+        if not isinstance(one, Mapping):
+            return False
+        entry = cast(Mapping[str, Any], one)
+        name, media, size, sha256 = (
+            entry.get(key) for key in ("file_name", "media_type", "size_bytes", "sha256")
+        )
+        if set(entry) != {"file_name", "media_type", "size_bytes", "sha256"} or not (
+            isinstance(name, str)
+            and isinstance(media, str)
+            and type(size) is int
+            and (sha256 is None or isinstance(sha256, str))
+        ):
+            return False
+        found.append(Attachment(name, media, size, sha256))
+    return names_are_seen(tuple(found))
+
+
 def require_consistent_deliveries(
     drafts: list[Mapping[str, Any]], deliveries: list[Mapping[str, Any]]
 ) -> None:
@@ -99,6 +125,11 @@ def require_consistent_deliveries(
     and a draft with two attempts that are not known to have failed."""
 
     for position, row in enumerate(drafts):
+        # A format without the column restores none.
+        if not _readable_attachments(row.get("attachments", [])):
+            raise ExportRefused(
+                f"export has a draft with an invalid attachment: {DRAFT_SOURCE}[{position}]"
+            )
         approved = row.get("approved_at") is not None
         if approved is not (row.get("state") in _APPROVED_STATES):
             raise ExportRefused(
@@ -110,6 +141,12 @@ def require_consistent_deliveries(
         if outcome not in _OUTCOMES or (outcome == Outcome.PENDING) is not (
             row.get("outcome_at") is None
         ):
+            raise ExportRefused(
+                f"export has an attempt with an invalid outcome: {DELIVERY_SOURCE}[{position}]"
+            )
+        # A format without the column restores none.
+        drafted = row.get("drafted_at") is not None
+        if (outcome == Outcome.DRAFTED and not drafted) or (drafted and outcome not in _DRAFTABLE):
             raise ExportRefused(
                 f"export has an attempt with an invalid outcome: {DELIVERY_SOURCE}[{position}]"
             )

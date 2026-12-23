@@ -499,3 +499,58 @@ def test_a_format_16_export_restores_its_drafts_without_a_destination(env: Env) 
     assert len(drafts) == 2
     for draft in drafts:
         assert (draft.provider, draft.recipients, draft.approved_at) == (None, [], None)
+
+
+@pytest.mark.integration
+def test_a_restored_saved_draft_stays_at_the_service_and_stays_live(env: Env) -> None:
+    def seed(session: Session) -> None:
+        connection = session.connection()
+        who = str(env.owner)
+        draft = insert_draft(
+            connection,
+            who,
+            insert_item(connection, who),
+            provider="gmail",
+            recipients=Sql("""'["landlord@example.test"]'::jsonb"""),
+            delivery_mode="provider_draft",
+        )
+        approve_draft(connection, draft)
+        attempt = insert_delivery(connection, who, draft)
+        for statement, identifier in (
+            (
+                "UPDATE sidekick.communication_drafts SET state = 'delivery_pending' "
+                "WHERE id = :id",
+                draft,
+            ),
+            (
+                "UPDATE sidekick.communication_deliveries SET outcome = 'drafted', "
+                "outcome_at = now(), drafted_at = now(), evidence = 'agent_reported' "
+                "WHERE id = :id",
+                attempt,
+            ),
+            (
+                "UPDATE sidekick.communication_drafts SET state = 'provider_draft' WHERE id = :id",
+                draft,
+            ),
+        ):
+            connection.execute(text(statement), {"id": identifier})
+
+    env.store.transaction(seed)
+
+    env.restore(env.export())
+
+    [restored] = [d for d in env.drafts(env.target) if d.state == "provider_draft"]
+    assert restored.delivery_mode == "provider_draft"
+    attempts = env.store.transaction(
+        lambda s: [
+            (row.outcome, row.drafted_at is not None)
+            for row in s.execute(
+                text(
+                    "SELECT outcome, drafted_at FROM sidekick.communication_deliveries "
+                    "WHERE owner_id = :owner AND draft_id = :draft"
+                ),
+                {"owner": env.target, "draft": restored.id},
+            )
+        ]
+    )
+    assert attempts == [("drafted", True)]

@@ -63,6 +63,7 @@ TARGET = ReplyTarget(
 SENT = DeliveryReport(Outcome.SENT, Evidence.AGENT_REPORTED)
 FAILED = DeliveryReport(Outcome.FAILED, Evidence.AGENT_REPORTED, DeliveryError.PROVIDER_ERROR)
 UNKNOWN = DeliveryReport(Outcome.UNKNOWN, Evidence.AGENT_REPORTED)
+DRAFTED = DeliveryReport(Outcome.DRAFTED, Evidence.AGENT_REPORTED)
 VERIFIED_SENT = replace(SENT, evidence=Evidence.SOURCE_VERIFIED)
 VERIFIED_FAILED = replace(FAILED, evidence=Evidence.SOURCE_VERIFIED)
 
@@ -497,9 +498,25 @@ OUTCOMES: dict[tuple[str, str, str], str | None] = {
     ("failed", "failed", "agent_reported"): "failed",
     ("failed", "failed", "source_verified"): "failed",
     ("failed", "unknown", "agent_reported"): None,
+    ("pending", "drafted", "agent_reported"): "drafted",
+    ("pending", "drafted", "source_verified"): "drafted",
+    ("drafted", "drafted", "agent_reported"): "drafted",
+    ("drafted", "drafted", "source_verified"): "drafted",
+    ("drafted", "sent", "agent_reported"): None,
+    ("drafted", "sent", "source_verified"): "sent",
+    ("drafted", "failed", "agent_reported"): None,
+    ("drafted", "failed", "source_verified"): "failed",
+    ("drafted", "unknown", "agent_reported"): None,
+    ("unknown", "drafted", "agent_reported"): None,
+    ("unknown", "drafted", "source_verified"): "drafted",
+    ("sent", "drafted", "agent_reported"): None,
+    ("sent", "drafted", "source_verified"): None,
+    ("failed", "drafted", "agent_reported"): None,
+    ("failed", "drafted", "source_verified"): None,
 }
 DRAFT_STATE_OF = {
     "pending": DraftState.DELIVERY_PENDING,
+    "drafted": DraftState.PROVIDER_DRAFT,
     "sent": DraftState.SENT,
     "failed": DraftState.FAILED,
     "unknown": DraftState.DELIVERY_UNKNOWN,
@@ -510,7 +527,8 @@ def _settled(outcome: str) -> tuple[Draft, Delivery]:
     draft, attempt = _begin(_approve(_draft()))
     if outcome == "pending":
         return draft, attempt
-    return _report(draft, attempt, {"sent": SENT, "failed": FAILED, "unknown": UNKNOWN}[outcome])
+    reports = {"drafted": DRAFTED, "sent": SENT, "failed": FAILED, "unknown": UNKNOWN}
+    return _report(draft, attempt, reports[outcome])
 
 
 @pytest.mark.parametrize(
@@ -518,7 +536,7 @@ def _settled(outcome: str) -> tuple[Draft, Delivery]:
     [
         combination
         for combination in product(
-            Outcome, (Outcome.SENT, Outcome.FAILED, Outcome.UNKNOWN), Evidence
+            Outcome, (Outcome.DRAFTED, Outcome.SENT, Outcome.FAILED, Outcome.UNKNOWN), Evidence
         )
         if combination[1:] != (Outcome.UNKNOWN, Evidence.SOURCE_VERIFIED)
     ],
@@ -528,7 +546,10 @@ def test_every_report_on_every_outcome(
 ) -> None:
     expected = OUTCOMES[(current.value, reported.value, evidence.value)]
     draft, attempt = _settled(current.value)
-    error = DeliveryError.PROVIDER_ERROR if reported is Outcome.FAILED else None
+    error = None
+    if reported is Outcome.FAILED:
+        drafted = current is Outcome.DRAFTED
+        error = DeliveryError.DRAFT_DISCARDED if drafted else DeliveryError.PROVIDER_ERROR
     report = DeliveryReport(reported, evidence, error)
 
     if expected is None:
@@ -549,6 +570,7 @@ def test_every_report_on_every_outcome(
         DeliveryReport(Outcome.FAILED, Evidence.AGENT_REPORTED),
         DeliveryReport(Outcome.SENT, Evidence.AGENT_REPORTED, DeliveryError.OTHER),
         DeliveryReport(Outcome.UNKNOWN, Evidence.SOURCE_VERIFIED),
+        DeliveryReport(Outcome.DRAFTED, Evidence.AGENT_REPORTED, DeliveryError.OTHER),
         replace(FAILED, message_reference_id=UUID(int=5)),
         replace(UNKNOWN, message_reference_id=UUID(int=5)),
     ],
@@ -566,6 +588,17 @@ def test_only_the_assistant_reports(by: Any) -> None:
 
     with pytest.raises(PermissionDeniedError):
         record_outcome(draft, attempt, SENT, by=by, now=NOW)
+
+
+def test_a_refused_size_is_the_code_of_a_failed_attempt_only() -> None:
+    draft, attempt = _begin(_approve(_draft()))
+    too_large = replace(FAILED, error_code=DeliveryError.ATTACHMENT_TOO_LARGE)
+
+    later, settled = _report(draft, attempt, too_large)
+    assert (later.state, settled.outcome) == (DraftState.FAILED, Outcome.FAILED)
+    assert settled.error_code is DeliveryError.ATTACHMENT_TOO_LARGE
+    with pytest.raises(ValidationError):
+        _report(draft, attempt, replace(UNKNOWN, error_code=DeliveryError.ATTACHMENT_TOO_LARGE))
 
 
 def test_a_report_on_the_attempt_of_another_draft_is_refused() -> None:
@@ -716,6 +749,7 @@ def test_an_attempt_has_no_field_that_could_hold_the_text() -> None:
         "evidence",
         "message_reference_id",
         "error_code",
+        "drafted_at",
     }
 
 

@@ -256,12 +256,15 @@ export function MemoryView({
         <div className="control-headrow">
           <div className="control-headrow-text">
             <h2 className="control-heading sk-card__title">{headline}</h2>
-            <p className="control-headrow-meta">
-              {labels.sourcesOn(
-                MEMORY_DOMAINS.filter((domain) => settings[domain]).length,
-                MEMORY_DOMAINS.length,
-              )}
-            </p>
+            {/* The full view only: in the inline card the four switches stand right under it and say the same. */}
+            {recall ? (
+              <p className="control-headrow-meta">
+                {labels.sourcesOn(
+                  MEMORY_DOMAINS.filter((domain) => settings[domain]).length,
+                  MEMORY_DOMAINS.length,
+                )}
+              </p>
+            ) : null}
           </div>
         </div>
         {/* While paused: what resuming will process, read before the button that does it. */}
@@ -278,8 +281,9 @@ export function MemoryView({
           />
         ) : null}
         {/* What a pause does stands under the button before it is pressed, and what it means while it stands; the button
-          names it as its description. Both forms of the card: one line costs the inline card little, and a pause is sent
-          at once, with no question first (a source off asks first, and the question says what it forgets). */}
+          names it as its description. Both forms of the card, since a pause is sent at once, with no question first (a
+          source off asks first, and the question says what it forgets): the inline card says it in two short lines, so
+          it stays one phone screen. */}
         {anyOn ? (
           <>
             <button
@@ -297,7 +301,13 @@ export function MemoryView({
                   : labels.pause}
             </button>
             <p id={pauseNoteId} className="control-explain control-pause-note">
-              {settings.paused ? labels.pausedNote : labels.pauseNote}
+              {recall
+                ? settings.paused
+                  ? labels.pausedNote
+                  : labels.pauseNote
+                : settings.paused
+                  ? labels.pausedNoteShort
+                  : labels.pauseNoteShort}
             </p>
           </>
         ) : null}

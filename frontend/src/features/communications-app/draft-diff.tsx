@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { ServerDraft } from "./draft-state";
+import type { ServerDraft } from "./server-draft";
 import type { CommunicationsLabels } from "./labels";
 import { differs, wordDiff, type DiffSegment } from "./word-diff";
 

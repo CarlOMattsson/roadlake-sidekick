@@ -52,6 +52,7 @@
     </plurals>
 
     <string name="confirm_send">Confirm that the reply may be sent</string>
+    <string name="confirm_draft">Confirm that the reply may be saved as a draft</string>
     <string name="confirm_approve">Confirm the approval</string>
     <string name="confirm_run">Confirm that the plan runs</string>
     <string name="confirm_erase">Confirm that this is removed for good</string>

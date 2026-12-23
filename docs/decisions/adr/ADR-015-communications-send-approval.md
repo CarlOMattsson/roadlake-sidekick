@@ -197,6 +197,99 @@ this record protects does not change: Claude cannot approve its own send, becaus
 scope, and the other holders of `communications:deliver` stay a choice: a personal token or a routine still gets it only when
 named. The phone gets `communications:read` for Start only (ADR-005, 2026-12-16), never `deliver`.
 
+## Amendment 2026-12-23: attachments, delivery mode and provider drafts
+
+Accepted by the owner (D-101) and built: the server, the tools, the database, the export and the room, which shows the
+attachments and the mode and declares that it does. An app without that cannot approve a `v3` draft.
+
+### Why
+
+An approval covered the text, the destination and the reply target, but not the files that go with them: a file could be
+replaced under an unchanged text and the approval still held. A reply the owner wants to send personally, from a draft in the
+mail service, had no truthful outcome, since `sent`, `failed` and `unknown` are all wrong. A refusal because of size was
+recorded as `provider_error`, which hid that a smaller file would solve it.
+
+### What does not change
+
+Sidekick never fetches and never sends. Only the owner approves, one draft at a time, in the app. There is at most one live
+attempt per draft and no automatic resend. Sidekick never stores, receives or opens a file.
+
+### 1. Attachments are metadata
+
+- A draft with a service holds an ordered list of at most 10 attachments: file name, media type, size in bytes and SHA-256.
+  The SHA-256 may be null when the host cannot compute it, and a client never makes one up.
+- A file name is one visible line of at most 255 characters. Path separators and the hidden and direction-changing
+  characters that section 3 refuses in a body are refused here too, since they can disguise a file extension.
+- The metadata is what the assistant states. The room shows every attachment before the tap and says that Sidekick has
+  not seen the file, and without a SHA-256 also that a swap to a file of the same name and size would not be noticed.
+
+### 2. Delivery mode
+
+- `delivery_mode` is `send` (the default) or `provider_draft` (save a draft at the service, do not send it). The room
+  names it in the approval itself: approving a provider draft does not approve sending.
+- A provider draft needs the same owner approval as a send. Handing out the approved text has one path,
+  `begin_communication_delivery`, and it returns the mode and the attachments with the text.
+- If the host reports that a reply approved as a provider draft was sent, the report is recorded, because the outcome must be
+  honest; the room says that it went beyond the approval. A reply approved to be sent may also be reported `drafted`.
+
+### 3. Digest `v3`
+
+- SHA-256 over canonical JSON of `["v3", body, provider, account_label, recipients, subject, reply_target, delivery_mode,
+  attachments]`, where each attachment is `[file_name, media_type, size_bytes, sha256]`, in the order shown.
+- `v3` is used when the draft has an attachment or its mode is `provider_draft`. Every other draft keeps `v2` (or `v1`), so its
+  digest does not change and an approval given before the upgrade holds for the rest of its 24 hours.
+- Any change to the attachments or the mode clears the approval. The withdrawal trace gives the file names that were added and
+  removed.
+- A decision ticket to approve a `v3` draft is issued only to a client that declares it can show `v3`
+  (`shows_digest` on `get_communication_item` and `decide_communication_draft`). An older client gets no ticket, and its attempt
+  to approve is refused like any approval without one (`app_only`). The code `client_update_required` is answered only when
+  `decide_communication_draft` carries a valid ticket and no `shows_digest`. The declaration is read for that call only and
+  guards against outdated clients, not dishonest ones: the ticket, which the model never receives, remains what lets only the
+  owner approve.
+
+### 4. The outcome `drafted`
+
+- `record_communication_delivery` also takes `drafted`, with a pointer to the provider's draft, which is required. The draft's
+  state becomes `provider_draft`. The attempt is live, so no second one can begin, and it does not time out. A report is still
+  due within 10 minutes of `begin`; after that the attempt is `unknown`, and `drafted` needs a look in the source.
+- From `drafted` the outcome becomes `sent`, or `failed` with the code `draft_discarded`, and both need `source_verified`. A
+  missing draft alone proves neither: the host looks for the sent message too, and reports nothing if it cannot tell.
+- `drafted_at` stays on the attempt. The room says that the text may have been changed at the provider, also after the
+  reply was sent.
+
+### 5. The error code `attachment_too_large`
+
+A failed attempt may carry it. Nothing is retried. A smaller file is another attachment, so the owner reopens the draft and
+approves it again.
+
+### 6. Storage, retention, export and logs
+
+- Migration 137 adds `delivery_mode`, `attachments` and the withdrawal trace of the attachments to the draft and `drafted_at`
+  to the attempt, and widens the checks. It changes no row and removes no column, but widening a CHECK means dropping and
+  adding it, so it is marked as a contract step. The two guard triggers cover the new fields and states. The rollback refuses
+  to run while a reply has attachments or is to be left as a draft, or an attempt was `drafted`.
+- File names may be stored for `reference_only` sources. For those, the attachment metadata is purged together with the body
+  and the digests, 24 hours after the reply was sent or drafted. A provider draft whose text is purged can only become sent,
+  or be discarded and cancelled; it is not reopened. For other sources the metadata is kept with the body.
+- The owner export carries the metadata (format 19; format 18 is still read). An approval is never restored. A restored
+  `drafted` attempt stays live.
+- File names, sizes and hashes never reach logs, audit rows, events, idempotency results, search, memory, push or Start. The
+  payload hash in the idempotency record covers them, with the limit this record already states.
+
+### What this does not guarantee
+
+That the file the host attached is the one that was approved, that its stated size or hash is true, or that the text at the
+provider is still the approved text.
+
+### Alternatives rejected
+
+- **Storing or hashing the file in Sidekick:** a new store of private files, and the host would have to upload them.
+- **`v3` for every draft:** it would end standing approvals at the upgrade for no gain.
+- **`drafted` as a kind of `sent` or `unknown`:** one claims a reply that nobody has received, the other asks for a check that
+  has nothing to settle.
+- **A provider draft without approval:** the approved text would leave Sidekick by a path without the owner's decision.
+- **Attachments first, delivery mode later:** both are part of the digest, so a split would need `v4` at once.
+
 ## Evidence
 
 Phase 1: `backend/src/sidekick/communications/` (`DIGEST_VERSION = "v1"`, the caps of 10 per call and 3 model state changes),
@@ -226,3 +319,9 @@ changed, used or borrowed ticket, a replay, a text changed after it was shown, a
 and no text, recipient or digest in logs, audit rows or replay records. The worker (`retention.py`, every five minutes) writes a
 silent attempt down as unknown and purges a sent text. A read and a late report treat a silent attempt as unknown without it; the
 text of a sent reply stays until a worker runs. The room's approval view is in `frontend/src/features/communications-app/`.
+
+Amendment 2026-12-23: `migrations/137_communication_attachments.py`, `backend/src/sidekick/communications/domain/`
+(attachments, the digest and the states), `delivery.py` and `retention.py` beside it. The tests are
+`backend/tests/unit/test_communication_attachments.py`, `test_communication_provider_draft.py`,
+`backend/tests/mcp/test_communication_attachment_tools.py`, `test_communication_provider_draft_tools.py` and
+`backend/tests/integration/test_migration_communication_attachments.py`.

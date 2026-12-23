@@ -2,7 +2,7 @@
  * The characters of a reply the owner cannot see, so that what the room shows would not be all that is sent: control and
  * format characters (those that turn the reading direction among them), what Unicode says is drawn as nothing, and the
  * empty braille cell. A line break, a tab and what emoji and some scripts are joined with are ordinary text. The same
- * set as the server's (communications/domain.py, `hidden_in_body`), which refuses a text that holds any of them.
+ * set as the server's (communications/domain/text_rules.py, `hidden_in_body`), which refuses a text that holds any of them.
  */
 const HIDDEN =
   /(?!\n|\t|\u200c|\u200d|\ufe0e|\ufe0f)[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu;

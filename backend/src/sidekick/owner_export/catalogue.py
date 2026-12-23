@@ -79,7 +79,15 @@ from sidekick.shared.persistence.models import (
 from sidekick.shopping.persistence.rows import ShoppingItemRow, ShoppingListRow, ShoppingStatusRow
 
 EXPORT_FORMAT = "sidekick.owner-export"
-EXPORT_FORMAT_VERSION = 18
+EXPORT_FORMAT_VERSION = 19
+# Format 18 (written at migrations 133 to 136) has none of what migration 137 added: a draft's
+# delivery mode and attachments, and when an attempt was left as a draft at the service. Such an
+# export is still read: its replies restore as ones to be sent, without attachments.
+FORMAT_WITHOUT_ATTACHMENTS = 18
+COLUMNS_ADDED_IN_FORMAT_19: dict[str, frozenset[str]] = {
+    "communication_drafts": frozenset({"delivery_mode", "attachments"}),
+    "communication_deliveries": frozenset({"drafted_at"}),
+}
 # Format 17 (written at migration 132) lacks `review_log.supersedes`, which migration 133 added: the
 # answer that a changed answer took the place of. Such an export is still read: its answers restore
 # as ones that replace nothing.
@@ -292,6 +300,9 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     # Adds who an edit added to and removed from a draft's recipients since its approval: the same
     # trace, never exported. No exported column changes.
     ("136_draft_withdrawn_recipients", True),
+    # Adds the attachments and delivery mode of a reply and when an attempt was left as a draft,
+    # which are exported (format 19); the trace of added and removed attachments is not.
+    ("137_communication_attachments", False),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -332,10 +343,19 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # matters came with it), a format 14 export at migration 127 (the matters' sources came with it),
 # a format 15 export at migration 128 (the priority board came with it), a format 16 export at
 # migration 129, 130 or 131 (the reading library came with it), a format 17 export at migration 132
-# (the attempts to send a reply came with it) and a format 18 export at migration 133 (the heads
-# from the last format-changing migration on).
+# (the attempts to send a reply came with it), a format 18 export at migration 133, 134, 135 or
+# 136 (the replaced answers came with it) and a format 19 export at migration 137 (the heads from
+# the last format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
+    FORMAT_WITHOUT_ATTACHMENTS: frozenset(
+        {
+            "133_review_log_supersedes",
+            "134_step_status_before_completion",
+            "135_draft_approval_withdrawn",
+            "136_draft_withdrawn_recipients",
+        }
+    ),
     FORMAT_WITHOUT_CHANGED_ANSWERS: frozenset({"132_communication_deliveries"}),
     FORMAT_WITHOUT_DELIVERIES: frozenset(
         {"129_library", "130_push_review_reminders", "131_companion_pairing_requests"}
@@ -462,6 +482,7 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
                 "approval_withdrawn_at",
                 "approval_withdrawn_fields",
                 "approval_withdrawn_recipients",
+                "approval_withdrawn_attachments",
             }
         ),
     ),

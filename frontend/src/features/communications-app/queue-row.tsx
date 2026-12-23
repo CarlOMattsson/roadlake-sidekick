@@ -5,7 +5,13 @@ import {
   useUncertainWrite,
   type UncertainWrite,
 } from "../mcp-apps/uncertain-writes";
-import { decisionOf, draftMeta, lostApproval, waitingDraft } from "./card-meta";
+import {
+  decisionOf,
+  draftMeta,
+  lostApproval,
+  draftStays,
+  waitingDraft,
+} from "./card-meta";
 import { WARNING } from "./draft-status";
 import type { CommunicationsLabels } from "./labels";
 import type { Turn } from "./queue-state";
@@ -240,9 +246,11 @@ export function QueueRow({
   // The ring changes the matter only; with a reply waiting it says that nothing is sent.
   const ringLabel = resolved
     ? labels.ringReopen(row.title)
-    : waitingDraft(row.draft)
-      ? `${labels.ringResolve(row.title)}. ${labels.approval.resolveSendsNothing}`
-      : labels.ringResolve(row.title);
+    : row.draft?.state === "provider_draft"
+      ? `${labels.ringResolve(row.title)}. ${draftStays(row.draft, labels)}`
+      : waitingDraft(row.draft)
+        ? `${labels.ringResolve(row.title)}. ${labels.approval.resolveSendsNothing}`
+        : labels.ringResolve(row.title);
   return (
     <li
       className="sk-row comm-row"

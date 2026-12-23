@@ -1,4 +1,4 @@
-"""An owner export as an earlier format (4 to 17) wrote it, built from a current one."""
+"""An owner export as an earlier format (4 to 18) wrote it, built from a current one."""
 
 from __future__ import annotations
 
@@ -22,8 +22,10 @@ from sidekick.owner_export.catalogue import (
     COLUMNS_ADDED_IN_FORMAT_14,
     COLUMNS_ADDED_IN_FORMAT_17,
     COLUMNS_ADDED_IN_FORMAT_18,
+    COLUMNS_ADDED_IN_FORMAT_19,
     FORMAT_WITH_RETIRED_COLLECTIONS,
     FORMAT_WITHOUT_AI_STEPS,
+    FORMAT_WITHOUT_ATTACHMENTS,
     FORMAT_WITHOUT_AUTOMATIONS,
     FORMAT_WITHOUT_CHANGED_ANSWERS,
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
@@ -85,10 +87,17 @@ def _without_columns(
     }
 
 
-def _format_17_collections(document: Mapping[str, Any]) -> dict[str, Any]:
-    """The collections without what format 18 added: the answer that a changed answer replaces."""
+def _format_18_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what format 19 added: a reply's attachments and delivery mode, and
+    when an attempt was left as a draft."""
 
-    return _without_columns(document["collections"], COLUMNS_ADDED_IN_FORMAT_18)
+    return _without_columns(document["collections"], COLUMNS_ADDED_IN_FORMAT_19)
+
+
+def _format_17_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what formats 18 and 19 added."""
+
+    return _without_columns(_format_18_collections(document), COLUMNS_ADDED_IN_FORMAT_18)
 
 
 def _format_16_collections(document: Mapping[str, Any]) -> dict[str, Any]:
@@ -214,6 +223,14 @@ def _without_tag_links(document: Mapping[str, Any]) -> dict[str, Any]:
         for name, rows in _format_6_collections(document).items()
         if name not in COLLECTIONS_ADDED_IN_FORMAT_6
     }
+
+
+def as_format_18(
+    document: Mapping[str, Any], head: str = "136_draft_withdrawn_recipients"
+) -> dict[str, Any]:
+    """The document without the attachments of format 19, stamped with `head` and sealed again."""
+
+    return _resealed(document, FORMAT_WITHOUT_ATTACHMENTS, head, _format_18_collections(document))
 
 
 def as_format_17(

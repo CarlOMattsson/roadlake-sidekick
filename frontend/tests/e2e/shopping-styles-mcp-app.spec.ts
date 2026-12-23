@@ -186,17 +186,34 @@ test("the store view keeps its rows, amounts, progress and reserve in the right 
   expect(await style(qty, "textAlign")).toEqual(
     await style(qty.locator(".."), "textAlign"),
   );
-  // The progress is one line: the meta text, then the shared 4 px bar that takes the rest, 12 after it.
+  // The progress is one line: the meta text, then the shared 4 px bar that takes the rest, 12 after it. At large text
+  // on a narrow phone the bar wraps under the text, 4 below it, instead of pushing the row past the edge.
   const progress = app.locator(".shopping-progress > .sk-progress");
   expect(
-    await style(progress, "display", "alignItems", "gap", "flexDirection"),
+    await style(
+      progress,
+      "display",
+      "alignItems",
+      "columnGap",
+      "rowGap",
+      "flexDirection",
+      "flexWrap",
+    ),
   ).toEqual({
     display: "flex",
     alignItems: "center",
-    gap: await resolved(app, "gap", "var(--sk-s3)"),
+    columnGap: await resolved(app, "column-gap", "var(--sk-s3)"),
+    rowGap: await resolved(app, "row-gap", "var(--sk-s1)"),
     flexDirection: "row",
+    flexWrap: "wrap",
   });
   const track = progress.locator(".sk-progress__track");
+  const [textBox, trackBox] = await Promise.all([
+    box(progress.locator(".sk-progress__text")),
+    box(track),
+  ]);
+  expect(trackBox.x).toBeCloseTo(textBox.x + textBox.width + 12, 0);
+  expect(trackBox.y).toBeLessThan(textBox.y + textBox.height);
   expect(
     await style(
       track,

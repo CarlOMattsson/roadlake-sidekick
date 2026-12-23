@@ -86,6 +86,7 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
       label: "Anna, e-mail",
       provider: null,
       account_label: null,
+      delivery_mode: "send",
     },
     digest: "digest-1",
     last_edited_by: "assistant",

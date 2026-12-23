@@ -58,6 +58,9 @@ export type MemoryNoteLabels = {
   pauseNote: string;
   /** Under "Återuppta minnet" while memory is paused: what waits and what is kept. */
   pausedNote: string;
+  /** The same two in the inline card, which must fit a phone screen: two short lines, and Öppna leads to the whole. */
+  pauseNoteShort: string;
+  pausedNoteShort: string;
   /** Under "Sources": what Off means for a source, before the owner touches a switch, and that it waits for a yes. */
   sourcesNote: string;
   /** The fold that explains the five things apart. */
@@ -134,6 +137,8 @@ export const memoryNotesEn: MemoryNoteLabels = {
   pauseNote: `Pause: new text waits. What Sidekick already remembers is kept, but Claude can’t ask about it. Sync and access to your records aren’t affected. ${effectEn.now}`,
   pausedNote:
     "While memory is paused, new text waits and is added when you resume. What Sidekick already remembers is kept, but Claude can’t ask about it. Sync and access to your records aren’t affected.",
+  pauseNoteShort: `New text waits and Claude can’t ask. Nothing is lost. ${effectEn.now}`,
+  pausedNoteShort: "New text waits and Claude can’t ask. Nothing is lost.",
   sourcesNote: `Off: Sidekick forgets what it saved from that source. Your own records, sync and access don’t change. ${effectEn.confirm}`,
   howTitle: "How memory works",
   memoryChangedTitle: "Nothing was changed",
@@ -176,6 +181,8 @@ export const memoryNotesSv: MemoryNoteLabels = {
   pauseNote: `Paus: ny text väntar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det. Synk och åtkomst till dina poster påverkas inte. ${effectSv.now}`,
   pausedNote:
     "Under pausen väntar ny text och läggs till när du återupptar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det. Synk och åtkomst till dina poster påverkas inte.",
+  pauseNoteShort: `Ny text väntar och Claude kan inte fråga. Inget glöms. ${effectSv.now}`,
+  pausedNoteShort: "Ny text väntar och Claude kan inte fråga. Inget glöms.",
   sourcesNote: `Av: Sidekick glömmer det som sparats från källan. Dina egna poster, synk och åtkomst ändras inte. ${effectSv.confirm}`,
   howTitle: "Så fungerar minnet",
   memoryChangedTitle: "Inget ändrades",

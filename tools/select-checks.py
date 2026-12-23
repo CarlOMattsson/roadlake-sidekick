@@ -55,7 +55,8 @@ Prints one tab-separated record per line:
     flake-test    <path>       (a backend test file the change adds or edits)
     flake-vitest  <path>       (a Vitest file the change adds or edits, run by `npm test`)
     vitest        <path>       (with `stage frontend some`: a path relative to frontend/ for `vitest related`)
-    playwright    <name>       (a Playwright MCP App spec the change adds or edits: the integration run runs it besides its smoke set)
+    playwright    <name> <reason>  (an MCP App spec the change adds or edits, or one of the room whose source it changes (ROOM_SPEC_PREFIXES):
+                  the integration run runs it besides its smoke set)
 Paths are relative to the repository root. Exit code 0 = a plan, 2 = git or the base failed.
 Uses only the standard library.
 """
@@ -515,16 +516,81 @@ def flake_targets(changed: Sequence[str], root: Path) -> tuple[list[str], list[s
 
 #: The Playwright specs of the MCP App (frontend/playwright.mcp-app.config.ts lists them by file name).
 PLAYWRIGHT_SPEC = re.compile(r"^frontend/tests/e2e/([^/]+-mcp-app[^/]*\.spec\.ts)$")
+PLAYWRIGHT_SPEC_NAME = re.compile(r"[^/]+-mcp-app[^/]*\.spec\.ts")
+E2E_DIR = "frontend/tests/e2e"
+FEATURES_DIR = "frontend/src/features"
+#: Each folder under frontend/src/features and the prefixes of the spec files (under frontend/tests/e2e) that test it. A change
+#: under the folder runs those specs in the integration run. A folder without specs of its own has an empty tuple: mcp-apps is
+#: the shared host, which the smoke set of the config covers. tests/ops/test_select_checks.py fails for a folder missing here.
+ROOM_SPEC_PREFIXES: Mapping[str, tuple[str, ...]] = {
+    "communications-app": ("communications-",),
+    "control-app": ("control-",),
+    "journal-app": ("journal-", "photos-", "tags-"),
+    "library-app": ("library-",),
+    "mcp-apps": (),
+    "shopping-app": ("shopping-",),
+    "start-app": (
+        "start-home-",
+        "next-step-",
+        "priorities-",
+        "suggestions-",
+        "automations-",
+        "review-",
+    ),
+    "work-app": ("work-", "agenda-", "board-", "contact-edit-", "review-", "tags-"),
+}
+#: Specs that no room selects: the CPU-throttled perf measurements belong to the full run.
+ROOM_SPEC_EXCLUDED = ("perf-mcp-app.spec.ts",)
 
 
-def playwright_targets(changed: Sequence[str], root: Path) -> list[str]:
-    """The MCP App spec files (names) that the change adds or edits. Deleted files are left out."""
+def room_of(path: str) -> str | None:
+    """The feature folder (`work-app`) that a changed source path lies in, or None."""
 
-    return [
-        match.group(1)
-        for path in changed
-        if (match := PLAYWRIGHT_SPEC.match(path)) and (root / path).is_file()
-    ]
+    prefix = f"{FEATURES_DIR}/"
+    if not path.startswith(prefix):
+        return None
+    room, _, rest = path[len(prefix) :].partition("/")
+    return room if rest else None
+
+
+def room_spec_names(room: str, names: Iterable[str]) -> list[str]:
+    """The MCP App spec file names of `names` that the room's prefixes select, without the excluded ones."""
+
+    prefixes = ROOM_SPEC_PREFIXES.get(room, ())
+    return sorted(
+        name
+        for name in names
+        if PLAYWRIGHT_SPEC_NAME.fullmatch(name)
+        and name.startswith(prefixes)
+        and name not in ROOM_SPEC_EXCLUDED
+    )
+
+
+def playwright_targets(changed: Sequence[str], root: Path) -> list[tuple[str, str]]:
+    """(spec file name, reason) for the MCP App specs the integration run adds: the spec files the change adds or
+    edits, then the specs of each room whose source it changes. Deleted files are left out; a spec is listed once."""
+
+    chosen: dict[str, str] = {}
+    for path in changed:
+        match = PLAYWRIGHT_SPEC.match(path)
+        if match and (root / path).is_file():
+            chosen.setdefault(match.group(1), "changed")
+    evidence: dict[str, str] = {}
+    for path in changed:
+        room = room_of(path)
+        if room is not None:
+            evidence.setdefault(room, path)
+    if evidence:
+        e2e = root / E2E_DIR
+        names = (
+            [path.name for path in e2e.iterdir() if path.is_file()]
+            if e2e.is_dir()
+            else []
+        )
+        for room, path in sorted(evidence.items()):
+            for name in room_spec_names(room, names):
+                chosen.setdefault(name, f"room {room} changed ({path})")
+    return list(chosen.items())
 
 
 def frontend_related(
@@ -632,7 +698,10 @@ def plan_lines(
     backend, vitest = flake_targets(changed, root)
     lines += [f"flake-test\t{path}" for path in backend]
     lines += [f"flake-vitest\t{path}" for path in vitest]
-    lines += [f"playwright\t{name}" for name in playwright_targets(changed, root)]
+    lines += [
+        f"playwright\t{name}\t{reason}"
+        for name, reason in playwright_targets(changed, root)
+    ]
     return lines
 
 

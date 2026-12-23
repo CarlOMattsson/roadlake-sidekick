@@ -1503,6 +1503,19 @@
       "draft_id": {
         "format": "uuid",
         "type": "string"
+      },
+      "shows_digest": {
+        "anyOf": [
+          {
+            "const": "v3",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "App only. Never write it."
       }
     },
     "required": [
@@ -2046,6 +2059,19 @@
       "item_id": {
         "format": "uuid",
         "type": "string"
+      },
+      "shows_digest": {
+        "anyOf": [
+          {
+            "const": "v3",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "App only. Never write it."
       }
     },
     "required": [
@@ -2106,6 +2132,7 @@
               "ready_for_review",
               "approved",
               "delivery_pending",
+              "provider_draft",
               "sent",
               "failed",
               "delivery_unknown",
@@ -4740,6 +4767,56 @@
                 ],
                 "default": null
               },
+              "attachments": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "file_name": {
+                          "maxLength": 255,
+                          "type": "string"
+                        },
+                        "media_type": {
+                          "maxLength": 127,
+                          "type": "string"
+                        },
+                        "sha256": {
+                          "anyOf": [
+                            {
+                              "maxLength": 64,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "description": "Only if computed from the file; never made up."
+                        },
+                        "size_bytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "file_name",
+                        "media_type",
+                        "size_bytes"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Every file it takes."
+              },
               "clear": {
                 "anyOf": [
                   {
@@ -4758,6 +4835,22 @@
                   }
                 ],
                 "default": null
+              },
+              "delivery_mode": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "send",
+                      "provider_draft"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "provider_draft: the owner sends it."
               },
               "label": {
                 "anyOf": [

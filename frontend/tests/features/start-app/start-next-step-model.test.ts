@@ -178,7 +178,30 @@ describe("draftText", () => {
       to: "Lena Holm, e-post",
       subject: "Överlämningen",
       body: nextDraftBody,
+      mode: "send",
+      files: 0,
     });
+  });
+
+  it("gives what approving it would allow and how many files go along, and no words for a way it does not know", () => {
+    const way = (delivery_mode: string) => {
+      const read = matterRead({ attachments: [{}, {}] });
+      const [draft] = read.drafts;
+      return draftText(
+        {
+          ...read,
+          drafts: [
+            { ...draft, destination: { ...draft!.destination, delivery_mode } },
+          ],
+        } as typeof read,
+        matterWithDraft,
+      );
+    };
+    expect(way("provider_draft")).toMatchObject({
+      mode: "provider_draft",
+      files: 2,
+    });
+    expect(way("later")).toMatchObject({ mode: null, files: 2 });
   });
 
   it.each([

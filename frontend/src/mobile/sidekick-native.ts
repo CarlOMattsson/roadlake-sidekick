@@ -37,11 +37,12 @@ export type NativeRequest = {
 
 /**
  * What the owner is about to do that the phone asks them to confirm with their fingerprint or screen lock first
- * (decision-confirm.ts): `send` approves a reply to be sent, `approve` approves an automation or a plan for AI steps,
+ * (decision-confirm.ts): `send` approves a reply to be sent, `draft` one to be saved as a draft at the service, `approve` approves an automation or a plan for AI steps,
  * `run` runs a plan on the server (it spends the AI budget), `erase` takes something away for good and `revoke` cuts a
  * connection off. The native side only words the question by it.
  */
-export type ConfirmReason = "send" | "approve" | "run" | "erase" | "revoke";
+export type ConfirmReason =
+  "send" | "draft" | "approve" | "run" | "erase" | "revoke";
 
 /**
  * The owner's answer. `canceled`: they dismissed it or it did not match (too many tries included); `no_lock`: the

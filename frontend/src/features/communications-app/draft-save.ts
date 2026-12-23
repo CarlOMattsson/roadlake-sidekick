@@ -1,5 +1,6 @@
 /** Saving the reply draft: the write the text on screen makes, and whether the debounced save may run now. Pure. */
-import { isLocked, type DraftEditor } from "./draft-state";
+import { type DraftEditor } from "./draft-state";
+import { isLocked } from "./server-draft";
 import { hiddenIn } from "./hidden-text";
 import type { DraftState, DraftWrite } from "./transport";
 

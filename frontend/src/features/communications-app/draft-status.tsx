@@ -2,13 +2,8 @@ import type { ReactNode } from "react";
 
 import { copyTime } from "../mcp-apps/app-timezone";
 import { holdsWrites, type UncertainWrite } from "../mcp-apps/uncertain-writes";
-import {
-  draftForm,
-  draftNotice,
-  type DraftEditor,
-  type DraftForm,
-  type ServerDraft,
-} from "./draft-state";
+import { draftNotice, type DraftEditor } from "./draft-state";
+import { draftForm, type DraftForm, type ServerDraft } from "./server-draft";
 import type { CommunicationsLabels } from "./labels";
 import { momentText } from "./sources";
 
@@ -92,6 +87,7 @@ const FORM_GLYPH: Record<DraftForm, ReactNode> = {
   ready: PAGE,
   approved: TICK,
   sending: null,
+  drafted: PAGE,
   sent: TICK,
   failed: WARNING,
   uncertain: WARNING,
@@ -119,6 +115,13 @@ function statusFacts(
   const said = attempt.evidence
     ? [t.evidence[attempt.evidence](t.services[draft.provider ?? "other"])]
     : [];
+  if (form === "drafted")
+    return [
+      labels.draftWords.draftedAt(
+        when(attempt.drafted_at ?? attempt.started_at),
+      ),
+      ...said,
+    ];
   return form === "sent"
     ? [when(attempt.outcome_at ?? attempt.started_at), ...said]
     : [t.tried(when(attempt.started_at)), ...said];
@@ -126,18 +129,21 @@ function statusFacts(
 
 /**
  * "Sent" once the service has been checked; a sending only Claude reported is said as reported. Approved is a decision,
- * not a sending: "Not sent" goes with it.
+ * not a deed: what was approved and that it is not done go with it. A draft at the service is said with the service.
  */
 function stateWord(draft: ServerDraft, labels: CommunicationsLabels): string {
-  if (draft.state === "approved")
-    return `${labels.draftStates.approved} · ${labels.approval.notSent}`;
-  if (draft.state === "sent")
-    return draft.deliveries[0]?.evidence === "source_verified"
-      ? labels.draftStates.sent
-      : labels.approval.reportedSent;
-  return draftForm(draft.state) === "draft"
-    ? labels.draftForms.draft
-    : labels.draftStates[draft.state];
+  const words = labels.draftWords;
+  if (draftForm(draft.state) === "draft") return labels.draftForms.draft;
+  if (draft.state === "provider_draft")
+    return words.draftedState(
+      labels.approval.services[draft.provider ?? "other"],
+    );
+  const [attempt] = draft.deliveries;
+  if (draft.state === "sent" && attempt?.evidence !== "source_verified")
+    return labels.approval.reportedSent;
+  if (draft.state === "failed" && attempt?.error_code === "draft_discarded")
+    return words.discardedState;
+  return words.byMode[draft.mode].full[draft.state];
 }
 
 /** Where the draft stands, as the card's foot and the line under the heading say it: glyph, state, facts. */

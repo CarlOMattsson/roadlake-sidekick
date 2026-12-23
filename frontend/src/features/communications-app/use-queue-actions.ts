@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { keyFor } from "../mcp-apps/idempotency";
 import type { ReceiptState } from "../mcp-apps/ui/receipt";
-import { waitingDraft } from "./card-meta";
+import { draftStays } from "./card-meta";
 import { dayAfter } from "./days";
 import type { CommunicationsLabels } from "./labels";
 import { shownOrder } from "./queue-state";
@@ -158,9 +158,9 @@ export function useQueueActions({
         const shown = receipt.show({
           message: reopen
             ? labels.receiptReopened(row.title)
-            : waitingDraft(row.draft)
-              ? `${labels.receiptResolved(row.title)}. ${labels.approval.resolvedDraftStays}`
-              : labels.receiptResolved(row.title),
+            : [labels.receiptResolved(row.title), draftStays(row.draft, labels)]
+                .filter(Boolean)
+                .join(". "),
           undo: {
             label: labels.undo,
             onUndo: () => undoRing(row, at),

@@ -19335,6 +19335,7 @@
                 "ready_for_review",
                 "approved",
                 "delivery_pending",
+                "provider_draft",
                 "sent",
                 "failed",
                 "delivery_unknown",
@@ -19664,14 +19665,16 @@
                         "title": "Approval Withdrawn At"
                       },
                       "approval_withdrawn_fields": {
-                        "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                        "description": "The parts of the reply that edit changed.",
                         "items": {
                           "enum": [
                             "recipients",
                             "account",
                             "subject",
                             "thread",
-                            "body"
+                            "body",
+                            "attachments",
+                            "delivery_mode"
                           ],
                           "type": "string"
                         },
@@ -19716,6 +19719,14 @@
                             "default": null,
                             "title": "Account Label"
                           },
+                          "delivery_mode": {
+                            "enum": [
+                              "send",
+                              "provider_draft"
+                            ],
+                            "title": "DeliveryMode",
+                            "type": "string"
+                          },
                           "label": {
                             "anyOf": [
                               {
@@ -19750,11 +19761,14 @@
                             "default": null
                           }
                         },
+                        "required": [
+                          "delivery_mode"
+                        ],
                         "title": "DestinationRecord",
                         "type": "object"
                       },
                       "digest": {
-                        "description": "64 hex characters; changes when text or destination do.",
+                        "description": "64 hex characters; changes when what would be sent does.",
                         "title": "Digest",
                         "type": "string"
                       },
@@ -19801,6 +19815,7 @@
                           "ready_for_review",
                           "approved",
                           "delivery_pending",
+                          "provider_draft",
                           "sent",
                           "failed",
                           "delivery_unknown",
@@ -20195,6 +20210,19 @@
         "item_id": {
           "format": "uuid",
           "type": "string"
+        },
+        "shows_digest": {
+          "anyOf": [
+            {
+              "const": "v3",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "App only. Never write it."
         }
       },
       "required": [
@@ -20226,6 +20254,19 @@
                 "description": "With state approved: when the owner's approval ends.",
                 "title": "Approval Expires At"
               },
+              "approval_requires": {
+                "anyOf": [
+                  {
+                    "const": "shows_v3",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Approval Requires"
+              },
               "approval_withdrawn_at": {
                 "anyOf": [
                   {
@@ -20240,15 +20281,51 @@
                 "description": "When an edit took the owner's approval away; cleared by the next approval.",
                 "title": "Approval Withdrawn At"
               },
+              "approval_withdrawn_attachments": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "added": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "title": "Added",
+                        "type": "array"
+                      },
+                      "removed": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "title": "Removed",
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "added",
+                      "removed"
+                    ],
+                    "title": "WithdrawnNamesRecord",
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "File names added and removed since the approval."
+              },
               "approval_withdrawn_fields": {
-                "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                "description": "The parts of the reply that edit changed.",
                 "items": {
                   "enum": [
                     "recipients",
                     "account",
                     "subject",
                     "thread",
-                    "body"
+                    "body",
+                    "attachments",
+                    "delivery_mode"
                   ],
                   "type": "string"
                 },
@@ -20289,8 +20366,48 @@
                 "default": null,
                 "description": "Recipients added and removed since the approval, netted; null if unknown."
               },
+              "attachments": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "file_name": {
+                      "title": "File Name",
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "title": "Media Type",
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Sha256"
+                    },
+                    "size_bytes": {
+                      "title": "Size Bytes",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "file_name",
+                    "media_type",
+                    "size_bytes"
+                  ],
+                  "title": "AttachmentRecord",
+                  "type": "object"
+                },
+                "title": "Attachments",
+                "type": "array"
+              },
               "body": {
-                "description": "Empty when the text was erased after it was sent.",
+                "description": "Empty when the text was erased after the reply left.",
                 "title": "Body",
                 "type": "string"
               },
@@ -20335,6 +20452,19 @@
                   "additionalProperties": false,
                   "description": "One attempt to send a draft and what Sidekick was told of it. Never any text.",
                   "properties": {
+                    "drafted_at": {
+                      "anyOf": [
+                        {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Drafted At"
+                    },
                     "error_code": {
                       "anyOf": [
                         {
@@ -20343,6 +20473,8 @@
                             "connector_unavailable",
                             "provider_error",
                             "timeout",
+                            "attachment_too_large",
+                            "draft_discarded",
                             "other"
                           ],
                           "title": "DeliveryError",
@@ -20425,6 +20557,7 @@
                     "outcome": {
                       "enum": [
                         "pending",
+                        "drafted",
                         "sent",
                         "failed",
                         "unknown"
@@ -20478,6 +20611,14 @@
                     "default": null,
                     "title": "Account Label"
                   },
+                  "delivery_mode": {
+                    "enum": [
+                      "send",
+                      "provider_draft"
+                    ],
+                    "title": "DeliveryMode",
+                    "type": "string"
+                  },
                   "label": {
                     "anyOf": [
                       {
@@ -20512,11 +20653,14 @@
                     "default": null
                   }
                 },
+                "required": [
+                  "delivery_mode"
+                ],
                 "title": "DestinationRecord",
                 "type": "object"
               },
               "digest": {
-                "description": "64 hex characters; changes when text or destination do.",
+                "description": "64 hex characters; changes when what would be sent does.",
                 "title": "Digest",
                 "type": "string"
               },
@@ -20637,6 +20781,7 @@
                   "ready_for_review",
                   "approved",
                   "delivery_pending",
+                  "provider_draft",
                   "sent",
                   "failed",
                   "delivery_unknown",
@@ -20680,6 +20825,7 @@
               "updated_at",
               "body",
               "recipients",
+              "attachments",
               "deliveries"
             ],
             "title": "DraftRecord",
@@ -20884,14 +21030,16 @@
                       "title": "Approval Withdrawn At"
                     },
                     "approval_withdrawn_fields": {
-                      "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                      "description": "The parts of the reply that edit changed.",
                       "items": {
                         "enum": [
                           "recipients",
                           "account",
                           "subject",
                           "thread",
-                          "body"
+                          "body",
+                          "attachments",
+                          "delivery_mode"
                         ],
                         "type": "string"
                       },
@@ -20936,6 +21084,14 @@
                           "default": null,
                           "title": "Account Label"
                         },
+                        "delivery_mode": {
+                          "enum": [
+                            "send",
+                            "provider_draft"
+                          ],
+                          "title": "DeliveryMode",
+                          "type": "string"
+                        },
                         "label": {
                           "anyOf": [
                             {
@@ -20970,11 +21126,14 @@
                           "default": null
                         }
                       },
+                      "required": [
+                        "delivery_mode"
+                      ],
                       "title": "DestinationRecord",
                       "type": "object"
                     },
                     "digest": {
-                      "description": "64 hex characters; changes when text or destination do.",
+                      "description": "64 hex characters; changes when what would be sent does.",
                       "title": "Digest",
                       "type": "string"
                     },
@@ -21021,6 +21180,7 @@
                         "ready_for_review",
                         "approved",
                         "delivery_pending",
+                        "provider_draft",
                         "sent",
                         "failed",
                         "delivery_unknown",
@@ -21837,14 +21997,16 @@
                             "title": "Approval Withdrawn At"
                           },
                           "approval_withdrawn_fields": {
-                            "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                            "description": "The parts of the reply that edit changed.",
                             "items": {
                               "enum": [
                                 "recipients",
                                 "account",
                                 "subject",
                                 "thread",
-                                "body"
+                                "body",
+                                "attachments",
+                                "delivery_mode"
                               ],
                               "type": "string"
                             },
@@ -21889,6 +22051,14 @@
                                 "default": null,
                                 "title": "Account Label"
                               },
+                              "delivery_mode": {
+                                "enum": [
+                                  "send",
+                                  "provider_draft"
+                                ],
+                                "title": "DeliveryMode",
+                                "type": "string"
+                              },
                               "label": {
                                 "anyOf": [
                                   {
@@ -21923,11 +22093,14 @@
                                 "default": null
                               }
                             },
+                            "required": [
+                              "delivery_mode"
+                            ],
                             "title": "DestinationRecord",
                             "type": "object"
                           },
                           "digest": {
-                            "description": "64 hex characters; changes when text or destination do.",
+                            "description": "64 hex characters; changes when what would be sent does.",
                             "title": "Digest",
                             "type": "string"
                           },
@@ -21974,6 +22147,7 @@
                               "ready_for_review",
                               "approved",
                               "delivery_pending",
+                              "provider_draft",
                               "sent",
                               "failed",
                               "delivery_unknown",
@@ -22248,7 +22422,7 @@
       "readOnlyHint": false,
       "title": "Spara svarsutkast"
     },
-    "description": "Write the reply draft of a matter: item_id creates it or changes the open one, draft_id changes that draft; a draft that exists needs its expected_version. body, destination and state: editing, ready_for_review or cancelled. A reply that is to be sent needs destination.provider and recipients or reply_reference. Only the owner approves it, in the app: tell them it is ready and send nothing. Any change takes an approval away. A stale version is refused; read the matter again.",
+    "description": "Write the reply draft of a matter: item_id creates it or changes the open one, draft_id changes that draft; a draft that exists needs its expected_version. body, destination and state: editing, ready_for_review or cancelled. A ready reply needs destination.provider and recipients or reply_reference. Only the owner approves it, in the app: tell them it is ready; send nothing and save no draft at the service. Any change takes an approval away. A stale version is refused; read the matter again.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -22282,6 +22456,56 @@
                   ],
                   "default": null
                 },
+                "attachments": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "file_name": {
+                            "maxLength": 255,
+                            "type": "string"
+                          },
+                          "media_type": {
+                            "maxLength": 127,
+                            "type": "string"
+                          },
+                          "sha256": {
+                            "anyOf": [
+                              {
+                                "maxLength": 64,
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "Only if computed from the file; never made up."
+                          },
+                          "size_bytes": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "file_name",
+                          "media_type",
+                          "size_bytes"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 10,
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Every file it takes."
+                },
                 "clear": {
                   "anyOf": [
                     {
@@ -22300,6 +22524,22 @@
                     }
                   ],
                   "default": null
+                },
+                "delivery_mode": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "send",
+                        "provider_draft"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "provider_draft: the owner sends it."
                 },
                 "label": {
                   "anyOf": [
@@ -22557,14 +22797,16 @@
               "title": "Approval Withdrawn At"
             },
             "approval_withdrawn_fields": {
-              "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+              "description": "The parts of the reply that edit changed.",
               "items": {
                 "enum": [
                   "recipients",
                   "account",
                   "subject",
                   "thread",
-                  "body"
+                  "body",
+                  "attachments",
+                  "delivery_mode"
                 ],
                 "type": "string"
               },
@@ -22609,6 +22851,14 @@
                   "default": null,
                   "title": "Account Label"
                 },
+                "delivery_mode": {
+                  "enum": [
+                    "send",
+                    "provider_draft"
+                  ],
+                  "title": "DeliveryMode",
+                  "type": "string"
+                },
                 "label": {
                   "anyOf": [
                     {
@@ -22643,11 +22893,14 @@
                   "default": null
                 }
               },
+              "required": [
+                "delivery_mode"
+              ],
               "title": "DestinationRecord",
               "type": "object"
             },
             "digest": {
-              "description": "64 hex characters; changes when text or destination do.",
+              "description": "64 hex characters; changes when what would be sent does.",
               "title": "Digest",
               "type": "string"
             },
@@ -22694,6 +22947,7 @@
                 "ready_for_review",
                 "approved",
                 "delivery_pending",
+                "provider_draft",
                 "sent",
                 "failed",
                 "delivery_unknown",
@@ -23270,14 +23524,16 @@
                 "title": "Approval Withdrawn At"
               },
               "approval_withdrawn_fields": {
-                "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                "description": "The parts of the reply that edit changed.",
                 "items": {
                   "enum": [
                     "recipients",
                     "account",
                     "subject",
                     "thread",
-                    "body"
+                    "body",
+                    "attachments",
+                    "delivery_mode"
                   ],
                   "type": "string"
                 },
@@ -23322,6 +23578,14 @@
                     "default": null,
                     "title": "Account Label"
                   },
+                  "delivery_mode": {
+                    "enum": [
+                      "send",
+                      "provider_draft"
+                    ],
+                    "title": "DeliveryMode",
+                    "type": "string"
+                  },
                   "label": {
                     "anyOf": [
                       {
@@ -23356,11 +23620,14 @@
                     "default": null
                   }
                 },
+                "required": [
+                  "delivery_mode"
+                ],
                 "title": "DestinationRecord",
                 "type": "object"
               },
               "digest": {
-                "description": "64 hex characters; changes when text or destination do.",
+                "description": "64 hex characters; changes when what would be sent does.",
                 "title": "Digest",
                 "type": "string"
               },
@@ -23407,6 +23674,7 @@
                   "ready_for_review",
                   "approved",
                   "delivery_pending",
+                  "provider_draft",
                   "sent",
                   "failed",
                   "delivery_unknown",
@@ -23570,14 +23838,16 @@
                         "title": "Approval Withdrawn At"
                       },
                       "approval_withdrawn_fields": {
-                        "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+                        "description": "The parts of the reply that edit changed.",
                         "items": {
                           "enum": [
                             "recipients",
                             "account",
                             "subject",
                             "thread",
-                            "body"
+                            "body",
+                            "attachments",
+                            "delivery_mode"
                           ],
                           "type": "string"
                         },
@@ -23622,6 +23892,14 @@
                             "default": null,
                             "title": "Account Label"
                           },
+                          "delivery_mode": {
+                            "enum": [
+                              "send",
+                              "provider_draft"
+                            ],
+                            "title": "DeliveryMode",
+                            "type": "string"
+                          },
                           "label": {
                             "anyOf": [
                               {
@@ -23656,11 +23934,14 @@
                             "default": null
                           }
                         },
+                        "required": [
+                          "delivery_mode"
+                        ],
                         "title": "DestinationRecord",
                         "type": "object"
                       },
                       "digest": {
-                        "description": "64 hex characters; changes when text or destination do.",
+                        "description": "64 hex characters; changes when what would be sent does.",
                         "title": "Digest",
                         "type": "string"
                       },
@@ -23707,6 +23988,7 @@
                           "ready_for_review",
                           "approved",
                           "delivery_pending",
+                          "provider_draft",
                           "sent",
                           "failed",
                           "delivery_unknown",
@@ -24037,6 +24319,19 @@
           "maxLength": 128,
           "minLength": 8,
           "type": "string"
+        },
+        "shows_digest": {
+          "anyOf": [
+            {
+              "const": "v3",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "App only. Never write it."
         }
       },
       "required": [
@@ -24084,14 +24379,16 @@
               "title": "Approval Withdrawn At"
             },
             "approval_withdrawn_fields": {
-              "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+              "description": "The parts of the reply that edit changed.",
               "items": {
                 "enum": [
                   "recipients",
                   "account",
                   "subject",
                   "thread",
-                  "body"
+                  "body",
+                  "attachments",
+                  "delivery_mode"
                 ],
                 "type": "string"
               },
@@ -24136,6 +24433,14 @@
                   "default": null,
                   "title": "Account Label"
                 },
+                "delivery_mode": {
+                  "enum": [
+                    "send",
+                    "provider_draft"
+                  ],
+                  "title": "DeliveryMode",
+                  "type": "string"
+                },
                 "label": {
                   "anyOf": [
                     {
@@ -24170,11 +24475,14 @@
                   "default": null
                 }
               },
+              "required": [
+                "delivery_mode"
+              ],
               "title": "DestinationRecord",
               "type": "object"
             },
             "digest": {
-              "description": "64 hex characters; changes when text or destination do.",
+              "description": "64 hex characters; changes when what would be sent does.",
               "title": "Digest",
               "type": "string"
             },
@@ -24221,6 +24529,7 @@
                 "ready_for_review",
                 "approved",
                 "delivery_pending",
+                "provider_draft",
                 "sent",
                 "failed",
                 "delivery_unknown",
@@ -24285,9 +24594,9 @@
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
-      "title": "H\u00e4mta godk\u00e4nt svar f\u00f6r att skicka"
+      "title": "H\u00e4mta godk\u00e4nt svar"
     },
-    "description": "Use when the user asks you to send a reply they approved in the app. First read the conversation again in its source; if something new came, send nothing and set the draft to ready_for_review. Takes the draft's one attempt and answers with the exact approved reply. If draft.digest in the answer differs from the digest you sent, send nothing. Otherwise send the reply unchanged, to those recipients only, with the source's own connector, then call record_communication_delivery. A refusal or no reply: send nothing. Sidekick itself sends nothing.",
+    "description": "Use when the user asks you to send, or draft, a reply they approved in the app. First reread its source; if something new came, do neither and set it to ready_for_review. Takes the one attempt and answers with the reply. If draft.digest differs from the digest you sent, or on a refusal or no answer: send nothing, save nothing. Else by the source's connector do as reply.delivery_mode says (provider_draft: only save a draft), unchanged, with exactly its recipients and attachments, then call record_communication_delivery. Sidekick sends nothing.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -24327,6 +24636,19 @@
           "additionalProperties": false,
           "description": "One attempt to send a draft and what Sidekick was told of it. Never any text.",
           "properties": {
+            "drafted_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Drafted At"
+            },
             "error_code": {
               "anyOf": [
                 {
@@ -24335,6 +24657,8 @@
                     "connector_unavailable",
                     "provider_error",
                     "timeout",
+                    "attachment_too_large",
+                    "draft_discarded",
                     "other"
                   ],
                   "title": "DeliveryError",
@@ -24417,6 +24741,7 @@
             "outcome": {
               "enum": [
                 "pending",
+                "drafted",
                 "sent",
                 "failed",
                 "unknown"
@@ -24484,14 +24809,16 @@
               "title": "Approval Withdrawn At"
             },
             "approval_withdrawn_fields": {
-              "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+              "description": "The parts of the reply that edit changed.",
               "items": {
                 "enum": [
                   "recipients",
                   "account",
                   "subject",
                   "thread",
-                  "body"
+                  "body",
+                  "attachments",
+                  "delivery_mode"
                 ],
                 "type": "string"
               },
@@ -24536,6 +24863,14 @@
                   "default": null,
                   "title": "Account Label"
                 },
+                "delivery_mode": {
+                  "enum": [
+                    "send",
+                    "provider_draft"
+                  ],
+                  "title": "DeliveryMode",
+                  "type": "string"
+                },
                 "label": {
                   "anyOf": [
                     {
@@ -24570,11 +24905,14 @@
                   "default": null
                 }
               },
+              "required": [
+                "delivery_mode"
+              ],
               "title": "DestinationRecord",
               "type": "object"
             },
             "digest": {
-              "description": "64 hex characters; changes when text or destination do.",
+              "description": "64 hex characters; changes when what would be sent does.",
               "title": "Digest",
               "type": "string"
             },
@@ -24621,6 +24959,7 @@
                 "ready_for_review",
                 "approved",
                 "delivery_pending",
+                "provider_draft",
                 "sent",
                 "failed",
                 "delivery_unknown",
@@ -24658,7 +24997,7 @@
           "anyOf": [
             {
               "additionalProperties": false,
-              "description": "Exactly what the owner approved: send this and nothing else.",
+              "description": "Exactly what the owner approved, and nothing else, to use as delivery_mode says.",
               "properties": {
                 "account_label": {
                   "anyOf": [
@@ -24672,8 +25011,58 @@
                   "default": null,
                   "title": "Account Label"
                 },
+                "attachments": {
+                  "description": "Attach exactly these files, and no others.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "file_name": {
+                        "title": "File Name",
+                        "type": "string"
+                      },
+                      "media_type": {
+                        "title": "Media Type",
+                        "type": "string"
+                      },
+                      "sha256": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Sha256"
+                      },
+                      "size_bytes": {
+                        "title": "Size Bytes",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "file_name",
+                      "media_type",
+                      "size_bytes"
+                    ],
+                    "title": "AttachmentRecord",
+                    "type": "object"
+                  },
+                  "title": "Attachments",
+                  "type": "array"
+                },
                 "body": {
                   "title": "Body",
+                  "type": "string"
+                },
+                "delivery_mode": {
+                  "description": "provider_draft: only save a draft there.",
+                  "enum": [
+                    "send",
+                    "provider_draft"
+                  ],
+                  "title": "DeliveryMode",
                   "type": "string"
                 },
                 "provider": {
@@ -24774,7 +25163,9 @@
               "required": [
                 "provider",
                 "recipients",
-                "body"
+                "body",
+                "delivery_mode",
+                "attachments"
               ],
               "title": "ApprovedReplyRecord",
               "type": "object"
@@ -24784,7 +25175,7 @@
             }
           ],
           "default": null,
-          "description": "The approved text; null when the attempt is no longer open: send nothing."
+          "description": "The approved reply; null when the attempt is closed: send and save nothing."
         }
       },
       "required": [
@@ -24794,7 +25185,7 @@
       "title": "BegunDeliveryOutput",
       "type": "object"
     },
-    "title": "H\u00e4mta godk\u00e4nt svar f\u00f6r att skicka"
+    "title": "H\u00e4mta godk\u00e4nt svar"
   },
   {
     "annotations": {
@@ -24804,7 +25195,7 @@
       "readOnlyHint": false,
       "title": "Notera hur det gick att skicka"
     },
-    "description": "Say what became of an attempt: sent, failed (with error_code) or unknown when you cannot tell. evidence is agent_reported, or source_verified only when you looked in the source. message points to the sent message. Never send again after unknown: look in the source, then report sent or failed. The outcome is final.",
+    "description": "Say what became of an attempt: sent, failed (with error_code; a refused size is attachment_too_large), unknown when you cannot tell, or drafted when you only saved a draft there (message: that draft). evidence is agent_reported, or source_verified only when you looked in the source. After unknown or drafted never send again: look in the source, then report sent or failed (from drafted: draft_discarded, only when neither draft nor sent message is there). sent and failed are final.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -24820,6 +25211,8 @@
                 "connector_unavailable",
                 "provider_error",
                 "timeout",
+                "attachment_too_large",
+                "draft_discarded",
                 "other"
               ],
               "type": "string"
@@ -24930,7 +25323,8 @@
           "enum": [
             "sent",
             "failed",
-            "unknown"
+            "unknown",
+            "drafted"
           ],
           "type": "string"
         }
@@ -24951,6 +25345,19 @@
           "additionalProperties": false,
           "description": "One attempt to send a draft and what Sidekick was told of it. Never any text.",
           "properties": {
+            "drafted_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Drafted At"
+            },
             "error_code": {
               "anyOf": [
                 {
@@ -24959,6 +25366,8 @@
                     "connector_unavailable",
                     "provider_error",
                     "timeout",
+                    "attachment_too_large",
+                    "draft_discarded",
                     "other"
                   ],
                   "title": "DeliveryError",
@@ -25041,6 +25450,7 @@
             "outcome": {
               "enum": [
                 "pending",
+                "drafted",
                 "sent",
                 "failed",
                 "unknown"
@@ -25108,14 +25518,16 @@
               "title": "Approval Withdrawn At"
             },
             "approval_withdrawn_fields": {
-              "description": "The parts that edit changed: recipients, account, subject, thread, body.",
+              "description": "The parts of the reply that edit changed.",
               "items": {
                 "enum": [
                   "recipients",
                   "account",
                   "subject",
                   "thread",
-                  "body"
+                  "body",
+                  "attachments",
+                  "delivery_mode"
                 ],
                 "type": "string"
               },
@@ -25160,6 +25572,14 @@
                   "default": null,
                   "title": "Account Label"
                 },
+                "delivery_mode": {
+                  "enum": [
+                    "send",
+                    "provider_draft"
+                  ],
+                  "title": "DeliveryMode",
+                  "type": "string"
+                },
                 "label": {
                   "anyOf": [
                     {
@@ -25194,11 +25614,14 @@
                   "default": null
                 }
               },
+              "required": [
+                "delivery_mode"
+              ],
               "title": "DestinationRecord",
               "type": "object"
             },
             "digest": {
-              "description": "64 hex characters; changes when text or destination do.",
+              "description": "64 hex characters; changes when what would be sent does.",
               "title": "Digest",
               "type": "string"
             },
@@ -25245,6 +25668,7 @@
                 "ready_for_review",
                 "approved",
                 "delivery_pending",
+                "provider_draft",
                 "sent",
                 "failed",
                 "delivery_unknown",

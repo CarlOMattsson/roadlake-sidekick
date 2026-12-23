@@ -31,12 +31,12 @@ from sidekick.communications.domain import (
     DraftAction,
     DraftState,
     Performer,
-    check_body,
     check_performer,
     draft_digest,
-    hidden_in_body,
     next_draft_state,
 )
+from sidekick.communications.domain.attachments import clean_attachments, names_are_seen
+from sidekick.communications.domain.text_rules import check_body, hidden_in_body
 from sidekick.communications.sources import ContextPolicy
 from sidekick.shared.errors import ConflictError, ValidationError
 
@@ -51,6 +51,8 @@ MAX_CLIENT_ID_CHARS: Final = 500
 
 class Outcome(StrEnum):
     PENDING = "pending"
+    DRAFTED = "drafted"
+    """Saved as a draft at the service, where the owner sends it. The attempt stays live."""
     SENT = "sent"
     FAILED = "failed"
     UNKNOWN = "unknown"
@@ -68,7 +70,19 @@ class DeliveryError(StrEnum):
     CONNECTOR_UNAVAILABLE = "connector_unavailable"
     PROVIDER_ERROR = "provider_error"
     TIMEOUT = "timeout"
+    ATTACHMENT_TOO_LARGE = "attachment_too_large"
+    """The service refused the size. Nothing is tried again: a smaller file is another attachment,
+    so the owner reopens the draft and approves it again."""
+    DRAFT_DISCARDED = "draft_discarded"
+    """A draft left at the service is gone and nothing was sent."""
     OTHER = "other"
+
+
+_ONLY_WHEN_FAILED: Final = frozenset(
+    {DeliveryError.ATTACHMENT_TOO_LARGE, DeliveryError.DRAFT_DISCARDED}
+)
+"""Codes that say why nothing was sent, so they belong to a failed attempt only."""
+_NOT_AN_ERROR: Final = frozenset({Outcome.DRAFTED, Outcome.SENT})
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,8 +101,10 @@ class Delivery:
     outcome_at: datetime | None = None
     evidence: Evidence | None = None
     message_reference_id: UUID | None = None
-    """The pointer to the sent message."""
+    """The pointer to the sent message, or to the draft at the service while it is `drafted`."""
     error_code: DeliveryError | None = None
+    drafted_at: datetime | None = None
+    """When the reply was saved as a draft at the service; kept whatever became of it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,8 +130,15 @@ def approval_is_valid(draft: Draft, now: datetime) -> bool:
         and draft.approved_at is not None
         and draft.approved_digest == draft_digest(draft)
         and draft.approved_at <= now <= draft.approved_at + APPROVAL_TTL
-        and not hidden_in_body(draft.body)
+        and _all_seen(draft)
     )
+
+
+def _all_seen(draft: Draft) -> bool:
+    """Whether the owner could see all of the text and of the names of the files, whatever wrote
+    the row."""
+
+    return not hidden_in_body(draft.body) and names_are_seen(draft.attachments)
 
 
 def effective_draft_state(draft: Draft, now: datetime) -> DraftState:
@@ -175,7 +198,7 @@ def can_be_approved(draft: Draft) -> bool:
 
     return (
         bool(draft.body.strip())
-        and not hidden_in_body(draft.body)
+        and _all_seen(draft)
         and draft.provider is not None
         and bool(draft.recipients or draft.reply_target)
     )
@@ -192,6 +215,7 @@ def approve(draft: Draft, *, shown_digest: str, by: Performer, now: datetime) ->
 
     state = next_draft_state(draft.state, DraftAction.APPROVE, by)
     check_body(draft.body)
+    clean_attachments(draft.attachments)
     if not can_be_approved(draft):
         raise ValidationError(
             "a reply needs its text, its service and a recipient or a message to answer"
@@ -206,6 +230,7 @@ def approve(draft: Draft, *, shown_digest: str, by: Performer, now: datetime) ->
         approval_withdrawn_at=None,
         approval_withdrawn_fields=(),
         approval_withdrawn_recipients=None,
+        approval_withdrawn_attachments=None,
     )
 
 
@@ -227,13 +252,17 @@ def revoke(draft: Draft, *, by: Performer, now: datetime) -> Draft:
 
 
 def reopen(draft: Draft, *, by: Performer, now: datetime) -> Draft:
-    """A draft whose delivery failed, or whose outcome nobody knows, back to editing.
+    """A draft whose delivery failed, or whose outcome nobody knows, back to editing. One whose
+    text was erased cannot be: there is nothing left to edit.
 
     It needs a new approval. An attempt of unknown outcome stays unknown and still stands in the
     way of another one until someone has checked the source and reported it.
     """
 
-    return _unapproved(draft, next_draft_state(draft.state, DraftAction.REOPEN, by), now)
+    state = next_draft_state(draft.state, DraftAction.REOPEN, by)
+    if draft.body_purged_at is not None:
+        raise ConflictError("the text of this reply was erased; write a new one")
+    return _unapproved(draft, state, now)
 
 
 # --- the attempt ---------------------------------------------------------------------------
@@ -259,7 +288,7 @@ def begin_delivery(
 
     check_performer(DraftAction.BEGIN, by)
     if not source_checked:
-        raise ValidationError("read the source again before the reply is sent")
+        raise ValidationError("read the source again before the reply goes out")
     if any(attempt.outcome is not Outcome.FAILED for attempt in attempts):
         raise ConflictError(
             "an earlier attempt to send the draft is not known to have failed",
@@ -294,11 +323,12 @@ def may_hand_out_text(draft: Draft, attempt: Delivery, now: datetime) -> bool:
         and not _is_overdue(attempt.started_at, now)
         and attempt.digest is not None
         and attempt.digest == draft.approved_digest == draft_digest(draft)
-        and not hidden_in_body(draft.body)
+        and _all_seen(draft)
     )
 
 
 _REPORT_ACTIONS: Final = {
+    Outcome.DRAFTED: DraftAction.REPORT_DRAFTED,
     Outcome.SENT: DraftAction.REPORT_SENT,
     Outcome.FAILED: DraftAction.REPORT_FAILED,
     Outcome.UNKNOWN: DraftAction.REPORT_UNKNOWN,
@@ -311,9 +341,11 @@ def record_outcome(
     """The draft and its attempt after a report.
 
     Reporting the outcome the attempt already has changes nothing. `sent` and `failed` are final.
-    An attempt of unknown outcome is settled only by someone who checked the source. When the owner
-    has reopened the draft meanwhile, only the attempt is settled: the draft is another text now,
-    and an attempt that turns out to have been sent keeps it from being sent again.
+    An attempt of unknown outcome is settled only by someone who checked the source. One `drafted`
+    becomes `sent`, or `failed` as `draft_discarded`, also only after a look there: a draft that
+    is missing proves neither, since it may have been sent. When the owner has reopened the draft
+    meanwhile, only the attempt is settled: the draft is another text now, and an attempt that
+    turns out to have been sent keeps it from being sent again.
     """
 
     action = _checked_report(report)
@@ -325,6 +357,10 @@ def record_outcome(
         raise ConflictError("the attempt already has another outcome")
     if attempt.outcome is Outcome.UNKNOWN and report.evidence is not Evidence.SOURCE_VERIFIED:
         raise ConflictError("check the source first: the outcome of the attempt is unknown")
+    if attempt.outcome is Outcome.DRAFTED:
+        _check_after_drafted(report)
+    elif report.error_code is DeliveryError.DRAFT_DISCARDED:
+        raise ValidationError("only a draft saved at the service is discarded")
     settled = replace(
         attempt,
         outcome=report.outcome,
@@ -332,8 +368,9 @@ def record_outcome(
         evidence=report.evidence,
         error_code=report.error_code,
         message_reference_id=report.message_reference_id,
+        drafted_at=now if report.outcome is Outcome.DRAFTED else attempt.drafted_at,
     )
-    if draft.state not in {DraftState.DELIVERY_PENDING, DraftState.DELIVERY_UNKNOWN}:
+    if draft.state not in _AWAITING_OUTCOME:
         return draft, settled
     state = next_draft_state(draft.state, action, by)
     if state is DraftState.SENT:
@@ -341,18 +378,34 @@ def record_outcome(
     return _moved(draft, state, now), settled
 
 
+_AWAITING_OUTCOME: Final = frozenset(
+    {DraftState.DELIVERY_PENDING, DraftState.DELIVERY_UNKNOWN, DraftState.PROVIDER_DRAFT}
+)
+
+
+def _check_after_drafted(report: DeliveryReport) -> None:
+    if report.outcome not in {Outcome.SENT, Outcome.FAILED}:
+        raise ConflictError("a draft saved at the service was sent or is discarded")
+    if report.evidence is not Evidence.SOURCE_VERIFIED:
+        raise ConflictError("check the source first: the draft was left there")
+    if report.outcome is Outcome.FAILED and report.error_code is not DeliveryError.DRAFT_DISCARDED:
+        raise ValidationError("a draft saved at the service fails as draft_discarded")
+
+
 def _checked_report(report: DeliveryReport) -> DraftAction:
     """The step a report stands for, when its parts agree with each other."""
 
     action = _REPORT_ACTIONS.get(report.outcome)
     if action is None:
-        raise ValidationError("report the attempt as sent, failed or unknown")
+        raise ValidationError("report the attempt as drafted, sent, failed or unknown")
     if (report.outcome is Outcome.FAILED) and report.error_code is None:
         raise ValidationError("a failed attempt needs an error code")
-    if report.outcome is Outcome.SENT and report.error_code is not None:
-        raise ValidationError("a sent reply has no error code")
-    if report.outcome is not Outcome.SENT and report.message_reference_id is not None:
-        raise ValidationError("only a sent reply points to a message")
+    if report.outcome in _NOT_AN_ERROR and report.error_code is not None:
+        raise ValidationError("a sent or saved reply has no error code")
+    if report.outcome is not Outcome.FAILED and report.error_code in _ONLY_WHEN_FAILED:
+        raise ValidationError("that error code is for a failed attempt")
+    if report.outcome not in _NOT_AN_ERROR and report.message_reference_id is not None:
+        raise ValidationError("only a sent or saved reply points to a message")
     if report.outcome is Outcome.UNKNOWN and report.evidence is Evidence.SOURCE_VERIFIED:
         raise ValidationError("an outcome that was checked in the source is sent or failed")
     return action
@@ -370,31 +423,57 @@ def time_out(draft: Draft, attempt: Delivery, *, now: datetime) -> tuple[Draft, 
     return _moved(draft, state, now), seen
 
 
-# --- the text after it was sent ------------------------------------------------------------
+# --- the text after it left ------------------------------------------------------------------
 
 
-def sent_text_expires_at(draft: Draft, policy: ContextPolicy) -> datetime | None:
-    """When the text of a sent reply is to be purged; None when it is kept or already gone."""
+_PURGED_STATES: Final = frozenset(
+    {DraftState.SENT, DraftState.PROVIDER_DRAFT, DraftState.FAILED, DraftState.CANCELLED}
+)
+"""The states in which a text that was sent, or saved as a draft at the service, is no longer
+needed. A draft the owner has reopened is being written, so its text stays."""
 
-    if (
-        draft.state is not DraftState.SENT
-        or draft.closed_at is None
-        or draft.body_purged_at is not None
-        or policy is not ContextPolicy.REFERENCE_ONLY
-    ):
+
+def sent_text_expires_at(
+    draft: Draft, policy: ContextPolicy, drafted_at: datetime | None = None
+) -> datetime | None:
+    """When the text of a reply that was sent, or saved as a draft at the service, is to be
+    purged; None when it is kept or already gone. `drafted_at` is that of the newest attempt, so a
+    reply that was saved as a draft is purged a day after that, sent later or not."""
+
+    if draft.body_purged_at is not None or policy is not ContextPolicy.REFERENCE_ONLY:
         return None
-    return draft.closed_at + SENT_TEXT_TTL
+    left_at = _left_at(draft, drafted_at)
+    return None if left_at is None else left_at + SENT_TEXT_TTL
 
 
-def purge_sent_text(draft: Draft, *, now: datetime) -> Draft:
-    """The sent draft without its text and without the digest, which could confirm a guess of a
-    short text. The store clears the digests of its attempts in the same write."""
+def _left_at(draft: Draft, drafted_at: datetime | None) -> datetime | None:
+    """When the text first left for the service; None for one that did not, and for a draft the
+    owner has reopened, which is being written."""
 
-    if draft.state is not DraftState.SENT:
-        raise ConflictError("only the text of a sent reply is purged")
+    if draft.state not in _PURGED_STATES:
+        return None
+    left = [drafted_at, draft.closed_at if draft.state is DraftState.SENT else None]
+    return min((moment for moment in left if moment is not None), default=None)
+
+
+def purge_sent_text(draft: Draft, *, now: datetime, drafted_at: datetime | None = None) -> Draft:
+    """The draft without its text, its attachments and the digest, which could confirm a guess of
+    a short text. The store clears the digests of its attempts in the same write."""
+
     if draft.body_purged_at is not None:
         return draft
-    return _moved(draft, draft.state, now, body="", approved_digest=None, body_purged_at=now)
+    if _left_at(draft, drafted_at) is None:
+        raise ConflictError("only the text of a reply that has left is purged")
+    return _moved(
+        draft,
+        draft.state,
+        now,
+        body="",
+        attachments=(),
+        approval_withdrawn_attachments=None,
+        approved_digest=None,
+        body_purged_at=now,
+    )
 
 
 def _same_draft(draft: Draft, attempt: Delivery) -> None:

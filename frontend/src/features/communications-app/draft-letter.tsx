@@ -2,7 +2,9 @@ import { useState, type ReactNode } from "react";
 
 import { WebLink } from "../library-app/markdown-view";
 import { ChevronDownIcon, LeaveIcon } from "../mcp-apps/ui/icons";
-import type { DraftPart, ServerDraft } from "./draft-state";
+import { DraftFiles } from "./draft-files";
+import { draftForm, type DraftPart, type ServerDraft } from "./server-draft";
+import type { FileChange } from "./file-change";
 import { recipientParts, type RecipientChange } from "./recipient-change";
 import type { CommunicationsLabels } from "./labels";
 import { sourceUrl } from "./sources";
@@ -193,8 +195,8 @@ function breakable(address: string): ReactNode[] {
 
 /**
  * Where the reply goes: every recipient in full, the service and the account, the subject of an e-mail and the message it
- * answers. These are the fields an approval covers; the writer's own label for them is shown only while no service is
- * named, since no approval holds it.
+ * answers, and whether Claude sends it or saves it as a draft while that is still ahead. These are the fields an approval
+ * covers; the writer's own label for them is shown only while no service is named, since no approval holds it.
  */
 export function LetterHead({
   draft,
@@ -260,6 +262,13 @@ export function LetterHead({
           {`${service || t.otherService} · ${draft.account ?? t.noAccount}`}
         </Fact>
       ) : null}
+      {provider &&
+      !draft.needsUpdate &&
+      ["draft", "ready", "approved"].includes(draftForm(draft.state)) ? (
+        <Fact name={t.delivery} changed={mark("delivery")}>
+          {labels.mode[draft.mode].delivery(t.services[provider])}
+        </Fact>
+      ) : null}
       {draft.subject || (provider && EMAIL.includes(provider)) ? (
         <Fact name={t.subject} changed={mark("subject")}>
           {draft.subject ? (
@@ -288,8 +297,9 @@ export function LetterHead({
 }
 
 /**
- * The reply as it would be sent, on one surface: where it goes and then the whole text, never cut short, so nothing that
- * is approved stands anywhere else and what stands after it has been scrolled past. Plain text, line for line.
+ * The reply as it would be sent, on one surface: where it goes, the whole text, never cut short, and the files that go
+ * with it, so nothing that is approved stands anywhere else and what stands after it has been scrolled past. Plain text,
+ * line for line.
  */
 export function DraftLetter({
   draft,
@@ -298,6 +308,8 @@ export function DraftLetter({
   onOpenLink,
   changed,
   recipientsChanged,
+  filesChanged,
+  onSkipFiles,
 }: {
   draft: ServerDraft;
   item?: ItemDetail;
@@ -305,6 +317,10 @@ export function DraftLetter({
   onOpenLink?: OpenLink;
   changed?: readonly DraftPart[];
   recipientsChanged?: RecipientChange | null;
+  /** Which files a change added, removed and replaced, when known (`fileChange`). */
+  filesChanged?: FileChange | null;
+  /** Past a long list of files, to the owner's buttons. */
+  onSkipFiles?: () => void;
 }) {
   return (
     <div
@@ -332,6 +348,13 @@ export function DraftLetter({
           {draft.body.trim() ? draft.body : labels.draftNoText}
         </div>
       )}
+      <DraftFiles
+        files={draft.files}
+        labels={labels}
+        changed={filesChanged}
+        marked={changed?.includes("files")}
+        onSkip={onSkipFiles}
+      />
     </div>
   );
 }

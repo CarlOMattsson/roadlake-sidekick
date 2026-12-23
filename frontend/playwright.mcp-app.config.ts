@@ -3,7 +3,8 @@ import { defineConfig } from "@playwright/test";
 // Specs are parallel by default: each test owns its page and fakes. The CPU-throttled perf spec
 // runs alone in the "perf" project after everything else. PW_WORKERS=1 gives a sequential run.
 // The integration run (PW_SET=integrate, see tools/check-all.sh --integrate) runs the smoke set below and the specs that
-// the change itself adds or edits (PW_EXTRA_SPECS, a comma-separated list of file names that tools/select-checks.py makes):
+// the change itself adds or edits, and the specs of the rooms it changes (PW_EXTRA_SPECS, a comma-separated list of file names
+// or paths that tools/select-checks.py makes and check-all.sh merges with the environment; an unlisted name stops the run):
 // one or two specs per room, the approval flows, the accessibility scan and the cross-room navigation. The unit tests
 // (Vitest related) cover the views that a change touches; this run shows that the bundle that ships still opens, navigates and
 // approves. The full run (nightly, before a push or a release) runs every spec: the layout and appearance measurements
@@ -28,7 +29,11 @@ const SMOKE = [
   "agenda-move-all-mcp-app.spec.ts",
 ];
 const integrate = process.env.PW_SET === "integrate";
-const extra = (process.env.PW_EXTRA_SPECS ?? "").split(",").filter(Boolean);
+// PW_EXTRA_SPECS: a comma-separated list of spec file names or paths (tests/e2e/x.spec.ts); the name is what counts.
+const extra = (process.env.PW_EXTRA_SPECS ?? "")
+  .split(",")
+  .map((entry) => entry.trim().split("/").pop() ?? "")
+  .filter(Boolean);
 
 const SPECS = [
   "shopping-mcp-app.spec.ts",
@@ -46,6 +51,7 @@ const SPECS = [
   "communications-mcp-app.spec.ts",
   "communications-sources-mcp-app.spec.ts",
   "communications-approval-mcp-app.spec.ts",
+  "communications-attachments-mcp-app.spec.ts",
   "library-mcp-app.spec.ts",
   "priorities-mcp-app.spec.ts",
   "one-screen-mcp-app.spec.ts",
@@ -91,6 +97,11 @@ const SPECS = [
 const unknown = SMOKE.filter((name) => !SPECS.includes(name));
 if (unknown.length > 0)
   throw new Error(`SMOKE names specs that SPECS lacks: ${unknown.join(", ")}`);
+const unknownExtra = extra.filter((name) => !SPECS.includes(name));
+if (unknownExtra.length > 0)
+  throw new Error(
+    `PW_EXTRA_SPECS names specs that SPECS does not list (add them to SPECS here, or fix the name): ${unknownExtra.join(", ")}`,
+  );
 
 export default defineConfig({
   testDir: "./tests/e2e",

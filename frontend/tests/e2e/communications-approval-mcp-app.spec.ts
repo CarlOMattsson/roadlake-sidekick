@@ -5,19 +5,27 @@ import {
   calmPoll,
   draftSummary,
   ids,
-  itemRead,
   ok,
-  okWithTickets,
   openCommunications,
   queue,
   rows,
 } from "./communications-fixtures";
 import {
+  attempt,
+  draftOf,
+  fitsWidth,
+  from,
+  matter,
+  openReplyOf,
+  THREAD,
+  type Case,
+  type ReplyView,
+} from "./communications-reply";
+import {
   effectiveTargetSize,
   settled,
   setHostReply,
   simulatedHostState,
-  type AppLocale,
 } from "./mcp-host-fixture";
 
 // The owner's view of a reply to approve (issue #61, ADR-015) on the SIMULATED host: the reply as it goes, the decision
@@ -26,32 +34,6 @@ import {
 
 const SHOTS = process.env.COMM_SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-
-const MINUTE = 60_000;
-const from = (minutes: number) =>
-  new Date(Date.now() + minutes * MINUTE).toISOString();
-
-const THREAD = "https://mail.google.com/mail/u/0/#inbox/abc";
-const BODY = {
-  sv: "Hej Anna!\n\nTack för offerten. Vi vill gärna gå vidare med det billigare alternativet, förutsatt att styrelsen säger ja på torsdag.\n\nKan ni hålla priset till och med fredag den 18 december? Då hinner vi ta beslutet i god tid och skicka beställningen samma dag.\n\nLokalen är bokad, så leveransen kan ske när som helst under vecka 3.\n\nVänliga hälsningar\nBo",
-  en: "Hi Anna!\n\nThank you for the offer. We would like to go ahead with the cheaper option, provided the board says yes on Thursday.\n\nCan you hold the price until Friday 18 December? Then we can decide in good time and send the order the same day.\n\nThe venue is booked, so you can deliver at any time in week 3.\n\nKind regards\nBo",
-  de: "",
-};
-
-type Case = {
-  draft: Record<string, unknown>;
-  decisions?: readonly string[];
-};
-const attempt = (overrides: Record<string, unknown> = {}) => ({
-  id: "019f1000-0000-7000-8000-00000000a001",
-  outcome: "pending",
-  evidence: null,
-  error_code: null,
-  started_at: from(-3),
-  outcome_at: null,
-  message: null,
-  ...overrides,
-});
 
 const CASES = {
   ready: { draft: {}, decisions: ["approve"] },
@@ -141,140 +123,12 @@ const CASES = {
   },
 } satisfies Record<string, Case>;
 
-function draftOf(one: Case, locale: AppLocale) {
-  return {
-    ...draftSummary({
-      version: 3,
-      state: "ready_for_review",
-      updated_at: from(-12),
-    }),
-    destination: {
-      label: "Anna, e-post",
-      provider: "gmail",
-      account_label: locale === "sv" ? "Privat" : "Personal",
-    },
-    recipients: [
-      "Anna Andersson <anna.andersson@foreningen.example>",
-      "styrelsen@foreningen.example",
-    ],
-    subject: locale === "sv" ? "Offerten för hösten" : "The autumn offer",
-    reply_target: {
-      provider: "google_gmail",
-      kind: "mail",
-      account_ref: "bo@foreningen.example",
-      external_id: "18c9f2ab77d0e431",
-      instance_ref: null,
-      url: THREAD,
-      is_matter_thread: true,
-    },
-    body: BODY[locale],
-    body_erased_at: null,
-    deliveries: [],
-    ...one.draft,
-  };
-}
-
-function matter(one: Case, locale: AppLocale) {
-  const draft = draftOf(one, locale);
-  return okWithTickets(
-    itemRead(
-      {
-        title:
-          locale === "sv"
-            ? "Svara om offerten till föreningen"
-            : "Answer the association’s offer",
-        note:
-          locale === "sv"
-            ? "Föreningen vill ha svar före fredag."
-            : "The association wants an answer before Friday.",
-        source_kind: "gmail",
-        account_label: locale === "sv" ? "Privat" : "Personal",
-        last_checked_at: from(-15),
-        source_reference: {
-          kind: "mail",
-          provider: "google_gmail",
-          title: locale === "sv" ? "Tråden om offerten" : "The offer thread",
-          url: THREAD,
-        },
-        draft,
-      },
-      draft,
-    ),
-    one.decisions ?? [],
-  );
-}
-
-async function openReply(
+/** The reply of one case, open. */
+const openReply = (
   page: Page,
   name: keyof typeof CASES,
-  options: {
-    width: number;
-    height?: number;
-    theme?: "light" | "dark";
-    locale?: AppLocale;
-    replies?: Record<string, unknown>;
-  },
-): Promise<FrameLocator> {
-  const locale = options.locale ?? "sv";
-  const one: Case = CASES[name];
-  const title =
-    locale === "sv"
-      ? "Svara om offerten till föreningen"
-      : "Answer the association’s offer";
-  const list = {
-    ...queue,
-    issued_at: from(0),
-    items: rows.map((row) =>
-      row.id === ids.a
-        ? {
-            ...row,
-            title,
-            draft:
-              name === "sent"
-                ? null
-                : { ...draftSummary(), ...draftOf(one, locale) },
-          }
-        : row,
-    ),
-  };
-  const { app } = await openCommunications(page, {
-    ...options,
-    locale,
-    result: list,
-    replies: {
-      get_communications: ok(list),
-      get_communication_item: matter(one, locale),
-      ...options.replies,
-    },
-  });
-  await app
-    .locator(".sk-row-open, .comm-row")
-    .filter({ hasText: title })
-    .first()
-    .click();
-  const card = app.locator("button.comm-draft-card");
-  await app.locator(".comm-draft-card, .comm-draft__meta").first().waitFor();
-  if (await card.isVisible()) {
-    await card.click();
-    await app.locator(".comm-pane--draft").waitFor();
-  }
-  await settled(app);
-  return app;
-}
-
-/** Everything in the draft stays inside the frame's width. */
-async function fitsWidth(app: FrameLocator, page = true) {
-  const over = await app.locator("html").evaluate((root, whole) => {
-    const wide = [...root.querySelectorAll(".comm-draft *")].filter(
-      (one) => one.getBoundingClientRect().right > root.clientWidth + 0.5,
-    );
-    return {
-      page: whole ? root.scrollWidth - root.clientWidth : 0,
-      wide: wide.map((one) => one.className).slice(0, 5),
-    };
-  }, page);
-  expect(over).toEqual({ page: 0, wide: [] });
-}
+  options: ReplyView,
+): Promise<FrameLocator> => openReplyOf(page, CASES[name], options);
 
 // Two combinations that between them hold each width, theme and language: the sweep of all eight said the same
 // twice over (every combination measured the same fit, the same targets and the same axe rules).
@@ -333,7 +187,7 @@ test("the owner approves the reply on screen with its ticket, and the room says 
   });
   // The last line of the text is above the button: what is approved has been scrolled past.
   const approve = app.getByRole("button", {
-    name: "Godkänn utkast",
+    name: "Godkänn att skicka",
     exact: true,
   });
   const text = await app.locator(".comm-letter").boundingBox();
@@ -347,7 +201,7 @@ test("the owner approves the reply on screen with its ticket, and the room says 
   await page.waitForTimeout(700);
   await approve.dblclick();
   await expect(app.locator(".comm-draft__meta")).toHaveText(
-    /^Godkänt · Inte skickat · gäller till /,
+    /^Godkänt att skicka · Inte skickat än · gäller till /,
   );
   await expect(app.getByRole("button", { name: "Återkalla" })).toBeVisible();
   const decided = (await simulatedHostState(page)).calls.filter(
@@ -376,7 +230,7 @@ test("an answer that decided nothing is not shown as an approval", async ({
   });
   await page.waitForTimeout(700);
   await app
-    .getByRole("button", { name: "Godkänn utkast", exact: true })
+    .getByRole("button", { name: "Godkänn att skicka", exact: true })
     .click();
   await expect(app.getByRole("alert")).toHaveText(
     "Godkännandet sparades inte. Försök igen.",
@@ -418,7 +272,7 @@ test("a text that changed before the tap is shown, and asks for a new one; offli
   );
   await page.waitForTimeout(700);
   const approve = app.getByRole("button", {
-    name: "Godkänn utkast",
+    name: "Godkänn att skicka",
     exact: true,
   });
   await approve.click();
@@ -530,7 +384,7 @@ for (const width of [320, 390])
     // At 320 the room strip's own name is wider than the frame at this size; that is the shell's, not the reply's.
     await fitsWidth(app, width > 320);
     const approve = app.getByRole("button", {
-      name: "Godkänn utkast",
+      name: "Godkänn att skicka",
       exact: true,
     });
     await approve.scrollIntoViewIfNeeded();

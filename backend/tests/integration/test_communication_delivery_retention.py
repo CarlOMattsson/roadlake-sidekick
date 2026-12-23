@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import Row, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from sidekick.api.app import Container, create_container
@@ -23,6 +24,7 @@ from sidekick.communications.delivery import (
     ATTEMPT_TIMEOUT,
     SENT_TEXT_TTL,
     Delivery,
+    DeliveryError,
     DeliveryReport,
     Evidence,
     Outcome,
@@ -31,6 +33,7 @@ from sidekick.communications.delivery_service import Decision
 from sidekick.communications.domain import DraftChange, DraftState, SourceKind, draft_digest
 from sidekick.communications.persistence import SqlCommunicationStore
 from sidekick.communications.retention import purge_sent_texts, settle_silent_attempts
+from sidekick.references.domain import ExternalReferenceDetails
 from sidekick.shared.change_source import change_source
 from sidekick.shared.errors import ValidationError
 from sidekick.shared.types import Actor
@@ -403,3 +406,85 @@ def test_the_workers_log_holds_counts_and_no_text(
     logged = all_logs.rendered().lower()
     for secret in ("sentinel", *str(digests).split(), str(taken.draft), str(silent.draft)):
         assert secret not in logged
+
+
+def _drafted(world: World, source: str = "slack") -> Taken:
+    taken = world.take(source)
+    with change_source("claude"):
+        world.container.communications.delivery.record(
+            world.owner,
+            delivery_id=taken.attempt,
+            report=DeliveryReport(Outcome.DRAFTED, Evidence.AGENT_REPORTED),
+            message=ExternalReferenceDetails(
+                kind="mail",
+                provider="google_gmail",
+                account_ref="owner@example.test",
+                external_id="provider-draft-1",
+                title="Saved draft",
+            ),
+            idempotency_key=uuid4().hex,
+        )
+    return taken
+
+
+def test_the_text_of_a_saved_draft_is_erased_a_day_after_it_was_saved(world: World) -> None:
+    taken = _drafted(world)
+    world.clock.offset = SENT_TEXT_TTL - timedelta(minutes=1)
+    assert world.purge() == 0
+
+    world.clock.offset = SENT_TEXT_TTL + SECOND
+    assert world.purge() == 1
+
+    assert world.kept(taken) == ERASED
+    assert world.stored(taken) == ("provider_draft", "drafted")
+    assert world.purge() == 0
+
+
+def test_a_discarded_draft_is_erased_and_a_source_that_keeps_text_keeps_it() -> None:
+    world = World("gmail")
+    discarded = _drafted(world)
+    kept = _drafted(world, "gmail")
+    with change_source("claude"):
+        world.container.communications.delivery.record(
+            world.owner,
+            delivery_id=discarded.attempt,
+            report=DeliveryReport(
+                Outcome.FAILED, Evidence.SOURCE_VERIFIED, DeliveryError.DRAFT_DISCARDED
+            ),
+            message=None,
+            idempotency_key=uuid4().hex,
+        )
+    world.clock.offset = SENT_TEXT_TTL + SECOND
+
+    assert world.purge() == 1
+
+    assert world.kept(discarded) == ERASED
+    assert world.stored(discarded) == ("failed", "failed")
+    assert world.kept(kept) == KEPT
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE sidekick.communication_deliveries SET outcome = 'sent', "
+        "evidence = 'agent_reported' WHERE id = :attempt",
+        "UPDATE sidekick.communication_deliveries SET outcome = 'unknown' WHERE id = :attempt",
+        "UPDATE sidekick.communication_deliveries SET outcome = 'failed', "
+        "evidence = 'source_verified', error_code = 'provider_error' WHERE id = :attempt",
+        "UPDATE sidekick.communication_deliveries SET drafted_at = now() WHERE id = :attempt",
+        "UPDATE sidekick.communication_drafts SET state = 'approved' WHERE id = :draft",
+        "UPDATE sidekick.communication_drafts SET state = 'editing', approved_at = NULL, "
+        "approved_digest = NULL WHERE id = :draft",
+        "UPDATE sidekick.communication_drafts SET delivery_mode = 'provider_draft' "
+        "WHERE id = :draft",
+    ],
+)
+def test_the_database_refuses_another_step_from_a_saved_draft(world: World, statement: str) -> None:
+    taken = _drafted(world)
+    values = {"attempt": taken.attempt, "draft": taken.draft}
+
+    refusal = r"not rewritten|does not take this step"
+    with pytest.raises(DBAPIError, match=refusal), world.container.session_factory.begin() as db:
+        db.execute(text(statement), values)
+
+    assert world.stored(taken) == ("provider_draft", "drafted")

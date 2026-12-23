@@ -35,6 +35,7 @@ from tests.support.migration_baseline import (
     ATTACHMENT_DETAILS,
     AUTOMATIONS,
     BASELINE,
+    COMMUNICATION_ATTACHMENTS,
     COMMUNICATION_DELIVERIES,
     COMMUNICATION_SOURCES,
     COMMUNICATIONS,
@@ -256,6 +257,7 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         STEP_STATUS_BEFORE_COMPLETION,
         DRAFT_APPROVAL_WITHDRAWN,
         DRAFT_WITHDRAWN_RECIPIENTS,
+        COMMUNICATION_ATTACHMENTS,
     }
     engine = create_engine(_admin_url())
     try:
@@ -543,6 +545,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         STEP_STATUS_BEFORE_COMPLETION,
         DRAFT_APPROVAL_WITHDRAWN,
         DRAFT_WITHDRAWN_RECIPIENTS,
+        COMMUNICATION_ATTACHMENTS,
     }
     engine = create_engine(_admin_url())
     try:
@@ -587,6 +590,7 @@ def _stamp(ids: list[str]) -> None:
         STEP_STATUS_BEFORE_COMPLETION,
         DRAFT_APPROVAL_WITHDRAWN,
         DRAFT_WITHDRAWN_RECIPIENTS,
+        COMMUNICATION_ATTACHMENTS,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

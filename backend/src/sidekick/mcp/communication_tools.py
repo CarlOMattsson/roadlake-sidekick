@@ -40,6 +40,7 @@ from sidekick.communications.domain import (
     MAX_SUBJECT_CHARS,
     MAX_TITLE_CHARS,
     Attention,
+    DeliveryMode,
     DraftChange,
     DraftState,
     ItemChange,
@@ -47,6 +48,13 @@ from sidekick.communications.domain import (
     Resolution,
     Responsibility,
     SourceKind,
+)
+from sidekick.communications.domain.attachments import (
+    MAX_ATTACHMENTS,
+    MAX_FILE_NAME_CHARS,
+    MAX_MEDIA_TYPE_CHARS,
+    MAX_SIZE_BYTES,
+    Attachment,
 )
 from sidekick.communications.sources import (
     MAX_CONTEXT_CHARS,
@@ -56,7 +64,7 @@ from sidekick.communications.sources import (
 )
 from sidekick.mcp.annotations import READ, WRITE
 from sidekick.mcp.change_source import REQUIRES_APP_META
-from sidekick.mcp.communication_decisions import decision_entries
+from sidekick.mcp.communication_decisions import ShowsDigest, decision_entries
 from sidekick.mcp.correlation import request_correlation_id_or_new
 from sidekick.mcp.idempotency import IdempotencyKey
 from sidekick.mcp.patch import CLEAR_SENTENCE, present, sent
@@ -117,10 +125,10 @@ SAVE_ITEMS_DESCRIPTION = (
 SAVE_DRAFT_DESCRIPTION = (
     "Write the reply draft of a matter: item_id creates it or changes the open one, draft_id "
     "changes that draft; a draft that exists needs its expected_version. body, destination and "
-    "state: editing, ready_for_review or cancelled. A reply that is to be sent needs "
-    "destination.provider and recipients or reply_reference. Only the owner approves it, in the "
-    "app: tell them it is ready and send nothing. Any change takes an approval away. A stale "
-    "version is refused; read the matter again."
+    "state: editing, ready_for_review or cancelled. A ready reply needs destination.provider and "
+    "recipients or reply_reference. Only the owner approves it, in the app: tell them it is "
+    "ready; send nothing and save no draft at the service. Any change takes an approval away. A "
+    "stale version is refused; read the matter again."
 )
 CONTEXT_DESCRIPTION = (
     "Keep a short summary or excerpt of what you read in the matter's source next to it, for the "
@@ -243,6 +251,19 @@ class CommunicationItemInput(Output):
     clear: Annotated[list[ItemClear], CLEAR_FIELDS] | None = None
 
 
+# What a file that goes with a reply is, never the file itself. The use case checks the form of
+# every part; a comment, not a docstring, keeps the tool schema short.
+class AttachmentInput(Output):
+    file_name: Annotated[str, Field(max_length=MAX_FILE_NAME_CHARS), NoImageData]
+    media_type: Annotated[str, Field(max_length=MAX_MEDIA_TYPE_CHARS), NoImageData]
+    size_bytes: Annotated[int, Field(ge=0, le=MAX_SIZE_BYTES)]
+    sha256: Annotated[
+        str | None,
+        Field(max_length=64, description="Only if computed from the file; never made up."),
+        NoImageData,
+    ] = None
+
+
 class DestinationInput(Output):
     """Omitted or null stays; an empty text or list clears the field. Another provider clears the
     other fields of the service it leaves."""
@@ -272,6 +293,14 @@ class DestinationInput(Output):
     reply_reference: Annotated[
         SourcePointerInput | None, Field(description="The message or thread it answers.")
     ] = None
+    attachments: Annotated[
+        list[AttachmentInput] | None,
+        Field(max_length=MAX_ATTACHMENTS, description="Every file it takes."),
+    ] = None
+    delivery_mode: Annotated[
+        DeliveryMode | None,
+        Field(description="provider_draft: the owner sends it."),
+    ] = None
     clear: Annotated[list[Literal["provider", "reply_reference"]] | None, Field(max_length=2)] = (
         None
     )
@@ -279,6 +308,14 @@ class DestinationInput(Output):
 
 DraftStateInput = Literal["editing", "ready_for_review", "cancelled"]
 """The states a tool can ask for. Every later one is reached by the owner or by an attempt."""
+
+
+def _attachments(
+    given: list[AttachmentInput] | None,
+) -> tuple[Attachment, ...] | UnsetType:
+    if given is None:
+        return UNSET
+    return tuple(Attachment(**one.model_dump()) for one in given)
 
 
 def _draft_change(
@@ -297,6 +334,8 @@ def _draft_change(
         body=present(body),
         destination_label=present(to.label),
         state=UNSET if state is None else DraftState(state),
+        delivery_mode=present(to.delivery_mode),
+        attachments=_attachments(to.attachments),
         provider=(
             None
             if "provider" in cleared
@@ -428,10 +467,10 @@ def _register_item(mcp: FastMCP, ctx: ToolContext) -> None:
         annotations=READ,
     )
     @ctx.instrument("get_communication_item")
-    def get_communication_item(item_id: UUID) -> ToolResult:
+    def get_communication_item(item_id: UUID, shows_digest: ShowsDigest = None) -> ToolResult:
         actor = ctx.actor_provider()
         detail = ctx.container.communications.get_item(actor, item_id)
-        output = item_detail(detail)
+        output = item_detail(detail, shows_digest)
         item = output.item
         line = (
             f"communication_item {item.id} v{item.version}: {cell(item.title)}; "
@@ -443,7 +482,7 @@ def _register_item(mcp: FastMCP, ctx: ToolContext) -> None:
         entries = [
             entry
             for draft in detail.drafts
-            for entry in decision_entries(actor, draft.view, detail.state)
+            for entry in decision_entries(actor, draft.view, detail.state, shows_digest)
         ]
         return ctx.with_tickets(result(output.model_dump(mode="json"), line), entries)
 

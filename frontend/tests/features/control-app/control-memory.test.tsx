@@ -319,8 +319,23 @@ describe("MemoryView status", () => {
     );
     expect(
       screen.getByRole("button", { name: "Pause memory" }),
-    ).toHaveAccessibleDescription(controlEn.pauseNote);
+    ).toHaveAccessibleDescription(controlEn.pauseNoteShort);
     expect(screen.queryByText(controlEn.memoryExplain)).toBeNull();
+  });
+
+  it("says in the inline card's short lines that new text waits, that Claude can't ask, that nothing is forgotten and when", () => {
+    for (const text of [controlSv.pauseNoteShort, controlSv.pausedNoteShort]) {
+      expect(text).toMatch(/Ny text väntar/);
+      expect(text).toMatch(/Claude kan inte fråga/);
+      expect(text).toMatch(/Inget glöms/);
+    }
+    for (const text of [controlEn.pauseNoteShort, controlEn.pausedNoteShort]) {
+      expect(text).toMatch(/New text waits/);
+      expect(text).toMatch(/Claude can’t ask/);
+      expect(text).toMatch(/Nothing is lost/);
+    }
+    expect(controlSv.pauseNoteShort).toMatch(/Gäller direkt\.$/);
+    expect(controlEn.pauseNoteShort).toMatch(/Takes effect at once\.$/);
   });
 
   it("says what Off means under Källor, and never calls the memory deleted, gone or permanent in its new lines", () => {

@@ -27,6 +27,7 @@ from sidekick.owner_export.catalogue import (
     FOLDED_CHAIN_HEADS,
     FORMAT_WITH_RETIRED_COLLECTIONS,
     FORMAT_WITHOUT_AI_STEPS,
+    FORMAT_WITHOUT_ATTACHMENTS,
     FORMAT_WITHOUT_AUTOMATIONS,
     FORMAT_WITHOUT_CHANGED_ANSWERS,
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
@@ -439,7 +440,7 @@ def test_current_export_is_format_seventeen_at_the_chain_head() -> None:
     document = build_export_document(
         OWNER_ID, empty_collections(), exported_at=datetime(2026, 8, 29, 12, 0, tzinfo=UTC)
     )
-    assert document["format_version"] == EXPORT_FORMAT_VERSION == 18
+    assert document["format_version"] == EXPORT_FORMAT_VERSION
     assert document["schema_head"] == SCHEMA_HEAD
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_6
     assert set(document["collections"]) >= COLLECTIONS_ADDED_IN_FORMAT_8
@@ -516,7 +517,8 @@ def test_the_head_is_the_newest_migration_and_each_format_keeps_its_heads() -> N
     127, a format 15 export at 128, a format 16 export at 129, 130 or 131 (migration 129 adds the
     reading library; 130 and 131 leave the exported tables alone), a format 17 export at 132
     (migration 132 adds the destination and approval of a draft and the attempts to send it) and
-    format 18 is written at 133 (migration 133 adds the answer that a changed answer replaces).
+    format 18 is written at 133 to 136 (migration 133 adds the answer that a changed answer
+    replaces) and format 19 at 137 (the attachments and delivery mode of a reply).
     Format 7 was written at 110 (no release stopped at 109) or at 111, which adds a credential
     table that is never exported; migration 108 left the export alone, so format 6 was written at
     107 or 108."""
@@ -524,14 +526,15 @@ def test_the_head_is_the_newest_migration_and_each_format_keeps_its_heads() -> N
     photo_details = "124_journal_attachment_details"
     # Migration 126 widens a provider list and leaves every exported table alone, so format 13
     # is read at 125 and at 126.
-    assert SCHEMA_HEAD == "136_draft_withdrawn_recipients"
+    assert SCHEMA_HEAD == "137_communication_attachments"
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {SCHEMA_HEAD}
     # Migrations 134, 135 and 136 add columns that are never exported, so format 18 is read at
     # 133, 134, 135 and 136.
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_ATTACHMENTS] == {
         "133_review_log_supersedes",
         "134_step_status_before_completion",
         "135_draft_approval_withdrawn",
-        SCHEMA_HEAD,
+        "136_draft_withdrawn_recipients",
     }
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_CHANGED_ANSWERS] == {
         "132_communication_deliveries"
@@ -826,7 +829,7 @@ def test_a_current_export_carries_the_profile_columns() -> None:
     )
 
 
-@pytest.mark.parametrize("version", [0, 1, 3, 19, "17", True, None, [17]])
+@pytest.mark.parametrize("version", [0, 1, 3, 20, "17", True, None, [17]])
 def test_a_format_version_that_the_head_never_wrote_is_refused(version: object) -> None:
     current = build_export_document(
         OWNER_ID, empty_collections(), exported_at=datetime(2026, 8, 29, 12, 0, tzinfo=UTC)

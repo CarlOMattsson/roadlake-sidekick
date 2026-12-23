@@ -6,21 +6,14 @@ import { holdsWrites, type UncertainWrite } from "../mcp-apps/uncertain-writes";
 import { Menu, MenuItem, menuButtonKeys } from "../mcp-apps/ui/menu";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { DraftDiff } from "./draft-diff";
+import { DraftFiles } from "./draft-files";
 import { LetterHead } from "./draft-letter";
-import {
-  DraftNotices,
-  DraftReview,
-  type DraftSurroundings,
-} from "./draft-review";
-import {
-  draftForm,
-  isLocked,
-  noticeParts,
-  saveLine,
-  type DraftEditor,
-  type ServerDraft,
-} from "./draft-state";
+import { DraftNotices, type DraftSurroundings } from "./draft-notices";
+import { DraftReview } from "./draft-review";
+import { noticeParts, saveLine, type DraftEditor } from "./draft-state";
+import { draftForm, isLocked, type ServerDraft } from "./server-draft";
 import { DraftStatus, writtenAt } from "./draft-status";
+import { fileChange } from "./file-change";
 import { hiddenIn, removalOf, withoutHidden } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
 import type { DraftEditorApi } from "./use-draft-editor";
@@ -56,6 +49,17 @@ export function DraftCard({
     : draft.provider === null
       ? draft.label.trim()
       : "";
+  // What the approval is about besides the text, while it is still ahead: that it becomes a draft, and that files go along.
+  const ahead = ["draft", "ready", "approved"].includes(draftForm(draft.state))
+    ? [
+        draft.mode === "provider_draft"
+          ? labels.mode[draft.mode].deliveryShort
+          : null,
+        draft.files.length > 0 ? labels.files.count(draft.files.length) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
   return (
     <button
       type="button"
@@ -82,6 +86,7 @@ export function DraftCard({
             ? draft.body
             : labels.draftNoText}
       </span>
+      {ahead ? <span className="comm-paper__kick">{ahead}</span> : null}
       <span className="comm-paper__foot">
         <DraftStatus
           draft={draft}
@@ -316,6 +321,7 @@ export function DraftPane({
             if (open) draft.save("editing");
             else setStarted(true);
           }}
+          onDiscard={() => setAsking(true)}
         />
       ) : !has ? (
         <div className="comm-draft__none">
@@ -393,6 +399,17 @@ export function DraftPane({
               onBlur={() => draft.save()}
             />
           </label>
+          {open && !conflict && open.files.length > 0 ? (
+            <div className="comm-draft__files">
+              <DraftFiles
+                files={open.files}
+                labels={labels}
+                changed={fileChange(editor, open)}
+                marked={noticeParts(editor, open).includes("files")}
+              />
+              <p className="comm-hint">{labels.files.changeThem}</p>
+            </div>
+          ) : null}
           {hidden.length > 0 && !locked ? (
             <MessageBox
               severity="warning"
@@ -487,7 +504,7 @@ export function DraftPane({
             </div>
           ) : (
             <p className="comm-hint comm-draft__note">
-              {labels.draftNoSending}
+              {labels.mode[open?.mode ?? "send"].note}
             </p>
           )}
         </>

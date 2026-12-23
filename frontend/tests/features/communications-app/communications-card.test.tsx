@@ -173,7 +173,10 @@ describe("card row meta", () => {
     const today = cardRowMeta(
       row({
         follow_up_on: "2026-12-01",
-        draft: { state: "ready_for_review" } as ItemRow["draft"],
+        draft: {
+          state: "ready_for_review",
+          destination: {},
+        } as ItemRow["draft"],
       }),
       communicationsSv,
       NOW,
@@ -190,8 +193,8 @@ describe("card row meta", () => {
   });
 
   it.each([
-    [communicationsSv, "granska igen", "Granska igen", "utkast godkänt"],
-    [communicationsEn, "review again", "Review again", "draft approved"],
+    [communicationsSv, "granska igen", "Granska igen", "godkänt att skicka"],
+    [communicationsEn, "review again", "Review again", "approved for sending"],
   ] as const)(
     "says a draft a change took the approval from is to be reviewed again, first on the queue's row (%#)",
     (labels, withdrawn, review, approved) => {
@@ -200,7 +203,11 @@ describe("card row meta", () => {
         approval_withdrawn_fields: ["recipients"],
       };
       const lost = row({
-        draft: { state: "ready_for_review", ...marked } as ItemRow["draft"],
+        draft: {
+          state: "ready_for_review",
+          destination: {},
+          ...marked,
+        } as ItemRow["draft"],
         contact_name: "Anna",
       });
       expect(cardRowMeta(lost, labels, NOW).rest).toContain(withdrawn);
@@ -211,7 +218,11 @@ describe("card row meta", () => {
       expect(rowMeta(lost, labels, "mine", NOW)).not.toContain(withdrawn);
       // Approved again, the server's mark is gone; one left on an approved row would not be said.
       const again = row({
-        draft: { state: "approved", ...marked } as ItemRow["draft"],
+        draft: {
+          state: "approved",
+          destination: {},
+          ...marked,
+        } as ItemRow["draft"],
       });
       expect(cardRowMeta(again, labels, NOW).rest).toContain(approved);
     },

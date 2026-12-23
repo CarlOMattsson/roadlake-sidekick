@@ -45,6 +45,11 @@ scope (listed next to its `:read`, for example `projects:write,projects:read`) l
 `automation:read` / `automation:write` let Claude read and draft your automations (you approve them in the app; `automation:run`, for a routine's own token, is never needed here). With the Communications room on, `communications:deliver` lets Claude take the text of a reply you approved in the app and record what became of it; Sidekick sends nothing itself and cannot stop Claude from sending with another connector, so keep that connector's own send confirmation on, and never give the scope to a routine or a coding agent. A local stdio process (Claude Desktop) is not limited by this list: it holds every scope of the rooms that are on, that one included. The proof of your tap in the app tells OAuth, personal tokens and stdio apart, but not one personal token from another, so treat every token with `communications:write` as able to act in your name. Widen the list deliberately, then recreate the API (`docker compose --env-file selfhost.env up -d --force-recreate api`). If Claude
 does not pick up the change, remove the connector and add it again.
 
+A reply can list attachments, or be meant as a draft that Claude saves in the mail service for you to send yourself. Your
+approval then covers that choice and each file's name, type, size and checksum. These are what Claude states: Sidekick never
+receives or opens a file, so it cannot tell whether the file that is sent is the one you approved. The app offers approval for
+such a reply only when it can show all of it.
+
 **Slow clients.** The API gives a public request one deadline for its whole body to arrive, so a client that drips
 bytes gets `408 Request Timeout` instead of holding a worker: `SIDEKICK_BODY_READ_TIMEOUT_SECONDS` (default 30) for
 requests in general and the shorter `SIDEKICK_OAUTH_BODY_READ_TIMEOUT_SECONDS` (default 10) for the OAuth forms. Both

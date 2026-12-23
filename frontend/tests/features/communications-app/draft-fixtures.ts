@@ -1,4 +1,4 @@
-import type { ServerDraft } from "@/features/communications-app/draft-state";
+import type { ServerDraft } from "@/features/communications-app/server-draft";
 import type {
   Delivery,
   Draft,
@@ -17,6 +17,9 @@ export const NO_DESTINATION = {
   recipients: [],
   subject: null,
   replyTarget: null,
+  files: [],
+  mode: "send",
+  needsUpdate: false,
   deliveries: [],
   approvalEndsAt: null,
   withdrawn: null,
@@ -31,6 +34,9 @@ export const NO_DETAILS = {
   reply_target: null,
   body_erased_at: null,
   deliveries: [],
+  attachments: [],
+  approval_withdrawn_attachments: null,
+  approval_requires: null,
 } satisfies Partial<Draft>;
 
 /** The message a reply answers; the server says it is the one the matter points to. */
@@ -52,6 +58,7 @@ export function delivery(overrides: Partial<Delivery> = {}): Delivery {
     error_code: null,
     started_at: "2026-12-11T09:00:00Z",
     outcome_at: null,
+    drafted_at: null,
     message: null,
     ...overrides,
   };
@@ -65,7 +72,12 @@ export function draftRecord(overrides: Partial<Draft> = {}): Draft {
     version: 3,
     state: "ready_for_review",
     last_edited_by: "assistant",
-    destination: { label: "Anna", provider: "gmail", account_label: "Privat" },
+    destination: {
+      label: "Anna",
+      provider: "gmail",
+      account_label: "Privat",
+      delivery_mode: "send",
+    },
     approval_expires_at: null,
     approval_withdrawn_at: null,
     approval_withdrawn_fields: [],
@@ -82,6 +94,9 @@ export function draftRecord(overrides: Partial<Draft> = {}): Draft {
     reply_target: TARGET,
     body_erased_at: null,
     deliveries: [],
+    attachments: [],
+    approval_withdrawn_attachments: null,
+    approval_requires: null,
     ...overrides,
   };
 }

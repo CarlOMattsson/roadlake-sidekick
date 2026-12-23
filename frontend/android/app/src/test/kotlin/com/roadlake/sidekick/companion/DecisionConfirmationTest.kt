@@ -10,9 +10,9 @@ import org.junit.Test
 
 class DecisionConfirmationTest {
     @Test
-    fun theFiveQuestionsOfThePageAreTheOnesTheNativeSideKnows() {
+    fun theSixQuestionsOfThePageAreTheOnesTheNativeSideKnows() {
         assertEquals(
-            listOf("send", "approve", "run", "erase", "revoke"),
+            listOf("send", "draft", "approve", "run", "erase", "revoke"),
             ConfirmReason.entries.map { it.wire },
         )
         for (reason in ConfirmReason.entries) assertEquals(reason, ConfirmReason.parse(reason.wire))

@@ -98,6 +98,13 @@ docker buildx imagetools inspect ghcr.io/<owner>/roadlake-sidekick@sha256:<diges
   `echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ABORTED manual" >> update-state/journal.log`. Until that line is in the
   journal, the next `--apply` is refused.
 
+**Do not go back to an earlier image alone after migration 137 (Communications).** This applies once a reply has had
+attachments, has been set to be saved as a draft, or has been left as a draft. An earlier release does not know these
+values and still starts on the newer database. It shows a reply with attachments or draft mode as an ordinary one to
+review, lets you approve it without showing either, and then tells the assistant to send it. A matter whose reply waits as
+a draft at the service cannot be opened there. Fix forward, or restore the snapshot taken before the update with the
+previous image, which loses what was written after it.
+
 **Docker network error on `up` or `update.sh`.** Caddy and the API talk over a small internal Docker network
 (`proxy`) that uses the fixed address block `198.51.100.0/29` (reserved for documentation, so it is never routed on
 the internet). The API trusts the forwarded client address and scheme only from Caddy's address there. If Docker

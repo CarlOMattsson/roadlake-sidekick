@@ -1,5 +1,5 @@
 import { ownerToday } from "../mcp-apps/app-timezone";
-import { draftForm, withdrawnOf } from "./draft-state";
+import { draftForm, modeOf, withdrawnOf } from "./server-draft";
 import type { CommunicationsLabels } from "./labels";
 import type { Decision, ItemRow } from "./transport";
 
@@ -14,13 +14,25 @@ export function decisionOf(action: string | undefined): Decision {
     : "approve";
 }
 
-/** A reply that is written or waits for the owner, and has not gone anywhere. */
+/** A reply that is written, waits for the owner or is a draft at the service: it has not been sent. */
 export function waitingDraft(draft: ItemRow["draft"]): boolean {
   return (
     !!draft &&
     draft.state !== "cancelled" &&
-    ["draft", "ready", "approved"].includes(draftForm(draft.state))
+    ["draft", "ready", "approved", "drafted"].includes(draftForm(draft.state))
   );
+}
+
+/** What the receipt says of the reply when its matter is resolved: that it stays, where it is, and was not sent. */
+export function draftStays(
+  draft: ItemRow["draft"],
+  labels: CommunicationsLabels,
+): string | null {
+  if (!draft || !waitingDraft(draft)) return null;
+  const t = labels.approval;
+  return draft.state === "provider_draft"
+    ? t.resolvedDraftedStays(t.services[draft.destination.provider ?? "other"])
+    : t.resolvedDraftStays;
 }
 
 /** The server marks an approval a change took, and the draft waits for the next one. */
@@ -43,9 +55,14 @@ export function draftMeta(
   if (!draft || draft.state === "cancelled") return null;
   if (lostApproval(draft)) return labels.draftShortWithdrawn;
   // "Sent" only once the service has been checked; a sending only Claude reported stays "reported sent".
-  return draft.state === "sent" && draft.evidence === "source_verified"
-    ? labels.approval.rowSent
-    : labels.draftShort[draft.state];
+  if (draft.state === "sent" && draft.evidence === "source_verified")
+    return labels.approval.rowSent;
+  // A draft at the service says where it is.
+  if (draft.state === "provider_draft")
+    return labels.draftWords.draftedShort(
+      labels.approval.services[draft.destination.provider ?? "other"],
+    );
+  return labels.draftWords.byMode[modeOf(draft) ?? "send"].short[draft.state];
 }
 
 /** A calendar day (YYYY-MM-DD) as «tis 1 dec» / «Tue 1 Dec»: read at noon in UTC so no zone moves it. */

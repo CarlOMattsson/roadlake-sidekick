@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
-  draftForm,
   draftNotice,
   draftReducer,
   editorFrom,
   EMPTY_EDITOR,
   noticeParts,
-  openDraft,
   saveLine,
-  withdrawnOf,
   type DraftEditor,
-  type ServerDraft,
 } from "@/features/communications-app/draft-state";
+import {
+  draftForm,
+  openDraft,
+  withdrawnOf,
+  type ServerDraft,
+} from "@/features/communications-app/server-draft";
 import type {
   Draft,
   DraftSummary,
@@ -63,7 +65,12 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
     approval_withdrawn_at: null,
     approval_withdrawn_fields: [],
     evidence: null,
-    destination: { label: LABEL, provider: null, account_label: null },
+    destination: {
+      label: LABEL,
+      provider: null,
+      account_label: null,
+      delivery_mode: "send",
+    },
     digest: "digest-2",
     last_edited_by: "owner",
     state: "editing",

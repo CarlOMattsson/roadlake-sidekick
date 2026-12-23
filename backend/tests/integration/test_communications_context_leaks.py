@@ -76,7 +76,6 @@ SCOPES = frozenset(
 # when a matter is trashed) and the export catalogue (which lists it as never exported).
 MAY_NAME_THE_TABLE = {
     "communications/context_store.py",
-    "communications/persistence.py",
     "communications/source_service.py",
     "communications/sources.py",
     "communications/retention.py",

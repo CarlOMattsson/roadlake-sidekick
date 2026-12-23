@@ -51,6 +51,7 @@ export const CONFLICT_REASONS: ReadonlySet<string> = new Set([
   "library_item_processed",
   "fact_already_decided",
   "matter_resolved",
+  "client_update_required",
   "trash_changed",
 ]);
 

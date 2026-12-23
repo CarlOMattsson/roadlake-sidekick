@@ -177,6 +177,14 @@ const homeEn = {
     draftTo: (destination: string) => `To ${destination}`,
     draftSubject: (subject: string) => `Subject: ${subject}`,
     draftChecked: (time: string) => `The source was last read ${time}`,
+    /** What approving the draft would allow, and how many files go along. */
+    draftWay: {
+      send: "Claude sends it once you approve and ask",
+      provider_draft:
+        "Claude saves it as a draft once you approve and ask, you send it",
+    },
+    draftFiles: (count: number) =>
+      `${count} ${count === 1 ? "attachment" : "attachments"}`,
     draftHandOff: "You edit and approve it in Communications.",
     draftReading: "Reading the draft",
     draftFailed: "Couldn’t read the draft.",
@@ -331,6 +339,12 @@ const homeSv: HomeLabels = {
     draftTo: (destination) => `Till ${destination}`,
     draftSubject: (subject) => `Ämne: ${subject}`,
     draftChecked: (time) => `Källan lästes senast ${time}`,
+    draftWay: {
+      send: "Claude skickar det när du har godkänt och bett om det",
+      provider_draft:
+        "Claude lägger det som utkast när du har godkänt och bett om det, du skickar själv",
+    },
+    draftFiles: (count) => `${count} ${count === 1 ? "bilaga" : "bilagor"}`,
     draftHandOff: "Ändra och godkänn gör du i Kommunikation.",
     draftReading: "Läser förslaget",
     draftFailed: "Kunde inte läsa förslaget.",

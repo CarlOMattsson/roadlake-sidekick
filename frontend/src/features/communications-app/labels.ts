@@ -1,14 +1,12 @@
 import type { AppLocale } from "../mcp-apps/app-locale";
 import { approvalEn, approvalSv } from "./approval-labels";
+import { filesEn, filesSv } from "./file-labels";
+import { modeEn, modeSv } from "./mode-labels";
+import { draftWordsEn, draftWordsSv } from "./draft-state-labels";
 import { matterViewEn, matterViewSv } from "./matter-labels";
 import { sourceEn, sourceSv } from "./source-labels";
 import type { Turn } from "./queue-state";
-import type {
-  Attention,
-  DraftState,
-  ItemState,
-  Responsibility,
-} from "./transport";
+import type { Attention, ItemState, Responsibility } from "./transport";
 
 /**
  * The Communications room's words. English is the type, Swedish the default (the app's own language setting); the
@@ -61,16 +59,6 @@ export const communicationsEn = {
   followUpOn: (day: string) => `follow up ${day}`,
   deferredUntil: (day: string) => `back ${day}`,
   resolvedOn: (day: string) => `resolved ${day}`,
-  draftShort: {
-    editing: "draft",
-    ready_for_review: "draft to review",
-    approved: "draft approved",
-    delivery_pending: "being sent",
-    sent: "reply reported sent",
-    failed: "not sent",
-    delivery_unknown: "check if sent",
-    cancelled: "draft discarded",
-  } satisfies Record<DraftState, string>,
   /** A draft a change took the approval from, until it is approved again: said instead of "draft"/"draft to review". */
   draftShortWithdrawn: "review again",
   showAll: (n: number) => `Show all ${n}`,
@@ -154,16 +142,8 @@ export const communicationsEn = {
   /** The draft. */
   draft: "Reply draft",
   drafts: "Drafts",
-  draftStates: {
-    editing: "Being written",
-    ready_for_review: "To review",
-    approved: "Approved",
-    delivery_pending: "Being sent",
-    sent: "Sent",
-    failed: "Not sent",
-    delivery_unknown: "Unclear if it was sent",
-    cancelled: "Discarded",
-  } satisfies Record<DraftState, string>,
+  /** Where a draft stands, by what its approval allows: draft-state-labels.ts. */
+  draftWords: draftWordsEn,
   noDraft: "No draft.",
   writeDraft: "Write a draft",
   editDraft: "Edit draft",
@@ -194,10 +174,12 @@ export const communicationsEn = {
     assistant: (time: string) => `Claude wrote ${time}`,
     owner: (time: string) => `You wrote ${time}`,
   },
-  draftNoSending:
-    "Nothing is sent from here. You approve the reply here when it is ready, and Claude sends it through your connection when you ask.",
   /** Approving the reply and what became of it: approval-labels.ts. */
   approval: approvalEn,
+  /** What differs between approving a sending and approving a draft at the service: mode-labels.ts. */
+  mode: modeEn,
+  /** The files that go with a reply: file-labels.ts. */
+  files: filesEn,
   conflictTitle: "Claude changed the draft",
   conflictBody: "Nothing is overwritten. Choose which text counts.",
   yourText: "Your text · not saved",
@@ -323,16 +305,6 @@ export const communicationsSv: CommunicationsLabels = {
   followUpOn: (day) => `följ upp ${day}`,
   deferredUntil: (day) => `tillbaka ${day}`,
   resolvedOn: (day) => `löst ${day}`,
-  draftShort: {
-    editing: "utkast",
-    ready_for_review: "utkast att granska",
-    approved: "utkast godkänt",
-    delivery_pending: "skickas",
-    sent: "svar rapporterat skickat",
-    failed: "inte skickat",
-    delivery_unknown: "kolla om skickat",
-    cancelled: "utkast kastat",
-  },
   draftShortWithdrawn: "granska igen",
   showAll: (n) => `Visa alla ${n}`,
   loadMore: "Visa fler",
@@ -409,16 +381,7 @@ export const communicationsSv: CommunicationsLabels = {
   pickItem: "Välj ett ärende för att se det här.",
   draft: "Svarsutkast",
   drafts: "Utkast",
-  draftStates: {
-    editing: "Skrivs",
-    ready_for_review: "Att granska",
-    approved: "Godkänt",
-    delivery_pending: "Skickas",
-    sent: "Skickat",
-    failed: "Inte skickat",
-    delivery_unknown: "Oklart om det skickades",
-    cancelled: "Kastat",
-  },
+  draftWords: draftWordsSv,
   noDraft: "Inget utkast.",
   writeDraft: "Skriv utkast",
   editDraft: "Redigera utkast",
@@ -447,9 +410,9 @@ export const communicationsSv: CommunicationsLabels = {
     assistant: (time: string) => `Claude skrev ${time}`,
     owner: (time: string) => `Du skrev ${time}`,
   },
-  draftNoSending:
-    "Inget skickas härifrån. Du godkänner svaret här när det är klart. Claude skickar det via din koppling när du ber om det.",
   approval: approvalSv,
+  mode: modeSv,
+  files: filesSv,
   conflictTitle: "Claude har ändrat utkastet",
   conflictBody: "Inget är överskrivet. Välj vilken text som gäller.",
   yourText: "Din text · inte sparad",

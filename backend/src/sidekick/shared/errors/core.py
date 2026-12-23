@@ -35,6 +35,7 @@ SidekickErrorReason = Literal[
     "approval_invalid",
     "delivery_live",
     "matter_resolved",
+    "client_update_required",
     "tier_full",
     "contact_not_in_not_now",
     "link_not_found",

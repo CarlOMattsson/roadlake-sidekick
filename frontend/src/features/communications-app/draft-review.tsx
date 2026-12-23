@@ -1,27 +1,28 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { endHandover } from "../mcp-apps/handover";
 import { buttonClass } from "../mcp-apps/ui/button";
 import { ConfirmationNote } from "../mcp-apps/ui/confirmation-note";
 import { CopyInstruction } from "../mcp-apps/ui/copy-instruction";
-import { MessageBox } from "../mcp-apps/ui/message-box";
-import { useArrival } from "../mcp-apps/ui/use-arrival";
 import { holdsWrites } from "../mcp-apps/uncertain-writes";
-import { decisionOf } from "./card-meta";
-import { changeSummary, noticeBody } from "./change-notice";
-import { claudeHandover, type CopyText } from "./claude-handover";
+import { approvesAgain, changeFacts, changeSummary } from "./change-notice";
+import { claudeHandover, viaOf, type CopyText } from "./claude-handover";
 import { DraftLetter, OutLink } from "./draft-letter";
 import {
-  draftForm,
-  draftNotice,
-  missingFor,
-  noticeParts,
-  type ServerDraft,
-} from "./draft-state";
+  ThreadWarning,
+  Outcome,
+  type DraftSurroundings,
+} from "./draft-notices";
+import { draftForm, missingFor, type ServerDraft } from "./server-draft";
 import { hiddenIn } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
-import { recipientChange } from "./recipient-change";
-import type { Decision, ItemDetail } from "./transport";
+import type { Decision } from "./transport";
 import { useAskClaude } from "./use-ask-claude";
 import type { DraftEditorApi } from "./use-draft-editor";
 
@@ -31,14 +32,12 @@ import type { DraftEditorApi } from "./use-draft-editor";
  */
 const SETTLE_MS = 600;
 
-/** What the draft needs of the view around it. */
-export type DraftSurroundings = {
-  item?: ItemDetail;
-  /** The last try to read the matter again failed: nothing is approved on a copy that may be old. */
-  behind?: boolean;
-  onReload?: () => void;
-  onOpenLink?: (url: string) => Promise<boolean>;
-  sendMessage?: (text: string) => Promise<boolean>;
+/** Where the owner can go from the review besides deciding. */
+type ReviewChoices = {
+  /** Back to writing: this draft, or a new one after the one that was sent. */
+  onWrite: () => void;
+  /** Asks whether to discard the draft, as its ⋯ does. */
+  onDiscard: () => void;
 };
 
 /** Whether `what` has stood unchanged long enough for a tap to be about it. */
@@ -48,169 +47,6 @@ function useSettled(what: string): () => boolean {
     since.current = performance.now();
   }, [what]);
   return () => performance.now() - since.current >= SETTLE_MS;
-}
-
-/**
- * What the owner must know before the text is read: that the copy may be old, that it is not the one they were about to
- * approve or had approved, or that an earlier attempt stands in the way.
- */
-export function DraftNotices({
-  labels,
-  draft,
-  server,
-  behind = false,
-  onReload,
-}: {
-  labels: CommunicationsLabels;
-  draft: DraftEditorApi;
-  server: ServerDraft;
-} & DraftSurroundings) {
-  const t = labels.approval;
-  const { uncertain } = draft;
-  const notice = draftNotice(draft.editor, server);
-  const arrival = useArrival<HTMLDivElement>(notice === "interrupted");
-  const form = draftForm(server.state);
-  // The answer to a decision was lost: until a check or a read tells, the way on is to look again, never to decide
-  // again. Surely not recorded, the same decision can be sent again.
-  if (uncertain) {
-    const action = decisionOf(uncertain.action);
-    if (uncertain.state === "not_done")
-      return (
-        <MessageBox
-          severity="info"
-          title={t.notDone}
-          action={{ label: labels.retry, onClick: draft.retryDecision }}
-        >
-          {t.notRecorded}
-        </MessageBox>
-      );
-    return (
-      <MessageBox
-        severity="warning"
-        title={t.unchecked[action]}
-        action={{
-          label: t.checkStatus,
-          onClick: draft.checkDecision,
-          busy: uncertain.checking,
-          busyLabel: t.checkingStatus,
-        }}
-      >
-        {uncertain.checkFailed
-          ? t.checkFailed
-          : uncertain.state === "in_progress"
-            ? t.stillSaving
-            : t.uncheckedBody[action]}
-      </MessageBox>
-    );
-  }
-  if (behind)
-    return (
-      <MessageBox
-        severity="warning"
-        title={t.behind}
-        action={
-          onReload ? { label: labels.retry, onClick: onReload } : undefined
-        }
-      >
-        {t.behindBody}
-      </MessageBox>
-    );
-  if (notice) {
-    const box = (
-      <MessageBox severity="warning" title={t[notice]}>
-        {noticeBody(
-          labels,
-          notice,
-          noticeParts(draft.editor, server),
-          recipientChange(draft.editor, server),
-          server.recipients.length,
-        )}
-      </MessageBox>
-    );
-    // Nothing was approved: the owner, at the buttons under the letter, is brought to what changed first.
-    return notice === "interrupted" ? (
-      <div ref={arrival} tabIndex={-1} className="comm-arrival">
-        {box}
-      </div>
-    ) : (
-      box
-    );
-  }
-  if (!["draft", "ready", "approved"].includes(form)) return null;
-  const outcomes = server.deliveries.map((one) => one.outcome);
-  if (outcomes.includes("sent"))
-    return (
-      <MessageBox severity="warning" title={t.earlierSentTitle}>
-        {t.earlierSentBody}
-      </MessageBox>
-    );
-  if (outcomes.includes("unknown") || outcomes.includes("pending"))
-    return (
-      <MessageBox severity="warning" title={t.earlierTitle}>
-        {t.earlierBody(t.services[server.provider ?? "other"])}
-      </MessageBox>
-    );
-  const hidden = form === "ready" ? hiddenIn(server.body) : [];
-  if (hidden.length > 0)
-    return (
-      <MessageBox severity="warning" title={t.hidden}>
-        {t.hiddenReview(hidden.join(", "))}
-      </MessageBox>
-    );
-  return null;
-}
-
-/** A reply that goes anywhere but to the matter's own thread, said over the letter until it is on its way. */
-function ThreadWarning({
-  labels,
-  server,
-  item,
-}: {
-  labels: CommunicationsLabels;
-  server: ServerDraft;
-  item?: ItemDetail;
-}) {
-  const t = labels.approval;
-  if (!server.replyTarget || server.replyTarget.is_matter_thread) return null;
-  if (!["ready", "approved"].includes(draftForm(server.state))) return null;
-  return (
-    <MessageBox
-      severity="warning"
-      title={item?.source_reference ? t.otherThreadTitle : t.noThreadTitle}
-    >
-      {t.otherThreadBody}
-    </MessageBox>
-  );
-}
-
-/** What became of an attempt that did not end in a sent reply. */
-function Outcome({
-  labels,
-  server,
-}: {
-  labels: CommunicationsLabels;
-  server: ServerDraft;
-}) {
-  const t = labels.approval;
-  const service = t.services[server.provider ?? "other"];
-  const form = draftForm(server.state);
-  if (form === "uncertain")
-    return (
-      <MessageBox severity="warning" title={t.uncertainTitle}>
-        {t.uncertainBody(service)}
-      </MessageBox>
-    );
-  if (form !== "failed") return null;
-  const why = server.deliveries[0]?.error_code ?? "other";
-  return (
-    // The owner's own no is no error.
-    <MessageBox
-      severity={why === "declined_by_user" ? "info" : "error"}
-      title={t.failedTitle}
-    >
-      {t.failedWhy[why](service)}
-    </MessageBox>
-  );
 }
 
 /** A button that decides: held with aria-disabled while it cannot, so the focus stays on it. */
@@ -252,25 +88,31 @@ function ReviewFoot({
   onOpenLink,
   sendMessage,
   onWrite,
+  onDiscard,
+  actionsRef,
 }: {
   labels: CommunicationsLabels;
   draft: DraftEditorApi;
   server: ServerDraft;
-  /** Back to writing: this draft, or a new one after the one that was sent. */
-  onWrite: () => void;
-} & DraftSurroundings) {
+  /** The owner's buttons: brought into view with a line that appears over them, and past a long list of files. */
+  actionsRef: RefObject<HTMLDivElement | null>;
+} & ReviewChoices &
+  DraftSurroundings) {
   const t = labels.approval;
+  const words = labels.mode[server.mode];
+  const via = viaOf(server, labels);
   const { saving, failed, deciding, stale, refused, confirmation } =
     draft.editor;
   const form = draftForm(server.state);
-  const connection = t.connections[server.provider ?? "other"];
   // A handover to Claude ends once the draft is no longer approved: sent, under way, taken back or changed.
   const handover = `reply:${server.id}`;
   useEffect(() => {
     if (form !== "approved") endHandover(handover);
   }, [form, handover]);
   // A change took an earlier approval: approving now is a new decision, and the words say so.
-  const again = draftNotice(draft.editor, server) === "withdrawn";
+  const again = approvesAgain(draft.editor, server);
+  // Something in the reply is not shown here (the server's word, or its refusal): it is not approved from this app.
+  const outdated = server.needsUpdate || draft.editor.outdated;
   const settled = useSettled(`${server.digest}/${server.state}`);
   const question = useAskClaude(sendMessage);
   const asked = question.state === "asked";
@@ -279,11 +121,10 @@ function ReviewFoot({
   const held = saving || deciding !== null || stale || behind || open;
   // A line that appears over the buttons pushes them down: after the phone's own dialog they are brought back into
   // view with the line, moving the page as little as it must.
-  const actionsRef = useRef<HTMLDivElement>(null);
   const shown = Boolean((confirmation || refused || failed) && !held);
   useEffect(() => {
     if (shown) actionsRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [shown]);
+  }, [shown, actionsRef]);
   // Until the read of this copy has come, it is not known what can be decided: the button waits instead of vanishing.
   const can = (decision: Decision) =>
     server.decisions?.includes(decision) ?? true;
@@ -354,7 +195,10 @@ function ReviewFoot({
       const missing = missingFor(server);
       actions = [write];
       if (item?.state === "resolved") hint = t.resolved;
-      else if (missing.length > 0) {
+      else if (outdated) {
+        lead = t.outdatedLead;
+        hint = t.outdatedHint;
+      } else if (missing.length > 0) {
         const names = missing.map((one) => t.missingNames[one]);
         hint = `${t.missingTitle}. ${t.missing(
           new Intl.ListFormat(labels.dateLocale).format(names),
@@ -365,22 +209,15 @@ function ReviewFoot({
         actions.push(ask("primary", t.askRewrite, t.askRewriteText));
       } else if (!can("approve")) hint = t.notHere;
       else {
-        lead = t.approveLead;
+        lead = words.approveLead;
         if (again)
-          summary = changeSummary(
-            labels,
-            noticeParts(draft.editor, server),
-            recipientChange(draft.editor, server),
-            server.recipients.length,
-          );
-        hint = again
-          ? t.approveAgainHint(connection)
-          : t.approveHint(connection);
+          summary = changeSummary(labels, changeFacts(draft.editor, server));
+        hint = again ? words.approveAgainHint(via) : words.approveHint(via);
         actions.push(
           decide(
             "approve",
             "primary",
-            again ? t.approveAgainButton : t.approve,
+            again ? words.approveAgain : words.approve,
             t.approving,
           ),
         );
@@ -388,13 +225,13 @@ function ReviewFoot({
       break;
     }
     case "approved": {
-      lead = t.approvedLead;
+      lead = words.approvedLead;
       // The reply is named by its subject, or its matter's title: all Claude needs to find it.
       const subject = server.subject?.trim() || item?.title?.trim();
       if (!question.ask && subject) {
-        hint = t.sendHintAbout(subject, connection);
+        hint = words.askHintAbout(subject, via);
         instruction = told.copy(subject);
-      } else hint = t.sendHint(connection);
+      } else hint = words.askHint(via);
       actions = [
         // Taking an approval back needs no proof of who asks: without one it goes as a plain change of the draft.
         can("revoke") ? (
@@ -412,13 +249,27 @@ function ReviewFoot({
             {t.revoke}
           </DecideButton>
         ),
-        ask("primary", t.askSend, told.askSend),
+        ask("primary", words.ask, told.askApproved),
       ];
       break;
     }
     case "sending":
-      hint = t.sendingHint(t.services[server.provider ?? "other"]);
+      hint = words.pendingHint(via.service);
       break;
+    case "drafted": {
+      // It waits there for the owner, for as long as they like: nothing to try again, and nothing to decide here.
+      const url = server.deliveries[0]?.message?.url;
+      hint = t.draftedNext;
+      actions = [
+        ask(url ? "secondary" : "primary", t.askCheck, told.askCheck),
+        url ? (
+          <OutLink key="open" url={url} labels={labels} onOpenLink={onOpenLink}>
+            {t.openDrafted(via.service)}
+          </OutLink>
+        ) : null,
+      ];
+      break;
+    }
     case "uncertain":
       actions = [
         can("reopen")
@@ -428,7 +279,26 @@ function ReviewFoot({
       ];
       break;
     case "failed":
-      hint = can("reopen") ? t.reopenHint : t.notHere;
+      if (server.erased) {
+        hint = t.reopenErased;
+        actions = [
+          <DecideButton
+            key="discard"
+            variant="secondary"
+            held={held}
+            busy={saving}
+            onPress={onDiscard}
+          >
+            {labels.discard}
+          </DecideButton>,
+        ];
+        break;
+      }
+      hint = !can("reopen")
+        ? t.notHere
+        : server.deliveries[0]?.error_code === "attachment_too_large"
+          ? t.reopenSmaller
+          : t.reopenHint;
       actions = [
         can("reopen")
           ? decide("reopen", "primary", t.reopen, t.reopening)
@@ -505,7 +375,13 @@ function ReviewFoot({
           {t.askFailed}
         </p>
       ) : null}
-      <div className="comm-draft__actions" ref={actionsRef}>
+      <div
+        className="comm-draft__actions"
+        ref={actionsRef}
+        role="group"
+        aria-label={labels.files.decision}
+        tabIndex={-1}
+      >
         {actions}
       </div>
     </>
@@ -518,16 +394,19 @@ function ReviewFoot({
  */
 export function DraftReview({
   onWrite,
+  onDiscard,
   ...around
 }: {
   labels: CommunicationsLabels;
   draft: DraftEditorApi;
   server: ServerDraft;
-  onWrite: () => void;
-} & DraftSurroundings) {
+} & ReviewChoices &
+  DraftSurroundings) {
   const { labels, server, item, onOpenLink } = around;
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const change = changeFacts(around.draft.editor, server);
   // The decision follows the letter in natural order, never fixed to the screen: it cannot be reached (and so approved)
-  // without having scrolled past the letter's end.
+  // without having scrolled past the letter's text. Only a long list of files after the text has a way past it.
   return (
     <>
       <Outcome labels={labels} server={server} />
@@ -537,11 +416,26 @@ export function DraftReview({
         item={item}
         labels={labels}
         onOpenLink={onOpenLink}
-        changed={noticeParts(around.draft.editor, server)}
-        recipientsChanged={recipientChange(around.draft.editor, server)}
+        changed={change.parts}
+        recipientsChanged={change.recipients}
+        filesChanged={change.files}
+        onSkipFiles={
+          draftForm(server.state) === "ready"
+            ? () => {
+                actionsRef.current?.focus({ preventScroll: true });
+                actionsRef.current?.scrollIntoView?.({ block: "end" });
+              }
+            : undefined
+        }
       />
       {/* A question that was asked, and the time a tap must wait, belong to one state. */}
-      <ReviewFoot key={server.state} {...around} onWrite={onWrite} />
+      <ReviewFoot
+        key={server.state}
+        {...around}
+        actionsRef={actionsRef}
+        onWrite={onWrite}
+        onDiscard={onDiscard}
+      />
     </>
   );
 }

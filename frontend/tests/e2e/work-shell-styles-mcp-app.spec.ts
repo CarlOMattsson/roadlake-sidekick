@@ -162,7 +162,9 @@ test("Kontroll: the tabs are 48 high and stick under the room strip when the row
     replies: controlReplies,
   });
   await settled(app);
-  const group = app.locator(".sidekick-control .sk-tabs").first();
+  // The sticky band is the wrap around the tabs, which the view picker shares when the three do not fit.
+  const band = app.locator(".sidekick-control .work-view-tabs-wrap");
+  const group = band.locator(".sk-tabs");
   await expect(group).toBeVisible();
   for (const option of await group.locator(".sk-tabs__tab").all())
     expect((await box(option)).height).toBe(48);
@@ -170,12 +172,28 @@ test("Kontroll: the tabs are 48 high and stick under the room strip when the row
     html.scrollTop = html.scrollHeight;
   });
   const bar = app.locator(".sk-rooms__bar");
-  await expect.poll(async () => (await box(group)).y).toBeGreaterThan(0);
+  await expect.poll(async () => (await box(band)).y).toBeGreaterThan(0);
   expect(
     await app.locator("html").evaluate((html) => html.scrollTop),
   ).toBeGreaterThan(200);
-  const [groupBox, barBox] = await Promise.all([box(group), box(bar)]);
-  expect(await style(group, "position")).toEqual({ position: "sticky" });
-  expect(groupBox.y).toBeCloseTo(barBox.y + barBox.height, 0);
+  const [bandBox, barBox] = await Promise.all([box(band), box(bar)]);
+  expect(await style(band, "position", "backgroundColor")).toEqual({
+    position: "sticky",
+    // The page's own colour, so the rows never show through.
+    backgroundColor: await resolved(
+      app,
+      "background-color",
+      "var(--color-background-primary, Canvas)",
+    ),
+  });
+  expect(bandBox.y).toBeCloseTo(barBox.y + barBox.height, 0);
+  // The tabs are drawn in the band, not scrolled away inside it.
+  for (const option of await group.locator(".sk-tabs__tab").all()) {
+    const tab = await box(option);
+    expect(tab.y).toBeCloseTo(bandBox.y, 0);
+    expect(tab.y + tab.height).toBeLessThanOrEqual(
+      bandBox.y + bandBox.height + 0.5,
+    );
+  }
   expect(failures).toEqual([]);
 });

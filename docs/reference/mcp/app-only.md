@@ -805,6 +805,7 @@ Returns: `SavedCommunicationDraftOutput` with `draft` (DraftSummaryRecord), `ite
 | `draft_id` | uuid | yes | - |
 | `idempotency_key` | string | yes | 8 to 128 characters |
 | `decision_ticket` | string | no | up to 160 characters; may be null; App only. |
+| `shows_digest` | "v3" | no | may be null; App only. |
 
 ## Library
 

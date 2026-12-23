@@ -125,7 +125,10 @@ CHARS_PER_TOKEN = 3.5
 # already kept out of memory), the digest comparison the hand-over of a reply asks of the client,
 # and the line in `get_memory_status` about how long the oldest waiting record has waited;
 # measured 39 144, rounded up.
-TOKEN_BUDGET = 39_200
+# 2026-12-23: raised to 39 500 for the attachments and delivery mode a reply draft takes
+# (`save_communication_draft`) and the app's statement of what it can show
+# (`get_communication_item`); measured 39 431.
+TOKEN_BUDGET = 39_500
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -241,7 +244,14 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # kind of `get_memory_status` and `paused_at` on its settings (also in the answer of
 # `set_memory_settings`); measured 399 794, rounded up. Two short fields on the trash list and two
 # nullable timestamps.
-OUTPUT_SCHEMA_CHAR_CAP = 399_900
+# 2026-12-23: raised to 402 700 for the attachments and delivery mode of a reply: the list in the
+# matter's detail and in the approved reply that is handed out, the mode in every destination and
+# the names a change added and removed; measured 402 600, rounded up.
+# 2026-12-23: raised to 403 200 for the reply saved as a draft at the service: `drafted_at` on an
+# attempt and the new state, outcome and code in the Communications outputs; measured 403 200.
+# 2026-12-23: raised to 403 250 so that the hand-over schema says the approved reply is used as its
+# delivery mode says; measured 403 225.
+OUTPUT_SCHEMA_CHAR_CAP = 403_250
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

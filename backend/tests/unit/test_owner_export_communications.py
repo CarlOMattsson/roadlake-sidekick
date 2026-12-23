@@ -34,6 +34,7 @@ from tests.support.older_export_formats import (
     as_format_12,
     as_format_13,
     as_format_16,
+    as_format_18,
 )
 
 OWNER_ID = UUID("00000000-0000-7000-8000-000000000001")
@@ -138,6 +139,8 @@ def _draft(**overrides: object) -> dict[str, object]:
         "approved_digest": None,
         "approved_at": None,
         "body_purged_at": None,
+        "delivery_mode": "send",
+        "attachments": [],
         **overrides,
     }
 
@@ -166,6 +169,7 @@ def _delivery(**overrides: object) -> dict[str, object]:
         "evidence": None,
         "message_reference_id": None,
         "error_code": None,
+        "drafted_at": None,
         **overrides,
     }
 
@@ -191,7 +195,6 @@ def _document(
 
 
 def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
-    assert EXPORT_FORMAT_VERSION == 18
     assert {"communication_items", "communication_drafts"} == COLLECTIONS_ADDED_IN_FORMAT_13
     assert FORMAT_WITHOUT_COMMUNICATIONS == 12
     names = [source.name for source in EXPORT_SOURCES]
@@ -199,7 +202,7 @@ def test_the_export_carries_the_matters_and_drafts_of_format_13() -> None:
 
     document = _document()
 
-    assert document["format_version"] == 18
+    assert document["format_version"] == EXPORT_FORMAT_VERSION
     counts = verify_export(document).collection_counts
     assert (counts["communication_items"], counts["communication_drafts"]) == (1, 1)
     verify_restorable(document)
@@ -674,3 +677,49 @@ def test_the_plan_holds_no_recipient_and_no_digest() -> None:
 
     for secret in (BODY, "landlord@example.test"):
         assert secret not in shown
+
+
+FILE: dict[str, object] = {
+    "file_name": "page.html",
+    "media_type": "text/html",
+    "size_bytes": 6_900_000,
+    "sha256": None,
+}
+
+
+def test_the_files_and_the_delivery_mode_are_exported_and_restored() -> None:
+    draft = _draft(provider="gmail", delivery_mode="provider_draft", attachments=[FILE])
+
+    rows = remapped_restore_rows(_document(drafts=[draft]), TARGET_ID)
+
+    [restored] = rows["communication_drafts"]
+    assert (restored["delivery_mode"], restored["attachments"]) == ("provider_draft", [FILE])
+
+
+def test_a_format_18_export_restores_without_files_and_to_be_sent() -> None:
+    older = as_format_18(_document())
+
+    assert "attachments" not in older["collections"]["communication_drafts"][0]
+    verify_restorable(older)
+    [restored] = remapped_restore_rows(older, TARGET_ID)["communication_drafts"]
+    assert restored.get("attachments", []) == []
+    assert restored.get("delivery_mode", "send") == "send"
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        {},
+        [{"file_name": "../x", "media_type": "a/b", "size_bytes": 1, "sha256": None}],
+        [{**FILE, "extra": 1}],
+        [{**FILE, "size_bytes": True}],
+    ],
+)
+def test_an_invalid_attachment_is_refused_by_position_and_never_by_content(stored: object) -> None:
+    document = _document(drafts=[_draft(provider="gmail", attachments=stored)])
+
+    with pytest.raises(ExportRefused) as refused:
+        verify_restorable(document)
+
+    assert "communication_drafts[0]" in str(refused.value)
+    assert "page.html" not in str(refused.value) and "../x" not in str(refused.value)

@@ -1,15 +1,8 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DraftCard, DraftPane } from "@/features/communications-app/draft-pane";
-import type { DraftSurroundings } from "@/features/communications-app/draft-review";
-import {
-  editorFrom,
-  openDraft,
-  sentDraft,
-  type DraftEditor,
-} from "@/features/communications-app/draft-state";
+import { DraftCard } from "@/features/communications-app/draft-pane";
+import { openDraft } from "@/features/communications-app/server-draft";
 import {
   hiddenIn,
   withoutHidden,
@@ -19,106 +12,23 @@ import {
   communicationsSv,
   type CommunicationsLabels,
 } from "@/features/communications-app/labels";
-import type {
-  Decision,
-  Draft,
-  ItemDetail,
-} from "@/features/communications-app/transport";
-import type { DraftEditorApi } from "@/features/communications-app/use-draft-editor";
-import type { UncertainWrite } from "@/features/mcp-apps/uncertain-writes";
+import type { Draft } from "@/features/communications-app/transport";
 import { delivery, draftRecord, TARGET } from "./draft-fixtures";
+import {
+  ALL,
+  MATTER,
+  button,
+  item,
+  openApproval,
+  settle,
+  show,
+  user,
+} from "./review-harness";
 
 // The reply as the owner reads it before approving, and every state after it (ADR-015 §3, §4), in jsdom. Synthetic text.
 
-const ALL: readonly Decision[] = ["approve", "revoke", "reopen"];
-/** The matter's id, as get_communication_item reads it. */
-const MATTER = "019f1000-0000-7000-8000-00000000c001";
 const ZERO_WIDTH = String.fromCodePoint(0x200b);
 const REVERSED = String.fromCodePoint(0x202e);
-
-const item = (overrides: Partial<ItemDetail> = {}) =>
-  ({
-    state: "open",
-    source_reference: {
-      provider: TARGET.provider,
-      kind: TARGET.kind,
-      title: "Tråden om offerten",
-      url: TARGET.url,
-    },
-    ...overrides,
-  }) as ItemDetail;
-
-/** A decision whose answer was lost, as uncertain-writes.ts keeps it. */
-const openApproval = (
-  state: UncertainWrite["state"] = "unknown",
-): UncertainWrite => ({
-  operation: "decide_communication_draft",
-  key: "k-1",
-  at: 0,
-  object: "item-1",
-  action: "approve",
-  state,
-  checking: false,
-  checkFailed: false,
-});
-
-function show(
-  draft: Partial<Draft> = {},
-  options: {
-    decisions?: readonly Decision[];
-    editor?: Partial<DraftEditor>;
-    uncertain?: UncertainWrite;
-    /** The view cannot ask Claude (the phone): no sendMessage. */
-    noChat?: boolean;
-    around?: DraftSurroundings;
-    labels?: CommunicationsLabels;
-  } = {},
-) {
-  const record = draftRecord(draft);
-  const server = openDraft(
-    [record],
-    "decisions" in options ? options.decisions : ALL,
-  );
-  const api: DraftEditorApi = {
-    editor: { ...editorFrom(server), ...options.editor },
-    type: vi.fn(),
-    save: vi.fn(),
-    decide: vi.fn(),
-    keepMine: vi.fn(),
-    takeTheirs: vi.fn(),
-    summary: vi.fn(),
-    uncertain: options.uncertain,
-    check: "idle",
-    checkDecision: vi.fn(),
-    retryDecision: vi.fn(),
-  };
-  const sendMessage = vi.fn(() => Promise.resolve(true));
-  const labels = options.labels ?? communicationsSv;
-  const pane = (with_: DraftEditorApi) => (
-    <DraftPane
-      labels={labels}
-      draft={with_}
-      sent={server ? null : sentDraft([record])}
-      item={item()}
-      sendMessage={options.noChat ? undefined : sendMessage}
-      {...options.around}
-    />
-  );
-  const view = render(pane(api));
-  return {
-    api,
-    sendMessage,
-    labels,
-    update: (editor: Partial<DraftEditor>) =>
-      view.rerender(pane({ ...api, editor: { ...api.editor, ...editor } })),
-  };
-}
-
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
-/** Past the time a tap must wait after the text or state on screen changed. */
-const settle = () => act(() => vi.advanceTimersByTimeAsync(700));
-const user = () =>
-  userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
 
 beforeEach(() => {
   vi.useFakeTimers({
@@ -154,7 +64,7 @@ describe("the reply before it is approved", () => {
       "Tråden om offerten",
     );
     expect(letter.querySelector("[data-draft-body]")?.textContent).toBe(body);
-    const approve = button("Godkänn utkast");
+    const approve = button("Godkänn att skicka");
     expect(
       letter.compareDocumentPosition(approve) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -168,6 +78,7 @@ describe("the reply before it is approved", () => {
         label: "Chefen",
         provider: "gmail",
         account_label: null,
+        delivery_mode: "send",
       },
     });
     expect(screen.queryByText(/Chefen/)).toBeNull();
@@ -238,20 +149,22 @@ describe("the reply before it is approved", () => {
 
   it("approves on one tap, but not on one that comes as the text changes", async () => {
     const { api } = show();
-    await user().click(button("Godkänn utkast"));
+    await user().click(button("Godkänn att skicka"));
     expect(api.decide).not.toHaveBeenCalled();
     await settle();
-    await user().click(button("Godkänn utkast"));
+    await user().click(button("Godkänn att skicka"));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith("approve");
   });
 
   it("holds the button, with the focus on it, while the copy is old or the choice is on its way", async () => {
     const { api, update } = show();
     await settle();
-    button("Godkänn utkast").focus();
+    button("Godkänn att skicka").focus();
     update({ stale: true });
-    await user().click(button("Godkänn utkast"));
-    expect(button("Godkänn utkast").getAttribute("aria-disabled")).toBe("true");
+    await user().click(button("Godkänn att skicka"));
+    expect(button("Godkänn att skicka").getAttribute("aria-disabled")).toBe(
+      "true",
+    );
     update({ deciding: "approve" });
     await user().click(button("Godkänner…"));
     expect(document.activeElement).toBe(button("Godkänner…"));
@@ -262,7 +175,7 @@ describe("the reply before it is approved", () => {
     const onReload = vi.fn();
     const { api } = show({}, { around: { behind: true, onReload } });
     await settle();
-    await user().click(button("Godkänn utkast"));
+    await user().click(button("Godkänn att skicka"));
     expect(api.decide).not.toHaveBeenCalled();
     await user().click(button("Försök igen"));
     expect(onReload).toHaveBeenCalledOnce();
@@ -297,7 +210,7 @@ describe("the reply before it is approved", () => {
       expect(screen.getByText(body)).toBeTruthy();
       expect(screen.queryByText(labels.retry)).toBeNull();
       expect(screen.queryByText(labels.approval.approveFailed)).toBeNull();
-      await user().click(button(labels.approval.approve));
+      await user().click(button(labels.mode.send.approve));
       expect(api.decide).not.toHaveBeenCalled();
       expect(button(labels.backToEditing).getAttribute("aria-disabled")).toBe(
         "true",
@@ -555,11 +468,11 @@ describe("the reply before it is approved", () => {
       const hint = summary.nextElementSibling as HTMLElement;
       expect(hint.className).toContain("comm-hint");
       expect(hint.textContent).toContain(
-        labels.approval
-          .approveAgainHint(labels.approval.connections.other)
+        labels.mode.send
+          .approveAgainHint({ connection: "", service: "", files: 0 })
           .slice(0, 12),
       );
-      const approve = button(labels.approval.approveAgainButton);
+      const approve = button(labels.mode.send.approveAgain);
       expect(
         hint.compareDocumentPosition(approve) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -625,7 +538,7 @@ describe("the reply before it is approved", () => {
       expect([...changed].map((one) => one.textContent)).toEqual([mark]);
       // Approving again is still possible, and only after the whole letter.
       // A new decision, not the old one: the button says "again".
-      const approve = button(labels.approval.approveAgainButton);
+      const approve = button(labels.mode.send.approveAgain);
       expect(
         letter.compareDocumentPosition(approve) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -679,7 +592,9 @@ describe("the reply before it is approved", () => {
       { body: `Hej${ZERO_WIDTH} Anna${REVERSED}` },
       { decisions: [] },
     );
-    expect(screen.queryByRole("button", { name: "Godkänn utkast" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Godkänn att skicka" }),
+    ).toBeNull();
     expect(screen.getByText("Texten innehåller osynliga tecken")).toBeTruthy();
     expect(screen.getByText(/U\+200B, U\+202E/)).toBeTruthy();
     expect(screen.queryByText(/stöder det inte/)).toBeNull();
@@ -692,7 +607,12 @@ describe("the reply before it is approved", () => {
 
   it("says what is missing, and that a resolved matter must be opened first", () => {
     show({
-      destination: { label: "Anna", provider: null, account_label: null },
+      destination: {
+        label: "Anna",
+        provider: null,
+        account_label: null,
+        delivery_mode: "send",
+      },
       recipients: [],
       reply_target: null,
     });
@@ -702,13 +622,17 @@ describe("the reply before it is approved", () => {
     cleanup();
     show({}, { around: { item: item({ state: "resolved" }) } });
     expect(screen.getByText(/^Ärendet är löst\./)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Godkänn utkast" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Godkänn att skicka" }),
+    ).toBeNull();
   });
 
   it("says so when the host or the connection gives no way to approve", () => {
     show({}, { decisions: [] });
     expect(screen.getByText(/^Det går inte att godkänna här\./)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Godkänn utkast" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Godkänn att skicka" }),
+    ).toBeNull();
   });
 });
 
@@ -721,10 +645,12 @@ describe("the reply after it was approved", () => {
   it("says how long it holds, takes it back, and lets the owner ask Claude to send", async () => {
     const { api, sendMessage } = show(approved);
     expect(document.querySelector(".comm-draft__meta")?.textContent).toMatch(
-      /^Godkänt · Inte skickat · gäller till .*10:20$/,
+      /^Godkänt att skicka · Inte skickat än · gäller till .*10:20$/,
     );
     expect(
-      screen.getByText(/^Utkastet är godkänt\. Inget är skickat än\./),
+      screen.getByText(
+        /^Du har godkänt att Claude skickar svaret\. Inget är skickat än\./,
+      ),
     ).toBeTruthy();
     await settle();
     await user().click(button("Återkalla"));
@@ -746,7 +672,7 @@ describe("the reply after it was approved", () => {
     await settle();
     await user().click(button("Be Claude skicka"));
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
-      `${communicationsSv.approval.askSendText} (Sidekick-ärende ${MATTER}, utkastets digest börjar aaaaaaaaaaaa. Skicka inget om inte just den versionen fortfarande är godkänd.)`,
+      `${communicationsSv.mode.send.askText({ connection: "", service: "", files: 0 })} (Sidekick-ärende ${MATTER}, utkastets digest börjar aaaaaaaaaaaa. Skicka inget om inte just den versionen fortfarande är godkänd.)`,
     );
   });
 
@@ -783,7 +709,7 @@ describe("the reply after it was approved", () => {
       expect(screen.getByText(note)).toBeTruthy();
       // Every character copied is shown: the code stands under the sentence.
       expect(screen.getByText(code)).toBeTruthy();
-      expect(screen.queryByText(labels.approval.askSend)).toBeNull();
+      expect(screen.queryByText(labels.mode.send.ask)).toBeNull();
       await owner.click(button(copy));
       expect(await screen.findByText(copied)).toBeTruthy();
       expect(await navigator.clipboard.readText()).toBe(
@@ -801,7 +727,12 @@ describe("the reply after it was approved", () => {
         ...approved,
         subject: "Offerten",
         reply_target: null,
-        destination: { label: "Anna", provider: "gmail", account_label: null },
+        destination: {
+          label: "Anna",
+          provider: "gmail",
+          account_label: null,
+          delivery_mode: "send",
+        },
       },
       { noChat: true },
     );
@@ -816,7 +747,7 @@ describe("the reply after it was approved", () => {
 
   it("moves the focus to the line that says the new state when the button that was pressed is gone", () => {
     const { update } = show();
-    button("Godkänn utkast").focus();
+    button("Godkänn att skicka").focus();
     update({ server: openDraft([draftRecord(approved)], ALL) });
     expect(document.activeElement).toBe(
       document.querySelector(".comm-draft__meta"),
@@ -857,7 +788,7 @@ describe("the reply after it was approved", () => {
     const box = screen.getByText("Svaret skickades inte").closest("[role]");
     expect(box?.getAttribute("role")).toBe(role);
     expect(box?.textContent).toContain(
-      communicationsSv.approval.failedWhy[error_code]("Gmail"),
+      communicationsSv.mode.send.failedWhy[error_code]("Gmail"),
     );
   });
 
@@ -878,7 +809,11 @@ describe("the reply after it was approved", () => {
     expect(document.querySelector(".comm-draft__meta")?.textContent).toMatch(
       /^Rapporterat som skickat · .*10:05 · enligt Claude$/,
     );
-    expect(screen.getByText("Texten är raderad.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Texten och uppgifterna om eventuella bilagor är raderade.",
+      ),
+    ).toBeTruthy();
     await user().click(button("Skriv utkast"));
     expect(screen.getByLabelText("Text")).toBeTruthy();
   });
@@ -920,7 +855,9 @@ describe("the card of the reply", () => {
     );
     const card = button(/^Svarsutkast/);
     expect(card.textContent).toContain("Till Anna Andersson +1");
-    expect(card.textContent).toContain("Godkänt · Inte skickat · gäller till");
+    expect(card.textContent).toContain(
+      "Godkänt att skicka · Inte skickat än · gäller till",
+    );
   });
 });
 
@@ -963,7 +900,7 @@ describe("hidden characters", () => {
 
 it("says every state in English too", () => {
   const states = [
-    ["ready_for_review", "To review", "Approve draft"],
+    ["ready_for_review", "To review", "Approve for sending"],
     ["approved", "Approved", "Withdraw approval"],
     ["delivery_pending", "Being sent", null],
     ["delivery_unknown", "Unclear if it was sent", "Open again"],

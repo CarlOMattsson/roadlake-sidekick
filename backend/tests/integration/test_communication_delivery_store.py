@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from sidekick.communications.delivery import (
@@ -30,6 +31,7 @@ from sidekick.communications.delivery import (
     record_outcome,
 )
 from sidekick.communications.domain import (
+    DeliveryMode,
     Draft,
     DraftChange,
     DraftState,
@@ -40,6 +42,7 @@ from sidekick.communications.domain import (
     create_draft,
     draft_digest,
 )
+from sidekick.communications.domain.attachments import Attachment
 from sidekick.communications.persistence import CommunicationStore
 from sidekick.lifecycle.domain import RecordKind
 from sidekick.lifecycle.persistence import LifecycleStore
@@ -507,3 +510,83 @@ def test_a_row_the_table_refuses_is_a_validation_error_without_the_drivers_detai
     for secret in (BODY, "example.test", "Failing row"):
         assert secret not in str(refused.value)
         assert secret not in caplog.text
+
+
+FILE = Attachment("page.html", "text/html", 8_800_000, "a" * 64)
+
+
+def _approved_with_file(world: World) -> Draft:
+    draft = world.ready()
+    with_file = world.save(
+        apply_draft_change(
+            draft,
+            DraftChange(attachments=(FILE,), state=DraftState.READY_FOR_REVIEW),
+            editor="assistant",
+            now=world.now,
+        ),
+        draft.version,
+    )
+    approved = approve(with_file, shown_digest=draft_digest(with_file), by="owner", now=world.now)
+    return world.save(approved, with_file.version)
+
+
+def test_the_files_and_the_delivery_mode_survive_the_database(world: World) -> None:
+    draft = _approved_with_file(world)
+
+    assert draft.attachments == (FILE,)
+    assert draft.delivery_mode is DeliveryMode.SEND
+    assert draft_digest(draft) == draft.approved_digest
+    assert approval_is_valid(draft, world.now)
+
+
+@pytest.mark.parametrize(
+    "rewrite",
+    [
+        "attachments = '[]'::jsonb",
+        "attachments = jsonb_set(attachments, '{0,size_bytes}', '1'::jsonb)",
+        "delivery_mode = 'provider_draft'",
+    ],
+)
+def test_the_files_and_mode_under_a_standing_approval_are_not_rewritten(
+    world: World, rewrite: str
+) -> None:
+    draft = _approved_with_file(world)
+
+    with pytest.raises(DBAPIError, match="not rewritten"):
+        world.execute(
+            f"UPDATE sidekick.communication_drafts SET {rewrite} WHERE id = :id",  # noqa: S608
+            id=draft.id,
+        )
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        '{"file_name": "a.pdf"}',
+        '[{"file_name": "a.pdf"}]',
+        '[{"file_name": 1, "media_type": "a/b", "size_bytes": 1, "sha256": null}]',
+    ],
+)
+def test_the_table_refuses_an_attachment_list_out_of_form(world: World, stored: str) -> None:
+    draft = world.ready()
+
+    with pytest.raises(DBAPIError, match="ck_communication_drafts_attachments"):
+        world.execute(
+            "UPDATE sidekick.communication_drafts SET attachments = CAST(:stored AS jsonb) "
+            "WHERE id = :id",
+            stored=stored,
+            id=draft.id,
+        )
+
+
+def test_a_purge_takes_the_attachments_in_the_database_too(world: World) -> None:
+    draft = _approved_with_file(world)
+    attempt = world.begin(draft)
+    sent, _ = world.report(attempt, SENT)
+    purged = purge_sent_text(sent, now=world.now + timedelta(days=2))
+
+    with world.factory.begin() as session:
+        CommunicationStore.save_purged_draft(session, purged, sent.version)
+
+    stored = world.read(draft.id)
+    assert (stored.body, stored.attachments, stored.approved_digest) == ("", (), None)

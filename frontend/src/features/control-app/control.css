@@ -34,6 +34,13 @@
   position: relative;
   top: auto;
 }
+/* In the shell's row (a wide frame) the bar has the hairline and stays put: the wrap draws neither a second line under it
+   nor a pixel of its own, so the row is 56 and the tools stand where the other rooms have them. */
+.sidekick-control .sk-room-head[data-place="bar"] .work-view-tabs-wrap {
+  position: relative;
+  top: auto;
+  border-bottom: 0;
+}
 /* The view scrolls under the strip and the tabs (Connections: under the strip). A control that takes focus (Tab, Shift+Tab, a moved focus) scrolls into
    view below both instead of staying hidden behind them: the strip's height, the tabs' measured height (use-tab-band.ts,
    two lines at large text) and 8 of air. */
@@ -213,6 +220,7 @@
 /* Pausa belongs to the head above it: its glyph 12 under the meta's, as a row's first line under a
    heading (the head row gives back its 6 under, the action row 12 of its 48's own air). */
 .sidekick-control .control-headrow:has(+ .control-pause) {
+  min-height: 0;
   padding-bottom: 0;
 }
 .sidekick-control .control-headrow + .control-pause {

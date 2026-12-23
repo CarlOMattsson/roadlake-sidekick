@@ -1,5 +1,6 @@
-import type { ServerDraft } from "./draft-state";
+import type { ServerDraft } from "./server-draft";
 import type { CommunicationsLabels } from "./labels";
+import type { Via } from "./mode-labels";
 import type { ItemDetail } from "./transport";
 
 /** An instruction to copy: the sentence the owner reads, and the code copied after it, said by its label. */
@@ -13,6 +14,8 @@ export type CopyText = {
  * where it can. After each comes a code for Claude alone: the matter's id, and for an approved reply the start of the
  * approved version's digest, so a subject or a person shared by two matters is no guess, and an old copy names a
  * version that is no longer approved instead of the reply as it is now. Without the matter's id nothing is added.
+ * What is asked for is what was approved: a sending, or a draft at the service. The files are counted, never named: a
+ * name would leave the room without the owner having seen it go.
  */
 export function claudeHandover(
   server: ServerDraft,
@@ -21,22 +24,42 @@ export function claudeHandover(
 ) {
   const t = labels.approval;
   const matter = item?.id;
-  const approved = matter ? t.approvedCode(matter, server.digest) : null;
+  const words = labels.mode[server.mode];
+  const via = viaOf(server, labels);
+  const approved = matter ? words.approvedCode(matter, server.digest) : null;
   const withCode = (text: string, code: string | null) =>
     code ? `${text} ${code}` : text;
   return {
     /** The instruction to copy, naming the reply by `subject`, its thread and the account it goes out through. */
     copy: (subject: string): CopyText => ({
-      text: t.sendInstruction(subject, {
-        thread: server.replyTarget !== null,
-        via: sendingAccount(server, labels),
-      }),
+      text: words.instruction(
+        subject,
+        {
+          thread: server.replyTarget !== null,
+          via: sendingAccount(server, labels),
+        },
+        via.files,
+      ),
       reference: approved
         ? { code: approved, note: t.approvedCodeNote }
         : undefined,
     }),
-    askSend: withCode(t.askSendText, approved),
-    askCheck: withCode(t.askCheckText, matter ? t.matterCode(matter) : null),
+    askApproved: withCode(words.askText(via), approved),
+    /** What became of it: of an attempt nobody reported on, or of a draft that waits at the service. */
+    askCheck: withCode(
+      server.state === "provider_draft" ? t.askDraftedText : words.askCheckText,
+      matter ? t.matterCode(matter) : null,
+    ),
+  };
+}
+
+/** What the words of a mode name of this reply: the owner's connection, the service, and how many files go along. */
+export function viaOf(server: ServerDraft, labels: CommunicationsLabels): Via {
+  const provider = server.provider ?? "other";
+  return {
+    connection: labels.approval.connections[provider],
+    service: labels.approval.services[provider],
+    files: server.files.length,
   };
 }
 

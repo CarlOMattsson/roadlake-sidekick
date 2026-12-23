@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.api.app import Container, create_container
 from sidekick.contacts.application.models import CreateContactCommand
-from sidekick.owner_export.catalogue import COLLECTIONS_ADDED_IN_FORMAT_11
+from sidekick.owner_export.catalogue import COLLECTIONS_ADDED_IN_FORMAT_11, EXPORT_FORMAT_VERSION
 from sidekick.owner_export.document import export_checksum
 from sidekick.owner_export.export import OwnerExportService
 from sidekick.owner_export.restore import OwnerRestoreService, RestoreResult
@@ -146,7 +146,7 @@ def test_an_export_carries_the_settings_the_card_and_every_answer(env: Env) -> N
         "review_cards": 1,
         "review_log": 4,
     }
-    assert document["format_version"] == 18
+    assert document["format_version"] == EXPORT_FORMAT_VERSION
     settings = document["collections"]["review_settings"][0]
     assert (settings["push_local_time"], settings["desired_retention"]) == ("07:30:00", "0.85")
 

@@ -16,13 +16,8 @@ import {
 import { confirmationRefusalOfError } from "../mcp-apps/ui/confirmation-text";
 import { maybeConnection } from "../mcp-apps/ui/states";
 import { useUnsavedGuard } from "../mcp-apps/unsaved-guard";
-import {
-  draftReducer,
-  editorFrom,
-  openDraft,
-  type DraftEditor,
-  type ServerDraft,
-} from "./draft-state";
+import { draftReducer, editorFrom, type DraftEditor } from "./draft-state";
+import { openDraft, type ServerDraft } from "./server-draft";
 import { saveWrite, shouldAutosave } from "./draft-save";
 import { stateEnd } from "./queue-state";
 import { useServerAlarm, type ServerClock } from "./server-clock";
@@ -30,6 +25,7 @@ import {
   currentVersionOf,
   isStale,
   isTicketRefusal,
+  needsNewerApp,
   type CommunicationsTransport,
   type Decision,
   type DraftState,
@@ -251,6 +247,7 @@ export function useDraftEditor({
           dispatch({
             type: "decideFailed",
             conflict: isStale(error),
+            outdated: needsNewerApp(error),
             ...(confirmation ? { confirmation } : {}),
             ...(currentVersion !== undefined ? { currentVersion } : {}),
           });

@@ -54,7 +54,9 @@ export type ToolResults = {
     draft: DraftSummaryRecord;
     reply: {
       account_label: string | null;
+      attachments: Array<AttachmentRecord>;
       body: string;
+      delivery_mode: "send" | "provider_draft";
       provider: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other";
       recipients: Array<string>;
       reply_target: {
@@ -235,14 +237,26 @@ export type ToolResults = {
   get_communication_item: {
     drafts: Array<{
       approval_expires_at: string | null;
+      approval_requires: "shows_v3" | null;
       approval_withdrawn_at: string | null;
+      approval_withdrawn_attachments: {
+        added: Array<string>;
+        removed: Array<string>;
+      } | null;
       approval_withdrawn_fields: Array<
-        "recipients" | "account" | "subject" | "thread" | "body"
+        | "recipients"
+        | "account"
+        | "subject"
+        | "thread"
+        | "body"
+        | "attachments"
+        | "delivery_mode"
       >;
       approval_withdrawn_recipients: {
         added: Array<string>;
         removed: Array<string>;
       } | null;
+      attachments: Array<AttachmentRecord>;
       body: string;
       body_erased_at: string | null;
       body_length: number;
@@ -270,6 +284,7 @@ export type ToolResults = {
         | "ready_for_review"
         | "approved"
         | "delivery_pending"
+        | "provider_draft"
         | "sent"
         | "failed"
         | "delivery_unknown"
@@ -2074,6 +2089,7 @@ export type ToolInputs = {
     digest: string;
     draft_id: string;
     idempotency_key: string;
+    shows_digest?: "v3" | null;
   };
   decide_review_facts: {
     accepted_ids?: Array<string> | null;
@@ -2168,6 +2184,7 @@ export type ToolInputs = {
   };
   get_communication_item: {
     item_id: string;
+    shows_digest?: "v3" | null;
   };
   get_communications: {
     attention?:
@@ -2184,6 +2201,7 @@ export type ToolInputs = {
       | "ready_for_review"
       | "approved"
       | "delivery_pending"
+      | "provider_draft"
       | "sent"
       | "failed"
       | "delivery_unknown"
@@ -2605,6 +2623,8 @@ export type ToolInputs = {
       | "connector_unavailable"
       | "provider_error"
       | "timeout"
+      | "attachment_too_large"
+      | "draft_discarded"
       | "other"
       | null;
     evidence: "agent_reported" | "source_verified";
@@ -2624,7 +2644,7 @@ export type ToolInputs = {
       title: string;
       url?: string | null;
     } | null;
-    outcome: "sent" | "failed" | "unknown";
+    outcome: "sent" | "failed" | "unknown" | "drafted";
   };
   record_communication_review: {
     account_label?: string | null;
@@ -2828,7 +2848,14 @@ export type ToolInputs = {
     body?: string | null;
     destination?: {
       account_label?: string | null;
+      attachments?: Array<{
+        file_name: string;
+        media_type: string;
+        sha256?: string | null;
+        size_bytes: number;
+      }> | null;
       clear?: Array<"provider" | "reply_reference"> | null;
+      delivery_mode?: "send" | "provider_draft" | null;
       label?: string | null;
       provider?: "slack" | "gmail" | "outlook" | "teams" | "other" | null;
       recipients?: Array<string> | null;
@@ -3690,6 +3717,13 @@ export type AppliedRecordRef = {
   kind: string;
 };
 
+export type AttachmentRecord = {
+  file_name: string;
+  media_type: string;
+  sha256: string | null;
+  size_bytes: number;
+};
+
 export type AttentionCounts = {
   fyi: number;
   needs_decision: number;
@@ -3856,23 +3890,27 @@ export type DecisionsOutput = {
 };
 
 export type DeliveryRecord = {
+  drafted_at: string | null;
   error_code:
     | "declined_by_user"
     | "connector_unavailable"
     | "provider_error"
     | "timeout"
+    | "attachment_too_large"
+    | "draft_discarded"
     | "other"
     | null;
   evidence: "agent_reported" | "source_verified" | null;
   id: string;
   message: SourcePointerRecord | null;
-  outcome: "pending" | "sent" | "failed" | "unknown";
+  outcome: "pending" | "drafted" | "sent" | "failed" | "unknown";
   outcome_at: string | null;
   started_at: string;
 };
 
 export type DestinationRecord = {
   account_label: string | null;
+  delivery_mode: "send" | "provider_draft";
   label: string | null;
   provider: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other" | null;
 };
@@ -3908,7 +3946,13 @@ export type DraftSummaryRecord = {
   approval_expires_at: string | null;
   approval_withdrawn_at: string | null;
   approval_withdrawn_fields: Array<
-    "recipients" | "account" | "subject" | "thread" | "body"
+    | "recipients"
+    | "account"
+    | "subject"
+    | "thread"
+    | "body"
+    | "attachments"
+    | "delivery_mode"
   >;
   body_length: number;
   closed_at: string | null;
@@ -3924,6 +3968,7 @@ export type DraftSummaryRecord = {
     | "ready_for_review"
     | "approved"
     | "delivery_pending"
+    | "provider_draft"
     | "sent"
     | "failed"
     | "delivery_unknown"

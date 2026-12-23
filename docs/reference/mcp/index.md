@@ -140,8 +140,8 @@ Sidekick exposes 168 MCP tools: 122 that Claude can call and 46 that only the MC
 - [`save_communication_draft`](communications.md#save_communication_draft): Write the reply draft of a matter: item_id creates it or changes the open one, draft_id changes that draft; a draft that exists needs its expected_version. body, destination and state: editing, ready_for_review or cancelled. (write)
 - [`set_communication_context`](communications.md#set_communication_context): Keep a short summary or excerpt of what you read in the matter's source next to it, for the owner. (write)
 - [`record_communication_review`](communications.md#record_communication_review): Record what you looked at in one source: source_kind, account_label, the window, scope_note (what you searched), not_accessed_note (what you could not reach) and up to 25 item_ids checked now. (write)
-- [`begin_communication_delivery`](communications.md#begin_communication_delivery): Use when the user asks you to send a reply they approved in the app. (write (destructive))
-- [`record_communication_delivery`](communications.md#record_communication_delivery): Say what became of an attempt: sent, failed (with error_code) or unknown when you cannot tell. evidence is agent_reported, or source_verified only when you looked in the source. message points to the sent message. (write)
+- [`begin_communication_delivery`](communications.md#begin_communication_delivery): Use when the user asks you to send, or draft, a reply they approved in the app. (write (destructive))
+- [`record_communication_delivery`](communications.md#record_communication_delivery): Say what became of an attempt: sent, failed (with error_code; a refused size is attachment_too_large), unknown when you cannot tell, or drafted when you only saved a draft there (message: that draft). evidence is agent_reported, or source_verified only when you looked in the source. (write)
 
 ### [Priorities](priorities.md)
 

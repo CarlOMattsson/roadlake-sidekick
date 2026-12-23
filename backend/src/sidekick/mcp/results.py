@@ -95,15 +95,20 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
     ),
     "approval_invalid": (
         "The owner's approval does not hold: there is none, it is older than 24 hours, or the "
-        "draft is not the one that was approved. Send nothing; ask the owner to approve it in the "
-        "app."
+        "draft is not the one that was approved. Send nothing and save no draft at the service; "
+        "ask the owner to approve it in the app."
     ),
     "delivery_live": (
-        "An earlier attempt to send this draft is not known to have failed. Send nothing; check "
-        "the source and report that attempt with record_communication_delivery."
+        "An earlier attempt at this draft is not known to have failed. Send nothing and save no "
+        "draft; check the source and report that attempt with record_communication_delivery."
     ),
     "matter_resolved": (
-        "The matter is resolved, so no reply to it is approved or sent. The owner reopens it first."
+        "The matter is resolved, so no reply to it is approved, sent or saved as a draft. The "
+        "owner reopens it first."
+    ),
+    "client_update_required": (
+        "The reply has attachments or is to be saved as a draft, which this app cannot show. The "
+        "owner updates the app and approves there."
     ),
     "tier_full": (
         "That tier already holds three priorities. Ask the owner which one should give way, then "

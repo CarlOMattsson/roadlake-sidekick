@@ -21,7 +21,7 @@ Returns: `CommunicationsOutput` with `counts` (CountsRecord), `issued_at` (date-
 | `attention` | string | no | one of `needs_reply`, `needs_decision`, `needs_follow_up`, `fyi`, `unknown`; may be null |
 | `contact_id` | uuid | no | may be null |
 | `cursor` | string | no | may be null |
-| `draft_state` | string | no | one of `editing`, `ready_for_review`, `approved`, `delivery_pending`, `sent`, `failed`, `delivery_unknown`, `cancelled`; may be null |
+| `draft_state` | string | no | one of `editing`, `ready_for_review`, `approved`, `delivery_pending`, `provider_draft`, `sent`, `failed`, `delivery_unknown`, `cancelled`; may be null |
 | `limit` | integer | no | default `25`; 1 to 25 |
 | `project_id` | uuid | no | may be null |
 | `responsibility` | string | no | one of `me`, `other`, `shared`, `unknown`; may be null |
@@ -41,6 +41,7 @@ Returns: `CommunicationItemOutput` with `drafts` (array of DraftRecord), `item` 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `item_id` | uuid | yes | - |
+| `shows_digest` | "v3" | no | may be null; App only. |
 
 ## `save_communication_items`
 
@@ -100,7 +101,13 @@ Returns: `SavedCommunicationDraftOutput` with `draft` (DraftSummaryRecord), `ite
 | `body` | string | no | up to 10000 characters; may be null |
 | `destination` | object | no | may be null |
 | `destination.account_label` | string | no | up to 60 characters; may be null |
+| `destination.attachments` | array of object | no | up to 10 items; may be null; Every file it takes. |
+| `destination.attachments[].file_name` | string | yes | up to 255 characters |
+| `destination.attachments[].media_type` | string | yes | up to 127 characters |
+| `destination.attachments[].size_bytes` | integer | yes | 0 to 9007199254740991 |
+| `destination.attachments[].sha256` | string | no | up to 64 characters; may be null; Only if computed from the file; never made up. |
 | `destination.clear` | array of string | no | up to 2 items; items: `provider`, `reply_reference`; may be null |
+| `destination.delivery_mode` | string | no | one of `send`, `provider_draft`; may be null; provider_draft: the owner sends it. |
 | `destination.label` | string | no | up to 120 characters; may be null; Where the reply goes, for example 'Anna, e-mail'. |
 | `destination.provider` | string | no | one of `slack`, `gmail`, `outlook`, `teams`, `other`; may be null; The service it is sent through. |
 | `destination.recipients` | array of string | no | up to 20 items; may be null; Each in full, as it will be addressed. |
@@ -172,7 +179,7 @@ Returns: `SavedReviewOutput` with `item_count` (integer), `review_id` (uuid).
 
 ## `begin_communication_delivery`
 
-Use when the user asks you to send a reply they approved in the app.
+Use when the user asks you to send, or draft, a reply they approved in the app.
 
 Access: write (destructive)
 
@@ -189,7 +196,7 @@ Returns: `BegunDeliveryOutput` with `delivery` (DeliveryRecord), `draft` (DraftS
 
 ## `record_communication_delivery`
 
-Say what became of an attempt: sent, failed (with error_code) or unknown when you cannot tell. evidence is agent_reported, or source_verified only when you looked in the source. message points to the sent message.
+Say what became of an attempt: sent, failed (with error_code; a refused size is attachment_too_large), unknown when you cannot tell, or drafted when you only saved a draft there (message: that draft). evidence is agent_reported, or source_verified only when you looked in the source.
 
 Access: write
 
@@ -202,8 +209,8 @@ Returns: `RecordedDeliveryOutput` with `delivery` (DeliveryRecord), `draft` (Dra
 | `delivery_id` | uuid | yes | - |
 | `evidence` | string | yes | one of `agent_reported`, `source_verified`; What a reported outcome rests on: the assistant's word, or a look in the source. |
 | `idempotency_key` | string | yes | 8 to 128 characters |
-| `outcome` | string | yes | one of `sent`, `failed`, `unknown` |
-| `error_code` | string | no | one of `declined_by_user`, `connector_unavailable`, `provider_error`, `timeout`, `other`; may be null |
+| `outcome` | string | yes | one of `sent`, `failed`, `unknown`, `drafted` |
+| `error_code` | string | no | one of `declined_by_user`, `connector_unavailable`, `provider_error`, `timeout`, `attachment_too_large`, `draft_discarded`, `other`; may be null |
 | `message` | object | no | may be null |
 | `message.account_ref` | string | yes | 1 to 200 characters |
 | `message.external_id` | string | yes | 1 to 500 characters |

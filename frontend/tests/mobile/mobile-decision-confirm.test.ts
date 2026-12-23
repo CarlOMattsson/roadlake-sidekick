@@ -182,6 +182,49 @@ describe("the transport asks before it sends a guarded call", () => {
     expect(asked).toBeLessThan(sent);
   });
 
+  it("asks whether it may be saved as a draft when that is what the reply on screen says", async () => {
+    const native = fakeNative((request) =>
+      request.path.endsWith("/get_communication_item")
+        ? wrapped(
+            "get_communication_item",
+            {
+              drafts: [
+                {
+                  digest: approve.digest,
+                  destination: { delivery_mode: "provider_draft" },
+                },
+                {
+                  digest: "b".repeat(64),
+                  destination: { delivery_mode: "send" },
+                },
+              ],
+            },
+            { [`decide_communication_draft.approve:${ID}`]: TICKET },
+          )
+        : wrapped("decide_communication_draft", {}),
+    );
+    const transport = new CompanionRoomTransport(native);
+    await transport.call("get_communication_item", {
+      item_id: ID,
+      shows_digest: "v3",
+    });
+    // What the room says it shows goes through the phone unchanged.
+    expect(native.requests[0]?.body).toEqual({
+      item_id: ID,
+      shows_digest: "v3",
+    });
+    native.confirmDecision.mockResolvedValue(DENIED);
+    for (const digest of [approve.digest, "b".repeat(64), "c".repeat(64)])
+      await transport
+        .call("decide_communication_draft", { ...approve, digest })
+        .catch(() => undefined);
+    expect(native.confirmDecision.mock.calls.map(([asked]) => asked)).toEqual([
+      { reason: "draft" },
+      { reason: "send" },
+      { reason: "send" },
+    ]);
+  });
+
   it("sends nothing on a no, and keeps the ticket for the next try", async () => {
     const native = fakeNative((request) =>
       request.path.endsWith("/get_communication_item")

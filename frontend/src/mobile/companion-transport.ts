@@ -39,7 +39,7 @@ import {
   type NativeQuery,
   type PhotoUploadOptions,
 } from "./sidekick-native";
-import { confirmGuarded } from "./decision-confirm";
+import { confirmGuarded, DeliveryModes } from "./decision-confirm";
 import { refusalOf } from "./companion-error-code";
 import { UUID, type PlanHelpers, type Planned } from "./companion-plan";
 import {
@@ -276,6 +276,8 @@ type Plan = Planned;
 
 export class CompanionRoomTransport implements RoomTransport {
   /** Keys of writes that were sent without a key of the room's own, until the write is settled. */
+  /** Which replies read here become drafts at the service, for the question before an approval. */
+  private readonly modes = new DeliveryModes();
   private readonly pending = new Map<string, PendingKey>();
   /** The answers that came from the phone's offline copy, with when that copy was read. */
   private readonly copies = new WeakMap<object, number>();
@@ -295,7 +297,7 @@ export class CompanionRoomTransport implements RoomTransport {
     const queued = this.outbox.readOf(name, args);
     if (queued) return (await queued) as T;
     if (isArgs(args)) {
-      await confirmGuarded(this.native, name, args); // before a ticket is taken
+      await confirmGuarded(this.native, name, args, this.modes); // before a ticket is taken
       args = await this.tickets.prepare(name, args, this.call);
     }
     const plan = this.plan(name, args);
@@ -332,6 +334,7 @@ export class CompanionRoomTransport implements RoomTransport {
       const structured = structuredOf(body);
       if (!structured) throw new HostToolError(undefined);
       page = structured;
+      this.modes.learn(name, structured);
     }
     if (name === "get_shopping_list")
       page = await this.outbox.withAdds(args as Args, body);

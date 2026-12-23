@@ -48,6 +48,17 @@ export type ReplyTarget = NonNullable<Draft["reply_target"]>;
 export type Delivery = Draft["deliveries"][number];
 /** What the owner decides about one draft, in the app only (decide_communication_draft). */
 export type Decision = ToolInputs["decide_communication_draft"]["decision"];
+/** What an approval allows: that Claude sends the reply, or saves it as a draft at the service. */
+export type DeliveryMode = DraftSummary["destination"]["delivery_mode"];
+/** A file that goes with a reply, as Claude described it. Sidekick has the words and never the file. */
+export type Attachment = Draft["attachments"][number];
+/**
+ * What this room tells the server it shows of a reply (`shows_digest`): every attachment and the delivery mode, before the
+ * approve button (draft-review.tsx). The server gives no way to approve a reply that has them to an app that does not say
+ * so. It is a promise about the screen, so it is sent only from here: a view that shows less (a card on Start) does not
+ * send it and leads to the room. Raise it only together with a screen that shows what the newer digest covers.
+ */
+export const SHOWS_DIGEST = "v3";
 const DECISIONS: readonly Decision[] = ["approve", "revoke", "reopen"];
 const DECIDE_TOOL = "decide_communication_draft";
 /** A short excerpt or summary of the source: text from another service, kept at most 24 hours (use-source-text.ts). */
@@ -300,6 +311,7 @@ export function createCommunicationsTransport(
     item: async (id) => {
       const read = await call<ItemRead>("get_communication_item", {
         item_id: id,
+        shows_digest: SHOWS_DIGEST,
       });
       const open = read.drafts.find((draft) => draft.closed_at === null);
       return {
@@ -326,6 +338,7 @@ export function createCommunicationsTransport(
               draft_id: draft.id,
               digest: draft.digest,
               decision,
+              shows_digest: SHOWS_DIGEST,
               idempotency_key: key,
             }).then((answer) => answer.draft),
         }),
@@ -426,7 +439,18 @@ function decisionStatus(
 
 /** A write the server refused because the version read is stale: read again and let the owner decide. */
 export function isStale(error: unknown): boolean {
-  return error instanceof HostToolError && error.code === "conflict";
+  return (
+    error instanceof HostToolError &&
+    error.code === "conflict" &&
+    !needsNewerApp(error)
+  );
+}
+
+/** An approval the server refused because the reply holds something this version of the app does not say it shows. */
+export function needsNewerApp(error: unknown): boolean {
+  return (
+    error instanceof HostToolError && error.reason === "client_update_required"
+  );
 }
 
 /**

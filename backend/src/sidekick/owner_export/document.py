@@ -29,11 +29,13 @@ from sidekick.owner_export.catalogue import (
     COLUMNS_ADDED_IN_FORMAT_14,
     COLUMNS_ADDED_IN_FORMAT_17,
     COLUMNS_ADDED_IN_FORMAT_18,
+    COLUMNS_ADDED_IN_FORMAT_19,
     EXCLUDED_COLLECTIONS,
     EXPORT_FORMAT,
     EXPORT_FORMAT_VERSION,
     FORMAT_WITH_RETIRED_COLLECTIONS,
     FORMAT_WITHOUT_AI_STEPS,
+    FORMAT_WITHOUT_ATTACHMENTS,
     FORMAT_WITHOUT_AUTOMATIONS,
     FORMAT_WITHOUT_CHANGED_ANSWERS,
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
@@ -263,6 +265,8 @@ def _columns_not_yet(format_version: int) -> dict[str, frozenset[str]]:
         added_since.append(COLUMNS_ADDED_IN_FORMAT_17)
     if format_version <= FORMAT_WITHOUT_CHANGED_ANSWERS:
         added_since.append(COLUMNS_ADDED_IN_FORMAT_18)
+    if format_version <= FORMAT_WITHOUT_ATTACHMENTS:
+        added_since.append(COLUMNS_ADDED_IN_FORMAT_19)
     merged: dict[str, frozenset[str]] = {}
     for columns in added_since:
         for name, fields in columns.items():

@@ -20,6 +20,7 @@ send it are in `get_communication_item` only. What Sidekick knows of an attempt 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import asdict
 from datetime import UTC, date, datetime
 from typing import Annotated, Final, Literal, TypedDict
 from uuid import UUID
@@ -33,9 +34,15 @@ from sidekick.communications.delivery import (
     Evidence,
     Outcome,
 )
-from sidekick.communications.delivery_service import BegunDelivery, DecidedDraft, RecordedDelivery
+from sidekick.communications.delivery_service import (
+    BegunDelivery,
+    DecidedDraft,
+    RecordedDelivery,
+    needs_newer_client,
+)
 from sidekick.communications.domain import (
     Attention,
+    DeliveryMode,
     Draft,
     DraftState,
     Editor,
@@ -50,6 +57,7 @@ from sidekick.communications.domain import (
     WithdrawnField,
     draft_digest,
 )
+from sidekick.communications.domain.attachments import Attachment, AttachmentChange
 from sidekick.communications.source_service import ContextWrite, ReviewWrite
 from sidekick.communications.sources import (
     ContextEntry,
@@ -79,6 +87,20 @@ class DestinationRecord(Output):
     label: str | None = None
     provider: SourceKind | None = None
     account_label: str | None = None
+    delivery_mode: DeliveryMode
+
+
+# A file that goes with a reply, as the assistant described it: Sidekick has not seen it.
+class AttachmentRecord(Output):
+    file_name: str
+    media_type: str
+    size_bytes: int
+    sha256: str | None = None
+
+
+class WithdrawnNamesRecord(Output):
+    added: list[str]
+    removed: list[str]
 
 
 class AttentionCounts(Output):
@@ -169,6 +191,7 @@ class DeliveryRecord(Output):
     error_code: DeliveryError | None = None
     started_at: datetime
     outcome_at: datetime | None = None
+    drafted_at: datetime | None = None
     message: SourcePointerRecord | None = None
 
 
@@ -195,13 +218,13 @@ class DraftSummaryRecord(Output):
     )
     approval_withdrawn_fields: list[WithdrawnField] = Field(
         default_factory=list[WithdrawnField],
-        description="The parts that edit changed: recipients, account, subject, thread, body.",
+        description="The parts of the reply that edit changed.",
     )
     evidence: Evidence | None = Field(
         default=None,
         description="What the newest attempt rests on, as on its delivery; null without one.",
     )
-    digest: str = Field(description="64 hex characters; changes when text or destination do.")
+    digest: str = Field(description="64 hex characters; changes when what would be sent does.")
     body_length: int
     closed_at: datetime | None = None
     created_at: datetime
@@ -211,7 +234,7 @@ class DraftSummaryRecord(Output):
 class DraftRecord(DraftSummaryRecord):
     """A draft with its text, as `get_communication_item` returns it."""
 
-    body: str = Field(description="Empty when the text was erased after it was sent.")
+    body: str = Field(description="Empty when the text was erased after the reply left.")
     recipients: list[str]
     approval_withdrawn_recipients: WithdrawnRecipientsRecord | None = Field(
         default=None,
@@ -219,6 +242,11 @@ class DraftRecord(DraftSummaryRecord):
     )
     subject: str | None = None
     reply_target: DraftReplyTargetRecord | None = None
+    attachments: list[AttachmentRecord]
+    approval_withdrawn_attachments: WithdrawnNamesRecord | None = Field(
+        default=None, description="File names added and removed since the approval."
+    )
+    approval_requires: Literal["shows_v3"] | None = None
     body_erased_at: datetime | None = None
     deliveries: list[DeliveryRecord] = Field(
         description="Attempts to send it, newest first, at most 10."
@@ -336,7 +364,7 @@ class SavedCommunicationDraftOutput(Output):
 
 
 class ApprovedReplyRecord(Output):
-    """Exactly what the owner approved: send this and nothing else."""
+    """Exactly what the owner approved, and nothing else, to use as delivery_mode says."""
 
     provider: SourceKind
     account_label: str | None = None
@@ -344,6 +372,10 @@ class ApprovedReplyRecord(Output):
     subject: str | None = None
     reply_target: ReplyTargetRecord | None = None
     body: str
+    delivery_mode: DeliveryMode = Field(description="provider_draft: only save a draft there.")
+    attachments: list[AttachmentRecord] = Field(
+        description="Attach exactly these files, and no others."
+    )
 
 
 class BegunDeliveryOutput(Output):
@@ -351,7 +383,7 @@ class BegunDeliveryOutput(Output):
     draft: DraftSummaryRecord
     reply: ApprovedReplyRecord | None = Field(
         default=None,
-        description="The approved text; null when the attempt is no longer open: send nothing.",
+        description="The approved reply; null when the attempt is closed: send and save nothing.",
     )
 
 
@@ -396,6 +428,7 @@ def draft_summary(view: DraftView) -> DraftSummaryRecord:
             label=draft.destination_label,
             provider=draft.provider,
             account_label=draft.account_label,
+            delivery_mode=draft.delivery_mode,
         ),
         approval_expires_at=view.approval_expires_at,
         approval_withdrawn_at=draft.approval_withdrawn_at,
@@ -415,8 +448,26 @@ def _withdrawn_recipients(change: RecipientChange | None) -> WithdrawnRecipients
     return WithdrawnRecipientsRecord(added=list(change.added), removed=list(change.removed))
 
 
+def _attachment_records(attachments: tuple[Attachment, ...]) -> list[AttachmentRecord]:
+    return [AttachmentRecord(**asdict(one)) for one in attachments]
+
+
+def _withdrawn_attachments(change: AttachmentChange | None) -> WithdrawnNamesRecord | None:
+    """The names alone: a file replaced under its name is in both lists."""
+
+    if change is None:
+        return None
+    return WithdrawnNamesRecord(
+        added=[one.file_name for one in change.added],
+        removed=[one.file_name for one in change.removed],
+    )
+
+
 def draft_record(
-    detail: DraftDetail, messages: Mapping[UUID, SourcePointer], pointer: SourcePointer | None
+    detail: DraftDetail,
+    messages: Mapping[UUID, SourcePointer],
+    pointer: SourcePointer | None,
+    shows_digest: str | None,
 ) -> DraftRecord:
     """`pointer` is the matter's own: what the reply answers is compared with it."""
 
@@ -428,6 +479,12 @@ def draft_record(
         recipients=list(draft.recipients),
         approval_withdrawn_recipients=_withdrawn_recipients(draft.approval_withdrawn_recipients),
         subject=draft.subject,
+        attachments=_attachment_records(draft.attachments),
+        approval_withdrawn_attachments=_withdrawn_attachments(draft.approval_withdrawn_attachments),
+        approval_requires="shows_v3"
+        if detail.view.state is DraftState.READY_FOR_REVIEW
+        and needs_newer_client(draft, shows_digest)
+        else None,
         reply_target=None
         if target is None
         else DraftReplyTargetRecord(
@@ -466,6 +523,7 @@ def delivery_record(delivery: Delivery, message: SourcePointer | None = None) ->
         error_code=delivery.error_code,
         started_at=delivery.started_at,
         outcome_at=delivery.outcome_at,
+        drafted_at=delivery.drafted_at,
         message=None if message is None else pointer_record(message),
     )
 
@@ -496,6 +554,8 @@ def _approved_reply(draft: Draft) -> ApprovedReplyRecord | None:
         if draft.reply_target is None
         else _reply_target_record(draft.reply_target),
         body=draft.body,
+        delivery_mode=draft.delivery_mode,
+        attachments=_attachment_records(draft.attachments),
     )
 
 
@@ -618,7 +678,7 @@ def item_row(view: ItemView) -> ItemRowRecord:
     )
 
 
-def item_detail(detail: ItemDetail) -> CommunicationItemOutput:
+def item_detail(detail: ItemDetail, shows_digest: str | None) -> CommunicationItemOutput:
     open_draft = next(
         (entry.view for entry in detail.drafts if entry.view.draft.closed_at is None), None
     )
@@ -634,7 +694,10 @@ def item_detail(detail: ItemDetail) -> CommunicationItemOutput:
     )
     return CommunicationItemOutput(
         item=item,
-        drafts=[draft_record(entry, detail.messages, detail.pointer) for entry in detail.drafts],
+        drafts=[
+            draft_record(entry, detail.messages, detail.pointer, shows_digest)
+            for entry in detail.drafts
+        ],
         server_now=detail.server_now.astimezone(UTC),
     )
 

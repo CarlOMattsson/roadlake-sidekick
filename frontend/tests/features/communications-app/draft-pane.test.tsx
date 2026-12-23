@@ -8,8 +8,8 @@ import {
   EMPTY_EDITOR,
   editorFrom,
   type DraftEditor,
-  type ServerDraft,
 } from "@/features/communications-app/draft-state";
+import { type ServerDraft } from "@/features/communications-app/server-draft";
 import {
   communicationsEn,
   communicationsSv,

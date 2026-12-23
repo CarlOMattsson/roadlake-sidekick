@@ -87,7 +87,9 @@
 # time (--parallel; the groups are in PARALLEL_GROUPS below), without the second pass of the unit tests in the Los Angeles time
 # zone, with a smoke set of the browser specs instead of all of them (SMOKE in frontend/playwright.mcp-app.config.ts: one or two
 # specs per room, the approvals, the accessibility scan and the navigation, besides the specs that the change itself adds or
-# edits), without the perf measurements, without lint of the export in the published-tree stage, and with eight pytest workers
+# edits, and the specs of the rooms whose source it changes (ROOM_SPEC_PREFIXES in tools/select-checks.py; the run logs each one
+# with its reason, and PW_EXTRA_SPECS from the environment is merged in, each spec once), without the perf measurements, without
+# lint of the export in the published-tree stage, and with eight pytest workers
 # and six Vitest workers so that the groups fit the cores together; all of that is in the full run, which runs nightly. No flake
 # guard (--flake-runs 0: their authors have run it; the repeat runs belong to the level "while working"). The output of each
 # group follows when all have finished; every group runs to the end, so one run shows every failure. --parallel cannot be
@@ -276,8 +278,10 @@ FLAKE_TESTS=()
 FLAKE_VITEST=()
 # The files for `vitest related` when the plan runs only part of the frontend stage (paths relative to frontend/).
 FRONTEND_RELATED=()
-# The MCP App Playwright specs that the change adds or edits (file names): the integration run runs them besides its smoke set.
+# The MCP App Playwright specs that the change adds or edits, or whose room it changes (file names), and why (PLAYWRIGHT_WHY,
+# same index): the integration run runs them besides its smoke set.
 PLAYWRIGHT_EXTRA=()
+PLAYWRIGHT_WHY=()
 # Whether a file under website/ changed (the integration run builds the site only then).
 WEBSITE_CHANGED=0
 
@@ -356,7 +360,7 @@ if [ "$CHANGED" -eq 1 ]; then
       flake-test) FLAKE_TESTS+=("$first") ;;
       flake-vitest) FLAKE_VITEST+=("${first#frontend/}") ;;
       vitest) FRONTEND_RELATED+=("$first") ;;
-      playwright) PLAYWRIGHT_EXTRA+=("$first") ;;
+      playwright) PLAYWRIGHT_EXTRA+=("$first"); PLAYWRIGHT_WHY+=("$second") ;;
       *) die "unexpected line from tools/select-checks.py: $kind" ;;
     esac
   done <<<"$plan_output"
@@ -633,6 +637,46 @@ stage_coverage() {
   run env TZ=UTC npm --prefix frontend run test:coverage
 }
 
+# The extra specs of the integration run: the names that PW_EXTRA_SPECS already holds (set in the environment) and the ones the plan
+# chose (PLAYWRIGHT_EXTRA, with the reason in PLAYWRIGHT_WHY). A spec counts once, by file name (a path counts as its name), and
+# the first reason stays. Each one is logged with its reason, then the list is exported for the config.
+merge_playwright_extra() {
+  local -A seen=()
+  local -a env_names=() candidates=() candidate_reasons=() names=() reasons=()
+  local name i
+  if [ -n "${PW_EXTRA_SPECS:-}" ]; then
+    IFS=, read -r -a env_names <<<"$PW_EXTRA_SPECS"
+  fi
+  for name in "${env_names[@]}"; do
+    candidates+=("$name")
+    candidate_reasons+=("PW_EXTRA_SPECS")
+  done
+  for i in "${!PLAYWRIGHT_EXTRA[@]}"; do
+    candidates+=("${PLAYWRIGHT_EXTRA[i]}")
+    candidate_reasons+=("${PLAYWRIGHT_WHY[i]}")
+  done
+  for i in "${!candidates[@]}"; do
+    name="${candidates[i]//[[:space:]]/}"
+    name="${name##*/}"
+    [ -n "$name" ] || continue
+    if [ -z "${seen[$name]:-}" ]; then
+      seen[$name]=1
+      names+=("$name")
+      reasons+=("${candidate_reasons[i]}")
+    fi
+  done
+  if [ "${#names[@]}" -eq 0 ]; then
+    echo "check-all: no extra Playwright specs for the integration run"
+    return 0
+  fi
+  echo "check-all: ${#names[@]} extra Playwright specs for the integration run:"
+  for i in "${!names[@]}"; do
+    printf '  %s  %s\n' "${names[i]}" "${reasons[i]}"
+  done
+  PW_EXTRA_SPECS="$(IFS=,; echo "${names[*]}")"
+  export PW_EXTRA_SPECS
+}
+
 stage_mcp_app() {
   need npm
   local resource="backend/src/sidekick/mcp/apps/sidekick.html" built="<temporary directory>"
@@ -659,10 +703,7 @@ stage_mcp_app() {
   if [ "$INTEGRATE" -eq 1 ]; then
     export PW_WORKERS="${PW_WORKERS:-$((cores * 4 / 10 > 6 ? cores * 4 / 10 : 6))}"
     export PW_SET=integrate
-    if [ "${#PLAYWRIGHT_EXTRA[@]}" -gt 0 ]; then
-      PW_EXTRA_SPECS="$(IFS=,; echo "${PLAYWRIGHT_EXTRA[*]}")"
-      export PW_EXTRA_SPECS
-    fi
+    merge_playwright_extra
   else
     export PW_WORKERS="${PW_WORKERS:-$((cores / 2 > 6 ? cores / 2 : 6))}"
   fi

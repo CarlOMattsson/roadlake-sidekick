@@ -538,12 +538,22 @@ test("the queue groups by whose move it is, and the first matter stands high on 
   const first = app.locator(".comm-list li").first();
   await expect(first).toContainText("Påminn om underlaget till budgeten");
   await expect(first.locator(".comm-overdue")).toHaveText("2 dagar försenad");
-  await expect(first.locator(".sk-row-secondary")).toHaveText(
-    "2 dagar försenad · Bo Berg · Budget 2027",
+  // The meta line is parts, each its own element (`sk-row-parts`); the " · " between them is drawn by CSS.
+  const parts = first.locator(".sk-row-parts > span");
+  await expect(parts).toHaveCount(3);
+  await expect(parts.nth(0)).toHaveText("2 dagar försenad");
+  await expect(parts.nth(1)).toHaveText("Bo Berg");
+  await expect(parts.nth(2)).toHaveText("Budget 2027");
+  // A draft says that a reply is needed, so the need ("Svar") is left out beside it.
+  const draftRow = app.locator(
+    `li[data-item="${ids.a}"] .sk-row-secondary.sk-row-parts`,
   );
-  await expect(
-    app.locator(`li[data-item="${ids.a}"] .sk-row-secondary`),
-  ).toHaveText("Anna Andersson · Svar · utkast · Höstens upphandling");
+  await expect(draftRow.locator("> span")).toHaveCount(3);
+  await expect(draftRow.locator("> span").nth(0)).toHaveText("Anna Andersson");
+  await expect(draftRow.locator("> span").nth(1)).toHaveText("utkast");
+  await expect(draftRow.locator("> .sk-row-parts__more")).toHaveText(
+    "Höstens upphandling",
+  );
   // For your information is folded; no boxes, no number tiles, no filter fields at rest.
   await expect(app.getByText("Nytt schema för städdagen")).toHaveCount(0);
   await expect(app.locator(".sidekick-communications select")).toHaveCount(0);
