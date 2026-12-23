@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 from typing import Any
 
 import pytest
 
+from sidekick.shared.types import Actor
 from tests.support.communication_delivery_world import (
     BEGIN,
+    BODY,
     RECORD,
     World,
     _begin,
@@ -90,3 +93,42 @@ async def test_sent_or_discarded_is_recorded_only_after_a_look_in_the_source(
     assert _refusal(refused)[0] == "conflict"
     assert recorded["draft"]["state"] == state
     assert recorded["delivery"]["drafted_at"] is not None
+
+
+async def _next_steps(world: World) -> tuple[list[dict[str, Any]], str]:
+    """Start's recommended moves as Claude reads them, and the whole part as text."""
+
+    owner = Actor(world.claude.user_id, frozenset({"start:read", "communications:read"}))
+    answer = await world.call(owner, "get_start")
+    assert not answer.is_error, answer.structured_content
+    part = answer.structured_content["next_step"]
+    return part["items"], json.dumps(part)
+
+
+async def test_start_names_a_reply_that_is_still_unsent_at_the_service(world: World) -> None:
+    draft, begun = await world.begun()
+    assert (await _next_steps(world))[0] == []  # nothing for the owner while Claude is at it
+
+    recorded = await world.ok(RECORD, **_drafted(begun))
+    items, said = await _next_steps(world)
+
+    (card,) = items
+    assert card["open_in"]["communications"] == {"matter_id": draft["item_id"], "draft_id": None}
+    assert (card["reason"], card["draft"]) == ("draft_ready", None)
+    assert card["unsent_at_service"] == {
+        "service": "gmail",
+        "saved_at": recorded["delivery"]["drafted_at"],
+    }
+    assert BODY not in said and "SENTINEL-SUBJECT" not in said and "@" not in said
+
+    await world.ok(
+        RECORD,
+        **_drafted(
+            begun,
+            outcome="failed",
+            error_code="draft_discarded",
+            message=None,
+            evidence="source_verified",
+        ),
+    )
+    assert (await _next_steps(world))[0] == []

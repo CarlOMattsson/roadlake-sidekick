@@ -6,8 +6,10 @@
  * a card that leaves (skipped here, or done somewhere else) is not replaced, and what the server recommends meanwhile
  * waits for the next round. Skipping is a note in the round and changes no record.
  */
+import { copyTime } from "../../mcp-apps/app-timezone";
 import { ROOT_VIEW } from "../../mcp-apps/nav-state";
 import type { RoomTarget } from "../../mcp-apps/room-types";
+import { serviceNamesEn, serviceNamesSv } from "../../mcp-apps/service-names";
 import {
   ownerClockTime,
   ownerDayNumber,
@@ -331,11 +333,44 @@ export function reasonText(
         late: false,
       };
     }
-    case "draft_ready":
-      return { text: words.draftReady, late: false };
+    case "draft_ready": {
+      const service = unsentService(item, t);
+      return {
+        text: service ? words.unsentWhy(service) : words.draftReady,
+        late: false,
+      };
+    }
     case "priority":
       return { text: words.priority, late: false };
   }
+}
+
+/** The service where the card's reply waits unsent, as a sentence names it; undefined without such a reply. */
+function unsentService(item: NextStepItem, t: HomeLabels): string | undefined {
+  const unsent = item.unsent_at_service;
+  if (!unsent) return undefined;
+  const names = t.dateLocale.startsWith("en") ? serviceNamesEn : serviceNamesSv;
+  return names[unsent.service];
+}
+
+/**
+ * The line under "Varför nu" for a reply left as a draft at its service: when it was saved, and first that it is not
+ * sent where the card's why says something else. Undefined without such a reply, or with nothing left to add.
+ */
+export function unsentLine(
+  item: NextStepItem,
+  t: HomeLabels,
+  awaiting = false,
+): string | undefined {
+  const service = unsentService(item, t);
+  if (!service) return undefined;
+  const at = Date.parse(item.unsent_at_service?.saved_at ?? "");
+  const saved = Number.isNaN(at)
+    ? undefined
+    : t.nextStep.unsentSaved(copyTime(at, t.dateLocale));
+  if (!awaiting && item.reason === "draft_ready") return saved;
+  const line = t.nextStep.unsentElsewhere(service);
+  return saved ? `${line} ${saved}` : line;
 }
 
 /** The kicker over the headline: where the thing lives, a Task in Work or a matter in Communications. */

@@ -20,6 +20,7 @@ from sidekick.communications.domain import (
     ItemState,
     LinkTitles,
     Responsibility,
+    SourceKind,
     effective_state,
 )
 from sidekick.communications.sources import ContextEntry, ContextPolicy, Review, SourcePointer
@@ -96,6 +97,14 @@ class NextStepDraft:
 
 
 @dataclass(frozen=True, slots=True)
+class NextStepServiceDraft:
+    """A reply saved as a draft at its service and not sent, as far as Start may say."""
+
+    service: SourceKind
+    saved_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class NextStepMatter:
     """What the next-step choice reads of a matter: its title and words of state, no note, no text
     of the source, no sender and no body of a draft."""
@@ -109,6 +118,7 @@ class NextStepMatter:
     last_checked_at: datetime | None
     tier: Tier | None
     draft: NextStepDraft | None
+    unsent_at_service: NextStepServiceDraft | None
 
 
 @dataclass(frozen=True, slots=True)

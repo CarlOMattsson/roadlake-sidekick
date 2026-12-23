@@ -23,6 +23,7 @@ export const nextIds = {
   taskPriority: nid(5),
   taskFourth: nid(6),
   step: nid(7),
+  matterUnsent: nid(8),
 };
 
 /** A matter of the owner's with a draft that waits to be read, written against the source as it was last read. */
@@ -35,6 +36,7 @@ export const matterWithDraft: NextStepItem = {
   due_on: null,
   checked_at: "2026-11-23T06:40:00Z",
   draft: { id: nextIds.draft, revision: 3, status: "current" },
+  unsent_at_service: null,
   open_in: {
     work: null,
     communications: {
@@ -54,6 +56,7 @@ export const taskOverdue: NextStepItem = {
   due_on: "2026-11-15",
   checked_at: null,
   draft: null,
+  unsent_at_service: null,
   open_in: {
     work: { task_id: homeIds.overdueOld, step_id: null },
     communications: null,
@@ -70,6 +73,7 @@ export const taskToday: NextStepItem = {
   due_on: "2026-11-23",
   checked_at: null,
   draft: null,
+  unsent_at_service: null,
   open_in: {
     work: { task_id: homeIds.dueToday, step_id: nextIds.step },
     communications: null,
@@ -86,6 +90,7 @@ export const taskPriority: NextStepItem = {
   due_on: null,
   checked_at: null,
   draft: null,
+  unsent_at_service: null,
   open_in: {
     work: { task_id: nextIds.taskPriority, step_id: null },
     communications: null,
@@ -97,6 +102,7 @@ export const taskFourth: NextStepItem = {
   ...taskPriority,
   ref: `task:${nextIds.taskFourth}`,
   headline: "Rensa förrådet",
+  unsent_at_service: null,
   open_in: {
     work: { task_id: nextIds.taskFourth, step_id: null },
     communications: null,
@@ -113,9 +119,27 @@ export const matterStale: NextStepItem = {
   due_on: "2026-11-20",
   checked_at: "2026-11-23T06:40:00Z",
   draft: { id: nextIds.staleDraft, revision: 1, status: "stale" },
+  unsent_at_service: null,
   open_in: {
     work: null,
     communications: { matter_id: nextIds.matterFollowUp, draft_id: null },
+  },
+};
+
+/** A matter whose reply was saved as a draft at Gmail the evening before and is still not sent. */
+export const matterUnsent: NextStepItem = {
+  ref: `matter:${nextIds.matterUnsent}`,
+  kind: "matter",
+  headline: "Svara Kim om lokalen",
+  reason: "draft_ready",
+  due_at: null,
+  due_on: null,
+  checked_at: "2026-11-23T06:40:00Z",
+  draft: null,
+  unsent_at_service: { service: "gmail", saved_at: "2026-11-22T13:05:00Z" },
+  open_in: {
+    work: null,
+    communications: { matter_id: nextIds.matterUnsent, draft_id: null },
   },
 };
 

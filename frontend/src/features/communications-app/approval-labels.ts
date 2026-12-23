@@ -1,3 +1,4 @@
+import { serviceNamesEn, serviceNamesSv } from "../mcp-apps/service-names";
 import type { DraftPart, Missing } from "./server-draft";
 import type { Decision, Delivery, DeliveryMode, SourceKind } from "./transport";
 
@@ -173,6 +174,7 @@ export const approvalEn = {
   approvedCodeNote: "Copies with a code for this exact version",
   /** After an ask about a matter, for Claude: which matter. */
   matterCode: (itemId: string) => `(Sidekick matter ${itemId}.)`,
+  matterCodeNote: "Copies with the matter’s code",
   revoke: "Withdraw approval",
   revoking: "Withdrawing…",
   asked: "Claude has your request. What happens shows here.",
@@ -211,6 +213,9 @@ export const approvalEn = {
   openDrafted: (service: string) => `Open the draft in ${service}`,
   askDraftedText:
     "Check in the source whether the draft reply in the matter I have open in Communications has been sent or thrown away, and record what you find. Send nothing and save nothing new.",
+  /** The same to copy where Claude can't be asked from here: the reply by its subject, and how to report it. */
+  checkDraftedInstruction: (subject: string, via: string) =>
+    `Check in the source whether my reply about “${subject}”, saved as a draft in ${via}, has been sent or thrown away. Record it in Sidekick as checked in the source only if you have seen it there. Send nothing. If you can’t tell, record nothing.`,
   /** Sent after it was a draft there. */
   sentFromDraft: (service: string) =>
     `The reply was first a draft in ${service}. The text may have been changed there before it was sent.`,
@@ -246,14 +251,7 @@ export const approvalEn = {
   lockedBody:
     "Your text can’t be saved here any more. Copy it if you want to keep it.",
   /** The service inside a sentence. */
-  services: {
-    manual: "the service",
-    slack: "Slack",
-    gmail: "Gmail",
-    outlook: "Outlook",
-    teams: "Teams",
-    other: "the service",
-  } satisfies Record<SourceKind, string>,
+  services: serviceNamesEn satisfies Record<SourceKind, string>,
   otherService: "Another service",
   /** What Claude sends a reply through, inside a sentence: the owner's own connection to the service. */
   connections: {
@@ -396,6 +394,7 @@ export const approvalSv: ApprovalLabels = {
   until: (when) => `gäller till ${when}`,
   approvedCodeNote: "Kopieras med kod för exakt denna version",
   matterCode: (itemId) => `(Sidekick-ärende ${itemId}.)`,
+  matterCodeNote: "Kopieras med ärendets kod",
   revoke: "Återkalla",
   revoking: "Återkallar…",
   asked: "Claude har fått frågan. Vad som händer syns här.",
@@ -423,6 +422,8 @@ export const approvalSv: ApprovalLabels = {
   openDrafted: (service) => `Öppna utkastet i ${service}`,
   askDraftedText:
     "Kontrollera i källan om svarsutkastet i ärendet jag har öppet i Kommunikation har skickats eller kastats, och anteckna vad du ser. Skicka inget och lägg inget nytt utkast.",
+  checkDraftedInstruction: (subject, via) =>
+    `Kontrollera i källan om mitt svar om ”${subject}”, som ligger som utkast i ${via}, har skickats eller kastats. Anteckna det i Sidekick som kontrollerat i källan bara om du har sett det där. Skicka inget. Går det inte att avgöra, anteckna inget.`,
   sentFromDraft: (service) =>
     `Svaret låg först som utkast i ${service}. Texten kan ha ändrats där innan det skickades.`,
   beyondTitle: "Svaret skickades, men du godkände bara ett utkast",
@@ -452,14 +453,7 @@ export const approvalSv: ApprovalLabels = {
   lockedTitle: "Svaret har gått vidare",
   lockedBody:
     "Din text går inte att spara här längre. Kopiera den om du vill ha den kvar.",
-  services: {
-    manual: "tjänsten",
-    slack: "Slack",
-    gmail: "Gmail",
-    outlook: "Outlook",
-    teams: "Teams",
-    other: "tjänsten",
-  },
+  services: serviceNamesSv,
   otherService: "Annan tjänst",
   connections: {
     manual: "din koppling",

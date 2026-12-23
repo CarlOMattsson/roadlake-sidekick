@@ -423,7 +423,7 @@ export function TrashView({
   }
   return (
     <>
-      <div className="control-view" ref={rootRef}>
+      <div className="control-view control-view--trash" ref={rootRef}>
         {/* The `trash` tab names the view (designsystem §5): the heading is for assistive technology only, and is
           where focus rests when the row it was on is gone. With rows, the view's first content is one meta line (the
           deleted count). */}

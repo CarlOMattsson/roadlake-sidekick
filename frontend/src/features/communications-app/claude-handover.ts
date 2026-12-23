@@ -44,6 +44,16 @@ export function claudeHandover(
         ? { code: approved, note: t.approvedCodeNote }
         : undefined,
     }),
+    /** The check of a draft that waits at the service, to copy: the reply by `subject` and where the draft lies. */
+    copyCheck: (subject: string): CopyText => ({
+      text: t.checkDraftedInstruction(
+        subject,
+        sendingAccount(server, labels) ?? via.service,
+      ),
+      reference: matter
+        ? { code: t.matterCode(matter), note: t.matterCodeNote }
+        : undefined,
+    }),
     askApproved: withCode(words.askText(via), approved),
     /** What became of it: of an attempt nobody reported on, or of a draft that waits at the service. */
     askCheck: withCode(

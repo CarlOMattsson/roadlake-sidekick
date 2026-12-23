@@ -155,6 +155,12 @@ const homeEn = {
     followUpPast: (date: string) => `the follow-up was planned for ${date}`,
     followUp: "it is time to follow up",
     draftReady: "a draft is waiting for you",
+    /** A reply saved as a draft at its service: why the card is there, the same on a card with another why, when. */
+    unsentWhy: (service: string) =>
+      `the reply is a draft in ${service}, not sent`,
+    unsentElsewhere: (service: string) =>
+      `The reply is a draft in ${service}, not sent.`,
+    unsentSaved: (time: string) => `Saved ${time}`,
     /** A decision about the matter's draft whose answer was lost: the matter tells, with Check status. */
     draftAwaiting: "your decision on the draft awaits confirmation",
     priority: "it’s among your priorities",
@@ -323,6 +329,11 @@ const homeSv: HomeLabels = {
     followUpPast: (date) => `uppföljningen var planerad till ${date}`,
     followUp: "det är dags att följa upp",
     draftReady: "ett utkast väntar på dig",
+    unsentWhy: (service) =>
+      `svaret ligger som utkast i ${service}, inte skickat`,
+    unsentElsewhere: (service) =>
+      `Svaret ligger som utkast i ${service}, inte skickat.`,
+    unsentSaved: (time) => `Sparat ${time}`,
     draftAwaiting: "ditt beslut om utkastet inväntar besked",
     priority: "står bland dina prioriteringar",
     openTask: "Öppna uppgiften",

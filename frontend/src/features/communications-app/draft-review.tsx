@@ -104,11 +104,14 @@ function ReviewFoot({
   const { saving, failed, deciding, stale, refused, confirmation } =
     draft.editor;
   const form = draftForm(server.state);
-  // A handover to Claude ends once the draft is no longer approved: sent, under way, taken back or changed.
+  // A handover to Claude ends once the draft has left the state it was copied for: an approved reply sent, under way,
+  // taken back or changed; a draft at the service sent or thrown away.
   const handover = `reply:${server.id}`;
+  const checkHandover = `reply-check:${server.id}`;
   useEffect(() => {
     if (form !== "approved") endHandover(handover);
-  }, [form, handover]);
+    if (form !== "drafted") endHandover(checkHandover);
+  }, [form, handover, checkHandover]);
   // A change took an earlier approval: approving now is a new decision, and the words say so.
   const again = approvesAgain(draft.editor, server);
   // Something in the reply is not shown here (the server's word, or its refusal): it is not approved from this app.
@@ -190,6 +193,8 @@ function ReviewFoot({
   /** The instruction to copy where the next step is Claude's and this view cannot ask it. */
   let instruction: CopyText | null = null;
   const told = claudeHandover(server, item, labels);
+  // The reply is named by its subject, or its matter's title: all Claude needs to find it.
+  const subject = server.subject?.trim() || item?.title?.trim();
   switch (form) {
     case "ready": {
       const missing = missingFor(server);
@@ -226,8 +231,6 @@ function ReviewFoot({
     }
     case "approved": {
       lead = words.approvedLead;
-      // The reply is named by its subject, or its matter's title: all Claude needs to find it.
-      const subject = server.subject?.trim() || item?.title?.trim();
       if (!question.ask && subject) {
         hint = words.askHintAbout(subject, via);
         instruction = told.copy(subject);
@@ -260,6 +263,7 @@ function ReviewFoot({
       // It waits there for the owner, for as long as they like: nothing to try again, and nothing to decide here.
       const url = server.deliveries[0]?.message?.url;
       hint = t.draftedNext;
+      if (!question.ask && subject) instruction = told.copyCheck(subject);
       actions = [
         ask(url ? "secondary" : "primary", t.askCheck, told.askCheck),
         url ? (
@@ -354,7 +358,7 @@ function ReviewFoot({
         <CopyInstruction
           {...instruction}
           locale={labels.dateLocale}
-          handover={handover}
+          handover={form === "drafted" ? checkHandover : handover}
         />
       ) : null}
       {failed && !saving ? (

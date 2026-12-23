@@ -17068,6 +17068,49 @@
                       "ref": {
                         "title": "Ref",
                         "type": "string"
+                      },
+                      "unsent_at_service": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "saved_at": {
+                                "anyOf": [
+                                  {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "default": null,
+                                "title": "Saved At"
+                              },
+                              "service": {
+                                "enum": [
+                                  "manual",
+                                  "slack",
+                                  "gmail",
+                                  "outlook",
+                                  "teams",
+                                  "other"
+                                ],
+                                "title": "Service",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "service"
+                            ],
+                            "title": "StartNextStepServiceDraft",
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
                       }
                     },
                     "required": [

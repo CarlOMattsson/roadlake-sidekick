@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { FrameLocator, Page } from "@playwright/test";
 import {
   FIXTURE_NOW,
+  TRASH_NOW,
   bigActivity,
   bigAgenda,
   bigBoard,
@@ -22,6 +23,7 @@ import {
   fullTask,
   journalReplies,
   memoryStatus,
+  pausedMemoryStatus,
   projectRecord,
   shoppingReplies,
   threeStoreShoppingDetail,
@@ -45,6 +47,7 @@ import {
 // ONE_SCREEN_ONLY=<regex> runs only the scenarios whose name matches, e.g. ONE_SCREEN_ONLY=^shopping.
 // The clock is fixed at FIXTURE_NOW for every test (fixtures and browser alike), so due chips and row
 // wrapping do not depend on the day or hour of the run. ONE_SCREEN_NOW=<ISO> moves it for a date sweep.
+// A scenario whose height follows the date words sets its own `now`, on its longest case.
 // ONE_SCREEN_SHOTS=<dir> also writes a 375 px light screenshot of each card to that folder.
 
 const MAX_CARD_HEIGHT = 560;
@@ -78,6 +81,8 @@ type Scenario = {
   locale?: "sv" | "en";
   /** Interactions before measuring (for example choosing a tab). */
   steps?: Step;
+  /** The browser clock of this card; absent: FIXTURE_NOW. */
+  now?: Date;
 };
 const scenarios: Scenario[] = [
   // ----- Work -----
@@ -188,6 +193,22 @@ const scenarios: Scenario[] = [
     resource: "control",
     result: bigTrash,
     replies: controlReplies,
+    now: TRASH_NOW,
+    steps: async (app, page) => {
+      await expect(app.getByText("för 59 min sedan")).toBeVisible();
+      await expect(app.getByText("31 dec 2026")).toBeVisible();
+      if (page.viewportSize()?.width !== 320) return;
+      // A narrow card: the title has the whole row, and Återställ stands under it, beside the meta line.
+      const title = await app
+        .locator(".control-row-primary")
+        .first()
+        .boundingBox();
+      const button = await app
+        .locator(".control-row-btn")
+        .first()
+        .boundingBox();
+      expect(button!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
+    },
   },
   {
     name: "control-andringar",
@@ -213,6 +234,25 @@ const scenarios: Scenario[] = [
     resource: "control",
     result: memoryStatus,
     replies: controlReplies,
+    locale: "en",
+  },
+  {
+    name: "control-minne-pausad",
+    resource: "control",
+    result: pausedMemoryStatus,
+    replies: {
+      ...controlReplies,
+      get_memory_status: { structuredContent: pausedMemoryStatus },
+    },
+  },
+  {
+    name: "control-minne-pausad-en",
+    resource: "control",
+    result: pausedMemoryStatus,
+    replies: {
+      ...controlReplies,
+      get_memory_status: { structuredContent: pausedMemoryStatus },
+    },
     locale: "en",
   },
   {
@@ -261,7 +301,7 @@ for (const scenario of scenarios) {
     test(`one screen: ${scenario.name} ${combo.host} ${combo.width} ${combo.theme}`, async ({
       page,
     }) => {
-      await page.clock.setFixedTime(FIXTURE_NOW);
+      await page.clock.setFixedTime(scenario.now ?? FIXTURE_NOW);
       const locale = scenario.locale ?? "sv";
       const opened = await openSimulatedApp(page, {
         resource: readBuiltApp(scenario.resource, locale),

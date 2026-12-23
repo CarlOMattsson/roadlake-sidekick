@@ -224,4 +224,69 @@ describe("MemoryView before resuming", () => {
       expect(controlSv[key]).not.toBe(controlEn[key]);
     }
   });
+
+  it("says in the inline card, which has no way there, where an entry is kept out of memory", () => {
+    for (const labels of [controlSv, controlEn]) {
+      const { unmount } = render(
+        <MemoryView
+          initial={paused({ journal: 2 })}
+          transport={transport()}
+          labels={labels}
+          recall={false}
+        />,
+      );
+      expect(screen.getByText(labels.waitingExcludeThere)).toBeInTheDocument();
+      unmount();
+    }
+    expect(controlSv.waitingExcludeThere).toMatch(
+      /Håll utanför minnet.*Dagbok/,
+    );
+    expect(controlEn.waitingExcludeThere).toMatch(
+      /Keep out of memory.*Journal/,
+    );
+  });
+
+  it("leaves that line out when no entry waits, and in the full view", () => {
+    const { unmount } = render(
+      <MemoryView
+        initial={paused({ task: 1 })}
+        transport={transport()}
+        labels={controlSv}
+        recall={false}
+      />,
+    );
+    expect(
+      screen.queryByText(controlSv.waitingExcludeThere),
+    ).not.toBeInTheDocument();
+    unmount();
+    render(
+      <MemoryView
+        initial={paused({ journal: 1 })}
+        transport={transport()}
+        labels={controlSv}
+      />,
+    );
+    expect(
+      screen.queryByText(controlSv.waitingExcludeThere),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps each source's On or Off and switch in the paused inline card, with the counts in the full view", () => {
+    const view = (recall: boolean) => (
+      <MemoryView
+        initial={paused({ journal: 2 })}
+        transport={transport()}
+        labels={controlSv}
+        recall={recall}
+      />
+    );
+    const { unmount } = render(view(false));
+    expect(screen.getAllByRole("switch")).toHaveLength(4);
+    expect(screen.getAllByText("På")).toHaveLength(3);
+    expect(screen.getByText("Av")).toBeInTheDocument();
+    expect(screen.queryByText(/i minnet/)).not.toBeInTheDocument();
+    unmount();
+    render(view(true));
+    expect(screen.getAllByText(/i minnet/).length).toBeGreaterThan(0);
+  });
 });

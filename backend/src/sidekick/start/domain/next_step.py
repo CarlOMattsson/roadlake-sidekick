@@ -3,12 +3,13 @@
 Pure functions over plain values: no storage, no clock (the caller passes `now`), no framework and
 no text of a message or a draft. A candidate is a Task or a Communications matter that something
 concrete points at: a deadline, a follow-up that has come, a reviewable draft written against the
-source as it was last read, or a place on the owner's priority board. Everything else is left out;
-nothing is invented.
+source as it was last read, a reply still unsent as a draft at its service, or a place on the
+owner's priority board. Everything else is left out; nothing is invented.
 
 Order: what is overdue or whose follow-up has come, then what is due today, then what is due
-tomorrow, then what the board ranks (top before important) or a current draft waits on. Inside a
-step the earlier moment comes first, then the board's tier, then the id (uuid7, so the older record
+tomorrow, then what the board ranks (top before important) or a current draft waits on, then a
+reply left at its service, which the owner sends or discards there. Inside a step the earlier
+moment comes first, then the board's tier, then the id (uuid7, so the older record
 first). The same input always gives the same order.
 
 A Task and a matter become one card only when the matter names that Task in its explicit link and
@@ -29,13 +30,15 @@ MAX_ITEMS: Final = 3
 NextStepReason = Literal[
     "overdue", "due_today", "due_soon", "follow_up_due", "draft_ready", "priority"
 ]
-"""Why a card is there; a closed code the client words in the app's language."""
+"""Why a card is there; a closed code the client words in the app's language. `draft_ready` is a
+draft that waits on the owner: to review, or, on a card with `unsent_at_service`, to send or discard
+at the service."""
 
 _TIER_RANK: Final = {"top": 0, "important": 1, "not_now": 3}
 _NO_TIER: Final = 2
 _PRIORITY_TIERS: Final = frozenset({"top", "important"})
 _EXCLUDED_STATUSES: Final = frozenset({"blocked", "completed"})
-_OVERDUE, _TODAY, _SOON, _RANKED = 0, 1, 2, 3
+_OVERDUE, _TODAY, _SOON, _RANKED, _AT_SERVICE = 0, 1, 2, 3, 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +65,14 @@ class DraftCandidate:
 
 
 @dataclass(frozen=True, slots=True)
+class ServiceDraftCandidate:
+    """A reply saved as a draft at its service and not sent: which service, and when."""
+
+    service: str
+    saved_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class MatterCandidate:
     id: UUID
     title: str
@@ -73,6 +84,7 @@ class MatterCandidate:
     tier: str | None
     draft: DraftCandidate | None
     """A draft that waits for review, with text; `current` says whether it is up to date."""
+    unsent_at_service: ServiceDraftCandidate | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +101,7 @@ class Choice:
     matter_id: UUID | None
     draft: DraftCandidate | None
     checked_at: datetime | None
+    unsent_at_service: ServiceDraftCandidate | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,6 +189,7 @@ def _joined(carrier: Choice, other: Choice) -> Choice:
         matter_id=matter.id,
         draft=matter.draft,
         checked_at=matter.checked_at,
+        unsent_at_service=matter.unsent_at_service,
     )
 
 
@@ -220,9 +234,10 @@ def _rank_task(task: TaskCandidate, now: datetime, zone: tzinfo, today: date) ->
 def _rank_matter(matter: MatterCandidate, today: date, zone: tzinfo) -> _Ranked | None:
     """The rank of a matter, or None when nothing concrete points at it.
 
-    A matter that waits on someone else has its follow-up day as the only reason; a draft counts
-    only for the owner's own matter, while it is current and the owner has not set it aside.
-    Deferral is not checked here.
+    A matter that waits on someone else has its follow-up day as a reason, and a draft to review
+    counts only for the owner's own matter, while it is current. A reply left at its service waits
+    for the owner whoever the matter waits on. Neither counts while the owner has set the matter
+    aside. Deferral is not checked here.
     """
 
     due_on = matter.follow_up_on
@@ -233,6 +248,7 @@ def _rank_matter(matter: MatterCandidate, today: date, zone: tzinfo) -> _Ranked 
         and matter.draft.current
         and matter.tier != "not_now"
     )
+    saved = None if matter.tier == "not_now" else matter.unsent_at_service
     reason: NextStepReason
     when: datetime | None = None
     if due and due_on is not None:
@@ -240,6 +256,8 @@ def _rank_matter(matter: MatterCandidate, today: date, zone: tzinfo) -> _Ranked 
         when = datetime.combine(due_on, time.min, tzinfo=zone)
     elif drafted:
         reason, step = "draft_ready", _RANKED
+    elif saved is not None:
+        reason, step, when = "draft_ready", _AT_SERVICE, saved.saved_at
     else:
         return None
     choice = Choice(
@@ -253,6 +271,7 @@ def _rank_matter(matter: MatterCandidate, today: date, zone: tzinfo) -> _Ranked 
         matter_id=matter.id,
         draft=matter.draft,
         checked_at=matter.last_checked_at,
+        unsent_at_service=matter.unsent_at_service,
     )
     key = (step, _moment(when), _tier_rank(matter.tier), matter.id.int)
     return _Ranked(key, choice, link=matter.task_id)

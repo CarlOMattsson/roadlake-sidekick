@@ -719,8 +719,9 @@ class CommunicationStore(ContextStore, DeliveryStore):
     def next_step_items(
         session: Session, owner_id: UUID, *, now: datetime, today: date, limit: int
     ) -> tuple[list[Item], bool]:
-        """Matters that could be the owner's next step: not resolved, not in the trash, and either
-        with a follow-up day that has come or the owner's own with a draft that waits for review.
+        """Matters that could be the owner's next step: not resolved, not in the trash, and with a
+        follow-up day that has come, the owner's own with a draft that waits for review, or a reply
+        left as a draft at its service.
 
         A matter deferred past `now` is included, so a reader can tell "all deferred" from
         "nothing". The oldest follow-up comes first, then the matters with none, by id; at most
@@ -728,16 +729,19 @@ class CommunicationStore(ContextStore, DeliveryStore):
         """
 
         lapsed = CommunicationStore.lapsed_approvals(session, owner_id, now)
-        waiting_draft = (
-            select(CommunicationDraftRow.id)
-            .where(
-                CommunicationDraftRow.item_id == CommunicationItemRow.id,
-                CommunicationDraftRow.owner_id == CommunicationItemRow.owner_id,
-                CommunicationDraftRow.closed_at.is_(None),
-                _draft_state_clause(DraftState.READY_FOR_REVIEW, lapsed, now),
+
+        def open_draft(state: DraftState) -> ColumnElement[bool]:
+            return (
+                select(CommunicationDraftRow.id)
+                .where(
+                    CommunicationDraftRow.item_id == CommunicationItemRow.id,
+                    CommunicationDraftRow.owner_id == CommunicationItemRow.owner_id,
+                    CommunicationDraftRow.closed_at.is_(None),
+                    _draft_state_clause(state, lapsed, now),
+                )
+                .exists()
             )
-            .exists()
-        )
+
         rows = session.scalars(
             select(CommunicationItemRow)
             .where(
@@ -748,8 +752,9 @@ class CommunicationStore(ContextStore, DeliveryStore):
                     CommunicationItemRow.follow_up_on <= today,
                     and_(
                         CommunicationItemRow.responsibility == Responsibility.ME.value,
-                        waiting_draft,
+                        open_draft(DraftState.READY_FOR_REVIEW),
                     ),
+                    open_draft(DraftState.PROVIDER_DRAFT),
                 ),
             )
             .order_by(CommunicationItemRow.follow_up_on.asc().nulls_last(), CommunicationItemRow.id)

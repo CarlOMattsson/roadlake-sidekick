@@ -13,7 +13,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -133,6 +133,26 @@ class DeliveryStore:
             draft_id: _known(Evidence, stored, Evidence.AGENT_REPORTED) for draft_id, stored in rows
         }
         return {draft_id: found for draft_id, found in known.items() if found is not None}
+
+    @staticmethod
+    def drafted_times(
+        session: Session, owner_id: UUID, draft_ids: Iterable[UUID]
+    ) -> dict[UUID, datetime]:
+        """When each draft was last saved at its service; one never saved there is left out."""
+
+        ids = list(draft_ids)
+        if not ids:
+            return {}
+        rows = session.execute(
+            select(CommunicationDeliveryRow.draft_id, func.max(CommunicationDeliveryRow.drafted_at))
+            .where(
+                CommunicationDeliveryRow.owner_id == owner_id,
+                CommunicationDeliveryRow.draft_id.in_(ids),
+                CommunicationDeliveryRow.drafted_at.is_not(None),
+            )
+            .group_by(CommunicationDeliveryRow.draft_id)
+        ).tuples()
+        return {draft_id: saved_at for draft_id, saved_at in rows if saved_at is not None}
 
     @staticmethod
     def get_attempt(

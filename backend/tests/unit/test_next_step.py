@@ -27,6 +27,7 @@ from sidekick.start.domain.next_step import (
     MAX_ITEMS,
     DraftCandidate,
     MatterCandidate,
+    ServiceDraftCandidate,
     TaskCandidate,
     choose,
 )
@@ -77,6 +78,10 @@ def _draft(n: int, current: bool = True) -> DraftCandidate:
     return DraftCandidate(id=_id(5000 + n), revision=3, current=current)
 
 
+def _saved(service: str = "gmail", days: int = 1) -> ServiceDraftCandidate:
+    return ServiceDraftCandidate(service=service, saved_at=NOW - timedelta(days=days))
+
+
 def _ids(selection: Any) -> list[UUID]:
     return [choice.id for choice in selection.choices]
 
@@ -119,6 +124,53 @@ def test_the_board_ranks_what_has_no_deadline_top_before_important_and_never_not
 
 def test_a_matter_the_owner_set_aside_with_not_now_is_not_offered_for_its_draft() -> None:
     assert _pick([], [_matter(1, draft=_draft(1), tier="not_now")]).choices == ()
+
+
+def test_a_reply_left_at_the_service_comes_after_drafts_to_review_and_the_board() -> None:
+    matters = [
+        _matter(1, unsent_at_service=_saved(), tier="top"),
+        _matter(2, draft=_draft(2)),
+    ]
+
+    selection = _pick([_task(3, tier="important")], matters)
+
+    assert _ids(selection) == [_id(3), _id(1002), _id(1001)]
+    card = selection.choices[-1]
+    assert card.reason == "draft_ready" and card.draft is None
+    assert card.unsent_at_service == _saved()
+
+
+def test_a_reply_left_at_the_service_waits_for_the_owner_whoever_the_matter_waits_on() -> None:
+    selection = _pick([], [_matter(1, responsibility="them", unsent_at_service=_saved())])
+
+    assert _ids(selection) == [_id(1001)]
+
+
+def test_a_reply_left_at_the_service_is_said_on_the_card_of_a_follow_up_too() -> None:
+    due = TODAY - timedelta(days=2)
+
+    (card,) = _pick([], [_matter(1, follow_up_on=due, unsent_at_service=_saved())]).choices
+
+    assert card.reason == "follow_up_due" and card.unsent_at_service == _saved()
+
+
+def test_a_reply_at_the_service_set_aside_is_not_offered_and_deferred_is_all_deferred() -> None:
+    set_aside = _matter(1, unsent_at_service=_saved(), tier="not_now")
+    later = _matter(2, unsent_at_service=_saved(), deferred=True)
+
+    assert _pick([], [set_aside]).choices == ()
+    selection = _pick([], [set_aside, later])
+    assert selection.choices == () and selection.deferred_seen
+
+
+def test_a_task_and_its_matter_share_the_card_that_says_the_reply_is_not_sent() -> None:
+    task = _task(1, due_at=NOW - timedelta(days=1))
+    matter = _matter(1, task_id=task.id, unsent_at_service=_saved("outlook"))
+
+    (card,) = _pick([task], [matter]).choices
+
+    assert card.kind == "task" and card.matter_id == matter.id
+    assert card.unsent_at_service == _saved("outlook")
 
 
 def test_the_owners_day_decides_today_not_utc() -> None:
@@ -554,6 +606,7 @@ def test_the_part_holds_titles_and_ids_and_nothing_a_matter_or_a_draft_says() ->
         "due_on",
         "checked_at",
         "draft",
+        "unsent_at_service",
         "open_in",
     }
     assert part.items[0].ref == f"matter:{matter.id}"

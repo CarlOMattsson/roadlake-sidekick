@@ -15,7 +15,7 @@ only in `get_item`, marked as data.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
 from typing import Any, Final, Protocol
@@ -75,6 +75,7 @@ from sidekick.communications.views import (
     ItemView,
     NextStepDraft,
     NextStepMatter,
+    NextStepServiceDraft,
     PollResult,
     QueuePage,
     SavedDraft,
@@ -117,6 +118,9 @@ DEFAULT_STATES: Final = (ItemState.OPEN, ItemState.DEFERRED)
 
 
 class CommunicationStoreProtocol(DeliveryStoreProtocol, Protocol):
+    def drafted_times(
+        self, session: TxSession, owner_id: UUID, draft_ids: Iterable[UUID]
+    ) -> dict[UUID, datetime]: ...
     def latest_evidence(
         self, session: TxSession, owner_id: UUID, draft_ids: Iterable[UUID]
     ) -> dict[UUID, Evidence]: ...
@@ -207,6 +211,18 @@ def _next_step_draft(item: Item, view: DraftView | None) -> NextStepDraft | None
         id=draft.id,
         revision=draft.version,
         current=draft_is_current(item.source_kind, item.last_checked_at, draft.updated_at),
+    )
+
+
+def _next_step_service_draft(
+    view: DraftView | None, saved: Mapping[UUID, datetime]
+) -> NextStepServiceDraft | None:
+    """The reply the owner has left to send or discard at its service."""
+
+    if view is None or view.state is not DraftState.PROVIDER_DRAFT:
+        return None
+    return NextStepServiceDraft(
+        service=view.draft.provider or SourceKind.OTHER, saved_at=saved.get(view.draft.id)
     )
 
 
@@ -416,6 +432,11 @@ class CommunicationService:
                     session, actor.user_id, [item.id for item in items]
                 )
             }
+            saved = self.store.drafted_times(
+                session,
+                actor.user_id,
+                [v.draft.id for v in drafts.values() if v.state is DraftState.PROVIDER_DRAFT],
+            )
             tiers = self._tiers(session, actor, items)
             matters = [
                 NextStepMatter(
@@ -428,6 +449,7 @@ class CommunicationService:
                     last_checked_at=item.last_checked_at,
                     tier=tiers.get(item.id),
                     draft=_next_step_draft(item, drafts.get(item.id)),
+                    unsent_at_service=_next_step_service_draft(drafts.get(item.id), saved),
                 )
                 for item in items
             ]

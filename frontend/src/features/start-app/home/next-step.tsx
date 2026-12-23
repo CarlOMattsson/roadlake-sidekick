@@ -26,6 +26,7 @@ import {
   kickerText,
   reasonText,
   unreadText,
+  unsentLine,
   type NextStepItem,
 } from "./next-step-model";
 import type { NextStepState, OpenDraft } from "./use-next-step";
@@ -138,6 +139,7 @@ export function NextStepBlock({
     const item = card.item;
     const plan = cardPlan(item, ways, awaiting);
     const reason = reasonText(item, now, t, awaiting);
+    const unsent = unsentLine(item, t, awaiting);
     const openTask = () =>
       go(fromCard(item, "task", reason.text, t, ways.communications, awaiting));
     const openMatter = () =>
@@ -158,6 +160,7 @@ export function NextStepBlock({
             {reason.text}
           </span>
         </p>
+        {unsent ? <p className="sk-card__meta">{unsent}</p> : null}
       </>
     );
     actions = open ? (

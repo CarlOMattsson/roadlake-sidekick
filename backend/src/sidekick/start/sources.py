@@ -46,7 +46,12 @@ from sidekick.start.application.start import (
     priorities_block,
 )
 from sidekick.start.domain.insights import TOP_PRIORITY_QUIET_DAYS
-from sidekick.start.domain.next_step import DraftCandidate, MatterCandidate, TaskCandidate
+from sidekick.start.domain.next_step import (
+    DraftCandidate,
+    MatterCandidate,
+    ServiceDraftCandidate,
+    TaskCandidate,
+)
 from sidekick.tasks.domain import TaskStatus
 from sidekick.work.application.models import WorkQuery, WorkRow
 from sidekick.work.application.steps_service import StepsService
@@ -245,6 +250,12 @@ class NextStepMattersSource:
                     id=matter.draft.id,
                     revision=matter.draft.revision,
                     current=matter.draft.current,
+                ),
+                unsent_at_service=None
+                if matter.unsent_at_service is None
+                else ServiceDraftCandidate(
+                    service=matter.unsent_at_service.service.value,
+                    saved_at=matter.unsent_at_service.saved_at,
                 ),
             )
             for matter in matters

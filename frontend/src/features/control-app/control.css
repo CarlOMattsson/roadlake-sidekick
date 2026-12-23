@@ -268,6 +268,27 @@
   margin-top: var(--sk-s1);
 }
 
+/* The paused inline card stays one phone screen: the head is as high as its words, "Källor" sits closer, and the sources
+   stand two by two (one by one where large text leaves no room for two, or while a source's question is open). */
+.sidekick-control .control-view--brief .control-headrow {
+  min-height: 0;
+  padding-block: var(--sk-row-pad) 0;
+}
+.sidekick-control .control-view--brief .control-section {
+  margin-block: var(--sk-s2) calc(var(--sk-section-below) - var(--sk-s2));
+}
+.sidekick-control .control-view--brief .control-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  column-gap: var(--sk-s4);
+}
+.sidekick-control .control-view--brief .control-row {
+  column-gap: var(--sk-s2);
+}
+.sidekick-control .control-view--brief .control-list:has(.control-confirm) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* A line of text sits flush in the card (the card's gap spaces it). */
 .sidekick-control .control-notice {
   margin: 0;
@@ -432,6 +453,21 @@
   padding: 0 calc(var(--sk-s4) - var(--sk-hairline));
   color: var(--sk-fg);
   font: var(--sk-type-button);
+}
+
+/* Borttaget in a narrow phone card (320 px wide): beside Återställ a long title gets barely half the row and breaks
+   inside its words, and the card outgrows the screen. The title takes the whole row and the button stands beside the
+   meta line. Buttons stacked under the text already leave the title the row; below 16 rem the rule above applies. */
+@container sk-control (min-width: 16.01rem) and (max-width: 20rem) {
+  .sidekick-control .control-view--trash .control-row-primary {
+    grid-column: 1 / -1;
+  }
+
+  .sidekick-control
+    .control-view--trash
+    .control-row-action:not(.control-row-action--stacked) {
+    grid-area: 2 / 2;
+  }
 }
 
 /* A recalled fact is a sentence, and "Glöm anteckningen" is as wide as a third of a phone: beside it the text gets about

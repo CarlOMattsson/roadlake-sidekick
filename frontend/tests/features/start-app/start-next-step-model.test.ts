@@ -11,6 +11,7 @@ import {
   roundFor,
   sameDraft,
   taskTarget,
+  unsentLine,
   viewOf,
   withSkipped,
   withoutSkipped,
@@ -20,6 +21,7 @@ import {
 import {
   matterRead,
   matterStale,
+  matterUnsent,
   matterWithDraft,
   nextDraftBody,
   nextIds,
@@ -409,5 +411,53 @@ describe("fromCard", () => {
       origin: { text: "Från Start: ett utkast väntar på dig" },
     });
     expect(fromCard(matterWithDraft, "task", "x", sv, true)).toBeUndefined();
+  });
+});
+
+describe("a reply left as a draft at the service", () => {
+  const followUp: NextStepItem = {
+    ...matterStale,
+    draft: null,
+    unsent_at_service: { service: "outlook", saved_at: null },
+  };
+
+  it("is why the card is there, naming the service and that it is not sent", () => {
+    expect(reasonText(matterUnsent, now, sv).text).toBe(
+      "svaret ligger som utkast i Gmail, inte skickat",
+    );
+    expect(reasonText(matterUnsent, now, en).text).toBe(
+      "the reply is a draft in Gmail, not sent",
+    );
+  });
+
+  it("says when it was saved, and the whole of it on a card that is there for another reason", () => {
+    expect(unsentLine(matterUnsent, sv)).toMatch(/^Sparat .*14:05$/);
+    expect(unsentLine(matterUnsent, en)).toMatch(/^Saved .*14:05$/);
+    expect(unsentLine(followUp, sv)).toBe(
+      "Svaret ligger som utkast i Outlook, inte skickat.",
+    );
+    expect(unsentLine(followUp, en)).toBe(
+      "The reply is a draft in Outlook, not sent.",
+    );
+    expect(
+      unsentLine(
+        {
+          ...followUp,
+          unsent_at_service: {
+            service: "other",
+            saved_at: "2026-11-22T13:05:00Z",
+          },
+        },
+        sv,
+      ),
+    ).toMatch(
+      /^Svaret ligger som utkast i tjänsten, inte skickat\. Sparat .*14:05$/,
+    );
+  });
+
+  it("has no line without one, and leads to the matter", () => {
+    expect(unsentLine(matterStale, sv)).toBeUndefined();
+    const ways = { work: true, communications: true, read: true };
+    expect(cardPlan(matterUnsent, ways).primary).toBe("matter");
   });
 });

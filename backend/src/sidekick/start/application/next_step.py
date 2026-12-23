@@ -23,6 +23,7 @@ from sidekick.start.domain.next_step import (
     DraftCandidate,
     MatterCandidate,
     NextStepReason,
+    ServiceDraftCandidate,
     TaskCandidate,
     choose,
 )
@@ -56,6 +57,13 @@ class StartNextStepCommunications(ClosedRecord):
     """Only a draft that is current: a stale one is not offered for review."""
 
 
+# A reply saved as a draft at its service and not sent: the service's closed name and when. No
+# text, recipient or file name.
+class StartNextStepServiceDraft(ClosedRecord):
+    service: Literal["manual", "slack", "gmail", "outlook", "teams", "other"]
+    saved_at: datetime | None = None
+
+
 # The surfaces inside Sidekick the card may be opened in, with the ids each needs.
 class StartNextStepOpenIn(ClosedRecord):
     work: StartNextStepWork | None = None
@@ -74,6 +82,8 @@ class StartNextStepItem(ClosedRecord):
     checked_at: datetime | None = None
     """When the matter's source was last reviewed; None when it has none or was never reviewed."""
     draft: StartNextStepDraft | None = None
+    unsent_at_service: StartNextStepServiceDraft | None = None
+    """The matter's reply waits as a draft at the service; the owner sends or discards it there."""
     open_in: StartNextStepOpenIn
 
 
@@ -226,6 +236,7 @@ def _item(
         due_on=choice.due_on,
         checked_at=choice.checked_at,
         draft=None if draft is None else _draft(draft),
+        unsent_at_service=_service_draft(choice.unsent_at_service),
         open_in=StartNextStepOpenIn(
             work=None
             if choice.task_id is None
@@ -239,6 +250,14 @@ def _item(
                 draft_id=draft.id if draft is not None and current else None,
             ),
         ),
+    )
+
+
+def _service_draft(saved: ServiceDraftCandidate | None) -> StartNextStepServiceDraft | None:
+    if saved is None:
+        return None
+    return StartNextStepServiceDraft.model_validate(
+        {"service": saved.service, "saved_at": saved.saved_at}
     )
 
 

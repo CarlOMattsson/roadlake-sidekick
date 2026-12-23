@@ -598,12 +598,20 @@ export const bigShoppingBatch = {
 // for height (two-line titles, a two-line secondary line on a narrow phone).
 const longTitles = [titles[4], titles[9], titles[1], titles[2]];
 
+/**
+ * The clock of the trash card, at its longest words: the first row was deleted 59 minutes ago ("för 59 min sedan") and
+ * the third late last year, so its date carries the year ("31 dec 2026"). ONE_SCREEN_NOW does not move it.
+ */
+export const TRASH_NOW = new Date("2027-01-02T09:59:00Z");
+const trashedAt = (daysAgo: number) =>
+  new Date(Date.parse("2027-01-02T09:00:00Z") - daysAgo * day).toISOString();
+
 export const bigTrash = {
   items: range(0, 30).map((n) => ({
     kind: n % 2 ? "task" : "contact",
     id: uid(1, n),
     label: `${longTitles[n % longTitles.length]}`,
-    trashed_at: iso(-(n % 6)),
+    trashed_at: trashedAt(n % 6),
     version: 3,
   })),
   has_more: true,
@@ -679,6 +687,31 @@ export const memoryStatus = {
       excluded: 0,
     },
   ],
+};
+/** Paused memory at its fullest: all four sources on, each with records waiting and some that did not get through. */
+export const pausedMemoryStatus = {
+  ...memoryStatus,
+  settings: {
+    journal: true,
+    contacts: true,
+    projects: true,
+    tasks: true,
+    paused: true,
+    version: 3,
+  },
+  sources: [
+    ["journal_entry", 214, 112],
+    ["contact", 130, 34],
+    ["project", 18, 12],
+    ["task", 342, 127],
+  ].map(([kind, retained, pending]) => ({
+    kind,
+    retained,
+    pending,
+    failed: 2,
+    parked: 0,
+    excluded: 0,
+  })),
 };
 /** list_connections: six active (phones, tokens, webhooks, with long labels) and fourteen ended ones. */
 const connectionKinds = [

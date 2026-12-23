@@ -743,6 +743,10 @@ export type ToolResults = {
           | "draft_ready"
           | "priority";
         ref: string;
+        unsent_at_service: {
+          saved_at: string | null;
+          service: "manual" | "slack" | "gmail" | "outlook" | "teams" | "other";
+        } | null;
       }>;
       skipped_sources: Array<"tasks" | "communications">;
       status: "ready" | "partial" | "all_deferred" | "nothing";

@@ -51,6 +51,9 @@ type PendingOff = {
  * nothing and answers needs_confirmation with what would be deleted. Only the owner's explicit
  * "Delete the memory of ..." sends confirm: true; Cancel sends nothing.
  *
+ * A paused inline card leads with what waits, so its sources are a compact grid of name, On/Off and switch; the counts
+ * per source are in the full view.
+ *
  * Where the host offers recall_memory and exclude_from_memory, every source that is on also has "Show what Claude
  * remembers" (a read only sample with "Forget the <record>" per fact), and a search field asks the whole memory.
  */
@@ -105,6 +108,8 @@ export function MemoryView({
     recall && status.provider !== "off" ? recallTools(transport) : undefined;
   // New text is not added while memory is paused or the service is off, so what is queued is waiting, not on its way.
   const held = settings.paused || status.provider === "off";
+  // The paused inline card also says what resuming processes, so its sources take less room to stay one phone screen.
+  const brief = !recall && settings.paused;
 
   /**
    * Reads the status again. The read right after a confirmed switch-off may still show the old count,
@@ -227,7 +232,9 @@ export function MemoryView({
 
   return (
     <>
-      <div className="control-view">
+      <div
+        className={brief ? "control-view control-view--brief" : "control-view"}
+      >
         {/* The view's one message about the service, at its top: a service that does not answer is a warning with one
           action, to read the status again; a test service is for information and has none. The card cannot turn the
           service on. */}
@@ -273,6 +280,7 @@ export function MemoryView({
             status={status}
             labels={labels}
             outbox={transport.outbox === true}
+            brief={brief}
             onOpenJournal={
               onOpen
                 ? () => onOpen({ room: "journal", view: "day" })
@@ -356,21 +364,24 @@ export function MemoryView({
           {MEMORY_DOMAINS.map((domain) => {
             const on = settings[domain];
             const name = labels.domains[domain];
+            const state = on ? labels.domainOn : labels.domainOff;
             return (
               <ControlRow
                 key={domain}
                 primary={name}
                 secondary={
                   // The state leads the meta line: the switch carries no word of its own.
-                  on
-                    ? `${settings.paused ? labels.domainOnPaused : labels.domainOn} · ${countText(
+                  brief
+                    ? deleting.includes(domain)
+                      ? `${state} · ${labels.countDeleting}`
+                      : state
+                    : `${on && settings.paused ? labels.domainOnPaused : state} · ${countText(
                         status,
                         domain,
                         labels,
                         deleting.includes(domain),
                         held,
                       )}`
-                    : `${labels.domainOff} · ${countText(status, domain, labels, deleting.includes(domain), held)}`
                 }
                 below={
                   confirming?.domain === domain ? (

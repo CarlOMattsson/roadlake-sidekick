@@ -31,18 +31,22 @@ export function waitingCounts(status: MemoryStatus): WaitingCount[] {
  * Before "Resume memory": what will be processed, per kind, or that nothing waits. On a host with an outbox (the
  * phone) it says the count is the server's, so what is still on the phone comes on top. When entries wait and the card
  * can open other rooms, "Open Journal" leads to where an entry is kept out of memory (its menu), before the resume.
+ * The inline card without that way (`brief`) says in a line where to do it.
  */
 export function MemoryWaiting({
   status,
   labels,
   outbox,
   onOpenJournal,
+  brief = false,
 }: {
   status: MemoryStatus;
   labels: ControlLabels;
   /** The host keeps writes on the device until they are sent. */
   outbox: boolean;
   onOpenJournal: (() => void) | undefined;
+  /** The inline card. */
+  brief?: boolean;
 }) {
   const waiting = waitingCounts(status);
   const journal = waiting.some((row) => row.domain === "journal");
@@ -73,6 +77,8 @@ export function MemoryWaiting({
             {labels.waitingExclude}
           </p>
         </>
+      ) : journal && brief ? (
+        <p className="control-explain">{labels.waitingExcludeThere}</p>
       ) : null}
     </div>
   );

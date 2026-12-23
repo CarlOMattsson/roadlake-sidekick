@@ -351,6 +351,41 @@ describe("a reply saved as a draft at the service", () => {
     expect(sendMessage).toHaveBeenCalledOnce();
   });
 
+  it("lets the phone copy a request to check it, shown in full, that asks to send nothing", () => {
+    show(
+      { ...saved, attachments: [file("hemlig-lön.pdf")] },
+      { noChat: true, decisions: [], around: { item: item({ id: MATTER }) } },
+    );
+    const box = document.querySelector(".sk-copy-instruction")!;
+    expect(box.querySelector(".sk-copy-instruction__text p")?.textContent).toBe(
+      "Kontrollera i källan om mitt svar om ”Offerten”, som ligger som utkast i Gmail · Privat, har skickats eller kastats. Anteckna det i Sidekick som kontrollerat i källan bara om du har sett det där. Skicka inget. Går det inte att avgöra, anteckna inget.",
+    );
+    expect(
+      box.querySelector(".sk-copy-instruction__code")?.textContent,
+    ).toContain(MATTER);
+    expect(box.textContent).not.toContain("hemlig");
+    expect(box.querySelector("button")?.textContent).toBe(
+      "Kopiera instruktionen",
+    );
+  });
+
+  it("asks the same in English, and shows no instruction where Claude can be asked", () => {
+    show(saved, {
+      labels: communicationsEn,
+      noChat: true,
+      decisions: [],
+      around: { item: item({ id: MATTER }) },
+    });
+    expect(
+      document.querySelector(".sk-copy-instruction__text p")?.textContent,
+    ).toBe(
+      "Check in the source whether my reply about “Offerten”, saved as a draft in Gmail · Privat, has been sent or thrown away. Record it in Sidekick as checked in the source only if you have seen it there. Send nothing. If you can’t tell, record nothing.",
+    );
+    cleanup();
+    show(saved, { decisions: [], around: { item: item({ id: MATTER }) } });
+    expect(document.querySelector(".sk-copy-instruction")).toBeNull();
+  });
+
   it("says so when only a sending was approved", () => {
     show({ ...saved, destination: draftRecord().destination });
     expect(screen.getByText(/Du godkände att det skickades, men/)).toBeTruthy();
@@ -505,6 +540,7 @@ const MAY_SAY: Record<"sv" | "en", readonly RegExp[]> = {
     /bland utkast och skickat/gi,
     /lades som utkast eller skickades/gi,
     /inget mer kan skickas eller/gi,
+    /har skickats eller kastats/gi,
   ],
   en: [
     /you send it( from there)?( yourself)?/gi,
@@ -517,6 +553,7 @@ const MAY_SAY: Record<"sv" | "en", readonly RegExp[]> = {
     /among drafts and sent messages/gi,
     /saved as a draft or sent/gi,
     /nothing more can be sent or saved/gi,
+    /has been sent or thrown away/gi,
   ],
 };
 /** What is left of a text that names a sending, once what it may say is taken out. */

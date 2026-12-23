@@ -95,6 +95,8 @@ export type MemoryWaitingLabels = {
   waitingOpenJournal: string;
   /** Under it: why to go there before resuming. */
   waitingExclude: string;
+  /** The same in the inline card, where no button leads there: it names the room. */
+  waitingExcludeThere: string;
 };
 
 function countList(
@@ -118,6 +120,8 @@ export const memoryWaitingEn: MemoryWaitingLabels = {
   waitingOpenJournal: "Open Journal",
   waitingExclude:
     "Open an entry and choose Keep out of memory before you resume.",
+  waitingExcludeThere:
+    "To leave an entry out, first choose Keep out of memory on it in Journal.",
 };
 
 export const memoryWaitingSv: MemoryWaitingLabels = {
@@ -129,6 +133,8 @@ export const memoryWaitingSv: MemoryWaitingLabels = {
   waitingOpenJournal: "Öppna Dagbok",
   waitingExclude:
     "Öppna en anteckning och välj Håll utanför minnet innan du återupptar.",
+  waitingExcludeThere:
+    "Ska en anteckning inte med? Välj först Håll utanför minnet på den i Dagbok.",
 };
 
 export const memoryNotesEn: MemoryNoteLabels = {

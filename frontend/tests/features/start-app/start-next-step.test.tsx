@@ -19,6 +19,7 @@ import { StartRoom } from "@/features/start-app/room";
 import {
   matterRead,
   matterStale,
+  matterUnsent,
   matterWithDraft,
   nextDraftBody,
   nextIds,
@@ -342,6 +343,46 @@ describe("Nästa steg on the Start home view", () => {
       origin: { text: expect.stringMatching(/^Från Start: \S/) as string },
     });
   });
+
+  it.each([
+    [
+      "sv",
+      "svaret ligger som utkast i Gmail, inte skickat",
+      /^Sparat .*14:05$/,
+      "Öppna ärendet",
+      "Från Start: ",
+    ],
+    [
+      "en",
+      "the reply is a draft in Gmail, not sent",
+      /^Saved .*14:05$/,
+      "Open the matter",
+      "From Home: ",
+    ],
+  ] as const)(
+    "says that a reply waits unsent at the service and when it was saved, and leads to the matter (%s)",
+    async (locale, why, saved, open, from) => {
+      setLocale(locale);
+      const onNavigate = vi.fn();
+      const { transport } = homeOf(startWithNext(nextStep([matterUnsent])));
+      renderRoom(transport, onNavigate);
+      const section = await nextSection();
+      expect(within(section).getByText(why)).toBeTruthy();
+      expect(within(section).getByText(saved)).toBeTruthy();
+      expect(
+        within(section).queryByRole("button", {
+          name: /Läs förslaget|Read the draft/,
+        }),
+      ).toBeNull();
+      fireEvent.click(within(section).getByRole("button", { name: open }));
+      expect(onNavigate).toHaveBeenCalledWith({
+        room: "communications",
+        data: { focus_item_id: nextIds.matterUnsent },
+        label: matterUnsent.headline,
+        origin: { text: `${from}${why}` },
+      });
+    },
+  );
 
   it("skips a card for this round, takes it back with Ångra and goes through a whole round", async () => {
     const { transport } = homeOf(startWithNext(nextStep(roundOfThree)));
