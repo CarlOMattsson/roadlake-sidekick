@@ -8,8 +8,6 @@ import {
   noticeParts,
   openDraft,
   saveLine,
-  saveWrite,
-  shouldAutosave,
   withdrawnOf,
   type DraftEditor,
   type ServerDraft,
@@ -20,6 +18,10 @@ import type {
   DraftText,
 } from "@/features/communications-app/transport";
 import { recipientChange } from "@/features/communications-app/recipient-change";
+import {
+  saveWrite,
+  shouldAutosave,
+} from "@/features/communications-app/draft-save";
 import { NO_DESTINATION, NO_DETAILS } from "./draft-fixtures";
 
 // Fixtures: UUID-like ids and fixed ISO times. No personal data.
@@ -683,5 +685,69 @@ describe("draftReducer: an approval the draft has lost", () => {
     expect(draftNotice(editor, read)).toBe("withdrawn");
     expect(noticeParts(editor, read)).toEqual(["recipients"]);
     expect(recipientChange(editor, read)).toBeNull();
+  });
+});
+
+describe("draftReducer: a change that comes while the owner confirms", () => {
+  const ready = server({
+    state: "ready_for_review",
+    recipients: ["anna@example.org"],
+    subject: "Offer",
+  });
+  const moved = server({
+    version: 2,
+    digest: "digest-2",
+    state: "ready_for_review",
+    recipients: ["anna@example.org", "Bo <bo@example.org>"],
+    subject: "Offer",
+  });
+  /** The owner taps Approve, and the server refuses it because the draft moved on. */
+  const refused = (state: DraftEditor, conflict = true) =>
+    draftReducer(
+      draftReducer(state, { type: "decideStarted", decision: "approve" }),
+      { type: "decideFailed", currentVersion: 2, conflict },
+    );
+
+  it("says nothing was approved, and names who was added against the copy under review", () => {
+    const next = loaded(refused(clean(ready)), moved);
+    expect(next.notice).toBe("interrupted");
+    expect(next.refused).toBeNull();
+    expect(draftNotice(next, moved)).toBe("interrupted");
+    expect(noticeParts(next, moved)).toEqual(["recipients"]);
+    expect(recipientChange(next, moved)).toEqual({
+      added: ["Bo <bo@example.org>"],
+      removed: [],
+    });
+  });
+
+  it("keeps saying so through a second change, and stops once the owner types", () => {
+    const first = loaded(refused(clean(ready)), moved);
+    const again = server({
+      version: 3,
+      digest: "digest-3",
+      state: "ready_for_review",
+      recipients: ["anna@example.org", "Bo <bo@example.org>"],
+      subject: "Offer, again",
+    });
+    const second = loaded(first, again);
+    expect(second.notice).toBe("interrupted");
+    expect(second.changes).toEqual(["recipients", "subject"]);
+    expect(recipientChange(second, again)?.added).toEqual([
+      "Bo <bo@example.org>",
+    ]);
+    expect(typed(second, "New words").notice).toBeNull();
+  });
+
+  it("is a plain change when the approval failed for another reason than the change", () => {
+    const next = loaded(refused(clean(ready), false), moved);
+    expect(next.notice).toBe("changed");
+  });
+
+  it("is a plain change under review when no approval ran into it", () => {
+    const next = loaded(clean(ready), moved);
+    expect(next.notice).toBe("changed");
+    expect(recipientChange(next, moved)?.added).toEqual([
+      "Bo <bo@example.org>",
+    ]);
   });
 });

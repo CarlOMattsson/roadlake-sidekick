@@ -101,6 +101,11 @@
   overflow-wrap: anywhere;
 }
 /* Open: a muted label per kind in the label role of «Dagen i korthet» (15,4/600), 12 above it, and the rows' 6 under. */
+.sidekick-journal .journal-done-lead {
+  margin: var(--sk-s1) 0 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
 .sidekick-journal .journal-done-label {
   margin: var(--sk-s3) 0 0;
   font: var(--sk-weight-semibold) var(--sk-type-meta-size) /

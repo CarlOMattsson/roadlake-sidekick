@@ -35,6 +35,7 @@ const status: MemoryStatus = {
     projects: true,
     tasks: false,
     paused: false,
+    paused_at: null,
     version: 4,
   },
   provider: "hindsight",
@@ -46,6 +47,7 @@ const status: MemoryStatus = {
       failed: 0,
       parked: 0,
       excluded: 0,
+      oldest_pending_at: null,
     },
   ],
 };

@@ -40,6 +40,7 @@ import { useWriteForms } from "./shopping-view-parts/use-write-forms";
 import { useItemTrash } from "./shopping-view-parts/use-item-trash";
 import { useQuickChanges } from "./shopping-view-parts/use-quick-changes";
 import { useTickReceipt } from "./shopping-view-parts/use-tick-receipt";
+import { useBackOnline } from "./shopping-view-parts/use-back-online";
 import { OfflineCopy, ViewNotices } from "./shopping-view-parts/view-notices";
 import {
   useWideFrame,
@@ -204,6 +205,7 @@ export function ShoppingView({
   // The changes of this list still waiting on the phone (purchases, and items added offline): counted where the list
   // says how far it is, so they are seen also when the bought ones are folded away.
   const waitingCount = items.filter((item) => item.id in waiting).length;
+  useBackOnline(read, waiting, receipt, t);
   const toggle = useTickReceipt({
     labels: t,
     receipt,
@@ -267,6 +269,7 @@ export function ShoppingView({
     editing: editor.editing,
     editorByKey: editor.editorByKey,
     registerRow: editor.registerRow,
+    followRow: editor.followRow,
     contacts: transport.contacts,
     stores: view.stores,
     lists: lists

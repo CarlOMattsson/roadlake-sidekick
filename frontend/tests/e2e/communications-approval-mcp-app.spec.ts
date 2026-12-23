@@ -422,7 +422,12 @@ test("a text that changed before the tap is shown, and asks for a new one; offli
     exact: true,
   });
   await approve.click();
-  await expect(app.getByText("Utkastet har ändrats")).toBeVisible();
+  await expect(app.getByText("Inget godkändes", { exact: true })).toBeVisible();
+  await expect(
+    app.getByText(
+      /Utkastet ändrades medan du bekräftade\. .*Läs det igen innan du godkänner\./,
+    ),
+  ).toBeVisible();
   await expect(app.locator(".comm-letter")).toContainText("Vi tackar nej");
   await expect(approve).toBeVisible();
   await settled(app);

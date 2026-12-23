@@ -50,10 +50,11 @@ DECIDE_DESCRIPTION = "The owner's decision about one reply draft, made in the ap
 BEGIN_DESCRIPTION = (
     "Use when the user asks you to send a reply they approved in the app. First read the "
     "conversation again in its source; if something new came, send nothing and set the draft to "
-    "ready_for_review. Takes the draft's one attempt and answers with the exact approved reply: "
-    "send it unchanged, to those recipients only, with the source's own connector, then call "
-    "record_communication_delivery. A refusal, or no reply in the answer, means send nothing. "
-    "Sidekick itself sends nothing."
+    "ready_for_review. Takes the draft's one attempt and answers with the exact approved reply. "
+    "If draft.digest in the answer differs from the digest you sent, send nothing. Otherwise send "
+    "the reply unchanged, to those recipients only, with the source's own connector, then call "
+    "record_communication_delivery. A refusal or no reply: send nothing. Sidekick itself sends "
+    "nothing."
 )
 RECORD_DESCRIPTION = (
     "Say what became of an attempt: sent, failed (with error_code) or unknown when you cannot "

@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 
+/** A paragraph of the detail: a sentence, or one case of several led by its own words in weight ("Byter du telefon?"). */
+export type ConfirmLine = string | { lead: string; text: string };
+
 /** The most titles the question lists; the rest are counted ("and 3 more"). */
 const LISTED_TITLES = 5;
 
@@ -39,7 +42,7 @@ export function ConfirmErase({
   /** The weightiest consequence, said before the rest ("Det går inte att ångra."). */
   final?: string;
   /** One sentence, or several that each stand as a paragraph. */
-  detail?: string | readonly string[];
+  detail?: string | readonly ConfirmLine[];
   note?: string;
   yes: string;
   no: string;
@@ -117,7 +120,13 @@ export function ConfirmErase({
           id={`${detailId}-${index}`}
           className="control-confirm-detail"
         >
-          {line}
+          {typeof line === "string" ? (
+            line
+          ) : (
+            <>
+              <strong>{line.lead}</strong> {line.text}
+            </>
+          )}
         </p>
       ))}
       {note ? (

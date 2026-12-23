@@ -6,7 +6,7 @@ import { useDoneHandoff } from "../shared/done-handoff";
 import { WorkEmpty } from "../shared/work-empty";
 import { type WorkLabels } from "../shared/labels";
 import { RowMenuTip } from "../shared/row-menu";
-import { cardKey } from "../shared/work-items";
+import { cardKey, recordOfItem } from "../shared/work-items";
 import {
   type WorkAgendaFrame,
   type WorkFrame,
@@ -41,7 +41,11 @@ import {
   type AgendaControls,
 } from "./parts/use-agenda-layout";
 import { useAgendaSelection } from "./parts/use-agenda-selection";
-import { useBesideRecord, useSplitList } from "../../mcp-apps/ui/split-layout";
+import {
+  recordKey,
+  useBesideRecord,
+  useSplitList,
+} from "../../mcp-apps/ui/split-layout";
 import { frameFor } from "../shared/work-items";
 import { useMounted } from "../../mcp-apps/ui/use-mounted";
 import { useAgendaSession } from "./parts/use-agenda-session";
@@ -289,9 +293,14 @@ export function AgendaView({
       const record = page.items.find((item) => cardKey(item) === key);
       if (!record) return undefined;
       const undo = rowUndo(ctx, rows.current(record), entry);
+      const row = recordOfItem(record);
       return {
         message: undo.receipt,
-        undo: undo.action && { label: t.agendaUndo, onUndo: undo.action },
+        undo: undo.action && {
+          label: t.agendaUndo,
+          onUndo: undo.action,
+          ...(row ? { record: recordKey(row) } : {}),
+        },
       };
     },
     onEnd: rows.expire,

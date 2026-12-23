@@ -111,7 +111,7 @@ describe("InlineCard", () => {
     const list = within(card).getByRole("list", { name: "Ärenden" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows.map((item) => item.textContent)).toEqual([
-      "FörstaSvar · Anna Andersson",
+      "FörstaAnna Andersson · Svar",
       "AndraSvar · Höstens upphandling",
       "TredjeSvar",
     ]);
@@ -157,7 +157,7 @@ describe("InlineCard", () => {
 });
 
 describe("card row meta", () => {
-  it("orders time, need, draft, person and project, with a late follow-up as the overdue part", () => {
+  it("orders time, person, need, draft and project, with a late follow-up as the overdue part", () => {
     const late = cardRowMeta(
       row({
         follow_up_on: "2026-11-29",
@@ -169,7 +169,7 @@ describe("card row meta", () => {
       NOW,
     );
     expect(late.overdue).toBe("2 dagar försenad");
-    expect(late.rest).toEqual(["Följ upp", "Bo Berg", "Budget 2027"]);
+    expect(late.rest).toEqual(["Bo Berg", "Följ upp", "Budget 2027"]);
     const today = cardRowMeta(
       row({
         follow_up_on: "2026-12-01",
@@ -179,7 +179,8 @@ describe("card row meta", () => {
       NOW,
     );
     expect(today.overdue).toBeNull();
-    expect(today.rest).toEqual(["följ upp idag", "Svar", "utkast att granska"]);
+    // A draft says that a reply is needed: "Svar" is not said beside it.
+    expect(today.rest).toEqual(["följ upp idag", "utkast att granska"]);
     const later = cardRowMeta(
       row({ follow_up_on: "2026-12-03" }),
       communicationsEn,

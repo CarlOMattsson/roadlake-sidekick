@@ -216,6 +216,36 @@ def test_write_creates_one_entry_and_a_retry_with_the_same_key_replays_it() -> N
 
 
 @pytest.mark.integration
+def test_an_entry_written_from_the_phone_can_be_kept_out_of_memory_from_the_first_save() -> None:
+    app = companion_app()
+    user_id = owner(app)
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id)
+        kept = client.post(
+            ENTRIES,
+            headers=write_headers(token, "journal-memory-0001"),
+            json=body(memory_excluded=True),
+        )
+        plain = client.post(
+            ENTRIES,
+            headers=write_headers(token, "journal-memory-0002"),
+            json=body(title="Vanlig rubrik"),
+        )
+        refused = client.post(
+            ENTRIES,
+            headers=write_headers(token, "journal-memory-0003"),
+            json=body(title="Fel typ", memory_excluded="kanske"),
+        )
+        kept_back = client.get(f"{ENTRIES}/{kept.json()['entry']['id']}", headers=bearer(token))
+    assert kept.status_code == 200, kept.text
+    assert kept.json()["entry"]["memory_excluded"] is True
+    assert plain.json()["entry"]["memory_excluded"] is False
+    assert kept_back.json()["entry"]["memory_excluded"] is True
+    assert refused.status_code == 422
+    assert "Fel typ" not in refused.text
+
+
+@pytest.mark.integration
 def test_update_appends_replaces_and_refuses_stale_foreign_and_empty_replace() -> None:
     app = companion_app()
     user_id = owner(app)

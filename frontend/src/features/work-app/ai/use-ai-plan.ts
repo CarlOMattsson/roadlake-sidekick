@@ -28,8 +28,8 @@ import { serverRunActive, useAiServerRun } from "./use-ai-server-run";
 
 export type AiPlanPhase = "loading" | "ready" | "error";
 /**
- * The approval click: what it last did. A failure keeps its closed reason; `conflict` means the digest was stale;
- * `moved` means the answer came back with other content than the version the owner approved (a change while the phone
+ * The approval click: what it last did. A failure keeps its closed reason; `conflict` means the digest was stale, so
+ * nothing was approved and the plan is read again at once; `moved` means the answer came back with other content than the version the owner approved (a change while the phone
  * asked for its screen lock).
  */
 export type AiApproval = "idle" | "busy" | "approved" | "moved" | WriteFailure;
@@ -250,7 +250,15 @@ export function useAiPlan(
           setApproval("moved");
         },
         (error: unknown) => {
-          if (mounted.current) setApproval(writeFailure(error));
+          if (!mounted.current) return;
+          const failure = writeFailure(error);
+          setApproval(failure);
+          // The plan changed between the read and the approval: it is read again at once, so what changed is listed
+          // under the plan's state before anything can be approved, and the next click starts over with a new key.
+          if (failure === "conflict") {
+            pending.current = undefined;
+            reload();
+          }
         },
       )
       .finally(() => flight.leave());
@@ -264,13 +272,6 @@ export function useAiPlan(
     setReads((n) => n + 1);
     setStepsKey((n) => n + 1);
   }, []);
-
-  /** A conflict on approve: the plan is read again and the click starts over with a new key. */
-  function reloadAfterConflict() {
-    pending.current = undefined;
-    setApproval("idle");
-    reload();
-  }
 
   const byStep = useMemo(() => {
     const steps = new Map<string, WorkAiPlanStep>();
@@ -316,7 +317,6 @@ export function useAiPlan(
     showChange,
     /** What changed since the owner read or approved the plan, while it differs; undefined when nothing is known to. */
     comparison,
-    reloadAfterConflict,
     reviewed,
     byStep,
     stepsKey,

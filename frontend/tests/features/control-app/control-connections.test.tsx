@@ -187,7 +187,7 @@ afterEach(() => cleanup());
 describe("the connection in use (current)", () => {
   const thisPhone: ConnectionRecord = { ...tablet, current: true };
 
-  it("marks this phone in place of its kind, puts it first, and offers no Återkalla but says where to disconnect it", () => {
+  it("marks this phone in place of its kind, puts it first, and offers no Återkalla but says how a switch goes", () => {
     const { transport } = makeTransport();
     renderView({ items: [phone, thisPhone], truncated: false }, transport);
 
@@ -198,7 +198,7 @@ describe("the connection in use (current)", () => {
     expect(within(rows[0]!).getByText("Den här telefonen")).toBeVisible();
     expect(
       within(rows[0]!).getByText(
-        /Du kopplar från den här telefonen i Inställningar\./,
+        /Byter du telefon\? Para ihop den nya först\. Koppla sedan från den här i Inställningar, när det som väntar här har skickats\./,
       ),
     ).toBeVisible();
     // The server never lets a device revoke itself, so the row has no button that would only be refused.
@@ -243,7 +243,9 @@ describe("the connection in use (current)", () => {
 
     expect(screen.getByText("This phone")).toBeVisible();
     expect(
-      screen.getByText(/You disconnect this phone in Settings\./),
+      screen.getByText(
+        /Switching phones\? Pair the new one first\. Then disconnect this one in Settings, once what waits here has been sent\./,
+      ),
     ).toBeVisible();
   });
 });
@@ -287,6 +289,13 @@ describe("the list of connections", () => {
       screen.getByRole("button", { name: "Återkalla Pixel Watch" }),
     );
     expect(screen.getByText(controlSv.revokeWatchDetail)).toBeVisible();
+    // A watch keeps no drafts: one line on what waits there, no switching or lost cases.
+    expect(
+      screen.getByText(
+        "Ändringar som fortfarande väntar på Pixel Watch kommer inte fram till servern.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText("Byter du telefon?")).toBeNull();
   });
 
   it("still calls a phone that may also read only today's tasks a phone", () => {
@@ -439,6 +448,82 @@ describe("the states of the view", () => {
   });
 });
 
+describe("switching phones and a lost phone", () => {
+  /** The question's paragraphs, each as its text and the words it leads with in weight. */
+  async function askFor(
+    items: ConnectionRecord[],
+    labels: ControlLabels = controlSv,
+  ) {
+    const user = userEvent.setup();
+    const { transport, revokeConnection } = makeTransport();
+    renderView({ items, truncated: false }, transport, { labels });
+    await user.click(
+      screen.getByRole("button", { name: labels.revokeLabel("Pixel 8") }),
+    );
+    const question = screen.getByRole("group", {
+      name: new RegExp(
+        `^${labels.revokeQuestion("Pixel 8").replace("?", "\\?")} `,
+      ),
+    });
+    const lines = [...question.querySelectorAll(".control-confirm-detail")];
+    return {
+      user,
+      question,
+      revokeConnection,
+      texts: lines.map((line) => line.textContent),
+      leads: lines.map((line) => line.querySelector("strong")?.textContent),
+    };
+  }
+
+  it("tells the two cases apart, each led by its own words, between the loss of access and what stays", async () => {
+    const { texts, leads } = await askFor([phone, token]);
+
+    expect(leads).toEqual([
+      undefined,
+      "Byter du telefon?",
+      "Borttappad telefon?",
+      undefined,
+    ]);
+    // Not from a phone: the new phone may still have to be paired.
+    expect(texts[1]).toBe(
+      "Byter du telefon? Para ihop den nya telefonen och öppna Sidekick på Pixel 8 med nät först, så att det som väntar där skickas.",
+    );
+    expect(texts[2]).toBe(
+      "Borttappad telefon? Återkalla nu. Ändringar som bara finns på Pixel 8 kommer inte fram till servern. Utkasten där är krypterade och raderas med sina nycklar nästa gång telefonen når servern.",
+    );
+    expect(texts[3]).toBe(controlSv.revokeScope);
+  });
+
+  it("does not ask to pair the new phone when the question is asked on a paired phone", async () => {
+    const { texts } = await askFor([phone, { ...tablet, current: true }]);
+
+    expect(texts[1]).toBe(
+      "Byter du telefon? Öppna Sidekick på Pixel 8 med nät först, så att det som väntar där skickas.",
+    );
+  });
+
+  it("revokes at once on the owner's yes, with no check of the phone first", async () => {
+    const { user, question, revokeConnection } = await askFor([phone]);
+
+    await user.click(
+      within(question).getByRole("button", { name: "Återkalla" }),
+    );
+    expect(revokeConnection).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the same in English", async () => {
+    const { texts, leads } = await askFor([phone, token], controlEn);
+
+    expect(leads.slice(1, 3)).toEqual(["Switching phones?", "Lost the phone?"]);
+    expect(texts[1]).toBe(
+      "Switching phones? Pair the new phone and open Sidekick on Pixel 8 with a network first, so what waits there is sent.",
+    );
+    expect(texts[2]).toBe(
+      "Lost the phone? Revoke now. Changes that are only on Pixel 8 won’t reach the server. The drafts there are encrypted and are erased with their keys the next time the phone reaches the server.",
+    );
+  });
+});
+
 describe("Återkalla", () => {
   it("asks first, names the connection and what it costs, takes focus, and calls nothing yet", async () => {
     const user = userEvent.setup();
@@ -459,7 +544,7 @@ describe("Återkalla", () => {
       "Det gäller bara åtkomsten. Det som redan finns på servern och Sidekicks minne ändras inte.",
     );
     expect(question).toHaveTextContent(
-      "Ändringar som fortfarande väntar på Pixel 8 kommer inte fram till servern.",
+      "Ändringar som bara finns på Pixel 8 kommer inte fram till servern.",
     );
     // The row's own line names which Pixel 8 it is, in the question too.
     expect(within(question).getByText(/^Telefon · /)).toBeInTheDocument();

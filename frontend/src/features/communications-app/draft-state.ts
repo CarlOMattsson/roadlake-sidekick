@@ -12,7 +12,6 @@
  * again, and nothing more is decided on a copy that is known to be old.
  */
 import type { ConfirmationRefusal } from "../mcp-apps/ui/confirmation-text";
-import { hiddenIn } from "./hidden-text";
 import { draftIsNews, stateAfter } from "./queue-state";
 import type { Withdrawn, WithdrawnFacts } from "./recipient-change";
 import type {
@@ -22,7 +21,6 @@ import type {
   DraftState,
   DraftSummary,
   DraftText,
-  DraftWrite,
   ReplyTarget,
   SourceKind,
 } from "./transport";
@@ -189,22 +187,24 @@ export type DraftEditor = {
   deciding: Decision | null;
   /** The decision that did not go through, or whose answer was lost; the matter is read again to tell. */
   refused: Decision | null;
+  /** The last decision was refused because the draft had moved on (`conflict`): a change found by it is `interrupted`. */
+  conflicted: boolean;
   /** The decision the phone did not send because the owner's confirmation gave no yes; nothing happened, so nothing is read again. */
   confirmation: ConfirmationRefusal | null;
   /**
    * Why what the owner was about to review, or had approved, is no longer that, as only this screen saw it: another
-   * text or destination under a review (`changed`), or 24 hours have passed (`lapsed`). An approval a change took is
-   * the server's to say (ServerDraft.withdrawn, see draftNotice).
+   * text or destination under a review (`changed`; `interrupted` when an approval ran into it), or 24 hours have passed
+   * (`lapsed`). An approval a change took is the server's to say (ServerDraft.withdrawn, see draftNotice).
    */
-  notice: "changed" | "lapsed" | null;
+  notice: "changed" | "interrupted" | "lapsed" | null;
   /**
    * What this screen saw change while a `changed` notice or the server's mark of a lost approval stood. It adds to the
    * server's parts where it saw more (a second change after the one that took the approval); empty otherwise.
    */
   changes: readonly DraftPart[];
   /**
-   * The recipients of the approved copy, when this screen held it as the change that took the approval came; null
-   * otherwise. The server keeps which parts changed, not who was added or removed (see `recipientChange`).
+   * The recipients of the approved copy, when this screen held it as the change that took the approval came, or of the
+   * copy under review; null otherwise. The server keeps which parts changed, not who (see `recipientChange`).
    */
   approvedRecipients: readonly string[] | null;
 };
@@ -222,6 +222,7 @@ export type DraftAction =
   | {
       type: "decideFailed";
       currentVersion?: number;
+      conflict?: boolean;
       confirmation?: ConfirmationRefusal;
     }
   | { type: "ended" }
@@ -239,6 +240,7 @@ export const EMPTY_EDITOR: DraftEditor = {
   stale: false,
   deciding: null,
   refused: null,
+  conflicted: false,
   confirmation: null,
   notice: null,
   changes: [],
@@ -319,7 +321,13 @@ function sameText(
 
 /** What a fresh read says of the copy the owner was looking at (see DraftEditor.notice), and what changed in it. */
 function noticeAfter(
-  { server: held, notice, changes, approvedRecipients }: DraftEditor,
+  {
+    server: held,
+    notice,
+    changes,
+    approvedRecipients,
+    conflicted,
+  }: DraftEditor,
   draft: ServerDraft | null,
 ): Pick<DraftEditor, "notice" | "changes" | "approvedRecipients"> {
   const none = { notice: null, changes: [], approvedRecipients: null };
@@ -330,7 +338,9 @@ function noticeAfter(
       held.state === "approved"
         ? null
         : held.state === "ready_for_review"
-          ? "changed"
+          ? conflicted || notice === "interrupted"
+            ? "interrupted"
+            : "changed"
           : notice;
     if (next === null && draft.withdrawn === null) return none;
     // A second change under the same notice, or the same lost approval, adds to what the first one named.
@@ -343,15 +353,13 @@ function noticeAfter(
         ...(goesOn ? changes : []),
         ...changedParts(held, draft),
       ]),
-      // The copy that was approved is the one to compare with for as long as the same lost approval stands.
-      approvedRecipients:
-        draft.withdrawn === null
-          ? null
-          : held.state === "approved"
-            ? held.recipients
-            : goesOn
-              ? approvedRecipients
-              : null,
+      // The copy that was approved, or the one under review, is the one to compare with for as long as the same notice or
+      // lost approval stands.
+      approvedRecipients: goesOn
+        ? approvedRecipients
+        : held.state === "approved" || draft.withdrawn === null
+          ? held.recipients
+          : null,
     };
   }
   return draft.state === "approved"
@@ -360,7 +368,7 @@ function noticeAfter(
 }
 
 /** Why the copy on screen is not what the owner was about to approve, or had approved. */
-export type DraftNotice = "changed" | "withdrawn" | "lapsed";
+export type DraftNotice = "changed" | "interrupted" | "withdrawn" | "lapsed";
 
 /**
  * The notice over the draft: the server's mark of a lost approval while the draft waits for another, so a reload and
@@ -526,6 +534,7 @@ export function draftReducer(
         ...state,
         deciding: null,
         refused: state.deciding,
+        conflicted: state.deciding === "approve" && action.conflict === true,
         stale: true,
         ...(action.currentVersion !== undefined
           ? { atLeast: action.currentVersion }
@@ -580,33 +589,4 @@ export function draftReducer(
     case "takeTheirs":
       return state.conflict ? { ...editorFrom(state.conflict) } : state;
   }
-}
-
-/** The write that saves the text on screen (and a state, if one is asked). */
-export function saveWrite(
-  state: DraftEditor,
-  itemId: string,
-  nextState?: DraftState,
-): DraftWrite {
-  const text = { body: state.body, label: state.label };
-  if (state.server === null)
-    return { itemId, text, ...(nextState ? { state: nextState } : {}) };
-  return {
-    draftId: state.server.id,
-    expectedVersion: state.server.version,
-    ...(state.dirty ? { text } : {}),
-    ...(nextState ? { state: nextState } : {}),
-  };
-}
-
-/** Whether the debounced save may run now. The server refuses hidden characters: the owner takes them out first. */
-export function shouldAutosave(state: DraftEditor): boolean {
-  return (
-    state.dirty &&
-    !state.saving &&
-    state.conflict === null &&
-    !state.stale &&
-    !(state.server && isLocked(state.server.state)) &&
-    hiddenIn(state.body).length === 0
-  );
 }

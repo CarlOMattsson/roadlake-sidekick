@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from sidekick.lifecycle.application.service import LIFECYCLE_SCOPES, RecordLifecycleService
-from sidekick.lifecycle.domain import RecordKind, TrashItem
+from sidekick.lifecycle.domain import NEVER_REMOVED, RecordKind, TrashItem
 from sidekick.shared.errors import ConflictError, NotFoundError, ValidationError
 from sidekick.shared.types import Actor
 
@@ -33,12 +33,9 @@ REMOVAL_ORDER: tuple[RecordKind, ...] = (
     RecordKind.LIBRARY_ITEM,
     RecordKind.LIBRARY_PAGE,
 )
-#: The application role holds no DELETE on the shopping or Journal entry tables (a Journal entry is
-#: never erased by the runtime), so these are never removed here; the sweep counts them as kept.
-#: The photos of a trashed entry are erased, though: see `_sweep_entry_photos`.
-NOT_REMOVABLE: frozenset[RecordKind] = frozenset(
-    {RecordKind.SHOPPING_ITEM, RecordKind.JOURNAL_ENTRY}
-)
+#: Never removed here (see `NEVER_REMOVED`); the sweep counts them as kept. The photos of a trashed
+#: entry are erased, though: see `_sweep_entry_photos`.
+NOT_REMOVABLE: frozenset[RecordKind] = NEVER_REMOVED
 
 _PAGE = 100
 

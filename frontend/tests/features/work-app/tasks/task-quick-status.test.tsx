@@ -6,7 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import { ownerDayPlus, ownerEndOfDay } from "@/features/mcp-apps/ui/due";
 import { hierarchyDetailLabelsEn } from "@/features/work-app/hierarchy/hierarchy-detail-labels";
@@ -391,6 +391,15 @@ const FROZEN_NOW = new Date("2026-11-12T10:00:00.000Z");
 const END_OF_TOMORROW = "2026-11-13T22:59:00.000Z";
 
 describe("TaskFrame due date", () => {
+  // inDays() and the component read the same clock, so the year shown for a date never depends on the day the suite runs.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FROZEN_NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("puts how late a passed date is on its own line above the chips, and a coming date shows only the date, with no Förföll or Förfaller prefix", async () => {
     const past = inDays(-5);
     const { unmount } = render(
@@ -509,11 +518,6 @@ describe("TaskFrame due date", () => {
   });
 
   it("offers Add date without a due date, and Tomorrow writes due_at 23:59 tomorrow through update_task", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(FROZEN_NOW);
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
     const work = transport({
       updateTask: vi.fn().mockResolvedValue({
         task: { ...taskA, due_at: END_OF_TOMORROW, version: 2 },

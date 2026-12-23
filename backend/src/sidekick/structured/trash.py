@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import Field
 
 from sidekick.lifecycle import RecordKind, TrashItem
+from sidekick.lifecycle.domain import RemovalBlock
 from sidekick.shared.types import Actor
 from sidekick.structured.base import Output
 
@@ -79,8 +80,21 @@ class TrashItemRecord(Output):
     version: int
 
 
+class TrashListItemRecord(TrashItemRecord):
+    """A trashed record as the list shows it, with whether deleting it for good would take it."""
+
+    erasable: bool | None = Field(
+        default=None,
+        description="Whether deleting it for good in the app would take it now; null: not judged.",
+    )
+    kept_reason: RemovalBlock | None = Field(
+        default=None,
+        description="Why it would stay: has_descendants, linked or never_removed.",
+    )
+
+
 class TrashListResult(Output):
-    items: list[TrashItemRecord]
+    items: list[TrashListItemRecord]
     has_more: bool = False
     next_cursor: str | None = None
 
@@ -95,6 +109,14 @@ def trash_item_record(item: TrashItem, scopes: frozenset[str]) -> TrashItemRecor
         untrusted_label=readable and item.kind in UNTRUSTED_LABEL_KINDS,
         trashed_at=item.trashed_at,
         version=item.version,
+    )
+
+
+def trash_list_item_record(item: TrashItem, scopes: frozenset[str]) -> TrashListItemRecord:
+    return TrashListItemRecord(
+        **trash_item_record(item, scopes).model_dump(),
+        erasable=item.erasable,
+        kept_reason=item.kept_reason,
     )
 
 
@@ -114,7 +136,7 @@ def list_trash_structured(
         actor, kind=kind, limit=limit, within=within & TRASHABLE_KINDS, cursor=cursor
     )
     return TrashListResult(
-        items=[trash_item_record(item, actor.scopes) for item in page.items],
+        items=[trash_list_item_record(item, actor.scopes) for item in page.items],
         has_more=page.next_cursor is not None,
         next_cursor=page.next_cursor,
     )

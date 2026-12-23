@@ -66,6 +66,7 @@ export function StoreRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+
   // Fullscreen: the rows are one Tab stop, the arrow keys move over them (use-row-keys.ts).
   const { line, onKeyDown, onFocus } = useRowKeys(item, env, quick);
   return (
@@ -166,7 +167,11 @@ export function StoreRow({
             type="button"
             className="sk-btn sk-btn--quiet sk-btn--compact shopping-row-undo"
             aria-label={t.undoBoughtNamed(item.name)}
-            onClick={() => env.onToggle(item)}
+            onClick={() => {
+              // Undo goes away with its press, and the row may move back among the open items: the focus follows it.
+              env.followRow(item.id, true);
+              env.onToggle(item);
+            }}
           >
             {t.undoPurchase}
           </button>

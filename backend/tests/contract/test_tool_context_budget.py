@@ -121,7 +121,11 @@ CHARS_PER_TOKEN = 3.5
 # `restore_read_next_at` on `update_library_item`: the earlier times the app sends back so an undone
 # source keeps its place in Read next, about 70 tokens with the line that says they are the app's);
 # measured 39 068, rounded up. The Library room is opt-in.
-TOKEN_BUDGET = 39_100
+# 2026-12-17: raised to 39 200 for `memory_excluded` on `write_journal_entry` (an entry saved
+# already kept out of memory), the digest comparison the hand-over of a reply asks of the client,
+# and the line in `get_memory_status` about how long the oldest waiting record has waited;
+# measured 39 144, rounded up.
+TOKEN_BUDGET = 39_200
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -232,7 +236,12 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # next, which an undo of Read sends back so the source keeps that place; in every output that
 # carries a source), on top of the draft fields above; measured 398 618, rounded up. One nullable
 # timestamp.
-OUTPUT_SCHEMA_CHAR_CAP = 398_700
+# 2026-12-17: raised to 399 900 for `erasable` and `kept_reason` on each trashed record of
+# `list_trash` (whether permanent removal would take it, and why not), `oldest_pending_at` on each
+# kind of `get_memory_status` and `paused_at` on its settings (also in the answer of
+# `set_memory_settings`); measured 399 794, rounded up. Two short fields on the trash list and two
+# nullable timestamps.
+OUTPUT_SCHEMA_CHAR_CAP = 399_900
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

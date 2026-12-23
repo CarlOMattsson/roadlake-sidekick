@@ -4,6 +4,7 @@ import { homeLabelsFor } from "@/features/start-app/home/labels";
 import {
   cardPlan,
   draftText,
+  fromCard,
   matterTarget,
   newRound,
   reasonText,
@@ -326,5 +327,64 @@ describe("targets", () => {
       label: matterStale.headline,
     });
     expect(matterTarget(taskOverdue)).toBeUndefined();
+  });
+});
+
+describe("fromCard", () => {
+  // A Task card that also carries its matter: the reply about it waits in Communications.
+  const both: NextStepItem = {
+    ...taskOverdue,
+    open_in: {
+      work: taskOverdue.open_in.work,
+      communications: {
+        matter_id: nextIds.matterDraft,
+        draft_id: nextIds.draft,
+      },
+    },
+  };
+  const toMatter = {
+    label: "Öppna ärendet",
+    target: {
+      room: "communications",
+      view: "root",
+      data: { focus_item_id: nextIds.matterDraft },
+    },
+  };
+
+  it("leads from the Task on to its matter, and leaves the deadline to the Task's own date line", () => {
+    expect(fromCard(both, "task", "8 dagar försenad", sv, true)).toEqual({
+      ...taskTarget(both),
+      origin: { text: "Från Start", also: toMatter },
+    });
+  });
+
+  it("says a why the Task does not show itself", () => {
+    expect(
+      fromCard(itemC, "task", "står bland dina prioriteringar", sv, false)
+        ?.origin,
+    ).toEqual({ text: "Från Start: står bland dina prioriteringar" });
+    // An open decision is said even on a late Task, in English too.
+    expect(
+      fromCard(both, "task", "your decision awaits", en, true, true)?.origin,
+    ).toEqual({
+      text: "From Home: your decision awaits",
+      also: { ...toMatter, label: "Open the matter" },
+    });
+  });
+
+  it("draws no line that would only repeat the Back row", () => {
+    expect(fromCard(both, "task", "8 days overdue", en, false)).toEqual(
+      taskTarget(both),
+    );
+  });
+
+  it("gives a matter the line alone: its own links name the Task", () => {
+    expect(
+      fromCard(matterWithDraft, "matter", "ett utkast väntar på dig", sv, true),
+    ).toEqual({
+      ...matterTarget(matterWithDraft),
+      origin: { text: "Från Start: ett utkast väntar på dig" },
+    });
+    expect(fromCard(matterWithDraft, "task", "x", sv, true)).toBeUndefined();
   });
 });

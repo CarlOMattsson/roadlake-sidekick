@@ -403,6 +403,17 @@
 .sk-rooms__note:empty {
   display: none;
 }
+/* Where a record was opened from and why (shell-panes OriginLine): one meta line over the record, the open link to the
+   commitment's other record beside it or, when there is no room, under it. */
+.sk-origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sk-s3);
+  margin: 0;
+  color: var(--sk-muted);
+  font: var(--sk-type-meta);
+}
 
 /* A pane keeps its place while hidden (the hidden attribute is display: none); a focused pane needs no ring. */
 .sk-rooms__pane {

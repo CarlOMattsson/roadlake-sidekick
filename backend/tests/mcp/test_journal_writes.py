@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from sidekick.api.app import create_container
 from sidekick.mcp.journal import JOURNAL_TOOL_NAMES
@@ -16,6 +16,7 @@ from sidekick.mcp.results import error_result
 from sidekick.mcp.server import create_mcp_server
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.shared.errors import NotFoundError
+from sidekick.shared.persistence.models import MemorySourceRow
 from sidekick.shared.types import Actor
 from tests.db import database_factory
 from tests.support.fakes import JOURNAL_REDACTION_SENTINEL_ONE, JOURNAL_REDACTION_SENTINEL_TWO
@@ -430,3 +431,69 @@ async def test_update_journal_entry_keeps_entry_text_out_of_logs_telemetry_and_e
         assert sentinel not in str(stale.content)
     assert all(not record.args for record in all_logs.records)
     assert all(record.exc_info is None for record in all_logs.records)
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_an_entry_can_be_saved_already_kept_out_of_memory_and_a_retry_keeps_it_so() -> None:
+    factory = database_factory()
+    container = create_container(make_settings(), factory)
+    owner = container.auth.provision_user("first-save-excluded", "Owner")
+    actor = Actor(owner, frozenset({"journal:read", "journal:write"}))
+    server = create_mcp_server(container, actor_provider=lambda: actor, enable_auth=False)
+    arguments = {
+        "journal_date": "2026-07-21",
+        "title": "Privat",
+        "source_text": "Inte för minnet.",
+        "idempotency_key": "first-save-excluded-1",
+        "memory_excluded": True,
+    }
+
+    async with Client(server) as client:
+        saved = await client.call_tool("write_journal_entry", arguments)
+        again = await client.call_tool("write_journal_entry", arguments)
+        plain = await client.call_tool(
+            "write_journal_entry",
+            {**arguments, "title": "Vanlig", "idempotency_key": "first-save-plain-1"}
+            | {"memory_excluded": False},
+        )
+
+    entry = saved.structured_content["entry"]
+    assert entry["memory_excluded"] is True
+    assert again.structured_content["entry"]["id"] == entry["id"]
+    assert again.structured_content["entry"]["memory_excluded"] is True
+    assert plain.structured_content["entry"]["memory_excluded"] is False
+    with factory() as session:
+        rows = session.scalars(
+            select(MemorySourceRow).where(MemorySourceRow.owner_id == owner)
+        ).all()
+    # One exclusion marker for the first entry, nothing for the plain one, and no document ever
+    # sent for the excluded entry.
+    assert [(str(row.source_id), row.excluded, row.retained_at) for row in rows] == [
+        (entry["id"], True, None)
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_saving_excluded_needs_no_scope_beyond_the_journal_write() -> None:
+    container = create_container(make_settings(), database_factory())
+    owner = container.auth.provision_user("first-save-no-write", "Owner")
+    reader = Actor(owner, frozenset({"journal:read"}))
+    server = create_mcp_server(container, actor_provider=lambda: reader, enable_auth=False)
+
+    async with Client(server) as client:
+        refused = await client.call_tool(
+            "write_journal_entry",
+            {
+                "journal_date": "2026-07-21",
+                "title": "Nej",
+                "source_text": "Ingen skrivrätt.",
+                "idempotency_key": "first-save-refused-1",
+                "memory_excluded": True,
+            },
+            raise_on_error=False,
+        )
+
+    assert refused.is_error
+    assert refused.structured_content["code"] == "forbidden"

@@ -53,13 +53,34 @@ UNFEEDED_KINDS: frozenset[RecordKind] = frozenset(
 )
 
 
+#: Why permanent removal would leave a trashed record where it is: it still has parts of its own
+#: (`has_descendants`), something else still points at it (`linked`), or its kind is never erased by
+#: the application (`never_removed`).
+RemovalBlock = Literal["has_descendants", "linked", "never_removed"]
+
+#: The application role holds no DELETE on the shopping or Journal entry tables (a Journal entry is
+#: never erased by the runtime), so permanent removal refuses these kinds.
+NEVER_REMOVED: frozenset[RecordKind] = frozenset(
+    {RecordKind.SHOPPING_ITEM, RecordKind.JOURNAL_ENTRY}
+)
+
+
 @dataclass(frozen=True, slots=True)
 class TrashItem:
+    """One trashed record.
+
+    `erasable` and `kept_reason` are set only by the trash list, for the kinds it can judge (a
+    Task, and the kinds that are never removed): whether permanent removal would take the record
+    now and, when not, why. None means the list makes no statement.
+    """
+
     kind: RecordKind
     id: UUID
     label: str
     trashed_at: datetime | None
     version: int
+    erasable: bool | None = None
+    kept_reason: RemovalBlock | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { ConfirmErase } from "./confirm-erase";
 import type { ControlLabels } from "./labels";
 import {
+  ChangedNotice,
   ControlRow,
   NoticeLine,
   ViewOpenLink,
@@ -13,7 +14,10 @@ import { PauseIcon, PlayIcon } from "../mcp-apps/ui/icons";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { ReceiptBar, useReceipt } from "../mcp-apps/ui/receipt";
 import { Switch } from "../mcp-apps/ui/switch";
+import { useArrival } from "../mcp-apps/ui/use-arrival";
 import { MemorySearch, SourceRecall, recallTools } from "./memory-recall";
+import { MemoryWaiting } from "./memory-waiting";
+import type { RoomTarget } from "../mcp-apps/room-types";
 import {
   DOMAIN_KIND,
   MEMORY_DOMAINS,
@@ -57,6 +61,7 @@ export function MemoryView({
   onData,
   onModelContext,
   onOpenFull,
+  onOpen,
   recall = true,
 }: {
   initial: MemoryStatus;
@@ -68,6 +73,8 @@ export function MemoryView({
   onModelContext?: (summary: string) => void;
   /** Opens this view in fullscreen (the inline card's main link); absent: the card has no link. */
   onOpenFull?: () => void;
+  /** A link to another room (room-types `onNavigate`); absent: the view offers no way to the journal. */
+  onOpen?: (target: RoomTarget) => void;
   /**
    * The full view's parts: the sentence on what the memory is, `recallShow` and the search. The full view only: the inline card stays one phone screen of
    * status and switches, and Öppna leads to the rest.
@@ -82,6 +89,11 @@ export function MemoryView({
   // "Så fungerar minnet", folded until the owner opens it.
   const [howOpen, setHowOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
+  // A change the server refused because the settings had moved on: whether the owner had confirmed it, and what moved.
+  const [changed, setChanged] = useState<
+    { asked: boolean; read: boolean; lines: string[] } | undefined
+  >();
+  const changedRef = useArrival<HTMLDivElement>(changed);
   const pauseNoteId = useId();
   const receipt = useReceipt();
   /** Domains switched off with confirm; their count reads "deleting" until a later status read. */
@@ -98,13 +110,18 @@ export function MemoryView({
    * Reads the status again. The read right after a confirmed switch-off may still show the old count,
    * so it keeps the "deleting" marker; any later read replaces it.
    */
-  async function readAgain(fallback?: MemorySettings, keepDeleting = false) {
+  async function readAgain(
+    fallback?: MemorySettings,
+    keepDeleting = false,
+  ): Promise<MemorySettings | undefined> {
     try {
       const fresh = await transport.memoryStatus();
       change(() => fresh);
       if (!keepDeleting) setDeleting([]);
+      return fresh.settings;
     } catch {
       if (fallback) change((current) => ({ ...current, settings: fallback }));
+      return undefined;
     }
   }
 
@@ -129,6 +146,7 @@ export function MemoryView({
     if (busy) return;
     setBusy(true);
     setNotice(undefined);
+    setChanged(undefined);
     try {
       const result = await transport.setMemory({
         ...change,
@@ -173,8 +191,14 @@ export function MemoryView({
       if (refused) {
         setNotice(refused);
       } else if (failure === "conflict") {
-        setNotice({ text: labels.memoryConflict });
-        await readAgain();
+        // Nothing was changed: the settings are read again and what moved since the owner looked is named.
+        const seen = settings;
+        const fresh = await readAgain();
+        setChanged({
+          asked: change.confirm === true,
+          read: fresh !== undefined,
+          lines: fresh ? settingsChange(seen, fresh, labels) : [],
+        });
       } else {
         setNotice({
           text:
@@ -240,6 +264,19 @@ export function MemoryView({
             </p>
           </div>
         </div>
+        {/* While paused: what resuming will process, read before the button that does it. */}
+        {anyOn && settings.paused ? (
+          <MemoryWaiting
+            status={status}
+            labels={labels}
+            outbox={transport.outbox === true}
+            onOpenJournal={
+              onOpen
+                ? () => onOpen({ room: "journal", view: "day" })
+                : undefined
+            }
+          />
+        ) : null}
         {/* What a pause does stands under the button before it is pressed, and what it means while it stands; the button
           names it as its description. Both forms of the card: one line costs the inline card little, and a pause is sent
           at once, with no question first (a source off asks first, and the question says what it forgets). */}
@@ -265,6 +302,16 @@ export function MemoryView({
           </>
         ) : null}
         <NoticeLine notice={notice} locale={labels.locale} />
+        {changed ? (
+          <div ref={changedRef} tabIndex={-1}>
+            <ChangedNotice
+              labels={labels}
+              title={labels.memoryChangedTitle}
+              body={labels.memoryChangedBody(changed.asked, changed.read)}
+              lines={changed.lines}
+            />
+          </div>
+        ) : null}
         {/* The search asks the whole memory: under the pause, before the sources and the help, so asking does not
           wait behind the settings. */}
         {tools && anyOn ? (
@@ -392,6 +439,24 @@ export function MemoryView({
       <ReceiptBar receipt={receipt} />
     </>
   );
+}
+
+/** What differs between the settings the owner looked at and the ones read again: the pause, then each source. */
+export function settingsChange(
+  before: MemorySettings,
+  after: MemorySettings,
+  labels: ControlLabels,
+): string[] {
+  const lines =
+    before.paused === after.paused
+      ? []
+      : [after.paused ? labels.memoryChangePaused : labels.memoryChangeResumed];
+  for (const domain of MEMORY_DOMAINS)
+    if (before[domain] !== after[domain])
+      lines.push(
+        labels.memoryChangeDomain(labels.domains[domain], after[domain]),
+      );
+  return lines;
 }
 
 /** The generic sentence for a saved memory change: pause, resume, or a domain switched on or off. */

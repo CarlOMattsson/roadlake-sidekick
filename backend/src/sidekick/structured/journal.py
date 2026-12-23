@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from datetime import date, datetime
+from collections.abc import Callable, Sequence
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 from uuid import UUID
 
@@ -21,6 +21,7 @@ from sidekick.journal.domain.photo import PhotoSummary
 from sidekick.journal.domain.records import DaySummaryStatus, EntryRelations, RelationLabels
 from sidekick.journal.domain.source import SourceType
 from sidekick.journal.domain.summary import DailySummary, SummaryContent
+from sidekick.memory.application.settings import set_exclusion
 from sidekick.memory.domain import MemoryKind
 from sidekick.priorities.application import READ_SCOPE as PRIORITIES_READ
 from sidekick.priorities.domain import Tier
@@ -28,7 +29,7 @@ from sidekick.shared.change_source import current_change_source
 from sidekick.shared.errors import ValidationError
 from sidekick.shared.priorities_context import THEN_MAX_CHARS, priorities_then_line
 from sidekick.shared.text_guard import NoImageData
-from sidekick.shared.types import MAX_CURSOR_LENGTH, Actor
+from sidekick.shared.types import MAX_CURSOR_LENGTH, Actor, TxSession
 from sidekick.structured.base import Output
 from sidekick.structured.journal_photos import PhotoAttachments, attachments_record
 from sidekick.structured.tags import TagMatch
@@ -425,13 +426,14 @@ def labeled_entry_record(
     *,
     include_content: bool,
     written_by: str | None = None,
+    kept_out_of_memory: bool = False,
 ) -> JournalEntryRecord:
     """The entry record with its links named; names need the kind's read scope (D-060: Claude reads
     the owner's own text within its scope).
 
     `tags` are the entry's tag slugs, which the caller already holds or has read. `written_by` is
     the change source of a write that just created the entry, which a write-only caller could not
-    read back.
+    read back. `kept_out_of_memory` is that write's own exclusion, for the same reason.
     """
 
     labels = (
@@ -451,9 +453,47 @@ def labeled_entry_record(
         labels=labels,
         tags=tags,
         summary_by=authors.get(entry.id),
-        memory_excluded=entry.id in _memory_excluded(container, actor, [entry.id]),
+        memory_excluded=kept_out_of_memory
+        or entry.id in _memory_excluded(container, actor, [entry.id]),
         photos=container.journal_photos.summaries(actor, [entry.id]).get(entry.id),
     )
+
+
+def _keep_out_of_memory_with(
+    container: Container, actor: Actor, correlation_id: str | None
+) -> Callable[[TxSession, UUID], None]:
+    """The step that keeps a new entry out of memory, to run in the transaction that creates it.
+
+    It is the exclusion `exclude_from_memory` makes, written through the creating transaction's own
+    session, so the entry and its marker are saved together or not at all.
+    """
+
+    key = container.settings.memory_id_derivation_key
+
+    def keep_out(session: TxSession, entry_id: UUID) -> None:
+        set_exclusion(
+            container.memory_store,
+            session,
+            actor,
+            kind=MemoryKind.JOURNAL_ENTRY,
+            source_id=entry_id,
+            excluded=True,
+            id_key=key.get_secret_value().encode("utf-8") if key is not None else None,
+            now=datetime.now(UTC),
+            correlation_id=correlation_id,
+        )
+
+    return keep_out
+
+
+def _is_excluded(container: Container, entry_id: UUID, actor: Actor) -> bool:
+    """Whether the entry is kept out of memory now, for the caller that asked for it (its scope is
+    not needed to be told what it asked for)."""
+
+    with container.memory_store.begin() as session:
+        return entry_id in container.memory_store.excluded_source_ids(
+            session, actor.user_id, MemoryKind.JOURNAL_ENTRY, [entry_id]
+        )
 
 
 def _memory_excluded(container: Container, actor: Actor, entry_ids: Sequence[UUID]) -> set[UUID]:
@@ -647,10 +687,18 @@ def write_journal_entry_structured(
     occurred_at: datetime | None = None,
     language: str | None = None,
     tags: Sequence[str] | None = None,
+    memory_excluded: bool = False,
     correlation_id: str | None = None,
 ) -> JournalEntryResult:
     """Save the owner's own words as a source and its entry in one step; the structured content
-    of `write_journal_entry`. No AI runs."""
+    of `write_journal_entry`. No AI runs.
+
+    With `memory_excluded` the entry is kept out of memory from its first save: the exclusion is
+    written in the transaction that creates the entry, so the entry never exists without it and a
+    failure saves neither. The key is held to the choice (a retry that asks the opposite is a key
+    reuse), and a replay changes nothing, so an entry the owner later took back into memory stays
+    there.
+    """
 
     relations = EntryRelations(
         project_ids=tuple(project_ids or ()),
@@ -676,6 +724,11 @@ def write_journal_entry_structured(
         tags=tuple(tags or ()),
         idempotency_key=idempotency_key,
         correlation_id=correlation_id,
+        # Only when asked: a key from a client that never sent the field keeps its old payload.
+        extra_entry_payload={"memory_excluded": True} if memory_excluded else None,
+        on_entry_created=(
+            _keep_out_of_memory_with(container, actor, correlation_id) if memory_excluded else None
+        ),
     )
     # A write-only caller may not read the entry back, so the tags are the ones just written.
     written = normalize_tag_selection(list(tags or ()))
@@ -688,6 +741,7 @@ def write_journal_entry_structured(
             written,
             include_content=True,
             written_by=current_change_source(),
+            kept_out_of_memory=memory_excluded and _is_excluded(container, entry.id, actor),
         )
     )
 

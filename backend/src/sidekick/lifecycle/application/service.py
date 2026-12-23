@@ -6,6 +6,7 @@ from typing import Any, Protocol, TypeVar
 from uuid import UUID
 
 from sidekick.lifecycle.domain import (
+    NEVER_REMOVED,
     UNFEEDED_KINDS,
     ChangeAction,
     ChangeActor,
@@ -439,7 +440,7 @@ class RecordLifecycleService:
         correlation_id: str | None = None,
     ) -> None:
         actor.require(_WRITE_SCOPE[kind])
-        if kind in {RecordKind.SHOPPING_ITEM, RecordKind.JOURNAL_ENTRY}:
+        if kind in NEVER_REMOVED:
             # The application role holds no DELETE on these tables (the shopping tables and
             # `journal_entries`, 0.1.0 baseline), so refuse here with a safe error instead of
             # letting the database reject the statement.

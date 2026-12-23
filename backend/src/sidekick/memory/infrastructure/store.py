@@ -52,6 +52,7 @@ from sidekick.memory.domain import MEMORY_PIPELINE_VERSION, MemoryKind
 from sidekick.memory.infrastructure import candidates
 from sidekick.memory.infrastructure.lock import OwnerLock
 from sidekick.shared.persistence.models import (
+    AuditEventRow,
     ContactRow,
     JournalEntryRow,
     JournalSourceRow,
@@ -145,6 +146,18 @@ class SqlAlchemyMemoryStore:
         )
 
     @staticmethod
+    def paused_since(session: Session, owner_id: UUID) -> datetime | None:
+        """When the owner last paused memory: the newest `memory.paused_on` audit event."""
+
+        return session.scalar(
+            select(func.max(AuditEventRow.occurred_at)).where(
+                AuditEventRow.actor_id == owner_id,
+                AuditEventRow.event == "memory.paused_on",
+                AuditEventRow.outcome == "success",
+            )
+        )
+
+    @staticmethod
     def settings_for_update(session: Session, owner_id: UUID) -> MemorySettingsRecord | None:
         return _settings_record(
             session.scalar(
@@ -213,6 +226,7 @@ class SqlAlchemyMemoryStore:
                 MemorySourceRow.excluded,
                 marker,
                 func.count(),
+                func.min(MemorySourceRow.source_updated_at),
             )
             .where(
                 MemorySourceRow.owner_id == owner_id,
@@ -226,8 +240,8 @@ class SqlAlchemyMemoryStore:
             )
         ).all()
         return [
-            SourceCountRow(source_kind, status, excluded, is_marker, count)
-            for source_kind, status, excluded, is_marker, count in rows
+            SourceCountRow(source_kind, status, excluded, is_marker, count, oldest)
+            for source_kind, status, excluded, is_marker, count, oldest in rows
         ]
 
     @staticmethod

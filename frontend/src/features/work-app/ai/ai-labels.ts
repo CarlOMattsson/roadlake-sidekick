@@ -1,3 +1,4 @@
+import { effectEn, effectSv } from "../../mcp-apps/ui/effect-text";
 import type { WorkAiPlan, WorkAiPlanStep } from "../transport/transport";
 
 type AiSpec = NonNullable<WorkAiPlanStep["ai_spec"]>;
@@ -29,11 +30,10 @@ export const aiLabelsSv = {
   writePlan: "Skriv plan",
   writePlanMenu: "Skriv AI-plan",
   editPlan: "Ändra planen",
-  /** The editor's intro: what saving does to the Task's own Steps. */
-  editIntro:
-    "Välj vem som gör varje steg. Nya steg läggs sist i uppgiftens steglista.",
+  /** The editor's intro: what saving does to the Task's own Steps, and that nothing holds before it. */
+  editIntro: `Välj vem som gör varje steg. Nya steg läggs sist i uppgiftens steglista. ${effectSv.save}`,
   /** The editor's intro when the Task has no Steps yet. */
-  editIntroEmpty: "Skriv stegen och välj vem som gör vart och ett.",
+  editIntroEmpty: `Skriv stegen och välj vem som gör vart och ett. ${effectSv.save}`,
   /** A Step's number in the editor and in the plan ("Steg 2"). */
   stepNumber: (n: number) => `Steg ${n}`,
   /** The label over a new Step's title. */
@@ -196,7 +196,8 @@ export const aiLabelsSv = {
   reviewPlan: "Granska planen",
   approveFailed:
     "Det gick inte att bekräfta godkännandet. Försök igen – planen godkänns inte två gånger.",
-  approveConflict: "Planen har ändrats sedan du läste den.",
+  /** The approval the server refused because the plan changed after the owner read it; the plan is read again. */
+  approveConflict: "Inget godkändes. Planen ändrades medan du bekräftade.",
   approveForbidden: "Du har inte behörighet att godkänna planen.",
   showPlan: "Visa planen",
   hidePlan: "Dölj planen",
@@ -300,9 +301,8 @@ export const aiLabelsEn: AiLabels = {
   writePlan: "Write a plan",
   writePlanMenu: "Write AI plan",
   editPlan: "Edit the plan",
-  editIntro:
-    "Choose who does each step. New steps go last in the task’s step list.",
-  editIntroEmpty: "Write the steps and choose who does each one.",
+  editIntro: `Choose who does each step. New steps go last in the task’s step list. ${effectEn.save}`,
+  editIntroEmpty: `Write the steps and choose who does each one. ${effectEn.save}`,
   stepNumber: (n) => `Step ${n}`,
   titleLabel: "What needs doing?",
   performerLabel: "Who does the step?",
@@ -445,7 +445,8 @@ export const aiLabelsEn: AiLabels = {
   reviewPlan: "Review the plan",
   approveFailed:
     "Could not confirm the approval. Try again – the plan is never approved twice.",
-  approveConflict: "The plan has changed since you read it.",
+  approveConflict:
+    "Nothing was approved. The plan changed while you were confirming.",
   approveForbidden: "You don’t have permission to approve the plan.",
   showPlan: "Show the plan",
   hidePlan: "Hide the plan",

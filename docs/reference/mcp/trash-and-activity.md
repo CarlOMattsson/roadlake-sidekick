@@ -12,7 +12,7 @@ Access: read
 
 Scopes: requires at least one of `communications:read`, `contacts:read`, `journal:read`, `library:read`, `projects:read`, `shopping:read`, `tasks:read`.
 
-Returns: `TrashListResult` with `items` (array of TrashItemRecord), `has_more` (boolean), `next_cursor` (string or null).
+Returns: `TrashListResult` with `items` (array of TrashListItemRecord), `has_more` (boolean), `next_cursor` (string or null).
 
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |

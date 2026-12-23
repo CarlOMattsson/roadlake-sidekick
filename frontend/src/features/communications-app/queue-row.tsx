@@ -1,5 +1,3 @@
-import { Fragment } from "react";
-
 import { relativeDue, workDate } from "../mcp-apps/ui/due";
 import { StatusGlyph } from "../mcp-apps/ui/status-glyph";
 import {
@@ -16,21 +14,24 @@ import type { ItemRow } from "./transport";
 /**
  * One part of a row's meta line; `overdue` draws it (and only it) in the overdue colour, `review` with ⚠ in the
  * warning's colour. `open` parts (a decision whose answer was lost, and Check status) stand on a line of their own
- * over the rest, which may wrap: the first in the warning's colour with ⚠.
+ * over the rest, which may wrap: the first in the warning's colour with ⚠. `context` parts (the source, the project)
+ * are the ones a narrow line gives way: the others decide what the owner does and stand whole.
  */
 export type MetaPart = {
   text: string;
   overdue?: boolean;
   review?: boolean;
   open?: boolean;
+  context?: boolean;
 };
 
 /**
  * The row's meta line (design 2.2): the time (how late a follow-up is, when to follow up, when a later matter comes
  * back, when it was resolved), "Review again" when a change took the draft's approval, the person, the need (only under
- * Waiting on me, where the group does not say it), the draft, the source and the project. The person comes before the
- * words the group and the title mostly say already, so a narrow phone cuts those first. No part repeats the group's
- * name.
+ * Waiting on me, where the group does not say it), the draft, then the source and the project. The time, the state, the
+ * person, the need and the draft decide what the owner does: on a narrow phone or at large text they wrap to a second
+ * line rather than be cut, and only the source and the project give way. A draft already says that a reply is needed,
+ * so "Reply" is left out beside one. No part repeats the group's name.
  *
  * A decision about the reply whose answer was lost (`uncertain`) comes first, with its next step, Check status, in the
  * draft's place: the draft's state as last read may no longer hold.
@@ -74,17 +75,18 @@ export function rowMetaParts(
   if (review)
     parts.push({ text: labels.approval.stateWithdrawn, review: true });
   if (row.contact_name) parts.push({ text: row.contact_name });
-  // A follow-up with its day already says "follow up"; the need would say it twice.
+  const draft = review || open ? null : draftMeta(row.draft, labels);
+  // A follow-up with its day already says "follow up", and a draft says "reply": the need would say it twice.
   if (
     turn === "mine" &&
-    !(row.attention === "needs_follow_up" && row.follow_up_on)
+    !(row.attention === "needs_follow_up" && row.follow_up_on) &&
+    !(row.attention === "needs_reply" && draft)
   )
     parts.push({ text: labels.rowNeed[row.attention] });
-  const draft = review || open ? null : draftMeta(row.draft, labels);
   if (draft) parts.push({ text: draft });
   const source = labels.source.names[row.source_kind];
-  if (source) parts.push({ text: source });
-  if (row.project_title) parts.push({ text: row.project_title });
+  if (source) parts.push({ text: source, context: true });
+  if (row.project_title) parts.push({ text: row.project_title, context: true });
   return parts;
 }
 
@@ -100,9 +102,11 @@ export function rowMeta(
     .join(" · ");
 }
 
+/** The meta line in parts (row.css `sk-row-parts`): each part that decides whole, the context last in one part that gives way. */
 function Meta({ parts }: { parts: readonly MetaPart[] }) {
   const [what, ...next] = parts.filter((part) => part.open);
-  const rest = parts.filter((part) => !part.open);
+  const rest = parts.filter((part) => !part.open && !part.context);
+  const context = parts.filter((part) => part.context);
   return (
     <>
       {what ? (
@@ -114,23 +118,28 @@ function Meta({ parts }: { parts: readonly MetaPart[] }) {
           {next.map((part) => ` · ${part.text}`).join("")}
         </span>
       ) : null}
-      {rest.length > 0 ? (
-        <span className="sk-row-secondary">
-          {rest.map((part, index) => (
-            <Fragment key={index}>
-              {index > 0 ? " · " : null}
-              {part.overdue ? (
-                <span className="comm-overdue">{part.text}</span>
-              ) : part.review ? (
-                <span className="comm-review-again">
-                  {WARNING}
-                  {part.text}
-                </span>
-              ) : (
-                part.text
-              )}
-            </Fragment>
-          ))}
+      {rest.length + context.length > 0 ? (
+        <span className="sk-row-secondary sk-row-parts">
+          {rest.map((part, index) =>
+            part.review ? (
+              <span key={index} className="comm-review-again">
+                {WARNING}
+                {part.text}
+              </span>
+            ) : (
+              <span
+                key={index}
+                className={part.overdue ? "comm-overdue" : undefined}
+              >
+                {part.text}
+              </span>
+            ),
+          )}
+          {context.length > 0 ? (
+            <span className="sk-row-parts__more">
+              <span>{context.map((part) => part.text).join(" · ")}</span>
+            </span>
+          ) : null}
         </span>
       ) : null}
     </>

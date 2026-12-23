@@ -45,7 +45,7 @@ from __future__ import annotations
 import secrets
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -101,6 +101,8 @@ class MemorySettingsView:
     tasks: bool = True
     paused: bool = False
     version: int = 0
+    #: When memory was paused, while it is; None when it is not paused (or no pause was recorded).
+    paused_at: datetime | None = None
 
     def enabled(self, domain: str) -> bool:
         return bool(getattr(self, domain))
@@ -115,6 +117,9 @@ class SourceCounts:
     failed: int = 0
     parked: int = 0
     excluded: int = 0
+    #: When the record changed longest ago among the `pending` ones (its last change, not the moment
+    #: it began to wait). Never text, only a time; None when nothing waits.
+    oldest_pending: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +168,16 @@ def _view(row: MemorySettingsRecord | None) -> MemorySettingsView:
     )
 
 
+def _with_pause_time(
+    store: MemoryStore, session: TxSession, owner_id: UUID, view: MemorySettingsView
+) -> MemorySettingsView:
+    """The view with the time of the pause, read only while memory is paused."""
+
+    if not view.paused:
+        return view
+    return replace(view, paused_at=store.paused_since(session, owner_id))
+
+
 def provision_owner_settings(
     store: MemoryStore, session: TxSession, owner_id: UUID, now: datetime
 ) -> None:
@@ -185,6 +200,9 @@ def readable_kinds(actor: Actor) -> tuple[MemoryKind, ...]:
 def memory_status(store: MemoryStore, session: TxSession, actor: Actor) -> MemoryStatus:
     """The owner's settings and `memory_sources` counts per readable kind.
 
+    Each kind also says when its oldest pending record last changed, so a paused memory can tell
+    what will be taken in when it resumes (counts and a time, never text).
+
     Raises PermissionDeniedError when the actor holds none of the read scopes. A removed marker
     whose record is not excluded is a deleted document, not a parked failure, and is not counted.
     """
@@ -193,9 +211,10 @@ def memory_status(store: MemoryStore, session: TxSession, actor: Actor) -> Memor
     if not kinds:
         raise PermissionDeniedError("missing required scope: journal:read")
     owner_id = actor.user_id
-    settings = _view(store.settings(session, owner_id))
+    settings = _with_pause_time(store, session, owner_id, _view(store.settings(session, owner_id)))
     rows = store.source_counts(session, owner_id, list(kinds))
     tally: dict[MemoryKind, Counter[str]] = {kind: Counter() for kind in kinds}
+    oldest: dict[MemoryKind, datetime] = {}
     for row in rows:
         bucket = (
             "excluded"
@@ -208,10 +227,16 @@ def memory_status(store: MemoryStore, session: TxSession, actor: Actor) -> Memor
         )
         if bucket in STATUS_BUCKETS:
             tally[MemoryKind(row.source_kind)][bucket] += row.count
+        if bucket == "pending" and row.oldest_updated_at is not None:
+            kind = MemoryKind(row.source_kind)
+            oldest[kind] = min(row.oldest_updated_at, oldest.get(kind, row.oldest_updated_at))
     return MemoryStatus(
         settings=settings,
         counts={
-            kind: SourceCounts(**{bucket: counter[bucket] for bucket in STATUS_BUCKETS})
+            kind: SourceCounts(
+                **{bucket: counter[bucket] for bucket in STATUS_BUCKETS},
+                oldest_pending=oldest.get(kind),
+            )
             for kind, counter in tally.items()
         },
     )
@@ -289,7 +314,7 @@ def change_settings(
             # No row reads as all on, but the worker and recall only follow stored rows, so an
             # owner confirming the default gets one.
             store.insert_default_settings(session, owner_id, now)
-        return SettingsOutcome("unchanged", current, ())
+        return SettingsOutcome("unchanged", _with_pause_time(store, session, owner_id, current), ())
     if current.version != expected_version:
         raise ConflictError("memory settings version is stale", reason="stale_version")
     turning_off = tuple(
@@ -298,7 +323,11 @@ def change_settings(
         if effective.get(domain) is False
     )
     if turning_off and not confirm:
-        return SettingsOutcome("needs_confirmation", current, turning_off)
+        return SettingsOutcome(
+            "needs_confirmation",
+            _with_pause_time(store, session, owner_id, current),
+            turning_off,
+        )
     if row is None:
         created = store.create_settings(
             session,
@@ -328,7 +357,9 @@ def change_settings(
             target_id=owner_id,
             correlation_id=correlation_id,
         )
-    saved = _view(store.settings(session, owner_id, fresh=True))
+    saved = _with_pause_time(
+        store, session, owner_id, _view(store.settings(session, owner_id, fresh=True))
+    )
     return SettingsOutcome("updated", saved, turning_off)
 
 

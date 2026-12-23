@@ -193,6 +193,7 @@ export function AiPlanCard({
               labels={a}
               locale={locale}
               onSeen={waiting && approveOffered ? ai.showChange : undefined}
+              arrive={ai.approval === "conflict"}
             />
           )}
           {waiting || planOpen ? (
@@ -343,14 +344,12 @@ function ApprovalNotice({
         {ai.plan && needsApproval(ai.plan) ? a.movedWaiting : a.movedApproved}
       </p>
     );
+  // Nothing was approved: the plan is read again by itself, and what changed is listed under its state.
   if (approval === "conflict")
     return (
-      <div role="alert" className="work-banner">
-        <p>{a.approveConflict}</p>
-        <button type="button" onClick={ai.reloadAfterConflict}>
-          {a.reload}
-        </button>
-      </div>
+      <p role="alert" className="work-ai-consequence">
+        {a.approveConflict}
+      </p>
     );
   if (approval === "forbidden") return <p role="alert">{a.approveForbidden}</p>;
   if (approval === "idle" || approval === "busy") return null;

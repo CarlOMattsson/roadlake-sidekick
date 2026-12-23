@@ -64,21 +64,26 @@ function addressOf(recipient: string): string {
 
 /**
  * Who was added to and removed from the recipients since the approval, while the server's mark of the lost approval
- * stands: what this screen saw against the approved copy it held, else what the server names; null when it is not
- * known or nobody changed.
+ * stands: what this screen saw against the approved copy it held, else what the server names; and, under a change this
+ * screen saw during a review, against the copy under review. Null when it is not known or nobody changed.
  */
 export function recipientChange(
-  editor: Pick<DraftEditor, "approvedRecipients">,
+  editor: Pick<DraftEditor, "notice" | "approvedRecipients">,
   draft: ServerDraft,
 ): RecipientChange | null {
-  if (draftNotice({ notice: null }, draft) !== "withdrawn") return null;
+  const withdrawn = draftNotice({ notice: null }, draft) === "withdrawn";
+  if (
+    !withdrawn &&
+    editor.notice !== "changed" &&
+    editor.notice !== "interrupted"
+  )
+    return null;
+  const named = withdrawn ? (draft.withdrawn?.recipients ?? null) : null;
   const before = editor.approvedRecipients;
-  if (before === null) return draft.withdrawn?.recipients ?? null;
+  if (before === null) return named;
   const had = new Set(before.map(addressOf));
   const has = new Set(draft.recipients.map(addressOf));
   const added = draft.recipients.filter((one) => !had.has(addressOf(one)));
   const removed = before.filter((one) => !has.has(addressOf(one)));
-  return added.length + removed.length > 0
-    ? { added, removed }
-    : (draft.withdrawn?.recipients ?? null);
+  return added.length + removed.length > 0 ? { added, removed } : named;
 }

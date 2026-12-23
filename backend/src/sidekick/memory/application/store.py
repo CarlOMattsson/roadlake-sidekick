@@ -81,6 +81,8 @@ class SourceCountRow:
     excluded: bool
     removed_marker: bool
     count: int
+    #: The oldest `source_updated_at` among these rows: the record that changed longest ago.
+    oldest_updated_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,6 +149,10 @@ class MemoryStore(AuditingStore, Protocol):
         self, session: TxSession, owner_id: UUID, *, fresh: bool = False
     ) -> MemorySettingsRecord | None:
         """The owner's settings row. `fresh` reads the database, not the session's identity map."""
+        ...
+
+    def paused_since(self, session: TxSession, owner_id: UUID) -> datetime | None:
+        """When the owner last paused memory (the audit time of the pause); None if never."""
         ...
 
     def settings_for_update(

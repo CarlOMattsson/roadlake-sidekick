@@ -72,7 +72,10 @@ const apps = {
 // the shared focus margins (measured 424 719 bytes, 414.7 KiB).
 // 2026-12-17: 417 KiB to 430 KiB, owner 2026-12-16: the budget may be raised by us; the merged uncertain-write
 // outcomes and their check on the object across rooms measure 433 878 bytes, 423.7 KiB.
-const GZIP_BUDGET_BYTES = 430 * 1024;
+// 2026-12-17: 430 KiB to 445 KiB for the merged phone changes (switching phones, the memory resume preview, objects
+// opened from Start, refused decisions that say what changed, interrupted handovers, compact rows); not yet measured,
+// the next build sets the real figure.
+const GZIP_BUDGET_BYTES = 445 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

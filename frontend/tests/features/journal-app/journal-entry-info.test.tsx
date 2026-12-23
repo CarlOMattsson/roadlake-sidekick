@@ -33,6 +33,7 @@ const status = (
     projects: true,
     tasks: true,
     paused: false,
+    paused_at: null,
     version: 1,
     ...settings,
   },

@@ -61,7 +61,8 @@
 /* The plan's heading lands under the strip and Back row that stay on top when the view is scrolled to it (opened,
    back from the form, after a save), not behind them. */
 .sidekick-work .work-ai-plan,
-.sidekick-work .work-ai-plan > h3 {
+.sidekick-work .work-ai-plan > h3,
+.sidekick-work .work-ai-changes {
   scroll-margin-block-start: calc(var(--sk-sticky-top, 0px) + var(--sk-s2));
 }
 /* The state under the heading. */

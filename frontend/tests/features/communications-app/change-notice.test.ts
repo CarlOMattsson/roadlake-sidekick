@@ -53,3 +53,25 @@ describe("what changed in the recipients", () => {
     expect(body).toBe(communicationsSv.approval.recipientsUnknown(3));
   });
 });
+
+describe("a change that came while the owner confirmed", () => {
+  it("says that first, then who was added, then to read it again", () => {
+    expect(
+      noticeBody(
+        communicationsSv,
+        "interrupted",
+        ["recipients"],
+        { added: ["Bo <bo@example.org>"], removed: [] },
+        2,
+      ),
+    ).toBe(
+      "Utkastet ändrades medan du bekräftade. Mottagare: Bo (bo@example.org) lades till. Läs det igen innan du godkänner.",
+    );
+    expect(
+      noticeBody(communicationsEn, "interrupted", ["subject"], null, 1),
+    ).toBe(
+      "The draft changed while you were confirming. Changed: the subject. Read it again before you approve.",
+    );
+    expect(communicationsSv.approval.interrupted).toBe("Inget godkändes");
+  });
+});

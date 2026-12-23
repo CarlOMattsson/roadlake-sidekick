@@ -13,6 +13,7 @@ const memory: MemoryStatus = {
     projects: false,
     tasks: true,
     paused: false,
+    paused_at: null,
     version: 3,
   },
   provider: "hindsight",

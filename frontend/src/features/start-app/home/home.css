@@ -196,6 +196,10 @@
 .sidekick-start .start-home-say-phrase {
   color: var(--sk-fg);
 }
+/* A phrase copied earlier with no result yet: what is known stands in the text's own colour, over the phrase. */
+.sidekick-start .start-home-say-open {
+  color: var(--sk-fg);
+}
 
 /* The inbox beside the page in a wide frame. */
 .sidekick-start.start-home-aside {

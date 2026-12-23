@@ -584,6 +584,7 @@ export type ToolResults = {
       excluded: number;
       failed: number;
       kind: "journal_entry" | "contact" | "project" | "task";
+      oldest_pending_at: string | null;
       parked: number;
       pending: number;
       retained: number;
@@ -1330,7 +1331,28 @@ export type ToolResults = {
   };
   list_trash: {
     has_more: boolean;
-    items: Array<TrashItemRecord>;
+    items: Array<{
+      erasable: boolean | null;
+      id: string;
+      kept_reason: "has_descendants" | "linked" | "never_removed" | null;
+      kind:
+        | "domain"
+        | "process"
+        | "project"
+        | "task"
+        | "step"
+        | "action"
+        | "contact"
+        | "journal_entry"
+        | "shopping_item"
+        | "communication_item"
+        | "library_item"
+        | "library_page";
+      label: string | null;
+      trashed_at: string | null;
+      untrusted_label: boolean;
+      version: number;
+    }>;
     next_cursor: string | null;
   };
   mark_automation_report_seen: {
@@ -3507,6 +3529,7 @@ export type ToolInputs = {
       text: string;
     }> | null;
     language?: string | null;
+    memory_excluded?: boolean;
     occurred_at?: string | null;
     project_ids?: Array<string> | null;
     source_text: string;
@@ -4177,6 +4200,7 @@ export type MemorySettingsRecord = {
   contacts: boolean;
   journal: boolean;
   paused: boolean;
+  paused_at: string | null;
   projects: boolean;
   tasks: boolean;
   version: number;

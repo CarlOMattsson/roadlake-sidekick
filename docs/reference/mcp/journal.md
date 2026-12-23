@@ -111,6 +111,7 @@ Returns: `JournalEntryResult` with `entry` (JournalEntryRecord).
 | `key_points[].kind` | string | yes | one of `fact`, `reflection`, `decision`, `commitment`, `question` |
 | `key_points[].text` | string | yes | 1 to 2000 characters |
 | `language` | string | no | 2 to 35 characters; may be null |
+| `memory_excluded` | boolean | no | default `false`; Keep this entry out of memory from the start; the user's choice. |
 | `occurred_at` | date-time | no | ISO 8601 date and time; may be null |
 | `project_ids` | array of uuid | no | up to 25 items; unique; may be null |
 | `summary` | string | no | up to 10000 characters; may be null |

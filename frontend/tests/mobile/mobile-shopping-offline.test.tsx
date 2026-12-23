@@ -823,6 +823,12 @@ describe("the Shopping room in a shop without coverage", () => {
         await screen.findByRole("button", { name: "Mark Milk as bought" }),
       ).toBeEnabled();
       expect(screen.queryByText(shoppingEn.waitingToSync)).toBeNull();
+      // The row's Undo went with its press: the focus stays on the same item, now back among the open ones.
+      await waitFor(() => {
+        const active = document.activeElement;
+        expect(active?.classList.contains("shopping-store-row")).toBe(true);
+        expect(active?.textContent).toContain("Milk");
+      });
     } finally {
       vi.useRealTimers();
     }

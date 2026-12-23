@@ -632,12 +632,22 @@ describe("rowMetaParts", () => {
       contact_name: "Anna",
       project_title: "Autumn",
     });
+    // A draft says that a reply is needed, so "Svar" is left out beside it; a decision keeps its need.
     expect(texts(rowMetaParts(full, communicationsSv, "mine", now))).toEqual([
       "Anna",
-      "Svar",
       "utkast att granska",
       "Autumn",
     ]);
+    expect(
+      texts(
+        rowMetaParts(
+          { ...full, attention: "needs_decision" },
+          communicationsSv,
+          "mine",
+          now,
+        ),
+      ),
+    ).toEqual(["Anna", "Beslut", "utkast att granska", "Autumn"]);
     expect(texts(rowMetaParts(full, communicationsSv, "others", now))).toEqual([
       "Anna",
       "utkast att granska",
@@ -653,6 +663,24 @@ describe("rowMetaParts", () => {
         ),
       ),
     ).toEqual(["Not sorted"]);
+  });
+
+  it("gives way only with the source and the project: the time, the person and the draft stand whole", () => {
+    const parts = rowMetaParts(
+      row({
+        follow_up_on: "2026-11-29",
+        draft: summary({ state: "ready_for_review" }),
+        contact_name: "Lena Holm",
+        project_title: "Budget 2027",
+      }),
+      communicationsSv,
+      "mine",
+      now,
+    );
+    expect(
+      parts.filter((part) => !part.context).map((part) => part.text),
+    ).toEqual(["2 dagar försenad", "Lena Holm", "utkast att granska"]);
+    expect(parts.at(-1)).toEqual({ text: "Budget 2027", context: true });
   });
 
   it("leads with a decision whose answer was lost and its Check status, in the draft's place", () => {

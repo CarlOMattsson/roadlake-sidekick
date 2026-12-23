@@ -423,6 +423,44 @@ def test_emptying_removes_trashed_tasks_only_and_asks_for_confirmation() -> None
 
 
 @pytest.mark.integration
+def test_the_list_says_which_tasks_removal_would_take_and_why_the_others_stay() -> None:
+    app = companion_app()
+    user_id = owner(app)
+    work = seed_work(app, user_id)  # a Task with a Step
+    loose = create_task(app, user_id, title="Fri uppgift")
+    entry = seed_entry(app, user_id)
+    lifecycle = app.state.container.lifecycle
+    actor = owner_actor(user_id)
+    for task in (work.task, loose):
+        lifecycle.trash(
+            actor, RecordKind.TASK, task.id, version=task.version, idempotency_key=f"v-{task.id}"
+        )
+    lifecycle.trash(
+        actor,
+        RecordKind.JOURNAL_ENTRY,
+        UUID(entry["id"]),
+        version=entry["version"],
+        idempotency_key="v-entry",
+    )
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id)
+        listed = client.get(f"{COMPANION}/trash", headers=bearer(token)).json()
+    verdicts = {item["id"]: (item["erasable"], item["kept_reason"]) for item in listed["items"]}
+    assert verdicts == {
+        str(loose.id): (True, None),
+        str(work.task.id): (False, "has_descendants"),
+        entry["id"]: (False, "never_removed"),
+    }
+    # Only a closed word travels with the verdict, never text of the record.
+    assert {item["kept_reason"] for item in listed["items"]} <= {
+        None,
+        "has_descendants",
+        "linked",
+        "never_removed",
+    }
+
+
+@pytest.mark.integration
 def test_emptying_with_the_listed_tasks_removes_them_and_a_changed_trash_removes_nothing() -> None:
     app = companion_app()
     user_id = owner(app)

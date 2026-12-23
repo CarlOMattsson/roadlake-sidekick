@@ -11,11 +11,17 @@ import type { OperationName, Settled } from "./operation-status";
 export type UncertainState = "unknown" | "in_progress" | "not_done";
 
 /**
+ * What an open write was: a write the server answers the status question for, or a handover to Claude, the owner's
+ * copied instruction whose outcome Sidekick learns only from a later read of the object (handover.ts).
+ */
+export type KeptOperation = OperationName | "claude_handover";
+
+/**
  * A write whose outcome is open, kept by what it was about so every view of that object says the same thing and offers
  * the same next step: Check status, never a second write.
  */
 export type UncertainWrite = {
-  operation: OperationName;
+  operation: KeptOperation;
   /** The idempotency key the write was sent with: the status question names it. */
   key: string;
   /** What the write was about: the day of a new journal entry, the matter of a decision on its reply. */
@@ -51,7 +57,7 @@ function changed(next: readonly UncertainWrite[]) {
   for (const listener of listeners) listener();
 }
 
-function same(write: UncertainWrite, operation: OperationName, object: string) {
+function same(write: UncertainWrite, operation: KeptOperation, object: string) {
   return write.operation === operation && write.object === object;
 }
 
@@ -95,7 +101,7 @@ export function writesOf(text: string | undefined): UncertainWrite[] {
       return [];
     return [
       {
-        operation: item.operation as OperationName,
+        operation: item.operation as KeptOperation,
         key: item.key,
         object: item.object,
         ...(item.action !== undefined ? { action: item.action } : {}),
@@ -134,7 +140,7 @@ const sync = keptTextSync("uncertain-writes", {
 });
 
 function update(
-  operation: OperationName,
+  operation: KeptOperation,
   object: string,
   key: string,
   change: Partial<Pick<UncertainWrite, "state" | "checking" | "checkFailed">>,
@@ -191,7 +197,7 @@ export function readAfterWrite(write: UncertainWrite): Promise<void> {
 }
 
 /** Forgets the object's open write: it went through, a new write of it did, or what it was about is gone. */
-export function forgetWrite(operation: OperationName, object: string) {
+export function forgetWrite(operation: KeptOperation, object: string) {
   if (!writes.some((write) => same(write, operation, object))) return;
   changed(writes.filter((write) => !same(write, operation, object)));
   sync.keepNow();
@@ -199,7 +205,7 @@ export function forgetWrite(operation: OperationName, object: string) {
 
 /** The object's open write, if any. */
 export function uncertainWrite(
-  operation: OperationName,
+  operation: KeptOperation,
   object: string | undefined,
 ): UncertainWrite | undefined {
   return object === undefined
@@ -258,7 +264,7 @@ function subscribe(listener: () => void) {
 
 /** The object's open write, kept up to date. */
 export function useUncertainWrite(
-  operation: OperationName,
+  operation: KeptOperation,
   object: string | undefined,
 ): UncertainWrite | undefined {
   return useSyncExternalStore(subscribe, () =>
@@ -268,7 +274,7 @@ export function useUncertainWrite(
 
 /** Every open write of an operation by its object, kept up to date: for a list that marks its rows. */
 export function useUncertainWrites(
-  operation: OperationName,
+  operation: KeptOperation,
 ): ReadonlyMap<string, UncertainWrite> {
   const all = useSyncExternalStore(subscribe, () => writes);
   return useMemo(

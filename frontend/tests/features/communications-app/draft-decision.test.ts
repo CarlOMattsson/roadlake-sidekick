@@ -397,7 +397,7 @@ describe("a decision about the reply", () => {
     expect(room.decided).toHaveBeenCalledTimes(1);
     expect(room.editor()).toMatchObject({
       body: "En helt annan text.",
-      notice: "changed",
+      notice: "interrupted",
     });
     expect(room.editor().server?.state).toBe("ready_for_review");
   });

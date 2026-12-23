@@ -11,6 +11,7 @@ import {
 import type { RoomId } from "@/features/mcp-apps/router";
 import type { ShellNavAction } from "@/features/mcp-apps/shell-nav-reducer";
 import type { SidekickShellLabels } from "@/features/mcp-apps/sidekick-shell-labels";
+import { recordControl } from "@/features/mcp-apps/ui/reveal";
 import { recordKey } from "@/features/mcp-apps/ui/split-layout";
 import { layersOf } from "./shell-layers";
 import type { ShellSplit } from "./shell-panes";
@@ -100,19 +101,7 @@ export function useSplitPane({
       const key = focusRow.current;
       focusRow.current = undefined;
       if (!key) return undefined;
-      // A view may keep a hidden tab drawn with the same record (Work's Agenda under its Status): the drawn row wins.
-      const rows = Array.from(
-        layer?.querySelectorAll<HTMLElement>("[data-sk-record]") ?? [],
-      ).filter((element) => element.dataset.skRecord === key);
-      const row =
-        rows.find((element) => element.getClientRects().length > 0) ?? rows[0];
-      // The row itself when it takes the focus (Agenda's), else its open control (data-sk-open), else its first one.
-      if (!row || row.hasAttribute("tabindex")) return row;
-      return (
-        row.querySelector<HTMLElement>("[data-sk-open]") ??
-        row.querySelector<HTMLElement>("button, a[href]") ??
-        undefined
-      );
+      return recordControl(layer, key);
     },
     [],
   );

@@ -75,6 +75,11 @@ export const approvalEn = {
   /** The copy on screen was not the last word. */
   changed: "The draft has changed",
   changedBody: "Read it again before you approve.",
+  /** The draft changed between the owner's tap and the server's answer: the approval was refused, so nothing stands. */
+  interrupted: "Nothing was approved",
+  interruptedLead: "The draft changed while you were confirming.",
+  interruptedBody:
+    "The draft changed while you were confirming. Read it again before you approve.",
   withdrawn: "The approval no longer holds",
   withdrawnBody:
     "The draft has changed since you approved it. Read it and approve again.",
@@ -329,6 +334,10 @@ export const approvalSv: ApprovalLabels = {
     "Fyll i tjänst, konto och mottagare för svaret i ärendet jag har öppet i Kommunikation, och markera det som klart att granska.",
   changed: "Utkastet har ändrats",
   changedBody: "Läs det igen innan du godkänner.",
+  interrupted: "Inget godkändes",
+  interruptedLead: "Utkastet ändrades medan du bekräftade.",
+  interruptedBody:
+    "Utkastet ändrades medan du bekräftade. Läs det igen innan du godkänner.",
   withdrawn: "Godkännandet gäller inte längre",
   withdrawnBody:
     "Utkastet har ändrats sedan du godkände det. Läs det och godkänn igen.",

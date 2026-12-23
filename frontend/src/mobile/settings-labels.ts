@@ -54,6 +54,11 @@ export type SettingsLabels = {
   deviceFailed: string;
   unpair: string;
   unpairQuestion: string;
+  /** What has not been sent yet is lost with the rest of the phone's Sidekick. */
+  unpairWaiting: string;
+  /** Switching phones, led by its own words: pair the new one first and let what waits here go. */
+  unpairSwitchLead: string;
+  unpairSwitch: string;
   unpairConfirm: string;
   unpairing: string;
   cancel: string;
@@ -112,6 +117,11 @@ export const settingsLabelsSv: SettingsLabels = {
   unpair: "Koppla från den här telefonen",
   unpairQuestion:
     "Sidekick töms på telefonen. För att koppla igen behövs en ny kopplingskod.",
+  unpairWaiting:
+    "Ändringar som väntar på telefonen och inte har skickats går förlorade.",
+  unpairSwitchLead: "Byter du telefon?",
+  unpairSwitch:
+    "Para ihop den nya först och öppna Sidekick här med nät, så att det som väntar skickas innan du kopplar från.",
   unpairConfirm: "Koppla från",
   unpairing: "Kopplar från…",
   cancel: "Avbryt",
@@ -168,6 +178,11 @@ export const settingsLabelsEn: SettingsLabels = {
   unpair: "Disconnect this phone",
   unpairQuestion:
     "Sidekick will be cleared from this phone. To connect again, you’ll need a new pairing code.",
+  unpairWaiting:
+    "Changes waiting on this phone that haven’t been sent are lost.",
+  unpairSwitchLead: "Switching phones?",
+  unpairSwitch:
+    "Pair the new one first and open Sidekick here with a network, so what waits is sent before you disconnect.",
   unpairConfirm: "Disconnect",
   unpairing: "Disconnecting…",
   cancel: "Cancel",

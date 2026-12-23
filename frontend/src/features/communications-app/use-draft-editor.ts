@@ -20,11 +20,10 @@ import {
   draftReducer,
   editorFrom,
   openDraft,
-  saveWrite,
-  shouldAutosave,
   type DraftEditor,
   type ServerDraft,
 } from "./draft-state";
+import { saveWrite, shouldAutosave } from "./draft-save";
 import { stateEnd } from "./queue-state";
 import { useServerAlarm, type ServerClock } from "./server-clock";
 import {
@@ -251,6 +250,7 @@ export function useDraftEditor({
             });
           dispatch({
             type: "decideFailed",
+            conflict: isStale(error),
             ...(confirmation ? { confirmation } : {}),
             ...(currentVersion !== undefined ? { currentVersion } : {}),
           });

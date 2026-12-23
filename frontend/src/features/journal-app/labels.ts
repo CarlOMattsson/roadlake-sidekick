@@ -33,6 +33,8 @@ export const journalEn = {
   summaryFailed: "Couldn’t create the summary.",
   /** Gjort: what was done on the day, a fold row under the summary. */
   done: "Done",
+  /** Open «Gjort»: what the rows are, a record of marks rather than proof of the deed. */
+  doneLead: "What was marked done or bought in Sidekick.",
   doneTaskCount: (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`,
   doneStepCount: (n: number) => `${n} ${n === 1 ? "step" : "steps"}`,
   donePurchaseCount: (n: number) => `${n} ${n === 1 ? "item" : "items"} bought`,
@@ -302,6 +304,7 @@ export const journalSv: JournalLabels = {
   summaryStale: "Sammanfattningen kan vara inaktuell.",
   summaryFailed: "Sammanfattningen kunde inte tas fram.",
   done: "Gjort",
+  doneLead: "Det som markerades som klart eller köpt i Sidekick.",
   doneTaskCount: (n: number) => `${n} ${n === 1 ? "uppgift" : "uppgifter"}`,
   doneStepCount: (n: number) => `${n} steg`,
   donePurchaseCount: (n: number) =>

@@ -242,6 +242,8 @@ describe("HistoryView rows", () => {
         label: "Ring Bo",
         trashed_at: null,
         untrusted_label: false,
+        erasable: null,
+        kept_reason: null,
         version: 5,
       },
       expect.any(String),

@@ -162,6 +162,16 @@ describe("the Start room on the phone", () => {
     // The automations are device tools now: the room offers the way to them.
     expect(screen.getByRole("button", { name: /^Automationer/ })).toBeVisible();
     expect(writes(native)).toEqual([]);
+    // The copy is a handover begun, not a conversation started: the card says so and continues or cancels it.
+    expect(screen.getByText("Påbörjad överlämning.")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Fortsätt i Claude" }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Avbryt överlämningen" }),
+    );
+    expect(screen.queryByText("Påbörjad överlämning.")).toBeNull();
+    expect(writes(native)).toEqual([]);
 
     // Skipping is the device tool: its key in the header, the conversation in the body.
     await user.click(screen.getByRole("button", { name: /Inte idag/ }));

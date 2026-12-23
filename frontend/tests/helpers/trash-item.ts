@@ -10,6 +10,8 @@ export function trashItem(
   return {
     trashed_at: "2026-10-31T13:30:00Z",
     untrusted_label: false,
+    erasable: null,
+    kept_reason: null,
     version: 1,
     ...fields,
   };

@@ -36,7 +36,7 @@ import { createTrashTransport } from "./trash-transport";
 function createControlTransport(
   call: RoomTransport["call"],
   supportsTool?: RoomTransport["supportsTool"],
-  confirmsOnPhone = false,
+  phone = false,
 ): ControlTransport {
   // The memory sample and "Forget" are offered only together, and only where the host has both tools.
   const memoryTools =
@@ -45,7 +45,7 @@ function createControlTransport(
   return {
     ...createTrashTransport(call, supportsTool),
     ...createConnectionsTransport(call, supportsTool),
-    ...(confirmsOnPhone ? { confirmsOnPhone } : {}),
+    ...(phone ? { confirmsOnPhone: true, outbox: true } : {}),
     changes: () => call<ChangesList>("list_recent_changes", { limit: 20 }),
     undoPurchase: (change, key) =>
       call("set_shopping_item_purchased", {

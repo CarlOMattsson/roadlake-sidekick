@@ -49,7 +49,10 @@ export type ActivityList = {
 };
 
 export type MemorySettings = ToolResults["get_memory_status"]["settings"];
-export type MemoryDomain = Exclude<keyof MemorySettings, "paused" | "version">;
+export type MemoryDomain = Exclude<
+  keyof MemorySettings,
+  "paused" | "paused_at" | "version"
+>;
 export const MEMORY_DOMAINS = [
   "journal",
   "contacts",
@@ -167,6 +170,11 @@ export type ControlTransport = {
    * the question says nothing about it.
    */
   confirmsOnPhone?: boolean;
+  /**
+   * True where the host keeps writes on the device until they are sent (the mobile app). The memory's counts are then
+   * the server's, and the view says that what is still on the phone comes on top.
+   */
+  outbox?: boolean;
 };
 
 /** What the trash view needs of a transport: the phone's trash screen builds just this, without the rest of Control. */

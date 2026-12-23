@@ -2,18 +2,11 @@
  * Deleting for good from the trash, beside the view (trash-view.tsx): the questions before one Task or every Task goes,
  * and what is said when the trash changed after the owner checked it.
  */
-import {
-  Fragment,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useEffect, useRef, type ReactNode, type Ref } from "react";
 
-import { MessageBox } from "../mcp-apps/ui/message-box";
+import { useArrival } from "../mcp-apps/ui/use-arrival";
 import { ConfirmErase } from "./confirm-erase";
+import { ChangedNotice } from "./control-parts";
 import type { ControlLabels } from "./labels";
 import { emptyScope, emptyScopeText } from "./trash-scope";
 import type { TrashItem, TrashList } from "./transport";
@@ -135,9 +128,6 @@ export function trashChange(
   return any > 0 ? change : null;
 }
 
-/** Differences up to this many stand in the notice itself; more fold behind "Show 4 changes". */
-const CHANGES_IN_PLACE = 3;
-
 /**
  * Emptying removed nothing because the trash changed after the owner checked it (the server's `trash_changed`, or the
  * first page read again). It says so first ("Nothing was deleted"), then which Tasks differ from the ones the question
@@ -152,49 +142,21 @@ export function TrashChanged({
   /** null when the read again failed, or showed no difference among the Tasks it holds. */
   change: TrashChange | null;
 }) {
-  const [open, setOpen] = useState(false);
-  const listId = useId();
-  const lines = change
-    ? [
-        ...change.gone.map(labels.changeGone),
-        ...change.added.map(labels.changeAdded),
-        ...change.edited.map(labels.changeEdited),
-      ]
-    : [];
-  const inPlace = lines.length <= CHANGES_IN_PLACE;
   return (
-    <div className="control-changed">
-      <MessageBox severity="warning" title={labels.emptyChangedTitle}>
-        {labels.emptyChangedBody}
-        {/* The notice's text is one paragraph: each difference on a line of its own in it. */}
-        {inPlace
-          ? lines.map((line, index) => (
-              <Fragment key={index}>
-                <br />
-                {line}
-              </Fragment>
-            ))
-          : null}
-      </MessageBox>
-      {!inPlace ? (
-        <button
-          type="button"
-          className="sk-btn--secondary sk-btn--compact control-changed-toggle"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen((was) => !was)}
-        >
-          {open ? labels.hideChange : labels.showChange(lines.length)}
-        </button>
-      ) : null}
-      {!inPlace ? (
-        <ul id={listId} className="control-changed-list" hidden={!open}>
-          {lines.map((line, index) => (
-            <li key={index}>{line}</li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+    <ChangedNotice
+      labels={labels}
+      title={labels.emptyChangedTitle}
+      body={labels.emptyChangedBody}
+      lines={
+        change
+          ? [
+              ...change.gone.map(labels.changeGone),
+              ...change.added.map(labels.changeAdded),
+              ...change.edited.map(labels.changeEdited),
+            ]
+          : []
+      }
+    />
   );
 }
 
@@ -216,16 +178,9 @@ export function stayedTitles(
  * The emptying button gives way to its question, so a cancel (`refocusEmpty`) focuses it once it is drawn again.
  */
 export function useEmptyFocus(changed: unknown, confirming: unknown) {
-  const changedRef = useRef<HTMLDivElement>(null);
+  const changedRef = useArrival<HTMLDivElement>(changed);
   const emptyButton = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
-  useEffect(() => {
-    if (!changed) return;
-    const node = changedRef.current;
-    node?.focus({ preventScroll: true });
-    // jsdom has no scrollIntoView; a real WebView does.
-    node?.scrollIntoView?.({ block: "nearest" });
-  }, [changed]);
   useEffect(() => {
     if (confirming !== null || !refocus.current) return;
     refocus.current = false;

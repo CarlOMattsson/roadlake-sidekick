@@ -193,6 +193,12 @@ describe("Gjort section", () => {
     await user.click(fold);
     expect(fold).toHaveAttribute("aria-expanded", "true");
     const section = screen.getByRole("region", { name: "Gjort" });
+    // The rows are what was marked in Sidekick, said once over them.
+    expect(
+      within(section).getByText(
+        "Det som markerades som klart eller köpt i Sidekick.",
+      ),
+    ).toBeInTheDocument();
     const tasks = within(section).getByRole("list", { name: "Uppgifter" });
     expect(within(tasks).getAllByRole("listitem")).toHaveLength(3);
     expect(within(tasks).getByText("Beställ kakel")).toBeInTheDocument();

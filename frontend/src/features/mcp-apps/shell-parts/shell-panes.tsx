@@ -2,6 +2,7 @@ import type { ComponentType, MutableRefObject, ReactNode } from "react";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import type {
+  EntryOrigin,
   ListLayout,
   NavEntry,
   NavState,
@@ -14,6 +15,7 @@ import {
   type UnsavedRegistry,
 } from "@/features/mcp-apps/unsaved-guard";
 import { RenderErrorBoundary } from "@/features/mcp-apps/ui/error-boundary";
+import { ChevronRightIcon } from "@/features/mcp-apps/ui/icons";
 import {
   RoomSurfaceContext,
   type RoomSurface,
@@ -164,6 +166,8 @@ export function ShellPanes({
             // The bar's head belongs to the list in a split, to the layer on top otherwise.
             const holdsHead = roomSplit.kind === "single" ? layer.top : isList;
             const viewKey = `${layer.entry.room}:${layer.entry.view}`;
+            const props = roomProps(room, layer.entry, layer.id, shown);
+            const origin = index > 0 ? layer.entry.origin : undefined;
             return (
               <div
                 key={layer.id}
@@ -190,6 +194,9 @@ export function ShellPanes({
                     }}
                     slotRef={split.setPaneSlot}
                   />
+                ) : null}
+                {origin ? (
+                  <OriginLine origin={origin} onOpen={props.navigate} />
                 ) : null}
                 <UnsavedGuardContext.Provider
                   value={{
@@ -229,9 +236,7 @@ export function ShellPanes({
                       locale={locale}
                       scope={layer.entry.room}
                     >
-                      <Room
-                        {...roomProps(room, layer.entry, layer.id, shown)}
-                      />
+                      <Room {...props} />
                     </RenderErrorBoundary>
                   </RoomSurfaceContext.Provider>
                 </UnsavedGuardContext.Provider>
@@ -252,6 +257,36 @@ export function ShellPanes({
       </section>
     );
   });
+}
+
+/**
+ * Where a record was opened from and why, over the record: "Från Start: 8 dagar försenad", and where the same
+ * commitment has one more record (the matter of a Task), the open link to it. The link pushes on the same stack, so
+ * Back returns through this record to the card it was opened from.
+ */
+function OriginLine({
+  origin,
+  onOpen,
+}: {
+  origin: EntryOrigin;
+  onOpen?: (target: NavEntry) => void;
+}) {
+  const also = origin.also;
+  return (
+    <p className="sk-origin">
+      <span>{origin.text}</span>
+      {also && onOpen ? (
+        <button
+          type="button"
+          className="sk-btn--open"
+          onClick={() => onOpen(also.target)}
+        >
+          <span>{also.label}</span>
+          <ChevronRightIcon />
+        </button>
+      ) : null}
+    </p>
+  );
 }
 
 /**

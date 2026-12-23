@@ -21,11 +21,10 @@ import {
 import type { HomeLabels } from "./labels";
 import {
   cardPlan,
+  fromCard,
   hasStaleDraft,
   kickerText,
-  matterTarget,
   reasonText,
-  taskTarget,
   unreadText,
   type NextStepItem,
 } from "./next-step-model";
@@ -139,8 +138,10 @@ export function NextStepBlock({
     const item = card.item;
     const plan = cardPlan(item, ways, awaiting);
     const reason = reasonText(item, now, t, awaiting);
-    const openTask = () => go(taskTarget(item));
-    const openMatter = () => go(matterTarget(item));
+    const openTask = () =>
+      go(fromCard(item, "task", reason.text, t, ways.communications, awaiting));
+    const openMatter = () =>
+      go(fromCard(item, "matter", reason.text, t, false, awaiting));
     // While another card follows in the round the skip is "Visa nästa"; on the last card it is "Hoppa över".
     const followed = card.position < card.total;
     // The kind (Uppgift, Kommunikation) is said, not shown: the main button names it ("Öppna uppgiften").

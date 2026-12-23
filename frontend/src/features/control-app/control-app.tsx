@@ -461,6 +461,7 @@ export function ControlApp({
               onData={onMemory}
               onModelContext={onModelContext}
               onOpenFull={openFull}
+              onOpen={onOpen}
               recall={heading}
             />
           ) : view === "connections" && data.connections ? (

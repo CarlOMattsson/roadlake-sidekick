@@ -297,6 +297,19 @@ async def test_a_ticket_is_given_only_for_what_can_be_decided_and_only_to_one_wh
 # --- a model cannot approve ---------------------------------------------------------------------
 
 
+async def test_the_hand_over_tells_the_client_to_compare_the_digest_it_got_back(
+    world: World,
+) -> None:
+    async with world.server.client(world.claude) as client:
+        listed = {tool.name: tool for tool in await client.list_tools()}
+
+    description = " ".join((listed[BEGIN].description or "").split())
+    assert "draft.digest" in description
+    assert "differ" in description
+    # The comparison ends in the one safe action.
+    assert description.index("differ") < description.rindex("send nothing")
+
+
 @pytest.mark.parametrize("marked", [False, True], ids=["plain call", "origin mark"])
 @pytest.mark.parametrize("decision", ["approve", "revoke", "reopen"])
 async def test_a_call_without_a_ticket_decides_nothing(

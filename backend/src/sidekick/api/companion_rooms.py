@@ -144,6 +144,8 @@ class WriteEntryBody(_Body):
     contact_ids: IdList | None = None
     occurred_at: datetime | None = None
     language: Annotated[str, Field(min_length=2, max_length=35)] | None = None
+    # Keep the entry out of memory from its first save (the owner's choice).
+    memory_excluded: bool = False
 
 
 class UpdateEntryBody(_Body):

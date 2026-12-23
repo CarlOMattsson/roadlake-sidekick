@@ -1,6 +1,7 @@
 """Trash, restore, permanent removal and the change feed over the audit log."""
 
 from collections.abc import Collection
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -13,9 +14,11 @@ from sidekick.communications.domain import DraftState
 from sidekick.journal.persistence.photos import JournalPhotoStore
 from sidekick.library.facts_store import FactStore
 from sidekick.lifecycle.domain import (
+    NEVER_REMOVED,
     UNFEEDED_KINDS,
     ChangeRecordView,
     RecordKind,
+    RemovalBlock,
     TrashItem,
     TrashPosition,
 )
@@ -44,6 +47,7 @@ from sidekick.shared.persistence.models import (
     LibraryItemRow,
     LibraryPageRow,
     ProcessRow,
+    ProcessRunRow,
     ProjectContactRow,
     ProjectRow,
     StepRow,
@@ -88,6 +92,10 @@ HISTORY_TITLES: dict[str, LocalizedText] = {
     },
 }
 """Change-feed titles built when the feed is read, so they follow the app language at that time."""
+
+
+TASK_LINK_TABLES: tuple[type[Any], ...] = (JournalEntryTaskRow, ProcessRunRow)
+"""Tables whose foreign key to a Task restricts its deletion: a Task they name cannot be removed."""
 
 
 CHANGE_ROWS: dict[str, tuple[type[Any], str]] = {
@@ -164,7 +172,64 @@ class LifecycleStore(StoreBase):
                     )
                 )
         result.sort(key=lambda item: TrashPosition.of(item).sort_key(), reverse=True)
-        return result[:limit]
+        return LifecycleStore._judged(session, owner_id, result[:limit])
+
+    @staticmethod
+    def _judged(session: Session, owner_id: UUID, items: list[TrashItem]) -> list[TrashItem]:
+        """The items with the verdict of permanent removal, for the kinds that can be judged.
+
+        A Task is judged by the same rules `permanently_remove` applies; a kind the application
+        never removes says so. Any other kind is left unjudged (`erasable` None).
+        """
+
+        blocks = LifecycleStore.task_removal_blocks(
+            session, owner_id, [item.id for item in items if item.kind is RecordKind.TASK]
+        )
+        judged: list[TrashItem] = []
+        for item in items:
+            if item.kind in NEVER_REMOVED:
+                judged.append(replace(item, erasable=False, kept_reason="never_removed"))
+            elif item.kind is RecordKind.TASK:
+                reason = blocks.get(item.id)
+                judged.append(replace(item, erasable=reason is None, kept_reason=reason))
+            else:
+                judged.append(item)
+        return judged
+
+    @staticmethod
+    def task_removal_blocks(
+        session: Session, owner_id: UUID, task_ids: Collection[UUID]
+    ) -> dict[UUID, RemovalBlock]:
+        """What stops each of these Tasks from being removed; a Task that can go is absent.
+
+        The one place that knows: the trash list and `permanently_remove` both ask it. A Task with
+        Steps keeps them until they are removed; a link a foreign key protects stays until it is
+        unlinked.
+        """
+
+        if not task_ids:
+            return {}
+        with_steps = set(
+            session.scalars(
+                select(StepRow.task_id).where(
+                    StepRow.owner_id == owner_id, StepRow.task_id.in_(task_ids)
+                )
+            )
+        )
+        linked: set[UUID] = set()
+        for linking in TASK_LINK_TABLES:
+            linked.update(
+                session.scalars(
+                    select(linking.task_id).where(
+                        linking.owner_id == owner_id, linking.task_id.in_(task_ids)
+                    )
+                )
+            )
+        return {
+            task_id: "has_descendants" if task_id in with_steps else "linked"
+            for task_id in task_ids
+            if task_id in with_steps or task_id in linked
+        }
 
     @staticmethod
     def list_trash_owner_ids(session: Session) -> list[UUID]:
@@ -405,7 +470,6 @@ class LifecycleStore(StoreBase):
             RecordKind.DOMAIN: (ProcessRow, ProcessRow.domain_id == record_id),
             RecordKind.PROCESS: (TaskRow, TaskRow.process_id == record_id),
             RecordKind.PROJECT: (TaskRow, TaskRow.project_id == record_id),
-            RecordKind.TASK: (StepRow, StepRow.task_id == record_id),
             RecordKind.STEP: (ActionRow, ActionRow.step_id == record_id),
             RecordKind.CONTACT: (ContactAliasRow, ContactAliasRow.contact_id == record_id),
             RecordKind.JOURNAL_SOURCE: (JournalEntryRow, JournalEntryRow.source_id == record_id),
@@ -493,6 +557,18 @@ class LifecycleStore(StoreBase):
         return total
 
     @staticmethod
+    def _removal_block(
+        session: Session, owner_id: UUID, kind: RecordKind, record_id: UUID
+    ) -> RemovalBlock | None:
+        if kind is RecordKind.TASK:
+            return LifecycleStore.task_removal_blocks(session, owner_id, [record_id]).get(record_id)
+        return (
+            "has_descendants"
+            if LifecycleStore._child_count(session, owner_id, kind, record_id)
+            else None
+        )
+
+    @staticmethod
     def permanently_remove(
         session: Session,
         owner_id: UUID,
@@ -508,9 +584,11 @@ class LifecycleStore(StoreBase):
             raise ValidationError("only a trashed record can be permanently removed")
         if int(getattr(row, "version", 1)) != version:
             raise ConflictError(f"stale {kind.value} version", reason="stale_version")
-        child_count = LifecycleStore._child_count(session, owner_id, kind, record_id)
-        if child_count:
+        block = LifecycleStore._removal_block(session, owner_id, kind, record_id)
+        if block == "has_descendants":
             raise ConflictError("remove descendants before permanently removing this record")
+        if block == "linked":
+            raise ConflictError("remove linked records before permanently removing this record")
         files = (
             (row.content_digest, row.thumb_digest) if isinstance(row, JournalAttachmentRow) else ()
         )

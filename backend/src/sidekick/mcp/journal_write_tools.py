@@ -198,6 +198,10 @@ def _register_write_journal_entry(mcp: FastMCP, ctx: JournalToolContext) -> None
         occurred_at: datetime | None = None,
         language: Annotated[str | None, Field(min_length=2, max_length=35)] = None,
         tags: TagsInput | None = None,
+        memory_excluded: Annotated[
+            bool,
+            Field(description="Keep this entry out of memory from the start; the user's choice."),
+        ] = False,
     ) -> ToolResult:
         structured = write_journal_entry_structured(
             ctx.container,
@@ -214,6 +218,7 @@ def _register_write_journal_entry(mcp: FastMCP, ctx: JournalToolContext) -> None
             occurred_at=occurred_at,
             language=language,
             tags=tags,
+            memory_excluded=memory_excluded,
             correlation_id=request_correlation_id_or_new(),
         )
         record = structured.entry

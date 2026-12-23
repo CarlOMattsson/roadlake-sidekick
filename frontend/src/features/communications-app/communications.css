@@ -472,6 +472,10 @@
   gap: var(--sk-s3);
   min-width: 0;
 }
+/* The notice of an approval the draft's change refused: brought into view under the strip and the Back row. */
+.sidekick-communications .comm-arrival {
+  scroll-margin-block-start: calc(var(--sk-sticky-top, 0px) + var(--sk-s2));
+}
 .sidekick-communications .comm-draft__none,
 .sidekick-communications .comm-ask {
   display: grid;

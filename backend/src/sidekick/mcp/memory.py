@@ -73,8 +73,9 @@ RECALL_DESCRIPTION = (
 STATUS_DESCRIPTION = (
     "Use this when the user asks whether memory works or what it covers. Returns which domains "
     "feed memory, whether it is paused, the provider (off, fake, hindsight) and record counts per "
-    "kind you may read. version goes to set_memory_settings. The card shows the controls; do not "
-    "repeat its figures or call set_memory_settings for it."
+    "kind you may read, with when the oldest waiting record last changed. version goes to "
+    "set_memory_settings. The card shows the controls; do not repeat its figures or call "
+    "set_memory_settings for it."
 )
 
 SETTINGS_DESCRIPTION = (
@@ -144,6 +145,9 @@ class MemorySettingsRecord(Output):
     tasks: bool
     paused: bool
     version: int
+    paused_at: datetime | None = Field(
+        default=None, description="When memory was paused, while it is; otherwise null."
+    )
 
 
 class MemorySourceCountRecord(Output):
@@ -153,6 +157,9 @@ class MemorySourceCountRecord(Output):
     failed: int
     parked: int
     excluded: int
+    oldest_pending_at: datetime | None = Field(
+        description="When the oldest waiting record last changed; null when none waits."
+    )
 
 
 class MemoryStatusResult(Output):
@@ -192,6 +199,7 @@ def _settings_record(view: MemorySettingsView) -> MemorySettingsRecord:
         tasks=view.tasks,
         paused=view.paused,
         version=view.version,
+        paused_at=view.paused_at,
     )
 
 
@@ -360,6 +368,7 @@ def _status_output(
                 failed=count.failed,
                 parked=count.parked,
                 excluded=count.excluded,
+                oldest_pending_at=count.oldest_pending,
             )
             for kind, count in counts
         ],

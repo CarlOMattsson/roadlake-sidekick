@@ -128,7 +128,14 @@ export function StartHomeView({
     </Menu>
   );
 
-  const ready = useReady({ api, t, receipt, reload: home.reload, titleRef });
+  const ready = useReady({
+    api,
+    t,
+    receipt,
+    reload: home.reload,
+    titleRef,
+    start: read.phase === "ready" ? read.start : undefined,
+  });
   const done = useTaskDone({ api, t, receipt, reload: home.reload, titleRef });
   const next = useNextStep({
     start: read.phase === "ready" ? read.start : undefined,

@@ -189,6 +189,18 @@ export const shoppingEn = {
     "You can tick off and add items. Changes sync when you’re back online.",
   /** After the progress and on the closed `boughtCount` fold: the purchases still waiting on the phone. */
   waitingCount: (count: number) => `${count} to sync`,
+  /** Back online: what the outbox's purchases came to on the list read after it (use-back-online.ts). */
+  backOnline: (synced: number, missed: readonly string[]) =>
+    [
+      synced > 0
+        ? `${synced === 1 ? "1 change" : `${synced} changes`} synced when the network came back.`
+        : "",
+      missed.length > 0
+        ? `Not changed: ${missed.join(", ")}. The list shows where things stand.`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
   /** A purchase the phone is sending right now could not be undone (its undo could not be queued): tap again. */
   takeBackSending: (name: string) =>
     `“${name}” is being sent now and the undo could not be queued. Try again`,
@@ -388,6 +400,17 @@ export const shoppingSv: ShoppingLabels = {
   offlineHint:
     "Du kan bocka av och lägga till varor. Ändringarna synkas när nätet är tillbaka.",
   waitingCount: (count: number) => `${count} synkas senare`,
+  backOnline: (synced: number, missed: readonly string[]) =>
+    [
+      synced > 0
+        ? `${synced === 1 ? "1 ändring" : `${synced} ändringar`} synkades när nätet kom tillbaka.`
+        : "",
+      missed.length > 0
+        ? `Ändrades inte: ${missed.join(", ")}. Listan visar läget nu.`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
   takeBackSending: (name: string) =>
     `”${name}” skickas just nu och ångringen kunde inte köas. Försök igen`,
   markOffline: (name: string, bought: boolean) =>

@@ -8,7 +8,8 @@ import { shortTitle } from "../agenda/agenda-undo";
  */
 export type UndoReceipt = {
   message: string;
-  undo?: { label: string; onUndo: () => unknown };
+  /** `record`: the row the undo puts back, which takes the focus after it (ui/receipt.tsx). */
+  undo?: { label: string; onUndo: () => unknown; record?: string };
 };
 
 /** A row's receipt text: what happened, then the row's title, cut at `UNDO_TITLE_MAX` ("Klar: Ring Karin"). */
@@ -77,6 +78,7 @@ export function useUndoReceipts<U>({
         ? {
             undo: {
               label: text.undo.label,
+              ...(text.undo.record ? { record: text.undo.record } : {}),
               onUndo: () => {
                 const { undos: rows, describe: words } = latest.current;
                 const held = rows[last];

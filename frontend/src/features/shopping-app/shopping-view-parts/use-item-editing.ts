@@ -10,6 +10,8 @@ type Refocus = {
   near: string[];
   /** The fullscreen view the rows are in, for the add button when no row is left. */
   root: Element | null;
+  /** While the row is still drawn but cannot take the focus yet (its change is on its way), wait for it. */
+  wait?: boolean;
 };
 
 const ROOT = ".shopping-fullscreen";
@@ -38,6 +40,8 @@ export function useItemEditing(archived: boolean | undefined) {
     if (!want) return;
     const active = document.activeElement;
     if (active && active !== document.body) return;
+    const own = rowButtons.current[want.id];
+    if (want.wait && own?.isConnected && !usable(own)) return;
     const node = [want.id, ...want.near]
       .map((id) => rowButtons.current[id])
       .find(usable);
@@ -79,12 +83,20 @@ export function useItemEditing(archived: boolean | undefined) {
       (key): key is string => key !== undefined,
     );
   }
-  function closeEditor(id: string) {
+  /**
+   * The focus follows row `id` through the next draws, until the next key or press (see above). `wait`: a row still
+   * drawn keeps the focus's place until it can take it, instead of passing it to a neighbour.
+   */
+  function followRow(id: string, wait = false) {
     refocus.current = {
       id,
       near: neighbours(id),
       root: rowButtons.current[id]?.closest(ROOT) ?? null,
+      wait,
     };
+  }
+  function closeEditor(id: string) {
+    followRow(id);
     setEditing(null);
   }
   // `byKey`: Shift+F10 or the menu key. The form then takes the focus on its first field, so Escape closes it at once
@@ -100,6 +112,7 @@ export function useItemEditing(archived: boolean | undefined) {
     editing,
     setEditing,
     registerRow,
+    followRow,
     editorByKey,
     closeEditor,
     openEditor,

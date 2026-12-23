@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useId, useState, type ReactNode } from "react";
+import { MessageBox } from "../mcp-apps/ui/message-box";
 import { OpenLink } from "../mcp-apps/ui/open-link";
 import { ConfirmationNote } from "../mcp-apps/ui/confirmation-note";
 import {
@@ -57,6 +58,65 @@ export function NoticeLine({
       message={notice.text}
       onRetry={notice.retry}
     />
+  );
+}
+
+/** Differences up to this many stand in the notice itself; more fold behind "Show 4 changes". */
+const CHANGES_IN_PLACE = 3;
+
+/**
+ * A decision that did nothing because what it was about changed after the owner checked it. The title says what is
+ * known first ("Inget raderades"), the body why, then each difference on a line of its own: in the notice while they
+ * are few, else behind "Show 4 changes". It stands over what was read again, where the owner can ask once more.
+ */
+export function ChangedNotice({
+  labels,
+  title,
+  body,
+  lines,
+}: {
+  labels: Pick<ControlLabels, "showChange" | "hideChange">;
+  title: string;
+  body: string;
+  /** The differences the read again shows; empty when it failed or showed none. */
+  lines: readonly string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const inPlace = lines.length <= CHANGES_IN_PLACE;
+  return (
+    <div className="control-changed">
+      <MessageBox severity="warning" title={title}>
+        {body}
+        {/* The notice's text is one paragraph: each difference on a line of its own in it. */}
+        {inPlace
+          ? lines.map((line, index) => (
+              <Fragment key={index}>
+                <br />
+                {line}
+              </Fragment>
+            ))
+          : null}
+      </MessageBox>
+      {!inPlace ? (
+        <button
+          type="button"
+          className="sk-btn--secondary sk-btn--compact control-changed-toggle"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((was) => !was)}
+        >
+          {open ? labels.hideChange : labels.showChange(lines.length)}
+        </button>
+      ) : null}
+      {!inPlace ? (
+        <ul id={listId} className="control-changed-list" hidden={!open}>
+          {lines.map((line, index) => (
+            <li key={index}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

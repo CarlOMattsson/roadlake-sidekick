@@ -8,6 +8,8 @@ import {
   SV_RECORD_NOUNS,
   memoryNotesEn,
   memoryNotesSv,
+  memoryWaitingEn,
+  memoryWaitingSv,
 } from "./memory-labels";
 import { tableEn, tableSv } from "./table-labels";
 import type { ChangeRecord, MemoryDomain } from "./transport";
@@ -74,6 +76,7 @@ export const controlEn = {
   ...tableEn,
   ...connectionsEn,
   ...memoryNotesEn,
+  ...memoryWaitingEn,
   // History: changes (with Undo/Restore) and activity (read only) in one list
   historyEmpty: "No history yet.",
   historyEmptyHint: "Changes made by you or Claude show up here.",
@@ -150,7 +153,6 @@ export const controlEn = {
   confirmNo: "Cancel",
   memoryBusy: "Saving…",
   memorySaved: "Saved",
-  memoryConflict: "Memory settings were changed elsewhere. Refreshing.",
   memoryForbidden: "You don’t have permission to change this.",
   memoryFailed: "Couldn’t save.",
   // What Sidekick remembers: a read only sample per source, a free text search and "Forget the <record>"
@@ -308,6 +310,7 @@ export const controlSv: ControlLabels = {
   ...tableSv,
   ...connectionsSv,
   ...memoryNotesSv,
+  ...memoryWaitingSv,
   historyEmpty: "Ingen historik ännu.",
   historyEmptyHint: "Det du eller Claude ändrar visas här.",
   historyAskExample: "Lägg till mjölk på inköpslistan",
@@ -370,8 +373,6 @@ export const controlSv: ControlLabels = {
   confirmNo: "Avbryt",
   memoryBusy: "Sparar…",
   memorySaved: "Sparat",
-  memoryConflict:
-    "Minnesinställningarna har ändrats på annat håll. De uppdateras.",
   memoryForbidden: "Du saknar behörighet att ändra det.",
   memoryFailed: "Det gick inte att spara.",
   recallShow: "Visa vad Sidekick minns",

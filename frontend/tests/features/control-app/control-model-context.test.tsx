@@ -58,6 +58,7 @@ const memory = (paused: boolean, version: number): MemoryStatus => ({
     projects: false,
     tasks: false,
     paused,
+    paused_at: null,
     version,
   },
   provider: "hindsight",

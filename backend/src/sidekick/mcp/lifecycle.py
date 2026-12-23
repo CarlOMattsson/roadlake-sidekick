@@ -9,6 +9,7 @@ version and idempotency, and the move is reversible.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Annotated
 from uuid import UUID
 
@@ -48,7 +49,7 @@ def _kind_phrase(kind: str) -> str:
     return f"{'an' if words[0] in 'aeiou' else 'a'} {words}"
 
 
-def _trash_summary(items: list[TrashItemRecord], *, has_more: bool) -> str:
+def _trash_summary(items: Sequence[TrashItemRecord], *, has_more: bool) -> str:
     """A count, the newest kind, and up to three labels.
 
     E.g. "7 trashed items, latest a task: A, B and 5 more." The page is newest first, so the first

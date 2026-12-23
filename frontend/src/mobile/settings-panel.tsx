@@ -15,7 +15,7 @@
  * It fits one phone screen at 320 px and 110 % text: no list, no scroll. Nothing here reaches the network but through
  * the plugin.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import { APP_NAV_ICON_CHOICES, type AppNavIcons } from "./app-nav-icons";
@@ -263,7 +263,8 @@ function DeviceLines({
 
 /**
  * `unpair`. The first press asks; the confirm button takes the focus, and Avbryt gives it back
- * to the first button (as ContactArchiveToggle does).
+ * to the first button (as ContactArchiveToggle does). The question says that unsent changes are lost, and how a switch
+ * to a new phone keeps them; the confirm button is described by it, so a screen reader reads it with the focus.
  */
 function Unpair({
   native,
@@ -282,6 +283,7 @@ function Unpair({
   const actionButton = useRef<HTMLButtonElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  const questionId = useId();
   useEffect(() => {
     if (confirming) confirmButton.current?.focus();
     else if (restoreFocus.current) {
@@ -329,12 +331,19 @@ function Unpair({
     );
   return (
     <div className="mobile-settings__confirm">
-      <p className="mobile-settings__text">{labels.unpairQuestion}</p>
+      <div id={questionId} className="mobile-settings__question">
+        <p className="mobile-settings__text">{labels.unpairQuestion}</p>
+        <p className="mobile-settings__text">{labels.unpairWaiting}</p>
+        <p className="mobile-settings__text">
+          <strong>{labels.unpairSwitchLead}</strong> {labels.unpairSwitch}
+        </p>
+      </div>
       <div className="mobile-settings__actions">
         <button
           ref={confirmButton}
           type="button"
           className="sk-btn sk-btn--danger mobile-settings__unpair"
+          aria-describedby={questionId}
           aria-disabled={busy || undefined}
           aria-busy={busy || undefined}
           onClick={confirm}

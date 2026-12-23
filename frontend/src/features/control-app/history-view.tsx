@@ -215,6 +215,9 @@ export function HistoryView({
       trashed_at: null,
       // Restore reads only kind, id and version; the label is the change's own title, not text from a page.
       untrusted_label: false,
+      // Not part of the trash list here, so nothing is said about removal.
+      erasable: null,
+      kept_reason: null,
       version: change.version,
     };
     try {

@@ -24,6 +24,7 @@ const settings = {
   projects: true,
   tasks: false,
   paused: false,
+  paused_at: null,
   version: 4,
 };
 const status: MemoryStatus = {
@@ -37,6 +38,7 @@ const status: MemoryStatus = {
       failed: 0,
       parked: 0,
       excluded: 0,
+      oldest_pending_at: null,
     },
     {
       kind: "project",
@@ -45,6 +47,7 @@ const status: MemoryStatus = {
       failed: 1,
       parked: 0,
       excluded: 0,
+      oldest_pending_at: null,
     },
   ],
 };
@@ -342,6 +345,11 @@ describe("MemoryView status", () => {
     expect(controlSv.pauseNote).toMatch(/Claude kan inte fråga/);
     expect(controlEn.pauseNote).toMatch(/^Pause: new text waits/);
     expect(controlEn.pauseNote).toMatch(/Claude can’t ask/);
+    // When each takes effect, in the words every room uses: a pause at once, Off after the yes.
+    expect(controlSv.pauseNote).toMatch(/Gäller direkt\.$/);
+    expect(controlSv.sourcesNote).toMatch(/Gäller när du bekräftar\.$/);
+    expect(controlEn.pauseNote).toMatch(/Takes effect at once\.$/);
+    expect(controlEn.sourcesNote).toMatch(/Takes effect when you confirm\.$/);
   });
 
   it("says that a pause and a source off touch only the memory, not sync or access", () => {
@@ -606,21 +614,48 @@ describe("MemoryView changes", () => {
     },
   );
 
-  it("a stale version reads the status again and says so", async () => {
+  it("a stale version reads the status again, says nothing was changed and names what moved", async () => {
     const user = userEvent.setup();
     const setMemory = vi.fn(() => Promise.reject(fail("conflict")));
     const transport = makeTransport(setMemory, {
       ...status,
-      settings: { ...settings, version: 9 },
+      settings: { ...settings, paused: true, version: 9 },
     });
     render(
       <MemoryView initial={status} transport={transport} labels={controlSv} />,
     );
     await user.click(screen.getByRole("switch", { name: "Kontakter: av" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      controlSv.memoryConflict,
+    const notice = await screen.findByText("Inget ändrades");
+    const box = notice.closest(".control-changed")!;
+    expect(box).toHaveTextContent(
+      "Minnesinställningarna ändrades på annat håll. De visas som de är nu.",
     );
+    expect(box).toHaveTextContent("Minnet pausades");
     expect(transport.memoryStatus).toHaveBeenCalledTimes(1);
+    // The next change takes it away while it is on its way.
+    setMemory.mockImplementationOnce(() => new Promise(() => undefined));
+    await user.click(screen.getByRole("switch", { name: "Kontakter: av" }));
+    expect(screen.queryByText("Inget ändrades")).toBeNull();
+  });
+});
+
+describe("MemoryView when the settings changed and cannot be read again", () => {
+  it("says nothing was changed and does not claim the settings shown are current", async () => {
+    const user = userEvent.setup();
+    const setMemory = vi.fn(() => Promise.reject(fail("conflict")));
+    const transport = makeTransport(setMemory);
+    transport.memoryStatus = vi.fn(() => Promise.reject(new Error("down")));
+    render(
+      <MemoryView initial={status} transport={transport} labels={controlSv} />,
+    );
+    await user.click(screen.getByRole("switch", { name: "Kontakter: av" }));
+    const box = (await screen.findByText("Inget ändrades")).closest(
+      ".control-changed",
+    )!;
+    expect(box).toHaveTextContent(
+      "Minnesinställningarna ändrades på annat håll. Det gick inte att läsa in dem igen",
+    );
+    expect(box).not.toHaveTextContent("De visas som de är nu");
   });
 });
 
@@ -777,7 +812,11 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
       .fn<ControlTransport["setMemory"]>()
       .mockResolvedValueOnce(needsConfirmation(12))
       .mockRejectedValueOnce(fail("conflict"));
-    const transport = makeTransport(setMemory);
+    // Contacts were turned on elsewhere while the owner confirmed.
+    const transport = makeTransport(setMemory, {
+      ...status,
+      settings: { ...settings, contacts: true, version: 5 },
+    });
     render(
       <MemoryView initial={status} transport={transport} labels={controlSv} />,
     );
@@ -785,9 +824,13 @@ describe("MemoryView turning a domain OFF needs an explicit confirmation", () =>
     await user.click(
       screen.getByRole("button", { name: "Ja, slå av minnet av dagboken" }),
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      controlSv.memoryConflict,
+    const box = (await screen.findByText("Inget ändrades")).closest(
+      ".control-changed",
+    )!;
+    expect(box).toHaveTextContent(
+      "Minnesinställningarna ändrades medan du bekräftade.",
     );
+    expect(box).toHaveTextContent("Kontakter slogs på");
     expect(
       screen.queryByRole("group", { name: "Slå av minnet av dagboken?" }),
     ).toBeNull();

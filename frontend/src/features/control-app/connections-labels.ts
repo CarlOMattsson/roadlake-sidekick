@@ -20,7 +20,10 @@ export type ConnectionsLabels = {
   thisPhone: string;
   thisWatch: string;
   thisConnection: string;
-  /** In place of Återkalla on this very phone: the server never lets a device revoke itself, so it says where instead. */
+  /**
+   * In place of Återkalla on this very phone: the server never lets a device revoke itself, so it says where instead,
+   * and in which order a switch to a new phone goes (pair the new one, let what waits here go, then disconnect).
+   */
   thisPhoneNote: string;
   /** First in the question when the owner revokes the connection this very app is using: it cuts the app off. */
   revokeSelfDetail: string;
@@ -56,8 +59,17 @@ export type ConnectionsLabels = {
    * device adds that what still waits in its outbox does not arrive.
    */
   revokeScope: string;
-  /** What still waits on the device being revoked (named) does not reach the server. */
+  /** What still waits on the device being revoked (named) does not reach the server. Said for a watch. */
   revokeDeviceQueue: (title: string) => string;
+  /**
+   * A phone's question tells its two cases apart, each led by its own words. Switching phones: let what waits on the
+   * old one go first; `pairFirst` when this connection is not a phone, so the new phone may not be paired yet.
+   */
+  revokeSwitchLead: string;
+  revokeSwitch: (title: string, pairFirst: boolean) => string;
+  /** A lost phone: revoke now, what never left it does not arrive, and what becomes of its encrypted drafts. */
+  revokeLostLead: string;
+  revokeLost: (title: string) => string;
   revokeYes: string;
   revokeNo: string;
   /** The receipt after a revoke, naming the connection ("Åtkomsten för Pixel 8 är återkallad"). */
@@ -121,7 +133,8 @@ export const connectionsEn: ConnectionsLabels = {
   thisPhone: "This phone",
   thisWatch: "This watch",
   thisConnection: "This connection",
-  thisPhoneNote: "You disconnect this phone in Settings.",
+  thisPhoneNote:
+    "Switching phones? Pair the new one first. Then disconnect this one in Settings, once what waits here has been sent.",
   revokeSelfDetail:
     "This is the connection you are using now. Sidekick stops answering here at once.",
   connectionsMeta: (active, ended) =>
@@ -159,6 +172,14 @@ export const connectionsEn: ConnectionsLabels = {
     "Only access is affected. What is already on the server and Sidekick’s memory don’t change.",
   revokeDeviceQueue: (title) =>
     `Changes still waiting on ${title} won’t reach the server.`,
+  revokeSwitchLead: "Switching phones?",
+  revokeSwitch: (title, pairFirst) =>
+    pairFirst
+      ? `Pair the new phone and open Sidekick on ${title} with a network first, so what waits there is sent.`
+      : `Open Sidekick on ${title} with a network first, so what waits there is sent.`,
+  revokeLostLead: "Lost the phone?",
+  revokeLost: (title) =>
+    `Revoke now. Changes that are only on ${title} won’t reach the server. The drafts there are encrypted and are erased with their keys the next time the phone reaches the server.`,
   revokeYes: "Revoke",
   revokeNo: "Cancel",
   revokedReceipt: (title) => `Access for ${title} is revoked`,
@@ -197,7 +218,8 @@ export const connectionsSv: ConnectionsLabels = {
   thisPhone: "Den här telefonen",
   thisWatch: "Den här klockan",
   thisConnection: "Den här anslutningen",
-  thisPhoneNote: "Du kopplar från den här telefonen i Inställningar.",
+  thisPhoneNote:
+    "Byter du telefon? Para ihop den nya först. Koppla sedan från den här i Inställningar, när det som väntar här har skickats.",
   revokeSelfDetail:
     "Det här är anslutningen du använder nu. Sidekick slutar svara här direkt.",
   connectionsMeta: (active, ended) =>
@@ -235,6 +257,14 @@ export const connectionsSv: ConnectionsLabels = {
     "Det gäller bara åtkomsten. Det som redan finns på servern och Sidekicks minne ändras inte.",
   revokeDeviceQueue: (title) =>
     `Ändringar som fortfarande väntar på ${title} kommer inte fram till servern.`,
+  revokeSwitchLead: "Byter du telefon?",
+  revokeSwitch: (title, pairFirst) =>
+    pairFirst
+      ? `Para ihop den nya telefonen och öppna Sidekick på ${title} med nät först, så att det som väntar där skickas.`
+      : `Öppna Sidekick på ${title} med nät först, så att det som väntar där skickas.`,
+  revokeLostLead: "Borttappad telefon?",
+  revokeLost: (title) =>
+    `Återkalla nu. Ändringar som bara finns på ${title} kommer inte fram till servern. Utkasten där är krypterade och raderas med sina nycklar nästa gång telefonen når servern.`,
   revokeYes: "Återkalla",
   revokeNo: "Avbryt",
   revokedReceipt: (title) => `Åtkomsten för ${title} är återkallad`,

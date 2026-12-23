@@ -208,6 +208,7 @@ export function entryOfTarget(target: RoomTarget): NavEntry {
     label: target.label,
     from: target.from,
     data: target.data,
+    origin: target.origin,
   };
 }
 

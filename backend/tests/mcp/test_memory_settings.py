@@ -5,6 +5,7 @@ exclusion over PostgreSQL. The sync interplay (what the worker does with these r
 `tests/memory/test_settings_sync.py`.
 """
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -107,6 +108,7 @@ async def test_a_new_owner_has_all_four_domains_on_at_version_one() -> None:
         "tasks": True,
         "paused": False,
         "version": 1,
+        "paused_at": None,
     }
     row = _settings_row(factory, owner)
     assert row is not None and (row.journal, row.contacts, row.projects, row.tasks) == (
@@ -139,6 +141,7 @@ async def test_status_without_a_settings_row_reads_the_defaults_at_version_zero(
         "tasks": True,
         "paused": False,
         "version": 0,
+        "paused_at": None,
     }
     assert {source["kind"] for source in data["sources"]} == {
         "journal_entry",
@@ -258,6 +261,47 @@ async def test_status_reports_pending_failed_and_parked_but_not_removed_markers(
         1,
         1,
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_status_says_how_long_the_waiting_records_have_waited_without_any_text() -> None:
+    factory, container, owner = _setup()
+    _settings(factory, owner, tasks=True, journal=True)
+    container.memory = FakeMemoryProvider()
+    oldest = datetime(2026, 7, 1, 8, 0, tzinfo=UTC)
+    waiting = (
+        (MemoryKind.TASK, "pending", oldest + timedelta(days=3), False, None),
+        (MemoryKind.TASK, "submitted", oldest, False, None),
+        # None of these is waiting: an excluded record, a removal marker and a stored one.
+        (MemoryKind.TASK, "pending", oldest - timedelta(days=9), True, None),
+        (MemoryKind.TASK, "parked", oldest - timedelta(days=9), False, "removed"),
+        (MemoryKind.TASK, "retained", oldest - timedelta(days=9), False, None),
+    )
+    for kind, status, updated, excluded, category in waiting:
+        task = _task(factory, owner, f"Hemlig titel {status}", completed_at=None)
+        _memory_row(factory, owner, kind, task)
+        with factory.begin() as session:
+            row = session.scalars(
+                select(MemorySourceRow).where(MemorySourceRow.source_id == task)
+            ).one()
+            row.status = status
+            row.source_updated_at = updated
+            row.excluded = excluded
+            row.failure_category = category
+            row.operation_id = "op" if status == "submitted" else None
+    _memory_row(factory, owner, MemoryKind.JOURNAL_ENTRY, _journal(factory, owner, "Dag"))
+
+    call = await _call(container, Actor(owner, READ_ALL), "get_memory_status", {})
+
+    data = _structured(call.structured_content)
+    sources = {source["kind"]: source for source in data["sources"]}
+    assert sources["task"]["pending"] == 2
+    assert sources["task"]["oldest_pending_at"] == oldest.isoformat().replace("+00:00", "Z")
+    # A kind with nothing waiting says so, and no text of any record travels with the counts.
+    assert sources["journal_entry"]["pending"] == 0
+    assert sources["journal_entry"]["oldest_pending_at"] is None
+    assert "Hemlig titel" not in str(data) + call.content[0].text
 
 
 # --- set_memory_settings: scopes -----------------------------------------------------------
@@ -573,6 +617,7 @@ async def test_repeating_a_successful_change_with_the_same_version_is_unchanged(
         "tasks": True,
         "paused": False,
         "version": 2,
+        "paused_at": None,
     }
     assert again.content[0].text.startswith("Memory settings were already like that")
     row = _settings_row(factory, owner)
@@ -619,6 +664,61 @@ async def test_turning_off_a_domain_that_is_already_off_needs_no_confirm() -> No
     assert data["status"] == "unchanged"
     row = _settings_row(factory, owner)
     assert row is not None and row.version == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_status_says_when_memory_was_paused_only_while_it_is() -> None:
+    factory, container, owner = _setup()
+    _settings(factory, owner, journal=True)
+    container.memory = FakeMemoryProvider()
+    actor = Actor(owner, READ_AND_WRITE)
+
+    before = _structured(
+        (await _call(container, actor, "get_memory_status", {})).structured_content
+    )
+    paused = _structured(
+        (
+            await _call(
+                container, actor, "set_memory_settings", {"expected_version": 1, "paused": True}
+            )
+        ).structured_content
+    )
+    during = _structured(
+        (await _call(container, actor, "get_memory_status", {})).structured_content
+    )
+    await _call(container, actor, "set_memory_settings", {"expected_version": 2, "paused": False})
+    after = _structured((await _call(container, actor, "get_memory_status", {})).structured_content)
+
+    assert before["settings"]["paused_at"] is None
+    assert after["settings"]["paused_at"] is None
+    assert during["settings"]["paused"] is True
+    assert during["settings"]["paused_at"] is not None
+    assert paused["settings"]["paused_at"] == during["settings"]["paused_at"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
+async def test_a_second_pause_is_dated_from_the_second_pause() -> None:
+    factory, container, owner = _setup()
+    _settings(factory, owner, journal=True)
+    container.memory = FakeMemoryProvider()
+    actor = Actor(owner, READ_AND_WRITE)
+
+    async def status_paused_at() -> Any:
+        call = await _call(container, actor, "get_memory_status", {})
+        return _structured(call.structured_content)["settings"]["paused_at"]
+
+    await _call(container, actor, "set_memory_settings", {"expected_version": 1, "paused": True})
+    first = await status_paused_at()
+    await _call(container, actor, "set_memory_settings", {"expected_version": 2, "paused": False})
+    resumed = await status_paused_at()
+    await _call(container, actor, "set_memory_settings", {"expected_version": 3, "paused": True})
+    second = await status_paused_at()
+
+    assert first is not None and second is not None
+    assert resumed is None
+    assert second > first
 
 
 @pytest.mark.asyncio

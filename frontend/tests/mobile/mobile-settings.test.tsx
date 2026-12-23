@@ -434,6 +434,43 @@ describe("SettingsPanel: Den här telefonen", () => {
     ).toHaveFocus();
   });
 
+  it("says that unsent changes are lost and how a switch keeps them, with the confirm button", async () => {
+    const user = userEvent.setup();
+    panel(fakeNative(answer));
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Koppla från den här telefonen",
+      }),
+    );
+
+    const yes = screen.getByRole("button", { name: "Koppla från" });
+    expect(yes).toHaveAccessibleDescription(
+      "Sidekick töms på telefonen. För att koppla igen behövs en ny kopplingskod. " +
+        "Ändringar som väntar på telefonen och inte har skickats går förlorade. " +
+        "Byter du telefon? Para ihop den nya först och öppna Sidekick här med nät, så att det som väntar skickas innan du kopplar från.",
+    );
+    expect(screen.getByText("Byter du telefon?").tagName).toBe("STRONG");
+  });
+
+  it("says it in English too", async () => {
+    const user = userEvent.setup();
+    panel(fakeNative(answer), { locale: "en" });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Disconnect this phone" }),
+    );
+
+    expect(
+      screen.getByText(
+        "Changes waiting on this phone that haven’t been sent are lost.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Disconnect" }),
+    ).toHaveAccessibleDescription(/Switching phones\? Pair the new one first/);
+  });
+
   it("disconnects after the confirmation and hands over with the server's answer", async () => {
     const user = userEvent.setup();
     const native = fakeNative(answer);

@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { RefObject } from "react";
 
+import { focusRecord } from "./reveal";
 import { UNDO_MS, useUndoHold } from "./undo-hold";
 import "./receipt.css";
 
@@ -33,8 +34,11 @@ export const RECEIPT_MS = 6000;
 export type ReceiptInput = {
   /** What happened, as a short sentence without a full stop: "Anteckningen sparades". */
   message: string;
-  /** Undo for the change; the bar then counts `UNDO_MS` and shows the timeline under the button. */
-  undo?: { label: string; onUndo: () => unknown };
+  /**
+   * Undo for the change; the bar then counts `UNDO_MS` and shows the timeline under the button. `record` names the row
+   * the undo puts back (its `data-sk-record`): the focus, which leaves with the bar, goes to it (reveal.ts).
+   */
+  undo?: { label: string; onUndo: () => unknown; record?: string };
   /** One way on, e.g. "Visa" to the restored object. Pressing it also closes the receipt. */
   action?: { label: string; onClick: () => void };
   /**
@@ -177,7 +181,10 @@ function ReceiptItem({
                 setBusy(true);
                 void Promise.resolve()
                   .then(() => undo.onUndo())
-                  .finally(() => onDismiss(receipt.id, true));
+                  .finally(() => {
+                    onDismiss(receipt.id, true);
+                    if (undo.record) focusRecord(undo.record);
+                  });
               }}
             >
               {undo.label}

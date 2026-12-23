@@ -24,6 +24,7 @@ import {
   matterStale,
   matterWithDraft,
   nextDraftBodyEn,
+  nextIds,
   nextStep,
   quietWithNext,
   roundOfThree,
@@ -581,4 +582,51 @@ test("in a card wide enough the actions stand in one row (820, light)", async ({
   await next.getByRole("button", { name: "Läs förslaget" }).click();
   await expect(next.getByText(/Jag tar över kontakten/)).toBeVisible();
   await shot(page, "oppnat-utkast-820-light-sv");
+});
+
+test("a Task opened from the card leads on to its matter, and Back returns through both to the card where it was", async ({
+  page,
+}) => {
+  // The late Task's card also carries the matter where the reply about it waits.
+  const card = {
+    ...taskOverdue,
+    open_in: {
+      work: taskOverdue.open_in.work,
+      communications: {
+        matter_id: nextIds.matterDraft,
+        draft_id: nextIds.draft,
+      },
+    },
+  };
+  const { app, failures } = await open(page, {
+    width: 375,
+    replies: { get_start: ok(startWithNext(nextStep([card]))) },
+  });
+  const next = block(app);
+  const place = () =>
+    next.evaluate((element) => [
+      Math.round(element.ownerDocument.scrollingElement!.scrollTop),
+      Math.round(element.getBoundingClientRect().top),
+    ]);
+  await app
+    .locator("html")
+    .evaluate(() => document.scrollingElement!.scrollTo(0, 120));
+  const left = await place();
+  expect(left[0]).toBeGreaterThan(0);
+
+  await next.getByRole("button", { name: "Öppna uppgiften" }).click();
+  // The Task says where it came from; its deadline is its own date line's to say.
+  const origin = app.locator(".sk-origin").filter({ visible: true });
+  await expect(origin).toHaveText(/^Från Start\s*Öppna ärendet$/);
+  await origin.getByRole("button", { name: "Öppna ärendet" }).click();
+  await expect(app.locator(".sidekick-communications")).toBeVisible();
+
+  const back = app.getByRole("button", { name: /^Tillbaka till / });
+  await back.first().click();
+  await expect(origin).toBeVisible();
+  await back.first().click();
+  await expect(next).toBeVisible();
+  await expect.poll(place).toEqual(left);
+  expect(await writes(page)).toEqual([]);
+  expect(failures).toEqual([]);
 });

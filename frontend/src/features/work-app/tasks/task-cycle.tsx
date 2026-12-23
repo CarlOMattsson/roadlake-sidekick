@@ -2,6 +2,7 @@ import { useContext, useMemo, useState, type Ref } from "react";
 import { RoomSurfaceContext } from "../../mcp-apps/ui/room-context";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
 import type { ReceiptState } from "../../mcp-apps/ui/receipt";
+import { recordKey } from "../../mcp-apps/ui/split-layout";
 import {
   recurringDoneText,
   type RecurringCycle,
@@ -121,6 +122,7 @@ export function doneBarReceipt(
           undo: {
             label: after > 0 ? t.undoDoneMarking : t.agendaUndo,
             onUndo: () => write(changes),
+            record: recordKey({ room: "work", view: "task", id: task.id }),
           },
         }
       : {}),

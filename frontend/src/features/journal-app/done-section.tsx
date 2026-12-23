@@ -142,7 +142,8 @@ export function DoneGroup({
 }
 
 /**
- * «Gjort»: what was done on the day, read-only. The fold row
+ * «Gjort»: what was done on the day, read-only, and open it says so in the words of the rooms it comes from: what was
+ * marked done or bought in Sidekick, not that it happened outside it. The fold row
  * (`Fold`, as «Kontaktvägar») in the section's place: «Gjort ⌄» with the count line as its meta, folded by default.
  * Open: a muted label per kind («Uppgifter», «Steg», «Köpta varor»), then rows of the row template without a button
  * (title, one meta line «14:20 · project»), the bought items as one row per list with the items as its text. Each
@@ -191,6 +192,7 @@ export function DoneSection({
       </Heading>
       {open && (
         <>
+          <p className="journal-done-lead">{t.doneLead}</p>
           <DoneGroup
             {...groupProps("tasks")}
             label={t.doneTasks}

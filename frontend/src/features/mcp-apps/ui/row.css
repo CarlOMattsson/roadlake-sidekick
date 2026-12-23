@@ -87,6 +87,40 @@ button.sk-row-open {
   color: var(--sk-muted, light-dark(#5f6368, #a1a1aa));
 }
 
+/* A metarad in parts (`sk-row-parts`), where what decides comes first and must not be cut: each such part stands whole,
+   and a part that does not fit beside the others moves whole to a line of its own (wrapping inside itself only when it
+   alone is wider than the line). The context last (`sk-row-parts__more`: source, project) gives way: cut with an
+   ellipsis while at least 4em of it fits, else on its own line. The " · " is each part's own ::before, hung in the gap
+   before it, so a part that starts a line shows none (the line's clip hides it). */
+.sk-row-secondary.sk-row-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.8em;
+  white-space: normal;
+}
+.sk-row-parts > * {
+  position: relative;
+  min-width: 0;
+}
+.sk-row-parts > * + *::before {
+  content: "·" / "";
+  position: absolute;
+  right: 100%;
+  width: 0.8em;
+  text-align: center;
+}
+.sk-row-parts > .sk-row-parts__more {
+  flex: 1 1 4em;
+  max-width: max-content;
+}
+.sk-row-parts__more > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .sk-row-trailing {
   flex: none;
   font-variant-numeric: tabular-nums;

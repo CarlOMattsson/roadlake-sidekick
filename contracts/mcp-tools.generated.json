@@ -6167,6 +6167,11 @@
           ],
           "default": null
         },
+        "memory_excluded": {
+          "default": false,
+          "description": "Keep this entry out of memory from the start; the user's choice.",
+          "type": "boolean"
+        },
         "occurred_at": {
           "anyOf": [
             {
@@ -14344,11 +14349,43 @@
         "items": {
           "items": {
             "additionalProperties": false,
+            "description": "A trashed record as the list shows it, with whether deleting it for good would take it.",
             "properties": {
+              "erasable": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Whether deleting it for good in the app would take it now; null: not judged.",
+                "title": "Erasable"
+              },
               "id": {
                 "format": "uuid",
                 "title": "Id",
                 "type": "string"
+              },
+              "kept_reason": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "has_descendants",
+                      "linked",
+                      "never_removed"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Why it would stay: has_descendants, linked or never_removed.",
+                "title": "Kept Reason"
               },
               "kind": {
                 "enum": [
@@ -14409,7 +14446,7 @@
               "trashed_at",
               "version"
             ],
-            "title": "TrashItemRecord",
+            "title": "TrashListItemRecord",
             "type": "object"
           },
           "title": "Items",
@@ -15767,7 +15804,7 @@
       "readOnlyHint": true,
       "title": "Visa minnesstatus"
     },
-    "description": "Use this when the user asks whether memory works or what it covers. Returns which domains feed memory, whether it is paused, the provider (off, fake, hindsight) and record counts per kind you may read. version goes to set_memory_settings. The card shows the controls; do not repeat its figures or call set_memory_settings for it.",
+    "description": "Use this when the user asks whether memory works or what it covers. Returns which domains feed memory, whether it is paused, the provider (off, fake, hindsight) and record counts per kind you may read, with when the oldest waiting record last changed. version goes to set_memory_settings. The card shows the controls; do not repeat its figures or call set_memory_settings for it.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -15801,6 +15838,20 @@
             "paused": {
               "title": "Paused",
               "type": "boolean"
+            },
+            "paused_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "When memory was paused, while it is; otherwise null.",
+              "title": "Paused At"
             },
             "projects": {
               "title": "Projects",
@@ -15848,6 +15899,19 @@
                 "title": "MemoryKind",
                 "type": "string"
               },
+              "oldest_pending_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When the oldest waiting record last changed; null when none waits.",
+                "title": "Oldest Pending At"
+              },
               "parked": {
                 "title": "Parked",
                 "type": "integer"
@@ -15867,7 +15931,8 @@
               "pending",
               "failed",
               "parked",
-              "excluded"
+              "excluded",
+              "oldest_pending_at"
             ],
             "title": "MemorySourceCountRecord",
             "type": "object"
@@ -15986,6 +16051,20 @@
             "paused": {
               "title": "Paused",
               "type": "boolean"
+            },
+            "paused_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "When memory was paused, while it is; otherwise null.",
+              "title": "Paused At"
             },
             "projects": {
               "title": "Projects",
@@ -24208,7 +24287,7 @@
       "readOnlyHint": false,
       "title": "H\u00e4mta godk\u00e4nt svar f\u00f6r att skicka"
     },
-    "description": "Use when the user asks you to send a reply they approved in the app. First read the conversation again in its source; if something new came, send nothing and set the draft to ready_for_review. Takes the draft's one attempt and answers with the exact approved reply: send it unchanged, to those recipients only, with the source's own connector, then call record_communication_delivery. A refusal, or no reply in the answer, means send nothing. Sidekick itself sends nothing.",
+    "description": "Use when the user asks you to send a reply they approved in the app. First read the conversation again in its source; if something new came, send nothing and set the draft to ready_for_review. Takes the draft's one attempt and answers with the exact approved reply. If draft.digest in the answer differs from the digest you sent, send nothing. Otherwise send the reply unchanged, to those recipients only, with the source's own connector, then call record_communication_delivery. A refusal or no reply: send nothing. Sidekick itself sends nothing.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

@@ -1,5 +1,6 @@
 """Journal sources and manual entries: capturing what the owner wrote."""
 
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from typing import Any
 from uuid import UUID
@@ -269,12 +270,20 @@ class JournalCaptureService:
         tags: tuple[str, ...] = (),
         idempotency_key: str,
         correlation_id: str | None = None,
+        extra_entry_payload: Mapping[str, Any] | None = None,
+        on_entry_created: Callable[[TxSession, UUID], None] | None = None,
     ) -> tuple[JournalSource, JournalEntry]:
         """Create one source and its entry in a single transaction.
 
         The source and entry steps reuse the same idempotent use-case bodies as `create_source`
         and `create_manual_entry`, under keys derived from the caller's key. A retry with the same
         key and payload returns the same pair; a failure in either step rolls both back.
+
+        `on_entry_created` runs in that same transaction, once, when the entry is first created
+        (not on a replay), with the new entry's id: whatever it writes is saved with the entry or
+        not at all, and a failure in it saves neither. `extra_entry_payload` joins the entry
+        step's idempotency payload, so a key is held to what the hook did; leave it empty and the
+        payload is the one older callers made.
         """
 
         actor.require("journal:write")
@@ -318,15 +327,20 @@ class JournalCaptureService:
                 contact_ids=bounded_contacts,
                 tags=wanted_tags,
             )
+
+            def create_entry() -> dict[str, Any]:
+                created = self._create_manual_entry(session, actor, entry_command, correlation_id)
+                if on_entry_created is not None:
+                    on_entry_created(session, UUID(created["entry_id"]))
+                return created
+
             entry_result = self.store.idempotent(
                 session,
                 actor_id=actor.user_id,
                 operation="create_manual_journal_entry",
                 key=f"{idempotency_key}:entry",
-                payload=manual_entry_command_data(entry_command),
-                execute=lambda: self._create_manual_entry(
-                    session, actor, entry_command, correlation_id
-                ),
+                payload={**manual_entry_command_data(entry_command), **(extra_entry_payload or {})},
+                execute=create_entry,
             )
             return (
                 self.store.get_journal_source(session, actor.user_id, source_id),

@@ -40,3 +40,15 @@
 .sk-copy-instruction .sk-copy-instruction__result:empty {
   display: none;
 }
+/* A handover copied earlier: the one line of what is known, over the instruction, in the body's own words. */
+.sk-copy-instruction .sk-copy-instruction__open {
+  margin: 0 0 var(--sk-s1);
+  font: var(--sk-type-body);
+  color: var(--sk-fg);
+}
+/* Continue and Cancel share a row while they fit, and stand stacked where they do not (large text, 320 px). */
+.sk-copy-instruction .sk-copy-instruction__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s2);
+}

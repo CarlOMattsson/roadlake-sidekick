@@ -33,6 +33,18 @@ export type NavEntry = {
   toolArgs?: ToolArgs;
   /** Counts the tool results of the card; a room treats a changed count as a new result (two empty errors in a row). */
   resultId?: number;
+  /** Where the record was opened from and why, drawn over its layer while it is on the stack. */
+  origin?: EntryOrigin;
+};
+
+/**
+ * The line over a record opened from another room's card: "Från Start: 8 dagar försenad", the why it was opened
+ * with. `also` is the one other record of the same commitment (the matter of a Task), opened on the same stack, so
+ * Back leads through both to the card again.
+ */
+export type EntryOrigin = {
+  text: string;
+  also?: { label: string; target: NavEntry };
 };
 
 export type NavState = {

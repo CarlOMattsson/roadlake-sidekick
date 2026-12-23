@@ -795,9 +795,7 @@
   }
 }
 /* A purchase waiting for a network (the phone's outbox): the row keeps its text colour (the family dims a disabled
-   button, and the bought fold mutes its rows); the filled ring and the status line under the name carry the state.
-   Its Undo stands on that line, at the content edge; the line leaves it room, and the row is as tall as the 48 px
-   Undo needs. */
+   button, and the bought fold mutes its rows); the filled ring and the status line under the name carry the state. */
 .sidekick-shopping
   .shopping-store-item--waiting
   :is(.shopping-ring, .shopping-store-row):disabled {
@@ -806,19 +804,14 @@
 .sidekick-shopping .shopping-store-item--waiting .shopping-store-name {
   color: var(--sk-fg);
 }
-.sidekick-shopping .shopping-store-line:has(> .shopping-row-undo) {
-  min-height: 68px;
-}
-.sidekick-shopping
-  .shopping-store-line:has(> .shopping-row-undo)
-  .shopping-store-meta {
-  padding-inline-end: 4rem;
-}
+/* Its Undo takes the place − + ⋯ have on an open row: in the trailing slot on the name's line, so the amount stays
+   beside the controls as before the tick, and no target lies over the row's own. On a narrow frame it moves whole to a
+   line of its own under the name, on the content edge, as − + ⋯ do. */
 .sidekick-shopping button.shopping-row-undo.sk-btn {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-end: -15px;
+  flex: none;
+  align-self: flex-start;
   min-height: 48px;
+  margin-inline-start: auto;
 }
 /* The menu opens under the row, on the row's own edges. */
 .sidekick-shopping .shopping-row-menu {

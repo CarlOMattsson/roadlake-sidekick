@@ -6,6 +6,7 @@
  * a card that leaves (skipped here, or done somewhere else) is not replaced, and what the server recommends meanwhile
  * waits for the next round. Skipping is a note in the round and changes no record.
  */
+import { ROOT_VIEW } from "../../mcp-apps/nav-state";
 import type { RoomTarget } from "../../mcp-apps/room-types";
 import {
   ownerClockTime,
@@ -199,6 +200,49 @@ export function matterTarget(item: NextStepItem): RoomTarget | undefined {
     room: "communications",
     data: { focus_item_id: matter.matter_id },
     ...(item.kind === "matter" ? { label: item.headline } : {}),
+  };
+}
+
+/** The reasons a Task's own date line says already ("48 dagar försenad"): the line over the Task does not repeat them. */
+const SAID_BY_TASK: readonly NextStepItem["reason"][] = [
+  "overdue",
+  "due_today",
+  "due_soon",
+];
+
+/**
+ * The card's Task or matter as a target that keeps why it was opened: "Från Start: ett utkast väntar på dig" stands
+ * over the record. A Task whose card also has a matter (and a host that opens Communications, `matter`) carries the
+ * open link to that matter, so the reply is one tap from the Task and Back leads through both to the card. A matter
+ * carries no link: its own links section already names the Task. A why the record says itself (a Task's deadline) is
+ * left out, and a line that would say only "Från Start", as the Back row does, is not drawn at all. `awaiting`: the
+ * card's why is the open decision, which no record says.
+ */
+export function fromCard(
+  item: NextStepItem,
+  kind: "task" | "matter",
+  why: string,
+  t: HomeLabels,
+  matter: boolean,
+  awaiting = false,
+): RoomTarget | undefined {
+  const target = kind === "task" ? taskTarget(item) : matterTarget(item);
+  if (!target) return undefined;
+  const also = kind === "task" && matter ? matterTarget(item) : undefined;
+  const said =
+    kind === "task" && !awaiting && SAID_BY_TASK.includes(item.reason)
+      ? undefined
+      : why;
+  if (!said && !also) return target;
+  return {
+    ...target,
+    origin: {
+      text: said ? t.nextStep.fromStart(said) : t.nextStep.fromStartOnly,
+      also: also && {
+        label: t.nextStep.openMatter,
+        target: { ...also, view: ROOT_VIEW },
+      },
+    },
   };
 }
 

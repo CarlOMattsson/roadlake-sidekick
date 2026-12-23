@@ -35,6 +35,11 @@ export type RowEnv = {
   editorByKey: RefObject<boolean>;
   /** Registers the row's main button (null when it unmounts), so closing the change form can refocus it. */
   registerRow: (id: string, node: HTMLButtonElement | null) => void;
+  /**
+   * The focus follows row `id` through the next draws: to its main button once the control that had it is gone (`wait`:
+   * once that button can take it).
+   */
+  followRow: (id: string, wait?: boolean) => void;
   contacts: ShoppingTransport["contacts"];
   /** The active lists, the list an item is in included: where the change form can move it. */
   lists: { id: string; name: string }[];

@@ -1,12 +1,25 @@
 import { useId, useRef, useState, type RefObject } from "react";
 
+import {
+  beginHandover,
+  copiedAt,
+  endHandover,
+  useEndUnlisted,
+  useHandover,
+} from "../../mcp-apps/handover";
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { buttonClass } from "../../mcp-apps/ui/button";
 import { clipboardWriter } from "../../mcp-apps/ui/clipboard";
+import { copyInstructionLabelsFor } from "../../mcp-apps/ui/copy-instruction";
 import type { useReceipt } from "../../mcp-apps/ui/receipt";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import type { HomeLabels } from "./labels";
-import { phraseTitle, readyTime, type StartReadyRow } from "./model";
+import {
+  phraseTitle,
+  readyTime,
+  type StartHome,
+  type StartReadyRow,
+} from "./model";
 import { withId, withoutId } from "./sets";
 import type { HomeTransport } from "./transport";
 
@@ -17,6 +30,10 @@ export type ReadyState = ReturnType<typeof useReady>;
  * reuses its idempotency key), the card leaves at once, and the receipt offers Ångra. Starting sends the phrase; where
  * the host could not send it the card shows the phrase as text instead, and copying puts the phrase (with the
  * conversation's id, as the sent one has) on the clipboard to paste in Claude. Copying writes nothing to the server.
+ *
+ * A copy is kept as a handover to Claude for the day (handover.ts), so the card says it was begun after a switch of room
+ * or a closed app. It ends when the owner cancels it, or when a read of Start no longer lists the conversation: it was
+ * started, or laid aside.
  */
 export function useReady({
   api,
@@ -24,13 +41,18 @@ export function useReady({
   receipt,
   reload,
   titleRef,
+  start,
 }: {
   api: HomeTransport;
   t: HomeLabels;
   receipt: ReturnType<typeof useReceipt>;
   reload: () => void;
   titleRef: RefObject<HTMLHeadingElement | null>;
+  /** Start as last read; none while it is read or could not be. */
+  start?: StartHome;
 }) {
+  const day = start?.day ?? "";
+  useEndUnlisted(READY, start?.ready?.items);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -97,7 +119,7 @@ export function useReady({
     );
   };
 
-  const start = (
+  const begin = (
     row: StartReadyRow,
     sendMessage: (text: string) => Promise<boolean>,
   ) => {
@@ -113,9 +135,19 @@ export function useReady({
   const writeClipboard = clipboardWriter();
   const copy = (row: StartReadyRow) => {
     writeClipboard?.(t.startMessage(phraseTitle(row.title), row.id)).then(
-      () => receipt.show({ message: t.copied }),
+      () => {
+        beginHandover(READY + row.id, day);
+        receipt.show({ message: t.copied });
+      },
       () => receipt.show({ message: t.copyFailed }),
     );
+  };
+
+  const cancel = (row: StartReadyRow) => {
+    endHandover(READY + row.id);
+    receipt.show({
+      message: copyInstructionLabelsFor(t.dateLocale).cancelled,
+    });
   };
 
   return {
@@ -124,10 +156,15 @@ export function useReady({
     failed,
     unsent,
     skip: api.skip ? skip : undefined,
-    start,
+    start: begin,
     copy: writeClipboard ? copy : undefined,
+    cancel,
+    day,
   };
 }
+
+/** The handover of a ready conversation is kept under its id. */
+const READY = "ready:";
 
 /**
  * One conversation that is ready now, as a compact card: its title with "sedan 07:00" on the same
@@ -165,10 +202,24 @@ export function ReadyCard({
   const phrase = t.startPhrase(phraseTitle(row.title));
   const busy = ready.busy.has(row.id);
   const held = busy ? { "aria-disabled": true as const } : {};
+  // A start phrase copied today with no result yet: the card says so, and continues or cancels instead.
+  const open = useHandover(
+    !send && ready.copy ? `ready:${row.id}` : undefined,
+    ready.day,
+  );
+  const c = copyInstructionLabelsFor(t.dateLocale);
   const primary = send
     ? { label: t.start, onPress: () => ready.start(row, send) }
     : ready.copy
-      ? { label: t.copyPhrase, onPress: () => ready.copy?.(row) }
+      ? {
+          label: open ? c.resume : t.copyPhrase,
+          onPress: () => ready.copy?.(row),
+        }
+      : undefined;
+  const second = open
+    ? { label: c.cancel, name: undefined, onPress: () => ready.cancel(row) }
+    : ready.skip
+      ? { label: t.skipShort, name: t.skip, onPress: () => ready.skip?.(row) }
       : undefined;
   return (
     <div aria-busy={busy || undefined}>
@@ -187,7 +238,14 @@ export function ReadyCard({
         </div>
         {send ? null : ready.copy ? (
           <p className="start-home-say">
-            {t.copyHint}
+            {open ? (
+              <span className="start-home-say-open">
+                <strong>{c.open}</strong>{" "}
+                {c.since(copiedAt(open.at, t.dateLocale))}
+              </span>
+            ) : (
+              t.copyHint
+            )}
             <span className="start-home-say-copied">
               {`${t.phraseLead}: `}
               <span className="start-home-say-phrase">{phrase}</span>
@@ -199,7 +257,7 @@ export function ReadyCard({
             <span className="start-home-say-phrase">{phrase}</span>
           </p>
         )}
-        {primary || ready.skip ? (
+        {primary || second ? (
           <div className="start-ready__answers">
             {primary ? (
               <button
@@ -214,15 +272,15 @@ export function ReadyCard({
                 {primary.label}
               </button>
             ) : null}
-            {ready.skip ? (
+            {second ? (
               <button
                 type="button"
                 className={buttonClass("quiet", "sk-btn--compact")}
-                aria-label={t.skip}
+                aria-label={second.name}
                 {...held}
-                onClick={busy ? undefined : () => ready.skip?.(row)}
+                onClick={busy ? undefined : second.onPress}
               >
-                {t.skipShort}
+                {second.label}
               </button>
             ) : null}
           </div>

@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
+import { endHandover } from "../mcp-apps/handover";
 import { buttonClass } from "../mcp-apps/ui/button";
 import { ConfirmationNote } from "../mcp-apps/ui/confirmation-note";
 import { CopyInstruction } from "../mcp-apps/ui/copy-instruction";
 import { MessageBox } from "../mcp-apps/ui/message-box";
+import { useArrival } from "../mcp-apps/ui/use-arrival";
 import { holdsWrites } from "../mcp-apps/uncertain-writes";
 import { decisionOf } from "./card-meta";
 import { changeSummary, noticeBody } from "./change-notice";
@@ -66,6 +68,7 @@ export function DraftNotices({
   const t = labels.approval;
   const { uncertain } = draft;
   const notice = draftNotice(draft.editor, server);
+  const arrival = useArrival<HTMLDivElement>(notice === "interrupted");
   const form = draftForm(server.state);
   // The answer to a decision was lost: until a check or a read tells, the way on is to look again, never to decide
   // again. Surely not recorded, the same decision can be sent again.
@@ -112,8 +115,8 @@ export function DraftNotices({
         {t.behindBody}
       </MessageBox>
     );
-  if (notice)
-    return (
+  if (notice) {
+    const box = (
       <MessageBox severity="warning" title={t[notice]}>
         {noticeBody(
           labels,
@@ -124,6 +127,15 @@ export function DraftNotices({
         )}
       </MessageBox>
     );
+    // Nothing was approved: the owner, at the buttons under the letter, is brought to what changed first.
+    return notice === "interrupted" ? (
+      <div ref={arrival} tabIndex={-1} className="comm-arrival">
+        {box}
+      </div>
+    ) : (
+      box
+    );
+  }
   if (!["draft", "ready", "approved"].includes(form)) return null;
   const outcomes = server.deliveries.map((one) => one.outcome);
   if (outcomes.includes("sent"))
@@ -252,6 +264,11 @@ function ReviewFoot({
     draft.editor;
   const form = draftForm(server.state);
   const connection = t.connections[server.provider ?? "other"];
+  // A handover to Claude ends once the draft is no longer approved: sent, under way, taken back or changed.
+  const handover = `reply:${server.id}`;
+  useEffect(() => {
+    if (form !== "approved") endHandover(handover);
+  }, [form, handover]);
   // A change took an earlier approval: approving now is a new decision, and the words say so.
   const again = draftNotice(draft.editor, server) === "withdrawn";
   const settled = useSettled(`${server.digest}/${server.state}`);
@@ -464,7 +481,11 @@ function ReviewFoot({
         </p>
       ) : null}
       {instruction && !asked ? (
-        <CopyInstruction {...instruction} locale={labels.dateLocale} />
+        <CopyInstruction
+          {...instruction}
+          locale={labels.dateLocale}
+          handover={handover}
+        />
       ) : null}
       {failed && !saving ? (
         <p className="comm-row-error" role="alert">

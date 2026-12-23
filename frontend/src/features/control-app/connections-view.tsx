@@ -4,7 +4,7 @@ import { ChevronDownIcon } from "../mcp-apps/ui/icons";
 import { ReceiptBar, useReceipt } from "../mcp-apps/ui/receipt";
 import { EmptyState } from "../mcp-apps/ui/states";
 import { capabilityLines, isWatch } from "./connections-labels";
-import { ConfirmErase } from "./confirm-erase";
+import { ConfirmErase, type ConfirmLine } from "./confirm-erase";
 import {
   ControlRow,
   NoticeLine,
@@ -43,14 +43,16 @@ type ConnectionsTransport = Pick<
  * revoked and expired ones are folded away under "Avslutade (n)", quiet and without actions.
  *
  * One action per active row, Återkalla. It asks first, in the row and in its place (the row's own button gives way to the
- * question while it is open), naming the connection, what revoking costs and that it cannot be undone; on the phone it
- * also says that the phone asks for its own confirmation next. Only the owner's yes calls revoke_connection (the app's
+ * question while it is open), naming the connection, what revoking costs and that it cannot be undone; for a phone it
+ * tells switching phones from a lost phone (`deviceCases`); on the phone it also says that the phone asks for its own
+ * confirmation next. Only the owner's yes calls revoke_connection (the app's
  * call, proved by a decision ticket). A revoked row stays where it was, quiet and marked revoked, while the view is open;
  * the receipt bar says "Åtkomsten för Pixel 8 är återkallad".
  *
  * The connection this very app is using (`current`, set by the server for the credential of the call) stands first and
  * says so in place of its kind: "Den här telefonen · använd för 2 min sedan". This phone has no Återkalla (the server
- * refuses a device's revoke of itself, `own_device`); its row says where it is disconnected instead. Another current
+ * refuses a device's revoke of itself, `own_device`); its row says where it is disconnected instead, and that a switch
+ * pairs the new phone first. Another current
  * connection (a personal token) keeps Återkalla, and its question says first that it is the one in use.
  *
  * Where this connection may not read the list (it lacks the owner scope), the view is one calm sentence that points to
@@ -254,6 +256,27 @@ export function ConnectionsView({
       : labels.validUntilRevoked;
   }
 
+  /**
+   * What revoking a paired device means for what waits on it. A phone's question tells switching phones (let what
+   * waits go first) from a lost phone (revoke now; what never left it does not arrive, its encrypted drafts are erased
+   * once it reaches the server), so an urgent revoke is never held back by a check of the phone. A watch has one line.
+   */
+  function deviceCases(row: ConnectionRecord): ConfirmLine[] {
+    if (row.kind !== "companion_device") return [];
+    if (isWatch(row)) return [labels.revokeDeviceQueue(row.label)];
+    // Where this connection is not a phone, the new phone may not be paired yet.
+    const pairFirst = !items.some(
+      (other) => other.current && other.kind === "companion_device",
+    );
+    return [
+      {
+        lead: labels.revokeSwitchLead,
+        text: labels.revokeSwitch(row.label, pairFirst),
+      },
+      { lead: labels.revokeLostLead, text: labels.revokeLost(row.label) },
+    ];
+  }
+
   function toggleCaps(id: string) {
     setOpenCaps((current) => {
       const next = new Set(current);
@@ -332,9 +355,7 @@ export function ConnectionsView({
               isWatch(row)
                 ? labels.revokeWatchDetail
                 : labels.revokeDetail[row.kind],
-              ...(row.kind === "companion_device"
-                ? [labels.revokeDeviceQueue(row.label)]
-                : []),
+              ...deviceCases(row),
               labels.revokeScope,
             ]}
             {...(transport.confirmsOnPhone

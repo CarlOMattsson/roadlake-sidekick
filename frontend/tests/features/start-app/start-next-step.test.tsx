@@ -308,6 +308,9 @@ describe("Nästa steg on the Start home view", () => {
         room: "communications",
         data: { focus_item_id: nextIds.matterDraft },
         label: matterWithDraft.headline,
+        origin: {
+          text: "Från Start: ditt beslut om utkastet inväntar besked",
+        },
       });
     } finally {
       resetUncertainWritesForTest();
@@ -336,6 +339,7 @@ describe("Nästa steg on the Start home view", () => {
       room: "communications",
       data: { focus_item_id: nextIds.matterFollowUp },
       label: matterStale.headline,
+      origin: { text: expect.stringMatching(/^Från Start: \S/) as string },
     });
   });
 
@@ -517,6 +521,7 @@ describe("Nästa steg on the Start home view", () => {
         room: "communications",
         data: { focus_item_id: nextIds.matterDraft },
         label: matterWithDraft.headline,
+        origin: { text: "Från Start: ett utkast väntar på dig" },
       });
       expect(call).not.toHaveBeenCalledWith(
         "get_communication_item",

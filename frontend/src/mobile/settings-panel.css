@@ -53,9 +53,13 @@
   text-align: start;
 }
 
-.mobile-settings__confirm {
+.mobile-settings__confirm,
+.mobile-settings__question {
   display: grid;
   gap: var(--sk-s1);
+}
+
+.mobile-settings__confirm {
   margin-top: var(--sk-s2);
 }
 

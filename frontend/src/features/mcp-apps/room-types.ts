@@ -1,4 +1,5 @@
 import type { HostBridge } from "./bridge";
+import type { EntryOrigin } from "./nav-state";
 import { routeForTool, toolBareName, type RoomId } from "./router";
 
 /**
@@ -25,6 +26,8 @@ export type RoomTarget = {
   replace?: boolean;
   /** A tool-result-like payload for the target's room, when the caller already holds one (rare). */
   data?: unknown;
+  /** Where the record is opened from and why (nav-state EntryOrigin). */
+  origin?: EntryOrigin;
 };
 
 /**

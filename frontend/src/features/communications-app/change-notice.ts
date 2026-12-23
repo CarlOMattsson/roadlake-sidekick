@@ -16,8 +16,9 @@ function recipientName(value: string): string {
 }
 
 /**
- * What the notice says under its title: what changed, when the two copies tell, and what to do now. Recipients added or
- * removed since the approval are named, when this screen saw who; a fresh read only knows that they changed.
+ * What the notice says under its title: that the change came while the owner confirmed (`interrupted`), what changed,
+ * when the two copies tell, and what to do now. Recipients added or removed since the approval, or since the review the
+ * change came under, are named when this screen saw who; a fresh read only knows that they changed.
  */
 export function noticeBody(
   labels: CommunicationsLabels,
@@ -35,10 +36,25 @@ export function noticeBody(
     new Intl.ListFormat(labels.dateLocale).format(words);
   const parts = (of: readonly DraftPart[]) =>
     list(of.map((part) => t.partNames[part]));
-  if (notice === "changed")
-    return `${t.changedWhat(parts(changes))} ${t.changedBody}`;
   const rest = changes.filter((part) => part !== "recipients");
-  if (recipients === null) {
+  const named = recipients && [
+    recipients.added.length > 0
+      ? t.recipientsAdded(list(recipients.added.map(recipientName)))
+      : null,
+    recipients.removed.length > 0
+      ? t.recipientsRemoved(list(recipients.removed.map(recipientName)))
+      : null,
+    rest.length > 0 ? t.changedAlso(parts(rest)) : null,
+  ];
+  if (notice !== "withdrawn")
+    return [
+      notice === "interrupted" ? t.interruptedLead : null,
+      ...(named ?? [t.changedWhat(parts(changes))]),
+      t.changedBody,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  if (named === null) {
     // The recipients changed and nobody can say who: the owner is sent to all of them, not shown a guess.
     if (rest.length === changes.length)
       return `${t.changedSince(parts(changes))} ${t.approveAgain}`;
@@ -49,18 +65,7 @@ export function noticeBody(
       .filter(Boolean)
       .join(" ");
   }
-  return [
-    recipients.added.length > 0
-      ? t.recipientsAdded(list(recipients.added.map(recipientName)))
-      : null,
-    recipients.removed.length > 0
-      ? t.recipientsRemoved(list(recipients.removed.map(recipientName)))
-      : null,
-    rest.length > 0 ? t.changedAlso(parts(rest)) : null,
-    t.approveAgain,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  return [...named, t.approveAgain].filter(Boolean).join(" ");
 }
 
 /**

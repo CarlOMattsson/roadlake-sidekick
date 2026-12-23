@@ -308,8 +308,8 @@ it("shows the plan-changed notice when the cap moved, and approves again with th
   render(rootTask(aiTransport({ getAiPlan, approveAiPlan })));
   await user.click(await screen.findByRole("button", { name: a.approve }));
   const alert = await screen.findByRole("alert");
-  expect(within(alert).getByText(a.approveConflict)).toBeInTheDocument();
-  await user.click(within(alert).getByRole("button", { name: a.reload }));
+  expect(alert).toHaveTextContent(a.approveConflict);
+  // Nothing was approved, and the plan is read again by itself: the new cap is listed before it can be approved.
   await user.click(await screen.findByRole("button", { name: a.showChange }));
   await user.click(await screen.findByRole("button", { name: a.approve }));
   await waitFor(() => expect(approveAiPlan).toHaveBeenCalledTimes(2));
@@ -468,7 +468,7 @@ it("does not take a plan that changed while the phone asked for its lock as appr
   expect(screen.getByText("3.00 USD")).toBeInTheDocument();
 });
 
-it("reads the plan again after a conflicting approval, shows the change first, and approves the new digest", async () => {
+it("reads the plan again by itself after a conflicting approval, shows the change first, and approves the new digest", async () => {
   const user = userEvent.setup();
   const getAiPlan = vi
     .fn()
@@ -483,8 +483,8 @@ it("reads the plan again after a conflicting approval, shows the change first, a
   render(rootTask(aiTransport({ getAiPlan, approveAiPlan })));
   await user.click(await screen.findByRole("button", { name: a.approve }));
   const alert = await screen.findByRole("alert");
-  expect(within(alert).getByText(a.approveConflict)).toBeInTheDocument();
-  await user.click(within(alert).getByRole("button", { name: a.reload }));
+  expect(alert).toHaveTextContent(a.approveConflict);
+  expect(within(alert).queryByRole("button")).toBeNull();
   await waitFor(() => expect(getAiPlan).toHaveBeenCalledTimes(2));
   // The plan came back with other content: what changed is shown, and no approve button until it is seen.
   const show = await screen.findByRole("button", { name: a.showChange });

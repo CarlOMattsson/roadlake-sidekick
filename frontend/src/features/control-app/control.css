@@ -225,12 +225,39 @@
 }
 /* What a pause does is the button's own meta line: under its text, from the text's edge, 4 under its line as a row's
    meta under its title (the button's air under its text and the view's 8 gap are taken back). */
-.sidekick-control .control-pause + .control-pause-note {
+.sidekick-control
+  :is(.control-pause, .control-waiting-open)
+  + .control-pause-note {
   margin-top: calc(
     -1 * max(0px, (var(--sk-row-min) - var(--sk-type-row-line)) / 2) -
       var(--sk-s1)
   );
   padding-inline-start: calc(var(--sk-lead-w) + var(--sk-lead-hang) + 2px);
+}
+
+/* While paused, what resuming will process stands between the head and "Återuppta minnet": its title in the row type
+   at 600, the counts in the text colour, and its own action row ("Öppna Dagbok") with the note under it. */
+.sidekick-control .control-waiting {
+  display: grid;
+  gap: var(--sk-s1);
+}
+.sidekick-control .control-waiting-title {
+  margin: 0;
+  font: var(--sk-weight-semibold) var(--sk-type-row-size) /
+    var(--sk-type-row-line) var(--sk-font);
+}
+.sidekick-control .control-waiting-count {
+  margin: 0;
+  font: var(--sk-type-body);
+  color: var(--sk-fg);
+}
+.sidekick-control .control-waiting > .control-explain:not(.control-pause-note) {
+  margin: 0;
+}
+.sidekick-control .control-waiting-open {
+  position: relative;
+  z-index: 1;
+  margin-top: var(--sk-s1);
 }
 
 /* A line of text sits flush in the card (the card's gap spaces it). */

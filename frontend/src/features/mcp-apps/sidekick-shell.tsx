@@ -37,6 +37,7 @@ import {
   ShortcutHelpOpenerContext,
   ShortcutRegistryContext,
 } from "@/features/mcp-apps/ui/shortcut-registry";
+import { useRevealOnFocus } from "@/features/mcp-apps/ui/reveal";
 import { ShortcutHelp } from "@/features/mcp-apps/ui/shortcut-help";
 import { useShortcuts } from "@/features/mcp-apps/ui/shortcuts";
 import { useViewPicker } from "@/features/mcp-apps/ui/view-picker";
@@ -139,6 +140,8 @@ export function SidekickShell({
   const inControl = nav.stacks[nav.active].at(-1)?.room === "control";
   const topLayer = layersOf(nav, nav.active).at(-1);
   const { wide, phone, shellEl } = useFrame(full);
+  // What takes the focus stays clear of the strip and the bands under it, also at large text.
+  useRevealOnFocus(shellEl, full);
   const roomStrip = useRoomStrip({
     primary: primaryRooms,
     more: moreRooms,

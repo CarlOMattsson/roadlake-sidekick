@@ -140,6 +140,10 @@ const homeEn = {
     kindMatter: "Communications",
     /** The lead of the reason; the reason follows it in lower case: "Why now: 8 days overdue". */
     whyNow: "Why now",
+    /** Over the Task or matter a card opened: where it came from and why ("From Home: 8 days overdue"). */
+    fromStart: (why: string) => `From Home: ${why}`,
+    /** The same line where the record says the why itself, beside the way on to the commitment's other record. */
+    fromStartOnly: "From Home",
     overdueToday: (time: string | null) =>
       time ? `was due today at ${time}` : "was due today",
     overdue: "overdue",
@@ -298,6 +302,8 @@ const homeSv: HomeLabels = {
     kindTask: "Uppgift",
     kindMatter: "Kommunikation",
     whyNow: "Varför nu",
+    fromStart: (why) => `Från Start: ${why}`,
+    fromStartOnly: "Från Start",
     overdueToday: (time) =>
       time ? `skulle vara klar idag ${time}` : "skulle vara klar idag",
     overdue: "försenad",

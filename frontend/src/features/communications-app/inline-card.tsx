@@ -13,7 +13,7 @@ import type { ItemRow } from "./transport";
 /** Matters the card lists; the rest is behind its open link, so the card stays within one phone screen. */
 export const CARD_ROWS = 3;
 
-/** The row's meta: the overdue time in the overdue colour, then the rest, the person and project last (they clip first). */
+/** The row's meta: the overdue time in the overdue colour, then the rest, the source and project last (they clip first). */
 function meta(row: ItemRow, labels: CommunicationsLabels): ReactNode {
   const { overdue, rest } = cardRowMeta(row, labels);
   return (

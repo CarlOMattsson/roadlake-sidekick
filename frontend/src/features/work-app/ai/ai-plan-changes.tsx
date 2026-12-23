@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { useArrival } from "../../mcp-apps/ui/use-arrival";
 import { usd } from "../../mcp-apps/ui/usd";
 import type { AiLabels } from "./ai-labels";
 import type { AiSpec, PlanDiff, SpecPart, StepDiff } from "./plan-review";
@@ -16,16 +17,20 @@ export function PlanChanges({
   labels: a,
   locale,
   onSeen,
+  arrive = false,
 }: {
   comparison: PlanComparison & { diff: PlanDiff };
   labels: AiLabels;
   locale: string;
   /** The owner has seen the change; undefined where there is no approval to give. */
   onSeen?: () => void;
+  /** An approval ran into the change: the list takes the focus and comes into view. */
+  arrive?: boolean;
 }) {
   const { diff, since } = comparison;
   const unread = comparison.unread && Boolean(onSeen);
   const titleId = useId();
+  const arrival = useArrival<HTMLDivElement>(arrive && unread);
   const title = unread
     ? since === "approval"
       ? a.changedSinceApproval
@@ -36,6 +41,8 @@ export function PlanChanges({
   const d = a.diff;
   return (
     <div
+      ref={arrival}
+      tabIndex={-1}
       className="work-ai-changes"
       data-unread={unread || undefined}
       role={unread ? "group" : undefined}

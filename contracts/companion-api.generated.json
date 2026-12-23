@@ -9969,6 +9969,11 @@
             ],
             "default": null
           },
+          "memory_excluded": {
+            "default": false,
+            "description": "Keep this entry out of memory from the start; the user's choice.",
+            "type": "boolean"
+          },
           "occurred_at": {
             "anyOf": [
               {
@@ -23617,6 +23622,20 @@
                 "title": "Paused",
                 "type": "boolean"
               },
+              "paused_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "When memory was paused, while it is; otherwise null.",
+                "title": "Paused At"
+              },
               "projects": {
                 "title": "Projects",
                 "type": "boolean"
@@ -23663,6 +23682,19 @@
                   "title": "MemoryKind",
                   "type": "string"
                 },
+                "oldest_pending_at": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the oldest waiting record last changed; null when none waits.",
+                  "title": "Oldest Pending At"
+                },
                 "parked": {
                   "title": "Parked",
                   "type": "integer"
@@ -23682,7 +23714,8 @@
                 "pending",
                 "failed",
                 "parked",
-                "excluded"
+                "excluded",
+                "oldest_pending_at"
               ],
               "title": "MemorySourceCountRecord",
               "type": "object"
@@ -36523,6 +36556,20 @@
                 "title": "Paused",
                 "type": "boolean"
               },
+              "paused_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "When memory was paused, while it is; otherwise null.",
+                "title": "Paused At"
+              },
               "projects": {
                 "title": "Projects",
                 "type": "boolean"
@@ -41629,6 +41676,11 @@
             ],
             "default": null,
             "title": "Language"
+          },
+          "memory_excluded": {
+            "default": false,
+            "title": "Memory Excluded",
+            "type": "boolean"
           },
           "occurred_at": {
             "anyOf": [

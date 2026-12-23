@@ -11,6 +11,7 @@
  * Swedish first. A sentence ends with a full stop. Memory words say "glömmer" (forgets), never "raderar" (deletes): delete
  * is kept for the owner's own records.
  */
+import { effectEn, effectSv } from "../mcp-apps/ui/effect-text";
 import type { MemoryDomain } from "./transport";
 
 /** How a memory domain reads inside a sentence. Swedish has an indefinite and a definite form. */
@@ -53,28 +54,98 @@ export const EN_RECORD_NOUNS: Record<MemoryDomain, readonly [string, string]> =
 export type MemoryNoteLabels = {
   /** What the memory is and where its text goes, one short paragraph. */
   memoryExplain: string;
-  /** Under "Pausa minnet" before it is pressed: what a pause does, in the form of `sourcesNote` ("Paus: …"). */
+  /** Under "Pausa minnet" before it is pressed: what a pause does, in the form of `sourcesNote` ("Paus: …"), and when. */
   pauseNote: string;
   /** Under "Återuppta minnet" while memory is paused: what waits and what is kept. */
   pausedNote: string;
-  /** Under "Sources": what Off means for a source, before the owner touches a switch. */
+  /** Under "Sources": what Off means for a source, before the owner touches a switch, and that it waits for a yes. */
   sourcesNote: string;
   /** The fold that explains the five things apart. */
   howTitle: string;
+  /**
+   * A memory change the server refused because the settings changed after the owner looked: nothing was changed, then
+   * why (`asked`: while the owner confirmed a source off) and whether the settings could be read again (`read`), then
+   * each difference (`memoryChange*`).
+   */
+  memoryChangedTitle: string;
+  memoryChangedBody: (asked: boolean, read: boolean) => string;
+  memoryChangePaused: string;
+  memoryChangeResumed: string;
+  memoryChangeDomain: (name: string, on: boolean) => string;
   /** Its entries, each a situation (not an action: the buttons are the actions) and what it means. */
   how: readonly { term: string; text: string }[];
+};
+
+/** What resuming will process (memory-waiting.tsx): the counts per source that is on, from get_memory_status. */
+export type MemoryWaitingLabels = {
+  /** Over the counts while something waits. */
+  waitingTitle: string;
+  /** "2 entries and 1 task": each source's own noun. */
+  waitingCount: (
+    rows: readonly { domain: MemoryDomain; count: number }[],
+  ) => string;
+  /** In the counts' place when nothing waits. */
+  waitingNone: string;
+  /** On a host with an outbox: the counts are the server's, and what is still on the phone comes on top. */
+  waitingScope: string;
+  /** The way to the entries, where one is kept out of memory from its menu. */
+  waitingOpenJournal: string;
+  /** Under it: why to go there before resuming. */
+  waitingExclude: string;
+};
+
+function countList(
+  locale: string,
+  nouns: Record<MemoryDomain, readonly [string, string]>,
+  rows: readonly { domain: MemoryDomain; count: number }[],
+): string {
+  return new Intl.ListFormat(locale, { type: "conjunction" }).format(
+    rows.map(
+      ({ domain, count }) => `${count} ${nouns[domain][count === 1 ? 0 : 1]}`,
+    ),
+  );
+}
+
+export const memoryWaitingEn: MemoryWaitingLabels = {
+  waitingTitle: "Processed when you resume",
+  waitingCount: (rows) => countList("en-GB", EN_RECORD_NOUNS, rows),
+  waitingNone: "Nothing is waiting to be processed.",
+  waitingScope:
+    "Counted on the server. What is only on the phone is added once it has been sent.",
+  waitingOpenJournal: "Open Journal",
+  waitingExclude:
+    "Open an entry and choose Keep out of memory before you resume.",
+};
+
+export const memoryWaitingSv: MemoryWaitingLabels = {
+  waitingTitle: "Behandlas när du återupptar",
+  waitingCount: (rows) => countList("sv-SE", SV_RECORD_NOUNS, rows),
+  waitingNone: "Inget väntar på att behandlas.",
+  waitingScope:
+    "Räknat på servern. Det som bara finns på telefonen läggs till när det har skickats.",
+  waitingOpenJournal: "Öppna Dagbok",
+  waitingExclude:
+    "Öppna en anteckning och välj Håll utanför minnet innan du återupptar.",
 };
 
 export const memoryNotesEn: MemoryNoteLabels = {
   memoryExplain:
     "Text from the sources that are on goes to the language model you connected to memory. It picks out facts, which are stored on your Sidekick server so Claude can ask about them later.",
-  pauseNote:
-    "Pause: new text waits. What Sidekick already remembers is kept, but Claude can’t ask about it. Sync and access to your records aren’t affected.",
+  pauseNote: `Pause: new text waits. What Sidekick already remembers is kept, but Claude can’t ask about it. Sync and access to your records aren’t affected. ${effectEn.now}`,
   pausedNote:
     "While memory is paused, new text waits and is added when you resume. What Sidekick already remembers is kept, but Claude can’t ask about it. Sync and access to your records aren’t affected.",
-  sourcesNote:
-    "Off: Sidekick forgets what it saved from that source. Your own records, sync and access don’t change.",
+  sourcesNote: `Off: Sidekick forgets what it saved from that source. Your own records, sync and access don’t change. ${effectEn.confirm}`,
   howTitle: "How memory works",
+  memoryChangedTitle: "Nothing was changed",
+  memoryChangedBody: (asked, read) =>
+    `${asked ? "The memory settings changed while you were confirming." : "The memory settings changed elsewhere."} ${
+      read
+        ? "They are shown as they are now."
+        : "They couldn’t be read again, so what is shown may be old."
+    }`,
+  memoryChangePaused: "Memory was paused",
+  memoryChangeResumed: "Memory was resumed",
+  memoryChangeDomain: (name, on) => `${name} was turned ${on ? "on" : "off"}`,
   how: [
     {
       term: "While memory is paused",
@@ -102,13 +173,21 @@ export const memoryNotesEn: MemoryNoteLabels = {
 export const memoryNotesSv: MemoryNoteLabels = {
   memoryExplain:
     "Text från källorna som är på skickas till den språkmodell du har kopplat till minnet. Den plockar ut fakta, som sparas på din Sidekick-server så att Claude kan fråga om dem senare.",
-  pauseNote:
-    "Paus: ny text väntar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det. Synk och åtkomst till dina poster påverkas inte.",
+  pauseNote: `Paus: ny text väntar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det. Synk och åtkomst till dina poster påverkas inte. ${effectSv.now}`,
   pausedNote:
     "Under pausen väntar ny text och läggs till när du återupptar. Det Sidekick redan minns finns kvar, men Claude kan inte fråga om det. Synk och åtkomst till dina poster påverkas inte.",
-  sourcesNote:
-    "Av: Sidekick glömmer det som sparats från källan. Dina egna poster, synk och åtkomst ändras inte.",
+  sourcesNote: `Av: Sidekick glömmer det som sparats från källan. Dina egna poster, synk och åtkomst ändras inte. ${effectSv.confirm}`,
   howTitle: "Så fungerar minnet",
+  memoryChangedTitle: "Inget ändrades",
+  memoryChangedBody: (asked, read) =>
+    `${asked ? "Minnesinställningarna ändrades medan du bekräftade." : "Minnesinställningarna ändrades på annat håll."} ${
+      read
+        ? "De visas som de är nu."
+        : "Det gick inte att läsa in dem igen, så det som visas kan vara gammalt."
+    }`,
+  memoryChangePaused: "Minnet pausades",
+  memoryChangeResumed: "Minnet återupptogs",
+  memoryChangeDomain: (name, on) => `${name} slogs ${on ? "på" : "av"}`,
   how: [
     {
       term: "När minnet är pausat",

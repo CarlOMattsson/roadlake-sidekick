@@ -8697,6 +8697,11 @@
         ],
         "default": null
       },
+      "memory_excluded": {
+        "default": false,
+        "description": "Keep this entry out of memory from the start; the user's choice.",
+        "type": "boolean"
+      },
       "occurred_at": {
         "anyOf": [
           {
