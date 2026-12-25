@@ -95,7 +95,9 @@ enum class OutboxFailure(val wire: String) {
  * made; unlike [createdAtMillis] it is not renewed by a retry, because the server forgets a key after its idempotency
  * window ([Outbox.MAX_KEY_AGE_MILLIS]) and an older key would make a re-sent write a new one. An entry with a
  * [notBeforeMillis] in the future is [isHeld]: it is queued (and shown as queued) but the drain does not send it yet,
- * and the widget's Undo ([Outbox.undoHeld]) can still take it back; so Undo never has to undo a request.
+ * and the widget's Undo ([Outbox.undoHeld]) can still take it back; so Undo never has to undo a request. An entry with
+ * [after] undoes the purchase queued under that key and is not sent until the server has proven that one applied
+ * ([Outbox.remove] with the version it left); when it is answered or given up without that proof, this entry fails.
  */
 class OutboxEntry(
     val subjectId: String,
@@ -109,6 +111,7 @@ class OutboxEntry(
     val failure: OutboxFailure? = null,
     val issuedAtMillis: Long = createdAtMillis,
     val notBeforeMillis: Long = 0L,
+    val after: String? = null,
 ) {
     /** Whether the server can still be expected to recognise this entry's key, so that sending it again is a replay and never a second write. */
     fun keyStillSafe(nowMillis: Long): Boolean = nowMillis - issuedAtMillis <= Outbox.MAX_KEY_AGE_MILLIS
@@ -161,8 +164,11 @@ class OutboxEntry(
         createdAtMillis: Long = this.createdAtMillis,
         attempts: Int = this.attempts,
         failure: OutboxFailure? = this.failure,
+        version: Int = this.version,
+        after: String? = this.after,
     ) = OutboxEntry(
         subjectId, version, idempotencyKey, createdAtMillis, attempts, kind, purchased, payload, failure, issuedAtMillis, notBeforeMillis,
+        after,
     )
 }
 
@@ -176,7 +182,7 @@ enum class TakeBack { REMOVED, UNDO_QUEUED, NONE }
  * survives a process kill and a reboot: every change is written before the call returns.
  * A completion of a Task replaces a move of it that has never been tried: what is done needs no new day, and the move
  * would make the completion's version an old one.
- * At most one entry per row and kind: a second tap on a row that is already pending does nothing, so a double tap is
+ * At most one entry per row and kind (a purchase may have its undo behind it): a second tap on a row that is already pending does nothing, so a double tap is
  * one request with one key. An added item has no row yet, so an add is identified by its key instead: the same key is
  * the same add, a new key is a new one. An entry older than [MAX_AGE_MILLIS] is never applied long after the tap; a
  * dropped tap on a Task is counted in the file ([expiredCount]) until [clearExpired], so the user is told that a
@@ -221,17 +227,28 @@ class Outbox(
      * is queued either way, so the caller shows the state that will be sent, not the one it asked for. Null when it is not safely kept
      * (a full queue, a failed or uncertain write): the caller retries with the same key. [about] is what the page says of
      * the item (`{ title, listId }`): kept with the entry and never sent, so a purchase that is refused can still be named.
+     * [tried]: a request with this key may already have reached the server, so the entry starts with that attempt.
      */
-    fun enqueuePurchase(itemId: String, version: Int, purchased: Boolean, idempotencyKey: String, about: String? = null): OutboxEntry? =
-        add(OutboxKind.SHOPPING_PURCHASE, itemId, version, idempotencyKey, purchased, about?.takeIf { it.length <= maxPayloadChars })
+    fun enqueuePurchase(
+        itemId: String,
+        version: Int,
+        purchased: Boolean,
+        idempotencyKey: String,
+        about: String? = null,
+        tried: Boolean = false,
+    ): OutboxEntry? {
+        val kept = about?.takeIf { it.length <= maxPayloadChars }
+        val attempts = if (tried) 1 else 0
+        return add(OutboxKind.SHOPPING_PURCHASE, itemId, version, idempotencyKey, purchased, kept, attempts = attempts)
+    }
 
     /**
      * Takes back the newest purchase of this item. One that has not been tried or claimed leaves the queue
      * ([TakeBack.REMOVED]): nothing was requested. One that is being sent or has been tried may already be on the server, so
-     * it stays, and the opposite purchase is queued behind it ([TakeBack.UNDO_QUEUED]): written against the version the
-     * first one leaves (`version + 1`, a purchase that is applied bumps it once), under a key of its own, so the server ends
-     * in the asked state, and an undo that is replayed is never a second write. [TakeBack.NONE] when no purchase waits or
-     * the queue is full or could not be written.
+     * it stays, and the opposite purchase is queued behind it ([TakeBack.UNDO_QUEUED]) under a key of its own, so an undo
+     * that is replayed is never a second write. It waits for the first one ([OutboxEntry.after]) and is sent only against
+     * the version the server says that one left. [TakeBack.NONE] when no purchase waits or the queue is full or could not
+     * be written.
      */
     @Synchronized
     fun takeBackPurchase(itemId: String): TakeBack {
@@ -251,6 +268,7 @@ class Outbox(
             kind = OutboxKind.SHOPPING_PURCHASE,
             purchased = !newest.purchased,
             payload = newest.payload,
+            after = newest.idempotencyKey,
         )
         return if (write(all.copy(entries = all.entries + undo))) TakeBack.UNDO_QUEUED else TakeBack.NONE
     }
@@ -296,7 +314,7 @@ class Outbox(
     @Synchronized
     fun claim(entry: OutboxEntry): Boolean {
         val now = read()?.entries?.firstOrNull { it.idempotencyKey == entry.idempotencyKey } ?: return false
-        if (now.failure != null || now.payload != entry.payload || now.version != entry.version) return false
+        if (now.failure != null || now.after != null || now.payload != entry.payload || now.version != entry.version) return false
         return sending.add(entry.idempotencyKey)
     }
 
@@ -315,6 +333,7 @@ class Outbox(
         purchased: Boolean,
         payload: String?,
         holdMillis: Long = 0L,
+        attempts: Int = 0,
     ): OutboxEntry? {
         var current = read() ?: return null
         val sameTask: (OutboxEntry) -> Boolean = { it.subjectId == subjectId && it.failure == null }
@@ -362,6 +381,7 @@ class Outbox(
             version,
             idempotencyKey,
             now,
+            attempts = attempts,
             kind = kind,
             purchased = purchased,
             payload = payload,
@@ -399,7 +419,8 @@ class Outbox(
 
     /**
      * The entries to send, oldest first. An entry that has expired leaves them: a tap on a Task is dropped (and
-     * counted), any other write is kept as [failed] with [OutboxFailure.EXPIRED].
+     * counted), any other write is kept as [failed] with [OutboxFailure.EXPIRED]. So does an undo whose purchase is no
+     * longer waiting and was never proven applied ([OutboxEntry.after]).
      */
     @Synchronized
     fun pending(): List<OutboxEntry> {
@@ -407,12 +428,30 @@ class Outbox(
         val aged: (OutboxEntry) -> Boolean = {
             it.failure == null && (clock() - it.createdAtMillis > MAX_AGE_MILLIS || !it.keyStillSafe(clock()))
         }
-        if (all.entries.none(aged)) return all.entries.filter { it.failure == null }
         val droppedTasks = all.entries.count { aged(it) && it.kind.aTap }
-        val rest = all.entries.filterNot { aged(it) && it.kind.aTap }
-            .map { if (aged(it)) it.copy(failure = OutboxFailure.EXPIRED) else it }
-        write(all.copy(entries = rest, expired = all.expired + droppedTasks, lostTaps = all.lostTaps + droppedTasks))
+        val rest = failStrandedUndos(
+            all.entries.filterNot { aged(it) && it.kind.aTap }
+                .map { if (aged(it)) it.copy(failure = OutboxFailure.EXPIRED) else it },
+        )
+        if (rest != all.entries) {
+            write(all.copy(entries = rest, expired = all.expired + droppedTasks, lostTaps = all.lostTaps + droppedTasks))
+        }
         return rest.filter { it.failure == null }
+    }
+
+    /** An undo waits only as long as its purchase does: once that one has failed or left, it fails too, for the same reason. */
+    private fun failStrandedUndos(entries: List<OutboxEntry>): List<OutboxEntry> {
+        val waiting = HashSet<String>()
+        return entries.map { entry ->
+            val kept = if (entry.failure == null && entry.after != null && entry.after !in waiting) {
+                val reason = entries.firstOrNull { it.idempotencyKey == entry.after }?.failure ?: OutboxFailure.REJECTED
+                entry.copy(failure = reason)
+            } else {
+                entry
+            }
+            if (kept.failure == null) waiting.add(kept.idempotencyKey)
+            kept
+        }
     }
 
     /** The shopping writes that will not be sent unless the user retries them, oldest first. */
@@ -442,13 +481,14 @@ class Outbox(
     /**
      * Puts a failed write back to be sent again with its key, as new (the age counts from now). False when no such failed
      * entry exists, when its key is older than the server's idempotency window (it would be applied as a new write, so
-     * it can only be removed), or when it could not be saved.
+     * it can only be removed), when it is an undo that lost its purchase ([OutboxEntry.after]: there is no version to send
+     * it against), or when it could not be saved.
      */
     @Synchronized
     fun retryFailed(idempotencyKey: String): Boolean {
         val all = read() ?: return false
         val failed = all.entries.firstOrNull { it.idempotencyKey == idempotencyKey && it.failure != null } ?: return false
-        if (!failed.keyStillSafe(clock())) return false
+        if (failed.after != null || !failed.keyStillSafe(clock())) return false
         return write(
             all.copy(
                 entries = all.entries.map {
@@ -516,12 +556,22 @@ class Outbox(
     @Synchronized
     fun contains(taskId: String): Boolean = pending().any { it.kind == OutboxKind.TASK_COMPLETION && it.subjectId == taskId }
 
-    /** Removes the entry once the server has answered finally (done, conflict, gone). Keys are unique to one entry. */
+    /**
+     * Removes the entry once the server has answered finally (done, conflict, gone). Keys are unique to one entry.
+     * [appliedVersion] is the version the row got when the answer proves that this write applied it: an undo waiting for
+     * it is then released against that version, in the same write. Without it such an undo is never sent.
+     */
     @Synchronized
-    fun remove(subjectId: String, idempotencyKey: String) {
+    fun remove(subjectId: String, idempotencyKey: String, appliedVersion: Int? = null) {
         val all = read() ?: return
-        val rest = all.entries.filterNot { it.subjectId == subjectId && it.idempotencyKey == idempotencyKey }
-        if (rest.size != all.entries.size) write(all.copy(entries = rest))
+        val rest = all.entries.filterNot { it.matches(subjectId, idempotencyKey) }
+        if (rest.size == all.entries.size) return
+        val released = if (appliedVersion == null) {
+            rest
+        } else {
+            rest.map { if (it.after == idempotencyKey) it.copy(version = appliedVersion, after = null) else it }
+        }
+        write(all.copy(entries = released))
     }
 
     /** Like [remove], for a tap on a Task the server refused for good: it leaves the queue, and [tally] counts it as lost. */
@@ -551,7 +601,7 @@ class Outbox(
     private fun countsOf(entries: List<OutboxEntry>): Map<OutboxKind, Int> =
         entries.groupBy { it.kind }.mapValues { (_, same) -> same.sumOf { it.changes() } }
 
-    /** Counts a failed attempt that will be retried with the same key. */
+    /** Counts an attempt, before its request leaves: after a process death the entry is still known to have been tried. */
     @Synchronized
     fun recordAttempt(subjectId: String, idempotencyKey: String) {
         val all = read() ?: return
@@ -592,14 +642,23 @@ class Outbox(
             val json = JSONObject(text)
             if (json.getInt("format") != FORMAT) return quarantined()
             val array = json.getJSONArray("entries")
+            val purchaseKeys = HashSet<String>()
             val entries = List(array.length()) {
                 val row = array.getJSONObject(it)
                 val kind = OutboxKind.ofWire(if (row.has("kind")) row.getString("kind") else null)
                     ?: return quarantined() // written by a newer app version: not ours to guess at
+                val key = row.getString("key")
+                // An undo saved without the link says it in its key: the purchase's key, ".u" and a time.
+                val after = if (row.has("after")) {
+                    row.getString("after")
+                } else {
+                    key.substringBeforeLast(".u", "").takeIf { kind == OutboxKind.SHOPPING_PURCHASE && it in purchaseKeys }
+                }
+                if (kind == OutboxKind.SHOPPING_PURCHASE) purchaseKeys.add(key)
                 OutboxEntry(
                     subjectId = row.getString("task"),
                     version = row.getInt("version"),
-                    idempotencyKey = row.getString("key"),
+                    idempotencyKey = key,
                     createdAtMillis = row.getLong("at"),
                     attempts = row.optInt("attempts", 0),
                     kind = kind,
@@ -608,6 +667,7 @@ class Outbox(
                     failure = if (row.has("failure")) OutboxFailure.ofWire(row.getString("failure")) else null,
                     issuedAtMillis = row.optLong("issued", row.getLong("at")),
                     notBeforeMillis = row.optLong("notBefore", 0L),
+                    after = after,
                 )
             }
             Queue(entries, json.optInt("expired", 0).coerceAtLeast(0), json.optInt("lostTaps", 0).coerceAtLeast(0))
@@ -645,6 +705,7 @@ class Outbox(
             if (entry.kind != OutboxKind.TASK_COMPLETION) row.put("kind", entry.kind.wire).put("purchased", entry.purchased)
             entry.payload?.let { row.put("payload", it) }
             entry.failure?.let { row.put("failure", it.wire) }
+            entry.after?.let { row.put("after", it) }
             array.put(row)
         }
         val json = JSONObject().put("format", FORMAT).put("entries", array).put("expired", queue.expired)

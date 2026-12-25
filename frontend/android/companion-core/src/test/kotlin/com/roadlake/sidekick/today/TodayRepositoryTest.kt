@@ -563,6 +563,192 @@ class TodayRepositoryTest {
         )
     }
 
+    // Taking back a purchase that may already be on the server: the undo depends on what that purchase was answered.
+
+    private val purchaseKey = "page-key-0001"
+
+    /** A purchase at version 4 that got no answer and was then taken back: the undo waits behind it. */
+    private fun Harness.takeBackAfterALostAnswer() {
+        readToday(item(TASK_A, "A"))
+        repo.enqueuePurchase(repo.pairingGeneration(), ITEM, 4, true, purchaseKey)
+        http.on { if (it.url.endsWith(purchaseOfItem)) CompanionException("timeout") else null }
+        repo.sync()
+        assertEquals(TakeBack.UNDO_QUEUED, repo.takeBackPurchase(ITEM))
+        http.calls.clear()
+        serveToday(item(TASK_A, "A"))
+    }
+
+    private fun purchaseAnswer(version: Int, purchased: Boolean, unchanged: Boolean) =
+        HttpResult(200, """{"item":{"version":$version,"purchased":$purchased},"unchanged":$unchanged}""")
+
+    private fun Harness.answerPurchases(first: HttpResult) = http.on {
+        when {
+            !it.url.endsWith(purchaseOfItem) -> null
+            it.headers["Idempotency-Key"] == purchaseKey -> first
+            else -> purchaseAnswer(6, false, false)
+        }
+    }
+
+    private fun Harness.assertOnlyThePurchaseWasSentAndItsUndoIsRefused() {
+        assertEquals(listOf(purchaseKey), http.posts().map { it.headers["Idempotency-Key"] })
+        assertTrue(repo.queuedPurchases().isEmpty())
+        val undo = repo.failedWrites().last()
+        assertFalse("the refused change is the putting back", undo.purchased)
+        assertEquals(OutboxFailure.REJECTED, undo.failure)
+        assertFalse("there is no version it could be sent against", repo.canRetryFailedWrite(undo))
+        assertFalse(repo.retryFailedWrite(undo.idempotencyKey))
+        repo.sync()
+        assertEquals("and it is never sent later", 1, http.posts().size)
+    }
+
+    @Test
+    fun anUndoIsSentAtTheVersionTheAppliedPurchaseWasAnswered() {
+        val h = Harness()
+        h.takeBackAfterALostAnswer()
+        h.answerPurchases(purchaseAnswer(5, true, false))
+        assertEquals(SyncResult.UPDATED, h.repo.sync())
+        val undo = h.http.posts().last()
+        assertEquals(2, h.http.posts().size)
+        val sent = JSONObject(String(undo.body!!))
+        assertEquals(5, sent.getInt("version"))
+        assertFalse(sent.getBoolean("purchased"))
+        assertTrue(h.repo.queuedPurchases().isEmpty() && h.repo.failedWrites().isEmpty())
+    }
+
+    @Test
+    fun anUndoIsNotSentWhenSomebodyElseHadAlreadyBoughtTheItem() {
+        val h = Harness()
+        h.takeBackAfterALostAnswer()
+        h.answerPurchases(purchaseAnswer(5, true, true))
+        h.repo.sync()
+        h.assertOnlyThePurchaseWasSentAndItsUndoIsRefused()
+    }
+
+    @Test
+    fun anUndoIsNotSentWhenTheItemChangedAfterThePurchaseWasApplied() {
+        val h = Harness()
+        h.takeBackAfterALostAnswer()
+        h.answerPurchases(purchaseAnswer(7, true, false))
+        h.repo.sync()
+        h.assertOnlyThePurchaseWasSentAndItsUndoIsRefused()
+    }
+
+    @Test
+    fun anUndoIsNotSentWhenTheAnswerDoesNotSayThatThePurchaseWasApplied() {
+        val h = Harness()
+        h.takeBackAfterALostAnswer()
+        h.answerPurchases(HttpResult(200, """{"item":{"version":5,"purchased":true}}"""))
+        h.repo.sync()
+        h.assertOnlyThePurchaseWasSentAndItsUndoIsRefused()
+    }
+
+    @Test
+    fun anUndoIsNotSentWhenThePurchaseWasRefused() {
+        val h = Harness()
+        h.takeBackAfterALostAnswer()
+        h.answerPurchases(HttpResult(409, """{"code":"conflict"}"""))
+        assertEquals("nothing is left to come back for", SyncResult.UPDATED, h.repo.sync())
+        h.assertOnlyThePurchaseWasSentAndItsUndoIsRefused()
+    }
+
+    @Test
+    fun anUndoExpiresWithThePurchaseItWaitsFor() {
+        val h = Harness()
+        h.readToday(item(TASK_A, "A"))
+        h.repo.enqueuePurchase(h.repo.pairingGeneration(), ITEM, 4, true, purchaseKey)
+        h.outbox.recordAttempt(ITEM, purchaseKey)
+        h.now += Outbox.MAX_AGE_MILLIS
+        assertEquals(TakeBack.UNDO_QUEUED, h.repo.takeBackPurchase(ITEM))
+        h.now += 1
+        h.http.calls.clear()
+        h.repo.sync()
+        assertTrue(h.http.posts().isEmpty())
+        assertEquals(listOf(OutboxFailure.EXPIRED, OutboxFailure.EXPIRED), h.repo.failedWrites().map { it.failure })
+    }
+
+    @Test
+    fun anUndoSavedByAnEarlierVersionStillWaitsForItsPurchase() {
+        val h = Harness()
+        h.readToday(item(TASK_A, "A"))
+        h.outboxText.text = """{"format":1,"expired":0,"entries":[""" +
+            """{"task":"$ITEM","version":4,"key":"$purchaseKey","at":${h.now},"attempts":1,"kind":"purchase","purchased":true},""" +
+            """{"task":"$ITEM","version":5,"key":"$purchaseKey.u${h.now}","at":${h.now},"kind":"purchase","purchased":false}]}"""
+        h.http.calls.clear()
+        h.answerPurchases(HttpResult(409, """{"code":"conflict"}"""))
+        h.repo.sync()
+        assertEquals(listOf(purchaseKey), h.http.posts().map { it.headers["Idempotency-Key"] })
+        assertEquals(2, h.repo.failedWrites().size)
+    }
+
+    /** The page's own purchase request, which gets [failure] for an answer; the page then queues it. */
+    private fun Harness.queueAfterThePagesRequest(vararg failures: CompanionException) {
+        for (failure in failures) {
+            http.on { if (it.url.endsWith(purchaseOfItem)) failure else null }
+            runCatching { client.request("POST", purchaseOfItem, null, """{"version":4,"purchased":true}""", purchaseKey) }
+        }
+        repo.enqueuePurchase(repo.pairingGeneration(), ITEM, 4, true, purchaseKey)
+    }
+
+    @Test
+    fun aPurchaseQueuedAfterAnUnansweredRequestIsUndoneBehindIt() {
+        val h = Harness()
+        h.queueAfterThePagesRequest(CompanionException("timeout"))
+        assertEquals(TakeBack.UNDO_QUEUED, h.repo.takeBackPurchase(ITEM))
+    }
+
+    @Test
+    fun aLaterRetryWithoutANetworkDoesNotMakeAPurchaseUnsentAgain() {
+        val h = Harness()
+        h.queueAfterThePagesRequest(CompanionException("timeout"), CompanionException("network", beforeSend = true))
+        assertEquals(TakeBack.UNDO_QUEUED, h.repo.takeBackPurchase(ITEM))
+    }
+
+    @Test
+    fun aPurchaseWhoseRequestNeverLeftThePhoneIsSimplyTakenBack() {
+        val h = Harness()
+        h.queueAfterThePagesRequest(CompanionException("network", beforeSend = true))
+        assertEquals(TakeBack.REMOVED, h.repo.takeBackPurchase(ITEM))
+    }
+
+    @Test
+    fun aPurchaseIsMarkedAsTriedBeforeItsRequestLeaves() {
+        val h = Harness()
+        h.repo.enqueuePurchase(h.repo.pairingGeneration(), ITEM, 4, true, purchaseKey)
+        var onDiskInFlight: String? = null
+        h.http.on {
+            if (!it.url.endsWith(purchaseOfItem)) return@on null
+            onDiskInFlight = h.outboxText.text
+            purchaseAnswer(5, true, false)
+        }
+        h.serveToday(item(TASK_A, "A"))
+        h.repo.sync()
+        // What a process killed during the request leaves behind.
+        h.outboxText.text = onDiskInFlight
+        assertEquals(TakeBack.UNDO_QUEUED, Outbox(h.outboxText) { h.now }.takeBackPurchase(ITEM))
+    }
+
+    @Test
+    fun anAnswerTheQueueCouldNotRecordIsReplayedAfterARestartAndReleasesTheUndo() {
+        val h = Harness()
+        h.takeBackAfterALostAnswer()
+        h.http.on {
+            if (!it.url.endsWith(purchaseOfItem)) return@on null
+            h.outboxText.failWrites = true
+            purchaseAnswer(5, true, false)
+        }
+        h.repo.sync()
+        h.outboxText.failWrites = false
+        h.http.calls.clear()
+        h.answerPurchases(purchaseAnswer(5, true, false))
+        val restarted = TodayRepository(h.client, h.cache, Outbox(h.outboxText) { h.now }, h.journalOutbox, { h.now })
+        assertEquals(SyncResult.UPDATED, restarted.sync())
+        val posts = h.http.posts()
+        assertEquals(purchaseKey, posts.first().headers["Idempotency-Key"])
+        assertEquals(5, JSONObject(String(posts.last().body!!)).getInt("version"))
+        assertEquals(2, posts.size)
+        assertTrue(restarted.queuedPurchases().isEmpty() && restarted.failedWrites().isEmpty())
+    }
+
     private companion object {
         const val ITEM = "11111111-2222-4333-8444-555555555555"
     }

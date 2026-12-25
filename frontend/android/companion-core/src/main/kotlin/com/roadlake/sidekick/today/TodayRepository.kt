@@ -5,6 +5,8 @@ import com.roadlake.sidekick.companion.CompanionException
 import com.roadlake.sidekick.companion.OwnerDay
 import com.roadlake.sidekick.companion.OwnerZone
 import com.roadlake.sidekick.companion.PairingGeneration
+import org.json.JSONException
+import org.json.JSONObject
 import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
@@ -180,7 +182,8 @@ class TodayRepository(
         if (!client.status().paired) return QueuedWrite(EnqueueResult.NOT_PAIRED, null)
         var entry: OutboxEntry? = null
         val current = generation.runIfCurrent(captured) {
-            entry = outbox.enqueuePurchase(itemId, version, purchased, idempotencyKey, about)
+            val tried = client.mayHaveReached(idempotencyKey)
+            entry = outbox.enqueuePurchase(itemId, version, purchased, idempotencyKey, about, tried)
         }
         return when {
             !current -> QueuedWrite(EnqueueResult.NOT_PAIRED, null)
@@ -280,8 +283,11 @@ class TodayRepository(
         emptyList()
     }
 
-    /** Whether a failed write may be sent again: its key is still within the server's idempotency window. Otherwise it can only be removed. */
-    fun canRetryFailedWrite(entry: OutboxEntry): Boolean = entry.keyStillSafe(clock())
+    /**
+     * Whether a failed write may be sent again: its key is still within the server's idempotency window, and it is not an
+     * undo that lost its purchase. Otherwise it can only be removed.
+     */
+    fun canRetryFailedWrite(entry: OutboxEntry): Boolean = entry.after == null && entry.keyStillSafe(clock())
 
     /** Puts a failed write back in the queue under its own key. False when there is no such failed write or it could not be saved. */
     fun retryFailedWrite(idempotencyKey: String): Boolean =
@@ -367,13 +373,22 @@ class TodayRepository(
         var skipped = false
         for (box in listOf(outbox, journalOutbox)) {
             // A completion still in its undo window is queued but not sent: the Undo of the widget may yet take it back.
-            for (entry in box.pending().filterNot { it.isHeld(clock()) }) {
+            for (queued in box.pending().filterNot { it.isHeld(clock()) }) {
+                // An undo is read again: its purchase has been answered since, so it has a new version or is not to be sent.
+                val entry = if (queued.after == null) {
+                    queued
+                } else {
+                    box.pending().firstOrNull { it.idempotencyKey == queued.idempotencyKey } ?: continue
+                }
                 // An edit folded into this entry since it was read: the entry there now is sent by the next run.
                 if (!box.claim(entry)) {
                     skipped = true
                     continue
                 }
                 try {
+                    if (!generation.runIfCurrent(captured) { box.recordAttempt(entry.subjectId, entry.idempotencyKey) }) {
+                        return endedPairing()
+                    }
                     val result = try {
                         client.request(
                             method = "POST",
@@ -392,14 +407,13 @@ class TodayRepository(
                             if (!generation.runIfCurrent(captured) { settle(box, entry) }) return endedPairing()
                             continue
                         }
-                        if (!generation.runIfCurrent(captured) { box.recordAttempt(entry.subjectId, entry.idempotencyKey) }) {
-                            return endedPairing()
-                        }
+                        if (generation.current() != captured) return endedPairing()
                         return Drain(notice, retryLater = true, pairingLost = false, expired = expired)
                     }
                     when {
                         result.status in 200..299 -> {
-                            if (!generation.runIfCurrent(captured) { finish(box, entry) }) return endedPairing()
+                            val applied = appliedVersion(entry, result.body)
+                            if (!generation.runIfCurrent(captured) { finish(box, entry, applied) }) return endedPairing()
                         }
 
                         result.status == 401 -> {
@@ -409,9 +423,7 @@ class TodayRepository(
                         }
 
                         result.status == 408 || result.status == 429 || result.status >= 500 -> {
-                            if (!generation.runIfCurrent(captured) { box.recordAttempt(entry.subjectId, entry.idempotencyKey) }) {
-                                return endedPairing()
-                            }
+                            if (generation.current() != captured) return endedPairing()
                             return Drain(notice, retryLater = true, pairingLost = false, expired = expired)
                         }
 
@@ -437,9 +449,27 @@ class TodayRepository(
     }
 
     /** The server has answered finally: the entry leaves its queue, and the row of a Task that is done or moved leaves the cached Today. */
-    private fun finish(box: Outbox, entry: OutboxEntry) {
-        box.remove(entry.subjectId, entry.idempotencyKey)
+    private fun finish(box: Outbox, entry: OutboxEntry, appliedVersion: Int?) {
+        box.remove(entry.subjectId, entry.idempotencyKey, appliedVersion)
         if (entry.kind.aTap) dropRow(entry.subjectId)
+    }
+
+    /**
+     * The version [entry]'s purchase left the item at, when the answer proves that it was this write that changed it: the
+     * server did not find the item already as asked (`unchanged`), and nothing has touched it since (one bump from the
+     * version sent; a replayed answer reads the item as it is now). Null for every other write and answer, also one that
+     * does not say: somebody else's change is then never undone.
+     */
+    private fun appliedVersion(entry: OutboxEntry, body: String): Int? {
+        if (entry.kind != OutboxKind.SHOPPING_PURCHASE) return null
+        return try {
+            val answer = JSONObject(body)
+            val item = answer.getJSONObject("item")
+            val applied = !answer.getBoolean("unchanged") && item.getBoolean("purchased") == entry.purchased
+            item.getInt("version").takeIf { applied && it == entry.version + 1 }
+        } catch (_: JSONException) {
+            null
+        }
     }
 
     /** A final refusal: a tap on a Task leaves the queue (a notice tells it, and it is counted as lost); any other write stays as failed, for the user to retry or remove. */

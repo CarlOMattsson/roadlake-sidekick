@@ -12,7 +12,9 @@ Audit rows and idempotency records hold ids, flags and times only: no text, no r
 digest, which could confirm a guess of a short text. The fingerprint of a call leaves the digest out
 for the same reason, so a key is held to the digest by the attempt it made. A retry of `begin`
 builds its answer from the rows as they are now and gets the text only while the attempt is open
-(`may_hand_out_text`).
+(`may_hand_out_text`) and the matter is at the version it had when the attempt was taken. A matter
+that has been in the trash or resolved since is at a later one, also when it is back, so only a new
+approval hands the text out again.
 """
 
 from __future__ import annotations
@@ -159,7 +161,7 @@ class DecidedDraft:
 @dataclass(frozen=True, slots=True)
 class BegunDelivery:
     """An attempt and the draft it is for. `approved` is the draft whose text may be sent now;
-    None on a retry after the attempt was settled or timed out, or its matter was closed."""
+    None on a retry after the attempt was settled or timed out, or its matter was changed."""
 
     delivery: Delivery
     draft: DraftView
@@ -272,7 +274,8 @@ class DeliveryService:
 
         Refused without a valid approval of this digest, while an earlier attempt is not known to
         have failed, and for a matter that is resolved or in the trash. A retry by the same client
-        with the same key gets the text again only while the attempt still is open.
+        with the same key gets the text again only while the attempt still is open and the matter
+        has not been changed: trashing, restoring, resolving, reopening or editing it ends that.
         """
 
         actor.require(DELIVER_SCOPE)
@@ -307,7 +310,7 @@ class DeliveryService:
                 correlation_id,
                 attempt.id,
             )
-            return id_result(attempt.id)
+            return {**id_result(attempt.id), "matter_version": item.version}
 
         def run(session: TxSession) -> BegunDelivery:
             record = self.store.idempotent(
@@ -321,7 +324,7 @@ class DeliveryService:
                     "client_id": client_id,
                 },
                 execute=lambda: operation(session),
-                replay=id_replay_record,
+                replay=_begun_replay_record,
             )
             attempt = self.store.get_attempt(session, actor.user_id, record_id(record))
             if attempt.digest is not None and attempt.digest != digest:
@@ -331,8 +334,9 @@ class DeliveryService:
             )
             item = self.store.get_item(session, actor.user_id, draft.item_id, include_trashed=True)
             now = self.clock.now()
-            open_matter = item.trashed_at is None and item.state is not ItemState.RESOLVED
-            handed = open_matter and may_hand_out_text(draft, attempt, now)
+            # A record without the version is from an earlier release and hands out nothing.
+            unchanged = record.get("matter_version") == item.version
+            handed = unchanged and may_hand_out_text(draft, attempt, now)
             return BegunDelivery(
                 delivery_as_of(attempt, now), draft_view(draft, now), draft if handed else None
             )
@@ -505,6 +509,10 @@ def _check_stands(view: DraftView, decision: Decision, digest: str) -> None:
         )
     if decision is Decision.APPROVE:
         check_shown(draft, digest)
+
+
+def _begun_replay_record(result: dict[str, Any]) -> dict[str, Any]:
+    return {**id_replay_record(result), "matter_version": result["matter_version"]}
 
 
 def _performer() -> Performer:

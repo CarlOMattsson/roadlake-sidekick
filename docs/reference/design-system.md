@@ -401,18 +401,19 @@ an AI; unsure: an uncertain verdict or any other flag. Untrusted text (a line of
 as `QuoteBlock` under "Ur mejlet, inte skrivet av Sidekick": plain text, no links, an address reduced to its domain.
 
 **Approve group (Godkänn alla).** The suggestions the server marked safe together (`ApproveGroup`; the app decides
-nothing): a heading ("3 säkra förslag"), one 44-high row per suggestion with a square box that is **ticked while the row is
-in the group** (a round tick means done, and nothing here is done yet), and one secondary button that counts ("Godkänn
-alla 3", "Godkänn 2 valda"). A tap on a row takes it out or
-back; there is no "select all". Where Claude's voice mode answers, one confirmation covers at most three, and the rest
-are counted over the button ("Visar 3 av 5, högst 3 åt gången"). A suspicious or unsure suggestion is never in it.
-Under each name a muted line says what else approving sets ("Förfaller: fre 27 nov · Projekt: Köket"). **The button covers
-only what the owner can read.** Where the group fits its card (measured) every row stands whole. Where it does not, a name
-is cut after two lines and the muted line after one, and a row with a cut text is out of the group, its box empty, with
-"Läs allt för att ta med" under it; opening it takes it in, and it stays in when it is closed ("Visa mindre"). Inline one
-row is open at a time and the card stays under 560: a row that would not fit has "Granska ›" to its detail instead, as has
-one whose content the list does not say whole (over 1 000 characters, a project that is gone, a field the app does not know).
-At large text the card grows past 560 rather than cutting what the button covers.
+nothing): a heading ("3 säkra förslag"), one 44-high row per suggestion with a square box that is **ticked while the
+row is in the group** (a round tick means done, and nothing here is done yet), and one secondary button that counts
+("Godkänn alla 3", "Godkänn 2 valda"). A tap on a row takes it out or back; there is no "select all". Where Claude's
+voice mode answers, one confirmation covers at most three, and the rest are counted over the button ("Visar 3 av 5,
+högst 3 åt gången"). A suspicious or unsure suggestion is never in it. Under each name a muted line says what else
+approving sets ("Förfaller: fre 27 nov · Projekt: Köket"). **The button covers only what the owner can read.** Where
+the group fits its card (measured) every row stands whole. Where it does not, a name is cut after two lines and the
+muted line after one, and a row with a cut text is out of the group, its box empty, with "Läs allt för att ta med"
+under it; opening it takes it in, and it stays in when it is closed ("Visa mindre"; then "Läst · Visa igen" stands
+under it). Inline one row is open at a time and the card stays under 560: a row that would not fit has "Granska ›" to
+its detail instead, as has one whose content the list does not say whole (over 1 000 characters, a project that is
+gone, a field the app does not know). At large text the card grows past 560 rather than cutting what the button
+covers.
 
 **Automation card.** Inline an automation is a summary: its purpose, when it runs and what it reads, and while it waits
 for approval how it handles its suggestions (the one emphasised line) and its limits. It has no Godkänn: an approval
@@ -420,9 +421,12 @@ covers the whole instruction and every condition, which do not fit 560, so its l
 the approval stands last in the full view, under all it covers. There the instruction is never folded while it waits.
 
 **Choosing fact cards.** The facts Claude proposes from a source (`FactProposalCard` in `start-app/review`) use the
-same group: the question on the row, its answer as the muted line under it, all in until one is tapped away, then
-"Skapa 2 kort" and the text button "Inga av dem". Three at a time ("1–3 av 7"), which is what a phone's card has room
-for and what one confirmation may cover. Nothing is a card before the press.
+same group: the question on the row, its answer as the muted text under it, all in until one is tapped away, then
+"Skapa 2 kort" and the text button "Inga av dem". Question and answer stand whole, or the fact is out until "Läs allt för
+att ta med" has shown it. Three at a time ("1–3 av 7"), which is what a phone's card has room for and what one
+confirmation may cover; a fact of more than 250 characters stands alone ("4 av 7"), so that the card stays under 560.
+A fact taken out is dropped with the press; one that was never read is not decided and comes with the next. Nothing is a
+card before the press.
 
 **Library (Biblioteket).** One list with tabs Att läsa, Ämnen and Alla. Att läsa reads downwards as the next decision:
 "Läs härnäst" (what the owner marked), "Olästa (n)", and last "Att bearbeta (n)", what Claude has not tidied. A row is

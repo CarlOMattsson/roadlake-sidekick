@@ -620,6 +620,48 @@ async def test_a_retry_after_the_outcome_has_no_text(world: World) -> None:
     assert (retried["reply"], retried["delivery"]["outcome"]) == (None, "sent")
 
 
+@pytest.mark.parametrize("close", ["trash", "resolve"])
+async def test_a_retry_gets_no_text_once_the_matter_was_closed_also_when_it_is_back(
+    world: World, close: str
+) -> None:
+    draft = await world.approved()
+    call = _begin(draft, idempotency_key="one-attempt")
+    begun = await world.ok(BEGIN, **call)
+
+    if close == "trash":
+        await _restore(world, draft, await _trash(world, draft))
+    else:
+        await _change_matter(world, draft, {"state": "resolved", "resolution": "answered"})
+        await _change_matter(world, draft, {"state": "open"})
+    retried = await world.call(world.claude, BEGIN, **call)
+
+    assert not retried.is_error
+    assert BODY not in json.dumps([retried.structured_content, str(retried.content)])
+    assert retried.structured_content is not None
+    assert retried.structured_content["delivery"]["outcome"] == "pending"
+
+    # The attempt is reported as before. Only the owner's new approval gives the text again.
+    await world.ok(
+        RECORD,
+        delivery_id=begun["delivery"]["id"],
+        outcome="failed",
+        evidence="agent_reported",
+        error_code="declined_by_user",
+    )
+    assert not (await world.decide(draft, "reopen")).is_error
+    await world.ok(
+        "save_communication_draft",
+        draft_id=draft["id"],
+        expected_version=(await world.shown(draft))["version"],
+        state="ready_for_review",
+    )
+    assert not (await world.decide(draft)).is_error
+    anew = await world.ok(BEGIN, **_begin(await world.shown(draft)))
+    assert anew["reply"]["body"] == BODY
+    # The reopened and newly approved draft gives the first attempt's key nothing.
+    assert (await world.ok(BEGIN, **call))["reply"] is None
+
+
 async def test_an_attempt_needs_its_scope_the_digest_and_a_look_at_the_source(
     world: World,
 ) -> None:
@@ -1069,11 +1111,23 @@ async def _change_matter(world: World, draft: dict[str, Any], changes: dict[str,
     )
 
 
-async def _trash(world: World, draft: dict[str, Any]) -> None:
+async def _trash(world: World, draft: dict[str, Any]) -> int:
+    """Moves the draft's matter to the trash; returns the version it has there."""
+
     item = await world.ok("get_communication_item", item_id=draft["item_id"])
-    await world.ok(
+    trashed = await world.ok(
         "move_to_trash",
         kind="communication_item",
         record_id=draft["item_id"],
         version=item["item"]["version"],
+    )
+    return int(trashed["version"])
+
+
+async def _restore(world: World, draft: dict[str, Any], version: int) -> None:
+    await world.ok(
+        "restore_from_trash",
+        kind="communication_item",
+        record_id=draft["item_id"],
+        version=version,
     )

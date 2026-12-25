@@ -30,8 +30,8 @@ import "./approve-group.css";
  *
  * The view owns `excluded` (reset it when the items change), the call, the receipt with Ångra for the whole group, and
  * the card around it (kicker, OpenLink). A choice that is not an approval says so itself: `words` are its button and its
- * failure ("Skapa 3 kort"), `detail` an item's second line (a fact's answer) and `action` a second button beside the first. `busy` holds every control while the approval runs; `failed` puts the
- * failure's line under the button and keeps the group as it was.
+ * failure ("Skapa 3 kort") and `action` a second button beside the first. `busy` holds every control while the approval
+ * runs; `failed` puts the failure's line under the button and keeps the group as it was.
  *
  * Items with `sets` are approved for all they set, so the owner reads all of it first. The group is measured: where it
  * fits, every row stands whole. Where it does not, the rows are short, and one whose text is cut is out of the group
@@ -43,8 +43,7 @@ import "./approve-group.css";
 export type ApproveGroupItem = {
   id: string;
   label: string;
-  detail?: string;
-  /** What approving sets besides the label, one text each ("Förfaller: fre 27 nov"); null: not all of it is known. */
+  /** What approving sets besides the label, one text each ("Förfaller: fre 27 nov", a fact's answer); null: not all of it is known. */
   sets?: readonly string[] | null;
 };
 
@@ -248,9 +247,6 @@ export function ApproveGroup({
                 ) : (
                   item.label
                 )}
-                {item.detail ? (
-                  <span className="sk-approve__detail">{item.detail}</span>
-                ) : null}
                 {item.sets?.length ? (
                   <span
                     className="sk-approve__sets"

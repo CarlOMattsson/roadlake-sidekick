@@ -8,6 +8,7 @@ import {
   invoices,
   morning,
 } from "./automations-fixtures";
+import { longestProposal, longProposal, proposal } from "./library-fixtures";
 import {
   details as suggestionDetails,
   inboxPage,
@@ -334,6 +335,22 @@ const scenarios: Scenario[] = [
   ...automationCard("start-automation-andrad", evening),
   ...automationCard("start-automation-lang", longAutomation),
   ...automationCard("start-automation-godkand", morning),
+  ...(["sv", "en"] as const).flatMap((locale) =>
+    (
+      [
+        ["start-faktakort", proposal],
+        ["start-faktakort-langa", longProposal],
+        ["start-faktakort-langsta", longestProposal],
+      ] as const
+    ).map(([name, result]) => ({
+      name: locale === "sv" ? name : `${name}-en`,
+      resource: "sidekick" as const,
+      tool: "propose_review_facts",
+      result,
+      replies: {},
+      locale,
+    })),
+  ),
   ...(["sv", "en"] as const).flatMap((locale) =>
     (
       [

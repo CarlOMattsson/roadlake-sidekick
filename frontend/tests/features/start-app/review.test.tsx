@@ -18,7 +18,13 @@ import {
   ReviewView,
 } from "@/features/start-app/review/review-view";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
-import { cards, proposal, review } from "../../e2e/library-fixtures";
+import {
+  cards,
+  longProposal,
+  proposal,
+  review,
+} from "../../e2e/library-fixtures";
+import { stubGroupLayout } from "../mcp-apps/ui/card-layout";
 
 // The day's review and the facts to choose from, in jsdom over a fake host transport.
 
@@ -50,10 +56,13 @@ const cardOf = (args: Args) =>
 
 beforeEach(() => {
   document.documentElement.lang = "sv";
+  stubGroupLayout();
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("the review", () => {
@@ -324,6 +333,63 @@ describe("the facts Claude proposes", () => {
       [[proposal.facts[0]!.id, proposal.facts[2]!.id], ids(1, 2)],
       [[], ids(3, 6)],
       [ids(6, 7), []],
+    ]);
+  });
+
+  it("makes a card only of a fact whose answer was read, and leaves the unread ones waiting", async () => {
+    const { api, of } = fake({ decide_review_facts: () => ({ created: 1 }) });
+    render(<FactProposalCard api={api} t={t} proposal={longProposal} />);
+    const row = (n: number) =>
+      screen.getByRole("button", {
+        name: new RegExp(`^${longProposal.facts[n]!.prompt.slice(0, 30)}`),
+      });
+    for (const n of [0, 1, 2])
+      expect(row(n)).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(row(0));
+    expect(row(0)).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(longProposal.facts[0]!.answer)).toBeVisible();
+    // The first press reads it, the next takes it out.
+    await userEvent.click(row(2));
+    expect(row(2)).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(row(2));
+    await userEvent.click(screen.getByRole("button", { name: "Skapa 1 kort" }));
+    // The one taken out is dropped; the one never read is neither, and comes again with the next.
+    expect(
+      await screen.findByText(longProposal.facts[3]!.prompt),
+    ).toBeVisible();
+    expect(of("decide_review_facts")[0]!.args).toMatchObject({
+      accepted_ids: [longProposal.facts[0]!.id],
+      rejected_ids: [longProposal.facts[2]!.id],
+    });
+    // Beside shorter ones it stands whole, so it can be chosen.
+    expect(row(1).closest("li")).toHaveAttribute("data-row", "whole");
+    expect(screen.getByText(/· 3–5 av 5$/)).toBeVisible();
+  });
+
+  it("gives a fact too long to be opened beside others a choice of its own", async () => {
+    const { api } = fake({ decide_review_facts: () => ({ created: 1 }) });
+    const [first, second, third, fourth] = proposal.facts;
+    const facts = [
+      first!,
+      { ...second!, answer: "å".repeat(300) },
+      third!,
+      fourth!,
+    ];
+    render(
+      <FactProposalCard api={api} t={t} proposal={{ ...proposal, facts }} />,
+    );
+    const seen: string[] = [];
+    for (let left = 3; left > 0; left--) {
+      seen.push(screen.getByText(/^Faktakort · /).textContent);
+      await userEvent.click(screen.getByRole("button", { name: /^Skapa \d/ }));
+      await screen.findByText(
+        left > 1 ? /^Faktakort · [2-4]/ : "4 kort skapade",
+      );
+    }
+    expect(seen).toEqual([
+      "Faktakort · 1 av 4",
+      "Faktakort · 2 av 4",
+      "Faktakort · 3–4 av 4",
     ]);
   });
 

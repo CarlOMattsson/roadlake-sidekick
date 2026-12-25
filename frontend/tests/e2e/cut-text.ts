@@ -1,13 +1,15 @@
 /**
- * The texts drawn cut (clamped, or with an ellipsis) in a frame that has an approve button. An approval may only stand
- * beside text that can be read whole, so the answer must be empty. What no approval covers is left out: a card without
- * an approve button of its own, and a row that is not in its group (it may be cut until the owner has read it, which is
- * what takes it in). Runs in the page: `locator("html").evaluate(...)`.
+ * The texts drawn cut (clamped, or with an ellipsis) in a frame that has an approve button, or the one that makes cards
+ * of facts. An approval may only stand beside text that can be read whole, so the answer must be empty. What no approval
+ * covers is left out: a card without an approve button of its own, and a row that is not in its group (it may be cut
+ * until the owner has read it, which is what takes it in). Runs in the page: `locator("html").evaluate(...)`.
  */
 export function cutBesideApprove(): string[] {
   const approves = (within: ParentNode) =>
     [...within.querySelectorAll("button")].some((button) =>
-      /^(Godkänn|Approve)/.test(button.textContent ?? ""),
+      /^(Godkänn|Approve|Skapa \d+ kort|Create \d+ card)/.test(
+        button.textContent ?? "",
+      ),
     );
   if (!approves(document)) return [];
   /** Whether a text in it is drawn under its lower edge: a button in it may reach further, for its tap area. */

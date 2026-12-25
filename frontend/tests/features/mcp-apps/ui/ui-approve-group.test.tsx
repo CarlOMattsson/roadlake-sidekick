@@ -224,7 +224,7 @@ describe("a group whose rows say what approving sets", () => {
     await user.click(second);
     expect(second).toHaveAttribute("aria-pressed", "false");
     expect(row("Godkänn 2 valda")).toBeVisible();
-    expect(more(/^Läs allt: Skapa kontakt/)).toBeVisible();
+    expect(more(/^Läst · Visa igen: Skapa kontakt/)).toBeVisible();
   });
 
   it("reads a row again when its text has changed", async () => {

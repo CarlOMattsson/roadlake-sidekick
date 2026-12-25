@@ -27,7 +27,6 @@
  * `offline.queuedCompletions` names the Tasks ticked and not yet sent (by the widget too), for the room to draw as done.
  */
 import { HostToolError } from "@/features/mcp-apps/bridge";
-import { keyFor, type PendingKey } from "@/features/mcp-apps/idempotency";
 import type {
   OfflineSupport,
   RoomTransport,
@@ -41,6 +40,7 @@ import {
 } from "./sidekick-native";
 import { confirmGuarded, DeliveryModes } from "./decision-confirm";
 import { refusalOf } from "./companion-error-code";
+import { TransportKeys } from "./companion-keys";
 import { UUID, type PlanHelpers, type Planned } from "./companion-plan";
 import {
   HIERARCHY_QUERY_KEYS,
@@ -275,10 +275,9 @@ function agendaQuery(args: Args): NativeQuery {
 type Plan = Planned;
 
 export class CompanionRoomTransport implements RoomTransport {
-  /** Keys of writes that were sent without a key of the room's own, until the write is settled. */
   /** Which replies read here become drafts at the service, for the question before an approval. */
   private readonly modes = new DeliveryModes();
-  private readonly pending = new Map<string, PendingKey>();
+  private readonly keys = new TransportKeys();
   /** The answers that came from the phone's offline copy, with when that copy was read. */
   private readonly copies = new WeakMap<object, number>();
   /** What waits in the phone's outbox, and what is kept in it. */
@@ -315,17 +314,17 @@ export class CompanionRoomTransport implements RoomTransport {
         : undefined;
       if (kept) {
         // The outbox owns the action now; its key is no longer the transport's to keep.
-        if (plan.signature !== undefined) this.pending.delete(plan.signature);
+        this.keys.forget(plan.signature);
         if ("purchased" in kept) throw new CompanionQueuedError(kept.purchased);
         return kept.answer as T;
       }
       throw new CompanionNetworkError(code);
     }
-    const { status } = answer;
-    const { body } = answer;
-    // Any definite answer below 500 settles the action, so its key is forgotten; a 5xx may be retried with it.
-    if (plan.signature !== undefined && status < 500)
-      this.pending.delete(plan.signature);
+    const { status, body } = answer;
+    // A refusal (4xx) or a result that can be read settles the action, so its key is forgotten. After a 408, a 5xx or a
+    // success that cannot be read the write may have been done: the key stays, so the retry is not a second write.
+    if (status >= 400 && status < 500 && status !== 408)
+      this.keys.forget(plan.signature);
     if (status < 200 || status >= 300) throw refusalOf(status, body);
     if (!isArgs(body)) throw new HostToolError(undefined);
     let page: Args = body;
@@ -336,6 +335,7 @@ export class CompanionRoomTransport implements RoomTransport {
       page = structured;
       this.modes.learn(name, structured);
     }
+    this.keys.forget(plan.signature);
     if (name === "get_shopping_list")
       page = await this.outbox.withAdds(args as Args, body);
     else if (name === "list_tasks" && "process_id" in args)
@@ -620,7 +620,7 @@ export class CompanionRoomTransport implements RoomTransport {
 
   /**
    * One action, one key. The room's own key wins (it already reuses it for the retry of the same action); without
-   * one, the key of this task and version is kept until the write is settled, so a retry sends the same key.
+   * one, the key of this task and version is kept until the write is settled (companion-keys.ts), so a retry sends it.
    */
   private keyOf(given: unknown, signature: string): string {
     if (given !== undefined) {
@@ -628,8 +628,6 @@ export class CompanionRoomTransport implements RoomTransport {
         invalid();
       return given;
     }
-    const pending = keyFor(this.pending.get(signature), signature);
-    this.pending.set(signature, pending);
-    return pending.key;
+    return this.keys.of(signature);
   }
 }

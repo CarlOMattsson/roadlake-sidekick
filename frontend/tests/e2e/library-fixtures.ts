@@ -289,6 +289,52 @@ export const proposal: FactProposal = {
   ],
 };
 
+/** Facts of the length Claude writes when an answer has a reason: they do not fit a card whole together. */
+export const longProposal: FactProposal = {
+  ...proposal,
+  facts: [
+    {
+      id: id(311),
+      prompt:
+        "Varför minns den som sover direkt efter plugget mer än den som väntar till nästa kväll?",
+      answer:
+        "Hjärnan spelar upp dagens spår under djupsömnen och för över dem till långtidsminnet, innan nya intryck hinner störa dem.",
+    },
+    {
+      id: id(312),
+      prompt: "Hur långt ska det vara mellan repetitionerna av samma fakta?",
+      answer:
+        "Först en dag, sedan ungefär tre dagar, en vecka och en månad: varje gång du minns rätt kan avståndet växa till det dubbla eller mer.",
+    },
+    {
+      id: id(313),
+      prompt: "Vad händer med minnet efter en natt på bara fem timmar?",
+      answer:
+        "Du minns ungefär hälften så mycket en vecka senare, och en lång natt efteråt tar inte igen det som inte hann befästas.",
+    },
+    ...proposal.facts.slice(3, 5),
+  ],
+};
+
+/** Facts, and a source, of the greatest length the server takes. */
+export const longestProposal: FactProposal = {
+  ...proposal,
+  source: { id: libraryIds.sleep, title: words(200) },
+  facts: [321, 322, 323].map((n) => ({
+    id: id(n),
+    prompt: `${n} ${words(195)}?`,
+    answer: `${words(299)}.`,
+  })),
+};
+
+/** Words of Swedish length, `length` characters in all. */
+function words(length: number) {
+  return "Den som sover gott minns oftast betydligt mer av det lästa "
+    .repeat(8)
+    .slice(0, length)
+    .replace(/ $/, "a");
+}
+
 /** A one-colour picture, enough to prove that a photo card draws a `data:` image. */
 const PHOTO =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkmP+/HgAEWgJ6tE6Z3wAAAABJRU5ErkJggg==";

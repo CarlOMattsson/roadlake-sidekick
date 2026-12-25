@@ -46,6 +46,22 @@ class CompanionClient(
     /** Work pinned to an earlier pairing generation is refused with `not_paired` ([PairingGeneration.pinned]). */
     private val generation: PairingGeneration = PairingGeneration(),
 ) {
+    /** The newest keys a request may have reached the server with; in memory only, like the page that makes them. */
+    private val keysMaybeReached = LinkedHashSet<String>()
+
+    /**
+     * Whether a request with [idempotencyKey] may have reached the server: one was sent and did not provably fail before
+     * sending. A write queued under such a key has been tried, even if a later attempt never left the phone.
+     */
+    @Synchronized
+    fun mayHaveReached(idempotencyKey: String): Boolean = idempotencyKey in keysMaybeReached
+
+    @Synchronized
+    private fun remember(idempotencyKey: String) {
+        keysMaybeReached.add(idempotencyKey)
+        if (keysMaybeReached.size > REMEMBERED_KEYS) keysMaybeReached.remove(keysMaybeReached.first())
+    }
+
     fun request(
         method: String?,
         path: String?,
@@ -60,7 +76,15 @@ class CompanionClient(
         val key = RequestPolicy.checkIdempotencyKey(idempotencyKey)
         if (key != null && checkedMethod != "POST") throw CompanionException("bad_request")
 
-        return send(checkedMethod, checkedPath + queryString, body, key)
+        var neverSent = false
+        try {
+            return send(checkedMethod, checkedPath + queryString, body, key)
+        } catch (e: CompanionException) {
+            neverSent = e.beforeSend
+            throw e
+        } finally {
+            if (key != null && !neverSent) remember(key)
+        }
     }
 
     /**
@@ -314,6 +338,7 @@ class CompanionClient(
     }
 
     private companion object {
+        const val REMEMBERED_KEYS = 256
         const val PAIR_PATH = "/companion/v1/pair"
         const val DEVICE_PATH = "/companion/v1/device"
         const val REMINDERS_PATH = "/companion/v1/reminders"

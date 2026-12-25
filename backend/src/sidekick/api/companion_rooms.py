@@ -365,8 +365,8 @@ def _add_shopping_item_write_routes(router: CompanionRouter) -> None:
                 correlation_id=_correlation(request),
             )
         )
-        # An internal flag of the use case, not an output field (the MCP tool drops it as well).
-        return _answer(data.model_dump(mode="json", exclude={"unchanged"}))
+        # `unchanged` stays in (the MCP tool drops it): the phone undoes only a purchase it applied.
+        return _answer(data.model_dump(mode="json"))
 
 
 def add_journal_routes(router: CompanionRouter) -> None:

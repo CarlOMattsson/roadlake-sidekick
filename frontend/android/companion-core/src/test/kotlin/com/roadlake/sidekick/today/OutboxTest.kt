@@ -539,7 +539,7 @@ class OutboxTest {
         val first = outbox.enqueuePurchase(TASK_A, 3, purchased = true, "watch-key-4")!!
         assertTrue(outbox.claim(first))
         assertEquals(TakeBack.UNDO_QUEUED, outbox.takeBackPurchase(TASK_A))
-        outbox.remove(TASK_A, "watch-key-4")
+        outbox.remove(TASK_A, "watch-key-4", appliedVersion = 4)
         outbox.release(first)
         val undo = outbox.pending().single()
         assertFalse(undo.purchased)

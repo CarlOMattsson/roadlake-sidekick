@@ -9,6 +9,8 @@ import {
   libraryIds,
   libraryReplies,
   lists,
+  longestProposal,
+  longProposal,
   ok,
   openLibrary,
   page as wikiPage,
@@ -17,6 +19,7 @@ import {
   rows,
   search,
 } from "./library-fixtures";
+import { cutBesideApprove } from "./cut-text";
 import {
   effectiveTargetSize,
   settled,
@@ -413,6 +416,167 @@ for (const width of [320, 390])
     await expect(facts.getByText("3 kort skapade")).toBeVisible();
     await shot(page, facts, `card-facts-done-${width}`);
   });
+
+/** The card where the owner chooses among `result`'s facts, at a text size of `scale`. */
+async function factCard(
+  page: Page,
+  options: {
+    result: typeof proposal;
+    width: number;
+    theme?: "light" | "dark";
+    locale?: "sv" | "en";
+    scale?: number;
+  },
+) {
+  const { scale = 1, ...rest } = options;
+  const { app } = await openLibrary(page, {
+    ...rest,
+    height: 1600,
+    displayMode: "inline",
+    tool: "propose_review_facts",
+  });
+  await app
+    .locator("html")
+    .evaluate((root, size) => (root.style.fontSize = size), `${scale * 16}px`);
+  await settled(app);
+  const height = async () =>
+    (await app.locator(".sk-card").first().boundingBox())!.height;
+  const nothingCut = async () =>
+    expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+  return { app, height, nothingCut };
+}
+
+/** The tallest the card with facts may be at the normal text size: one phone screen. */
+const FACTS_MAX = 560;
+
+for (const width of [320, 375, 412])
+  for (const theme of ["light", "dark"] as const) {
+    test(`short facts stand with their whole answers, all chosen (${width}, ${theme})`, async ({
+      page,
+    }) => {
+      const { app, height, nothingCut } = await factCard(page, {
+        result: proposal,
+        width,
+        theme,
+      });
+      await expect(
+        app.getByRole("button", { name: "Skapa 3 kort" }),
+      ).toBeVisible();
+      await expect(app.getByText(/^Läs allt/)).toHaveCount(0);
+      await nothingCut();
+      expect(await height()).toBeLessThanOrEqual(FACTS_MAX);
+      await sound(page, app);
+      await shot(page, app, `facts-short-${width}-${theme}`);
+    });
+
+    test(`a fact whose answer is cut becomes a card only once it is read (${width}, ${theme})`, async ({
+      page,
+    }) => {
+      const { app, height, nothingCut } = await factCard(page, {
+        result: { ...longProposal, facts: longProposal.facts.slice(0, 4) },
+        width,
+        theme,
+      });
+      const [first, second, third] = longProposal.facts;
+      const row = (fact: typeof first) =>
+        app.getByRole("button", { name: fact!.prompt, exact: true });
+      await shot(page, app, `facts-long-${width}-${theme}`);
+      await nothingCut();
+      // The widest card has room for the three whole.
+      if (await app.getByText("Läs allt för att ta med").count()) {
+        await expect(row(first)).toHaveAttribute("aria-pressed", "false");
+        await expect(
+          app.getByRole("button", { name: "Välj minst ett" }),
+        ).toHaveAttribute("aria-disabled", "true");
+        await app
+          .getByRole("button", {
+            name: `Läs allt för att ta med: ${first!.prompt}`,
+          })
+          .click();
+        await expect(
+          app.getByRole("button", { name: "Skapa 1 kort" }),
+        ).toBeVisible();
+        await expect(app.getByText(first!.answer)).toBeVisible();
+        await nothingCut();
+        expect(await height()).toBeLessThanOrEqual(FACTS_MAX);
+        await sound(page, app);
+        await shot(page, app, `facts-long-${width}-${theme}-open`);
+        await row(second).click();
+        await expect(
+          app.getByRole("button", {
+            name: `Läst · Visa igen: ${first!.prompt}`,
+          }),
+        ).toBeVisible();
+        expect(await height()).toBeLessThanOrEqual(FACTS_MAX);
+        await sound(page, app);
+        await shot(page, app, `facts-long-${width}-${theme}-second`);
+        await app.getByRole("button", { name: "Skapa 2 kort" }).click();
+        await expect(app.getByText("3–4 av 4")).toBeVisible();
+        const [choice] = await calls(page, "decide_review_facts");
+        expect(choice!.arguments).toMatchObject({
+          accepted_ids: [first!.id, second!.id],
+          rejected_ids: [],
+        });
+        // Never read, so neither made a card nor dropped.
+        await expect(app.getByText(third!.answer)).toBeVisible();
+      }
+      expect(await height()).toBeLessThanOrEqual(FACTS_MAX);
+    });
+  }
+
+for (const width of [320, 375, 412])
+  for (const locale of ["sv", "en"] as const)
+    test(`the longest facts stand one at a time, read whole (${width}, ${locale})`, async ({
+      page,
+    }) => {
+      const { app, height, nothingCut } = await factCard(page, {
+        result: { ...longestProposal, source: proposal.source },
+        width,
+        locale,
+      });
+      await expect(app.getByText(/· 1 (av|of) 3$/)).toBeVisible();
+      const read = app.getByRole("button", { name: /^Read all to include/ });
+      if (await read.count()) await read.click();
+      await expect(
+        app.getByText(longestProposal.facts[0]!.answer),
+      ).toBeVisible();
+      await expect(
+        app.getByRole("button", { name: /^(Skapa 1 kort|Create 1 card)/ }),
+      ).toBeVisible();
+      await nothingCut();
+      expect(await height()).toBeLessThanOrEqual(FACTS_MAX);
+      await shot(page, app, `facts-longest-${width}-${locale}`);
+    });
+
+for (const [name, result, locale] of [
+  ["short", proposal, "sv"],
+  ["long", longProposal, "en"],
+  ["longest", longestProposal, "sv"],
+] as const)
+  for (const width of [320, 375, 412])
+    test(`the ${name} facts at 150 % text cut nothing beside the button (${width})`, async ({
+      page,
+    }) => {
+      const { app, nothingCut } = await factCard(page, {
+        result,
+        width,
+        locale,
+        scale: 1.5,
+      });
+      await nothingCut();
+      await shot(page, app, `facts-${name}-${width}-150`);
+      const read = app.getByRole("button", {
+        name: /^(Läs allt för att ta med|Read all to include): /,
+      });
+      if (await read.count()) await read.first().click();
+      await expect(
+        app.getByRole("button", { name: /^(Skapa|Create) [12] (kort|card)/ }),
+      ).toBeVisible();
+      await expect(app.getByText(result.facts[0]!.answer)).toBeVisible();
+      await nothingCut();
+      await sound(page, app);
+      await shot(page, app, `facts-${name}-${width}-150-open`);
+    });
 
 for (const theme of ["light", "dark"] as const)
   test(`the day's review from Start to its end, by keys (${theme})`, async ({

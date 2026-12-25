@@ -63,15 +63,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* An item's second line (a fact's answer): the meta type, at most two lines, so three items stay within a card. */
-.sk-approve .sk-approve__detail {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font: var(--sk-type-meta);
-  color: var(--sk-muted);
-}
 /* What approving the item sets, under its name: the meta type, one after the other with a dot between. A short row cuts
    the name after two lines and this after one; an open row has one per line. */
 .sk-approve :is(.sk-approve__name, .sk-approve__sets) {

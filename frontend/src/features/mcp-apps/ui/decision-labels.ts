@@ -87,7 +87,8 @@ const decisionEn = {
       `Showing ${shown} of ${total}, at most ${shown} at a time`,
     /** Under a row whose text is cut: it is in the group only once it has been read. */
     readToInclude: "Read all to include",
-    read: "Read all",
+    /** Under a row that was opened and is cut again, now that another one is open. */
+    read: "Read · Show again",
     less: "Show less",
   },
 };
@@ -160,7 +161,7 @@ const decisionSv: DecisionLabels = {
     shown: (shown, total) =>
       `Visar ${shown} av ${total}, högst ${shown} åt gången`,
     readToInclude: "Läs allt för att ta med",
-    read: "Läs allt",
+    read: "Läst · Visa igen",
     less: "Visa mindre",
   },
 };

@@ -10,16 +10,35 @@ import {
   type ConfirmationRefusal,
 } from "../../mcp-apps/ui/confirmation-text";
 import type { ReviewViewLabels } from "./labels";
-import type { FactProposal } from "./model";
+import type { FactProposal, ProposedFact } from "./model";
 import { isDecidedElsewhere, type ReviewTransport } from "./transport";
 
 /** Facts decided at a time: what a phone's card has room for, and what one confirmation may cover. */
 export const FACTS_PER_CHOICE = 3;
 
 /**
- * The facts Claude proposes from a source, where the owner chooses which become cards: three at a time, each with its
- * question and its answer, all chosen until one is tapped away. Nothing is a card before this choice. "Inga av dem"
- * drops the three and goes on. Each choice is its own write, so what was decided stands if the card is left half-way.
+ * Question and answer together, in characters: a longer fact is a choice of its own, since opened beside two others it
+ * would make the card higher than a phone's.
+ */
+const LONG_FACT = 250;
+
+/** The facts of the next choice, from the front of those that wait. */
+function nextChoice(waiting: readonly ProposedFact[]): ProposedFact[] {
+  const long = waiting.findIndex(
+    (fact) => fact.prompt.length + fact.answer.length > LONG_FACT,
+  );
+  return waiting.slice(
+    0,
+    long < 0 ? FACTS_PER_CHOICE : Math.min(Math.max(long, 1), FACTS_PER_CHOICE),
+  );
+}
+
+/**
+ * The facts Claude proposes from a source, where the owner chooses which become cards: three at a time (a long one
+ * alone), each with its question and its answer, all chosen until one is tapped away. Nothing is a card before this
+ * choice. A fact whose text is cut is not chosen until it is opened (ApproveGroup's `sets`), and one left unread is not
+ * decided: it comes again with the next. "Inga av dem" drops the listed ones and goes on. Each choice is its own write,
+ * so what was decided stands if the card is left half-way.
  */
 export function FactProposalCard({
   api,
@@ -31,7 +50,7 @@ export function FactProposalCard({
   proposal: FactProposal;
 }) {
   const { facts, source } = proposal;
-  const [from, setFrom] = useState(0);
+  const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
   const [created, setCreated] = useState(0);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   // `declined`/`no_lock`: the phone's confirmation gave no yes, so nothing was sent.
@@ -39,17 +58,15 @@ export function FactProposalCard({
     "idle" | "busy" | "failed" | "elsewhere" | ConfirmationRefusal
   >("idle");
   const key = useRef<PendingKey | undefined>(undefined);
-  const batch = facts.slice(from, from + FACTS_PER_CHOICE);
+  const from = decided.size;
+  const batch = nextChoice(facts.filter((fact) => !decided.has(fact.id)));
   const part =
-    facts.length > FACTS_PER_CHOICE && batch.length > 0
+    facts.length > batch.length
       ? ` · ${t.factsPart(from + 1, from + batch.length, facts.length)}`
       : "";
 
-  function decide(accepted: readonly string[]) {
+  function decide(accepted: readonly string[], rejected: readonly string[]) {
     if (state === "busy") return;
-    const rejected = batch
-      .map((fact) => fact.id)
-      .filter((id) => !accepted.includes(id));
     key.current = keyFor(
       key.current,
       JSON.stringify([proposal.proposal_id, accepted, rejected]),
@@ -58,7 +75,7 @@ export function FactProposalCard({
     api.decide(proposal.proposal_id, accepted, rejected, key.current.key).then(
       () => {
         setCreated((count) => count + accepted.length);
-        setFrom(from + batch.length);
+        setDecided((ids) => new Set([...ids, ...accepted, ...rejected]));
         setState("idle");
       },
       (error: unknown) =>
@@ -69,6 +86,7 @@ export function FactProposalCard({
     );
   }
 
+  const ids = batch.map((fact) => fact.id);
   const refusal =
     state === "declined" || state === "no_lock" ? state : undefined;
   const meta = source ? t.factsFrom(source.title) : undefined;
@@ -102,7 +120,7 @@ export function FactProposalCard({
         items={batch.map((fact) => ({
           id: fact.id,
           label: fact.prompt,
-          detail: fact.answer,
+          sets: [fact.answer],
         }))}
         excluded={excluded}
         onToggle={(id) =>
@@ -112,7 +130,13 @@ export function FactProposalCard({
             return next;
           })
         }
-        onApproveAll={decide}
+        onApproveAll={(accepted) =>
+          decide(
+            accepted,
+            ids.filter((id) => excluded.has(id)),
+          )
+        }
+        card
         busy={state === "busy"}
         failed={state === "failed" || refusal !== undefined}
         words={{
@@ -128,7 +152,7 @@ export function FactProposalCard({
             type="button"
             className={buttonClass("quiet", "sk-btn--compact")}
             aria-disabled={state === "busy" || undefined}
-            onClick={() => decide([])}
+            onClick={() => decide([], ids)}
           >
             {t.skip}
           </button>

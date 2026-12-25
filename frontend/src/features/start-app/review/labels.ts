@@ -38,7 +38,7 @@ const reviewEn = {
   factsTitle: "Which do you want to remember?",
   factsFrom: (source: string) => `From ${source}`,
   factsPart: (from: number, to: number, total: number) =>
-    `${from}–${to} of ${total}`,
+    `${from === to ? from : `${from}–${to}`} of ${total}`,
   create: (count: number) =>
     count === 1 ? "Create 1 card" : `Create ${count} cards`,
   creating: "Creating…",
@@ -87,7 +87,8 @@ const reviewSv: ReviewViewLabels = {
   factsKicker: "Faktakort",
   factsTitle: "Vilka vill du minnas?",
   factsFrom: (source) => `Ur ${source}`,
-  factsPart: (from, to, total) => `${from}–${to} av ${total}`,
+  factsPart: (from, to, total) =>
+    `${from === to ? from : `${from}–${to}`} av ${total}`,
   create: (count) => `Skapa ${count} kort`,
   creating: "Skapar…",
   noneChosen: "Välj minst ett",

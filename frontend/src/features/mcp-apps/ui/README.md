@@ -294,7 +294,7 @@ the card _reads_ the codes; which cards may be grouped or decided by a tool is t
 Fixtures in the server's shape: `suggestions` in the frontend UX test fixtures.
 
 ```ts
-<ApproveGroup locale  title  items: { id; label; detail?; sets?: string[] | null }[]  excluded: ReadonlySet<string>
+<ApproveGroup locale  title  items: { id; label; sets?: string[] | null }[]  excluded: ReadonlySet<string>
   onToggle(id)  onApproveAll(ids)  busy?  failed?
   max?: number                                    // at most this many per confirmation
   heading?: "card" | "section"  headingLevel?
@@ -309,16 +309,18 @@ counts again ("Godkänn alla 3", "Godkänn 2 valda", a held "Godkänn" with noth
 `max` caps one confirmation: the first `max` items form the batch, the line under the rows says how many of the group are
 listed ("Visar 3 av 5, högst 3 åt gången"), and taking a row out pulls none in. **Claude's voice mode approves at most three per
 confirmation**: a view answering there passes `max={3}`, and a tool path that confirms without drawing the group uses
-`groupBatch` for the same ids. The view resets `excluded` when the items change. `detail` is a muted line under the
-label (at most two lines); with `words` the group asks something else than an approval (the facts that become cards:
-"Skapa 2 kort"), and `action` is the way to take none of them.
+`groupBatch` for the same ids. The view resets `excluded` when the items change. With `words` the group asks something
+else than an approval (the facts that become cards: "Skapa 2 kort"), and `action` is the way to take none of them.
 
-`sets` is what approving an item sets besides its label ("Förfaller: fre 27 nov"), and the group then covers only rows
-whose text can be read. It is measured (`useGroupFit`): whole rows where the group fits, else short ones, where a cut row
-is out of the group until it is opened ("Läs allt för att ta med"). In a `card` one row is open at a time, and one that would
-make the card too high has "Granska ›" (`onReview`) instead, as has a row with `sets: null` (the caller does not hold all
-of it). Without `onReview` a long row opens in place whatever its height, and an unknown one stays out of the group. What
-was read is kept by the row's text, so a changed row is read again.
+`sets` is what approving an item sets besides its label ("Förfaller: fre 27 nov", a fact's answer), and the group then
+covers only rows whose text can be read. It is measured (`useGroupFit`): whole rows where the group fits, else short
+ones, where a cut row is out of the group until it is opened ("Läs allt för att ta med"). In a `card` one row is open
+at a time, and a row that was read and is cut again beside it stays in, with "Läst · Visa igen" under it. One that
+would make the card too high has "Granska ›" (`onReview`) instead, as has a row with `sets: null` (the caller does not
+hold all of it). Without `onReview` a long row opens in place whatever its height, and an unknown one stays out of the
+group. What was read is kept by the row's text, so a changed row is read again. `onApproveAll` gets only the rows in
+the group: a caller that drops the others tells those taken out (`excluded`) from those not read yet, which stay
+undecided.
 
 ```ts
 <TrustNote state: "unsure" | "suspicious"  reason?  locale  title?  flow?: "block" | "run" />

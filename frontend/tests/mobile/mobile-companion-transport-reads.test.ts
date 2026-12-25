@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import {
   CompanionRoomTransport,
@@ -51,6 +51,98 @@ describe("CompanionRoomTransport idempotency", () => {
     const keys = native.requests.map((request) => request.idempotencyKey);
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it.each([
+    ["a 408", { status: 408, body: null }],
+    ["a success without a body", { status: 200, body: null }],
+    ["a success that is not an object", { status: 200, body: "<html>" }],
+  ])(
+    "keeps the key after %s, since the write may have been done",
+    async (_, unclear) => {
+      const answers = [unclear, ok({ task: {} }), ok({ task: {} })];
+      const native = fakeNative(() => answers.shift()!);
+      const transport = new CompanionRoomTransport(native);
+
+      await expect(
+        transport.call("complete_task", complete),
+      ).rejects.toBeInstanceOf(HostToolError);
+      await transport.call("complete_task", complete); // retry, succeeds
+      await transport.call("complete_task", complete); // a new action: reopened and done again
+
+      const keys = native.requests.map((request) => request.idempotencyKey);
+      expect(keys[1]).toBe(keys[0]);
+      expect(keys[2]).not.toBe(keys[0]);
+    },
+  );
+
+  it("keeps the key of a gateway write whose success holds no result", async () => {
+    const answers = [ok({}), ok({ structured: {} })];
+    const native = fakeNative(() => answers.shift()!);
+    const transport = new CompanionRoomTransport(native);
+    const args = { expected_version: 3, changes: [] };
+
+    await expect(transport.call("set_priorities", args)).rejects.toBeInstanceOf(
+      HostToolError,
+    );
+    await transport.call("set_priorities", args);
+
+    const [first, second] = native.requests;
+    expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
+  });
+
+  it("never gives the key of an unclear write to a different request", async () => {
+    const native = fakeNative(() => ({ status: 408, body: null }));
+    const transport = new CompanionRoomTransport(native);
+
+    for (const [name, args] of [
+      ["complete_task", complete],
+      ["complete_task", { ...complete, version: 4 }],
+      ["update_task", { ...complete, changes: { status: "todo" } }],
+    ] as const)
+      await transport.call(name, args).catch(() => undefined);
+
+    const keys = native.requests.map((request) => request.idempotencyKey);
+    expect(new Set(keys).size).toBe(3);
+  });
+
+  it.each([
+    ["repeats it soon after as a retry", 4 * 60_000, true],
+    ["takes a much later one for a new write", 6 * 60_000, false],
+  ])("%s, when the transport made the key", async (_, later, same) => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      const native = fakeNative(() => ({ status: 408, body: null }));
+      const transport = new CompanionRoomTransport(native);
+      const send = () =>
+        transport.call("complete_task", complete).catch(() => undefined);
+
+      await send();
+      vi.setSystemTime(later);
+      await send();
+
+      const [first, second] = native.requests;
+      expect(second?.idempotencyKey === first?.idempotencyKey).toBe(same);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("counts the lifetime of a key from the last try", async () => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      const native = fakeNative(() => ({ status: 503, body: null }));
+      const transport = new CompanionRoomTransport(native);
+      for (const at of [0, 4, 8]) {
+        vi.setSystemTime(at * 60_000);
+        await transport.call("complete_task", complete).catch(() => undefined);
+      }
+
+      const keys = native.requests.map((request) => request.idempotencyKey);
+      expect(new Set(keys).size).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uses a new key for another version of the same task", async () => {

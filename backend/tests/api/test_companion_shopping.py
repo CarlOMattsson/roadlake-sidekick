@@ -273,8 +273,14 @@ def test_purchased_is_versioned_undoable_and_a_foreign_item_is_404() -> None:
         assert bought.status_code == 200
         assert bought.json()["item"]["purchased"] is True
         assert bought.json()["item"]["version"] > 1
-        assert "unchanged" not in bought.json()
+        # The phone undoes a purchase only when the answer says that this call applied it.
+        assert bought.json()["unchanged"] is False
         new_version = bought.json()["item"]["version"]
+        already = client.post(
+            url, headers=write(token, "shop-buy-0000005"), json={"purchased": True, "version": 1}
+        )
+        assert already.json()["unchanged"] is True
+        assert already.json()["item"]["version"] == new_version
         # The stale call asks for the other state, so its version is checked (not a no-op).
         stale = client.post(
             url, headers=write(token, "shop-buy-0000002"), json={"purchased": False, "version": 1}
