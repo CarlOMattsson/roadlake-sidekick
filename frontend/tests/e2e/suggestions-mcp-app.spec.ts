@@ -8,10 +8,13 @@ import {
   waitForAppInitialized,
   type AppLocale,
 } from "./mcp-host-fixture";
+import { cutBesideApprove } from "./cut-text";
 import {
+  details,
   emptyPage,
   groupDecided,
   inboxPage,
+  reviewItems,
   sid,
   suggestionReplies,
 } from "./suggestions-fixtures";
@@ -30,6 +33,7 @@ type Open = {
   tool?: string;
   result?: unknown;
   replies?: Record<string, unknown>;
+  refuseFullscreen?: boolean;
 };
 
 async function open(page: Page, options: Open) {
@@ -51,6 +55,7 @@ async function open(page: Page, options: Open) {
     },
     hostCapabilities: { serverTools: {}, message: {} },
     replies: { ...suggestionReplies, ...options.replies },
+    refuseFullscreen: options.refuseFullscreen,
   });
   await waitForAppInitialized(page);
   await deliverToolResult(page, options.result ?? inboxPage);
@@ -86,13 +91,11 @@ test("the inbox groups the safe ones, three per confirmation, and approves them 
     app.getByRole("button", { name: /Skapa uppgift: Ring Karin/ }),
   ).toBeVisible();
   await expect(app.getByText("Beställ kakel till badrummet")).toHaveCount(0);
-  await expect(
-    app.getByText("1 till efter de här, högst 3 åt gången"),
-  ).toBeVisible();
+  await expect(app.getByText("Visar 3 av 4, högst 3 åt gången")).toBeVisible();
   await expect(app.getByText("Att granska (3)")).toBeVisible();
   await shot(page, "inbox-390-light-sv");
 
-  await app.getByRole("button", { name: "Godkänn 3" }).click();
+  await app.getByRole("button", { name: "Godkänn 3 valda" }).click();
   await expect(
     app.getByRole("status").filter({ hasText: "Godkända: 3 förslag" }),
   ).toBeVisible();
@@ -208,12 +211,128 @@ for (const width of [740, 390, 360] as const)
     const inline = app.locator(".start-inline .sk-card").first();
     await expect(inline.getByText("4 säkra förslag")).toBeVisible();
     await expect(
-      app.getByRole("button", { name: /Öppna Förslag/ }),
+      app.getByRole("button", { name: "Öppna alla 7 förslag" }),
     ).toBeVisible();
     const box = await inline.boundingBox();
     expect(box?.height ?? 999).toBeLessThanOrEqual(340);
     await shot(page, `inline-${width}-light`);
   });
+
+test("one suggestion that fits its card shows all that approving sets, over Godkänn", async ({
+  page,
+}) => {
+  const { app } = await open(page, {
+    width: 320,
+    displayMode: "inline",
+    tool: "get_suggestion",
+    result: { suggestion: details[sid(5)] },
+  });
+  for (const value of ["Projektledare", "Holm Bygg", "lena.holm@example.org"])
+    await expect(app.getByText(value)).toBeVisible();
+  await expect(app.getByRole("button", { name: "Godkänn" })).toBeVisible();
+  expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+});
+
+test("a title on two lines stands whole over Godkänn in the inbox", async ({
+  page,
+}) => {
+  const { app } = await open(page, { width: 320 });
+  const title = app.getByRole("button", {
+    name: "Skapa uppgift: Svara Erik om hyresgästen",
+  });
+  await expect(title).toBeVisible();
+  expect((await title.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+});
+
+test("one suggestion too long for its card is approved only where all of it can be read", async ({
+  page,
+}) => {
+  const description = "Erik väntar på besked om hyran. ".repeat(16).trim();
+  const long = {
+    ...details[sid(7)]!,
+    payload: { ...details[sid(7)]!.payload, description },
+  };
+  const { app } = await open(page, {
+    width: 320,
+    displayMode: "inline",
+    tool: "get_suggestion",
+    result: { suggestion: long },
+    replies: {
+      ...suggestionReplies,
+      get_suggestion: { structuredContent: { suggestion: long } },
+    },
+  });
+  await expect(app.getByText("Allt ryms inte här.")).toBeVisible();
+  await expect(app.getByRole("button", { name: /^Godkänn/ })).toHaveCount(0);
+  await shot(page, "single-long-320-light");
+  await app.getByRole("button", { name: "Granska" }).click();
+  await expect(app.getByRole("button", { name: "Godkänn" })).toBeVisible();
+  await expect(app.getByText(description)).toBeVisible();
+  expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+});
+
+for (const width of [320, 375] as const)
+  for (const effect of ["create_task", "create_contact"] as const)
+    test(`a name of 180 characters is read whole before Godkänn (${effect}, ${width})`, async ({
+      page,
+    }) => {
+      const name =
+        "Betala fakturan till Holm Bygg för köket på Storgatan, men bara om den stämmer med offerten från i våras och de tre tilläggen som Anna redan har godkänt, till det nya kontot som slutar 9999";
+      expect(name.length).toBeGreaterThanOrEqual(180);
+      const task = effect === "create_task";
+      const suggestion = {
+        ...details[sid(7)]!,
+        effect,
+        summary: `${task ? "Create task" : "Create contact"}: ${name.slice(0, 119)}\u2026`,
+        payload: task ? { title: name } : { display_name: name },
+      };
+      const { app } = await open(page, {
+        width,
+        displayMode: "inline",
+        tool: "get_suggestion",
+        result: { suggestion },
+        refuseFullscreen: true,
+        replies: { get_suggestion: { structuredContent: { suggestion } } },
+      });
+      const title = app.getByRole("button", { name: /slutar 9999$/ });
+      await expect(title).toBeVisible();
+      await expect(app.getByRole("button", { name: "Godkänn" })).toBeVisible();
+      expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+      const box = await app.locator("article.sk-decision").boundingBox();
+      expect(box!.height).toBeLessThanOrEqual(480);
+      await shot(page, `single-name-${effect}-${width}-light`);
+      // The host refuses the full view it offered: it opens in place, with the same whole name.
+      await title.click();
+      await expect(
+        app.getByRole("heading", { level: 2, name: /slutar 9999$/ }),
+      ).toBeVisible();
+      await expect(app.getByRole("button", { name: "Godkänn" })).toBeVisible();
+      expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+    });
+
+test("a lone suggestion of the inbox shows all it sets over Godkänn, and Granska where it cannot be read", async ({
+  page,
+}) => {
+  const lone = { ...inboxPage, groups: [], items: [reviewItems[2]!] };
+  const readable = await open(page, {
+    width: 320,
+    displayMode: "inline",
+    result: lone,
+  });
+  await expect(readable.app.getByText("Förfaller:")).toBeVisible();
+  await expect(
+    readable.app.getByRole("button", { name: "Godkänn" }),
+  ).toBeVisible();
+  const { app } = await open(page, {
+    width: 320,
+    displayMode: "inline",
+    result: lone,
+    replies: { get_suggestion: { isError: true } },
+  });
+  await expect(app.getByRole("button", { name: "Granska" })).toBeVisible();
+  await expect(app.getByRole("button", { name: /^Godkänn/ })).toHaveCount(0);
+});
 
 test("an empty inbox says so, in English too", async ({ page }) => {
   const { app } = await open(page, {
@@ -240,7 +359,9 @@ test("the English inbox uses the app's words for the effect", async ({
       name: /Create task: Call|Create task: Ring Karin/,
     }),
   ).toBeVisible();
-  await expect(app.getByRole("button", { name: "Approve 3" })).toBeVisible();
+  await expect(
+    app.getByRole("button", { name: "Approve 3 selected" }),
+  ).toBeVisible();
   await shot(page, "inbox-360-light-en");
 });
 

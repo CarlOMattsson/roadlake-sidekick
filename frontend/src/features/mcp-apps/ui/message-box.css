@@ -33,6 +33,14 @@
   margin: 2px 0 0;
   overflow-wrap: break-word;
 }
+.sk-message .sk-message__details {
+  display: grid;
+  gap: var(--sk-s1);
+  margin: var(--sk-s2) 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
 .sk-message .sk-message__action {
   justify-self: end;
 }

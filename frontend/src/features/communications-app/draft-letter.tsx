@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { WebLink } from "../library-app/markdown-view";
+import { buttonClass } from "../mcp-apps/ui/button";
 import { ChevronDownIcon, LeaveIcon } from "../mcp-apps/ui/icons";
 import { DraftFiles } from "./draft-files";
 import { draftForm, type DraftPart, type ServerDraft } from "./server-draft";
@@ -19,11 +20,14 @@ export function OutLink({
   url,
   labels,
   onOpenLink,
+  button = false,
   children,
 }: {
   url: string;
   labels: CommunicationsLabels;
   onOpenLink?: OpenLink;
+  /** Drawn as the view's one main action, where opening it is the next step. */
+  button?: boolean;
   children: ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
@@ -31,7 +35,11 @@ export function OutLink({
     <>
       <WebLink
         href={url}
-        className="comm-out"
+        className={
+          button
+            ? buttonClass("primary", "sk-btn--compact comm-out-btn")
+            : "comm-out"
+        }
         onOpenLink={
           onOpenLink &&
           ((address) => {

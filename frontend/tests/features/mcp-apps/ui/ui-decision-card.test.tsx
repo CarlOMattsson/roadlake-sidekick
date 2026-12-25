@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { stubCardLayout } from "./card-layout";
 import { DecisionCard } from "@/features/mcp-apps/ui/decision-card";
 import {
   decisionEn,
@@ -72,6 +73,61 @@ describe("DecisionCard", () => {
     fireEvent.click(buttons[0]!);
     expect(run.dismiss).toHaveBeenCalledOnce();
     expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  describe("the card of one suggestion on its own (whole)", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it("shows every change, also under an unsure check, over Godkänn when all of it fits", () => {
+      stubCardLayout(300);
+      render(
+        <DecisionCard
+          locale="sv-SE"
+          {...base}
+          whole
+          trust={{ state: "unsure", reason: "Du har redan något likadant." }}
+          actions={actions()}
+        />,
+      );
+      expect(screen.getAllByRole("listitem")).toHaveLength(3);
+      expect(screen.getByRole("button", { name: "Godkänn" })).toBeVisible();
+      expect(screen.queryByText(/Allt ryms inte här/)).toBeNull();
+      expect(screen.getByRole("article")).not.toHaveAttribute("data-short");
+    });
+
+    it("says that more is left and has Granska instead of Godkänn when it does not fit", () => {
+      stubCardLayout(900);
+      const run = actions();
+      render(<DecisionCard locale="sv-SE" {...base} whole actions={run} />);
+      expect(
+        screen.getByText("Allt ryms inte här. Läs hela förslaget först."),
+      ).toBeVisible();
+      expect(
+        screen.getAllByRole("button").map((button) => button.textContent),
+      ).toEqual(["Avböj", "Granska"]);
+      fireEvent.click(screen.getByRole("button", { name: "Granska" }));
+      expect(run.review).toHaveBeenCalledOnce();
+      expect(run.approve).not.toHaveBeenCalled();
+    });
+
+    it("has no Godkänn until it has been measured, nor where it cannot be", () => {
+      const run = actions();
+      render(<DecisionCard locale="sv-SE" {...base} whole actions={run} />);
+      expect(screen.queryByRole("button", { name: "Godkänn" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Granska" })).toBeVisible();
+    });
+
+    it("has no Godkänn beside a cut text where there is no full view to lead to either", () => {
+      stubCardLayout(900);
+      const run = { ...actions(), review: undefined };
+      render(<DecisionCard locale="sv-SE" {...base} whole actions={run} />);
+      expect(
+        screen.getAllByRole("button").map((button) => button.textContent),
+      ).toEqual(["Avböj"]);
+    });
   });
 
   it("puts an unsure check first, with one change and no Varför inline", () => {

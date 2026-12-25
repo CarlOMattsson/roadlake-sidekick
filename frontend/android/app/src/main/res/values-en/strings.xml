@@ -63,4 +63,10 @@
     <string name="widget_preview_task_1">Example task</string>
     <string name="widget_preview_task_2">Example task</string>
     <string name="widget_preview_overdue">Overdue</string>
+
+    <!-- The test notification of the interruptions screen: fixed words, to see what reaches the watch. -->
+    <string name="channel_attention_test">Test notification</string>
+    <string name="attention_test_title">Test notification</string>
+    <string name="attention_test_text">Does it reach your watch?</string>
+    <string name="attention_unknown_app">Unknown app</string>
 </resources>

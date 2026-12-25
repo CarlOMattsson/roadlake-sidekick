@@ -61,13 +61,16 @@ const host: RoomHost = {
       hostContext.displayMode,
     ),
   toolCalls: () => bridge.getFeatures().serverTools,
-  onExpand: (target) => {
+  onExpand: (target, inPlace) => {
     if (expanded && !target) return;
     expanded = true;
-    grantedFullscreen = fullscreenOffered(
-      hostContext.availableDisplayModes,
-      hostContext.displayMode,
-    );
+    // Refused, the view stands in place: a later report of inline is then no news and does not close it.
+    grantedFullscreen =
+      !inPlace &&
+      fullscreenOffered(
+        hostContext.availableDisplayModes,
+        hostContext.displayMode,
+      );
     if (target) openAt = target;
     render();
   },

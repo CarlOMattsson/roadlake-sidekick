@@ -1,5 +1,6 @@
 /* The entry view and its write forms: the reading view, the focus view of writing, the neighbouring entries and the
-   "Utanför minnet" chip. Loaded after journal.css by entry-frame, entry-write, entry-focus, entry-memory and entry-row.
+   "Utanför minnet" chip with its choice. Loaded after journal.css by entry-frame, entry-write, entry-focus, entry-memory,
+   entry-memory-choice and entry-row.
    Where a rule here replaces an older one in journal.css it is the more specific selector, so the order of the two
    files does not decide. */
 
@@ -92,8 +93,9 @@
 }
 
 /* "Utanför minnet": a marker in the tag chip's shape (a pill, 28 px high in the entry), with a crossed-out eye. It is
-   not a button. In the entry it stands on its own line; in a list row it joins the meta line in the row's tag size. */
-.sidekick-journal .journal-memory-chip {
+   not a button. In the entry it stands on its own line; in a list row it joins the meta line in the row's tag size. The
+   phone's share sheet and queue notice draw it outside the journal, so it is not held to the journal's frame. */
+.journal-memory-chip.journal-memory-chip {
   display: flex;
   align-items: center;
   gap: var(--sk-s1);
@@ -111,7 +113,7 @@
   line-height: 1.25rem;
   white-space: nowrap;
 }
-.sidekick-journal .journal-memory-chip > svg {
+.journal-memory-chip > svg {
   flex: none;
 }
 /* In the row the chip sits in the meta line beside the time, the names and the tags, as small as a row's tag pill. */
@@ -136,4 +138,48 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The choice to keep a new entry out of memory (entry-memory-choice.tsx): the family's chip (40 high, 48 to press) with
+   the marker's crossed-out eye, and from the press what it means under it. At large text the words wrap, never cut. */
+.journal-keep-out {
+  display: grid;
+  justify-items: start;
+  gap: var(--sk-s2);
+}
+.journal-keep-out > .sk-chip.sk-chip {
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+/* Held (a save on its way or of unknown outcome): as faint as the other held choices, in the share sheet too. */
+.journal-keep-out > .sk-chip.sk-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.journal-keep-out > .sk-chip > svg {
+  flex: none;
+  width: max(var(--sk-glyph), 0.85em);
+  height: max(var(--sk-glyph), 0.85em);
+}
+.journal-keep-out > .journal-keep-out__meaning {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-fg-2);
+}
+/* In the bar at the foot (entry-read.css: only on a page higher than 400 px) the meaning never takes the page from the
+   text: at the largest text it scrolls inside itself. */
+@media (min-height: 401px) {
+  .journal-focus-bar .journal-keep-out > .journal-keep-out__meaning {
+    max-block-size: 15dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+/* With the keyboard up the page is this short, and while the owner writes the lines belong to the text: the ticked chip
+   stays, and its meaning is back as soon as the field is left (the press itself leaves it). */
+@media (max-height: 480px) {
+  .journal-focus:has(textarea:focus) .journal-keep-out__meaning {
+    display: none;
+  }
 }

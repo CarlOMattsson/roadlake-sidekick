@@ -17,6 +17,7 @@ import {
   suggestionTitle,
   suggestionTrust,
   suggestionValue,
+  wholeSuggestion,
   type SuggestionDetail,
 } from "./model";
 import type { SuggestionTransport } from "./transport";
@@ -78,14 +79,15 @@ export function SuggestionDetailView({
         onRetry={retry}
       />
     );
+  const detail = wholeSuggestion(state.value);
   return (
     <>
       <DetailCard
-        detail={state.value}
+        detail={detail}
         t={t}
-        decision={decisions.card(state.value.id)}
+        decision={decisions.card(detail.id)}
         onAnswer={(answer, confirmed) =>
-          decisions.answer(state.value, answer, confirmed)
+          decisions.answer(detail, answer, confirmed)
         }
         onOpenRecord={onOpenRecord}
       />

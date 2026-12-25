@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DraftDiff } from "@/features/communications-app/draft-diff";
-import { DraftCard, DraftPane } from "@/features/communications-app/draft-pane";
+import { DraftCard } from "@/features/communications-app/draft-card";
+import { DraftPane } from "@/features/communications-app/draft-pane";
 import {
   EMPTY_EDITOR,
   editorFrom,
@@ -14,6 +15,8 @@ import {
   communicationsEn,
   communicationsSv,
 } from "@/features/communications-app/labels";
+import { beginHandover } from "@/features/mcp-apps/handover";
+import { resetUncertainWritesForTest } from "@/features/mcp-apps/uncertain-writes";
 import { NO_DESTINATION } from "./draft-fixtures";
 import type { DraftEditorApi } from "@/features/communications-app/use-draft-editor";
 
@@ -53,6 +56,7 @@ function api(editor: DraftEditor): DraftEditorApi {
     decide: vi.fn(),
     keepMine: vi.fn(),
     takeTheirs: vi.fn(),
+    seen: vi.fn(),
     summary: vi.fn(),
     uncertain: undefined,
     check: "idle",
@@ -154,6 +158,46 @@ describe("the draft's card", () => {
     expect(screen.getByText("No recipient yet")).toBeTruthy();
     expect(screen.getByText("Draft")).toBeTruthy();
     expect(screen.getByRole("button").textContent).toMatch(/You wrote/);
+  });
+});
+
+describe("whose move an approved reply is, on its card", () => {
+  const approved = server({
+    state: "approved",
+    provider: "gmail",
+    mode: "provider_draft",
+  });
+  const drafted = { ...approved, state: "provider_draft" as const };
+  const next = () => document.querySelector(".comm-paper__next")?.textContent;
+  const card = (
+    draft: ServerDraft,
+    more: { resolved?: boolean; news?: "fetching" | "unknown" } = {},
+  ) => {
+    cleanup();
+    render(<DraftCard labels={sv} draft={draft} onOpen={vi.fn()} {...more} />);
+  };
+  afterEach(() => resetUncertainWritesForTest());
+
+  it("is the owner's until the instruction is copied, and again when the draft lies at the service", () => {
+    card(approved);
+    expect(next()).toBe("Din tur: be Claude lägga utkastet");
+    beginHandover(`reply:${approved.id}`, "x");
+    card(approved);
+    expect(next()).toMatch(
+      /^Kopierat till Claude \d\d:\d\d\. Inget besked än\.$/,
+    );
+    card(drafted);
+    expect(next()).toBe("Din tur: skicka det från Gmail");
+  });
+
+  it("is not said for a resolved matter, a draft still being reviewed, or while the latest is not known", () => {
+    card(drafted, { resolved: true });
+    expect(next()).toBeUndefined();
+    card(server({ state: "ready_for_review" }));
+    expect(next()).toBeUndefined();
+    card(approved, { news: "unknown" });
+    expect(next()).toBeUndefined();
+    expect(screen.getByText("Oklart om utkastet sparades")).toBeTruthy();
   });
 });
 

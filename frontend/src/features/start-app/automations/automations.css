@@ -104,6 +104,22 @@
   container-type: inline-size;
 }
 
+/* The inline card (automation-card.tsx): the purpose in at most three lines, since the whole of it stands in the full
+   view, where it is approved. */
+.sidekick-start .start-automation-purpose[data-short="true"] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+/* How it handles its suggestions: what the approval gives away, so it stands out from the lines around it. */
+.sidekick-start .start-card-handling {
+  margin: 0;
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-medium);
+  color: var(--sk-fg);
+}
+
 /* A block with its own heading: the instruction and the runs. */
 .sidekick-start .start-automation-section {
   display: grid;

@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { weekdaysAfter } from "@/features/communications-app/days";
+import { draftRecord } from "./draft-fixtures";
 import { CommunicationsRoom } from "@/features/communications-app/room";
 import { HostToolError } from "@/features/mcp-apps/bridge";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
@@ -469,6 +470,46 @@ describe("the matter's ⋯, chips and answers", () => {
     expect(saves(calls)[0]?.args).toMatchObject({
       items: [{ changes: { note: "Föreningen vill ha svar. Före fredag." } }],
     });
+  });
+
+  it("says of a resolved matter that nothing is followed up, never that it needs a reply or whose it is", async () => {
+    const { matter } = await open(NO_LINKS, {
+      get_communication_item: () => ({
+        item: {
+          ...row(NO_LINKS, 2, {
+            state: "resolved",
+            resolved_at: "2026-12-15T09:40:00Z",
+            responsibility: "other",
+            follow_up_on: "2026-12-18",
+          }),
+          note: null,
+        },
+        drafts: [],
+      }),
+    });
+    expect(matter.textContent).toContain("Löst 15 dec");
+    expect(matter.textContent).toMatch(
+      /Ingen uppföljning .*18 dec.* när ärendet är löst\./,
+    );
+    expect(matter.textContent).not.toMatch(/Behöver svar|På någon annan/);
+    expect(
+      within(matter).getByRole("button", { name: "Öppna igen" }),
+    ).toBeTruthy();
+  });
+
+  it("asks what an open matter needs now once its reply is sent, instead of saying that it needs one", async () => {
+    const { matter } = await open(NO_LINKS, {
+      get_communication_item: () => ({
+        item: { ...row(NO_LINKS), note: null },
+        drafts: [
+          draftRecord({ state: "sent", closed_at: "2026-12-11T09:20:00Z" }),
+        ],
+      }),
+    });
+    expect(matter.textContent).not.toContain("Behöver svar");
+    expect(
+      within(matter).getByRole("button", { name: "Vad behövs nu?" }),
+    ).toBeTruthy();
   });
 
   it("resolves the matter with Löst, the one primary button", async () => {

@@ -66,7 +66,12 @@ export function entryInfoLevels({
   status: MemoryStatusState;
 }): EntryInfoLevels {
   if (queued === "phone")
-    return { storage: "phone", memory: "afterSync", access: "phoneOnly" };
+    // An entry kept out is never processed, so nothing is promised for after the send.
+    return {
+      storage: "phone",
+      memory: memoryExcluded === true ? "excluded" : "afterSync",
+      access: "phoneOnly",
+    };
   return {
     storage: queued ? "serverChangeWaiting" : "server",
     memory: memoryLevel(memoryExcluded, status),

@@ -250,6 +250,32 @@ class RecordWritesTest {
     @Test
     fun aWriteWithoutAnAnswerStaysQueuedAndIsSentAgainWithTheSameKey() = assertRetriedWithTheSameKey(CompanionException("network"))
 
+    /**
+     * A server from before `memory_excluded` refuses the unknown field (422). The entry stays on the phone with the choice,
+     * and every later send carries it: it is never sent as an entry that goes into memory.
+     */
+    @Test
+    fun aRefusedEntryKeptOutOfMemoryStaysOnThePhoneAndIsNeverSentWithoutTheChoice() {
+        val h = Harness()
+        val body = """{"journal_date":"2026-11-15","title":"Kväll","source_text":"$diaryText","memory_excluded":true}"""
+        h.queueNew(OutboxKind.JOURNAL_CREATE, body, JOURNAL_KEY)
+        h.serveToday()
+        h.answer(createEntry, HttpResult(422, """{"code":"validation_error"}"""))
+
+        h.repo.sync()
+        val failed = h.repo.failedWrites().single()
+        assertEquals(OutboxFailure.REJECTED, failed.failure)
+        assertEquals(body, failed.payload)
+
+        h.answer(createEntry, HttpResult(200, "{}"))
+        assertTrue(h.repo.retryFailedWrite(JOURNAL_KEY))
+        h.repo.sync()
+        val posts = h.http.posts()
+        assertEquals(2, posts.size)
+        assertTrue(posts.all { it.json().getBoolean("memory_excluded") })
+        assertTrue(h.repo.failedWrites().isEmpty())
+    }
+
     private fun assertRefusedForGood(status: Int) {
         val h = Harness()
         h.queue(OutboxKind.TASK_EDIT, TASK_A, 3, editBody(3, "title" to "Ny rubrik"), "edit-key-0001")

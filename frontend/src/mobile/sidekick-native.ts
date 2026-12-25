@@ -122,7 +122,8 @@ export type QueuedRecordWrite = {
  * A write the phone will not send unless the user says so: it waited in the outbox longer than seven days
  * (`expired`) or the server refused it for good (`rejected`: changed elsewhere, gone, not valid). `key` names it for
  * `retryQueuedWrite` and `removeQueuedWrite`. An add (`kind: "add"`) carries its list and the items as the page sent
- * them; a purchase carries the item and the state it asked for; a record write carries its `title` and the `text` the
+ * them; a purchase carries the item and the state it asked for, and (when the page gave them) the item's name as `title`
+ * and its list; a record write carries its `title` and the `text` the
  * user wrote (the first of the journal text, the note or a summary), so the words stay where they can be copied.
  */
 export type FailedWrite = {
@@ -142,6 +143,26 @@ export type FailedWrite = {
   items?: Record<string, unknown>[];
   itemId?: string;
   purchased?: boolean;
+  /** A new journal entry that was to be kept out of memory. Absent when it was not (and from an older app build). */
+  memoryExcluded?: boolean;
+};
+
+/** What a write waiting on the phone is, as the phone counts them: the record writes, and the taps and the shopping. */
+export type LeftKind =
+  RecordWriteKind | "task" | "reschedule_task" | "purchase" | "add";
+
+/**
+ * What the phone's queues hold that the server has not taken, by kind and count and never its content. `waiting` is sent
+ * by itself and leaves only when the server has answered; `failed` is not sent unless the user says so. `lostTaps`: ticks
+ * and moves of a Task that left the queue without the server taking them, since the owner last said they had seen them.
+ * `damaged`: a queue could once not be read, so what lay in it is not known. A kind this page does not know is a newer
+ * phone build's.
+ */
+export type LeftOnPhone = {
+  waiting: Partial<Record<LeftKind, number>>;
+  failed: Partial<Record<LeftKind, number>>;
+  lostTaps: number;
+  damaged: boolean;
 };
 
 /**
@@ -158,7 +179,8 @@ export type QueueShoppingAddOptions = {
 /**
  * The purchase that got no answer, to be sent again from the outbox with the same key and version. `generation` is the
  * pairing the failed request began under, as its rejection carried it (`nativeErrorGeneration`): the phone queues the
- * purchase only while that pairing is still the current one.
+ * purchase only while that pairing is still the current one. `name` and `listId` are the item's, kept with the purchase and
+ * never sent, so one that is refused can be named and found; an older phone build ignores them.
  */
 export type QueuePurchaseOptions = {
   generation: number;
@@ -166,6 +188,8 @@ export type QueuePurchaseOptions = {
   version: number;
   purchased: boolean;
   idempotencyKey: string;
+  name?: string;
+  listId?: string;
 };
 
 /** Whether the phone is paired, and with which host. Never a token or a secret. */
@@ -364,6 +388,18 @@ export interface SidekickNativePlugin {
     slot: KeptSlot;
     text: string;
   }): Promise<{ kept: boolean }>;
+  /**
+   * What the phone's queues still hold (see [LeftOnPhone]). No network. Rejects when a queue cannot be read, which is not
+   * the same as nothing waiting. Absent from an older phone build.
+   */
+  leftOnPhone?(): Promise<LeftOnPhone>;
+  /**
+   * Sends what waits now and answers what is left, with `answered`: the server answered every request of the run. False
+   * when it could not be reached or asked to be tried later. Absent from an older phone build.
+   */
+  sendWaiting?(): Promise<LeftOnPhone & { answered: boolean }>;
+  /** The owner has seen `seen` of the lost ticks and moves (`lostTaps`). Absent from an older phone build. */
+  forgetLostTaps?(options: { seen: number }): Promise<{ forgotten: boolean }>;
   /** Puts a failed write back in the outbox to be sent again with its own key. `retried: false`: it was not there. */
   retryQueuedWrite(options: { key: string }): Promise<{ retried: boolean }>;
   /** Removes a failed write for good. `removed: false`: it was not there. */

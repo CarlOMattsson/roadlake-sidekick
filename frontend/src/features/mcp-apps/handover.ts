@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import {
   forgetWrite,
+  hasUncertainWrite,
   rememberUncertain,
   useUncertainWrite,
   useUncertainWrites,
@@ -27,6 +28,16 @@ export function beginHandover(object: string, key: string) {
 /** The object's handover is over: cancelled here, or a read showed its result. */
 export function endHandover(object: string) {
   forgetWrite(HANDOVER, object);
+}
+
+/** Whether something is handed over to Claude and no read has shown its result: coming back is then worth a read. */
+export function hasHandover(): boolean {
+  return hasUncertainWrite(HANDOVER);
+}
+
+/** The object's handover, whatever its instruction: for a card that only says when it was copied. */
+export function useHandoverOf(object: string): UncertainWrite | undefined {
+  return useUncertainWrite(HANDOVER, object);
 }
 
 /** The object's handover for the instruction `key`, kept up to date; one for an earlier instruction is let go. */

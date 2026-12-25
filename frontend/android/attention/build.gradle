@@ -1,0 +1,56 @@
+apply plugin: 'com.android.library'
+
+// Other apps' notifications (ADR-017): the listener, the check that recognises protected ones, the counts and their
+// sealed store. Its own module so that it cannot reach the network: no :companion-core, no HTTP or socket library, no
+// WebView. checkAttentionBoundary below fails the build on a dependency, ModuleBoundaryTest on an import or a call.
+android {
+    namespace = "com.roadlake.sidekick.attention"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    kotlin {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+        }
+    }
+}
+
+dependencies {
+    testImplementation "junit:junit:$junitVersion"
+    // The JVM unit tests run without the Android framework, whose org.json is a stub there.
+    testImplementation "org.json:json:$orgJsonVersion"
+}
+
+// ModuleBoundaryTest reads sources and manifests, the app's too: without these Gradle would call the tests up to date
+// after a change there and skip the guard.
+tasks.withType(Test).configureEach {
+    inputs.dir("src/main").withPropertyName("moduleMain").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("../app/src/main").withPropertyName("appMain").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// NB-01: nothing but Kotlin ships with this module.
+tasks.register('checkAttentionBoundary') {
+    group = 'verification'
+    description = 'Fails if :attention depends on anything but the Kotlin standard library.'
+    doLast {
+        def allowed = ['org.jetbrains.kotlin', 'org.jetbrains'] as Set
+        ['debugCompileClasspath', 'debugRuntimeClasspath', 'releaseCompileClasspath', 'releaseRuntimeClasspath'].each { name ->
+            configurations.getByName(name).incoming.resolutionResult.allComponents.each { component ->
+                def id = component.id
+                def own = id instanceof org.gradle.api.artifacts.component.ProjectComponentIdentifier && id.projectPath == project.path
+                def kotlin = id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier && id.group in allowed
+                if (!own && !kotlin) {
+                    throw new GradleException(":attention must not depend on ${id.displayName} (${name}), see ADR-017 section 1")
+                }
+            }
+        }
+    }
+}
+tasks.named('preBuild') { dependsOn 'checkAttentionBoundary' }
+
+apply from: rootProject.file('ktlint.gradle')

@@ -80,6 +80,31 @@ class KeptTextTest {
     }
 
     @Test
+    fun anUnreadableTextIsStillToldAfterLaterWritesUntilThePairingEnds() {
+        val kept = newKept()
+        kept.keep(sample)
+        assertFalse(kept.unreadable())
+        keys.delete()
+        assertNull(kept.read())
+        assertTrue(kept.unreadable())
+        assertTrue(kept.keep("a new draft"))
+        assertEquals("a new draft", kept.read())
+        assertTrue(kept.unreadable())
+        assertTrue(kept.keep(""))
+        assertNull(kept.read())
+        assertTrue(kept.unreadable())
+        kept.erase()
+        assertFalse(kept.unreadable())
+    }
+
+    @Test
+    fun aTextNoOneHasReadYetIsFoundUnreadable() {
+        newKept().keep(sample)
+        keys.delete()
+        assertTrue(newKept().unreadable())
+    }
+
+    @Test
     fun aStoreThatCannotBeReadIsAnErrorNotNoText() {
         val kept = newKept()
         kept.keep(sample)

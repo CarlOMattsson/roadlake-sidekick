@@ -29,6 +29,9 @@ export type MetaPart = {
   review?: boolean;
   open?: boolean;
   context?: boolean;
+  /** What the matter asks of the owner: the draft to review, or the need itself (`need`). */
+  ask?: boolean;
+  need?: ItemRow["attention"];
 };
 
 /**
@@ -88,15 +91,19 @@ export function rowMetaParts(
     !(row.attention === "needs_follow_up" && row.follow_up_on) &&
     !(row.attention === "needs_reply" && draft)
   )
-    parts.push({ text: labels.rowNeed[row.attention] });
-  if (draft) parts.push({ text: draft });
+    parts.push({
+      text: labels.rowNeed[row.attention],
+      ask: true,
+      need: row.attention,
+    });
+  if (draft) parts.push({ text: draft, ask: true });
   const source = labels.source.names[row.source_kind];
   if (source) parts.push({ text: source, context: true });
   if (row.project_title) parts.push({ text: row.project_title, context: true });
   return parts;
 }
 
-/** The meta line as one text (the inline card's row). */
+/** The meta line as one text. */
 export function rowMeta(
   row: ItemRow,
   labels: CommunicationsLabels,
@@ -109,7 +116,7 @@ export function rowMeta(
 }
 
 /** The meta line in parts (row.css `sk-row-parts`): each part that decides whole, the context last in one part that gives way. */
-function Meta({ parts }: { parts: readonly MetaPart[] }) {
+export function RowMeta({ parts }: { parts: readonly MetaPart[] }) {
   const [what, ...next] = parts.filter((part) => part.open);
   const rest = parts.filter((part) => !part.open && !part.context);
   const context = parts.filter((part) => part.context);
@@ -135,7 +142,13 @@ function Meta({ parts }: { parts: readonly MetaPart[] }) {
             ) : (
               <span
                 key={index}
-                className={part.overdue ? "comm-overdue" : undefined}
+                className={
+                  part.overdue
+                    ? "comm-overdue"
+                    : part.ask
+                      ? "comm-ask"
+                      : undefined
+                }
               >
                 {part.text}
               </span>
@@ -216,7 +229,7 @@ export function QueueRow({
   const text = (
     <span className="sk-row-text">
       <span className="sk-row-primary">{row.title}</span>
-      <Meta parts={parts} />
+      <RowMeta parts={parts} />
     </span>
   );
   if (choosing)

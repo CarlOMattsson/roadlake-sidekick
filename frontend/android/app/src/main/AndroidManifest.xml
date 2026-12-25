@@ -8,6 +8,17 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!--
+      The names of the apps in the interruptions screen (ADR-017): Android 11 hides other apps unless the query says
+      which ones are asked about. The apps with a launcher icon, not a permission to see every package.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <!--
       The pairing credential and the cache stay on the phone: no Auto Backup and no device-to-device transfer
       (ADR-005, "Distribution, safety and verification").
     -->

@@ -8,8 +8,10 @@
  * `capture_to_library`), so the companion routes, their scopes and their idempotency are the ones the forms already use:
  * a second Save of the same text sends the same key, so a lost answer never writes twice. When no answer comes, the
  * phone's outbox keeps the write (the journal text and the library capture encrypted) and the sheet says it is waiting
- * for the network; when the outbox cannot keep it, the sheet says so and keeps everything that was typed. The Library
- * has no room in the app: a refusal (no right, room off, not accepted) says so in words and keeps the text. A phone that
+ * for the network. When the outbox cannot keep it, or a gateway answered in the server's place, the entry may or may not
+ * have been saved: the sheet says so and holds everything it was sent with, and Try again sends that very request, so no
+ * second entry is made with other words or another memory choice. A refusal is surely not saved and holds nothing. The
+ * Library has no room in the app: a refusal (no right, room off, not accepted) says so in words and keeps the text. A phone that
  * is not paired never reaches this sheet: the pairing screen says the text waits (pairing-gate.tsx).
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -17,6 +19,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import { ownerToday } from "@/features/mcp-apps/app-timezone";
 import { HostToolError } from "@/features/mcp-apps/bridge";
+import { keyFor, type PendingKey } from "@/features/mcp-apps/idempotency";
 import { roomEnabled, roomNamed } from "@/features/mcp-apps/enabled-rooms";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import { toolOffered } from "@/features/mcp-apps/tool-support";
@@ -24,8 +27,11 @@ import { Button } from "@/features/mcp-apps/ui/button";
 import { KeyScope } from "@/features/mcp-apps/ui/key-scope";
 import { AppFrame } from "@/features/mcp-apps/ui/layout";
 import { Segmented } from "@/features/mcp-apps/ui/segmented";
-import { ErrorNotice } from "@/features/mcp-apps/ui/states";
+import { ErrorNotice, maybeConnection } from "@/features/mcp-apps/ui/states";
 import { useMounted } from "@/features/mcp-apps/ui/use-mounted";
+import { KeepOutOfMemoryChoice } from "@/features/journal-app/entry-memory-choice";
+import { MemoryChip } from "@/features/journal-app/entry-memory";
+import { memoryLabelsFor } from "@/features/journal-app/memory-labels";
 import { isQueuedRecordId } from "./companion-queued-records";
 import { libraryCaptureArgs } from "./share-capture";
 import { shareLabelsFor, type ShareLabels } from "./share-labels";
@@ -43,6 +49,22 @@ type WrittenRecord = {
   task?: { id?: unknown };
   capture?: { id?: unknown };
 };
+
+/** A save as it was sent, before its key. */
+type SentSave = { kind: Kind; tool: string; args: Record<string, unknown> };
+
+/**
+ * The key of the last save not known to be made. It outlives the sheet: closed while the outcome was open, the same text
+ * shared and saved again is still the same save.
+ */
+let pendingKey: PendingKey | undefined;
+
+/** The words for a save whose outcome is open. */
+const OPEN_LINE = {
+  task: "openTask",
+  journal: "openJournal",
+  library: "openLibrary",
+} as const satisfies Record<Kind, keyof ShareLabels>;
 
 /** A title takes 200 characters, for a task and for a journal entry alike. */
 const TITLE_MAX = 200;
@@ -90,13 +112,19 @@ export function ShareSheet({
   // the server no longer offers (the rooms were read again) falls back the same way.
   const [chosen, setChosen] = useState<Kind | undefined>();
   const standard: Kind = libraryOffered && share.link ? "library" : "task";
-  const kind: Kind =
+  // A save that may have gone through: nothing it was sent with changes until its outcome is known.
+  const [open, setOpen] = useState<SentSave | undefined>();
+  const offered: Kind =
     chosen === "library" && !libraryOffered
       ? standard
       : chosen === "journal" && !journalOffered
         ? standard
         : (chosen ?? standard);
+  const kind = open?.kind ?? offered;
   const [title, setTitle] = useState(share.title);
+  // A new journal entry only: kept out of memory from its first save.
+  const [keptOut, setKeptOut] = useState(false);
+  const memoryLabels = memoryLabelsFor(locale);
   const [phase, setPhase] = useState<"editing" | "saving" | "saved">("editing");
   // The write got no answer and waits in the phone's outbox.
   const [queued, setQueued] = useState(false);
@@ -108,6 +136,37 @@ export function ShareSheet({
     root.current?.focus();
   }, []);
 
+  function toSend(trimmed: string): SentSave {
+    if (kind === "library")
+      return {
+        kind,
+        tool: "capture_to_library",
+        args: libraryCaptureArgs(share, trimmed),
+      };
+    if (kind === "journal")
+      return {
+        kind,
+        tool: "write_journal_entry",
+        args: {
+          journal_date: ownerToday(),
+          title: trimmed,
+          source_text: share.text || trimmed,
+          ...(keptOut ? { memory_excluded: true } : {}),
+        },
+      };
+    return {
+      kind,
+      tool: "create_task",
+      args: {
+        title: trimmed,
+        // The shared text carries its own link; a text that only repeats the title adds nothing.
+        ...(share.text && share.text !== trimmed
+          ? { description: share.text }
+          : {}),
+      },
+    };
+  }
+
   async function save() {
     const trimmed = title.trim();
     if (!trimmed) {
@@ -117,26 +176,16 @@ export function ShareSheet({
     setMissingTitle(false);
     setFailure(undefined);
     setPhase("saving");
+    // The day too is the one it was first sent for: a retry past midnight is still the same entry.
+    const sent = open ?? toSend(trimmed);
+    pendingKey = keyFor(pendingKey, JSON.stringify([sent.tool, sent.args]));
+    const { key } = pendingKey;
     try {
-      const written =
-        kind === "library"
-          ? await transport.call<WrittenRecord>(
-              "capture_to_library",
-              libraryCaptureArgs(share, trimmed),
-            )
-          : kind === "journal"
-            ? await transport.call<WrittenRecord>("write_journal_entry", {
-                journal_date: ownerToday(),
-                title: trimmed,
-                source_text: share.text || trimmed,
-              })
-            : await transport.call<WrittenRecord>("create_task", {
-                title: trimmed,
-                // The shared text carries its own link; a text that only repeats the title adds nothing.
-                ...(share.text && share.text !== trimmed
-                  ? { description: share.text }
-                  : {}),
-              });
+      const written = await transport.call<WrittenRecord>(sent.tool, {
+        ...sent.args,
+        idempotency_key: key,
+      });
+      if (pendingKey?.key === key) pendingKey = undefined;
       if (!mounted.current) return;
       setQueued(
         isQueuedRecordId(
@@ -146,6 +195,11 @@ export function ShareSheet({
       setPhase("saved");
     } catch (cause) {
       if (!mounted.current) return;
+      // After an open outcome only a refusal of the request itself settles it: the same request was refused then too.
+      const settled = open
+        ? cause instanceof HostToolError && cause.code === "validation_error"
+        : !maybeConnection(cause);
+      setOpen(settled ? undefined : sent);
       setFailure({ cause });
       setPhase("editing");
     }
@@ -169,7 +223,7 @@ export function ShareSheet({
           onEscape={onClose}
         >
           <h1 className="mobile-share__title">{labels.title}</h1>
-          <p role="status" className="mobile-share__saved">
+          <div role="status" className="mobile-share__saved">
             {queued
               ? labels.savedQueued
               : kind === "library"
@@ -177,7 +231,10 @@ export function ShareSheet({
                 : kind === "journal"
                   ? labels.savedJournal
                   : labels.savedTask}
-          </p>
+            {kind === "journal" && keptOut ? (
+              <MemoryChip labels={memoryLabels} />
+            ) : null}
+          </div>
           <div className="mobile-share__actions">
             <Button variant="primary" onClick={onClose}>
               {labels.done}
@@ -188,6 +245,7 @@ export function ShareSheet({
     );
 
   const saving = phase === "saving";
+  const held = saving || open !== undefined;
   return (
     <AppFrame mode="full">
       <KeyScope
@@ -215,7 +273,16 @@ export function ShareSheet({
               ]}
               value={kind}
               onChange={setChosen}
-              disabled={saving}
+              disabled={held}
+            />
+          ) : null}
+          {/* Under the choice it belongs to, and above the title: in view with the keyboard up. */}
+          {kind === "journal" ? (
+            <KeepOutOfMemoryChoice
+              labels={memoryLabels}
+              checked={keptOut}
+              disabled={held}
+              onChange={setKeptOut}
             />
           ) : null}
           <div className="mobile-share__field">
@@ -232,7 +299,7 @@ export function ShareSheet({
               aria-invalid={missingTitle || undefined}
               aria-describedby={missingTitle ? `${id}-title-error` : undefined}
               value={title}
-              disabled={saving}
+              disabled={held}
               onChange={(event) => {
                 setTitle(event.target.value);
                 setMissingTitle(false);
@@ -263,7 +330,16 @@ export function ShareSheet({
           {failure ? (
             <ErrorNotice
               locale={locale}
-              message={failureLine(labels, kind, failure.cause)}
+              message={
+                open
+                  ? `${labels[OPEN_LINE[kind]]} ${labels.sameAgain}`
+                  : kind === "journal" &&
+                      keptOut &&
+                      failure.cause instanceof HostToolError &&
+                      failure.cause.code === "validation_error"
+                    ? memoryLabels.entryKeepOutRefused
+                    : failureLine(labels, kind, failure.cause)
+              }
               cause={failure.cause}
               placement="row"
             />
@@ -274,10 +350,10 @@ export function ShareSheet({
               variant="primary"
               aria-disabled={saving || undefined}
             >
-              {saving ? labels.saving : labels.save}
+              {saving ? labels.saving : open ? labels.retry : labels.save}
             </Button>
             <Button variant="quiet" disabled={saving} onClick={onClose}>
-              {labels.cancel}
+              {open ? labels.close : labels.cancel}
             </Button>
           </div>
         </form>

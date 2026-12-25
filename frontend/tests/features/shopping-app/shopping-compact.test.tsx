@@ -287,7 +287,8 @@ describe("compact inline view (a host without fullscreen)", () => {
     ).toHaveClass("sk-eyebrow");
   });
 
-  it("the folded add field is one input with the Add button beside it, not a textarea", async () => {
+  it("the folded card adds behind one row with a plus, which opens the same field as the full view", async () => {
+    const user = userEvent.setup();
     render(
       <ShoppingView
         transport={adapter(detailOf(twelve))}
@@ -297,9 +298,11 @@ describe("compact inline view (a host without fullscreen)", () => {
       />,
     );
     await screen.findByRole("button", { name: shoppingEn.showAll(12) });
-    const field = screen.getByLabelText(shoppingEn.batchShort);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await user.click(screen.getByRole("button", { name: shoppingEn.addItem }));
+    const field = screen.getByRole("textbox", { name: shoppingEn.addItem });
     expect(field.tagName).toBe("INPUT");
-    expect(field.closest("form")?.querySelector("textarea")).toBeNull();
+    await user.type(field, "Bread");
     expect(
       screen.getByRole("button", { name: shoppingEn.addItemButton }),
     ).toBeInTheDocument();
@@ -361,7 +364,10 @@ describe("compact inline view (a host without fullscreen)", () => {
         compact
       />,
     );
-    const field = await screen.findByLabelText(shoppingEn.batchShort);
+    await user.click(
+      await screen.findByRole("button", { name: shoppingEn.addItem }),
+    );
+    const field = screen.getByRole("textbox", { name: shoppingEn.addItem });
     await user.type(field, "Bread, Milk{Enter}");
     expect(transport.add).toHaveBeenCalledWith(
       list.id,
@@ -452,10 +458,10 @@ describe("compact inline view with fullscreen on offer", () => {
     );
     const hidden = 12 - (COMPACT_ROWS - 1);
     const open = await screen.findByRole("button", {
-      name: new RegExp(`^Open list\\s*· ${hidden} more$`),
+      name: new RegExp(`^Open list\\s*· ${hidden} more to buy$`),
     });
     expect(open).toHaveTextContent(
-      `${shoppingEn.openList} · ${shoppingEn.hiddenItems(hidden)}`,
+      `${shoppingEn.openList} · ${shoppingEn.moreToBuy(hidden)}`,
     );
     expect(openRows()).toHaveLength(COMPACT_ROWS - 1);
     // The link replaces "Show all": the card never grows in place.
@@ -479,7 +485,7 @@ describe("compact inline view with fullscreen on offer", () => {
     const hidden = 12 - (COMPACT_ROWS - 1);
     expect(
       await screen.findByRole("button", {
-        name: new RegExp(`^Öppna listan\\s*· ${hidden} till$`),
+        name: new RegExp(`^Öppna listan\\s*· ${hidden} till att köpa$`),
       }),
     ).toBeInTheDocument();
     expect(
@@ -559,7 +565,10 @@ describe("compact inline view with fullscreen on offer", () => {
         onOpenFull={() => undefined}
       />,
     );
-    const field = await screen.findByLabelText(shoppingEn.batchShort);
+    await user.click(
+      await screen.findByRole("button", { name: shoppingEn.addItem }),
+    );
+    const field = screen.getByRole("textbox", { name: shoppingEn.addItem });
     expect(
       screen.queryByRole("button", { name: shoppingEn.markBought("Bread") }),
     ).not.toBeInTheDocument();

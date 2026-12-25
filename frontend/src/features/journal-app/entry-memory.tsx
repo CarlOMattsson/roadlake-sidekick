@@ -58,30 +58,41 @@ export function useEntryMemory(
   };
 }
 
+/** A crossed-out eye: the sign of what is out of memory, on the marker and on the choice (entry-memory-choice.tsx). */
+export function OutOfMemoryIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M4 4l16 16" />
+    </svg>
+  );
+}
+
 /**
  * "Utanför minnet" as a small chip in the tag chip's shape (28 px high, the same pill), with a crossed-out eye. It is a
- * marker, not a control: nothing happens when it is pressed, the choice is made in the entry's ⋯. In a list row it is
- * drawn in the row's tag size (entry.css).
+ * marker, not a control: nothing happens when it is pressed, the choice is made as the entry is written or in its ⋯. In
+ * a list row it is drawn in the row's tag size (entry.css). The phone's share sheet and queue notice draw it too.
  */
-export function MemoryChip({ labels: t }: { labels: JournalLabels }) {
+export function MemoryChip({
+  labels: t,
+}: {
+  labels: Pick<JournalLabels, "entryOutOfMemory">;
+}) {
   return (
     <span className="journal-memory-chip">
-      <svg
-        viewBox="0 0 24 24"
-        width="14"
-        height="14"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-        <circle cx="12" cy="12" r="3" />
-        <path d="M4 4l16 16" />
-      </svg>
+      <OutOfMemoryIcon />
       {t.entryOutOfMemory}
     </span>
   );

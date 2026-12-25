@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { BackHeader } from "../mcp-apps/ui/back-header";
-import { ChevronRightIcon, MoreIcon } from "../mcp-apps/ui/icons";
-import { holdsWrites, type UncertainWrite } from "../mcp-apps/uncertain-writes";
+import { MoreIcon } from "../mcp-apps/ui/icons";
 import { Menu, MenuItem, menuButtonKeys } from "../mcp-apps/ui/menu";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { DraftDiff } from "./draft-diff";
@@ -10,103 +9,13 @@ import { DraftFiles } from "./draft-files";
 import { LetterHead } from "./draft-letter";
 import { DraftNotices, type DraftSurroundings } from "./draft-notices";
 import { DraftReview } from "./draft-review";
-import { noticeParts, saveLine, type DraftEditor } from "./draft-state";
+import { noticeParts, saveLine } from "./draft-state";
 import { draftForm, isLocked, type ServerDraft } from "./server-draft";
 import { DraftStatus, writtenAt } from "./draft-status";
 import { fileChange } from "./file-change";
 import { hiddenIn, removalOf, withoutHidden } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
 import type { DraftEditorApi } from "./use-draft-editor";
-
-/**
- * The reply draft as a card in the matter (design 2.5, one column): the surface that tells the text that can leave
- * Sidekick from the text about the matter. The recipient always stands over the text, the text in three lines, and the
- * foot says its state and who wrote last ("**To review** · Claude wrote 09:12 ›"), or how long an approval holds
- * and what became of the reply. The whole card opens the draft; it has no button of its own, so nothing is approved on
- * three lines of a text.
- */
-export function DraftCard({
-  labels,
-  draft,
-  notice,
-  uncertain,
-  onOpen,
-}: {
-  labels: CommunicationsLabels;
-  draft: ServerDraft;
-  /** An approval that ran out while this screen watched (DraftEditor.notice); one a change took the draft says itself. */
-  notice?: DraftEditor["notice"];
-  /** A decision about the reply whose answer was lost: the foot says so, and the card offers no review meanwhile. */
-  uncertain?: UncertainWrite;
-  onOpen: () => void;
-}) {
-  const [first, ...others] = draft.recipients;
-  const ready = draftForm(draft.state) === "ready" && !holdsWrites(uncertain);
-  // The name is enough on the card: the address stands in full where the reply is approved.
-  const name = first?.replace(/(?<=\S)\s*<[^<>]*>$/, "");
-  const recipient = name
-    ? `${name}${others.length > 0 ? ` +${others.length}` : ""}`
-    : draft.provider === null
-      ? draft.label.trim()
-      : "";
-  // What the approval is about besides the text, while it is still ahead: that it becomes a draft, and that files go along.
-  const ahead = ["draft", "ready", "approved"].includes(draftForm(draft.state))
-    ? [
-        draft.mode === "provider_draft"
-          ? labels.mode[draft.mode].deliveryShort
-          : null,
-        draft.files.length > 0 ? labels.files.count(draft.files.length) : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
-  return (
-    <button
-      type="button"
-      className="comm-paper comm-draft-card"
-      data-form={draftForm(draft.state)}
-      onClick={onOpen}
-    >
-      <span className="comm-hidden">{labels.draft}: </span>
-      <span
-        className={
-          recipient ? "comm-paper__kick" : "comm-paper__kick comm-paper__none"
-        }
-      >
-        {recipient
-          ? labels.draftTo(recipient)
-          : draft.replyTarget
-            ? labels.approval.toThread
-            : labels.draftNoRecipient}
-      </span>
-      <span className="comm-paper__body comm-paper__body--clamp">
-        {draft.erased
-          ? labels.approval.textErased
-          : draft.body.trim()
-            ? draft.body
-            : labels.draftNoText}
-      </span>
-      {ahead ? <span className="comm-paper__kick">{ahead}</span> : null}
-      <span className="comm-paper__foot">
-        <DraftStatus
-          draft={draft}
-          labels={labels}
-          words={labels.wrote}
-          notice={notice}
-          uncertain={uncertain}
-        />
-        {ready ? null : <ChevronRightIcon />}
-      </span>
-      {/* A reply waiting for the owner is the matter's main business: the card says what a tap does. */}
-      {ready ? (
-        <span className="comm-paper__cta">
-          {labels.reviewDraft}
-          <ChevronRightIcon />
-        </span>
-      ) : null}
-    </button>
-  );
-}
 
 /**
  * The reply draft of the open matter (design 2.5): where it goes and its text, saved by itself a moment after typing
@@ -167,6 +76,8 @@ export function DraftPane({
     draftForm(server.state) !== "draft"
       ? server
       : null;
+  const heading =
+    server && draftForm(server.state) === "sent" ? labels.reply : labels.draft;
   const line = saveLine(editor);
   const hidden = hiddenIn(editor.body);
   const removal = removalOf(editor.body);
@@ -223,19 +134,19 @@ export function DraftPane({
         });
       }}
       aria-labelledby={onBack ? undefined : `${id}-head`}
-      aria-label={onBack ? labels.draft : undefined}
+      aria-label={onBack ? heading : undefined}
     >
       {onBack ? (
         <BackHeader
           label={labels.draftBack}
           onBack={onBack}
-          title={labels.draft}
+          title={heading}
           actions={more}
         />
       ) : (
         <div className="comm-draft__head">
           <h3 className="comm-section__head" id={`${id}-head`}>
-            {labels.draft}
+            {heading}
           </h3>
           {more}
         </div>
@@ -253,6 +164,7 @@ export function DraftPane({
             words={labels.wroteLast}
             notice={editor.notice}
             uncertain={draft.uncertain}
+            news={around.news}
           />
         </p>
       ) : null}

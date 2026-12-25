@@ -10,6 +10,7 @@ import type { RowQueue } from "../../mcp-apps/ui/row-queue";
 import { FailureNotice } from "./failure-notice";
 import { intoView } from "./helpers";
 import type { MoveTarget } from "./use-quick-changes";
+import type { RefusedPurchase } from "../../mcp-apps/room-types";
 
 /** Everything an item row reads from the view: the state it draws and the actions it calls. */
 export type RowEnv = {
@@ -28,6 +29,10 @@ export type RowEnv = {
   waiting: Record<string, boolean>;
   /** Whether a tap on the ring of a waiting row takes its purchase back out of the outbox (use-purchases.ts). */
   canTakeBack: (id: string) => boolean;
+  /** Purchases that did not get through, by item id: the row tells of its own until the owner has settled it. */
+  refused: Readonly<Record<string, RefusedPurchase>>;
+  /** The item stays as it is: its refused purchase is forgotten. */
+  onLeaveRefused: (id: string) => void;
   conflict: { rowId: string | null } | null;
   error: ViewError | null;
   failedWrite: (() => void) | null;
@@ -74,8 +79,9 @@ export function isHolding(item: ShoppingItem, env: RowEnv, inPlace: boolean) {
   return inPlace && env.held[item.id]?.purchased === item.purchased;
 }
 
-/** The word of what happened to a held row: `bought` or `notBought`. */
+/** The word of what happened to a held row: `bought` or `notBought`, or `waitingShort` while the phone still has it. */
 export function heldWord(item: ShoppingItem, env: RowEnv) {
+  if (item.id in env.waiting) return env.labels.waitingShort;
   return item.purchased ? env.labels.bought : env.labels.notBought;
 }
 

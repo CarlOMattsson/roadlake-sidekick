@@ -114,7 +114,7 @@ it("shows both Steps done after Mark done, keeps the Project's name, and the nex
   // The place chip still names the Project, not the word "Project".
   await waitFor(() =>
     expect(
-      screen.getByRole("button", { name: new RegExp(TITLE) }),
+      screen.getByRole("button", { name: `Open ${TITLE}` }),
     ).toBeInTheDocument(),
   );
 

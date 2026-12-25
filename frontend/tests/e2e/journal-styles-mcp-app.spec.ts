@@ -311,6 +311,88 @@ test("Journal day view: an empty day stands 12 px under the strip, and the + ope
   expect(failures).toEqual([]);
 });
 
+for (const width of [320, 375])
+  test(`Journal new entry in a host without fullscreen at ${width} px: the memory choice is a 44 px target, says what it means once made and stays made after a refused save`, async ({
+    page,
+  }) => {
+    const empty = {
+      ...journalDay,
+      entries: [],
+      summary: { ...journalDay.summary, exists: false, content: null },
+    };
+    await page.clock.setFixedTime(new Date("2026-10-21T12:00:00Z"));
+    const { app, failures } = await openSimulatedApp(page, {
+      resource: readBuiltApp("journal", "en"),
+      width,
+      height: 900,
+      // The card opens to the day itself, and the entry is written there.
+      hostContext: {
+        ...fullscreen,
+        displayMode: "inline",
+        availableDisplayModes: ["inline"],
+      },
+      replies: {
+        get_journal_day: ok(empty),
+        write_journal_entry: {
+          isError: true,
+          structuredContent: { code: "validation_error" },
+        },
+      },
+    });
+    await waitForAppInitialized(page);
+    await deliverToolResult(page, empty);
+    await settled(app);
+    await app.getByRole("button", { name: "Open Journal" }).click();
+    await app.getByRole("button", { name: "Write it yourself" }).click();
+    await app.getByRole("textbox").nth(0).fill("Call with Bo about the board");
+    await app.getByRole("textbox").nth(1).fill("The meeting moves to Tuesday.");
+    const choice = app.getByRole("button", { name: "Keep out of memory" });
+    const meaning = app.getByText(/^Sidekick’s memory won’t use the entry/);
+    await expect(choice).toHaveAttribute("aria-pressed", "false");
+    await expect(meaning).toBeHidden();
+    await choice.press("Space");
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await expect(meaning).toBeVisible();
+    // The chip is 40 high and reaches 4 px past its edge (family.css).
+    expect((await box(choice)).height + 8).toBeGreaterThanOrEqual(44);
+    await app.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(app.getByText(/^Not saved\./)).toBeVisible();
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    expect(failures).toEqual([]);
+  });
+
+test("Journal new entry in fullscreen: the line being typed stays between the head and the memory choice at the foot", async ({
+  page,
+}) => {
+  const { app, failures } = await openDay(
+    page,
+    375,
+    journalDay,
+    undefined,
+    "mobile",
+  );
+  await app.getByRole("button", { name: "New entry" }).click();
+  await app.getByRole("textbox").nth(0).fill("Call with Bo about the board");
+  await app.getByRole("button", { name: "Keep out of memory" }).click();
+  const text = app.getByRole("textbox").nth(1);
+  await text.fill(Array.from({ length: 40 }, (_, i) => `Line ${i}`).join("\n"));
+  await text.press("Control+End");
+  await text.pressSequentially(" and the end.");
+  const head = app.locator(".journal-write-head");
+  const foot = app.locator(".journal-focus-bar");
+  await expect
+    .poll(async () => {
+      const end = await box(text);
+      const under = await box(head);
+      return {
+        aboveFoot: end.y + end.height <= (await box(foot)).y,
+        underHead: end.y + end.height > under.y + under.height + 24,
+      };
+    })
+    .toEqual({ aboveFoot: true, underHead: true });
+  expect(failures).toEqual([]);
+});
+
 async function openDraftReview(page: Page, width = 500) {
   const opened = await openSimulatedApp(page, {
     resource: readBuiltApp("journal", "en"),

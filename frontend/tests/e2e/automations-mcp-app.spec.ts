@@ -3,11 +3,13 @@ import {
   deliverToolResult,
   openSimulatedApp,
   readBuiltApp,
+  setHostContext,
   settled,
   simulatedHostState,
   waitForAppInitialized,
   type AppLocale,
 } from "./mcp-host-fixture";
+import { cutBesideApprove } from "./cut-text";
 import {
   automationReplies,
   evening,
@@ -114,7 +116,7 @@ test("an automation that applies without a click asks in its own step, and only 
   await openAutomation(app, "Fakturakoll");
   await expect(
     app.getByText(
-      "Lägger in nya uppgifter utan att fråga när kontrollen är minst 95 % säker",
+      "Lägger in nya uppgifter utan att fråga när kontrollen är minst 95 % säker och inget har flaggats",
     ),
   ).toBeVisible();
   await shot(page, "detail-390-light-sv");
@@ -302,3 +304,125 @@ for (const width of [320, 412] as const)
     expect(measures.lowest).toBeGreaterThanOrEqual(44);
     await shot(page, `confirm-${width}-light-sv`);
   });
+
+/** get_automation in the chat: the inline card, in a host that offers the full view. */
+async function openCard(
+  page: Page,
+  record: typeof evening,
+  options: {
+    width: number;
+    theme?: "light" | "dark";
+    locale?: AppLocale;
+    refuseFullscreen?: boolean;
+  },
+) {
+  const { width, theme = "light", locale = "sv" } = options;
+  await page.clock.setFixedTime(new Date("2026-11-23T08:00:00Z"));
+  const opened = await openSimulatedApp(page, {
+    resource: readBuiltApp("sidekick", locale),
+    width,
+    height: 844,
+    hostContext: {
+      locale,
+      theme,
+      displayMode: "inline",
+      availableDisplayModes: ["inline", "fullscreen"],
+      toolInfo: { id: 1, tool: { name: "get_automation" } },
+    },
+    hostCapabilities: { serverTools: {}, message: {} },
+    replies: {
+      ...suggestionReplies,
+      ...automationReplies,
+      get_automation: { structuredContent: { automation: record } },
+    },
+    refuseFullscreen: options.refuseFullscreen,
+  });
+  await waitForAppInitialized(page);
+  await deliverToolResult(page, { automation: record });
+  await settled(opened.app);
+  return opened;
+}
+
+for (const width of [320, 375] as const)
+  test(`the card of an automation that acts without asking leads to the full view, where it is approved (${width})`, async ({
+    page,
+  }) => {
+    const { app, failures } = await openCard(page, invoices, { width });
+    await expect(app.getByRole("button", { name: /^Godkänn/ })).toHaveCount(0);
+    await expect(
+      app.getByText("Högst 10 per körning och 25 per dag läggs in utan att"),
+    ).toBeVisible();
+    await shot(page, `card-auto-${width}`);
+    const lead = app.getByRole("button", { name: "Läs allt och godkänn" });
+    expect((await lead.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await lead.click();
+    // The full view holds the instruction and every fact over the approval.
+    await expect(app.getByText(invoices.instruction)).toBeVisible();
+    await expect(app.getByText("Inga körningar")).toHaveCount(0);
+    await app.getByRole("button", { name: "Godkänn…" }).click();
+    await app.getByRole("checkbox").check();
+    expect(await approveCalls(page)).toHaveLength(0);
+    await app.getByRole("button", { name: "Godkänn", exact: true }).click();
+    await expect(
+      app.getByRole("status").filter({ hasText: "Godkänd: Fakturakoll" }),
+    ).toBeVisible();
+    expect(await approveCalls(page)).toHaveLength(1);
+    expect(failures).toEqual([]);
+  });
+
+for (const locale of ["sv", "en"] as const)
+  test(`a long instruction stands whole over the approval in the full view (${locale})`, async ({
+    page,
+  }) => {
+    const long = {
+      ...invoices,
+      purpose: "Läser fakturor och föreslår uppgifter. ".repeat(7).trim(),
+      instruction: "Läs nya mejl med fakturor. ".repeat(140).trim(),
+    };
+    const { app } = await openCard(page, long, { width: 320, locale });
+    const sv = locale === "sv";
+    await app
+      .getByRole("button", {
+        name: sv ? "Läs allt och godkänn" : "Read all and approve",
+      })
+      .click();
+    const start = app.getByRole("button", {
+      name: sv ? "Godkänn…" : "Approve…",
+    });
+    await expect(app.getByText(long.instruction)).toBeVisible();
+    await start.click();
+    const approve = app.getByRole("button", {
+      name: sv ? "Godkänn" : "Approve",
+      exact: true,
+    });
+    expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+    const [text, button] = await Promise.all([
+      app.getByText(long.instruction).boundingBox(),
+      approve.boundingBox(),
+    ]);
+    expect(button!.y).toBeGreaterThan(text!.y + text!.height);
+  });
+
+test("the card opens the full view in place when the host refuses the fullscreen it offered", async ({
+  page,
+}) => {
+  const { app } = await openCard(page, invoices, {
+    width: 320,
+    refuseFullscreen: true,
+  });
+  await app.getByRole("button", { name: "Läs allt och godkänn" }).click();
+  await expect(app.getByText(invoices.instruction)).toBeVisible();
+  // The host repeats that it shows the app inline: the owner is still reading.
+  await setHostContext(page, { displayMode: "inline" });
+  await expect(app.getByRole("button", { name: "Godkänn…" })).toBeVisible();
+  await expect(app.getByText(invoices.instruction)).toBeVisible();
+});
+
+test("the card of an automation that is on is a short summary", async ({
+  page,
+}) => {
+  const { app } = await openCard(page, morning, { width: 320, theme: "dark" });
+  await expect(app.getByText(/^Godkänd fre 20 nov/)).toBeVisible();
+  await expect(app.getByText(morning.instruction)).toHaveCount(0);
+  await shot(page, "card-on-320-dark");
+});

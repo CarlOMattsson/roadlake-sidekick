@@ -17,6 +17,8 @@ type Params = {
   /** Amounts asked for with the quick steps and not yet answered: drawn at once, by item id. */
   asked?: Record<string, string>;
   held: Record<string, ShoppingItem>;
+  /** The items whose own row tells of a purchase that did not get through, by id. */
+  refused?: Readonly<Record<string, unknown>>;
   fullscreen: boolean;
   compact: boolean;
   store?: string;
@@ -39,6 +41,7 @@ export function deriveView({
   waiting = {},
   asked = {},
   held,
+  refused = {},
   fullscreen,
   compact,
   store,
@@ -60,15 +63,16 @@ export function deriveView({
     }) ?? [];
   const open = items.filter((item) => !item.purchased);
   const purchased = items.filter((item) => item.purchased);
-  // The rows of the open groups: the open items, and the bought ones whose Undo still holds (`bought`), in the list's order.
+  // The rows of the open groups: the open items, the bought ones whose Undo still holds (`bought`), and those that could
+  // not be put back on the list (their row has something to settle, so it does not hide in the fold), in the list's order.
   const rows = items.filter(
-    (item) => !item.purchased || held[item.id]?.purchased,
+    (item) => !item.purchased || held[item.id]?.purchased || item.id in refused,
   );
   // The `boughtCount` fold: the bought items that are settled, the newest first. A bought item still held with its Undo stands in
   // the open rows and joins the fold only when the time to undo is up, so the count never moves while Undo is offered.
   // The progress (`boughtOf`) counts every bought item, held ones too.
   const settled = purchased
-    .filter((item) => !held[item.id]?.purchased)
+    .filter((item) => !held[item.id]?.purchased && !(item.id in refused))
     .sort((a, b) => boughtAt(b) - boughtAt(a));
   // The store view is shown in fullscreen until "Edit list" opens the forms; it needs a list to show.
   const storeMode =

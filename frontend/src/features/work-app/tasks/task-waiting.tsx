@@ -22,7 +22,7 @@ import {
   useContactSearch,
 } from "./contact-search";
 import { PropLabel } from "../../mcp-apps/ui/chip-choices";
-import { dateInputValue } from "./task-edit";
+import { dateInputValue } from "./task-draft";
 import { taskPlaceLabelsFor } from "./task-place-labels";
 import "./task-waiting.css";
 

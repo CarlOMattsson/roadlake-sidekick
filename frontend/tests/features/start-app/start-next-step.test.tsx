@@ -348,14 +348,14 @@ describe("Nästa steg on the Start home view", () => {
     [
       "sv",
       "svaret ligger som utkast i Gmail, inte skickat",
-      /^Sparat .*14:05$/,
+      /^Sparat .*14:05 enligt Claude$/,
       "Öppna ärendet",
       "Från Start: ",
     ],
     [
       "en",
       "the reply is a draft in Gmail, not sent",
-      /^Saved .*14:05$/,
+      /^Saved .*14:05, according to Claude$/,
       "Open the matter",
       "From Home: ",
     ],

@@ -3,9 +3,15 @@ import type { ReactNode } from "react";
 import { copyTime } from "../mcp-apps/app-timezone";
 import { holdsWrites, type UncertainWrite } from "../mcp-apps/uncertain-writes";
 import { draftNotice, type DraftEditor } from "./draft-state";
-import { draftForm, type DraftForm, type ServerDraft } from "./server-draft";
+import {
+  draftForm,
+  isHandedOver,
+  type DraftForm,
+  type ServerDraft,
+} from "./server-draft";
 import type { CommunicationsLabels } from "./labels";
 import { momentText } from "./sources";
+import type { News } from "./use-open-item";
 
 /** A moment in the owner's clock: the time today, else the short date and the time; "" when unknown. */
 function clockTime(iso: string, labels: CommunicationsLabels): string {
@@ -153,6 +159,7 @@ export function DraftStatus({
   words,
   notice = null,
   uncertain,
+  news,
 }: {
   draft: ServerDraft;
   labels: CommunicationsLabels;
@@ -162,6 +169,8 @@ export function DraftStatus({
   notice?: DraftEditor["notice"];
   /** A decision about the reply whose answer was lost (uncertain-writes.ts): the state as last read may no longer hold. */
   uncertain?: UncertainWrite;
+  /** The owner came back: until the latest is read, a state Claude can have moved on from is not said as the present. */
+  news?: News;
 }) {
   const form = draftForm(draft.state);
   const t = labels.approval;
@@ -172,6 +181,24 @@ export function DraftStatus({
         {WARNING}
         <span className="comm-paper__state">
           <strong>{t.awaiting}</strong>
+        </span>
+      </>
+    );
+  if (news === "fetching" && (form === "ready" || isHandedOver(draft.state)))
+    return (
+      <>
+        {CLOCK}
+        <span className="comm-paper__state">{t.fetching}</span>
+      </>
+    );
+  if (news === "unknown" && (form === "approved" || form === "sending"))
+    return (
+      <>
+        {WARNING}
+        <span className="comm-paper__state">
+          <strong>
+            {labels.draftWords.byMode[draft.mode].full.delivery_unknown}
+          </strong>
         </span>
       </>
     );

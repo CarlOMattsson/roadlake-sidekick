@@ -170,7 +170,7 @@ describe("the recurring review", () => {
     for (const words of [communicationsSv, communicationsEn]) {
       expect(words.reviewTitle.length).toBeLessThanOrEqual(80);
       expect(words.reviewInstruction.length).toBeLessThanOrEqual(2000);
-      expect(words.reviewInstruction).toMatch(/save_communication_draft/);
+      expect(words.reviewInstruction).toMatch(/Skicka ingenting|Send nothing/);
     }
     const args = reviewArgs({ title: "T", instruction: "I" }, "key-1") as {
       changes: { cadence: { weekdays: number[] } };

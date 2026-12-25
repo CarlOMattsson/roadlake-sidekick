@@ -195,18 +195,18 @@ export function useDoneReceipt({
 }
 
 /**
- * How many open Steps completing the Task completes with it, and the setter the Steps list reports its count to
- * (undefined until it is read): the list's count, else the Task's own (get_task), else none known. None once it is done.
+ * How many open Steps completing the Task completes with it: the count of the Steps list (`listed`, undefined until it
+ * is read), else the Task's own (get_task), else none known. None once it is done.
  */
-export function useOpenSteps(
+export function openStepsOf(
   task: WorkTask | undefined,
-): [number, (count: number | undefined) => void] {
-  const [listed, setListed] = useState<number>();
+  listed: number | undefined,
+): number {
   const own =
     task?.steps_total !== undefined
       ? Math.max(0, task.steps_total - (task.steps_done ?? 0))
       : 0;
-  return [task?.status === "completed" ? 0 : (listed ?? own), setListed];
+  return task?.status === "completed" ? 0 : (listed ?? own);
 }
 
 /**

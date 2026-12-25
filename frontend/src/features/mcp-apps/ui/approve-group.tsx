@@ -9,13 +9,14 @@ import "./approve-group.css";
 
 /**
  * A group of suggestions the server marked safe to approve together, with one button for all of them. Each row is a
- * toggle with a ring that is filled while the row is in the group; a tap takes it out (or back) and the button's count
- * follows ("Godkänn alla 3", "Godkänn 2"). There is no "select all". Which suggestions belong in the group is the
+ * toggle with a square box, ticked while the row is in the group (a round tick means done everywhere in the apps, and
+ * nothing here is done yet); a tap takes it out (or back) and the button's count
+ * follows ("Godkänn alla 3", "Godkänn 2 valda"). There is no "select all". Which suggestions belong in the group is the
  * server's decision (`bulk`); this component counts nothing on its own, and a suspicious or unsure suggestion never
  * reaches it.
  *
- * `max` caps one confirmation: only the first `max` items form the batch, the rest are named in a line under it and
- * wait for the next one. Claude's voice mode approves at most three per confirmation, so a view that answers there
+ * `max` caps one confirmation: only the first `max` items form the batch, a line under it says how many of the group are
+ * listed, and the rest wait for the next one. Claude's voice mode approves at most three per confirmation, so a view that answers there
  * passes `max={3}`; `groupBatch` gives the same ids to a caller that confirms without drawing the group. A row taken
  * out does not pull in the next item, so nothing moves under the owner's finger.
  *
@@ -139,7 +140,7 @@ export function ApproveGroup({
                   if (!busy) onToggle(item.id);
                 }}
               >
-                <Ring filled={included} />
+                <ChoiceBox ticked={included} />
                 <span className="sk-approve__label">
                   {item.label}
                   {item.detail ? (
@@ -152,7 +153,9 @@ export function ApproveGroup({
         })}
       </ul>
       {beyond > 0 && max !== undefined ? (
-        <p className="sk-approve__beyond">{t.group.beyond(beyond, max)}</p>
+        <p className="sk-approve__beyond">
+          {t.group.shown(batch.length, items.length)}
+        </p>
       ) : null}
       <div className="sk-approve__actions">
         <button
@@ -179,19 +182,26 @@ export function ApproveGroup({
   );
 }
 
-/** The row's ring: filled with a knocked-out tick while the row is in the group, an empty ring when it is out. */
-function Ring({ filled }: { filled: boolean }) {
+/** The row's box: filled with a knocked-out tick while the row is in the group, an empty square when it is out. */
+function ChoiceBox({ ticked }: { ticked: boolean }) {
   return (
     <svg
-      className="sk-approve__ring"
+      className="sk-approve__box"
       viewBox="0 0 16 16"
       aria-hidden="true"
       focusable="false"
-      data-filled={filled ? "true" : undefined}
+      data-ticked={ticked ? "true" : undefined}
     >
-      <circle className="sk-approve__ring-frame" cx={8} cy={8} r={6.5} />
-      {filled ? (
-        <path className="sk-approve__ring-tick" d="M4.6 8.3L6.9 10.6L11.4 6" />
+      <rect
+        className="sk-approve__box-frame"
+        x={2}
+        y={2}
+        width={12}
+        height={12}
+        rx={2.5}
+      />
+      {ticked ? (
+        <path className="sk-approve__box-tick" d="M4.6 8.3L6.9 10.6L11.4 6" />
       ) : null}
     </svg>
   );

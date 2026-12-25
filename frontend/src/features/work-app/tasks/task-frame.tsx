@@ -6,7 +6,9 @@ import { DetailMenu } from "../../mcp-apps/ui/detail-menu";
 import { DetailMoreButton } from "../view/parts/detail-more";
 import { lateLine, TaskProps } from "./task-detail-controls";
 import { useLinkUndo } from "./task-contacts";
+import { TaskDescription } from "./task-description";
 import { TaskEditor } from "./task-edit";
+import { linkedProject, TaskProject } from "./task-project";
 import { TaskPropRows, usePropOrder } from "./task-prop-rows";
 import { TaskReferences } from "./task-references";
 import { TaskSteps } from "./task-steps";
@@ -16,7 +18,7 @@ import {
   TaskDoneControl,
   useDoneForm,
   useDoneReceipt,
-  useOpenSteps,
+  openStepsOf,
 } from "./task-cycle";
 import type { DoneHandoff } from "../shared/done-handoff";
 import type { WorkContact, WorkTask } from "../transport/transport";
@@ -31,9 +33,10 @@ import {
   usePagedSection,
 } from "../view/parts/use-detail-frame";
 import { useFocusRetry } from "./use-focus-retry";
+import { TaskChangedNotice } from "./task-changed";
+import { useTaskChanged } from "./use-task-changed";
 import { useTaskOffers } from "./use-task-offers";
 import { useAmbitionShortcut } from "../shared/use-priority-shortcut";
-import { useCutText } from "./use-cut-text";
 import { useTaskWrites } from "./use-task-writes";
 import { WriteStatus } from "../view/parts/write-status";
 import { useWorkTags } from "../shared/work-tags";
@@ -69,20 +72,20 @@ export function TaskFrame({
    */
   onDone?: (done: DoneHandoff) => void;
 }) {
-  // A write refused because the Task changed meanwhile reads it again, and the view shows what stands now.
-  const frame = useDetailFrame({ moves, onConflict: () => reloadTask() });
+  // A write refused because the Task changed meanwhile reads it again, its Steps too, and the view says what changed.
+  const frame = useDetailFrame({
+    moves,
+    onConflict: () => changedMeanwhile(),
+  });
   const { phase, write, editing, heading, banner } = frame;
   const [task, setTask] = useState<WorkTask>();
-  // Counts the writes that changed the Task's Steps (completing it completes them); the Steps are read again for each.
+  // Counts what may have changed the Task's Steps (completing it completes them, the Task is read again); they are read
+  // again for each.
   const [stepWrites, setStepWrites] = useState(0);
   // The ⋯ panel under the title; its entries are in DetailMenu (design system §3, Tillbakarad).
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const moreButton = useRef<HTMLButtonElement>(null);
-  // The description shows two lines until "Show more" opens it; the view starts with it closed.
-  const [descriptionOpen, setDescriptionOpen] = useState(false);
-  const { ref: descriptionRef, cut: descriptionCut } =
-    useCutText<HTMLParagraphElement>(task?.description);
   const doneForm = useDoneForm();
   const contactsHeading = useRef<HTMLHeadingElement>(null);
   // Set when a contact link changed: the list is read again and focus returns to its heading.
@@ -112,7 +115,8 @@ export function TaskFrame({
   const tags = useWorkTags(transport, "task");
   const waiting = useQueuedRecords(transport, task).has(id.toLowerCase());
   // Completing the Task completes its open Steps: "Markera klar" and its receipt name them.
-  const [openSteps, setListedOpen] = useOpenSteps(task);
+  const change = useTaskChanged(task);
+  const openSteps = openStepsOf(task, change.openSteps);
   // Only an ambition is lifted to a priority (design §6.1); an older server sends no `ambition`.
   const priority = useAmbitionShortcut(transport, t, onNavigate, task);
   const order = usePropOrder(task);
@@ -194,6 +198,7 @@ export function TaskFrame({
       ? transport.linkContactToTask(id, contactId, key)
       : transport.unlinkContactFromTask(id, contactId, key),
   );
+  const project = task && linkedProject(task, projectOpenable);
   // The detail's meta line under the title: how late it is, only while the open Task is late.
   const late = task && lateLine(task, t);
   useEffect(() => {
@@ -212,12 +217,26 @@ export function TaskFrame({
     frame.setWrite({ kind: "idle" });
     frame.setEditing(true);
   }
-  /** Fetches the latest Task; the open editor keeps the values the user typed. */
+  /** Fetches the latest Task and its Steps; the open editor keeps the values the user typed. */
   function reloadTask() {
+    setStepWrites((count) => count + 1);
     frame.reload(
       () => transport.getTask(id),
-      (result) => setTask(result.task),
+      (result) => {
+        setTask(result.task);
+        change.readAgain(result.task);
+      },
     );
+  }
+  /** A write was refused because the Task changed: the list the view was opened from holds the old one too. */
+  function changedMeanwhile() {
+    change.refused(editing);
+    reloadTask();
+    onSaved();
+  }
+  function cancelEdit() {
+    change.forget();
+    frame.stopEdit();
   }
   // A failed `markDone` puts focus on its `retry`, where the press was, not on the page.
   useFocusRetry(
@@ -249,12 +268,15 @@ export function TaskFrame({
     <TaskDoneControl
       task={task}
       labels={t}
-      disabled={write.kind === "busy" || editing}
+      disabled={write.kind === "busy" || editing || change.settling}
       onChoose={chooseStatus}
       buttonRef={doneButton}
       form={doneForm}
       openSteps={openSteps}
     />
+  );
+  const changedNotice = phase === "ready" && change.shown && (
+    <TaskChangedNotice changed={change.shown} labels={t} />
   );
   // The property rows' shared props; they stand at the top or under the Steps (usePropOrder).
   const propRows = {
@@ -304,12 +326,14 @@ export function TaskFrame({
       >
         {phase === "ready" && task ? task.title : t.task}
       </DetailTitle>
-      {/* The Task's one meta line (§4 Detaljvy): how late it is, under the title, only while the Task is late;
-          its place stands as a chip in the control rows below. */}
+      {/* The Task's one meta line (§4 Detaljvy): how late it is, under the title, only while the Task is late. */}
       {late?.tone === "overdue" && (
         <p className="work-task-meta">
           <span className="work-task-late">{late.text}</span>
         </p>
+      )}
+      {phase === "ready" && project && (
+        <TaskProject project={project} labels={t} onOpen={onOpen} />
       )}
       {/* A Task made or edited without a network waits in the phone's outbox: said under the title until it is sent. */}
       {phase === "ready" && task && waiting && (
@@ -351,6 +375,8 @@ export function TaskFrame({
           }}
         />
       )}
+      {/* What a refused change did not know, before the controls it is decided with; the editor has it over its fields. */}
+      {!editing && changedNotice}
       {/* The date and status chips; both write through saveTask (update_task). */}
       {phase === "ready" &&
         task &&
@@ -411,34 +437,7 @@ export function TaskFrame({
       {phase === "ready" && task && (
         <>
           {task.description && (
-            <>
-              <p
-                ref={descriptionRef}
-                className={
-                  descriptionOpen
-                    ? "work-description"
-                    : "work-description work-description-clamped"
-                }
-              >
-                {task.description}
-              </p>
-              {/* Shown when the two drawn lines cut the text (measured; before that, from about two lines of text on),
-                  and while it is open, so it can be closed again. */}
-              {(descriptionOpen ||
-                (descriptionCut ??
-                  (task.description.length > 60 ||
-                    task.description.split("\n").length > 2))) && (
-                // A tertiary text button right after the text it opens, `descriptionMore`. No ›: › says
-                // that a row opens a view (DR §4 "Klar"); this one opens the text in place.
-                <button
-                  type="button"
-                  className="sk-btn--quiet sk-btn--compact work-more-link"
-                  onClick={() => setDescriptionOpen((open) => !open)}
-                >
-                  {descriptionOpen ? t.descriptionLess : t.descriptionMore}
-                </button>
-              )}
-            </>
+            <TaskDescription text={task.description} labels={t} />
           )}
           <WriteStatus
             write={write}
@@ -448,13 +447,14 @@ export function TaskFrame({
             labels={t}
             savedLine={false}
           />
+          {editing && changedNotice}
           {editing && (
             <TaskEditor
               task={task}
               busy={write.kind === "busy"}
               saveFailed={write.kind === "failed" && write.action === "save"}
               onSave={saveTask}
-              onCancel={frame.stopEdit}
+              onCancel={cancelEdit}
               labels={t}
               transport={transport}
             />
@@ -479,7 +479,7 @@ export function TaskFrame({
                 receipt={bar}
                 refreshKey={refreshKey + ai.stepsKey + stepWrites}
                 stepExtra={aiStepExtra(ai, transport, aiWords, t.dateLocale)}
-                onOpenCount={setListedOpen}
+                onList={change.stepsTold}
                 onStepCreated={stepAdded}
               />
             </AwaitingApproval>

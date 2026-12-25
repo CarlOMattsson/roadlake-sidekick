@@ -24,8 +24,9 @@ import {
   FocusText,
   FocusTitle,
   saveKeyName,
+  DiscardAsk,
+  keepVisible,
 } from "./entry-focus";
-import { DiscardAsk, keepVisible } from "./entry-write";
 import { labelFor, type JournalLabels } from "./labels";
 import type { JournalDraft, JournalDraftFields } from "./transport";
 import "./entry.css";

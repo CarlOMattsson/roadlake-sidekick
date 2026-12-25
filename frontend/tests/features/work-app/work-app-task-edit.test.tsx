@@ -16,7 +16,7 @@ import { isCompleteDate } from "@/features/work-app/shared/fields";
 import {
   dateInputValue,
   dueAtFromDateInput,
-} from "@/features/work-app/tasks/task-edit";
+} from "@/features/work-app/tasks/task-draft";
 import {
   KEY,
   keyOf,

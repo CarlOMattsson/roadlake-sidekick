@@ -34,6 +34,8 @@ export const RECEIPT_MS = 6000;
 export type ReceiptInput = {
   /** What happened, as a short sentence without a full stop: "Anteckningen sparades". */
   message: string;
+  /** `warning`: something did not get through, so the bar has ⚠ instead of the tick. */
+  tone?: "warning";
   /**
    * Undo for the change; the bar then counts `UNDO_MS` and shows the timeline under the button. `record` names the row
    * the undo puts back (its `data-sk-record`): the focus, which leaves with the bar, goes to it (reveal.ts).
@@ -134,6 +136,25 @@ function CheckGlyph() {
   );
 }
 
+function WarningGlyph() {
+  return (
+    <svg
+      className="sk-receipt__glyph sk-receipt__glyph--warning"
+      viewBox="0 0 20 20"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M10 2.5 18.5 17.5H1.5ZM10 8v4.5M10 14.4v.2" />
+    </svg>
+  );
+}
+
 function ReceiptItem({
   receipt,
   onDismiss,
@@ -156,7 +177,7 @@ function ReceiptItem({
       data-undo={undo ? "true" : undefined}
       {...handlers}
     >
-      <CheckGlyph />
+      {receipt.tone === "warning" ? <WarningGlyph /> : <CheckGlyph />}
       <p className="sk-receipt__message">{receipt.message}</p>
       {action || undo ? (
         <div className="sk-receipt__actions">

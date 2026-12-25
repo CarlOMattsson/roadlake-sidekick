@@ -8,6 +8,7 @@ import { HostToolError } from "@/features/mcp-apps/bridge";
 
 import { offerTextKeepers, type KeptSlot } from "@/features/mcp-apps/kept-text";
 import type {
+  RefusedPurchase,
   TakeBackResult,
   TextKeeper,
 } from "@/features/mcp-apps/room-types";
@@ -39,6 +40,7 @@ export type NativeForTransport = Pick<SidekickNativePlugin, "request"> &
       | "uploadJournalPhoto"
       | "queuePurchase"
       | "takeBackPurchase"
+      | "removeQueuedWrite"
       | "queueShoppingAdd"
       | "queueRecordWrite"
       | "queuedWrites"
@@ -58,6 +60,7 @@ const NOTHING_QUEUED = {
   adds: [],
   completions: [],
   records: [],
+  failed: [],
 } as const;
 
 /**
@@ -69,6 +72,8 @@ export type Kept = { purchased: boolean } | { answer: unknown };
 export class TransportOutbox {
   /** The records the answers held, the base of an edit that has to wait for the network. */
   readonly known = new KnownRecords();
+  /** The shopping items the answers held, by id: a purchase that has to wait is kept with its item's name and list. */
+  private readonly items = new Map<string, { name: string; listId: string }>();
   /** The room's listeners of the outbox, told also when this transport itself put something in it. */
   private readonly listeners = new Set<() => void>();
   private readonly endListeners = new Set<() => void>();
@@ -79,6 +84,7 @@ export class TransportOutbox {
   constructor(private readonly native: NativeForTransport) {
     // Writes whose answer never came belong to this pairing: they are forgotten with it.
     this.onPairingEnded(forgetAllWrites);
+    this.onPairingEnded(() => this.items.clear());
     if (!native.readText || !native.keepText) return;
     for (const slot of KEPT_SLOTS) this.keepers.set(slot, this.keeperOf(slot));
     // What the page keeps for itself on the phone: the open writes and an AI plan's review and changes.
@@ -93,14 +99,15 @@ export class TransportOutbox {
   async writes() {
     if (!this.native.queuedWrites) return NOTHING_QUEUED;
     try {
-      // `completions` and `records` are absent from an older phone build.
-      const { purchases, adds, completions, records } =
+      // `completions`, `records` and `failed` are absent from an older phone build.
+      const { purchases, adds, completions, records, failed } =
         await this.native.queuedWrites();
       return {
         purchases,
         adds,
         completions: completions ?? [],
         records: records ?? [],
+        failed: failed ?? [],
       };
     } catch {
       return NOTHING_QUEUED;
@@ -135,7 +142,8 @@ export class TransportOutbox {
     for (const listener of [...this.endListeners]) listener();
   }
 
-  private notify() {
+  /** Tells the listeners that the outbox changed. */
+  notify() {
     for (const listener of [...this.listeners]) listener();
   }
 
@@ -182,6 +190,23 @@ export class TransportOutbox {
     }
   }
 
+  /** The purchases that will not be sent unless the owner says so, oldest first. */
+  async refusedPurchases(): Promise<RefusedPurchase[]> {
+    const { failed } = await this.writes();
+    return failed.flatMap(({ kind, key, itemId, purchased, reason }) =>
+      kind === "purchase" && itemId !== undefined && purchased !== undefined
+        ? [{ key, itemId, purchased, reason }]
+        : [],
+    );
+  }
+
+  /** Removes refused purchases the owner has settled. One the phone could not remove stays, and is told of again. */
+  async forgetRefused(keys: readonly string[]): Promise<void> {
+    for (const key of keys)
+      await this.native.removeQueuedWrite?.({ key }).catch(() => undefined);
+    this.notify();
+  }
+
   private async keepPurchase(
     queue: Extract<Queueable, { kind: "purchase" }>,
     key: string,
@@ -195,6 +220,7 @@ export class TransportOutbox {
         purchased: queue.purchased,
         generation,
         idempotencyKey: key,
+        ...this.items.get(queue.itemId),
       });
       return kept.queued
         ? { purchased: kept.purchased ?? queue.purchased }
@@ -273,6 +299,7 @@ export class TransportOutbox {
   ): Promise<Record<string, unknown>> {
     const { list_id: listId, store } = args;
     if (typeof listId !== "string") return body;
+    this.rememberItems(listId.toLowerCase(), body.items);
     const { adds } = await this.writes();
     return withQueuedAdds(
       body,
@@ -280,6 +307,17 @@ export class TransportOutbox {
       typeof store === "string" ? store : undefined,
       adds,
     );
+  }
+
+  private rememberItems(listId: string, rows: unknown) {
+    if (!Array.isArray(rows)) return;
+    for (const row of rows as unknown[])
+      if (
+        isRecord(row) &&
+        typeof row.id === "string" &&
+        typeof row.name === "string"
+      )
+        this.items.set(row.id.toLowerCase(), { name: row.name, listId });
   }
 
   /** A journal day page with the entries still waiting for that day appended. */

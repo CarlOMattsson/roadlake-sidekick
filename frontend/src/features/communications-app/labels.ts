@@ -16,23 +16,14 @@ export const communicationsEn = {
   title: "Communications",
   /** What the room covers, said honestly under the counts and on the card. */
   coverage: "Only what you or Claude added. Sidekick reads no mail or chat.",
-  /** The inline card: kicker, headline, row meta and the muted line of what else is open. */
+  /** The inline card: kicker, headline and the muted line of what else is open. */
   cardKicker: (day: string) => `Communications · ${day}`,
   cardWaiting: (n: number) => `${n} waiting on you`,
   cardNothingWaiting: "Nothing waits on you.",
-  cardDraftsToReview: (n: number) =>
-    `${n} ${n === 1 ? "draft" : "drafts"} to review`,
+  /** Drafts to review that no row of the card shows; `more`: a row shows one already. */
+  cardDraftsToReview: (n: number, more: boolean) =>
+    `${n} ${more ? "more " : ""}${n === 1 ? "draft" : "drafts"} to review`,
   cardWaitingOnOthers: (n: number) => `${n} waiting on others`,
-  cardOverdue: (days: number) =>
-    `${days} ${days === 1 ? "day" : "days"} overdue`,
-  cardFollowUpToday: "follow up today",
-  cardNeed: {
-    needs_reply: "Reply",
-    needs_decision: "Decision",
-    needs_follow_up: "Follow up",
-    fyi: "For information",
-    unknown: "Not sorted",
-  } satisfies Record<Attention, string>,
   open: "Open Communications",
   moreCount: (n: number) => `${n} more`,
   queue: "Matters",
@@ -141,6 +132,8 @@ export const communicationsEn = {
   pickItem: "Choose a matter to see it here.",
   /** The draft. */
   draft: "Reply draft",
+  /** The same once it has been sent: it is no draft any more. */
+  reply: "Reply",
   drafts: "Drafts",
   /** Where a draft stands, by what its approval allows: draft-state-labels.ts. */
   draftWords: draftWordsEn,
@@ -201,7 +194,7 @@ export const communicationsEn = {
   reviewFailed: "Couldn’t create the review. Try again.",
   reviewTitle: "Communications review",
   reviewInstruction:
-    "Go through my mail and chat via your connectors, from where the last review ended. Start with get_communications to see what I already follow. Add new matters and update existing ones with save_communication_items: a short title and a work note in your own words, never pasted message text. Write reply drafts with save_communication_draft where I need to answer. Send nothing, approve nothing and delete nothing. End with a short summary: what is new and what needs me first.",
+    "Go through my mail and chat via your connectors, from where the last review ended. Start by looking at the matters I already follow in Communications in Sidekick. Add new matters and update existing ones there: a short title and a work note in your own words, never pasted message text. Where I need to answer, write a reply draft and save it on the matter in Sidekick, not in my mail or chat. Send nothing and delete nothing. Approve nothing: only I do that. End with a short summary: what is new and what needs me first.",
   /** The live refresh. */
   paused: "Not updating. Try again.",
   /** Words for the model-context line: ids and versions only, never text. */
@@ -269,17 +262,9 @@ export const communicationsSv: CommunicationsLabels = {
   cardKicker: (day) => `Kommunikation · ${day}`,
   cardWaiting: (n) => `${n} väntar på dig`,
   cardNothingWaiting: "Inget väntar på dig.",
-  cardDraftsToReview: (n) => `${n} utkast att granska`,
+  cardDraftsToReview: (n, more) =>
+    `${n} utkast ${more ? "till " : ""}att granska`,
   cardWaitingOnOthers: (n) => `${n} väntar på andra`,
-  cardOverdue: (days) => `${days} ${days === 1 ? "dag" : "dagar"} försenad`,
-  cardFollowUpToday: "följ upp idag",
-  cardNeed: {
-    needs_reply: "Svar",
-    needs_decision: "Beslut",
-    needs_follow_up: "Följ upp",
-    fyi: "Kännedom",
-    unknown: "Osorterat",
-  },
   open: "Öppna Kommunikation",
   moreCount: (n) => `${n} till`,
   queue: "Ärenden",
@@ -380,6 +365,7 @@ export const communicationsSv: CommunicationsLabels = {
     "Din anteckning finns kvar men är inte sparad. Spara igen för att behålla den.",
   pickItem: "Välj ett ärende för att se det här.",
   draft: "Svarsutkast",
+  reply: "Svar",
   drafts: "Utkast",
   draftWords: draftWordsSv,
   noDraft: "Inget utkast.",
@@ -434,7 +420,7 @@ export const communicationsSv: CommunicationsLabels = {
   reviewFailed: "Genomgången kunde inte skapas. Försök igen.",
   reviewTitle: "Genomgång av kommunikation",
   reviewInstruction:
-    "Gå igenom min e-post och chatt via dina kopplingar, från där förra genomgången slutade. Börja med get_communications så du ser vad jag redan följer. Lägg in nya ärenden och uppdatera befintliga med save_communication_items: en kort rubrik och en arbetsanteckning med egna ord, aldrig inklistrad meddelandetext. Skriv svarsutkast med save_communication_draft där jag behöver svara. Skicka ingenting, godkänn ingenting och radera ingenting. Avsluta med en kort sammanfattning: vad som är nytt och vad som behöver mig först.",
+    "Gå igenom min e-post och chatt via dina kopplingar, från där förra genomgången slutade. Börja med att se vilka ärenden jag redan följer i Kommunikation i Sidekick. Lägg in nya ärenden och uppdatera befintliga där: en kort rubrik och en arbetsanteckning med egna ord, aldrig inklistrad meddelandetext. Där jag behöver svara, skriv ett svarsutkast och spara det på ärendet i Sidekick, inte i min e-post eller chatt. Skicka ingenting och radera ingenting. Godkänn ingenting: det gör bara jag. Avsluta med en kort sammanfattning: vad som är nytt och vad som behöver mig först.",
   keyNext: "Nästa ärende",
   keyPrevious: "Föregående ärende",
   keyChoose: "Välj ärendet i fokus",

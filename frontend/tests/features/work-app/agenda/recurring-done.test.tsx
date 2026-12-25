@@ -45,7 +45,7 @@ function recurringUpdate() {
     Promise.resolve({
       task: {
         id,
-        title: "Betala hyran",
+        title: overdue.title,
         status: "todo",
         due_at:
           changes.due_at !== undefined

@@ -129,10 +129,10 @@ it("shows the list name, the amounts as row text and counts the rows it leaves o
   ).toHaveTextContent("2 l");
   expect(screen.queryByText("Tea")).not.toBeInTheDocument();
   expect(screen.queryByText("Coffee")).not.toBeInTheDocument();
-  // What the card leaves out is counted in the link, after its name: "Open list · 2 more".
+  // What the card leaves out is counted in the link, after its name: "Open list · 2 more to buy".
   expect(
-    screen.getByRole("button", { name: /^Open list\s*· 2 more$/ }),
-  ).toHaveTextContent(`${shoppingEn.openList} · ${shoppingEn.hiddenItems(2)}`);
+    screen.getByRole("button", { name: /^Open list\s*· 2 more to buy$/ }),
+  ).toHaveTextContent(`${shoppingEn.openList} · ${shoppingEn.moreToBuy(2)}`);
   expect(screen.queryByText(shoppingEn.moreItems(2))).not.toBeInTheDocument();
 });
 
@@ -145,13 +145,17 @@ it("counts the hidden open items in the open link, in both languages", async () 
   );
   const { unmount } = card(detailOf(many), shoppingSv);
   expect(
-    await screen.findByRole("button", { name: /^Öppna listan\s*· 2 till$/ }),
-  ).toHaveTextContent("Öppna listan · 2 till");
+    await screen.findByRole("button", {
+      name: /^Öppna listan\s*· 2 till att köpa$/,
+    }),
+  ).toHaveTextContent("Öppna listan · 2 till att köpa");
   unmount();
   card(detailOf(many), shoppingEn);
   expect(
-    await screen.findByRole("button", { name: /^Open list\s*· 2 more$/ }),
-  ).toHaveTextContent("Open list · 2 more");
+    await screen.findByRole("button", {
+      name: /^Open list\s*· 2 more to buy$/,
+    }),
+  ).toHaveTextContent("Open list · 2 more to buy");
 });
 
 it("says nothing about hidden items when all open items fit", async () => {
@@ -197,7 +201,9 @@ it("the room draws an inline list as this card where fullscreen is on offer, and
     />,
   );
   await user.click(
-    await screen.findByRole("button", { name: /^Open list\s*· 2 more$/ }),
+    await screen.findByRole("button", {
+      name: /^Open list\s*· 2 more to buy$/,
+    }),
   );
   expect(requestDisplayMode).toHaveBeenCalledWith("fullscreen");
   expect(screen.queryAllByRole("checkbox")).toHaveLength(0);

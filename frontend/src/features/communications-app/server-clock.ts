@@ -43,11 +43,14 @@ export function watchTime(msLeft: () => number, look: () => void): () => void {
   const wait = (ms: number) => {
     timer = setTimeout(
       () => {
+        // Asked before the look: the time can run out between the look and the next count, and the look that did not
+        // see it would then be followed by a long wait.
+        const due = !(msLeft() > 0);
         look();
         if (stopped) return;
-        const left = msLeft();
-        // A moment that has passed and is still waited for is no reason to hurry: it would be looked at without a pause.
-        wait(left > 0 ? left : LOOK_MS);
+        // A moment that had passed at the look and is still waited for is no reason to hurry: it would be looked at
+        // without a pause.
+        wait(due ? LOOK_MS : msLeft());
       },
       Math.min(LOOK_MS, Math.max(1, ms)),
     );

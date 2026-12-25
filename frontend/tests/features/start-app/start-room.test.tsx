@@ -1,12 +1,15 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import { StartRoom } from "@/features/start-app/room";
+import { stubCardLayout } from "../mcp-apps/ui/card-layout";
 import {
   details,
   emptyPage,
+  groupItems,
   inboxPage,
+  reviewItems,
   sid,
 } from "../../e2e/suggestions-fixtures";
 
@@ -164,7 +167,7 @@ describe("the Start room's inbox", () => {
       }),
     });
     render(<StartRoom mode="full" transport={transport} initial={inboxPage} />);
-    fireEvent.click(screen.getByRole("button", { name: "Godkänn 3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Godkänn 3 valda" }));
     expect(await screen.findAllByText("Godkända: 3 förslag")).not.toHaveLength(
       0,
     );
@@ -216,7 +219,9 @@ describe("the Start room's inbox", () => {
     render(<StartRoom mode="full" transport={transport} initial={inboxPage} />);
     expect(screen.getByText("Safe suggestions (4)")).toBeTruthy();
     expect(screen.getByText("To review (3)")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Approve 3" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Approve 3 selected" }),
+    ).toBeTruthy();
   });
 });
 
@@ -254,8 +259,122 @@ describe("the Start room's other views", () => {
       />,
     );
     expect(screen.getByText("4 säkra förslag")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Öppna Förslag/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Öppna alla 7 förslag" }),
+    ).toBeTruthy();
     expect(screen.queryByText("Att granska (3)")).toBeNull();
+  });
+
+  describe("one suggestion in the conversation", () => {
+    beforeEach(() => stubCardLayout(300));
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+    const show = (
+      initial: unknown,
+      options: {
+        view?: string;
+        mode?: "inline" | "full";
+        answers?: Answers;
+      } = {},
+    ) =>
+      render(
+        <StartRoom
+          mode={options.mode ?? "inline"}
+          view={options.view}
+          transport={transportOf(options.answers ?? {}).transport}
+          initial={initial}
+          fullscreenAvailable
+        />,
+      );
+    const onlyReview = { ...inboxPage, groups: [], items: [reviewItems[2]!] };
+
+    // The server cuts its line at 119 characters; the payload carries the whole text.
+    it.each([
+      ["create_task", "title", "Create task", "Skapa uppgift"],
+      ["create_contact", "display_name", "Create contact", "Skapa kontakt"],
+    ] as const)(
+      "reads the whole name of a %s from its payload, on the card and in the full view",
+      (effect, field, prefix, words) => {
+        const name = `${"Betala fakturan till firman ".repeat(6)}slutet 9999`;
+        expect(name.length).toBeGreaterThan(175);
+        for (const edited of [false, true])
+          for (const mode of ["inline", "full"] as const) {
+            const { unmount } = show(
+              {
+                suggestion: {
+                  ...details[sid(7)]!,
+                  effect,
+                  edited,
+                  summary: `${prefix}: ${name.slice(0, 119)}…`,
+                  payload: { [field]: name },
+                },
+              },
+              { view: "suggestion", mode },
+            );
+            expect(
+              screen.getByRole("heading", { name: `${words}: ${name}` }),
+            ).toBeTruthy();
+            expect(
+              screen.getByRole("button", { name: "Godkänn" }),
+            ).toBeTruthy();
+            unmount();
+          }
+      },
+    );
+
+    it("reads a lone suggestion of the inbox in full before it offers Godkänn", async () => {
+      let answer: (value: unknown) => void = () => undefined;
+      show(onlyReview, {
+        answers: {
+          get_suggestion: () => new Promise((resolve) => (answer = resolve)),
+        },
+      });
+      await Promise.resolve();
+      expect(screen.queryByRole("button", { name: /^Godkänn/ })).toBeNull();
+      await waitFor(() => {
+        answer({ suggestion: details[sid(7)] });
+        expect(screen.getByRole("button", { name: "Godkänn" })).toBeTruthy();
+      });
+      expect(screen.getByText("Förfaller:")).toBeTruthy();
+    });
+
+    it("has Granska, never Godkänn, for a lone suggestion that cannot be read in full", async () => {
+      show(onlyReview);
+      expect(
+        await screen.findByRole("button", { name: "Granska" }),
+      ).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Godkänn/ })).toBeNull();
+    });
+
+    it("treats a safe group of one as a lone suggestion", async () => {
+      const [only] = groupItems;
+      show({
+        ...inboxPage,
+        groups: [
+          { ...inboxPage.groups[0]!, count: 1, suggestion_ids: [only!.id] },
+        ],
+        items: [only],
+      });
+      expect(
+        await screen.findByRole("button", { name: "Granska" }),
+      ).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Godkänn/ })).toBeNull();
+    });
+
+    it("has no Godkänn in the inbox beside a line the server cut", () => {
+      show(
+        {
+          ...onlyReview,
+          items: [
+            { ...reviewItems[2]!, summary: `Create task: ${"a".repeat(119)}…` },
+          ],
+        },
+        { mode: "full" },
+      );
+      expect(screen.queryByRole("button", { name: /^Godkänn/ })).toBeNull();
+    });
   });
 
   it("shows what Claude decided as a receipt card", () => {

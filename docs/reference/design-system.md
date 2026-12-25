@@ -381,7 +381,9 @@ muted), "Varför" and its sentence (meta, muted), and the answer row. **Avböj i
 always.** Inline Godkänn is a compact secondary and Avböj a compact tertiary; in the full-screen detail Godkänn is the
 compact primary, Avböj a secondary and Ändra stands apart at the start; below 30 rem the two answers share the width,
 48 high. Inline shows at most two changes ("+n" for the rest) and "Varför" in two lines; under a trust note one change, no
-"Varför", and the note's first reason. The detail shows every change ("före → efter", the old value struck through),
+"Varför", and the note's first reason. The card of one suggestion in the chat shows every change with
+every text whole, and where that does not fit it offers Granska instead of Godkänn: no approve button stands beside a
+cut text. A lone suggestion of a list is read in full first, since the list has only its line, cut at 119 characters. The detail shows every change ("före → efter", the old value struck through),
 every reason and the check line ("Kontrollerad · säker 94 %", "Inte kontrollerad"). A failed answer puts its line under
 the buttons and the card stays; a decided card becomes its receipt ("Tillagd: Lena Holm · Öppna ›") and keeps its height
 while Ångra is offered. Inline the four states (ok, unsure, suspicious, a group of three with one taken out) are under
@@ -399,10 +401,16 @@ an AI; unsure: an uncertain verdict or any other flag. Untrusted text (a line of
 as `QuoteBlock` under "Ur mejlet, inte skrivet av Sidekick": plain text, no links, an address reduced to its domain.
 
 **Approve group (Godkänn alla).** The suggestions the server marked safe together (`ApproveGroup`; the app decides
-nothing): a heading ("3 säkra förslag"), one 44-high row per suggestion with a ring that is **filled while the row is
-in the group**, and one secondary button that counts ("Godkänn alla 3", "Godkänn 2"). A tap on a row takes it out or
+nothing): a heading ("3 säkra förslag"), one 44-high row per suggestion with a square box that is **ticked while the row is
+in the group** (a round tick means done, and nothing here is done yet), and one secondary button that counts ("Godkänn
+alla 3", "Godkänn 2 valda"). A tap on a row takes it out or
 back; there is no "select all". Where Claude's voice mode answers, one confirmation covers at most three, and the rest
-are named under the button ("2 till efter de här, högst 3 åt gången"). A suspicious or unsure suggestion is never in it.
+are counted over the button ("Visar 3 av 5, högst 3 åt gången"). A suspicious or unsure suggestion is never in it.
+
+**Automation card.** Inline an automation is a summary: its purpose, when it runs and what it reads, and while it waits
+for approval how it handles its suggestions (the one emphasised line) and its limits. It has no Godkänn: an approval
+covers the whole instruction and every condition, which do not fit 560, so its link row is "Läs allt och godkänn ›" and
+the approval stands last in the full view, under all it covers. There the instruction is never folded while it waits.
 
 **Choosing fact cards.** The facts Claude proposes from a source (`FactProposalCard` in `start-app/review`) use the
 same group: the question on the row, its answer as the muted line under it, all in until one is tapped away, then

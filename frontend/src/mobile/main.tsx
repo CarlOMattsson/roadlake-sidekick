@@ -18,6 +18,7 @@ import {
   StartupError,
 } from "@/features/mcp-apps/ui/error-boundary";
 import { SidekickNative } from "./sidekick-native";
+import { SidekickAttention } from "./attention-native";
 import { CompanionRoomTransport } from "./companion-transport";
 import { chooseAppLanguage, startAppLanguage } from "./app-language";
 import { MobileApp } from "./mobile-app";
@@ -70,6 +71,9 @@ function LocalizedApp({ platform }: { platform: MobilePlatform }) {
           platform={platform}
           locale={locale}
           native={SidekickNative}
+          attention={
+            Capacitor.isNativePlatform() ? SidekickAttention : undefined
+          }
           onLocale={choose}
           share={incoming.share}
           onShareClosed={incoming.clear}

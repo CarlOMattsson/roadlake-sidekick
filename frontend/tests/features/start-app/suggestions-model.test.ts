@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   suggestionLabelsFor,
@@ -146,6 +146,16 @@ describe("the detail's words", () => {
       { label: "Företag", value: "Holm Bygg" },
       { label: "E-post", value: "lena.holm@example.org" },
     ]);
+  });
+
+  it("names the year of a day that is not in this one", () => {
+    vi.useFakeTimers({ now: new Date("2026-11-23T08:00:00Z") });
+    const day = (due_on: string) =>
+      payloadChanges({ effect: "create_task", payload: { due_on } }, sv)[0]!
+        .value;
+    expect(day("2027-11-27")).toMatch(/2027/);
+    expect(day("2026-11-27")).not.toMatch(/2026/);
+    vi.useRealTimers();
   });
 
   it("names a task's day, a priority other than normal, and a project only as one", () => {

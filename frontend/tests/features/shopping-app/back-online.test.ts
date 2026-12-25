@@ -19,17 +19,19 @@ type Props = {
 
 function mount(first: Props) {
   const show = vi.fn();
+  const onShow = vi.fn();
   const view = renderHook(
     ({ waiting, items, busy, copiedAt }: Props) =>
       useBackOnline(
         { detail: { items } as never, busy, copiedAt },
-        waiting,
+        { waiting },
         { show } as never,
         shoppingEn,
+        onShow,
       ),
     { initialProps: first },
   );
-  return { show, ...view };
+  return { show, onShow, ...view };
 }
 
 const offline = {
@@ -40,8 +42,8 @@ const offline = {
 };
 
 describe("back online", () => {
-  it("says how many waiting purchases reached the list, and names one that did not", () => {
-    const { show, rerender } = mount(offline);
+  it("names a waiting purchase that did not reach the list first, with the way to it, then counts the rest", () => {
+    const { show, onShow, rerender } = mount(offline);
     // The outbox ran: both left it, and the list is read again.
     rerender({ ...offline, waiting: {}, busy: true });
     expect(show).not.toHaveBeenCalled();
@@ -53,9 +55,15 @@ describe("back online", () => {
     });
     expect(show).toHaveBeenCalledTimes(1);
     expect(show).toHaveBeenCalledWith({
-      message:
-        "1 change synced when the network came back. Not changed: Bread. The list shows where things stand.",
+      message: "Not saved: Bread. 1 other change synced.",
+      tone: "warning",
+      action: { label: "Show", onClick: expect.any(Function) as () => void },
     });
+    const [[receipt]] = show.mock.calls as [
+      [{ action: { onClick: () => void } }],
+    ];
+    receipt.action.onClick();
+    expect(onShow).toHaveBeenCalledWith("bread");
   });
 
   it("says nothing of a purchase taken back while the list is still the offline copy", () => {
@@ -76,8 +84,9 @@ describe("back online", () => {
     expect(shoppingSv.backOnline(2, [])).toBe(
       "2 ändringar synkades när nätet kom tillbaka.",
     );
-    expect(shoppingSv.backOnline(0, ["Bröd"])).toBe(
-      "Ändrades inte: Bröd. Listan visar läget nu.",
+    expect(shoppingSv.backOnline(0, ["Bröd"])).toBe("Sparades inte: Bröd.");
+    expect(shoppingSv.backOnline(2, ["Bröd"])).toBe(
+      "Sparades inte: Bröd. 2 andra ändringar synkades.",
     );
   });
 });

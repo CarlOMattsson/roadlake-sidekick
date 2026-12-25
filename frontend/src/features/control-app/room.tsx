@@ -316,6 +316,7 @@ export function ControlRoom(props: RoomProps) {
         void props.transport.updateModelContext(sentence)
       }
       onOpen={props.onNavigate}
+      onSwitchPhone={props.hostSettings?.onSwitchPhone}
       onOpenFull={canOpenFull ? openFull : undefined}
     />
   );

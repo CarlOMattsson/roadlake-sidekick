@@ -28,8 +28,10 @@ class MemoryTextStore : TextStore {
         this.text = text
     }
 
+    /** Takes the moved-aside text with it, as the file store does. */
     override fun delete() {
         text = null
+        quarantined = null
     }
 
     var quarantined: String? = null
@@ -40,6 +42,8 @@ class MemoryTextStore : TextStore {
         quarantined = text
         text = null
     }
+
+    override fun hasQuarantined() = quarantined != null
 }
 
 class MemoryPairingStore(var pairing: Pairing? = Pairing("https://sidekick.example", "rsc_abcdefghijklmnopqrstuvwxyz0123456789", "Pixel")) :

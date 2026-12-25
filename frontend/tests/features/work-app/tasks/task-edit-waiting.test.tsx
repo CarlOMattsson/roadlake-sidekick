@@ -6,9 +6,9 @@ import {
   changedFields,
   dateInputValue,
   draftFromTask,
-  TaskEditor,
   type DraftState,
-} from "@/features/work-app/tasks/task-edit";
+} from "@/features/work-app/tasks/task-draft";
+import { TaskEditor } from "@/features/work-app/tasks/task-edit";
 import type {
   WorkTask,
   WorkTaskChanges,

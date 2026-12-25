@@ -87,7 +87,8 @@ enum class OutboxFailure(val wire: String) {
  * twice. [purchased] is the state a [OutboxKind.SHOPPING_PURCHASE] asks for (unused for a Task). For a
  * [OutboxKind.SHOPPING_ADD] the [subjectId] is the list and [payload] is the request body the page built
  * (`{ items, merge_duplicates }`), sent as it is; its [version] is unused (0). The record writes (a new or edited Task,
- * Project or journal entry) keep the body the page built in [payload] too: for an edit the [subjectId] is the row and
+ * Project or journal entry) keep the body the page built in [payload] too (a purchase may keep there what the item is called,
+ * see [Outbox.enqueuePurchase]): for an edit the [subjectId] is the row and
  * the [version] the one the edit rests on (it is in the body as well), for a creation the [subjectId] is [Outbox.NEW_SUBJECT].
  * A write other than a completion with a [failure] is never sent again by the drain: it waits for the user to retry or
  * remove it. [issuedAtMillis] is when the key was
@@ -143,6 +144,17 @@ class OutboxEntry(
         return body.toString()
     }
 
+    /** How many changes the owner made with it: every item of an add, one for any other write. */
+    internal fun changes(): Int {
+        if (kind != OutboxKind.SHOPPING_ADD) return 1
+        val items = try {
+            JSONObject(payload ?: "{}").optJSONArray("items")?.length()
+        } catch (_: JSONException) {
+            null
+        }
+        return (items ?: 1).coerceAtLeast(1)
+    }
+
     internal fun withAttempt() = copy(attempts = attempts + 1)
 
     internal fun copy(
@@ -174,7 +186,8 @@ enum class TakeBack { REMOVED, UNDO_QUEUED, NONE }
  *
  * With [eraseWhenEmpty] a queue that becomes empty is not written as an empty file: its store is erased (an encrypted store
  * also removes its key), so nothing of what the user wrote, not even an empty ciphertext, stays on the phone; the next
- * entry starts a new file, and a new key.
+ * entry starts a new file, and a new key. The exception is a store that holds a queue which was moved aside because it
+ * could not be read: it stays until the pairing ends, so [tally] can say that something was there.
  *
  * An entry the drain is sending is [claim]ed until [release]: an edit is never folded into it, because the request on its
  * way would then carry the old body and the removal that follows it would take the newer edit with it.
@@ -206,10 +219,11 @@ class Outbox(
     /**
      * Adds a purchase (bought or put back, [purchased]) unless this item already has one queued; returns the entry that
      * is queued either way, so the caller shows the state that will be sent, not the one it asked for. Null when it is not safely kept
-     * (a full queue, a failed or uncertain write): the caller retries with the same key.
+     * (a full queue, a failed or uncertain write): the caller retries with the same key. [about] is what the page says of
+     * the item (`{ title, listId }`): kept with the entry and never sent, so a purchase that is refused can still be named.
      */
-    fun enqueuePurchase(itemId: String, version: Int, purchased: Boolean, idempotencyKey: String): OutboxEntry? =
-        add(OutboxKind.SHOPPING_PURCHASE, itemId, version, idempotencyKey, purchased, payload = null)
+    fun enqueuePurchase(itemId: String, version: Int, purchased: Boolean, idempotencyKey: String, about: String? = null): OutboxEntry? =
+        add(OutboxKind.SHOPPING_PURCHASE, itemId, version, idempotencyKey, purchased, about?.takeIf { it.length <= maxPayloadChars })
 
     /**
      * Takes back the newest purchase of this item. One that has not been tried or claimed leaves the queue
@@ -236,6 +250,7 @@ class Outbox(
             clock(),
             kind = OutboxKind.SHOPPING_PURCHASE,
             purchased = !newest.purchased,
+            payload = newest.payload,
         )
         return if (write(all.copy(entries = all.entries + undo))) TakeBack.UNDO_QUEUED else TakeBack.NONE
     }
@@ -396,7 +411,7 @@ class Outbox(
         val droppedTasks = all.entries.count { aged(it) && it.kind.aTap }
         val rest = all.entries.filterNot { aged(it) && it.kind.aTap }
             .map { if (aged(it)) it.copy(failure = OutboxFailure.EXPIRED) else it }
-        write(Queue(rest, all.expired + droppedTasks))
+        write(all.copy(entries = rest, expired = all.expired + droppedTasks, lostTaps = all.lostTaps + droppedTasks))
         return rest.filter { it.failure == null }
     }
 
@@ -509,6 +524,33 @@ class Outbox(
         if (rest.size != all.entries.size) write(all.copy(entries = rest))
     }
 
+    /** Like [remove], for a tap on a Task the server refused for good: it leaves the queue, and [tally] counts it as lost. */
+    @Synchronized
+    fun dropRefusedTap(subjectId: String, idempotencyKey: String) {
+        val all = read() ?: return
+        val rest = all.entries.filterNot { it.matches(subjectId, idempotencyKey) }
+        if (rest.size != all.entries.size) write(all.copy(entries = rest, lostTaps = all.lostTaps + 1))
+    }
+
+    /** The owner has been told of [seen] lost taps: they are no longer counted. False when it could not be saved. */
+    @Synchronized
+    fun forgetLostTaps(seen: Int): Boolean {
+        val all = read() ?: return false
+        return write(all.copy(lostTaps = (all.lostTaps - seen.coerceAtLeast(0)).coerceAtLeast(0)))
+    }
+
+    /** What the queue holds, by kind and count and without its content. Null when it cannot be read, which is not the same as empty. */
+    @Synchronized
+    fun tally(): OutboxTally? {
+        pending() // moves the entries that have just expired
+        val all = read() ?: return null
+        val (failed, waiting) = all.entries.partition { it.failure != null }
+        return OutboxTally(countsOf(waiting), countsOf(failed), all.lostTaps, damaged = store.hasQuarantined())
+    }
+
+    private fun countsOf(entries: List<OutboxEntry>): Map<OutboxKind, Int> =
+        entries.groupBy { it.kind }.mapValues { (_, same) -> same.sumOf { it.changes() } }
+
     /** Counts a failed attempt that will be retried with the same key. */
     @Synchronized
     fun recordAttempt(subjectId: String, idempotencyKey: String) {
@@ -568,7 +610,7 @@ class Outbox(
                     notBeforeMillis = row.optLong("notBefore", 0L),
                 )
             }
-            Queue(entries, json.optInt("expired", 0).coerceAtLeast(0))
+            Queue(entries, json.optInt("expired", 0).coerceAtLeast(0), json.optInt("lostTaps", 0).coerceAtLeast(0))
         } catch (_: JSONException) {
             quarantined()
         }
@@ -587,7 +629,7 @@ class Outbox(
     }
 
     private fun write(queue: Queue): Boolean {
-        if (eraseWhenEmpty && queue.entries.isEmpty() && queue.expired == 0) return eraseStore()
+        if (eraseWhenEmpty && queue.entries.isEmpty() && queue.expired == 0 && !store.hasQuarantined()) return eraseStore()
         val array = JSONArray()
         for (entry in queue.entries) {
             // "task" is the row's id for every kind (the name predates purchases); a task entry is written exactly as
@@ -605,9 +647,10 @@ class Outbox(
             entry.failure?.let { row.put("failure", it.wire) }
             array.put(row)
         }
-        val text = JSONObject().put("format", FORMAT).put("entries", array).put("expired", queue.expired).toString()
+        val json = JSONObject().put("format", FORMAT).put("entries", array).put("expired", queue.expired)
+        if (queue.lostTaps > 0) json.put("lostTaps", queue.lostTaps)
         return try {
-            store.write(text)
+            store.write(json.toString())
             unconfirmed = false
             true
         } catch (_: UncertainCommitException) {
@@ -633,8 +676,11 @@ class Outbox(
         false
     }
 
-    /** What the file holds: the entries and the number that expired unsent (a plain count, no task data). */
-    private data class Queue(val entries: List<OutboxEntry>, val expired: Int)
+    /**
+     * What the file holds: the entries, the number that expired unsent and is still to be told in the widget, and the taps
+     * on a Task that left the queue without the server taking them ([lostTaps]). Plain counts, no task data.
+     */
+    private data class Queue(val entries: List<OutboxEntry>, val expired: Int, val lostTaps: Int = 0)
 
     companion object {
         private const val FORMAT = 1

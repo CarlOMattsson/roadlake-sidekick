@@ -21,10 +21,11 @@ export type ConnectionsLabels = {
   thisWatch: string;
   thisConnection: string;
   /**
-   * In place of Återkalla on this very phone: the server never lets a device revoke itself, so it says where instead,
-   * and in which order a switch to a new phone goes (pair the new one, let what waits here go, then disconnect).
+   * In place of Återkalla on this very phone: the server never lets a device revoke itself, so it says in which order a
+   * switch to a new phone goes, and `switchPhone` opens the screen that shows what has arrived and disconnects this one.
    */
   thisPhoneNote: string;
+  switchPhone: string;
   /** First in the question when the owner revokes the connection this very app is using: it cuts the app off. */
   revokeSelfDetail: string;
   /** The view's first line: how many are active and how many have ended. */
@@ -134,7 +135,8 @@ export const connectionsEn: ConnectionsLabels = {
   thisWatch: "This watch",
   thisConnection: "This connection",
   thisPhoneNote:
-    "Switching phones? Pair the new one first. Then disconnect this one in Settings, once what waits here has been sent.",
+    "Switching phones? Pair the new one first. Then see that everything here has arrived before you disconnect.",
+  switchPhone: "Switch phones",
   revokeSelfDetail:
     "This is the connection you are using now. Sidekick stops answering here at once.",
   connectionsMeta: (active, ended) =>
@@ -174,9 +176,7 @@ export const connectionsEn: ConnectionsLabels = {
     `Changes still waiting on ${title} won’t reach the server.`,
   revokeSwitchLead: "Switching phones?",
   revokeSwitch: (title, pairFirst) =>
-    pairFirst
-      ? `Pair the new phone and open Sidekick on ${title} with a network first, so what waits there is sent.`
-      : `Open Sidekick on ${title} with a network first, so what waits there is sent.`,
+    `${pairFirst ? "Pair the new phone first. " : ""}What waits on ${title} can’t be seen from here. Open Settings and Switch phones there: it says when everything has arrived.`,
   revokeLostLead: "Lost the phone?",
   revokeLost: (title) =>
     `Revoke now. Changes that are only on ${title} won’t reach the server. The drafts there are encrypted and are erased with their keys the next time the phone reaches the server.`,
@@ -219,7 +219,8 @@ export const connectionsSv: ConnectionsLabels = {
   thisWatch: "Den här klockan",
   thisConnection: "Den här anslutningen",
   thisPhoneNote:
-    "Byter du telefon? Para ihop den nya först. Koppla sedan från den här i Inställningar, när det som väntar här har skickats.",
+    "Byter du telefon? Para ihop den nya först. Se sedan att allt härifrån är framme innan du kopplar från.",
+  switchPhone: "Byta telefon",
   revokeSelfDetail:
     "Det här är anslutningen du använder nu. Sidekick slutar svara här direkt.",
   connectionsMeta: (active, ended) =>
@@ -259,9 +260,7 @@ export const connectionsSv: ConnectionsLabels = {
     `Ändringar som fortfarande väntar på ${title} kommer inte fram till servern.`,
   revokeSwitchLead: "Byter du telefon?",
   revokeSwitch: (title, pairFirst) =>
-    pairFirst
-      ? `Para ihop den nya telefonen och öppna Sidekick på ${title} med nät först, så att det som väntar där skickas.`
-      : `Öppna Sidekick på ${title} med nät först, så att det som väntar där skickas.`,
+    `${pairFirst ? "Para ihop den nya telefonen först. " : ""}Vad som väntar på ${title} syns inte härifrån. Öppna Inställningar och Byta telefon där: då står det när allt är framme.`,
   revokeLostLead: "Borttappad telefon?",
   revokeLost: (title) =>
     `Återkalla nu. Ändringar som bara finns på ${title} kommer inte fram till servern. Utkasten där är krypterade och raderas med sina nycklar nästa gång telefonen når servern.`,

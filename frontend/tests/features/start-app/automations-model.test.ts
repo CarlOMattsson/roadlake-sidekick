@@ -187,7 +187,7 @@ describe("one automation", () => {
     expect(facts.sources?.value).toBe("Mejl");
     expect(facts.effects?.value).toBe("Nya uppgifter");
     expect(facts.handling?.value).toBe(
-      "Lägger in nya uppgifter utan att fråga när kontrollen är minst 95 % säker",
+      "Lägger in nya uppgifter utan att fråga när kontrollen är minst 95 % säker och inget har flaggats",
     );
     expect(facts.limits?.value).toBe(
       "Högst 10 förslag och 0,50 USD per körning",

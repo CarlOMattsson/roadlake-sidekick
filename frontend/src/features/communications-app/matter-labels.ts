@@ -12,9 +12,14 @@ export const matterViewEn = {
     unknown: "Who acts?",
   } satisfies Record<Responsibility, string>,
   changeNeeds: "Change what it needs",
+  /** The need of a matter whose reply has been sent, until someone says what comes next. */
+  needsNow: "What’s needed now?",
   changeWho: "Change who acts",
   followUp: "Follow up",
   changeFollowUp: "Change the follow-up",
+  /** A resolved matter reminds of nothing (the queue, Start), though its day is kept. */
+  followUpEnded: (day: string) =>
+    `No follow-up ${day} while the matter is resolved. Open it again if you are waiting for something.`,
   days: {
     today: "Today",
     tomorrow: "Tomorrow",
@@ -74,9 +79,12 @@ export const matterViewSv: typeof matterViewEn = {
     unknown: "Vem agerar?",
   },
   changeNeeds: "Ändra vad det behöver",
+  needsNow: "Vad behövs nu?",
   changeWho: "Ändra vem som agerar",
   followUp: "Följ upp",
   changeFollowUp: "Ändra uppföljningen",
+  followUpEnded: (day: string) =>
+    `Ingen uppföljning ${day} när ärendet är löst. Öppna det igen om du väntar på något.`,
   days: {
     today: "Idag",
     tomorrow: "Imorgon",

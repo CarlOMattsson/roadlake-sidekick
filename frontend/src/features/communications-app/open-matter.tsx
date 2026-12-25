@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 
 import type { RoomTarget } from "../mcp-apps/room-types";
 import { PlusIcon } from "../mcp-apps/ui/icons";
-import { DraftCard, DraftPane } from "./draft-pane";
+import { useEndReplyHandovers } from "./claude-handover";
+import { DraftCard } from "./draft-card";
+import { DraftPane } from "./draft-pane";
 import { draftForm, sentDraft } from "./server-draft";
 import { ItemPane } from "./item-pane";
 import type { CommunicationsLabels } from "./labels";
@@ -43,6 +45,7 @@ export function OpenMatter({
   listen,
   onFacts,
   showDraft,
+  refreshKey,
 }: {
   api: CommunicationsTransport;
   id: string;
@@ -63,6 +66,8 @@ export function OpenMatter({
   onFacts: (facts: OpenFacts | undefined) => void;
   /** Counts the times an App Tool asked for this matter's draft in view (0: never); one column shows the draft layer. */
   showDraft?: number;
+  /** A new one: the app came back, or another room wrote. The matter is read again in place. */
+  refreshKey?: number;
 }) {
   const open = useOpenItem(api, id, onRows);
   const draft = useDraftEditor({
@@ -71,7 +76,10 @@ export function OpenMatter({
     read: open.read,
     clock: open.clock,
     reload: open.reload,
-    onSaved: onWritten,
+    onSaved: () => {
+      open.overtake();
+      onWritten();
+    },
   });
   const [drafting, setDrafting] = useState((showDraft ?? 0) > 0);
   // A poll said that the matter went to the trash, and none since that it came back.
@@ -120,6 +128,15 @@ export function OpenMatter({
     return () => listen(undefined);
   }, [id, listen]);
 
+  // Where the host has no poll (the phone) nothing else tells what Claude did while the owner was away. What the owner
+  // is writing stays: a newer draft becomes a conflict (draft-state.ts), a note or title being edited is the pane's own.
+  const seenRefresh = useRef(refreshKey);
+  useEffect(() => {
+    if (refreshKey === seenRefresh.current) return;
+    seenRefresh.current = refreshKey;
+    held.current.open.refresh();
+  }, [refreshKey]);
+
   const item = open.read?.item;
   const server = draft.editor.server;
   useEffect(() => {
@@ -145,6 +162,8 @@ export function OpenMatter({
   // A matter that cannot be read has no draft to decide about: only where it went is said.
   const gone = open.phase === "gone";
   const sent = server || !open.read ? null : sentDraft(open.read.drafts);
+  const current = server ?? sent;
+  useEndReplyHandovers(current, open.read?.drafts, gone);
   const pane = (onBack?: () => void) => (
     <DraftPane
       labels={labels}
@@ -153,7 +172,8 @@ export function OpenMatter({
       onBack={onBack}
       item={item}
       behind={open.behind}
-      onReload={open.reload}
+      news={open.news}
+      onReload={open.news ? open.refresh : open.reload}
       onOpenLink={onOpenLink}
       sendMessage={sendMessage}
     />
@@ -166,7 +186,6 @@ export function OpenMatter({
     );
 
   // One column: the draft is a card between the note and the chips (design 2.5), or the row that starts one.
-  const current = server ?? sent;
   const card =
     one && item ? (
       current ? (
@@ -175,6 +194,8 @@ export function OpenMatter({
           draft={current}
           notice={server ? draft.editor.notice : null}
           uncertain={server ? draft.uncertain : undefined}
+          news={open.news}
+          resolved={item.state === "resolved"}
           onOpen={() => setDrafting(true)}
         />
       ) : (
@@ -206,6 +227,7 @@ export function OpenMatter({
           narrow={one}
           onWritten={onWritten}
           draft={card}
+          replySent={current !== null && draftForm(current.state) === "sent"}
           draftWaits={server !== null && draftForm(server.state) !== "draft"}
         >
           {layout === "two" && !gone ? pane() : null}

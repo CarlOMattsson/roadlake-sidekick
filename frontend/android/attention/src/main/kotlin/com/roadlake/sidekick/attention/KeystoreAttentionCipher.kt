@@ -1,0 +1,78 @@
+package com.roadlake.sidekick.attention
+
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.io.IOException
+import java.security.GeneralSecurityException
+import java.security.KeyStore
+import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * AES-256-GCM under a key that the Android Keystore makes and will not export. It needs no user authentication, so the
+ * listener can write after the first unlock. The module has its own copy of this because it may not depend on
+ * :companion-core (ADR-017 section 1).
+ */
+internal class KeystoreAttentionCipher : AttentionCipher {
+    override fun seal(plain: ByteArray): ByteArray = keyStoreCall {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key() ?: create())
+        cipher.updateAAD(AAD)
+        cipher.iv + cipher.doFinal(plain)
+    }
+
+    override fun open(sealed: ByteArray): ByteArray? = keyStoreCall {
+        val key = key()
+        if (key == null || sealed.size <= IV_BYTES + TAG_BYTES) return@keyStoreCall null
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BYTES * 8, sealed, 0, IV_BYTES))
+        cipher.updateAAD(AAD)
+        try {
+            cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+        } catch (_: AEADBadTagException) {
+            null
+        }
+    }
+
+    override fun erase() = keyStoreCall {
+        val store = keyStore()
+        if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS)
+        if (store.containsAlias(ALIAS)) throw IOException("key still present") // proven, not assumed
+    }
+
+    private fun <T> keyStoreCall(call: () -> T): T = try {
+        call()
+    } catch (e: GeneralSecurityException) {
+        throw IOException("key store unavailable", e)
+    } catch (e: RuntimeException) {
+        throw IOException("key store unavailable", e)
+    }
+
+    private fun key(): SecretKey? = keyStore().getKey(ALIAS, null) as? SecretKey
+
+    private fun create(): SecretKey {
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        generator.init(
+            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        return generator.generateKey()
+    }
+
+    private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+
+    private companion object {
+        const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        const val ALIAS = "sidekick_attention_counts_v1"
+        const val TRANSFORMATION = "AES/GCM/NoPadding"
+        const val IV_BYTES = 12
+        const val TAG_BYTES = 16
+        val AAD = "sidekick.attention.counts.v1".toByteArray(Charsets.UTF_8)
+    }
+}

@@ -81,6 +81,13 @@ export function draftForm(state: DraftState): DraftForm {
   return FORMS[state];
 }
 
+/** The owner has approved the reply and what comes next happens in Claude or at the service, so it can move unseen. */
+export function isHandedOver(state: DraftState): boolean {
+  return ["approved", "sending", "drafted", "uncertain"].includes(
+    draftForm(state),
+  );
+}
+
 /** The server refuses a change of the text in these states: it may be on its way, or the owner reopens it first. */
 export function isLocked(state: DraftState): boolean {
   return !["editing", "ready_for_review", "approved"].includes(state);

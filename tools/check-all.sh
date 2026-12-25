@@ -838,7 +838,7 @@ stage_android() {
   cd frontend || exit 1
   run npx cap sync android
   cd android || exit 1
-  run ./gradlew :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
+  run ./gradlew :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug :attention:ktlintCheck :attention:testDebugUnitTest :attention:lintDebug :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
 }
 
 RESULTS=()

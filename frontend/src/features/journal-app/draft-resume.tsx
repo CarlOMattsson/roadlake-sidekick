@@ -3,11 +3,13 @@ import { holdsWrites } from "../mcp-apps/uncertain-writes";
 import { formatShortDateWithYear } from "./dates";
 import type { DayWrite } from "./day-write";
 import { newestFirst } from "./draft-store";
+import { MemoryChip } from "./entry-memory";
 import type { JournalLabels } from "./labels";
 import "./journal.css";
 
 /**
- * "Continue writing": one row for each new entry begun and not saved, newest first, with its title and its day. Drawn
+ * "Continue writing": one row for each new entry begun and not saved, newest first, with its title and its day,
+ * and marked when it is to be kept out of memory. Drawn
  * only when there is such a draft and no entry is being written; a press opens the form on the draft's day with the text
  * as it was left (`write.resume`, which has `showDay` show that day first when another one is shown).
  *
@@ -42,6 +44,7 @@ export function DraftResume({
       title: open.title ?? "",
       text: "",
       at: open.at,
+      memoryExcluded: false,
     }));
   const rows = newestFirst([...drafts, ...orphans]);
   if (!canWrite || composing || rows.length === 0) return null;
@@ -51,6 +54,11 @@ export function DraftResume({
         const title = draft.title.trim() || t.untitledDraft;
         const day = formatShortDateWithYear(draft.date, t.dateLocale, today);
         const open = uncertain.get(draft.date);
+        // Kept with the draft: the row says it as the saved entry's row does, and in its name.
+        const memory = draft.memoryExcluded && <MemoryChip labels={t} />;
+        const memoryName = draft.memoryExcluded
+          ? `. ${t.entryOutOfMemory}`
+          : "";
         const what = (
           <span className="journal-draft-resume__what">
             {title}
@@ -70,7 +78,7 @@ export function DraftResume({
                 type="button"
                 className="journal-draft-resume__row"
                 data-open=""
-                aria-label={`${lead}. ${t.checkDraftName(title, day)}`}
+                aria-label={`${lead}. ${t.checkDraftName(title, day)}${memoryName}`}
                 aria-busy={open?.checking || undefined}
                 aria-disabled={open?.checking || undefined}
                 onClick={() => {
@@ -79,6 +87,7 @@ export function DraftResume({
               >
                 <span className="journal-draft-resume__lead">{lead}</span>
                 {what}
+                {memory}
                 <span className="journal-draft-resume__act">
                   {open?.checking ? t.checkingStatus : t.checkStatus}
                 </span>
@@ -94,15 +103,12 @@ export function DraftResume({
             <button
               type="button"
               className="journal-draft-resume__row"
-              aria-label={
-                open
-                  ? `${t.draftNotSaved}. ${t.continueWritingName(title, day)}`
-                  : t.continueWritingName(title, day)
-              }
+              aria-label={`${open ? `${t.draftNotSaved}. ` : ""}${t.continueWritingName(title, day)}${memoryName}`}
               onClick={() => resume(draft.date, showDay)}
             >
               <span className="journal-draft-resume__lead">{lead}</span>
               {what}
+              {memory}
               <span
                 className="journal-draft-resume__chevron"
                 aria-hidden="true"

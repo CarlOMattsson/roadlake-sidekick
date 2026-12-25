@@ -10,7 +10,7 @@
  * - `decided`: the receipt card of what Claude decided or undid in the chat; in the full view, the inbox.
  * - `automations`: the automations (AutomationsList), reached from the inbox's lead row and its ⋯.
  * - `automation`: one automation in full, with its runs and its approval (AutomationDetailView), beside the list in a
- *   wide frame.
+ *   wide frame; inline, a card that leads here for the approval (AutomationInlineCard).
  * - `priorities`: the owner's priorities board (PrioritiesCard, issue #62), reached from the home view's "Viktigast nu"
  *   line; inline, the same board as a card that fits one phone screen.
  * - `review`: the day's review, one card at a time (ReviewView), reached from the home view's row; inline, the same
@@ -49,6 +49,7 @@ import {
 } from "./suggestions/model";
 import { SuggestionDetailView } from "./suggestions/suggestion-detail";
 import { createSuggestionTransport } from "./suggestions/transport";
+import { AutomationInlineCard } from "./automations/automation-card";
 import { AutomationDetailView } from "./automations/automation-detail";
 import {
   AutomationsEntry,
@@ -122,17 +123,21 @@ export function StartRoom(props: RoomProps) {
         })
     : undefined;
 
-  /** The full view, from an inline card: fullscreen where the host offers it, else the shell expands in place. */
+  /**
+   * The full view, from an inline card: fullscreen where the host offers it, else (or when the host then refuses it) the
+   * shell expands in place, since the full view is where a card sends the owner to read and approve.
+   */
   const canOpenFull =
     props.fullscreenAvailable === true || props.onModeGranted !== undefined;
   const openFull = (target?: RoomTarget) => {
     if (props.fullscreenAvailable === true)
-      transport
+      void transport
         .requestDisplayMode("fullscreen")
+        .catch(() => undefined)
         .then((granted) => {
           if (granted === "fullscreen") props.onModeGranted?.("full", target);
-        })
-        .catch(() => undefined);
+          else props.onModeGranted?.("full", target, { inPlace: true });
+        });
     else props.onModeGranted?.("full", target);
   };
   const openRecord = onNavigate;
@@ -209,20 +214,33 @@ export function StartRoom(props: RoomProps) {
     );
   const automationId =
     view === "automation" ? automationIdOf(initial) : undefined;
+  const automation = isAutomationResult(initial)
+    ? initial.automation
+    : undefined;
   if (automationId !== undefined)
     return (
       <section className="sidekick-start start-detail" aria-label={ta.kicker}>
         <AppFrame mode={frameMode}>
-          <AutomationDetailView
-            key={automationId}
-            api={automations}
-            t={ta}
-            id={automationId}
-            initial={
-              isAutomationResult(initial) ? initial.automation : undefined
-            }
-            refreshKey={props.refreshKey}
-          />
+          {full || !canOpenFull ? (
+            <AutomationDetailView
+              key={automationId}
+              api={automations}
+              t={ta}
+              id={automationId}
+              initial={automation}
+              refreshKey={props.refreshKey}
+            />
+          ) : (
+            <AutomationInlineCard
+              key={automationId}
+              api={automations}
+              t={ta}
+              id={automationId}
+              initial={automation}
+              refreshKey={props.refreshKey}
+              onOpenFull={openFull}
+            />
+          )}
         </AppFrame>
       </section>
     );

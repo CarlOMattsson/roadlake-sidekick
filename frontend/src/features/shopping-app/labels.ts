@@ -28,8 +28,6 @@ export const shoppingEn = {
   markFailed: (name: string, bought: boolean) =>
     `Couldn’t mark “${name}” as ${bought ? "bought" : "not bought"}`,
   batch: "Add items (separated by commas or one per line, up to 50)",
-  batchShort: "Items",
-  batchPlaceholder: "Add items, e.g. milk, eggs",
   add: "Add items",
   addItem: "Add item",
   addItemPlaceholder: "New item, e.g. 2 l milk, eggs",
@@ -143,6 +141,8 @@ export const shoppingEn = {
   moreItems: (count: number) => `+${count} more`,
   /** After "Open list · ": the open items the card leaves out. */
   hiddenItems: (count: number) => `${count} more`,
+  /** After "Open list" on the list's card: the open rows it leaves out. */
+  moreToBuy: (count: number) => `${count} more to buy`,
   showAll: (count: number) => `Show all (${count})`,
   showFewer: "Show fewer",
   boughtCount: (count: number) => `Bought (${count})`,
@@ -177,6 +177,19 @@ export const shoppingEn = {
   waitingForNetwork: "Syncs when you’re back online",
   /** The status line of an item row whose change waits on the phone for a network. */
   waitingToSync: "Syncs when you’re back online",
+  /** The same in the room of a held row's quick controls, while the receipt bar shows. */
+  waitingShort: "Waiting",
+  /** Under the row of an item whose purchase, ticked without a network, did not get through (refused-notice.tsx). */
+  refusedPurchase: (bought: boolean, reason: "expired" | "rejected") =>
+    `${bought ? "Not saved as bought" : "Not put back on the list"}: ${
+      reason === "expired"
+        ? "the change waited for over 7 days."
+        : "the server didn’t accept the change."
+    }`,
+  /** Settles it without a change: the item stays as the list has it. */
+  leaveAsIs: "Leave it",
+  /** The receipt's way to the row it tells of. */
+  show: "Show",
   /** The names, for assistive technology, of the row's Undo and of the circle, for a purchase waiting on the phone. */
   undoBoughtNamed: (name: string) => `Undo bought: ${name}`,
   undoBoughtRing: (name: string) => `Undo marking ${name} as bought`,
@@ -189,15 +202,20 @@ export const shoppingEn = {
     "You can tick off and add items. Changes sync when you’re back online.",
   /** After the progress and on the closed `boughtCount` fold: the purchases still waiting on the phone. */
   waitingCount: (count: number) => `${count} to sync`,
-  /** Back online: what the outbox's purchases came to on the list read after it (use-back-online.ts). */
+  /**
+   * Back online: what the outbox's purchases came to on the list read after it (use-back-online.ts), what was not saved
+   * first.
+   */
   backOnline: (synced: number, missed: readonly string[]) =>
     [
-      synced > 0
-        ? `${synced === 1 ? "1 change" : `${synced} changes`} synced when the network came back.`
-        : "",
-      missed.length > 0
-        ? `Not changed: ${missed.join(", ")}. The list shows where things stand.`
-        : "",
+      missed.length > 0 ? `Not saved: ${missed.join(", ")}.` : "",
+      synced === 0
+        ? ""
+        : missed.length > 0
+          ? synced === 1
+            ? "1 other change synced."
+            : `${synced} other changes synced.`
+          : `${synced === 1 ? "1 change" : `${synced} changes`} synced when the network came back.`,
     ]
       .filter(Boolean)
       .join(" "),
@@ -278,8 +296,6 @@ export const shoppingSv: ShoppingLabels = {
   markFailed: (name: string, bought: boolean) =>
     `Det gick inte att markera ”${name}” som ${bought ? "köpt" : "inte köpt"}`,
   batch: "Lägg till varor (komma eller en per rad, högst 50)",
-  batchShort: "Varor",
-  batchPlaceholder: "Lägg till, t.ex. mjölk, ägg",
   add: "Lägg till varor",
   addItem: "Lägg till vara",
   addItemPlaceholder: "Ny vara, t.ex. 2 l mjölk, ägg",
@@ -366,6 +382,7 @@ export const shoppingSv: ShoppingLabels = {
   nowAmount: (amount: string) => `nu ${amount}`,
   moreItems: (count: number) => `+${count} fler`,
   hiddenItems: (count: number) => `${count} till`,
+  moreToBuy: (count: number) => `${count} till att köpa`,
   showAll: (count: number) => `Visa alla (${count})`,
   showFewer: "Visa färre",
   boughtCount: (count: number) => `Köpta (${count})`,
@@ -394,6 +411,15 @@ export const shoppingSv: ShoppingLabels = {
   queued: "Väntar…",
   waitingForNetwork: "Synkas när nätet är tillbaka",
   waitingToSync: "Synkas när nätet är tillbaka",
+  waitingShort: "Väntar",
+  refusedPurchase: (bought: boolean, reason: "expired" | "rejected") =>
+    `${bought ? "Sparades inte som köpt" : "Lades inte tillbaka på listan"}: ${
+      reason === "expired"
+        ? "ändringen väntade i över 7 dagar."
+        : "servern tog inte emot ändringen."
+    }`,
+  leaveAsIs: "Låt vara",
+  show: "Visa",
   undoBoughtNamed: (name: string) => `Ångra köpt: ${name}`,
   undoBoughtRing: (name: string) => `Ångra att ${name} markerades som köpt`,
   offlineCopy: (when: string) => `Offline · hämtad ${when}`,
@@ -402,12 +428,14 @@ export const shoppingSv: ShoppingLabels = {
   waitingCount: (count: number) => `${count} synkas senare`,
   backOnline: (synced: number, missed: readonly string[]) =>
     [
-      synced > 0
-        ? `${synced === 1 ? "1 ändring" : `${synced} ändringar`} synkades när nätet kom tillbaka.`
-        : "",
-      missed.length > 0
-        ? `Ändrades inte: ${missed.join(", ")}. Listan visar läget nu.`
-        : "",
+      missed.length > 0 ? `Sparades inte: ${missed.join(", ")}.` : "",
+      synced === 0
+        ? ""
+        : missed.length > 0
+          ? synced === 1
+            ? "1 annan ändring synkades."
+            : `${synced} andra ändringar synkades.`
+          : `${synced === 1 ? "1 ändring" : `${synced} ändringar`} synkades när nätet kom tillbaka.`,
     ]
       .filter(Boolean)
       .join(" "),

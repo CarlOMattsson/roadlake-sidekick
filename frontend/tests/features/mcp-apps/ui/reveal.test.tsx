@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  focusInPlace,
   focusRecord,
   recordControl,
   revealClear,
@@ -161,6 +162,24 @@ describe("useRevealOnFocus", () => {
     fireEvent.pointerDown(button);
     button.focus();
     expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it("leaves the page where it was put back when the shell moves the focus to its heading", () => {
+    render(<Shell />);
+    const button = screen.getByRole("button", { name: "Ring Anna" });
+    place(button, 30, 78);
+    const strip = document.createElement("div");
+    strip.style.position = "sticky";
+    place(strip, 0, 66);
+    document.body.append(strip);
+    document.elementsFromPoint = (_x, y) => (y < 66 ? [strip] : [button]);
+    focusInPlace(button);
+    expect(button).toHaveFocus();
+    expect(scrollBy).not.toHaveBeenCalled();
+    // Only that one move: the same control reached with the keyboard is brought clear again.
+    button.blur();
+    button.focus();
+    expect(scrollBy).toHaveBeenCalledWith({ top: -44, behavior: "instant" });
   });
 });
 

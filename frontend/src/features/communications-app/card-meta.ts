@@ -3,8 +3,6 @@ import { draftForm, modeOf, withdrawnOf } from "./server-draft";
 import type { CommunicationsLabels } from "./labels";
 import type { Decision, ItemRow } from "./transport";
 
-const DAY_MS = 86_400_000;
-
 const DECISIONS: readonly string[] = ["approve", "revoke", "reopen"];
 
 /** The decision an open write was (uncertain-writes.ts keeps it as text); an approval when it names none. */
@@ -87,44 +85,4 @@ export function cardKicker(
   return labels.cardKicker(
     weekdayDay(ownerToday(undefined, now), labels.dateLocale),
   );
-}
-
-/**
- * One row's meta on the card, in the queue row's order: time, person, need, draft, source, project, so what decides
- * comes before what a narrow card cuts first. "Reply" is left out beside a draft, which says it. `overdue` is the time
- * part, drawn in the overdue colour.
- */
-export type CardMeta = { overdue: string | null; rest: string[] };
-
-export function cardRowMeta(
-  row: ItemRow,
-  labels: CommunicationsLabels,
-  now: Date = new Date(),
-): CardMeta {
-  const today = ownerToday(undefined, now);
-  let overdue: string | null = null;
-  const rest: string[] = [];
-  if (row.follow_up_on) {
-    const late = Math.round(
-      (Date.parse(`${today}T12:00:00Z`) -
-        Date.parse(`${row.follow_up_on}T12:00:00Z`)) /
-        DAY_MS,
-    );
-    if (late > 0) overdue = labels.cardOverdue(late);
-    else if (late === 0) rest.push(labels.cardFollowUpToday);
-    else
-      rest.push(
-        labels.followUpOn(weekdayDay(row.follow_up_on, labels.dateLocale)),
-      );
-  }
-  if (row.contact_name) rest.push(row.contact_name);
-  const draft = draftMeta(row.draft, labels);
-  // A draft already says that a reply is needed.
-  if (!(row.attention === "needs_reply" && draft))
-    rest.push(labels.cardNeed[row.attention]);
-  if (draft) rest.push(draft);
-  const source = labels.source.names[row.source_kind];
-  if (source) rest.push(source);
-  if (row.project_title) rest.push(row.project_title);
-  return { overdue, rest };
 }

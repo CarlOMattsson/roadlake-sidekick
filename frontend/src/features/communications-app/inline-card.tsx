@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
 import { Card } from "../mcp-apps/ui/card";
 import { OpenLink } from "../mcp-apps/ui/open-link";
 import { Row } from "../mcp-apps/ui/row";
 import { SkeletonRows } from "../mcp-apps/ui/states";
-import { cardKicker, cardRowMeta } from "./card-meta";
+import { cardKicker } from "./card-meta";
 import { coverageSummary } from "./coverage-line";
 import type { CommunicationsLabels } from "./labels";
+import { RowMeta, rowMetaParts, type MetaPart } from "./queue-row";
 import type { Queue } from "./queue-state";
 import { coverageOf } from "./sources";
 import type { ItemRow } from "./transport";
@@ -13,16 +13,23 @@ import type { ItemRow } from "./transport";
 /** Matters the card lists; the rest is behind its open link, so the card stays within one phone screen. */
 export const CARD_ROWS = 3;
 
-/** The row's meta: the overdue time in the overdue colour, then the rest, the source and project last (they clip first). */
-function meta(row: ItemRow, labels: CommunicationsLabels): ReactNode {
-  const { overdue, rest } = cardRowMeta(row, labels);
-  return (
-    <>
-      {overdue ? <span className="comm-card__overdue">{overdue}</span> : null}
-      {overdue && rest.length > 0 ? " · " : null}
-      {rest.join(" · ")}
-    </>
+/**
+ * The queue row's meta in the card's order: what the matter asks of the owner first and in full words ("Behöver
+ * beslut": no group heading says it here), then the rest. Every part that decides stands whole, on a second line where
+ * the card is narrow.
+ */
+function cardParts(row: ItemRow, labels: CommunicationsLabels): MetaPart[] {
+  const parts = rowMetaParts(row, labels, "mine").map((part) =>
+    part.need ? { ...part, text: labels.attention[part.need] } : part,
   );
+  const asks = (part: MetaPart) => part.ask === true || part.review === true;
+  const [first, ...rest] = [
+    ...parts.filter(asks),
+    ...parts.filter((part) => !asks(part)),
+  ];
+  if (!first) return [];
+  const text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
+  return [{ ...first, text }, ...rest];
 }
 
 /**
@@ -55,9 +62,14 @@ export function InlineCard({
     .filter((row) => row.state === "open" && row.responsibility === "me")
     .slice(0, CARD_ROWS);
   const more = Math.max(0, mine - shown.length);
+  // A draft that waits for review is said on its matter's row; the line counts only the ones no row shows.
+  const drafts = shown.filter(
+    (row) => row.draft?.state === "ready_for_review",
+  ).length;
+  const draftsElsewhere = Math.max(0, counts.drafts_ready - drafts);
   const elsewhere = [
-    counts.drafts_ready > 0
-      ? labels.cardDraftsToReview(counts.drafts_ready)
+    draftsElsewhere > 0
+      ? labels.cardDraftsToReview(draftsElsewhere, drafts > 0)
       : "",
     counts.open_by_responsibility.other > 0
       ? labels.cardWaitingOnOthers(counts.open_by_responsibility.other)
@@ -77,7 +89,7 @@ export function InlineCard({
             <Row
               key={row.id}
               primary={row.title}
-              secondary={meta(row, labels)}
+              secondary={<RowMeta parts={cardParts(row, labels)} />}
               navigates={onOpen !== undefined}
               onOpen={onOpen ? () => onOpen(row.id) : undefined}
             />

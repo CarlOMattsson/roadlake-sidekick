@@ -157,6 +157,7 @@ export function ControlApp({
   onModelContext,
   onOpen,
   onOpenFull,
+  onSwitchPhone,
   titled = true,
   heading = false,
   shellBack = true,
@@ -201,6 +202,8 @@ export function ControlApp({
    * link, and lists all the rows of a tab.
    */
   onOpenFull?: (view: ControlViewName) => void;
+  /** Opens the phone's screen about switching to a new one (connections-view.tsx). */
+  onSwitchPhone?: () => void;
 }) {
   // Connections only where the host has list_connections (the phone does not).
   const [view, setView] = useState<ControlViewName>(
@@ -473,6 +476,7 @@ export function ControlApp({
               onData={onConnections}
               onModelContext={onModelContext}
               onOpenFull={openFull}
+              onSwitchPhone={onSwitchPhone}
               full={heading}
             />
           ) : null}

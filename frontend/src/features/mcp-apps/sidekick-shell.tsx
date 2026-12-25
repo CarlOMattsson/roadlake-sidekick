@@ -37,7 +37,7 @@ import {
   ShortcutHelpOpenerContext,
   ShortcutRegistryContext,
 } from "@/features/mcp-apps/ui/shortcut-registry";
-import { useRevealOnFocus } from "@/features/mcp-apps/ui/reveal";
+import { focusInPlace, useRevealOnFocus } from "@/features/mcp-apps/ui/reveal";
 import { ShortcutHelp } from "@/features/mcp-apps/ui/shortcut-help";
 import { useShortcuts } from "@/features/mcp-apps/ui/shortcuts";
 import { useViewPicker } from "@/features/mcp-apps/ui/view-picker";
@@ -431,7 +431,8 @@ export function SidekickShell({
     );
     if (heading) {
       if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
+      // The page stands where this layer was left (the restore above), and stays there.
+      focusInPlace(heading);
     } else pane?.focus({ preventScroll: true });
   }, [nav.active, shownId, takeRow]);
 

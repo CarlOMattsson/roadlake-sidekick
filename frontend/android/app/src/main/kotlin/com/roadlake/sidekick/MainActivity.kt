@@ -11,6 +11,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.getcapacitor.BridgeActivity
 import com.roadlake.sidekick.companion.SidekickNativePlugin
+import com.roadlake.sidekick.interruptions.SidekickAttentionPlugin
 import com.roadlake.sidekick.push.PushChannels
 import com.roadlake.sidekick.widget.WidgetLocale
 import com.roadlake.sidekick.widget.WidgetLocaleStore
@@ -19,6 +20,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Local plugins are registered before the bridge is created.
         registerPlugin(SidekickNativePlugin::class.java)
+        registerPlugin(SidekickAttentionPlugin::class.java)
         super.onCreate(savedInstanceState)
         PushChannels.create(this)
     }

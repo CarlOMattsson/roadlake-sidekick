@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The notification listener (ADR-017). It asks for no permission of its own: notification access is the owner's switch in
+  Android, and
+  BIND_NOTIFICATION_LISTENER_SERVICE means that only the system can bind the service.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <service
+            android:name=".AttentionListenerService"
+            android:exported="false"
+            android:label="@string/attention_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

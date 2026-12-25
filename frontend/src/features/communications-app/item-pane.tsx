@@ -11,13 +11,15 @@ import { Menu, MenuItem, menuButtonKeys } from "../mcp-apps/ui/menu";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { ReceiptBar, useReceipt } from "../mcp-apps/ui/receipt";
 import { ErrorNotice, SkeletonRows } from "../mcp-apps/ui/states";
+import { endReplyHandovers } from "./claude-handover";
 import { dayText } from "./days";
 import type { CommunicationsLabels } from "./labels";
 import { LinkSheet } from "./link-picker";
 import { LinksSection, linksOf } from "./links-section";
-import { MatterAnswers, MatterChips } from "./matter-props";
+import { MatterAnswers, MatterChips, MatterState } from "./matter-props";
 import { MatterNote, TitleEdit } from "./matter-note";
 import { SourceSection } from "./source-section";
+import { useMatterEdits } from "./use-matter-edits";
 import type {
   CommunicationsTransport,
   ItemChangeRow,
@@ -62,6 +64,7 @@ export function ItemPane({
   onWritten,
   draft,
   draftWaits,
+  replySent,
   children,
 }: {
   labels: CommunicationsLabels;
@@ -89,6 +92,8 @@ export function ItemPane({
   draft?: ReactNode;
   /** A reply waits for the owner or is on its way. */
   draftWaits?: boolean;
+  /** The matter's latest reply has been sent. */
+  replySent?: boolean;
   /** The draft under the matter (two panes). */
   children?: ReactNode;
 }) {
@@ -96,8 +101,6 @@ export function ItemPane({
   const m = labels.matterView;
   const item = open.read?.item;
   const receipt = useReceipt(item?.id);
-  const [note, setNote] = useState<string | undefined>(undefined);
-  const [title, setTitle] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<WriteOutcome>(undefined);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -130,36 +133,27 @@ export function ItemPane({
   const head = onBack ? (
     <BackHeader label={labels.back} onBack={onBack} actions={more} />
   ) : null;
-  async function write(changes: ItemChanges, clear?: ItemChangeRow["clear"]) {
+  async function write(
+    changes: ItemChanges,
+    clear?: ItemChangeRow["clear"],
+    since?: number,
+  ) {
     setBusy(true);
     setOutcome(undefined);
-    const result = await open.write(changes, clear);
+    const result = await open.write(changes, clear, since);
     setBusy(false);
     setOutcome(result);
     if (result === "saved") onWritten();
     return result;
   }
-  async function saveNote() {
-    if (note === undefined) return;
-    const text = note.trim();
-    const result = await write(
-      text ? { note: text } : {},
-      text ? undefined : ["note"],
-    );
-    if (result === "saved") {
-      setNote(undefined);
-      receipt.show({ message: m.noteSaved });
-    }
-  }
-  async function saveTitle() {
-    const text = (title ?? "").trim();
-    if (!item || !text || text === item.title) return setTitle(undefined);
-    const result = await write({ title: text });
-    if (result === "saved") {
-      setTitle(undefined);
-      receipt.show({ message: m.titleSaved });
-    }
-  }
+  const edits = useMatterEdits(item, write, (field) =>
+    receipt.show({ message: field === "note" ? m.noteSaved : m.titleSaved }),
+  );
+  const { note, title } = edits;
+  const editTitle = () => {
+    setMenuOpen(false);
+    edits.editTitle();
+  };
   /** Links `kind` to `to` (or removes it), with Ångra back to the link it had. */
   async function relink(
     kind: LinkKind,
@@ -198,6 +192,7 @@ export function ItemPane({
         trashKey.current.key,
       );
       trashKey.current = undefined;
+      for (const one of open.read?.drafts ?? []) endReplyHandovers(one.id);
       open.dropSourceText();
       setTrashed({ id: item.id, version, busy: false, failed: false });
       onWritten();
@@ -324,11 +319,6 @@ export function ItemPane({
   const control =
     onNavigate && roomEnabled("control") ? controlEntry(appLocale()) : null;
   const linkable = Boolean(api.search);
-  const editTitle = () => {
-    setMenuOpen(false);
-    setTitle(item.title);
-  };
-
   return (
     <article className="comm-item" aria-labelledby={`${id}-title`}>
       {head}
@@ -392,8 +382,8 @@ export function ItemPane({
           title={title}
           labels={labels}
           busy={busy}
-          onTitle={setTitle}
-          onSave={() => void saveTitle()}
+          onTitle={edits.setTitle}
+          onSave={() => void edits.saveTitle()}
         />
       ) : (
         <div className="comm-item__head">
@@ -414,20 +404,8 @@ export function ItemPane({
           {onBack ? null : more}
         </div>
       )}
-      {item.state !== "open" ? (
-        <p className="comm-item__meta">
-          {item.state === "deferred" && item.deferred_until
-            ? labels.stateLine.deferred(
-                dayText(item.deferred_until, labels.dateLocale),
-              )
-            : item.resolved_at
-              ? labels.stateLine.resolved(
-                  dayText(item.resolved_at, labels.dateLocale),
-                )
-              : labels.states[item.state]}
-        </p>
-      ) : null}
-      {outcome === "stale" ? (
+      <MatterState item={item} labels={labels} />
+      {outcome === "stale" || edits.changedUnder ? (
         <MessageBox severity="warning" title={labels.itemChanged}>
           {note !== undefined ? labels.itemChangedBody : null}
         </MessageBox>
@@ -444,8 +422,8 @@ export function ItemPane({
         labels={labels}
         busy={busy}
         draft={note}
-        onDraft={setNote}
-        onSave={() => void saveNote()}
+        onDraft={edits.writeNote}
+        onSave={() => void edits.saveNote()}
       />
       <SourceSection
         item={item}
@@ -465,22 +443,26 @@ export function ItemPane({
               : labels.saveFailed}
         </p>
       ) : null}
-      <MatterChips
-        item={item}
-        labels={labels}
-        busy={busy}
-        write={write}
-        onWho={(from, followUp) => {
-          if (!followUp) return;
-          receipt.show({
-            message: m.waiting(dayText(followUp, labels.dateLocale)),
-            undo: {
-              label: labels.undo,
-              onUndo: () => write({ responsibility: from }, ["follow_up_on"]),
-            },
-          });
-        }}
-      />
+      {/* A resolved matter needs nothing and is on nobody: what it was comes back with "Open again". */}
+      {item.state === "resolved" ? null : (
+        <MatterChips
+          item={item}
+          labels={labels}
+          busy={busy}
+          replySent={replySent}
+          write={write}
+          onWho={(from, followUp) => {
+            if (!followUp) return;
+            receipt.show({
+              message: m.waiting(dayText(followUp, labels.dateLocale)),
+              undo: {
+                label: labels.undo,
+                onUndo: () => write({ responsibility: from }, ["follow_up_on"]),
+              },
+            });
+          }}
+        />
+      )}
       <MatterAnswers
         item={item}
         labels={labels}

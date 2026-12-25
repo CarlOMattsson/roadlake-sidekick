@@ -1,0 +1,304 @@
+/* The interruptions screen (attention-screen.tsx), on top of settings-panel.css. Design tokens only. */
+.mobile-attention {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sk-s2);
+}
+
+.mobile-attention .mobile-settings__section {
+  margin-bottom: 0;
+}
+
+.mobile-attention .mobile-settings__actions {
+  margin-top: 0;
+}
+
+/* The state line and its notices; it takes the focus after an action that changed it, and draws no ring then. */
+.mobile-attention__state {
+  display: grid;
+  gap: var(--sk-s2);
+}
+
+.mobile-attention__state:empty {
+  display: none;
+}
+
+.mobile-attention__state:focus {
+  outline: none;
+}
+
+.mobile-attention__facts,
+.mobile-attention__apps,
+.mobile-attention__gaps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mobile-attention__facts {
+  display: grid;
+  gap: var(--sk-s2);
+}
+
+.mobile-attention__facts dt {
+  font: var(--sk-type-label);
+  font-weight: var(--sk-weight-semibold);
+}
+
+.mobile-attention__facts dd {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+
+/* The two figures side by side, each a number, its name and what it is; under each other when they do not fit. The
+   number stands before its name on one line, and the interruptions, what the screen is about, are the larger. */
+.mobile-attention__totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sk-s2) var(--sk-s5);
+  margin: var(--sk-s2) 0 0;
+}
+
+.mobile-attention__totals > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: var(--sk-s1);
+}
+
+.mobile-attention__totals dt {
+  grid-area: 1 / 2;
+  font: var(--sk-type-row);
+}
+
+.mobile-attention__totals dd {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.mobile-attention__totals .mobile-attention__number {
+  grid-area: 1 / 1;
+  font: var(--sk-type-row);
+  font-variant-numeric: tabular-nums;
+}
+
+.mobile-attention__totals > div[data-strong] dt {
+  font: var(--sk-type-section);
+}
+
+.mobile-attention__totals > div[data-strong] .mobile-attention__number {
+  font: var(--sk-type-title);
+}
+
+/* An app: its name and count on one line, the bar, and what to do about it. The whole of it is the button. */
+.mobile-attention__app + .mobile-attention__app {
+  border-top: var(--sk-hairline) solid var(--sk-line);
+}
+
+.mobile-attention__name {
+  margin: 0;
+  font: inherit;
+}
+
+.mobile-attention__open {
+  display: grid;
+  gap: var(--sk-s1);
+  width: 100%;
+  min-height: var(--sk-tap-lg);
+  padding: var(--sk-s3) 0;
+  border: 0;
+  background: none;
+  color: var(--sk-fg);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The count goes under the name when large text leaves too little beside it, and ⌄ stays on the end edge. */
+.mobile-attention__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sk-s2);
+}
+
+.mobile-attention__label {
+  flex: 1 1 8rem;
+  min-width: 0;
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.mobile-attention__count {
+  flex: none;
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.mobile-attention__unit {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+
+.mobile-attention__line > svg {
+  flex: none;
+  width: var(--sk-chevron);
+  height: var(--sk-type-row-line);
+  margin-inline-start: auto;
+  margin-inline-end: -6px;
+  color: var(--sk-muted);
+}
+
+.mobile-attention__open[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* The bar against the app that interrupted most: ink where something could be silenced, grey for what is best left
+   alone. The words under it say the same. */
+.mobile-attention__track {
+  display: block;
+  height: 6px;
+}
+
+.mobile-attention__track > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--sk-fg) 50%, var(--sk-bg));
+}
+
+.mobile-attention__app[data-silence] .mobile-attention__track > span {
+  background: var(--sk-fg);
+}
+
+.mobile-attention__advice {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  overflow-wrap: anywhere;
+}
+
+.mobile-attention__app[data-silence] .mobile-attention__advice {
+  color: var(--sk-fg);
+}
+
+.mobile-attention__channels {
+  display: grid;
+  gap: var(--sk-s2);
+  padding-bottom: var(--sk-s4);
+}
+
+.mobile-attention__channels[hidden] {
+  display: none;
+}
+
+/* A channel: what it did on the start and the way to Android on the end, under each other when the words need the row. */
+.mobile-attention__channel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s1) var(--sk-s3);
+}
+
+.mobile-attention__words {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mobile-attention__channel h5 {
+  margin: 0;
+  font: var(--sk-type-label);
+  font-weight: var(--sk-weight-semibold);
+}
+
+/* The way out to Android, with the arrow that leaves the app. */
+.mobile-attention__out {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s2);
+}
+
+.mobile-attention__out > svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* A text button with no edge starts on the content edge, like the lines above it. */
+.mobile-attention__link.mobile-attention__link {
+  align-self: flex-start;
+  margin-inline-start: -0.9rem;
+  text-align: start;
+}
+
+/* A filled button and a text button beside it; when they do not fit, the text starts on the content edge under it. */
+.mobile-attention__pair {
+  column-gap: var(--sk-s5);
+}
+
+/* The folds read as the app's fold rows: the text, ⌄ on the content edge, 48 to tap. */
+.mobile-attention__folds {
+  margin-top: var(--sk-s4);
+}
+
+.mobile-attention__fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+  min-height: var(--sk-tap-lg);
+  font: var(--sk-type-row);
+  list-style: none;
+  cursor: pointer;
+}
+
+.mobile-attention__fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.mobile-attention__fold summary > svg {
+  flex: none;
+  width: var(--sk-chevron);
+  height: var(--sk-chevron);
+  margin-inline-end: -6px;
+  color: var(--sk-muted);
+}
+
+.mobile-attention__fold[open] summary > svg {
+  transform: rotate(180deg);
+}
+
+.mobile-attention__folded {
+  display: grid;
+  justify-items: start;
+  gap: var(--sk-s2);
+  padding-bottom: var(--sk-s3);
+}
+
+.mobile-attention__gaps {
+  display: grid;
+  gap: var(--sk-s2);
+}
+
+.mobile-attention__gaps li {
+  display: grid;
+}
+
+.mobile-attention__when {
+  font: var(--sk-type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.mobile-attention__confirm {
+  margin-top: 0;
+}
+
+@media (forced-colors: active) {
+  .mobile-attention__track > span,
+  .mobile-attention__app[data-silence] .mobile-attention__track > span {
+    background: CanvasText;
+  }
+}

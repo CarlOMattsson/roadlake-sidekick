@@ -160,7 +160,7 @@ const homeEn = {
       `the reply is a draft in ${service}, not sent`,
     unsentElsewhere: (service: string) =>
       `The reply is a draft in ${service}, not sent.`,
-    unsentSaved: (time: string) => `Saved ${time}`,
+    unsentSaved: (time: string) => `Saved ${time}, according to Claude`,
     /** A decision about the matter's draft whose answer was lost: the matter tells, with Check status. */
     draftAwaiting: "your decision on the draft awaits confirmation",
     priority: "it’s among your priorities",
@@ -333,7 +333,7 @@ const homeSv: HomeLabels = {
       `svaret ligger som utkast i ${service}, inte skickat`,
     unsentElsewhere: (service) =>
       `Svaret ligger som utkast i ${service}, inte skickat.`,
-    unsentSaved: (time) => `Sparat ${time}`,
+    unsentSaved: (time) => `Sparat ${time} enligt Claude`,
     draftAwaiting: "ditt beslut om utkastet inväntar besked",
     priority: "står bland dina prioriteringar",
     openTask: "Öppna uppgiften",

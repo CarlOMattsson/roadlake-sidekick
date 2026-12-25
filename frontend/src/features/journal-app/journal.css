@@ -1485,7 +1485,7 @@ button.journal-entry-card {
 }
 .sidekick-journal .journal-draft-resume__chevron {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1 / span 3;
   display: grid;
   place-items: center;
   color: var(--sk-muted);

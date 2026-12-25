@@ -19,7 +19,7 @@ The app is in daily use on a real phone against a real server. It is also built 
 - **Share to Sidekick:** share a link or a text from another app to Sidekick. A small sheet shows what you shared and a title you can edit. You choose Task, Today's journal or, when the server has the Library turned on, Library. Nothing is written until you press Save. A shared link starts on Library when it is offered. Without a network the save waits on the phone and is sent when there is one (a Library save and a journal entry wait in an encrypted file that is removed once the server has taken them), and a save the server refuses stays visible with its title, to copy, try again or remove. A phone paired before the Library existed needs one permission once: `python -m sidekick.companion.cli grant --device-id ID --scope companion:library:write`. Without it the sheet says so and keeps your text. The app has no Library screen yet.
 - **Trash:** you can move a task, a journal entry or a shopping item to the trash and undo it at once. Under Settings you see what is in the trash, and you can restore it. A task can also be deleted for good there, after a confirmation, if the phone has been given the separate permission for it. A task that still has steps or links must have them removed in Claude first. Journal entries and shopping items can never be deleted for good, not from the app and not from Claude. Deleting for good needs a connection.
 - **The Today widget:** today's tasks on your home screen. [Read about the widget and reminders](today-widget.md).
-- **Settings:** notification status, a test notification, the app's language, what the room bar shows, the phone's connection, the option to disconnect the phone and the license key.
+- **Settings:** notification status, a test notification, the app's language, what the room bar shows, the phone's connection, switching phones, the option to disconnect the phone and the license key.
 
 ## What the app does not do
 
@@ -53,6 +53,15 @@ Every command is in the operations guide. [Read how to install and pair the Andr
 ## Find Settings
 
 Settings is the last item in the ⋯ menu of every room. There you see whether notifications work, and you can send a test notification. A line about the lock screen, saying that it shows titles only if your phone allows sensitive content there, is shown only when notifications are on.
+
+## Switch phones
+
+1. Pair the new phone.
+2. On the old phone, open Settings and choose "Switch phones". You can also open it from the phone's own row under Connections.
+3. The screen counts what is still on the phone, by kind: changes waiting to be sent, changes the server did not accept, drafts that are only on the phone and changes that got no answer. It does not show their content.
+4. When it says "Everything has arrived", nothing is waiting and the server has answered. Then disconnect the old phone.
+
+If the server does not answer, or if something saved on the phone cannot be read, the screen says so and gives no receipt. If the connection has been revoked from the server, the pairing form appears and says how many changes did not arrive. Text in a form you have not saved is not counted. You can disconnect the phone at any time, but what has not been sent is then lost. The question first says how many changes that is, or that they could not be counted.
 
 ## Disconnect a phone
 

@@ -17,6 +17,9 @@ import {
   type SourceText,
 } from "./use-source-text";
 
+/** What is known of the time the owner was away: it is being read, or it could not be read. */
+export type News = "fetching" | "unknown";
+
 export type OpenItem = {
   phase: "reading" | "ready" | "failed" | "gone";
   /** The matter as read, without its source text: that is only in `sourceText`. */
@@ -34,16 +37,26 @@ export type OpenItem = {
   clock: ServerClock | undefined;
   /** The last try to read the matter again failed: what is shown may be older than what the server holds. */
   behind: boolean;
+  /** The owner came back to the matter (see `refresh`) and what happened meanwhile is not known yet. */
+  news: News | undefined;
   cause?: unknown;
   /** Reads the matter again in place (a poll said it changed, Try again). */
   reload: () => void;
+  /** The same when the owner comes back to the app: until the answer, what is shown is said as what may be past. */
+  refresh: () => void;
+  /**
+   * A write of the owner's was saved: a read still on its way may be from before it and would put back what was there,
+   * so it is asked again.
+   */
+  overtake: () => void;
   /**
    * Changes the open matter at the version read. Resolves "saved", "stale" (someone else changed it: it is read again
-   * and the caller says so) or "failed".
+   * and the caller says so) or "failed". `since` names an earlier version the change was made on.
    */
   write: (
     changes: ItemChanges,
     clear?: ItemChangeRow["clear"],
+    since?: number,
   ) => Promise<"saved" | "stale" | "failed">;
 };
 
@@ -63,6 +76,7 @@ export function useOpenItem(
     read?: ItemRead;
     clock?: ServerClock;
     behind?: boolean;
+    news?: News;
     cause?: unknown;
   }>({ id, phase: "reading" });
   const asked = useRef(0);
@@ -100,7 +114,11 @@ export function useOpenItem(
             isGone(cause)
               ? { id: target, phase: "gone", clock: prev.clock }
               : keep && prev.read
-                ? { ...prev, behind: true }
+                ? {
+                    ...prev,
+                    behind: true,
+                    news: prev.news && "unknown",
+                  }
                 : { id: target, phase: "failed", cause },
           );
         },
@@ -115,6 +133,10 @@ export function useOpenItem(
   }, [id, fetch]);
 
   const reload = useCallback(() => fetch(id, true), [fetch, id]);
+  const refresh = useCallback(() => {
+    setState((prev) => (prev.read ? { ...prev, news: "fetching" } : prev));
+    reload();
+  }, [reload]);
 
   /** Makes the read on its way count for nothing; whether there was one. */
   const stopReading = useCallback(() => {
@@ -123,10 +145,13 @@ export function useOpenItem(
     reading.current = false;
     return was;
   }, []);
+  const overtake = useCallback(() => {
+    if (stopReading()) reload();
+  }, [reload, stopReading]);
   const dropSourceText = useCallback(() => {
     drop();
-    if (stopReading()) reload();
-  }, [drop, reload, stopReading]);
+    overtake();
+  }, [drop, overtake]);
   const eraseSourceText = useCallback(
     async (erase: () => Promise<void>) => {
       const stopped = stopReading();
@@ -149,12 +174,16 @@ export function useOpenItem(
     readRef.current = state.read;
   });
   const write = useCallback(
-    async (changes: ItemChanges, clear?: ItemChangeRow["clear"]) => {
+    async (
+      changes: ItemChanges,
+      clear?: ItemChangeRow["clear"],
+      since?: number,
+    ) => {
       const held = readRef.current?.item;
       if (!held) return "failed" as const;
       const row: ItemChangeRow = {
         item_id: held.id,
-        expected_version: held.version,
+        expected_version: since ?? held.version,
         changes,
         ...(clear && clear.length > 0 ? { clear } : {}),
       };
@@ -165,6 +194,7 @@ export function useOpenItem(
           pending.current.key,
         );
         pending.current = undefined;
+        overtake();
         const rows = saved.items.map((one) => one.item);
         onRows(rows);
         const fresh = rows.find((one) => one.id === held.id);
@@ -198,7 +228,7 @@ export function useOpenItem(
         return "failed" as const;
       }
     },
-    [dropSourceText, onRows, reload],
+    [dropSourceText, onRows, overtake, reload],
   );
 
   return {
@@ -209,8 +239,11 @@ export function useOpenItem(
     eraseSourceText,
     clock: state.clock,
     behind: state.behind === true,
+    news: state.news,
     cause: state.cause,
     reload,
+    refresh,
+    overtake,
     write,
   };
 }

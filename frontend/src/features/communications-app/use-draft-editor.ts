@@ -17,7 +17,7 @@ import { confirmationRefusalOfError } from "../mcp-apps/ui/confirmation-text";
 import { maybeConnection } from "../mcp-apps/ui/states";
 import { useUnsavedGuard } from "../mcp-apps/unsaved-guard";
 import { draftReducer, editorFrom, type DraftEditor } from "./draft-state";
-import { openDraft, type ServerDraft } from "./server-draft";
+import { openDraft, sentDraft, type ServerDraft } from "./server-draft";
 import { saveWrite, shouldAutosave } from "./draft-save";
 import { stateEnd } from "./queue-state";
 import { useServerAlarm, type ServerClock } from "./server-clock";
@@ -43,6 +43,8 @@ export type DraftEditorApi = {
   save: (nextState?: DraftState) => void;
   keepMine: () => void;
   takeTheirs: () => void;
+  /** The owner says they have seen what took the place of what they were shown (DraftEditor.unseen). */
+  seen: (shown: { id: string; digest: string }) => void;
   /**
    * The owner's decision about the draft on screen. Does nothing while another is on its way, the copy is old, or an
    * earlier decision about the matter may have been recorded (`uncertain`).
@@ -178,7 +180,7 @@ export function useDraftEditor({
   useEffect(() => {
     if (!read || read.item.id !== itemId) return;
     const draft = openDraft(read.drafts, read.decisions);
-    dispatch({ type: "loaded", draft });
+    dispatch({ type: "loaded", draft, sent: sentDraft(read.drafts) });
     const held = uncertainWrite(DECIDE, itemId);
     if (!held || held.checking || held.state === "not_done") return;
     if (movedOn(draft, held.mark))
@@ -268,6 +270,7 @@ export function useDraftEditor({
       if (holdsWrites(uncertainWrite(DECIDE, deps.current.itemId))) return;
       if (current.saving || current.dirty || current.stale || current.conflict)
         return;
+      if (decision === "approve" && current.unseen) return;
       // A key of its own for every tap: a used one decides nothing, and is refused when the draft has moved on. After a
       // lost answer or a refusal the matter says how it went.
       send({
@@ -358,6 +361,10 @@ export function useDraftEditor({
     retryDecision,
     keepMine: useCallback(() => dispatch({ type: "keepMine" }), []),
     takeTheirs: useCallback(() => dispatch({ type: "takeTheirs" }), []),
+    seen: useCallback(
+      ({ id, digest }) => dispatch({ type: "seen", id, digest }),
+      [],
+    ),
     summary: useCallback(
       (summary) => dispatch({ type: "summary", summary }),
       [],

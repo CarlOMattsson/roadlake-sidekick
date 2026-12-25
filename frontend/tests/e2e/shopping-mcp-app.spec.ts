@@ -162,7 +162,8 @@ test("sandboxed MCP App initializes, reads and writes through the host on a mobi
     0,
   );
   // Enter in the add field (one line in the inline view) adds the items. The App iframe has no allow-forms, so a form submit would be blocked.
-  const addField = app.getByRole("textbox", { name: "Items", exact: true });
+  await app.getByRole("button", { name: "Add item", exact: true }).click();
+  const addField = app.getByRole("textbox", { name: "Add item", exact: true });
   await addField.fill("Bread");
   await addField.press("Enter");
   await expect(app.getByText("Bread", { exact: true })).toBeVisible();

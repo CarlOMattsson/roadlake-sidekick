@@ -375,6 +375,7 @@ export function ShoppingRoom(props: RoomProps) {
       labels={labels}
       fullscreen={fullscreen}
       refreshKey={props.refreshKey}
+      active={props.active}
       store={batchList === undefined ? shop : undefined}
       // Inline, also when fullscreen is on offer: a list chosen from the picker folds to the short card. A shop
       // view and the fullscreen view are not compact.

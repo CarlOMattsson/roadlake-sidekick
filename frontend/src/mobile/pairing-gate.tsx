@@ -6,15 +6,18 @@
  * A pairing link (`sidekick://pair?server=…&code=…`, printed by the server's pairing command) fills in both fields and
  * asks "Connect to <host>?". It never pairs by itself, because any app or page can open such a link.
  *
- * When the server refuses the stored credential (`pairingLost`), the gate returns to the form with a line saying so.
+ * When the server refuses the stored credential (`pairingLost`), the gate returns to the form with a line saying so,
+ * and, when the app had counted unsent changes (`atStake`), how many of them did not arrive.
  * The app inside disconnects the phone itself through `PairingGateContext` (the settings' `unpair`): the gate
  * then returns to the form with a line that says the phone is disconnected.
  */
 import {
   createContext,
   Fragment,
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -42,6 +45,11 @@ type Note = "lost" | "unpaired" | "unpairedUnconfirmed";
 export const PairingGateContext = createContext<
   | {
       unpaired: (serverRevoked: boolean) => void;
+      /**
+       * How many unsent changes the phone holds now, told by the screen about switching phones; zero takes it back. If the
+       * server refuses the credential while it stands, the form says that many did not arrive. Stable across renders.
+       */
+      atStake: (unsent: number) => void;
       /**
        * A pairing link reached a phone that is already paired and was dropped: the line the app shows once to say so,
        * with the label of the button that dismisses it. Absent when there is nothing to say.
@@ -79,6 +87,11 @@ export function PairingGate({
   const labels = pairingLabelsFor(locale);
   const [phase, setPhase] = useState<Phase>("reading");
   const [note, setNote] = useState<Note | undefined>();
+  const held = useRef(0);
+  const [undelivered, setUndelivered] = useState(0);
+  const atStake = useCallback((unsent: number) => {
+    held.current = unsent;
+  }, []);
   const [epoch, setEpoch] = useState(0);
   const [attempt, setAttempt] = useState(0);
   // The server the phone is paired to, as the last status said it, and a link that was dropped because of it.
@@ -137,6 +150,9 @@ export function PairingGate({
   // The server refused the credential: back to the form.
   useEffect(() => {
     const handle = native.addListener("pairingLost", () => {
+      // Taken now: the screen that counted is on its way out.
+      if (held.current > 0) setUndelivered(held.current);
+      held.current = 0;
       setNote("lost");
       setPhase("unpaired");
     });
@@ -168,8 +184,9 @@ export function PairingGate({
           }
         : undefined,
       dismissLinkNotice: () => setLinkDropped(false),
+      atStake,
     }),
-    [linkDropped, serverHost, labels],
+    [linkDropped, serverHost, labels, atStake],
   );
 
   if (phase === "paired")
@@ -203,11 +220,20 @@ export function PairingGate({
           native={native}
           labels={labels}
           locale={locale}
-          note={[note && labels[note], shareNote].filter(Boolean).join(" ")}
+          note={[
+            note && labels[note],
+            note === "lost" &&
+              undelivered > 0 &&
+              labels.undelivered(undelivered),
+            shareNote,
+          ]
+            .filter(Boolean)
+            .join(" ")}
           link={link?.link}
           onPaired={() => {
             setLink(undefined);
             setNote(undefined);
+            setUndelivered(0);
             setEpoch((value) => value + 1);
             setPhase("paired");
           }}

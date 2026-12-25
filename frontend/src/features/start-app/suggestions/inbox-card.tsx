@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 
 import type { RoomTarget } from "../../mcp-apps/room-types";
 import { ApproveGroup } from "../../mcp-apps/ui/approve-group";
@@ -8,23 +8,28 @@ import { AppFrame } from "../../mcp-apps/ui/layout";
 import { OpenLink } from "../../mcp-apps/ui/open-link";
 import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
 import { ErrorNotice, SkeletonRows } from "../../mcp-apps/ui/states";
+import { useRead } from "../../mcp-apps/ui/use-read";
 import type { SuggestionLabels } from "./labels";
 import {
   inboxOf,
   MAX_PER_CONFIRMATION,
+  payloadChanges,
   suggestionTitle,
+  wholeSuggestion,
   type DecisionsResult,
+  type SuggestionDetail,
   type SuggestionItem,
   type SuggestionPage,
 } from "./model";
-import { ReviewCard, useInbox } from "./inbox";
+import { useInbox } from "./inbox";
+import { ReviewCard } from "./review-card";
 import type { SuggestionTransport } from "./transport";
 import { useDecisions } from "./use-decisions";
 import "./suggestions.css";
 
 /**
  * The inbox as an inline card in the conversation (list_suggestions): the first safe group with its one button (at
- * most three per confirmation), or else the first card to review, and "Öppna Förslag · n till ›". Each answer works
+ * most three per confirmation), or else the first card to review, and "Öppna alla 7 förslag ›" when more waits. Each answer works
  * in the card without a new turn of the model, with Ångra in the card's receipt bar. Never more than one group or one
  * card, so the card stays within a phone's card height.
  */
@@ -74,20 +79,27 @@ export function SuggestionsCard({
     );
 
   const { groups, review } = inboxOf(read.page);
-  const group = groups[0];
+  // A group of one is a lone suggestion: it is read in full before it can be approved.
+  const lone = groups[0]?.items.length === 1 ? groups[0].items[0] : undefined;
+  const group = lone ? undefined : groups[0];
+  const first = lone ?? review[0];
   const waiting =
     groups.reduce((sum, entry) => sum + entry.items.length, 0) + review.length;
   const shown = group
     ? Math.min(group.items.length, MAX_PER_CONFIRMATION)
-    : review.length > 0
+    : first
       ? 1
       : 0;
-  const rest = waiting - shown;
+  // More than this page holds (or than this connection may read): how many there are in all is not known here.
+  const unread = read.page.next_cursor !== null || read.page.hidden > 0;
   const foot = onOpenFull ? (
     <CardFoot>
       <OpenLink
-        label={t.openInbox}
-        more={rest > 0 ? t.moreWaiting(rest) : undefined}
+        label={
+          waiting > shown || unread
+            ? t.openAll(unread ? undefined : waiting)
+            : t.openInbox
+        }
         onOpen={() => onOpenFull()}
       />
     </CardFoot>
@@ -135,18 +147,16 @@ export function SuggestionsCard({
     );
   }
 
-  const first = review[0];
   if (first)
     return (
       <InlineFrame>
         <div className="start-card-single">
-          <ReviewCard
+          <LoneSuggestion
+            key={`${first.id}:${first.version}`}
+            api={api}
             item={first}
             t={t}
-            state={decisions.card(first.id)}
-            onAnswer={(answer, confirmed) =>
-              decisions.answer(first, answer, confirmed)
-            }
+            decisions={decisions}
             onOpen={
               onOpenFull
                 ? () =>
@@ -174,6 +184,54 @@ export function SuggestionsCard({
         {foot}
       </div>
     </InlineFrame>
+  );
+}
+
+/**
+ * One suggestion of the inbox alone on the card. The list has only its line, so it is read in full first (a skeleton
+ * holds its place, so no button changes under a finger); where that fails the card leads to the suggestion instead.
+ */
+function LoneSuggestion({
+  api,
+  item,
+  t,
+  decisions,
+  onOpen,
+  onOpenRecord,
+}: {
+  api: SuggestionTransport;
+  item: SuggestionItem;
+  t: SuggestionLabels;
+  decisions: ReturnType<typeof useDecisions>;
+  onOpen?: () => void;
+  onOpenRecord?: (target: RoomTarget) => void;
+}) {
+  const read = useCallback(
+    () => api.get(item.id).then((result) => wholeSuggestion(result.suggestion)),
+    [api, item.id],
+  );
+  const [state] = useRead(read);
+  if (state.phase === "reading")
+    return (
+      <div className="sk-card" aria-busy="true">
+        <p className="sk-eyebrow">{t.kicker}</p>
+        <SkeletonRows rows={2} glyph={false} />
+      </div>
+    );
+  const detail = state.phase === "ready" ? state.value : undefined;
+  const card = detail ?? item;
+  return (
+    <ReviewCard
+      item={card}
+      changes={detail && payloadChanges(detail, t)}
+      t={t}
+      state={decisions.card(item.id)}
+      onAnswer={(answer, confirmed) =>
+        decisions.answer(card, answer, confirmed)
+      }
+      onOpen={onOpen}
+      onOpenRecord={onOpenRecord}
+    />
   );
 }
 
@@ -228,22 +286,23 @@ function InlineFrame({ children }: { children: ReactNode }) {
 }
 
 /**
- * One suggestion inline (get_suggestion in the chat): the decision card with its answers, its title leading to the
+ * One suggestion inline (get_suggestion in the chat): the decision card with what approving would set and its answers, its title leading to the
  * suggestion in the full view, and Ångra in the card's receipt bar.
  */
 export function SuggestionInlineCard({
   api,
   t,
-  detail,
+  detail: answered,
   onOpenFull,
   onOpenRecord,
 }: {
   api: SuggestionTransport;
   t: SuggestionLabels;
-  detail: SuggestionItem;
+  detail: SuggestionDetail;
   onOpenFull?: (target?: RoomTarget) => void;
   onOpenRecord?: (target: RoomTarget) => void;
 }) {
+  const detail = wholeSuggestion(answered);
   const receipt = useReceipt(detail.id);
   const decisions = useDecisions({
     api,
@@ -256,6 +315,7 @@ export function SuggestionInlineCard({
     <InlineFrame>
       <ReviewCard
         item={detail}
+        changes={payloadChanges(detail, t)}
         t={t}
         state={decisions.card(detail.id)}
         onAnswer={(answer, confirmed) =>

@@ -1,0 +1,54 @@
+/* Switching phones (phone-switch.tsx), on the settings' own classes. Design tokens only. */
+
+.mobile-switch__intro {
+  margin-top: var(--sk-s2);
+}
+
+/* The state in a sentence, over what it counts: the verdict on a line of its own. */
+.mobile-switch__status {
+  margin-top: var(--sk-s3);
+}
+
+.mobile-switch__headline {
+  display: block;
+  font-weight: var(--sk-weight-semibold);
+}
+
+.mobile-switch__after {
+  margin-top: var(--sk-s2);
+}
+
+/* The card of what was not sent stands in the list here, so it takes the list's edges and not the screen's. */
+.mobile-switch__group .mobile-queue-notice {
+  margin: var(--sk-s2) 0 0;
+}
+
+.mobile-switch__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The kind on the start, its count on the end. A long kind wraps; the count keeps its place on the first line. */
+.mobile-switch__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sk-s3);
+  padding-block: var(--sk-s1);
+  font: var(--sk-type-row);
+}
+
+.mobile-switch__row > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mobile-switch__count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.mobile-switch__unpair {
+  margin-top: var(--sk-section-above);
+}

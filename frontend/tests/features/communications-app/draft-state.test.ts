@@ -105,6 +105,10 @@ const typed = (state: DraftEditor, body?: string, label?: string) =>
 const loaded = (state: DraftEditor, draft: ServerDraft | null) =>
   draftReducer(state, { type: "loaded", draft });
 
+/** A read of a matter with no open draft, whose latest reply was sent. */
+const closed = (state: DraftEditor, sent: ServerDraft) =>
+  draftReducer(state, { type: "loaded", draft: null, sent });
+
 const seen = (state: DraftEditor, draft: DraftSummary | null) =>
   draftReducer(state, { type: "summary", summary: draft });
 
@@ -527,8 +531,8 @@ describe("draftReducer: an approval the draft has lost", () => {
     );
   });
 
-  it("does not say it without the mark, even when this screen saw an approved copy change", () => {
-    // The approval was taken back first (on another device), then the text changed: the server keeps no mark.
+  it("says that the draft changed when an approved copy changed and the server keeps no mark", () => {
+    // The approval was taken back first (on another device), then the text changed.
     const changed = server({
       version: 2,
       digest: "digest-2",
@@ -536,8 +540,9 @@ describe("draftReducer: an approval the draft has lost", () => {
       subject: "Offer",
     });
     const next = loaded(clean(approved), changed);
-    expect(next).toMatchObject({ notice: null, changes: [] });
-    expect(draftNotice(next, changed)).toBeNull();
+    expect(next.notice).toBe("changed");
+    expect(draftNotice(next, changed)).toBe("changed");
+    expect(noticeParts(next, changed)).toEqual(["recipients"]);
   });
 
   it("adds what this screen saw a second change touch to the server's parts", () => {
@@ -756,5 +761,150 @@ describe("draftReducer: a change that comes while the owner confirms", () => {
     expect(recipientChange(next, moved)?.added).toEqual([
       "Bo <bo@example.org>",
     ]);
+  });
+});
+
+describe("draftReducer: what the owner has not seen is not approved", () => {
+  const OTHER_ID = uuid(102);
+  const shown = (state: "ready_for_review" | "approved") => server({ state });
+  const other = server({
+    id: OTHER_ID,
+    state: "ready_for_review",
+    body: "Another reply",
+  });
+  const edited = server({
+    version: 2,
+    digest: "digest-2",
+    state: "ready_for_review",
+    body: "Another reply",
+  });
+
+  describe.each(["ready_for_review", "approved"] as const)("%s", (state) => {
+    it.each([
+      ["another draft", { ...other, digest: "digest-9" }],
+      ["another draft with the same text and destination", other],
+      ["another text", edited],
+    ])("says so when %s takes its place", (_, next) => {
+      const editor = loaded(clean(shown(state)), next);
+      expect(editor.unseen).toBe(true);
+      expect(draftNotice(editor, next)).toBe("changed");
+    });
+
+    it("asks nothing when the same copy is read again", () => {
+      const editor = loaded(clean(shown(state)), shown(state));
+      expect(editor).toMatchObject({ unseen: false, notice: null });
+    });
+  });
+
+  it("asks also when the draft is gone for one read before the next comes", () => {
+    const gone = loaded(clean(shown("ready_for_review")), null);
+    const editor = loaded(gone, other);
+    expect(editor.unseen).toBe(true);
+    expect(draftNotice(editor, other)).toBe("changed");
+  });
+
+  it("asks when a poll names another draft and the read brings it", () => {
+    const polled = seen(
+      clean(shown("ready_for_review")),
+      summary({ id: OTHER_ID, state: "ready_for_review" }),
+    );
+    expect(polled.stale).toBe(true);
+    expect(loaded(polled, other).unseen).toBe(true);
+  });
+
+  it("keeps asking through later reads until the owner says they saw it, or writes", () => {
+    const first = loaded(clean(shown("ready_for_review")), other);
+    const again = loaded(first, other);
+    expect(again.unseen).toBe(true);
+    const { id, digest } = other;
+    expect(draftReducer(again, { type: "seen", id, digest }).unseen).toBe(
+      false,
+    );
+    expect(typed(again, "My words").unseen).toBe(false);
+  });
+
+  it("does not ask about a draft the owner was writing", () => {
+    expect(loaded(clean(), later("Claude's words")).unseen).toBe(false);
+  });
+});
+
+describe("draftReducer: a reply that has left, or was reopened on the way", () => {
+  const at = (state: ServerDraft["state"], overrides = {}) =>
+    server({ state, ...overrides });
+
+  it.each(["ready_for_review", "approved"] as const)(
+    "says nothing when what was %s is then sent as it was",
+    (state) => {
+      const editor = closed(clean(at(state)), at("sent", { version: 4 }));
+      expect(editor).toMatchObject({ unseen: false, notice: null });
+    },
+  );
+
+  it("says nothing when the approved reply lies as a draft at the service", () => {
+    const next = at("provider_draft", { version: 4 });
+    const editor = loaded(clean(at("approved")), next);
+    expect(editor.unseen).toBe(false);
+    expect(draftNotice(editor, next)).toBeNull();
+  });
+
+  it.each(["sent", "provider_draft"] as const)(
+    "says so when what is %s is not what was shown",
+    (state) => {
+      const next = at(state, { version: 5, digest: "digest-2" });
+      const editor =
+        state === "sent"
+          ? closed(clean(at("approved")), next)
+          : loaded(clean(at("approved")), next);
+      expect(editor).toMatchObject({ unseen: true, notice: "changed" });
+    },
+  );
+
+  it.each(["sent", "provider_draft"] as const)(
+    "has nothing to compare with once the %s text is erased",
+    (state) => {
+      const next = at(state, { version: 5, digest: "none", erased: true });
+      const editor =
+        state === "sent"
+          ? closed(clean(at("approved")), next)
+          : loaded(clean(at("approved")), next);
+      expect(editor).toMatchObject({ unseen: false, notice: null });
+    },
+  );
+
+  it("compares with what was last under review, also over a read of it reopened", () => {
+    const reopened = loaded(clean(at("ready_for_review")), at("editing"));
+    expect(reopened.unseen).toBe(false);
+    const next = at("ready_for_review", { version: 3, digest: "digest-3" });
+    const editor = loaded(reopened, next);
+    expect(editor.unseen).toBe(true);
+    expect(draftNotice(editor, next)).toBe("changed");
+  });
+
+  it("says nothing when it comes back to review as it was", () => {
+    const reopened = loaded(clean(at("ready_for_review")), at("editing"));
+    expect(loaded(reopened, at("ready_for_review")).unseen).toBe(false);
+  });
+
+  it("counts the text the owner has since written as theirs, not as what was under review", () => {
+    const reopened = loaded(clean(at("ready_for_review")), at("editing"));
+    const written = typed(reopened, "My words");
+    const sent = saved(
+      step(written, "saveStarted"),
+      summary({ digest: "digest-mine" }),
+      { body: "My words", label: LABEL },
+    );
+    const next = at("ready_for_review", { version: 3, digest: "digest-3" });
+    expect(loaded(sent, next).unseen).toBe(false);
+  });
+
+  it("takes the owner's word only for the copy that was shown when they gave it", () => {
+    const first = at("ready_for_review", { version: 2, digest: "digest-2" });
+    const editor = loaded(clean(at("ready_for_review")), first);
+    const stale = draftReducer(editor, {
+      type: "seen",
+      id: DRAFT_ID,
+      digest: "digest-1",
+    });
+    expect(stale.unseen).toBe(true);
   });
 });

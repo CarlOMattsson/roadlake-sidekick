@@ -38,6 +38,8 @@ export type SimulatedHostConfig = {
    * { __byArgument: { key, answers } } answers by the value of one argument.
    */
   replies: Record<string, unknown>;
+  /** True for a host that offers fullscreen and then answers every request for it with inline. */
+  refuseFullscreen?: boolean;
   /** True when tools/call goes to window.forwardToolCall (a real server) instead of `replies`. */
   forwardToolCalls?: boolean;
 };
@@ -158,7 +160,12 @@ function installSimulatedHost({
       state.initialized = true;
     else if (message.method === "ui/request-display-mode") {
       state.displayModeRequests.push(String(message.params.mode));
-      send({ id: message.id, result: { mode: message.params.mode } });
+      send({
+        id: message.id,
+        result: {
+          mode: config.refuseFullscreen ? "inline" : message.params.mode,
+        },
+      });
     } else if (message.method === "ui/update-model-context") {
       state.modelContexts.push(
         (message.params.content ?? []).map((part) => part.text ?? "").join(""),
@@ -257,6 +264,7 @@ export async function openSimulatedApp(
       hostContext: options.hostContext,
       replies: options.replies,
       hostCapabilities: options.hostCapabilities,
+      refuseFullscreen: options.refuseFullscreen,
       forwardToolCalls: options.forwardToolCall !== undefined,
     },
   });

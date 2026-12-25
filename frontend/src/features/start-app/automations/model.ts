@@ -159,7 +159,22 @@ export const capital = (text: string) =>
 
 const FREQUENCIES = new Set(["daily", "weekly", "monthly", "yearly"]);
 
-/** When it runs: "Varje dag kl. 07:00", "Varje mån och tors kl. 07:00", or "Bara när du startar den". */
+/** A calendar day ("2027-03-31") with its year: "31 mars 2027". Noon UTC is the same day in every zone. */
+function dayWithYear(day: string, locale: string): string {
+  const when = new Date(`${day}T12:00:00Z`);
+  if (Number.isNaN(when.getTime())) return day;
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(when);
+}
+
+/**
+ * When it runs: "Varje dag kl. 07:00", "Varje mån och tors kl. 07:00", or "Bara när du startar den". A rule that ends
+ * names its last day, which the approval covers too.
+ */
 export function scheduleText(
   cadence: AutomationRecord["cadence"],
   t: AutomationLabels,
@@ -171,7 +186,10 @@ export function scheduleText(
     frequency: cadence.frequency as RuleWords["frequency"],
   };
   const every = t.dateLocale.startsWith("en") ? everyEn(rule) : everySv(rule);
-  return t.at(capital(every), cadence.local_time);
+  const line = t.at(capital(every), cadence.local_time);
+  return cadence.until
+    ? t.until(line, dayWithYear(cadence.until, t.dateLocale))
+    : line;
 }
 
 /** What it reads: "Mejl och Kalender". */
@@ -206,6 +224,7 @@ export function factsOf(record: AutomationRecord, t: AutomationLabels): Fact[] {
       ? capital(effectsWords(record.allowed_effects, t))
       : t.nothing;
   const auto = record.apply_mode === "auto_low_risk";
+  const caps = autoApplyLimits(record);
   const handling: Fact = auto
     ? {
         key: "handling",
@@ -217,7 +236,7 @@ export function factsOf(record: AutomationRecord, t: AutomationLabels): Fact[] {
                 record.auto_threshold,
               )
             : t.appliesNothingYet,
-        note: t.restWait,
+        note: `${t.restWait}, ${t.groupedFrom(record.bulk_threshold)}`,
       }
     : {
         key: "handling",
@@ -245,6 +264,10 @@ export function factsOf(record: AutomationRecord, t: AutomationLabels): Fact[] {
         record.max_suggestions_per_run,
         t.usd(record.run_budget_usd),
       ),
+      note:
+        auto && record.auto_effects.length > 0
+          ? t.autoLimits(caps.perRun, caps.perDay)
+          : undefined,
     },
     {
       key: "runner",
@@ -257,6 +280,17 @@ export function factsOf(record: AutomationRecord, t: AutomationLabels): Fact[] {
       value: t.models[record.model_tier],
     },
   ];
+}
+
+/** Why a spec cannot be approved yet, and what to do: "Den läser ingenting. Be Claude komplettera den." */
+export function missingText(
+  missing: readonly ("sources" | "effects")[],
+  t: AutomationLabels,
+): string {
+  const why = missing.map((part) =>
+    part === "sources" ? t.needsSources : t.needsEffects,
+  );
+  return `${capital(why.join(` ${t.and} `))}. ${t.askClaude}`;
 }
 
 /** What the approval asks of the owner now. */

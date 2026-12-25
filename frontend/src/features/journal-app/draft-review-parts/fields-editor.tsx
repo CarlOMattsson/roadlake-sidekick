@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
-import { DiscardAsk, keepVisible } from "../entry-write";
 import { useUnsavedGuard } from "../../mcp-apps/unsaved-guard";
 import { labelFor, type JournalLabels } from "../labels";
 import type { JournalDraft, JournalDraftFields } from "../transport";
@@ -17,6 +16,7 @@ import {
   type EditState,
   type EditValues,
 } from "./edit-values";
+import { DiscardAsk, keepVisible } from "../entry-focus";
 
 /**
  * Title, summary and key points in one form, with Save and Cancel: the draft review's editor, and the entry's

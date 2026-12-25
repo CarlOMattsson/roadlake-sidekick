@@ -32,6 +32,8 @@ export type ModeWords = {
   approveAgainHint: (via: Via) => string;
   /** In bold once approved: the approval is not the deed, so the work is not done yet. */
   approvedLead: string;
+  /** On the matter's card once approved: whose move it is, and which. */
+  turn: string;
   /** What to ask Claude for now, where the view has a button for it. */
   askHint: (via: Via) => string;
   /**
@@ -120,6 +122,7 @@ export const modeEn: Record<DeliveryMode, ModeWords> = {
     approveAgainHint: ({ connection, files }) =>
       `A new approval lasts 24 hours. Claude sends the reply${withFilesEn(files)} through ${connection} when you ask.`,
     approvedLead: "You approved that Claude sends the reply. Not sent yet.",
+    turn: "Your turn: ask Claude to send it",
     askHint: ({ connection }) =>
       `Ask Claude to send it through ${connection} while the approval holds.`,
     askHintAbout: (subject, { connection }) =>
@@ -157,6 +160,7 @@ export const modeEn: Record<DeliveryMode, ModeWords> = {
       `A new approval lasts 24 hours. Claude saves the reply${withFilesEn(files)} as a draft in ${service} when you ask, and you send it yourself.`,
     approvedLead:
       "You approved that Claude saves the reply as a draft. Not saved yet.",
+    turn: "Your turn: ask Claude to save the draft",
     askHint: ({ service }) =>
       `Ask Claude to save it as a draft in ${service} while the approval holds. You send it from there yourself.`,
     askHintAbout: (subject, { service }) =>
@@ -201,6 +205,7 @@ export const modeSv: typeof modeEn = {
       `Ett nytt godkännande gäller i 24 timmar. Claude skickar svaret${withFilesSv(files)} via ${connection} när du ber om det.`,
     approvedLead:
       "Du har godkänt att Claude skickar svaret. Inget är skickat än.",
+    turn: "Din tur: be Claude skicka det",
     askHint: ({ connection }) =>
       `Be Claude skicka det via ${connection} medan godkännandet gäller.`,
     askHintAbout: (subject, { connection }) =>
@@ -237,6 +242,7 @@ export const modeSv: typeof modeEn = {
       `Ett nytt godkännande gäller i 24 timmar. Claude lägger svaret${withFilesSv(files)} som utkast i ${service} när du ber om det, och du skickar det själv.`,
     approvedLead:
       "Du har godkänt att Claude lägger svaret som utkast. Inget är sparat än.",
+    turn: "Din tur: be Claude lägga utkastet",
     askHint: ({ service }) =>
       `Be Claude lägga det som utkast i ${service} medan godkännandet gäller. Du skickar det själv därifrån.`,
     askHintAbout: (subject, { service }) =>

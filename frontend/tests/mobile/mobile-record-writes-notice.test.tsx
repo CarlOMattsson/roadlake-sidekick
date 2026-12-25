@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { memoryLabelsFor } from "@/features/journal-app/memory-labels";
 import {
   describeWrite,
   QueueNotice,
@@ -329,5 +330,56 @@ describe("describeWrite for a record write", () => {
         ).toBe(labels[label]);
       },
     );
+  });
+});
+
+describe("a refused journal entry that was to be kept out of memory", () => {
+  it.each(LOCALES)(
+    "says so on its line and can be sent again, in $locale",
+    async ({ locale, labels }) => {
+      mount(
+        failed("write_journal_entry", "rejected", { memoryExcluded: true }),
+        locale,
+      );
+      expect(
+        await screen.findByText(memoryLabelsFor(locale).entryOutOfMemory),
+      ).toBeVisible();
+
+      expect(
+        await screen.findByText(labels.keptOut, { exact: false }),
+      ).toBeVisible();
+      expect(screen.getByText(TEXT)).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: new RegExp(`^${labels.retry}:`) }),
+      ).toBeVisible();
+    },
+  );
+
+  it("keeps saying so when it waited too long, without blaming the server", async () => {
+    mount(failed("write_journal_entry", "expired", { memoryExcluded: true }));
+
+    expect(
+      await screen.findByText(memoryLabelsFor("sv").entryOutOfMemory),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(queueNoticeLabelsSv.keptOut, { exact: false }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says nothing of memory for a refused entry that was not", async () => {
+    mount(failed("write_journal_entry", "rejected"));
+
+    await screen.findByText(TEXT);
+    expect(
+      screen.queryByText(memoryLabelsFor("sv").entryOutOfMemory),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(queueNoticeLabelsSv.keptOut, { exact: false }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: new RegExp(`^${queueNoticeLabelsSv.retry}:`),
+      }),
+    ).not.toBeInTheDocument();
   });
 });

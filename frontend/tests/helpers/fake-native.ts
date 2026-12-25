@@ -6,6 +6,8 @@ import type {
   ConfirmReason,
   ConfirmResult,
   FailedWrite,
+  LeftKind,
+  LeftOnPhone,
   SidekickNativePlugin,
   DeviceStatus,
   NativeLocale,
@@ -44,6 +46,9 @@ type MockedMethod =
   | "queueRecordWrite"
   | "retryQueuedWrite"
   | "removeQueuedWrite"
+  | "leftOnPhone"
+  | "sendWaiting"
+  | "forgetLostTaps"
   | "takeShare"
   | "readText"
   | "keepText"
@@ -122,6 +127,19 @@ export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
   removeQueuedWrite: ReturnType<
     typeof vi.fn<(options: { key: string }) => Promise<{ removed: boolean }>>
   >;
+  /** Counts what the maps above hold, and `losses`. */
+  leftOnPhone: ReturnType<typeof vi.fn<() => Promise<LeftOnPhone>>>;
+  /** With `reach.server` everything that waits is sent, as `runOutbox` does; without it nothing is, and none is answered. */
+  sendWaiting: ReturnType<
+    typeof vi.fn<() => Promise<LeftOnPhone & { answered: boolean }>>
+  >;
+  forgetLostTaps: ReturnType<
+    typeof vi.fn<(options: { seen: number }) => Promise<{ forgotten: boolean }>>
+  >;
+  /** Whether the phone's own run of the outbox reaches the server. True until a test says otherwise. */
+  reach: { server: boolean };
+  /** The ticks the server never took, and a queue that could not be read. */
+  losses: { lostTaps: number; damaged: boolean };
   takeShare: ReturnType<typeof vi.fn<() => Promise<{ share?: SharedText }>>>;
   /** What the page kept on the phone, by slot (the encrypted store): a slot is absent when nothing is kept in it. */
   texts: Map<KeptSlot, string>;
@@ -281,6 +299,46 @@ export function fakeNative(
     Promise.resolve({ removed: failedWrites.delete(options.key) }),
   );
 
+  const losses = { lostTaps: 0, damaged: false };
+  const reach = { server: true };
+  const countOf = (kinds: [LeftKind, number][]) => {
+    const counts: Partial<Record<LeftKind, number>> = {};
+    for (const [kind, count] of kinds)
+      if (count > 0) counts[kind] = (counts[kind] ?? 0) + count;
+    return counts;
+  };
+  const left = (): LeftOnPhone => ({
+    waiting: countOf([
+      ["task", completions.size],
+      ["purchase", outbox.size],
+      ...[...addOutbox.values()].map((entry): [LeftKind, number] => [
+        "add",
+        entry.body.items.length,
+      ]),
+      ...[...records.values()].map((entry): [LeftKind, number] => [
+        entry.kind,
+        1,
+      ]),
+    ]),
+    failed: countOf([...failedWrites.values()].map((entry) => [entry.kind, 1])),
+    ...losses,
+  });
+  const leftOnPhone = vi.fn(() => Promise.resolve(left()));
+  const runQueue = () => {
+    for (const listener of queueListeners) listener();
+  };
+  const sendWaiting = vi.fn(() => {
+    if (reach.server)
+      for (const queue of [completions, outbox, addOutbox, records])
+        queue.clear();
+    runQueue();
+    return Promise.resolve({ ...left(), answered: reach.server });
+  });
+  const forgetLostTaps = vi.fn(({ seen }: { seen: number }) => {
+    losses.lostTaps = Math.max(0, losses.lostTaps - seen);
+    return Promise.resolve({ forgotten: true });
+  });
+
   // Cleared as it is taken, as the plugin does.
   const takeShare = vi.fn(() => {
     const share = sharedText;
@@ -311,6 +369,11 @@ export function fakeNative(
     request,
     uploadJournalPhoto,
     confirmDecision,
+    leftOnPhone,
+    sendWaiting,
+    forgetLostTaps,
+    reach,
+    losses,
     takeShare,
     texts,
     readText,
@@ -366,7 +429,7 @@ export function fakeNative(
         addOutbox.delete(id);
         records.delete(id);
       }
-      for (const listener of queueListeners) listener();
+      runQueue();
     },
     pair,
     status,

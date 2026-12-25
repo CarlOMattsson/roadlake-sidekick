@@ -431,8 +431,12 @@ describe("a reply left as a draft at the service", () => {
   });
 
   it("says when it was saved, and the whole of it on a card that is there for another reason", () => {
-    expect(unsentLine(matterUnsent, sv)).toMatch(/^Sparat .*14:05$/);
-    expect(unsentLine(matterUnsent, en)).toMatch(/^Saved .*14:05$/);
+    expect(unsentLine(matterUnsent, sv)).toMatch(
+      /^Sparat .*14:05 enligt Claude$/,
+    );
+    expect(unsentLine(matterUnsent, en)).toMatch(
+      /^Saved .*14:05, according to Claude$/,
+    );
     expect(unsentLine(followUp, sv)).toBe(
       "Svaret ligger som utkast i Outlook, inte skickat.",
     );
@@ -451,7 +455,7 @@ describe("a reply left as a draft at the service", () => {
         sv,
       ),
     ).toMatch(
-      /^Svaret ligger som utkast i tjänsten, inte skickat\. Sparat .*14:05$/,
+      /^Svaret ligger som utkast i tjänsten, inte skickat\. Sparat .*14:05 enligt Claude$/,
     );
   });
 

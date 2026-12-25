@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The name in Android's list of apps with notification access. -->
+    <string name="attention_listener_label">Sidekick räknar avbrott</string>
+</resources>

@@ -159,6 +159,7 @@ function renderView(
     labels?: ControlLabels;
     onModelContext?: (summary: string) => void;
     onOpenFull?: () => void;
+    onSwitchPhone?: () => void;
     full?: boolean;
   } = {},
 ) {
@@ -173,6 +174,7 @@ function renderView(
         ? { onModelContext: extra.onModelContext }
         : {})}
       {...(extra.onOpenFull ? { onOpenFull: extra.onOpenFull } : {})}
+      onSwitchPhone={extra.onSwitchPhone}
     />,
   );
 }
@@ -198,7 +200,7 @@ describe("the connection in use (current)", () => {
     expect(within(rows[0]!).getByText("Den här telefonen")).toBeVisible();
     expect(
       within(rows[0]!).getByText(
-        /Byter du telefon\? Para ihop den nya först\. Koppla sedan från den här i Inställningar, när det som väntar här har skickats\./,
+        /Byter du telefon\? Para ihop den nya först\. Se sedan att allt härifrån är framme innan du kopplar från\./,
       ),
     ).toBeVisible();
     // The server never lets a device revoke itself, so the row has no button that would only be refused.
@@ -209,6 +211,28 @@ describe("the connection in use (current)", () => {
     expect(
       screen.getByRole("button", { name: "Återkalla Pixel 8" }),
     ).toBeVisible();
+  });
+
+  it("offers Byta telefon on this phone's own row only, and only where the host has that screen", async () => {
+    const user = userEvent.setup();
+    const { transport } = makeTransport();
+    const connections = { items: [phone, thisPhone], truncated: false };
+    const { unmount } = renderView(connections, transport);
+    expect(screen.queryByRole("button", { name: "Byta telefon" })).toBeNull();
+    unmount();
+
+    const onSwitchPhone = vi.fn();
+    renderView(connections, transport, { onSwitchPhone });
+    const rows = screen
+      .getByRole("list", { name: "Anslutningar" })
+      .querySelectorAll("li");
+    expect(
+      within(rows[1]!).queryByRole("button", { name: "Byta telefon" }),
+    ).toBeNull();
+    await user.click(
+      within(rows[0]!).getByRole("button", { name: "Byta telefon" }),
+    );
+    expect(onSwitchPhone).toHaveBeenCalledOnce();
   });
 
   it("says first in the question that another kind of connection is the one in use", async () => {
@@ -244,7 +268,7 @@ describe("the connection in use (current)", () => {
     expect(screen.getByText("This phone")).toBeVisible();
     expect(
       screen.getByText(
-        /Switching phones\? Pair the new one first\. Then disconnect this one in Settings, once what waits here has been sent\./,
+        /Switching phones\? Pair the new one first\. Then see that everything here has arrived before you disconnect\./,
       ),
     ).toBeVisible();
   });
@@ -486,7 +510,7 @@ describe("switching phones and a lost phone", () => {
     ]);
     // Not from a phone: the new phone may still have to be paired.
     expect(texts[1]).toBe(
-      "Byter du telefon? Para ihop den nya telefonen och öppna Sidekick på Pixel 8 med nät först, så att det som väntar där skickas.",
+      "Byter du telefon? Para ihop den nya telefonen först. Vad som väntar på Pixel 8 syns inte härifrån. Öppna Inställningar och Byta telefon där: då står det när allt är framme.",
     );
     expect(texts[2]).toBe(
       "Borttappad telefon? Återkalla nu. Ändringar som bara finns på Pixel 8 kommer inte fram till servern. Utkasten där är krypterade och raderas med sina nycklar nästa gång telefonen når servern.",
@@ -498,7 +522,7 @@ describe("switching phones and a lost phone", () => {
     const { texts } = await askFor([phone, { ...tablet, current: true }]);
 
     expect(texts[1]).toBe(
-      "Byter du telefon? Öppna Sidekick på Pixel 8 med nät först, så att det som väntar där skickas.",
+      "Byter du telefon? Vad som väntar på Pixel 8 syns inte härifrån. Öppna Inställningar och Byta telefon där: då står det när allt är framme.",
     );
   });
 
@@ -516,7 +540,7 @@ describe("switching phones and a lost phone", () => {
 
     expect(leads.slice(1, 3)).toEqual(["Switching phones?", "Lost the phone?"]);
     expect(texts[1]).toBe(
-      "Switching phones? Pair the new phone and open Sidekick on Pixel 8 with a network first, so what waits there is sent.",
+      "Switching phones? Pair the new phone first. What waits on Pixel 8 can’t be seen from here. Open Settings and Switch phones there: it says when everything has arrived.",
     );
     expect(texts[2]).toBe(
       "Lost the phone? Revoke now. Changes that are only on Pixel 8 won’t reach the server. The drafts there are encrypted and are erased with their keys the next time the phone reaches the server.",

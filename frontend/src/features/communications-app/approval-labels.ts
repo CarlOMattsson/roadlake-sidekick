@@ -71,6 +71,13 @@ export const approvalEn = {
   /** The copy on screen was not the last word. */
   changed: "The draft has changed",
   changedBody: "Read it again before you approve.",
+  /** The owner's word that they have seen what took the place of what they were shown; only then is it approved. */
+  seenChange: "I’ve seen the change",
+  /** Over the buttons until then. */
+  unseenHint: "Confirm the change at the top before you approve.",
+  /** Over a reply that has left, or lies at the service, when it is not the one the owner was shown. */
+  leftOther: "This is not the reply you saw",
+  leftOtherBody: "It changed before it left Sidekick. Read it below.",
   /** The draft changed between the owner's tap and the server's answer: the approval was refused, so nothing stands. */
   interrupted: "Nothing was approved",
   interruptedLead: "The draft changed while you were confirming.",
@@ -130,6 +137,11 @@ export const approvalEn = {
   stateLapsed: "Needs approving again",
   behind: "Couldn’t get the latest version",
   behindBody: "The draft may have changed, so nothing can be approved now.",
+  /** The same once the reply is approved and the owner has been away: Claude may have done it meanwhile. */
+  behindAway:
+    "Something may have happened while you were away. Check before you ask Claude again.",
+  /** The state line while the owner has just come back and the matter is read again. */
+  fetching: "Getting the latest …",
   unsure: "It’s unclear whether your choice was saved",
   /**
    * The answer to a decision was lost: whether it was recorded is not known, so the state is checked, never tried again
@@ -206,6 +218,15 @@ export const approvalEn = {
   draftedTitle: (service: string) => `The reply is a draft in ${service}`,
   draftedBody:
     "It is not sent. You send it from there yourself. The text may have been changed there.",
+  draftedFiles: (count: number): string =>
+    count === 1
+      ? "Check the attachment there too."
+      : "Check the files there too.",
+  /** Over the letter once the owner has decided: whose version Sidekick shows, since the text can change elsewhere. */
+  approvedVersion: "The version you approved in Sidekick",
+  /** On the matter's card: whose move the reply is, or that it was handed over and nothing is known yet. */
+  turnDrafted: (service: string) => `Your turn: send it from ${service}`,
+  handed: (time: string) => `Copied for Claude ${time}. No word yet.`,
   /** Only a sending was approved, and a draft is what was reported. */
   draftedInstead: "You approved that it was sent, but it was saved as a draft.",
   draftedNext:
@@ -315,6 +336,10 @@ export const approvalSv: ApprovalLabels = {
     "Fyll i tjänst, konto och mottagare för svaret i ärendet jag har öppet i Kommunikation, och markera det som klart att granska.",
   changed: "Utkastet har ändrats",
   changedBody: "Läs det igen innan du godkänner.",
+  seenChange: "Jag har sett ändringen",
+  unseenHint: "Kvittera ändringen högst upp innan du godkänner.",
+  leftOther: "Det här är inte svaret du såg",
+  leftOtherBody: "Det ändrades innan det lämnade Sidekick. Läs det nedanför.",
   interrupted: "Inget godkändes",
   interruptedLead: "Utkastet ändrades medan du bekräftade.",
   interruptedBody:
@@ -365,6 +390,9 @@ export const approvalSv: ApprovalLabels = {
   stateLapsed: "Behöver godkännas igen",
   behind: "Det senaste kunde inte hämtas",
   behindBody: "Utkastet kan ha ändrats, så inget går att godkänna just nu.",
+  behindAway:
+    "Det kan ha hänt något medan du var borta. Kontrollera innan du ber Claude igen.",
+  fetching: "Hämtar det senaste …",
   unsure: "Det är oklart om ditt val sparades",
   unchecked: {
     approve: "Oklart om godkännandet registrerades",
@@ -395,7 +423,7 @@ export const approvalSv: ApprovalLabels = {
   approvedCodeNote: "Kopieras med kod för exakt denna version",
   matterCode: (itemId) => `(Sidekick-ärende ${itemId}.)`,
   matterCodeNote: "Kopieras med ärendets kod",
-  revoke: "Återkalla",
+  revoke: "Återkalla godkännandet",
   revoking: "Återkallar…",
   asked: "Claude har fått frågan. Vad som händer syns här.",
   askFailed: "Frågan kom inte fram. Be Claude i samtalet.",
@@ -416,6 +444,13 @@ export const approvalSv: ApprovalLabels = {
   draftedTitle: (service) => `Svaret ligger som utkast i ${service}`,
   draftedBody:
     "Det är inte skickat. Du skickar det själv därifrån. Texten kan ha ändrats där.",
+  draftedFiles: (count) =>
+    count === 1
+      ? "Kontrollera bilagan där också."
+      : "Kontrollera bilagorna där också.",
+  approvedVersion: "Versionen du godkände i Sidekick",
+  turnDrafted: (service) => `Din tur: skicka det från ${service}`,
+  handed: (time) => `Kopierat till Claude ${time}. Inget besked än.`,
   draftedInstead: "Du godkände att det skickades, men det lades som utkast.",
   draftedNext:
     "När du har skickat eller kastat det där, be Claude kontrollera det så att ärendet stämmer.",

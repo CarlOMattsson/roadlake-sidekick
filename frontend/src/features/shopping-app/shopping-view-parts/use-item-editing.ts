@@ -112,6 +112,7 @@ export function useItemEditing(archived: boolean | undefined) {
     editing,
     setEditing,
     registerRow,
+    rowButtons,
     followRow,
     editorByKey,
     closeEditor,

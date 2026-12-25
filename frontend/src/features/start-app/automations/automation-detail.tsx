@@ -7,6 +7,7 @@ import { useRead } from "../../mcp-apps/ui/use-read";
 import { ApprovalCard } from "./approval";
 import type { AutomationLabels } from "./labels";
 import {
+  approvalNeed,
   capital,
   countsLine,
   factsOf,
@@ -21,14 +22,14 @@ import {
 import type { AutomationTransport } from "./transport";
 import "./automations.css";
 
-/** An instruction longer than this is folded to its first lines, with "Visa allt". */
+/** An instruction longer than this is folded to its first lines, with "Visa allt", when it waits for no approval. */
 const LONG_INSTRUCTION = 320;
 
 /**
  * One automation in full (the Start room's `automation` view; the detail beside the list in a wide frame): what it
  * does in the owner's words (its purpose), where it stands, the facts an approval binds (when, what it reads, what it
  * may propose, how suggestions are taken, its limits, who runs it, the model), the instruction itself, its runs since
- * the owner last looked (get_automation_report), and last the approval (ApprovalCard).
+ * the owner last looked (get_automation_report; left out while one that never ran waits for approval), and last the approval (ApprovalCard).
  */
 export function AutomationDetailView({
   api,
@@ -72,7 +73,9 @@ export function AutomationDetailView({
   return (
     <article className="sidekick-start start-automation">
       <AutomationBody record={record} t={t} />
-      <RunsSection api={api} t={t} record={record} refreshKey={refreshKey} />
+      {record.last_run_at || approvalNeed(record).kind !== "approve" ? (
+        <RunsSection api={api} t={t} record={record} refreshKey={refreshKey} />
+      ) : null}
       {changed && record.approval !== "approved" ? (
         <MessageBox severity="info" title={t.changedWhileOpen} />
       ) : null}
@@ -99,7 +102,10 @@ function AutomationBody({
 }) {
   const [whole, setWhole] = useState(false);
   const instructionId = useId();
-  const long = record.instruction.length > LONG_INSTRUCTION;
+  // Whole while the owner is asked to approve it: an approval never covers text that stands folded.
+  const long =
+    record.instruction.length > LONG_INSTRUCTION &&
+    approvalNeed(record).kind !== "approve";
   return (
     <>
       <header className="start-automation-head">

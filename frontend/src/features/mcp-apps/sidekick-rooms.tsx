@@ -60,14 +60,18 @@ export type RoomHost = {
   /** False when the host does not let the app call tools (RoomProps.toolCalls). Absent: true. Read at render time. */
   toolCalls?: () => boolean;
   /** A room is now shown in the full view: the host granted fullscreen, or the room expanded inline. */
-  onExpand: (target?: NavEntry) => void;
+  onExpand: (target?: NavEntry, inPlace?: boolean) => void;
   /** Per room, the views the host can serve. Absent (or a room not listed): every view. */
   availableViews?: Partial<Record<RoomId, readonly string[]>>;
   /**
    * The host's own settings, offered in every room's ⋯ menu in Control's place (RoomProps.hostSettings). `onOpen` is
    * told the room it was opened from, so the settings can lead back there.
    */
-  hostSettings?: { label: string; onOpen: (from: RoomId) => void };
+  hostSettings?: {
+    label: string;
+    onOpen: (from: RoomId) => void;
+    onSwitchPhone?: (from: RoomId) => void;
+  };
 };
 
 export const RoomHostContext = createContext<RoomHost | undefined>(undefined);
@@ -330,6 +334,7 @@ export function RoomAdapter({
         host.hostSettings && {
           label: host.hostSettings.label,
           onOpen: () => host.hostSettings?.onOpen(entry.room),
+          onSwitchPhone: () => host.hostSettings?.onSwitchPhone?.(entry.room),
         }
       }
       sendMessage={sendMessage}
@@ -342,9 +347,12 @@ export function RoomAdapter({
       onBack={back}
       from={entry.from}
       onDirty={(domains) => markDirty(domains.filter(isRoomId))}
-      onModeGranted={(mode, target) => {
+      onModeGranted={(mode, target, options) => {
         if (mode === "full")
-          host.onExpand(target ? entryOfTarget(target) : undefined);
+          host.onExpand(
+            target ? entryOfTarget(target) : undefined,
+            options?.inPlace,
+          );
       }}
       active={visible}
     />

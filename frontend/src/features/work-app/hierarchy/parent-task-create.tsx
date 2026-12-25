@@ -9,7 +9,7 @@ import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { PlusIcon } from "../../mcp-apps/ui/icons";
 import { WriteFailureRow } from "../shared/write-failure-row";
 import { useSingleFlight } from "../shared/use-single-flight";
-import { dueAtFromDateInput } from "../tasks/task-edit";
+import { dueAtFromDateInput } from "../tasks/task-draft";
 import {
   writeFailure,
   type WorkTask,

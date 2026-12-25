@@ -32,6 +32,8 @@ export type MessageBoxProps = {
   title: string;
   /** Optional sentence under the title, in body type. */
   children?: ReactNode;
+  /** Optional facts under the sentence, one line each ("Nytt steg: Ring Anna"). */
+  details?: readonly string[];
   action?: MessageAction;
   className?: string;
 };
@@ -70,6 +72,7 @@ export function MessageBox({
   severity,
   title,
   children,
+  details,
   action,
   className,
 }: MessageBoxProps) {
@@ -87,6 +90,13 @@ export function MessageBox({
       <div className="sk-message__body">
         <p className="sk-message__title">{title}</p>
         {children ? <p className="sk-message__text">{children}</p> : null}
+        {details?.length ? (
+          <ul className="sk-message__details">
+            {details.map((line, index) => (
+              <li key={`${index}:${line}`}>{line}</li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       {action ? (
         <button

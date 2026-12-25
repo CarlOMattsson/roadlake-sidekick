@@ -805,12 +805,15 @@
   transform: rotate(180deg);
 }
 
-/* Återkalla stands on the row's end edge, apart from the toggle, so a slip of the thumb from the toggle does not reach
-   the red button. */
+/* Återkalla, and Byta telefon in its place on this very phone, stand on the row's end edge, apart from the toggle, so a
+   slip of the thumb from the toggle does not reach the red button. */
 .sidekick-control
   .control-row
   .control-row-action.control-row-action--stacked
-  > .control-row-btn.control-revoke-btn.sk-btn--secondary.sk-btn--compact {
+  > .control-row-btn:is(
+    .control-revoke-btn,
+    .control-switch-btn
+  ).sk-btn--secondary.sk-btn--compact {
   margin-inline-start: auto;
 }
 

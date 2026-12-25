@@ -3,17 +3,21 @@ import { useArrival } from "../mcp-apps/ui/use-arrival";
 import { decisionOf } from "./card-meta";
 import { changeFacts, noticeBody } from "./change-notice";
 import { draftNotice } from "./draft-state";
-import { draftForm, type ServerDraft } from "./server-draft";
+import { draftForm, isHandedOver, type ServerDraft } from "./server-draft";
 import { hiddenIn } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
 import type { ItemDetail } from "./transport";
 import type { DraftEditorApi } from "./use-draft-editor";
+import type { News } from "./use-open-item";
+import { useSettled } from "./use-settled";
 
 /** What the draft needs of the view around it. */
 export type DraftSurroundings = {
   item?: ItemDetail;
   /** The last try to read the matter again failed: nothing is approved on a copy that may be old. */
   behind?: boolean;
+  /** The owner came back and what happened meanwhile is being read, or could not be (use-open-item.ts). */
+  news?: News;
   onReload?: () => void;
   onOpenLink?: (url: string) => Promise<boolean>;
   sendMessage?: (text: string) => Promise<boolean>;
@@ -28,6 +32,7 @@ export function DraftNotices({
   draft,
   server,
   behind = false,
+  news,
   onReload,
 }: {
   labels: CommunicationsLabels;
@@ -36,9 +41,21 @@ export function DraftNotices({
 } & DraftSurroundings) {
   const t = labels.approval;
   const { uncertain } = draft;
-  const notice = draftNotice(draft.editor, server);
-  const arrival = useArrival<HTMLDivElement>(notice === "interrupted");
+  const { unseen } = draft.editor;
+  const notice =
+    draftNotice(draft.editor, server) ?? (unseen ? "changed" : null);
+  // Nothing was approved, or another text stands where the owner was about to approve: they are brought to the notice,
+  // again for each new one. Behind another message it waits until that one has gone.
+  const arrival = useArrival<HTMLDivElement>(
+    !behind &&
+      !uncertain &&
+      (unseen
+        ? `${server.id}/${server.digest}`
+        : notice === "interrupted" && "interrupted"),
+  );
   const form = draftForm(server.state);
+  const decidable = ["draft", "ready", "approved"].includes(form);
+  const settled = useSettled(`${server.id}/${server.digest}`);
   // The answer to a decision was lost: until a check or a read tells, the way on is to look again, never to decide
   // again. Surely not recorded, the same decision can be sent again.
   if (uncertain) {
@@ -72,34 +89,59 @@ export function DraftNotices({
       </MessageBox>
     );
   }
-  if (behind)
+  if (behind) {
+    // What the owner approved may have been done meanwhile: the way on is to look, not to ask Claude for it again.
+    const away = news !== undefined && isHandedOver(server.state);
     return (
       <MessageBox
         severity="warning"
+        className="comm-behind"
         title={t.behind}
         action={
-          onReload ? { label: labels.retry, onClick: onReload } : undefined
+          onReload && {
+            label: away ? t.checkStatus : labels.retry,
+            onClick: onReload,
+            busy: news === "fetching",
+            busyLabel: t.checkingStatus,
+          }
         }
       >
-        {t.behindBody}
+        {away ? t.behindAway : t.behindBody}
       </MessageBox>
-    );
-  if (notice) {
-    const box = (
-      <MessageBox severity="warning" title={t[notice]}>
-        {noticeBody(labels, notice, changeFacts(draft.editor, server))}
-      </MessageBox>
-    );
-    // Nothing was approved: the owner, at the buttons under the letter, is brought to what changed first.
-    return notice === "interrupted" ? (
-      <div ref={arrival} tabIndex={-1} className="comm-arrival">
-        {box}
-      </div>
-    ) : (
-      box
     );
   }
-  if (!["draft", "ready", "approved"].includes(form)) return null;
+  if (notice)
+    return (
+      <div ref={arrival} tabIndex={-1} className="comm-arrival">
+        {decidable ? (
+          <MessageBox
+            severity="warning"
+            title={t[notice]}
+            action={
+              unseen
+                ? {
+                    label: t.seenChange,
+                    onClick: () => {
+                      if (!settled()) return;
+                      // The button goes: the focus stays with what it was about.
+                      arrival.current?.focus({ preventScroll: true });
+                      draft.seen(server);
+                    },
+                  }
+                : undefined
+            }
+          >
+            {noticeBody(labels, notice, changeFacts(draft.editor, server))}
+          </MessageBox>
+        ) : (
+          // It has left, or is leaving: nothing to approve, only to read.
+          <MessageBox severity="warning" title={t.leftOther}>
+            {t.leftOtherBody}
+          </MessageBox>
+        )}
+      </div>
+    );
+  if (!decidable) return null;
   const outcomes = server.deliveries.map((one) => one.outcome);
   if (outcomes.includes("sent"))
     return (
@@ -179,6 +221,9 @@ export function Outcome({
         <MessageBox severity="info" title={t.draftedTitle(service)}>
           {server.mode === "send" ? `${t.draftedInstead} ` : null}
           {t.draftedBody}
+          {server.files.length > 0
+            ? ` ${t.draftedFiles(server.files.length)}`
+            : null}
         </MessageBox>
       );
     case "sent":

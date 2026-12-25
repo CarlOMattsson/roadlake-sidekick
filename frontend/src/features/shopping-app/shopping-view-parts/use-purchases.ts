@@ -9,6 +9,10 @@ import type { ShoppingItem, ShoppingTransport } from "../transport";
 import { useRowQueue } from "../../mcp-apps/ui/row-queue";
 import type { ShoppingRead } from "./use-shopping-read";
 import type { ShoppingWrites } from "./use-shopping-writes";
+import type { RefusedPurchase } from "../../mcp-apps/room-types";
+import { useRefusedPurchases } from "./use-refused-purchases";
+
+const NONE_REFUSED: readonly RefusedPurchase[] = [];
 
 type Params = {
   transport: ShoppingTransport;
@@ -26,7 +30,8 @@ type Params = {
  * that will be sent). The row keeps that state and says `waitingToSync` instead of going back. A new tap on it (its
  * ring, or the bar's Ångra) takes the purchase back out of the outbox before it is sent (`canTakeBack`), so nothing reaches
  * the server twice; where the phone cannot take it back the row takes no tap until the outbox has sent it. When the
- * outbox has run and the row has left it, the list is read again.
+ * outbox has run and the row has left it, the list is read again. What the outbox could not get through is read with it
+ * (`refusals`, use-refused-purchases.ts).
  */
 export function usePurchases({ transport, read, writes, onWritten }: Params) {
   const { written, detailNow, setDetail, setError, reload } = read;
@@ -48,10 +53,24 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
   // The ids whose waiting change this view saw queued as a purchase. A queued undo waits as "not bought", the same state
   // an item added offline waits in; only these ids tell the two apart, so a tap after a queued undo is a purchase again.
   const queuedHere = useRef(new Set<string>());
+  // The ids whose purchase was taken back out of the outbox: never sent, so nothing is to be said of them later.
+  const withdrawn = useRef(new Set<string>());
   const offline = transport.offline;
+  const [entries, setEntries] = useState(NONE_REFUSED);
+  const refusals = useRefusedPurchases({
+    offline,
+    entries,
+    read,
+    waiting,
+    wanted,
+    holding: Object.keys(held).length > 0,
+  });
   /** The outbox as read; a row that has left it was sent (or refused), so the list is read again. */
   const applyOutbox = useCallback(
-    (queued: ReadonlyMap<string, boolean>) => {
+    (
+      queued: ReadonlyMap<string, boolean>,
+      refused: readonly RefusedPurchase[],
+    ) => {
       const sent = Object.keys(waitingNow.current).some(
         (id) => !queued.has(id),
       );
@@ -59,6 +78,7 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
       for (const id of queuedHere.current)
         if (!queued.has(id)) queuedHere.current.delete(id);
       setWaiting(waitingNow.current);
+      setEntries(refused);
       if (sent) void reload();
     },
     [reload],
@@ -71,8 +91,11 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
   const refreshOutbox = useCallback(async () => {
     if (!offline) return;
     const mine = ++outboxRead.current;
-    const queued = await offline.queuedPurchases();
-    if (mine === outboxRead.current) applyOutbox(queued);
+    const [queued, refused] = await Promise.all([
+      offline.queuedPurchases(),
+      offline.refusedPurchases?.() ?? NONE_REFUSED,
+    ]);
+    if (mine === outboxRead.current) applyOutbox(queued, refused);
   }, [offline, applyOutbox]);
   // The outbox is read at mount (it survives a restart of the app) and after every run of it.
   useEffect(() => {
@@ -205,6 +228,7 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
             delete rest[id];
             waitingNow.current = rest;
             queuedHere.current.delete(id);
+            withdrawn.current.add(id);
             setWaiting(rest);
           }
           settle();
@@ -272,8 +296,11 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
             [id]: queued.purchased,
           };
           queuedHere.current.add(id);
+          withdrawn.current.delete(id);
           setWaiting(waitingNow.current);
           settle();
+          // The new purchase takes the place of one of this item that was refused before the tap.
+          refusals.settle([id]);
           // The outbox may have run before this answer came (its change was handled first and did not know the row):
           // read what it holds now, so a row it already sent is not left waiting until the next run.
           await refreshOutbox();
@@ -315,5 +342,7 @@ export function usePurchases({ transport, read, writes, onWritten }: Params) {
     resetPurchases,
     togglePurchase,
     canTakeBack,
+    withdrawn,
+    refusals,
   };
 }

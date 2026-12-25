@@ -60,6 +60,7 @@ export function CopyInstruction({
   reference,
   locale,
   handover,
+  held = false,
 }: {
   /** The instruction as the owner reads it; copied first. */
   text: string;
@@ -69,12 +70,16 @@ export function CopyInstruction({
   locale: string;
   /** The object the instruction is about: a copy of it is kept as a handover until a result is known. */
   handover?: string;
+  /** The latest of the object is being read: nothing is copied until it is known whether the step is still due. */
+  held?: boolean;
 }) {
   const t = copyInstructionLabelsFor(locale);
   const write = clipboardWriter();
   const [result, setResult] = useState<"copied" | "failed" | "cancelled">();
   const clip = reference ? `${text} ${reference.code}` : text;
   const open = useHandover(write ? handover : undefined, clip);
+  // What was said of the last press is over once the object is read again.
+  if (held && result) setResult(undefined);
   return (
     <div className="sk-copy-instruction">
       {open ? (
@@ -96,7 +101,9 @@ export function CopyInstruction({
           <button
             type="button"
             className={buttonClass("secondary", "sk-btn--compact")}
+            aria-disabled={held || undefined}
             onClick={() => {
+              if (held) return;
               write(clip).then(
                 () => {
                   if (handover) beginHandover(handover, clip);

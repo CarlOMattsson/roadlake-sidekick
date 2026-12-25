@@ -2,10 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  cardRowMeta,
-  weekdayDay,
-} from "@/features/communications-app/card-meta";
+import { weekdayDay } from "@/features/communications-app/card-meta";
 import { InlineCard } from "@/features/communications-app/inline-card";
 import { rowMeta, rowMetaParts } from "@/features/communications-app/queue-row";
 import {
@@ -111,9 +108,9 @@ describe("InlineCard", () => {
     const list = within(card).getByRole("list", { name: "Ärenden" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows.map((item) => item.textContent)).toEqual([
-      "FörstaAnna Andersson · Svar",
-      "AndraSvar · Höstens upphandling",
-      "TredjeSvar",
+      "FörstaBehöver svarAnna Andersson",
+      "AndraBehöver svarHöstens upphandling",
+      "TredjeBehöver svar",
     ]);
     // The rest, in one line; no coverage sentence while something is open.
     expect(
@@ -147,7 +144,7 @@ describe("InlineCard", () => {
     expect(
       screen.getByRole("heading", { name: "1 waiting on you" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Decision")).toBeInTheDocument();
+    expect(screen.getByText("Needs a decision")).toBeInTheDocument();
   });
 
   it("shows a skeleton before the queue is read", () => {
@@ -157,39 +154,52 @@ describe("InlineCard", () => {
 });
 
 describe("card row meta", () => {
-  it("orders time, person, need, draft and project, with a late follow-up as the overdue part", () => {
-    const late = cardRowMeta(
-      row({
-        follow_up_on: "2026-11-29",
-        attention: "needs_follow_up",
-        contact_name: "Bo Berg",
-        project_title: "Budget 2027",
-      }),
-      communicationsSv,
-      NOW,
+  /** The first row's parts, in the order they are drawn. */
+  function partsOf(items: ItemRow[], labels = communicationsSv, ready = 0) {
+    render(
+      <InlineCard
+        labels={labels}
+        queue={queue(items, { drafts_ready: ready })}
+        onOpen={vi.fn()}
+      />,
     );
-    expect(late.overdue).toBe("2 dagar försenad");
-    expect(late.rest).toEqual(["Bo Berg", "Följ upp", "Budget 2027"]);
-    const today = cardRowMeta(
-      row({
-        follow_up_on: "2026-12-01",
-        draft: {
-          state: "ready_for_review",
-          destination: {},
-        } as ItemRow["draft"],
-      }),
-      communicationsSv,
-      NOW,
+    const line = screen.getAllByRole("listitem")[0]!;
+    return [...line.querySelectorAll(".sk-row-parts > *")].map(
+      (part) => part.textContent,
     );
-    expect(today.overdue).toBeNull();
-    // A draft says that a reply is needed: "Svar" is not said beside it.
-    expect(today.rest).toEqual(["följ upp idag", "utkast att granska"]);
-    const later = cardRowMeta(
-      row({ follow_up_on: "2026-12-03" }),
-      communicationsEn,
-      NOW,
-    );
-    expect(later.rest).toEqual(["follow up Thu 3 Dec", "Reply"]);
+  }
+  const toReview = {
+    state: "ready_for_review",
+    destination: {},
+  } as ItemRow["draft"];
+
+  it("leads with what the matter asks of the owner, before the person, the day and the project", () => {
+    expect(
+      partsOf(
+        [
+          row({
+            draft: toReview,
+            contact_name: "Anna Andersson",
+            follow_up_on: "2099-12-18",
+            project_title: "Höstens upphandling",
+          }),
+        ],
+        communicationsSv,
+        1,
+      ),
+    ).toEqual([
+      "Utkast att granska",
+      expect.stringMatching(/^följ upp /),
+      "Anna Andersson",
+      "Höstens upphandling",
+    ]);
+    // The row says it: the line under the rows does not count the same draft again.
+    expect(screen.queryByText(/1 utkast/)).toBeNull();
+  });
+
+  it("counts only the drafts no row shows", () => {
+    partsOf([row({ draft: toReview })], communicationsSv, 3);
+    expect(screen.getByText("2 utkast till att granska")).toBeInTheDocument();
   });
 
   it.each([
@@ -210,7 +220,6 @@ describe("card row meta", () => {
         } as ItemRow["draft"],
         contact_name: "Anna",
       });
-      expect(cardRowMeta(lost, labels, NOW).rest).toContain(withdrawn);
       const [first, second] = rowMetaParts(lost, labels, "mine", NOW);
       expect(first).toEqual({ text: review, review: true });
       // The person before the need, which the group and the title mostly say already.
@@ -224,7 +233,7 @@ describe("card row meta", () => {
           ...marked,
         } as ItemRow["draft"],
       });
-      expect(cardRowMeta(again, labels, NOW).rest).toContain(approved);
+      expect(rowMeta(again, labels, "mine", NOW)).toContain(approved);
     },
   );
 

@@ -42,6 +42,9 @@
   flex: none;
   color: var(--sk-success-line);
 }
+.sk-receipt .sk-receipt__glyph--warning {
+  color: var(--sk-warning-line);
+}
 .sk-receipt .sk-receipt__message {
   flex: 1 1 9.5rem;
   min-width: 0;

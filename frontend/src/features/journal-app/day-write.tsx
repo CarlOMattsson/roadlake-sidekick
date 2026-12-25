@@ -16,7 +16,12 @@ import {
   useUncertainWrites,
 } from "../mcp-apps/uncertain-writes";
 import { isStandInId } from "./use-queued-records";
-import { dropDraft, putDraft, useJournalDrafts } from "./draft-store";
+import {
+  dropDraft,
+  putDraft,
+  useJournalDrafts,
+  type EntryValues,
+} from "./draft-store";
 import {
   saveOutcomeUnknown,
   type DraftBinding,
@@ -90,12 +95,16 @@ export function useDayWrite({
   const uncertain = useUncertainWrites(NEW_ENTRY);
   const dayUncertain = uncertain.get(day);
   const onDraftChange = useCallback(
-    (values: { title: string; text: string }) => putDraft(day, values),
+    (values: EntryValues) => putDraft(day, values),
     [day],
   );
   // The form reads `initial` once, when it opens.
   const draft: DraftBinding = {
-    initial: { title: dayDraft?.title ?? "", text: dayDraft?.text ?? "" },
+    initial: {
+      title: dayDraft?.title ?? "",
+      text: dayDraft?.text ?? "",
+      memoryExcluded: dayDraft?.memoryExcluded,
+    },
     onChange: onDraftChange,
     // The text goes; a save of it whose outcome is open stays, with its row, until a check settles it.
     onDiscard: () => {
@@ -131,7 +140,7 @@ export function useDayWrite({
       : openAdd;
 
   function writeEntry(
-    values: { title: string; text: string },
+    values: EntryValues,
     idempotencyKey: string,
   ): Promise<void> {
     const write = transport.writeEntry;
@@ -143,6 +152,7 @@ export function useDayWrite({
         journal_date: journalDate,
         title: values.title,
         source_text: values.text,
+        ...(values.memoryExcluded ? { memory_excluded: true } : {}),
         ...(occurredAt ? { occurred_at: occurredAt } : {}),
       },
       idempotencyKey,

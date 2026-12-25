@@ -15,6 +15,8 @@ const decisionEn = {
   dismissBusy: "Dismissing…",
   /** The suspicious card's way to the detail view, where it can still be approved. */
   review: "Review",
+  /** An inline card that cannot show all of the suggestion, over Review in the place of Approve. */
+  readFirst: "Not all of it fits here. Read the whole suggestion first.",
   edit: "Edit",
   /** The suspicious detail view's approve, which asks first. */
   approveAnyway: "Approve anyway",
@@ -77,14 +79,12 @@ const decisionEn = {
   group: {
     /** All of the group is in: "Approve all 3". */
     all: (count: number) => `Approve all ${count}`,
-    /** Some are left out, or more wait beyond the batch: "Approve 2". */
-    some: (count: number) => `Approve ${count}`,
+    /** Some are left out, or more wait beyond the batch: "Approve 2 selected". */
+    some: (count: number) => `Approve ${count} selected`,
     none: "Approve",
-    /** Suggestions beyond the batch: they wait for the next confirmation. */
-    beyond: (count: number, max: number) =>
-      count === 1
-        ? `1 more after these, at most ${max} at a time`
-        : `${count} more after these, at most ${max} at a time`,
+    /** A group larger than one confirmation: how many of it are listed; the others come after these. */
+    shown: (shown: number, total: number) =>
+      `Showing ${shown} of ${total}, at most ${shown} at a time`,
   },
 };
 
@@ -96,6 +96,7 @@ const decisionSv: DecisionLabels = {
   dismiss: "Avböj",
   dismissBusy: "Avböjer…",
   review: "Granska",
+  readFirst: "Allt ryms inte här. Läs hela förslaget först.",
   edit: "Ändra",
   approveAnyway: "Godkänn ändå",
   confirmAnyway: "Godkänna ett misstänkt förslag?",
@@ -149,12 +150,11 @@ const decisionSv: DecisionLabels = {
   },
   group: {
     all: (count) => `Godkänn alla ${count}`,
-    some: (count) => `Godkänn ${count}`,
+    some: (count) =>
+      count === 1 ? "Godkänn 1 vald" : `Godkänn ${count} valda`,
     none: "Godkänn",
-    beyond: (count, max) =>
-      count === 1
-        ? `1 till efter de här, högst ${max} åt gången`
-        : `${count} till efter de här, högst ${max} åt gången`,
+    shown: (shown, total) =>
+      `Visar ${shown} av ${total}, högst ${shown} åt gången`,
   },
 };
 

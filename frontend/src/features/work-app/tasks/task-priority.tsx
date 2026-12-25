@@ -2,7 +2,7 @@ import { hierarchyDetailLabelsFor } from "../hierarchy/hierarchy-detail-labels";
 import { priorityLabel, type WorkLabels } from "../shared/labels";
 import type { WorkTask, WorkTaskChanges } from "../transport/transport";
 import { ChipChoices, PropLabel } from "../../mcp-apps/ui/chip-choices";
-import { PRIORITY_CHOICES, isPriorityChoice } from "./task-edit";
+import { PRIORITY_CHOICES, isPriorityChoice } from "./task-draft";
 import { taskPlaceLabelsFor } from "./task-place-labels";
 
 /**

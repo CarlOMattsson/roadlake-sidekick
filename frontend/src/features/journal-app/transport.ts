@@ -175,7 +175,7 @@ export type JournalLinkChange = Pick<
 /** What write_journal_entry takes from the app: the owner's own words, saved as the source of the new entry. */
 export type JournalEntryInput = Pick<
   ToolInputs["write_journal_entry"],
-  "journal_date" | "title" | "source_text" | "occurred_at"
+  "journal_date" | "title" | "source_text" | "occurred_at" | "memory_excluded"
 >;
 
 /** A day with entries and how many it holds; the count is 1 when the server did not say. */

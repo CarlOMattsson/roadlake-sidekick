@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   changedFields,
   type TaskDraft,
-} from "@/features/work-app/tasks/task-edit";
+} from "@/features/work-app/tasks/task-draft";
 
 const base: TaskDraft = {
   title: "Ring kunden",

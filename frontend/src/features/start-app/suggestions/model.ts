@@ -8,7 +8,7 @@
  * automation from untrusted sources. It is shown as plain text only, and never reaches a trust note.
  */
 import type { ToolResults } from "@/lib/mcp/tool-results.generated";
-import { ownerDateFormat } from "../../mcp-apps/app-timezone";
+import { ownerDateFormat, ownerToday } from "../../mcp-apps/app-timezone";
 import type { RoomTarget } from "../../mcp-apps/room-types";
 import {
   decisionTrust,
@@ -114,6 +114,27 @@ export function suggestionValue(
   return summary.startsWith(prefix) ? summary.slice(prefix.length) : summary;
 }
 
+/** The payload's field that names the record each effect creates. */
+const NAME_FIELD: Record<SuggestionItem["effect"], string> = {
+  create_task: "title",
+  create_contact: "display_name",
+};
+
+/**
+ * The suggestion with its line made from the payload's whole name. The server cuts its line at 119 characters, which is
+ * enough for a list, but what is approved is the payload: where the owner approves one suggestion, all of its name is
+ * read first. A purged payload has no name, and the server's line stands.
+ */
+export function wholeSuggestion(detail: SuggestionDetail): SuggestionDetail {
+  const name = text(detail.payload[NAME_FIELD[detail.effect]]);
+  return name === undefined
+    ? detail
+    : { ...detail, summary: `${SERVER_PREFIX[detail.effect]}: ${name}` };
+}
+
+/** Whether the server cut the line of a list's card, so that its name cannot be read there. */
+export const isCutLine = (summary: string) => summary.endsWith("\u2026");
+
 const SERVER_PREFIX: Record<SuggestionItem["effect"], string> = {
   create_task: "Create task",
   create_contact: "Create contact",
@@ -207,7 +228,7 @@ export function wholeGroup(group: SuggestionGroup, ids: readonly string[]) {
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 
-/** A calendar day ("2026-11-27") in the owner's words ("fre 27 nov"). */
+/** A calendar day ("2026-11-27") in the owner's words ("fre 27 nov"), with its year when that is another than this. */
 function dayText(day: string, locale: string): string {
   const [y, m, d] = day.split("-").map(Number);
   if (!y || !m || !d) return day;
@@ -217,6 +238,7 @@ function dayText(day: string, locale: string): string {
     weekday: "short",
     day: "numeric",
     month: "short",
+    ...(ownerToday().startsWith(`${String(y)}-`) ? {} : { year: "numeric" }),
   }).format(at);
 }
 

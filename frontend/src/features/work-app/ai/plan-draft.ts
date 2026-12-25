@@ -261,6 +261,9 @@ export function planDraft(taskId: string | undefined): PlanDraft | undefined {
   return drafts.get(taskId);
 }
 
+/** How many Tasks have a draft, in memory or in `text`, what the phone kept. */
+export const planDraftCount = (text: string | undefined) => drafts.count(text);
+
 /** Keeps the Task's draft, or drops it (`undefined`: saved or discarded). */
 export function keepPlanDraft(taskId: string, draft: PlanDraft | undefined) {
   drafts.set(taskId, draft);

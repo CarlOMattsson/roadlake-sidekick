@@ -1,5 +1,5 @@
 /* Approve group (approve-group.tsx): the title, one toggle row per suggestion and the button alone in its row. A row is
-   44 high (a compact list inside a card, like the room menu's entries), the ring at 24 on the content edge and the label
+   44 high (a compact list inside a card, like the room menu's entries), the box at 24 on the content edge and the label
    12 after it in the row type. The whole row is the target. */
 .sk-approve {
   display: grid;
@@ -27,7 +27,7 @@
 /* Specific enough to win over the rooms' plain button frame (family.css). */
 .sk-approve button.sk-approve__row {
   display: flex;
-  /* The ring on the first line's middle when a label wraps (large text): the row's air centres one line in 44. */
+  /* The box on the first line's middle when a label wraps (large text): the row's air centres one line in 44. */
   align-items: flex-start;
   gap: var(--sk-s3);
   box-sizing: border-box;
@@ -72,12 +72,12 @@
   font: var(--sk-type-meta);
   color: var(--sk-muted);
 }
-/* A row taken out of the group: the label in the muted colour, so the ring and the words both say it. */
+/* A row taken out of the group: the label in the muted colour, so the box and the words both say it. */
 .sk-approve button.sk-approve__row[aria-pressed="false"] .sk-approve__label {
   color: var(--sk-muted);
 }
 
-.sk-approve .sk-approve__ring {
+.sk-approve .sk-approve__box {
   flex: none;
   width: var(--sk-ring-glyph);
   height: var(--sk-ring-glyph);
@@ -85,22 +85,22 @@
   overflow: visible;
   color: var(--sk-fg);
 }
-.sk-approve .sk-approve__ring-frame {
+.sk-approve .sk-approve__box-frame {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.25;
 }
-.sk-approve .sk-approve__ring[data-filled] .sk-approve__ring-frame {
+.sk-approve .sk-approve__box[data-ticked] .sk-approve__box-frame {
   fill: currentColor;
 }
-.sk-approve .sk-approve__ring-tick {
+.sk-approve .sk-approve__box-tick {
   fill: none;
   stroke: var(--sk-glyph-knockout);
   stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.sk-approve button.sk-approve__row[aria-pressed="false"] .sk-approve__ring {
+.sk-approve button.sk-approve__row[aria-pressed="false"] .sk-approve__box {
   color: var(--sk-border);
 }
 
@@ -116,7 +116,7 @@
 }
 
 @media (forced-colors: active) {
-  .sk-approve .sk-approve__ring-tick {
+  .sk-approve .sk-approve__box-tick {
     stroke: Canvas;
   }
 }

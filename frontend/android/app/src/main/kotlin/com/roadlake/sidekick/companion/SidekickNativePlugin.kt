@@ -14,9 +14,10 @@ import com.roadlake.sidekick.push.PushChannels
 import com.roadlake.sidekick.share.SharedContent
 import com.roadlake.sidekick.today.KeptText
 import com.roadlake.sidekick.today.Outbox
-import com.roadlake.sidekick.today.OutboxEntry
 import com.roadlake.sidekick.today.OutboxKind
+import com.roadlake.sidekick.today.SyncResult
 import com.roadlake.sidekick.today.TakeBack
+import com.roadlake.sidekick.today.TodaySyncRun
 import com.roadlake.sidekick.widget.TodaySync
 import com.roadlake.sidekick.widget.WidgetLocale
 import com.roadlake.sidekick.widget.WidgetLocaleStore
@@ -24,6 +25,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
@@ -63,6 +65,9 @@ import java.util.concurrent.atomic.AtomicReference
 class SidekickNativePlugin : Plugin() {
     private lateinit var client: CompanionClient
     private var executor: ExecutorService? = null
+
+    /** One send at a time, on a thread of its own: a server that does not answer never holds up a count or a disconnect. */
+    private var sender: ExecutorService? = null
     private val pendingShare = AtomicReference<SharedContent?>()
     private val onPairingLost: () -> Unit = { notifyListeners(EVENT_PAIRING_LOST, JSObject()) }
     private val onOutboxRan: () -> Unit = { notifyListeners(EVENT_QUEUE_CHANGED, JSObject()) }
@@ -75,6 +80,7 @@ class SidekickNativePlugin : Plugin() {
         executor = Executors.newFixedThreadPool(THREADS) { task ->
             Thread(task, "sidekick-native").apply { isDaemon = true }
         }
+        sender = Executors.newSingleThreadExecutor { task -> Thread(task, "sidekick-send").apply { isDaemon = true } }
         // A cold start by a share: the intent that started the activity.
         holdShare(activity.intent)
     }
@@ -97,6 +103,7 @@ class SidekickNativePlugin : Plugin() {
         SidekickRuntime.get(context).removePairingLostListener(onPairingLost)
         SidekickRuntime.get(context).removeOutboxListener(onOutboxRan)
         executor?.shutdownNow()
+        sender?.shutdownNow()
         super.handleOnDestroy()
     }
 
@@ -166,6 +173,8 @@ class SidekickNativePlugin : Plugin() {
      * while that pairing is still the current one, so a late failure from before an unpair never reaches the queue of a
      * new pairing. Resolves `{ queued, purchased? }`: `purchased` is the state that will be sent (an
      * entry already queued for the item wins). The queue is sent as soon as a network exists, also with the app closed.
+     * The item's `name` and `listId` may come with it: they are kept with the purchase and not sent, and
+     * `queuedWrites().failed` gives them back if the server refuses it.
      */
     @PluginMethod
     fun queuePurchase(call: PluginCall) = run(call) {
@@ -179,7 +188,17 @@ class SidekickNativePlugin : Plugin() {
         ) {
             throw CompanionException("bad_request")
         }
-        val queued = SidekickRuntime.get(context).today.enqueuePurchase(generation, itemId, version, purchased, key)
+        val about = JSONObject()
+        call.getString("name")?.trim()?.takeIf { it.isNotEmpty() }?.let { about.put("title", it) }
+        call.getString("listId")?.lowercase()?.takeIf { UUID.matches(it) }?.let { about.put("listId", it) }
+        val queued = SidekickRuntime.get(context).today.enqueuePurchase(
+            generation,
+            itemId,
+            version,
+            purchased,
+            key,
+            about.takeIf { it.length() > 0 }?.toString(),
+        )
         val entry = queued.entry
         if (entry == null) {
             JSObject().put("queued", false)
@@ -293,7 +312,7 @@ class SidekickNativePlugin : Plugin() {
     /**
      * The writes waiting in the queue: `{ purchases: [{ itemId, purchased }], adds: [{ listId, key, queuedAt, items,
      * mergeDuplicates }], failed: [{ key, kind: "add" | "purchase", reason: "expired" | "rejected", queuedAt, listId? / items? for
-     * an add, itemId? / purchased? for a purchase }] }`. `failed` are the writes that will not be sent unless the user retries
+     * an add, itemId? / purchased? / title? / listId? for a purchase }] }`. `failed` are the writes that will not be sent unless the user retries
      * them ([retryQueuedWrite]) or removes them ([removeQueuedWrite]). `completions: [{ taskId, queuedAt }]` are the Task
      * ticks (from the widget or the app) not yet sent, so a room can draw those Tasks as done. No network.
      */
@@ -341,42 +360,6 @@ class SidekickNativePlugin : Plugin() {
             .put("records", records)
     }
 
-    /** The row `queuedWrites().failed` shows for a write that will not be sent unless the user retries it. */
-    private fun failedRow(entry: OutboxEntry, retryable: Boolean): JSObject {
-        val row = JSObject()
-            .put("key", entry.idempotencyKey)
-            .put("reason", entry.failure?.wire)
-            .put("queuedAt", entry.createdAtMillis)
-            .put("retryable", retryable)
-        when (entry.kind) {
-            OutboxKind.SHOPPING_ADD -> {
-                val items = bodyOf(entry)?.optJSONArray("items")
-                row.put("kind", "add").put("listId", entry.subjectId).put("items", items ?: JSONArray())
-            }
-
-            OutboxKind.SHOPPING_PURCHASE -> row.put("kind", "purchase").put("itemId", entry.subjectId).put("purchased", entry.purchased)
-
-            else -> {
-                // A record write: what the user wrote stays visible, so it can be copied or written again by hand.
-                val body = bodyOf(entry)
-                row.put("kind", entry.kind.wire)
-                if (!entry.kind.keyed) row.put("subjectId", entry.subjectId)
-                body?.let { b ->
-                    TEXT_FIELDS.firstNotNullOfOrNull { b.optString(it).takeIf { text -> text.isNotBlank() } }?.let { row.put("text", it) }
-                    b.optString("title").takeIf { it.isNotBlank() }?.let { row.put("title", it) }
-                }
-            }
-        }
-        return row
-    }
-
-    /** The request body the entry holds, or null when it is not a JSON object. */
-    private fun bodyOf(entry: OutboxEntry): JSONObject? = try {
-        JSONObject(entry.payload ?: return null)
-    } catch (_: JSONException) {
-        null
-    }
-
     /** Puts a failed write (by its `key`) back in the queue to be sent again; resolves `{ retried }`. */
     @PluginMethod
     fun retryQueuedWrite(call: PluginCall) = run(call) {
@@ -391,6 +374,47 @@ class SidekickNativePlugin : Plugin() {
     fun removeQueuedWrite(call: PluginCall) = run(call) {
         val key = RequestPolicy.checkIdempotencyKey(call.getString("key")) ?: throw CompanionException("bad_request")
         JSObject().put("removed", SidekickRuntime.get(context).today.discardFailedWrite(key))
+    }
+
+    /**
+     * What this phone holds that the server has not taken, by kind and count and without its content: `{ waiting: { <kind>: n },
+     * failed: { <kind>: n }, lostTaps, damaged }` ([LeftOnPhone]); `damaged` also when a text the page kept cannot be read.
+     * Rejects with "unavailable" when a queue or a kept text cannot be read now: that is not the same as nothing. No network.
+     */
+    @PluginMethod
+    fun leftOnPhone(call: PluginCall) = run(call) { leftOnPhone() }
+
+    /**
+     * Sends what waits now, with the same run as the sync worker, and resolves [leftOnPhone] as it is afterwards with
+     * `answered`: whether the server answered every request of the run. False when it could not be reached or asked to be
+     * tried later; what waits is then still there and the worker goes on trying. Calls queue behind each other ([sender]).
+     */
+    @PluginMethod
+    fun sendWaiting(call: PluginCall) = submit(call, sender) {
+        val runtime = SidekickRuntime.get(context)
+        val outcome = TodaySyncRun(runtime.renewal, runtime.today, staleAfterMillis = 0L)
+            .run(onlyIfStale = false) { TodaySync.scheduleRenewalRetry(context) }
+        runtime.outboxRan()
+        TodaySync.redraw(context)
+        leftOnPhone().put("answered", outcome == SyncResult.UPDATED)
+    }
+
+    private fun leftOnPhone(): JSObject {
+        val runtime = SidekickRuntime.get(context)
+        val queued = runtime.today.leftOnPhone() ?: throw CompanionException("unavailable")
+        val left = try {
+            queued.withTexts(runtime.keptTexts)
+        } catch (_: IOException) {
+            throw CompanionException("unavailable")
+        }
+        return JSObject(left.toJson().toString())
+    }
+
+    /** The owner has seen `{ seen }` of the lost ticks and moves; resolves `{ forgotten }`. */
+    @PluginMethod
+    fun forgetLostTaps(call: PluginCall) = run(call) {
+        val seen = call.getInt("seen")?.takeIf { it > 0 } ?: throw CompanionException("bad_request")
+        JSObject().put("forgotten", SidekickRuntime.get(context).today.forgetLostTaps(seen))
     }
 
     /**
@@ -547,7 +571,7 @@ class SidekickNativePlugin : Plugin() {
     @PluginMethod
     fun unpair(call: PluginCall) = run(call) { JSObject().put("serverRevoked", client.unpair()) }
 
-    private fun run(call: PluginCall, work: () -> JSObject) = submit(call, work)
+    private fun run(call: PluginCall, work: () -> JSObject) = submit(call, work = work)
 
     /**
      * Like [run], for a call that uses the pairing's credential: the pairing generation is fixed here, when the call
@@ -555,11 +579,10 @@ class SidekickNativePlugin : Plugin() {
      * again is refused with `not_paired` rather than sent with the new pairing; [work] gets the generation.
      */
     private fun runBound(call: PluginCall, work: (Long) -> JSObject) {
-        submit(call, SidekickRuntime.get(context).generation.bindNow(work))
+        submit(call, work = SidekickRuntime.get(context).generation.bindNow(work))
     }
 
-    private fun submit(call: PluginCall, work: () -> JSObject) {
-        val pool = executor
+    private fun submit(call: PluginCall, pool: ExecutorService? = executor, work: () -> JSObject) {
         if (pool == null) {
             call.reject("unavailable", "unavailable")
             return
@@ -644,9 +667,6 @@ class SidekickNativePlugin : Plugin() {
             OutboxKind.JOURNAL_EDIT,
             OutboxKind.LIBRARY_CAPTURE,
         )
-
-        /** The body fields that carry what the user wrote, most telling first: a failed write shows the first one it has (a library capture without text, its link). */
-        val TEXT_FIELDS = listOf("source_text", "append_text", "description", "summary", "text", "url")
 
         /** The server takes at most 50 items per add (`AddItemsBody`). */
         const val MAX_ADD_ITEMS = 50

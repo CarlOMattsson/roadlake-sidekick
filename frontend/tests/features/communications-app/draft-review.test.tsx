@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DraftCard } from "@/features/communications-app/draft-pane";
+import { DraftCard } from "@/features/communications-app/draft-card";
 import { openDraft } from "@/features/communications-app/server-draft";
 import {
   hiddenIn,
@@ -653,7 +653,7 @@ describe("the reply after it was approved", () => {
       ),
     ).toBeTruthy();
     await settle();
-    await user().click(button("Återkalla"));
+    await user().click(button("Återkalla godkännandet"));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith("revoke");
     await user().click(button("Be Claude skicka"));
     expect(sendMessage).toHaveBeenCalledOnce();
@@ -835,6 +835,58 @@ describe("the reply after it was approved", () => {
     expect(document.querySelector(".comm-draft__meta")!.textContent).toMatch(
       /^Utkast · ändrat /,
     );
+  });
+});
+
+describe("the order of what is said and the letter", () => {
+  const before = (first: Element, second: Element) =>
+    Boolean(
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  const letter = () => document.querySelector(".comm-letter")!;
+  const version = () => screen.queryByText("Versionen du godkände i Sidekick");
+
+  it("puts the letter before the decision, and the next step before the letter once it is made", () => {
+    show();
+    expect(before(letter(), button("Godkänn att skicka"))).toBe(true);
+    expect(version()).toBeNull();
+    cleanup();
+    show({ state: "approved", approval_expires_at: "2026-12-12T09:20:00Z" });
+    expect(before(button("Be Claude skicka"), letter())).toBe(true);
+    expect(before(version()!, letter())).toBe(true);
+  });
+
+  it("opens the draft at the service first, and does not call a sent reply a draft", () => {
+    const message = {
+      provider: "google_gmail" as const,
+      kind: "mail" as const,
+      title: "Offerten",
+      account_ref: null,
+      external_id: "x1",
+      instance_ref: null,
+      url: "https://mail.google.com/mail/u/0/#drafts/x1",
+    };
+    const attempt = delivery({
+      outcome: "drafted",
+      evidence: "agent_reported",
+      drafted_at: "2026-12-11T09:06:00Z",
+      message,
+    });
+    show(
+      { state: "provider_draft", deliveries: [attempt] },
+      { decisions: [], noChat: true },
+    );
+    const link = screen.getByRole("link", { name: /Öppna utkastet i Gmail/ });
+    expect(before(link, button("Kopiera instruktionen"))).toBe(true);
+    expect(before(link, letter())).toBe(true);
+    cleanup();
+    show({
+      state: "sent",
+      closed_at: "2026-12-11T09:20:00Z",
+      deliveries: [{ ...attempt, outcome: "sent" }],
+    });
+    expect(screen.getByRole("heading", { name: "Svar" })).toBeTruthy();
+    expect(screen.queryByText("Svarsutkast")).toBeNull();
   });
 });
 

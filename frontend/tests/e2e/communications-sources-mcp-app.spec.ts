@@ -230,7 +230,8 @@ test("the link opens through the host", async ({ page }) => {
 test("the text goes when its time comes, the block says so, and the focus stays in it", async ({
   page,
 }) => {
-  // Four seconds before a whole minute on the server's clock, which is ten hours from the device's.
+  // Eight seconds before a whole minute on the server's clock, which is ten hours from the device's: time enough to
+  // open the text on a busy machine, and the wait below still fails a text that goes a whole look (15 s) late.
   const end = Math.ceil((Date.now() + 10 * HOUR) / 60_000) * 60_000;
   const { app } = await openMatter(page, gmail(), {
     replies: {
@@ -240,7 +241,7 @@ test("the text goes when its time comes, the block says so, and the focus stays 
             context: [context({ expires_at: new Date(end).toISOString() })],
           }),
         ),
-        server_now: new Date(end - 4000).toISOString(),
+        server_now: new Date(end - 8000).toISOString(),
       }),
     },
   });
@@ -249,7 +250,7 @@ test("the text goes when its time comes, the block says so, and the focus stays 
   await page.keyboard.press("Enter");
   await expect(app.getByText(/Vi kan hålla priset/)).toBeVisible();
   await expect(app.getByText("Källtexten är rensad.")).toBeVisible({
-    timeout: 8000,
+    timeout: 12_000,
   });
   await expect(app.getByText(/Vi kan hålla priset/)).toHaveCount(0);
   expect(await app.locator("body").innerHTML()).not.toContain("hålla priset");
@@ -503,10 +504,10 @@ test("the inline card says the source, and what is covered when nothing waits", 
     },
   });
   const card = busy.app.locator(".comm-card");
-  // The card's row says the person, then what is needed (Svar, no draft yet), then the source, in that order.
+  // The card's row says what is needed (no draft yet), then the person, then the source, in that order.
   await expect(
-    card.locator("li").first().locator(".sk-row-secondary"),
-  ).toHaveText("Anna Andersson · Svar · Gmail");
+    card.locator("li").first().locator(".sk-row-parts > span"),
+  ).toHaveText(["Behöver svar", "Anna Andersson", "Gmail"]);
   await expect(card).not.toContainText("kontrollerad");
   await shot(page, busy.app, "card-source-375-light");
   for (const theme of ["light", "dark"] as const) {

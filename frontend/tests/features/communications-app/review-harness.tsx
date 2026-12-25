@@ -82,6 +82,7 @@ export function show(
     decide: vi.fn(),
     keepMine: vi.fn(),
     takeTheirs: vi.fn(),
+    seen: vi.fn(),
     summary: vi.fn(),
     uncertain: options.uncertain,
     check: "idle",

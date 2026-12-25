@@ -41,6 +41,9 @@ interface TextStore {
      */
     @Throws(IOException::class)
     fun quarantine()
+
+    /** Whether a text moved aside by [quarantine] is still there: something was stored that nobody has been able to read. */
+    fun hasQuarantined(): Boolean
 }
 
 /**
@@ -190,6 +193,9 @@ class FileTextStore(
         corrupt.delete()
         if (!file.renameTo(corrupt)) throw IOException("could not move the unreadable file aside")
     }
+
+    @Synchronized
+    override fun hasQuarantined(): Boolean = File(file.path + ".corrupt").exists()
 }
 
 /**

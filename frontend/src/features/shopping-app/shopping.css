@@ -371,7 +371,7 @@
   display: flex;
   visibility: hidden;
 }
-/* "Köpt · väntar" (a held row whose purchase waits on the phone) can be longer than that room at large text: it wraps
+/* "Köpt", or "Väntar" while the phone still has the purchase, can be longer than that room at large text: it wraps
    inside it, ending on its edge, instead of running past the screen. */
 .sidekick-shopping .shopping-quick-held > .shopping-held {
   position: absolute;
@@ -528,6 +528,20 @@
   flex: 0 1 auto;
   min-width: 0;
   white-space: normal;
+}
+/* On the phone the text also counts what waits ("4 av 8 köpta · 2 synkas senare"): the bar keeps one width at the end
+   of the line, so it neither moves nor shrinks when the count comes and goes. On a narrow frame, or at large text, it has
+   a line of its own from the start. */
+.sidekick-shopping .shopping-progress--steady .sk-progress {
+  justify-content: space-between;
+}
+.sidekick-shopping .shopping-progress--steady .sk-progress__track {
+  flex: 0 0 35%;
+}
+@container sk-frame (max-width: 22rem) {
+  .sidekick-shopping .shopping-progress--steady .sk-progress__track {
+    flex-basis: 100%;
+  }
 }
 /* The offline copy's box says the list still works: calm, a divider-weight edge, the title in medium and what still
    works in the secondary text colour, so it reads as information and not as a warning. */
@@ -839,28 +853,6 @@
 /* Compact inline card (a host without fullscreen): the list name is the card title (sk-card__title, family.css),
    the first open rows follow it, and the picker, the forms and the hint wait behind "Show all". Only the folded
    state uses these rules. */
-/* The add field: one input and the "Add" button on one row, both 44 px high. */
-.shopping-folded .shopping-batch {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.4rem 0.6rem;
-  margin: 0.4rem 0;
-}
-.shopping-folded .shopping-batch > input {
-  grid-column: 1;
-  grid-row: 1;
-}
-.shopping-folded .shopping-batch > button {
-  grid-column: 2;
-  grid-row: 1;
-  min-height: 2.75rem;
-  white-space: nowrap;
-}
-.shopping-folded .shopping-batch > p {
-  grid-column: 1 / -1;
-  margin: 0;
-}
 /* "Show all (N)" (or "Show fewer") is the one row under the compact list; the button is a 44 px touch target. */
 .shopping-more {
   display: flex;

@@ -246,6 +246,36 @@ def test_an_entry_written_from_the_phone_can_be_kept_out_of_memory_from_the_firs
 
 
 @pytest.mark.integration
+def test_a_phone_entry_is_never_saved_without_what_the_request_asked_for() -> None:
+    """A server refuses a field it does not know (how a server from before `memory_excluded` answers
+    an entry that is to stay out of memory), and one key cannot save both choices."""
+
+    app = companion_app()
+    user_id = owner(app)
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id)
+        unknown = client.post(
+            ENTRIES,
+            headers=write_headers(token, "journal-unknown-0001"),
+            json=body(a_field_from_a_newer_app=True),
+        )
+        after_unknown = client.get(DAY_PATH, headers=bearer(token)).json()["entries"]
+        choice = "journal-choice-0001"
+        headers = write_headers(token, choice)
+        plain = client.post(ENTRIES, headers=headers, json=body())
+        changed = client.post(ENTRIES, headers=headers, json=body(memory_excluded=True))
+        entries = client.get(DAY_PATH, headers=bearer(token)).json()["entries"]
+    assert unknown.status_code == 422
+    assert after_unknown == []
+    assert plain.status_code == 200
+    assert changed.status_code == 409
+    assert changed.json()["reason"] == "idempotency_key_reused"
+    assert [(entry["id"], entry["memory_excluded"]) for entry in entries] == [
+        (plain.json()["entry"]["id"], False)
+    ]
+
+
+@pytest.mark.integration
 def test_update_appends_replaces_and_refuses_stale_foreign_and_empty_replace() -> None:
     app = companion_app()
     user_id = owner(app)

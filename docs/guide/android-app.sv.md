@@ -19,7 +19,7 @@ Appen används dagligen på en riktig telefon mot en riktig server. Den byggs oc
 - **Dela till Sidekick:** dela en länk eller en text från en annan app till Sidekick. Ett litet ark visar det du delade och en titel som du kan ändra. Du väljer Uppgift, Dagens dagbok eller, när servern har Biblioteket påslaget, Bibliotek. Inget skrivs förrän du trycker Spara. En delad länk börjar på Bibliotek när det erbjuds. Utan nät väntar sparandet på telefonen och skickas när nätet finns (en biblioteksskrivning och ett dagboksinlägg väntar i en krypterad fil som tas bort när servern har tagit emot dem), och ett sparande som servern nekar ligger kvar synligt med sin titel, så att du kan kopiera, försöka igen eller ta bort det. En telefon som kopplades före Biblioteket behöver en rättighet en gång: `python -m sidekick.companion.cli grant --device-id ID --scope companion:library:write`. Utan den säger arket det och behåller din text. Appen har ingen biblioteksvy än.
 - **Papperskorgen:** du kan flytta en uppgift, ett dagboksinlägg eller en vara till papperskorgen och ångra direkt. Under Inställningar ser du vad som ligger där, och du kan återställa det. Där kan du också radera en uppgift för gott, efter bekräftelse, om telefonen har fått den separata rättigheten för det. En uppgift med steg eller länkar tar du bort i Claude först. Dagboksinlägg och varor kan aldrig raderas för gott, varken i appen eller i Claude. Radering för gott kräver nät.
 - **Idag-widgeten:** dagens uppgifter på hemskärmen. [Läs om widgeten och påminnelserna](today-widget.sv.md).
-- **Inställningar:** status för aviseringar, en testavisering, appens språk, vad rumsraden visar, telefonens anslutning, valet att koppla från telefonen och licensnyckeln.
+- **Inställningar:** status för aviseringar, en testavisering, appens språk, vad rumsraden visar, telefonens anslutning, telefonbyte, valet att koppla från telefonen och licensnyckeln.
 
 ## Det här gör appen inte
 
@@ -53,6 +53,15 @@ Alla kommandon står i driftsguiden. [Läs hur du installerar och parar ihop And
 ## Hitta Inställningar
 
 Inställningar ligger sist i menyn ⋯ i varje rum. Där ser du om aviseringarna fungerar, och där kan du skicka en testavisering. En rad om låsskärmen, att den visar titlar bara om telefonen tillåter känsligt innehåll där, visas bara när aviseringarna är på.
+
+## Byta telefon
+
+1. Para ihop den nya telefonen.
+2. Öppna Inställningar på den gamla telefonen och välj "Byta telefon". Du kan också öppna den från telefonens egen rad under Anslutningar.
+3. Skärmen räknar vad som finns kvar på telefonen, per slag: ändringar som väntar på att skickas, ändringar som servern inte tog emot, utkast som bara finns på telefonen och ändringar som inte fick något svar. Innehållet visas inte.
+4. När det står "Allt är framme" väntar inget längre och servern har svarat. Koppla sedan från den gamla telefonen.
+
+Svarar inte servern, eller går något som sparats på telefonen inte att läsa, står det på skärmen och du får inget kvitto. Är anslutningen återkallad från servern visas kopplingsformuläret, som säger hur många ändringar som inte kom fram. Text i ett formulär som du inte har sparat räknas inte. Du kan koppla från telefonen när som helst, men det som inte har skickats går då förlorat. Frågan säger först hur många ändringar det är, eller att de inte gick att räkna.
 
 ## Koppla från en telefon
 

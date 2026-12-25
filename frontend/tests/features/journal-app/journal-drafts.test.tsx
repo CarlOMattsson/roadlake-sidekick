@@ -199,6 +199,54 @@ describe("Continue writing", () => {
     ).toBeInTheDocument();
     expect(store.read).toHaveBeenCalledTimes(1);
   });
+
+  it("is still kept out of memory after the app was closed: on its row, in the form and in the save", async () => {
+    const user = userEvent.setup();
+    const store = keeper();
+    const writeEntry = vi.fn().mockResolvedValue({ entry: savedEntry });
+    const room = () =>
+      render(
+        <JournalView
+          transport={transport({ writeEntry, offline: offline(store) })}
+          initial={dayRoot}
+          labels={journalEn}
+        />,
+      );
+    const keepOut = { name: journalEn.entryKeepOutOfMemory };
+    const first = room();
+    await user.click(screen.getByRole("button", { name: journalEn.addEntry }));
+    // Chosen before a word is written, and the app is closed in the middle of the writing.
+    await user.click(screen.getByRole("button", keepOut));
+    await user.type(screen.getByLabelText(journalEn.titleLabel), SECRET_TITLE);
+    await user.type(
+      screen.getByLabelText(journalEn.entryTextLabel),
+      SECRET_TEXT,
+    );
+    await act(async () => {
+      hidePage();
+      await Promise.resolve();
+    });
+    first.unmount();
+    resetDraftsForTest();
+
+    room();
+    const row = await screen.findByRole("button", { name: continueName });
+    expect(row).toHaveAccessibleName(
+      new RegExp(`${journalEn.entryOutOfMemory}$`),
+    );
+    expect(row).toHaveTextContent(journalEn.entryOutOfMemory);
+    await user.click(row);
+    expect(screen.getByRole("button", keepOut)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: journalEn.save }));
+    await waitFor(() => expect(writeEntry).toHaveBeenCalledTimes(1));
+    expect(writeEntry.mock.calls[0]![0]).toHaveProperty(
+      "memory_excluded",
+      true,
+    );
+  });
 });
 
 describe("the owner's words are kept only in memory and the phone's encrypted store", () => {

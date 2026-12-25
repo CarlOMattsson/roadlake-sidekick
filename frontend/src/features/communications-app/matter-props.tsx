@@ -86,6 +86,34 @@ function DayField({
   );
 }
 
+/** Where a matter that is not open stands: when it comes back, or when it was resolved and that nothing is followed up. */
+export function MatterState({
+  item,
+  labels,
+}: {
+  item: ItemDetail;
+  labels: CommunicationsLabels;
+}) {
+  const day = (value: string) => dayText(value, labels.dateLocale);
+  if (item.state === "open") return null;
+  return (
+    <>
+      <p className="comm-item__meta">
+        {item.state === "deferred" && item.deferred_until
+          ? labels.stateLine.deferred(day(item.deferred_until))
+          : item.resolved_at
+            ? labels.stateLine.resolved(day(item.resolved_at))
+            : labels.states[item.state]}
+      </p>
+      {item.state === "resolved" && item.follow_up_on ? (
+        <p className="comm-hint">
+          {labels.matterView.followUpEnded(day(item.follow_up_on))}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * The matter's property chips (design 2026-12-01 §2.3.6, the design system's egenskapschip): what it needs, who acts
  * and when to follow up, each "{value} ⌄" unfolding its choices as chips with a tick on the current one (`ChipChoices`,
@@ -96,18 +124,23 @@ export function MatterChips({
   item,
   labels,
   busy,
+  replySent = false,
   write,
   onWho,
 }: {
   item: ItemDetail;
   labels: CommunicationsLabels;
   busy: boolean;
+  /** The matter's reply has been sent: "Needs a reply" is then what it needed, and the chip asks what it needs now. */
+  replySent?: boolean;
   write: Write;
   /** The turn moved; `followUp` is the day proposed with it, if one was. */
   onWho: (from: Responsibility, followUp: string | undefined) => void;
 }) {
   const m = labels.matterView;
   const [picking, setPicking] = useState(false);
+  const answered = replySent && item.attention === "needs_reply";
+  const needs = answered ? m.needsNow : labels.attention[item.attention];
   const follow = item.follow_up_on;
   const followText = follow ? dayText(follow, labels.dateLocale) : "";
   const dayChoices = [
@@ -138,14 +171,14 @@ export function MatterChips({
   return (
     <div className="comm-chips">
       <ChipChoices
-        name={`${m.changeNeeds}: ${labels.attention[item.attention]}`}
-        text={labels.attention[item.attention]}
+        name={answered ? needs : `${m.changeNeeds}: ${needs}`}
+        text={needs}
         groupLabel={labels.needs}
         options={ATTENTIONS.map((value) => ({
           value,
           label: labels.attention[value],
         }))}
-        value={item.attention}
+        value={answered ? "" : item.attention}
         busy={busy}
         onChoose={(value) => void write({ attention: value as Attention })}
       />

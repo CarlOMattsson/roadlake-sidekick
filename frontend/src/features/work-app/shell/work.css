@@ -153,7 +153,8 @@
   margin: 0 0 0.35rem 0.25rem;
 }
 /* Errors are the family's error box ([role="alert"] in family.css), in the apps and in cards alike. */
-.sidekick-work [role="status"] {
+/* The message box (message-box.css) is a status with colours of its own. */
+.sidekick-work [role="status"]:where(:not(.sk-message)) {
   color: var(--work-muted);
   font-size: var(--sk-type-meta-size);
 }

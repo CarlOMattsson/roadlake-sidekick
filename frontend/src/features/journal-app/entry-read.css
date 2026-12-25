@@ -310,8 +310,9 @@
 .sidekick-journal .journal-focus-points {
   margin-block: var(--sk-s4) 0;
 }
-/* Save and Cancel rest above the foot of the window while the page is taller than it. Text passes under them, so they
-   take the surface, a tone that fades it in from above and a shadow cast upward: the text is not cut off by a bar. */
+/* Save and Cancel (or, under the phone's writing head, the memory choice of a new entry) rest above the foot of the
+   window while the page is taller than it. Text passes under them, so they take the surface, a tone that fades it in from
+   above and a shadow cast upward: the text is not cut off by a bar. */
 /* The bar is the page's own colour, and only while it is held over the text (stuck at the bottom) does it take a fade and
    a shadow above it, so it never reads as a grey block under a short text. The stuck state is a
    scroll-state query on the bar; a browser without it draws the plain bar, never a wrong shadow. */
@@ -324,17 +325,33 @@
 .sidekick-journal.journal-fullscreen .journal-focus-bar {
   bottom: var(--sk-foot-reserve, 0px);
 }
-.sidekick-journal .journal-focus-bar > .journal-actions {
+.sidekick-journal .journal-focus-bar > * {
   position: relative;
   margin: 0;
   padding-block: var(--sk-s2);
   background: var(--color-background-primary, Canvas);
 }
+/* Under the phone's writing head the line being typed stays above the bar: the browser brings the caret into view, and
+   without this it stopped behind the bar. As high as the bar with what the choice means under it and the tone above it. */
+html:has(.sidekick-journal .journal-write-head ~ .journal-focus-bar) {
+  scroll-padding-block-end: calc(
+    var(--sk-foot-reserve, 0px) + min(8.5rem, 30dvh)
+  );
+}
+/* A small phone with the keyboard up: what is left belongs to the text, so the choice follows it instead. */
+@media (max-height: 400px) {
+  .sidekick-journal .journal-write-head ~ .journal-focus-bar {
+    position: static;
+  }
+  html:has(.sidekick-journal .journal-write-head ~ .journal-focus-bar) {
+    scroll-padding-block-end: var(--sk-foot-reserve, 0px);
+  }
+}
 @container scroll-state(stuck: bottom) {
-  .sidekick-journal .journal-focus-bar > .journal-actions {
+  .sidekick-journal .journal-focus-bar > * {
     box-shadow: 0 -8px 16px -8px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
   }
-  .sidekick-journal .journal-focus-bar > .journal-actions::before {
+  .sidekick-journal .journal-focus-bar > *::before {
     content: "";
     position: absolute;
     inset: calc(-1 * var(--sk-s5)) 0 100%;

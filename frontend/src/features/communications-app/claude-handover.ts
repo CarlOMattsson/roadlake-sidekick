@@ -1,13 +1,57 @@
-import type { ServerDraft } from "./server-draft";
+import { useEffect, useRef } from "react";
+
+import { endHandover } from "../mcp-apps/handover";
+import { draftForm, type ServerDraft } from "./server-draft";
 import type { CommunicationsLabels } from "./labels";
 import type { Via } from "./mode-labels";
-import type { ItemDetail } from "./transport";
+import type { Draft, ItemDetail } from "./transport";
 
 /** An instruction to copy: the sentence the owner reads, and the code copied after it, said by its label. */
 export type CopyText = {
   text: string;
   reference?: { code: string; note: string };
 };
+
+/** What a copied instruction about the reply is kept under (handover.ts): the approved reply, and the check of its draft. */
+export const handoverOf = (draft: Pick<ServerDraft, "id">) =>
+  `reply:${draft.id}`;
+export const checkHandoverOf = (draft: Pick<ServerDraft, "id">) =>
+  `reply-check:${draft.id}`;
+
+/** Ends both handovers of a reply that is no longer there to act on: thrown away, or in the trash with its matter. */
+export function endReplyHandovers(draftId: string) {
+  endHandover(handoverOf({ id: draftId }));
+  endHandover(checkHandoverOf({ id: draftId }));
+}
+
+/**
+ * Ends the reply's handovers once the draft has left the state its instruction was copied for: an approved reply sent,
+ * under way, taken back or changed; a draft at the service sent or thrown away. Also when the draft is gone: thrown
+ * away here or elsewhere (`drafts`, the matter's as last read), or its matter in the trash (`gone`).
+ */
+export function useEndReplyHandovers(
+  draft: ServerDraft | null,
+  drafts: readonly Draft[] | undefined,
+  gone: boolean,
+) {
+  const form = draft && draftForm(draft.state);
+  const id = draft?.id;
+  const held = useRef(new Set<string>());
+  useEffect(() => {
+    if (!draft) return;
+    if (form !== "approved") endHandover(handoverOf(draft));
+    if (form !== "drafted") endHandover(checkHandoverOf(draft));
+  }, [draft, form]);
+  useEffect(() => {
+    for (const one of held.current)
+      if (gone || one !== id) endReplyHandovers(one);
+    held.current = new Set(id && !gone ? [id] : []);
+  }, [id, gone]);
+  useEffect(() => {
+    for (const one of drafts ?? [])
+      if (one.state === "cancelled") endReplyHandovers(one.id);
+  }, [drafts]);
+}
 
 /**
  * What Claude is told about a reply when the next step is Claude's: the sentence to copy, and the asks the app sends

@@ -12,7 +12,7 @@ import {
   ownerDueAt,
   ownerDayPlus,
 } from "../../mcp-apps/ui/due";
-import { dateInputValue } from "./task-edit";
+import { dateInputValue } from "./task-draft";
 import { triageDueAt } from "../shared/work-items";
 import { useUndoHold } from "../../mcp-apps/ui/undo-hold";
 import { PropLabel } from "../../mcp-apps/ui/chip-choices";

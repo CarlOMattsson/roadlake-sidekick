@@ -203,6 +203,28 @@
   flex: none;
   color: var(--sk-overdue-fg);
 }
+/* The Task's Project under the title (task-project.tsx): folder, name and ›, a long name on more lines. The glyphs' own
+   air (3 before the folder, 7 before the ›) is taken back, so the folder stands on the content edge and the › by the name. */
+.sidekick-work .work-task button.work-task-project {
+  display: flex;
+  width: fit-content;
+  gap: var(--sk-s2);
+  margin-inline-start: calc(-1 * var(--sk-s3) - 3px);
+  padding-block: var(--sk-s1);
+  white-space: normal;
+  text-align: start;
+}
+.sidekick-work .work-task-project > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sidekick-work .work-task-project > svg {
+  flex: none;
+  color: var(--sk-muted);
+}
+.sidekick-work .work-task-project > svg:last-child {
+  margin-inline-start: -7px;
+}
 /* A tap on the title edits (§3, Tillbakarad); the ⋯ entry "Redigera" is the keyboard way. */
 .sidekick-work .work-detail-title[tabindex] {
   cursor: text;
@@ -214,6 +236,23 @@
   display: grid;
   gap: 0.75rem;
   margin: 0.75rem 0;
+}
+/* What a refused change did not know (task-changed.tsx): where it lands is clear of the strip and the Back row. */
+.sidekick-work .work-task-changed {
+  margin: var(--sk-s3) 0;
+  scroll-margin-block-start: calc(var(--sk-sticky-top, 0px) + var(--sk-s2));
+}
+/* Under a field both the owner and someone else changed: what is saved now, and the button that takes it. */
+.sidekick-work .work-edit .work-edit-saved {
+  display: grid;
+  justify-items: start;
+  gap: var(--sk-s2);
+}
+.sidekick-work .work-edit .work-edit-saved > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font: var(--sk-type-meta);
 }
 /* Labels sit above their fields, which take the full width. */
 .sidekick-work .work-edit label {

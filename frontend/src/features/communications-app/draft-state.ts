@@ -84,6 +84,16 @@ export type DraftEditor = {
    */
   notice: "changed" | "interrupted" | "lapsed" | null;
   /**
+   * What the owner was shown to approve, or had approved, has had another draft, text or destination put in its place,
+   * and they have not said that they saw it: nothing is approved until they have (`seen`), or have written in it.
+   */
+  unseen: boolean;
+  /**
+   * The text held was last shown to the owner under review or as approved, and they have not written in the draft since:
+   * a change of it is then told also when it was reopened on the way.
+   */
+  reviewed: boolean;
+  /**
    * What this screen saw change while a `changed` notice or the server's mark of a lost approval stood. It adds to the
    * server's parts where it saw more (a second change after the one that took the approval); empty otherwise.
    */
@@ -98,7 +108,8 @@ export type DraftEditor = {
 };
 
 export type DraftAction =
-  | { type: "loaded"; draft: ServerDraft | null }
+  /** `sent`: the matter's latest reply when it has been sent and no draft is open. */
+  | { type: "loaded"; draft: ServerDraft | null; sent?: ServerDraft | null }
   | { type: "typed"; body?: string; label?: string }
   | { type: "saveStarted" }
   | { type: "saved"; summary: DraftSummary; sent: DraftText | undefined }
@@ -115,6 +126,8 @@ export type DraftAction =
       confirmation?: ConfirmationRefusal;
     }
   | { type: "ended" }
+  /** Names the copy that was on screen when the owner said so. */
+  | { type: "seen"; id: string; digest: string }
   | { type: "keepMine" }
   | { type: "takeTheirs" };
 
@@ -133,14 +146,26 @@ export const EMPTY_EDITOR: DraftEditor = {
   outdated: false,
   confirmation: null,
   notice: null,
+  unseen: false,
+  reviewed: false,
   changes: [],
   approvedRecipients: null,
   approvedFiles: null,
 };
 
+function inReview({ state }: ServerDraft): boolean {
+  return state === "ready_for_review" || state === "approved";
+}
+
 export function editorFrom(draft: ServerDraft | null): DraftEditor {
   return draft
-    ? { ...EMPTY_EDITOR, server: draft, body: draft.body, label: draft.label }
+    ? {
+        ...EMPTY_EDITOR,
+        server: draft,
+        body: draft.body,
+        label: draft.label,
+        reviewed: inReview(draft),
+      }
     : EMPTY_EDITOR;
 }
 
@@ -160,29 +185,52 @@ function noticeAfter(
     approvedRecipients,
     approvedFiles,
     conflicted,
+    unseen,
+    reviewed,
   }: DraftEditor,
   draft: ServerDraft | null,
+  sent: ServerDraft | null,
 ): Pick<
   DraftEditor,
-  "notice" | "changes" | "approvedRecipients" | "approvedFiles"
+  "notice" | "unseen" | "changes" | "approvedRecipients" | "approvedFiles"
 > {
   const none = {
     notice: null,
+    unseen: false,
     changes: [],
     approvedRecipients: null,
     approvedFiles: null,
   };
-  if (!held || draft?.id !== held.id || isLocked(draft.state)) return none;
-  if (draft.digest !== held.digest) {
-    // A change that took an approval is the server's to say (draft.withdrawn); one under a review only this screen saw.
+  // What stands in the place of something the owner has not seen yet is not seen either, also after a read with no draft.
+  const missed = { ...none, notice: "changed" as const, unseen: true };
+  if (!held) return unseen ? missed : none;
+  // The owner was shown it to approve, or approved it.
+  const shown = unseen || reviewed || inReview(held);
+  if (!draft) {
+    if (!shown) return none;
+    if (sent?.id !== held.id) return missed;
+    // It left. As it was shown, or with its text erased since and nothing to compare: nothing to tell.
+    if (sent.erased || (!unseen && sent.digest === held.digest)) return none;
+    return { ...missed, changes: changedParts(held, sent) };
+  }
+  const other = draft.id !== held.id;
+  if (!other && draft.erased) return none;
+  if (!shown && (other || isLocked(draft.state))) return none;
+  if (other || draft.digest !== held.digest) {
+    // A change that took an approval of this draft is the server's to say (draft.withdrawn); another draft, or a change
+    // under a review, only this screen saw.
     const next =
       held.state === "approved"
-        ? null
+        ? other || !draft.withdrawn
+          ? "changed"
+          : null
         : held.state === "ready_for_review"
           ? conflicted || notice === "interrupted"
             ? "interrupted"
             : "changed"
-          : notice;
+          : !shown || (!other && notice === "interrupted")
+            ? notice
+            : "changed";
     if (next === null && draft.withdrawn === null) return none;
     // A second change under the same notice, or the same lost approval, adds to what the first one named.
     const goesOn =
@@ -194,6 +242,7 @@ function noticeAfter(
       held.state === "approved" || draft.withdrawn === null ? held : null;
     return {
       notice: next,
+      unseen: shown,
       changes: inOrder([
         ...(goesOn ? changes : []),
         ...changedParts(held, draft),
@@ -206,7 +255,7 @@ function noticeAfter(
   }
   return draft.state === "approved"
     ? none
-    : { notice, changes, approvedRecipients, approvedFiles };
+    : { notice, unseen, changes, approvedRecipients, approvedFiles };
 }
 
 /** Why the copy on screen is not what the owner was about to approve, or had approved. */
@@ -261,7 +310,8 @@ export function draftReducer(
         return {
           ...editorFrom(draft),
           failed: state.failed,
-          ...noticeAfter(state, draft),
+          ...noticeAfter(state, draft, action.sent ?? null),
+          reviewed: draft !== null && (inReview(draft) || state.reviewed),
           // Another version says by itself how it went.
           refused:
             draft?.version === state.server?.version ? state.refused : null,
@@ -300,6 +350,8 @@ export function draftReducer(
         label,
         dirty: !sameText({ body, label }, base),
         failed: false,
+        unseen: false,
+        reviewed: false,
         notice: null,
         changes: [],
       };
@@ -402,6 +454,11 @@ export function draftReducer(
             changes: [],
             stale: true,
           }
+        : state;
+    case "seen":
+      return state.server?.id === action.id &&
+        state.server.digest === action.digest
+        ? { ...state, unseen: false }
         : state;
     case "saveFailed":
       return { ...state, saving: false, failed: true };

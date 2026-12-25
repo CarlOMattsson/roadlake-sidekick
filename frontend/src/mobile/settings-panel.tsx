@@ -8,17 +8,20 @@
  * - Aviseringar: the push state in plain words (or that the server sends none, and then no fix and no test), `sendTest` with one calm line per outcome, and one sentence
  *   on the lock screen, shown only while notifications are on (see docs/decisions/log.md D-079: it follows the phone's own setting).
  * - `phoneHeading`: the device label, the server it is paired to, when it was paired, and that the sign-in renews itself before it expires,
- *   and `unpair`, which asks first (it clears the phone). After it, the pairing gate takes over.
+ *   a row that opens the screen about switching phones (phone-switch.tsx), and `unpair` (unpair.tsx), which asks first (it
+ *   clears the phone). After it, the pairing gate takes over.
  *
- * Under Aviseringar, when the app can read the trash, one row opens the trash screen (phone-trash.tsx).
+ * Under Aviseringar, one row opens the interruptions screen (attention-screen.tsx, the Android app only) and, when
+ * the app can read the trash, one opens the trash screen (phone-trash.tsx).
  *
  * It fits one phone screen at 320 px and 110 % text: no list, no scroll. Nothing here reaches the network but through
  * the plugin.
  */
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import { APP_NAV_ICON_CHOICES, type AppNavIcons } from "./app-nav-icons";
+import { attentionLabelsFor } from "./attention-labels";
 import type { RoomId } from "@/features/mcp-apps/router";
 import { sidekickShellLabelsFor } from "@/features/mcp-apps/sidekick-shell-labels";
 import { LicenseRow } from "@/features/mcp-apps/license-mark";
@@ -33,6 +36,8 @@ import { LanguageSwitch } from "./language-switch";
 import { PushSection } from "./settings-push";
 import { useRead, type Read } from "@/features/mcp-apps/ui/use-read";
 import { settingsLabelsFor, type SettingsLabels } from "./settings-labels";
+import { switchLabelsFor } from "./phone-switch-labels";
+import { Unpair, type UnpairNative } from "./unpair";
 import "./settings-panel.css";
 
 export type SettingsNative = Pick<
@@ -41,11 +46,11 @@ export type SettingsNative = Pick<
   | "deviceStatus"
   | "status"
   | "sendTestPush"
-  | "unpair"
   | "openNotificationSettings"
   | "requestNotificationPermission"
   | "openNtfyInstall"
->;
+> &
+  UnpairNative;
 
 export type SettingsPanelProps = {
   native: SettingsNative;
@@ -66,6 +71,10 @@ export type SettingsPanelProps = {
   navIcons?: { value: AppNavIcons; onChange: (next: AppNavIcons) => void };
   /** Opens the trash screen over the settings. Absent: no such row. */
   onOpenTrash?: () => void;
+  /** Opens the interruptions screen (attention-screen.tsx) over the settings. Absent: no such row. */
+  onOpenAttention?: () => void;
+  /** Opens the screen about switching phones (phone-switch.tsx) over the settings. Absent: no such row. */
+  onOpenSwitch?: () => void;
 };
 
 export function SettingsPanel({
@@ -79,6 +88,8 @@ export function SettingsPanel({
   onLocale,
   navIcons,
   onOpenTrash,
+  onOpenAttention,
+  onOpenSwitch,
 }: SettingsPanelProps) {
   const labels = settingsLabelsFor(locale);
   const root = useRef<HTMLElement>(null);
@@ -146,15 +157,14 @@ export function SettingsPanel({
             device.phase === "ready" && device.value.pushEnabled === false
           }
         />
+        {onOpenAttention ? (
+          <SettingsRow
+            text={attentionLabelsFor(locale).title}
+            onOpen={onOpenAttention}
+          />
+        ) : null}
         {onOpenTrash ? (
-          <button
-            type="button"
-            className="mobile-settings__row"
-            onClick={onOpenTrash}
-          >
-            <span>{labels.trash}</span>
-            <ChevronRightIcon />
-          </button>
+          <SettingsRow text={labels.trash} onOpen={onOpenTrash} />
         ) : null}
         <h3 className="mobile-settings__section">{labels.phoneHeading}</h3>
         <DeviceSection
@@ -165,12 +175,23 @@ export function SettingsPanel({
           labels={labels}
           locale={locale}
           onUnpaired={onUnpaired}
+          onOpenSwitch={onOpenSwitch}
           now={now}
         />
         {/* The license row comes last, after a hairline and without a heading of its own (see docs/decisions/log.md D-083: license terms). */}
         <LicenseRow locale={locale} now={now && (() => now)} />
       </section>
     </AppFrame>
+  );
+}
+
+/** A row that opens a screen of its own over the settings. */
+function SettingsRow({ text, onOpen }: { text: string; onOpen: () => void }) {
+  return (
+    <button type="button" className="mobile-settings__row" onClick={onOpen}>
+      <span>{text}</span>
+      <ChevronRightIcon />
+    </button>
   );
 }
 
@@ -182,6 +203,7 @@ function DeviceSection({
   labels,
   locale,
   onUnpaired,
+  onOpenSwitch,
   now,
 }: {
   native: SettingsNative;
@@ -191,6 +213,7 @@ function DeviceSection({
   labels: SettingsLabels;
   locale: AppLocale;
   onUnpaired: (serverRevoked: boolean) => void;
+  onOpenSwitch: (() => void) | undefined;
   now: Date | undefined;
 }) {
   if (device.phase === "reading")
@@ -218,12 +241,13 @@ function DeviceSection({
         labels={labels}
         now={now}
       />
-      <Unpair
-        native={native}
-        labels={labels}
-        locale={locale}
-        onUnpaired={onUnpaired}
-      />
+      {onOpenSwitch ? (
+        <SettingsRow
+          text={switchLabelsFor(locale).title}
+          onOpen={onOpenSwitch}
+        />
+      ) : null}
+      <Unpair native={native} locale={locale} advice onUnpaired={onUnpaired} />
     </div>
   );
 }
@@ -258,111 +282,5 @@ function DeviceLines({
       ) : null}
       <p className="mobile-settings__meta">{labels.renews}</p>
     </>
-  );
-}
-
-/**
- * `unpair`. The first press asks; the confirm button takes the focus, and Avbryt gives it back
- * to the first button (as ContactArchiveToggle does). The question says that unsent changes are lost, and how a switch
- * to a new phone keeps them; the confirm button is described by it, so a screen reader reads it with the focus.
- */
-function Unpair({
-  native,
-  labels,
-  locale,
-  onUnpaired,
-}: {
-  native: SettingsNative;
-  labels: SettingsLabels;
-  locale: AppLocale;
-  onUnpaired: (serverRevoked: boolean) => void;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const actionButton = useRef<HTMLButtonElement>(null);
-  const confirmButton = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(false);
-  const questionId = useId();
-  useEffect(() => {
-    if (confirming) confirmButton.current?.focus();
-    else if (restoreFocus.current) {
-      restoreFocus.current = false;
-      actionButton.current?.focus();
-    }
-  }, [confirming]);
-
-  function confirm() {
-    if (busy) return;
-    setBusy(true);
-    setFailed(false);
-    native.unpair().then(
-      (result) => onUnpaired(result.serverRevoked),
-      () => {
-        setBusy(false);
-        setFailed(true);
-        restoreFocus.current = true;
-        setConfirming(false);
-      },
-    );
-  }
-
-  if (!confirming)
-    return (
-      <>
-        <div className="mobile-settings__actions">
-          <button
-            ref={actionButton}
-            type="button"
-            className="sk-btn sk-btn--secondary mobile-settings__unpair-open"
-            onClick={() => setConfirming(true)}
-          >
-            {labels.unpair}
-          </button>
-        </div>
-        {failed ? (
-          <ErrorNotice
-            locale={locale}
-            message={labels.unpairFailed}
-            placement="row"
-          />
-        ) : null}
-      </>
-    );
-  return (
-    <div className="mobile-settings__confirm">
-      <div id={questionId} className="mobile-settings__question">
-        <p className="mobile-settings__text">{labels.unpairQuestion}</p>
-        <p className="mobile-settings__text">{labels.unpairWaiting}</p>
-        <p className="mobile-settings__text">
-          <strong>{labels.unpairSwitchLead}</strong> {labels.unpairSwitch}
-        </p>
-      </div>
-      <div className="mobile-settings__actions">
-        <button
-          ref={confirmButton}
-          type="button"
-          className="sk-btn sk-btn--danger mobile-settings__unpair"
-          aria-describedby={questionId}
-          aria-disabled={busy || undefined}
-          aria-busy={busy || undefined}
-          onClick={confirm}
-        >
-          {busy ? labels.unpairing : labels.unpairConfirm}
-        </button>
-        <button
-          type="button"
-          className="sk-btn sk-btn--quiet"
-          aria-disabled={busy || undefined}
-          onClick={() => {
-            if (busy) return;
-            restoreFocus.current = true;
-            setConfirming(false);
-          }}
-        >
-          {labels.cancel}
-        </button>
-      </div>
-    </div>
   );
 }

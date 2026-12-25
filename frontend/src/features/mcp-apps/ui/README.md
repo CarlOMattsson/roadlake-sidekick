@@ -249,6 +249,7 @@ the owner's clock.
   edited?: boolean                                // "ändrad av dig" after the source
   actions: { approve?; dismiss?; review?; edit?; open? }   // an answer left out is not drawn (a ready conversation without messages or skip); review: a suspicious card's way to its detail; open: the title leads to it (a list)
   answerLabels?: { approve?; dismiss? }           // "Starta", "Hoppa över idag" on a ready conversation
+  whole?: boolean                                 // inline, one suggestion on its own: every text whole, Godkänn only once measured to fit
   density?: "inline" | "full"   frame?: boolean   // frame={false}: the detail pane beside a list
   busy?: "approve" | "dismiss"  failed?: "approve" | "dismiss"
   applyError?: "project_gone" | "conflict" | "invalid_payload" | "not_permitted"
@@ -264,6 +265,10 @@ the owner's clock.
   lines. Under a trust note it shows the first reason, one change (none on a suspicious card) and no "Varför", heading
   and reason run together ("Kontrollen var osäker: …"). `full` shows every change ("före → efter", read as "ändras till"), the whole sentence and the check's line
   ("Kontrollerad · säker 94 %", "Inte kontrollerad").
+- `whole` (the card of one suggestion in the chat): every change and every text whole. Godkänn stands there only once the
+  card is measured to fit so (`use-card-fit.ts`, at most 480 high). Until then, where it cannot be measured, and where it
+  does not fit, the texts are clamped and Granska takes its place; a card that does not fit also says "Allt ryms inte
+  här. Läs hela förslaget först.".
 - **Suspicious** has no Godkänn on the card. Inline: Avböj (framed, the suggested answer) and Granska (`review`). Full:
   Avböj is the primary and "Godkänn ändå" a tertiary that asks "Godkänna ett misstänkt förslag?" once (focus on Avbryt,
   Escape takes the question back and returns the focus).
@@ -298,10 +303,10 @@ groupBatch(items, excluded, max?) → { batch, ids, beyond }
 ```
 
 The suggestions the server marked safe together (`bulk`; the component decides nothing). Each row is a toggle
-(`aria-pressed`) with a ring that is **filled while the row is in the group**; a tap takes it out and the button
-counts again ("Godkänn alla 3", "Godkänn 2", a held "Godkänn" with nothing left). No "select all". Rows are 44.
-`max` caps one confirmation: the first `max` items form the batch, the rest wait under the line "2 till efter de här,
-högst 3 åt gången", and taking a row out pulls none in. **Claude's voice mode approves at most three per
+(`aria-pressed`) with a square box that is **ticked while the row is in the group**; a tap takes it out and the button
+counts again ("Godkänn alla 3", "Godkänn 2 valda", a held "Godkänn" with nothing left). No "select all". Rows are 44.
+`max` caps one confirmation: the first `max` items form the batch, the line under the rows says how many of the group are
+listed ("Visar 3 av 5, högst 3 åt gången"), and taking a row out pulls none in. **Claude's voice mode approves at most three per
 confirmation**: a view answering there passes `max={3}`, and a tool path that confirms without drawing the group uses
 `groupBatch` for the same ids. The view resets `excluded` when the items change. `detail` is a muted line under the
 label (at most two lines); with `words` the group asks something else than an approval (the facts that become cards:

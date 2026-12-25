@@ -184,20 +184,34 @@ for (const theme of ["light", "dark"] as const) {
       await expect(card.locator("li")).toHaveCount(3);
       await expect(card.locator("li").nth(0)).toContainText("2 dagar försenad");
       await expect(card.locator("li").nth(1)).toContainText(
-        "utkast att granska",
+        "Utkast att granska",
       );
       await expect(card.locator("li").nth(1)).toContainText("Anna Andersson");
-      await expect(card).toContainText(
-        "1 utkast att granska · 1 väntar på andra",
-      );
+      // The draft to review stands on its matter's row, so the line under the rows does not count it again.
+      await expect(card).toContainText("1 väntar på andra");
+      await expect(card).not.toContainText("1 utkast");
       // The coverage sentence is for the empty card only.
       await expect(card).not.toContainText("Sidekick läser ingen");
       await expect(
         card.getByRole("button", { name: /Öppna Kommunikation/ }),
       ).toContainText("1 till");
-      // One line of meta per row, and the card is within one phone screen (the design draws 338 px at 375).
-      for (const meta of await card.locator(".sk-row-secondary").all())
-        expect((await meta.boundingBox())!.height).toBeLessThan(24);
+      // What each matter asks, the person and the day stand whole: on a second line where the card is narrow, never cut.
+      const cut = await card
+        .locator(".sk-row-parts > span:not(.sk-row-parts__more)")
+        .evaluateAll((parts) =>
+          parts
+            .filter((part) => {
+              const line = part.parentElement!.getBoundingClientRect();
+              const box = part.getBoundingClientRect();
+              return (
+                part.scrollWidth > part.clientWidth + 1 ||
+                box.right > line.right + 1 ||
+                box.bottom > line.bottom + 3
+              );
+            })
+            .map((part) => part.textContent),
+        );
+      expect(cut).toEqual([]);
       const box = await card.boundingBox();
       expect(box!.height).toBeLessThanOrEqual(400);
       await shot(page, app, `card-${width}-${theme}`);

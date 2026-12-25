@@ -32,7 +32,11 @@ const suggestionsEn = {
   loadingMore: "Loading…",
   openInbox: "Open Suggestions",
   openSuggestion: "Open the suggestion",
-  moreWaiting: (count: number) => `${count} more`,
+  /** The inline card's link when more waits than it shows; without a count when more is unread or not shown. */
+  openAll: (count?: number) =>
+    count === undefined
+      ? "Open all suggestions"
+      : `Open all ${count} suggestions`,
   refresh: "Refresh",
   moreActions: "More actions for Suggestions",
   effects: {
@@ -155,7 +159,8 @@ const suggestionsSv: SuggestionLabels = {
   loadingMore: "Hämtar…",
   openInbox: "Öppna Förslag",
   openSuggestion: "Öppna förslaget",
-  moreWaiting: (count) => `${count} till`,
+  openAll: (count) =>
+    count === undefined ? "Öppna alla förslag" : `Öppna alla ${count} förslag`,
   refresh: "Uppdatera",
   moreActions: "Fler val för Förslag",
   effects: {

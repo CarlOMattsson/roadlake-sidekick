@@ -491,7 +491,7 @@ test("sandboxed Work App recovers from a stale Task version by reading it again 
   await app.getByRole("button", { name: "More options", exact: true }).click();
   await app.getByRole("button", { name: "Edit", exact: true }).click();
   await app.getByLabel("Title").fill("Ring Anna idag");
-  await app.getByRole("button", { name: "Save" }).click();
+  await app.getByRole("button", { name: "Save", exact: true }).click();
   // A refused write reads the task again by itself: no banner to dismiss, the view shows what stands now, and the
   // owner's draft stays in the form.
   await expect(
@@ -500,7 +500,10 @@ test("sandboxed Work App recovers from a stale Task version by reading it again 
   await expect(app.getByText("This task was changed elsewhere")).toHaveCount(0);
   await expect(app.getByLabel("Title")).toHaveValue("Ring Anna idag");
   await expect(app.getByRole("alert")).toHaveCount(0);
-  await app.getByRole("button", { name: "Save" }).click();
+  await expect(
+    app.getByText("This task changed in the meantime"),
+  ).toBeVisible();
+  await app.getByRole("button", { name: "Save", exact: true }).click();
   await expect(app.getByText("Saved", { exact: true })).toBeVisible();
   const calls = await page.evaluate(
     () =>

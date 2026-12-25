@@ -8,6 +8,7 @@ import {
   capital,
   effectsWords,
   autoApplyLimits,
+  missingText,
   momentText,
   type AutomationRecord,
 } from "./model";
@@ -96,10 +97,6 @@ export function ApprovalCard({
       </section>
     );
   if (need.kind === "incomplete") {
-    const why = need.missing.map((part) =>
-      part === "sources" ? t.needsSources : t.needsEffects,
-    );
-    const sentence = why.join(` ${t.and} `);
     return (
       <section
         className="sk-card start-approval"
@@ -109,9 +106,7 @@ export function ApprovalCard({
         <h3 className="sk-card__title" id={headingId}>
           {t.cannotTitle}
         </h3>
-        <p className="start-approval-body">
-          {`${capital(sentence)}. ${t.askClaude}`}
-        </p>
+        <p className="start-approval-body">{missingText(need.missing, t)}</p>
       </section>
     );
   }

@@ -271,6 +271,26 @@ spara och behåller din text, så du kan trycka **Spara** igen. Är telefonen
 inte kopplad än säger kopplingsskärmen att den delade texten väntar, och arket öppnas efter kopplingen. Bilder och filer tas
 inte emot, bara ren text.
 
+### Se vad som avbryter
+
+**Inställningar, Avbrott** räknar vilka appar och kanaler som skickar aviseringar och vilka av dem som ger ljud eller
+vibration, i dag och de senaste sju dagarna, och föreslår var en ändring i Androids egna inställningar skulle hjälpa.
+Allt sker i telefonen (Android 10 eller nyare) och är av tills du ger Sidekick åtkomst till aviseringar. Skärmen
+berättar vad som läses och sparas innan den öppnar Androids inställning. För en APK som installerats utanför en
+appbutik kan Android 13 och nyare svara att inställningen är begränsad: öppna appinformationen (skärmen har en knapp),
+välj **Tillåt begränsade inställningar** i menyn med tre punkter och försök igen.
+
+Ingen avisering tas bort, fördröjs eller ändras. Sparas: antal per dag, app och kanal, krypterat i telefonen, tills du
+raderar dem. Sparas inte: meddelandetext, rubriker och avsändare. En konversation räknas bara under sin app, eftersom
+appar ofta döper dess kanal efter en person eller ett telefonnummer; för att känna igen en sådan kanal sparas ett
+nyckelat fingeravtryck av den, inte namnet. Även en gruppsammanfattning räknas bara under sin app. Samtal, larm, koder,
+banker, säkerhet och pågående aktiviteter räknas bara som ett antal utan app; inget annat om dem sparas, inte heller
+deras kanal. En persons namn kan ändå sparas om en app döper en kanal efter personen och lägger en avisering där som
+inte hör till något av det nyss nämnda, inte visar att det är en konversation och inte visar namnet, även när kanalens
+meddelanden är koder eller skyddade på annat sätt. Inget skickas till din server eller till Claude. Du kan när som helst
+stoppa räkningen, radera siffrorna eller ta tillbaka åtkomsten; det som kommer medan räkningen är stoppad räknas inte i
+efterhand heller. Att koppla från telefonen från servern raderar inte siffrorna.
+
 ### Skriva utan nät
 
 En uppgift du skapar eller ändrar, ett projekt du ändrar och en dagboksanteckning du skriver eller ändrar medan telefonen

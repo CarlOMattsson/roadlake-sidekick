@@ -7,11 +7,16 @@ import { calendarDate } from "./dates";
  * A new entry begun and not saved: one per day, so a draft on one day is never written over by a new entry on another.
  * `at` (epoch millis) is when it last changed; the newest is offered first.
  */
-export type JournalDraft = {
+export type JournalDraft = EntryValues & {
   date: string;
+  at: number;
+};
+
+/** What the form of a new entry holds: the words and, only when chosen, that the entry is kept out of memory. */
+export type EntryValues = {
   title: string;
   text: string;
-  at: number;
+  memoryExcluded?: boolean;
 };
 
 /**
@@ -61,10 +66,16 @@ export function draftsOf(text: string | undefined): JournalDraft[] {
       calendarDate.test(item.date) &&
       typeof item.title === "string" &&
       typeof item.text === "string" &&
-      typeof item.at === "number"
+      typeof item.at === "number" &&
+      (item.memoryExcluded === undefined ||
+        typeof item.memoryExcluded === "boolean")
     );
   });
 }
+
+/** How many days hold a draft, in memory or in `text`, what the phone kept: whichever has more. */
+export const journalDraftCount = (text: string | undefined) =>
+  Math.max(drafts.length, draftsOf(text).length);
 
 /** Takes the store into use (or none): another store than the one in use, or none after one, empties memory first. */
 function useKeeper(next: TextKeeper | undefined) {
@@ -72,12 +83,15 @@ function useKeeper(next: TextKeeper | undefined) {
 }
 
 /** Sets the draft of `date`; an empty title and text removes it, as there is nothing to come back to. */
-export function putDraft(
-  date: string,
-  values: { title: string; text: string },
-) {
+export function putDraft(date: string, values: EntryValues) {
   const held = drafts.find((draft) => draft.date === date);
-  if (held && held.title === values.title && held.text === values.text) return;
+  if (
+    held &&
+    held.title === values.title &&
+    held.text === values.text &&
+    !held.memoryExcluded === !values.memoryExcluded
+  )
+    return;
   const rest = drafts.filter((draft) => draft.date !== date);
   const empty = values.title.trim() === "" && values.text.trim() === "";
   if (empty && rest.length === drafts.length) return;

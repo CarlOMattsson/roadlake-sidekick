@@ -204,7 +204,7 @@ describe("the place chip of the Task page", () => {
     expect(work.getProcess).toHaveBeenCalledWith(GARDEN);
   });
 
-  it("is display and the open link only where the host cannot write the place (the phone)", async () => {
+  it("is display only where the host cannot write the place and the Project is linked under the title (the phone)", async () => {
     const { work, updateTask } = makeTransport(
       makeTask({ project_id: KITCHEN, project_title: "Renovering av köket" }),
       {
@@ -212,18 +212,15 @@ describe("the place chip of the Task page", () => {
         supportsCall: (name: string) => name !== "update_task",
       },
     );
-    const user = userEvent.setup();
     renderTask(work);
 
-    await user.click(
-      await screen.findByRole("button", {
-        name: "Ändra plats: Renovering av köket",
-      }),
-    );
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Öppna Renovering av köket" }),
+      await screen.findByRole("button", { name: "Öppna Renovering av köket" }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Ändra plats/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(updateTask).not.toHaveBeenCalled();
   });
 

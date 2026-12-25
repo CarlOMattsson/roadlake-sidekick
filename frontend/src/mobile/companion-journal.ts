@@ -9,7 +9,8 @@
  *   get_journal_source   -> GET  /companion/v1/journal/sources/{source_id}        (include_content): the text a hand-written entry keeps
  *   get_journal_photo     -> GET  /companion/v1/journal/photos/{photo_id}         (size: thumb or photo)
  *   add_journal_photo     -> POST /companion/v1/journal/photos                    (multipart, built by the native side)
- *   write_journal_entry   -> POST /companion/v1/journal/entries                   (the owner's own words; no key in the body)
+ *   write_journal_entry   -> POST /companion/v1/journal/entries                   (the owner's own words; no key in the body;
+ *                            `memory_excluded` only when true, so it is in the request and its key only then)
  *   update_journal_entry  -> POST /companion/v1/journal/entries/{entry_id}/update ({ version, ...the changes })
  *
  * Every write sends its key in the Idempotency-Key header. `expected_version` of the tool is `version` in the body.
@@ -90,6 +91,7 @@ const WRITE_KEYS = [
   "task_ids",
   "contact_ids",
   "language",
+  "memory_excluded",
 ] as const;
 
 const UPDATE_KEYS = [
@@ -150,6 +152,8 @@ export function planJournal(
   };
   const text = (value: unknown): string =>
     typeof value === "string" ? value : h.invalid();
+  const flag = (value: unknown): boolean =>
+    typeof value === "boolean" ? value : h.invalid();
   const records = (value: unknown): Args[] =>
     Array.isArray(value) && value.every(isRecord) ? value : h.invalid();
   const ids = (value: unknown): string[] =>
@@ -273,9 +277,13 @@ export function planJournal(
           project_ids: ids,
           task_ids: ids,
           contact_ids: ids,
+          memory_excluded: flag,
         },
         [],
       );
+      // Named only when the entry is kept out. A server that does not know the field refuses the request rather than
+      // saving the entry without it; a request that leaves it in memory is the one from before the field existed.
+      if (body.memory_excluded !== true) delete body.memory_excluded;
       // The day, the title and the owner's words are required; the server judges the rest.
       if (
         typeof body.title !== "string" ||

@@ -166,14 +166,21 @@ class TodayRepository(
      *
      * [underGeneration] is the pairing the failed attempt began under ([pairingGeneration], read when that request
      * started), not the one at this moment: a late network error after an unpair and a new pairing must not put the
-     * old pairing's purchase in the new pairing's queue.
+     * old pairing's purchase in the new pairing's queue. [about] names the item, see [Outbox.enqueuePurchase].
      */
-    fun enqueuePurchase(underGeneration: Long, itemId: String, version: Int, purchased: Boolean, idempotencyKey: String): QueuedWrite {
+    fun enqueuePurchase(
+        underGeneration: Long,
+        itemId: String,
+        version: Int,
+        purchased: Boolean,
+        idempotencyKey: String,
+        about: String? = null,
+    ): QueuedWrite {
         val captured = underGeneration
         if (!client.status().paired) return QueuedWrite(EnqueueResult.NOT_PAIRED, null)
         var entry: OutboxEntry? = null
         val current = generation.runIfCurrent(captured) {
-            entry = outbox.enqueuePurchase(itemId, version, purchased, idempotencyKey)
+            entry = outbox.enqueuePurchase(itemId, version, purchased, idempotencyKey, about)
         }
         return when {
             !current -> QueuedWrite(EnqueueResult.NOT_PAIRED, null)
@@ -283,6 +290,25 @@ class TodayRepository(
     /** Removes a failed write for good. */
     fun discardFailedWrite(idempotencyKey: String): Boolean =
         client.status().paired && (outbox.discardFailed(idempotencyKey) || journalOutbox.discardFailed(idempotencyKey))
+
+    /**
+     * What this phone holds that the server has not taken, for the owner who is about to switch phones. Null without a
+     * pairing, and when either queue cannot be read: what waits is then not known. No network.
+     */
+    fun leftOnPhone(): LeftOnPhone? {
+        if (!client.status().paired) return null
+        val plain = outbox.tally() ?: return null
+        val sealed = journalOutbox.tally() ?: return null
+        return LeftOnPhone(
+            waiting = plain.waiting + sealed.waiting,
+            failed = plain.failed + sealed.failed,
+            lostTaps = plain.lostTaps + sealed.lostTaps,
+            damaged = plain.damaged || sealed.damaged,
+        )
+    }
+
+    /** The owner has seen [seen] of the lost taps on a Task ([LeftOnPhone.lostTaps]). */
+    fun forgetLostTaps(seen: Int): Boolean = client.status().paired && outbox.forgetLostTaps(seen)
 
     private fun pendingOf(kind: OutboxKind) = outbox.pending().filter { it.kind == kind }
 
@@ -416,10 +442,11 @@ class TodayRepository(
         if (entry.kind.aTap) dropRow(entry.subjectId)
     }
 
-    /** A final refusal: a tap on a Task leaves the queue (a notice tells it); any other write stays as failed, for the user to retry or remove. */
+    /** A final refusal: a tap on a Task leaves the queue (a notice tells it, and it is counted as lost); any other write stays as failed, for the user to retry or remove. */
     private fun settle(box: Outbox, entry: OutboxEntry) {
         if (entry.kind.aTap) {
-            finish(box, entry)
+            box.dropRefusedTap(entry.subjectId, entry.idempotencyKey)
+            dropRow(entry.subjectId)
             onRefused(entry)
         } else {
             box.markRejected(entry.subjectId, entry.idempotencyKey)

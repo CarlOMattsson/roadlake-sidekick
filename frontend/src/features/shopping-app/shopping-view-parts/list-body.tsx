@@ -19,6 +19,7 @@ export function ListSummary({
   folded,
   purchasedCount,
   waitingCount = 0,
+  steady = false,
   shopLabel,
   busy,
   onArchive,
@@ -31,6 +32,8 @@ export function ListSummary({
   purchasedCount: number;
   /** The changes still waiting on the phone: "2 of 8 bought · 1 to sync". */
   waitingCount?: number;
+  /** Changes can wait here (the phone): the bar starts and ends at the same place whether or not the text counts them. */
+  steady?: boolean;
   shopLabel?: string;
   busy: boolean;
   onArchive: () => void;
@@ -43,7 +46,9 @@ export function ListSummary({
         // the content edge, under the list name. An empty list has nothing to count (`boughtOf` with 0 of 0): its empty
         // state says so instead.
         detail.items.length > 0 && (
-          <div className="shopping-progress">
+          <div
+            className={`shopping-progress${steady ? " shopping-progress--steady" : ""}`}
+          >
             <Progress
               layout="bar"
               done={purchasedCount}
@@ -178,10 +183,9 @@ export function PageSwitcher({
   );
 }
 
-/** The batch field of the list view: one line when folded, a text area otherwise, with the Add button. */
+/** The batch field of the list view: a text area with the Add button. */
 export function BatchForm({
   labels: t,
-  folded,
   names,
   invalid,
   busy,
@@ -190,7 +194,6 @@ export function BatchForm({
   onAdd,
 }: {
   labels: ShoppingLabels;
-  folded: boolean;
   names: string;
   invalid: boolean;
   busy: boolean;
@@ -200,30 +203,17 @@ export function BatchForm({
 }) {
   return (
     <form className="shopping-batch">
-      {/* Folded, one line: the field is labelled by its name, and the button reads "Add" (the quick-add word). */}
-      {folded ? (
-        <input
-          aria-label={t.batchShort}
-          placeholder={t.batchPlaceholder}
+      <label>
+        {t.batch}
+        <textarea
           value={names}
           onChange={(e) => onNames(e.target.value)}
           onKeyDown={onKeyDown}
           maxLength={10050}
           required
+          rows={4}
         />
-      ) : (
-        <label>
-          {t.batch}
-          <textarea
-            value={names}
-            onChange={(e) => onNames(e.target.value)}
-            onKeyDown={onKeyDown}
-            maxLength={10050}
-            required
-            rows={4}
-          />
-        </label>
-      )}
+      </label>
       {invalid && <p role="alert">{t.invalidBatch}</p>}
       {/* Never greyed out for an empty field (it read as broken): pressed empty, it puts the caret in the field. */}
       <button
@@ -234,11 +224,11 @@ export function BatchForm({
           if (names.trim()) onAdd();
           else
             event.currentTarget.form
-              ?.querySelector<HTMLElement>("input, textarea")
+              ?.querySelector<HTMLElement>("textarea")
               ?.focus();
         }}
       >
-        {folded ? t.addItemButton : t.add}
+        {t.add}
       </button>
     </form>
   );

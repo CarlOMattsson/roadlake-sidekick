@@ -464,6 +464,43 @@ class OutboxTest {
     }
 
     @Test
+    fun aRefusedPurchaseStillSaysWhichItemItWasAfterARestartAndNothingOfItIsSent() {
+        val about = """{"title":"Bread","listId":"$LIST"}"""
+        val first = outbox().enqueuePurchase(TASK_A, 7, true, "shop-key-0001", about)!!
+        assertFalse("the name is the phone's own", first.bodyJson().contains("Bread"))
+        outbox().markRejected(TASK_A, "shop-key-0001")
+
+        val refused = outbox().failed().single()
+        assertEquals(about, refused.payload)
+        assertEquals(OutboxFailure.REJECTED, refused.failure)
+        assertEquals("shop-key-0001", refused.idempotencyKey)
+        // Bought again: a new entry against the newer version; the refused one stays until it is discarded.
+        assertEquals("shop-key-0002", outbox().enqueuePurchase(TASK_A, 8, true, "shop-key-0002", about)!!.idempotencyKey)
+        assertTrue(outbox().discardFailed("shop-key-0001"))
+        assertEquals(listOf("shop-key-0002"), outbox().pending().map { it.idempotencyKey })
+    }
+
+    @Test
+    fun aQueueWrittenWithoutItemNamesStillReadsItsRefusedPurchase() {
+        store.text = """{"format":1,"expired":0,"entries":[{"task":"$TASK_A","version":7,"key":"shop-key-0001","at":500,""" +
+            """"attempts":1,"kind":"purchase","purchased":true,"failure":"rejected"}]}"""
+        val refused = outbox().failed().single()
+        assertEquals("shop-key-0001", refused.idempotencyKey)
+        assertEquals(null, refused.payload)
+        assertTrue(refused.purchased)
+        assertEquals("nothing is sent again by itself", emptyList<OutboxEntry>(), outbox().pending())
+    }
+
+    @Test
+    fun theUndoOfAPurchaseBeingSentKeepsTheItemsName() {
+        val outbox = outbox()
+        val sending = outbox.enqueuePurchase(TASK_A, 3, purchased = true, "watch-key-5", """{"title":"Bread"}""")!!
+        assertTrue(outbox.claim(sending))
+        assertEquals(TakeBack.UNDO_QUEUED, outbox.takeBackPurchase(TASK_A))
+        assertEquals("""{"title":"Bread"}""", outbox.pending().last().payload)
+    }
+
+    @Test
     fun aPurchaseBeingSentIsUndoneByTheOppositeOneQueuedBehindIt() {
         val outbox = outbox()
         val sending = outbox.enqueuePurchase(TASK_A, 3, purchased = true, "watch-key-2")!!

@@ -9,6 +9,7 @@ import {
   communicationsSv,
 } from "@/features/communications-app/labels";
 import { modelContextLine } from "@/features/communications-app/model-context";
+import { beginHandover, hasHandover } from "@/features/mcp-apps/handover";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import { NO_DETAILS } from "./draft-fixtures";
 
@@ -253,5 +254,37 @@ describe("the Communications room", () => {
     expect(line).toContain("7 selected, first 5: id-0, id-1, id-2, id-3, id-4");
     expect(line).not.toContain("id-5");
     expect(line.length).toBeLessThanOrEqual(500);
+  });
+});
+
+describe("a reply in the trash with its matter", () => {
+  it("lets go of what was copied for Claude about it", async () => {
+    beginHandover(`reply:${draftId}`, "copied");
+    const user = userEvent.setup();
+    setup({
+      get_communication_item: () => ({
+        item: { ...row(), note: null, source_reference: null, context: [] },
+        drafts: [
+          {
+            ...summary(1, "a"),
+            state: "approved",
+            body: "Hej!",
+            ...NO_DETAILS,
+          },
+        ],
+      }),
+      move_to_trash: () => ({ version: 2 }),
+    });
+    await user.click(await screen.findByText("Svara föreningen"));
+    await user.click(
+      await screen.findByRole("button", { name: "Fler val för ärendet" }),
+    );
+    expect(hasHandover()).toBe(true);
+
+    await user.click(
+      screen.getByRole("button", { name: "Flytta till papperskorgen" }),
+    );
+
+    await waitFor(() => expect(hasHandover()).toBe(false));
   });
 });

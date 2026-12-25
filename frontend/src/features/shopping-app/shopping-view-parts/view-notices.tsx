@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ShoppingLabels } from "../labels";
 import type { ViewError } from "./use-shopping-read";
 import type { ShoppingDetail, ShoppingItem } from "../transport";
@@ -77,26 +78,36 @@ export function ViewNotices({
 
 /**
  * The offline copy: the list as it was last read, said with its day and time (the phone had no answer), and what still
- * works. Once a change waits on the phone the progress line counts it, and the box keeps to its title.
+ * works. When changes already waited as the copy was read, the progress line counts them and the box keeps to its title.
+ * The box does not change while the copy stands, so the first tick moves nothing under it.
  */
 export function OfflineCopy({
-  labels: t,
   copiedAt,
-  waitingCount,
-}: {
-  labels: ShoppingLabels;
+  ...note
+}: Omit<CopyNoteProps, "copiedAt"> & {
   /** When the copy was read from the server (epoch millis), or null for a list the server answered. */
   copiedAt: number | null;
-  waitingCount: number;
 }) {
-  if (copiedAt === null) return null;
+  return copiedAt === null ? null : (
+    <CopyNote key={copiedAt} copiedAt={copiedAt} {...note} />
+  );
+}
+
+type CopyNoteProps = {
+  labels: ShoppingLabels;
+  copiedAt: number;
+  waitingCount: number;
+};
+
+function CopyNote({ labels: t, copiedAt, waitingCount }: CopyNoteProps) {
+  const [hint] = useState(waitingCount === 0);
   return (
     <MessageBox
       severity="info"
       className="shopping-offline"
       title={t.offlineCopy(whenText(new Date(copiedAt).toISOString(), t))}
     >
-      {waitingCount === 0 ? t.offlineHint : undefined}
+      {hint ? t.offlineHint : undefined}
     </MessageBox>
   );
 }

@@ -109,6 +109,8 @@ class EncryptedTextStore(private val inner: TextStore, private val cipher: AesGc
     @Throws(IOException::class)
     override fun quarantine() = inner.quarantine()
 
+    override fun hasQuarantined() = inner.hasQuarantined()
+
     private fun toHex(bytes: ByteArray): String {
         val out = StringBuilder(bytes.size * 2)
         for (byte in bytes) {

@@ -105,6 +105,17 @@ export type RoomTransport = Pick<
 export type TakeBackResult = "removed" | "undo_queued" | "none";
 
 /**
+ * A purchase the phone will not send: the server refused it (`rejected`) or it waited too long (`expired`). `purchased` is
+ * the state the owner asked for; `key` names it for `forgetRefused`.
+ */
+export type RefusedPurchase = {
+  key: string;
+  itemId: string;
+  purchased: boolean;
+  reason: "expired" | "rejected";
+};
+
+/**
  * The mobile app's offline help (frontend/src/mobile/companion-transport.ts). A read that got no answer may be answered
  * from the phone's copy of what was last read, and a purchase that got no answer waits in the phone's outbox, which
  * sends it once a network exists. Only the Shopping room uses it.
@@ -132,6 +143,20 @@ export type OfflineSupport = {
    * such outbox.
    */
   takeBackPurchase?: (itemId: string) => Promise<TakeBackResult>;
+  /**
+   * The purchases the phone kept because they were refused or grew too old, oldest first. They stay there, also when the
+   * app is closed, until `forgetRefused`. Absent where the host has no such outbox.
+   */
+  refusedPurchases?: () => Promise<readonly RefusedPurchase[]>;
+  /** The owner has settled these refused purchases (their keys): the phone forgets them. */
+  forgetRefused?: (keys: readonly string[]) => Promise<void>;
+  /**
+   * The keys of the refused purchases a room on screen tells of (none when it is hidden), so the host does not tell of
+   * them a second time.
+   */
+  refusedShown?: (keys: readonly string[]) => void;
+  /** The host changed the outbox itself (a write removed on its card): `onQueueChanged` listeners read it again. */
+  queueChanged?: () => void;
   /** Calls `listener` when a run of the outbox has ended; returns the unsubscribe. */
   onQueueChanged: (listener: () => void) => () => void;
   /**
@@ -213,8 +238,13 @@ export type RoomProps = {
   /**
    * The room asked the host for another display mode and the host granted it. The caller may switch
    * `mode` at once instead of waiting for the host's own context change. Optional; a caller may ignore it.
+   * `inPlace`: the host offered fullscreen and then refused it, so the view opens where the card stands.
    */
-  onModeGranted?: (mode: RoomMode, target?: RoomTarget) => void;
+  onModeGranted?: (
+    mode: RoomMode,
+    target?: RoomTarget,
+    options?: { inPlace?: boolean },
+  ) => void;
   /** False while the room is mounted but hidden. Defaults to true. */
   active?: boolean;
   /**
@@ -224,8 +254,15 @@ export type RoomProps = {
   hostSettings?: HostSettingsEntry;
 };
 
-/** A menu entry the host draws its own screen for: the label, and what opens it. */
-export type HostSettingsEntry = { label: string; onOpen: () => void };
+/**
+ * A menu entry the host draws its own screen for: the label, and what opens it. `onSwitchPhone` opens the phone's screen
+ * about switching to a new one, which this phone's own row in Connections leads to; absent where the host is no phone.
+ */
+export type HostSettingsEntry = {
+  label: string;
+  onOpen: () => void;
+  onSwitchPhone?: () => void;
+};
 
 /** The mode a room is in for a host display mode: fullscreen is `full`; inline and pip are `inline`. */
 export function roomModeOf(displayMode: string | undefined): RoomMode {

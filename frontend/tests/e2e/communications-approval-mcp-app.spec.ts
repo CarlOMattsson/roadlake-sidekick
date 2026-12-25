@@ -203,7 +203,9 @@ test("the owner approves the reply on screen with its ticket, and the room says 
   await expect(app.locator(".comm-draft__meta")).toHaveText(
     /^Godkänt att skicka · Inte skickat än · gäller till /,
   );
-  await expect(app.getByRole("button", { name: "Återkalla" })).toBeVisible();
+  await expect(
+    app.getByRole("button", { name: "Återkalla godkännandet" }),
+  ).toBeVisible();
   const decided = (await simulatedHostState(page)).calls.filter(
     (call) => call.name === "decide_communication_draft",
   );
@@ -283,9 +285,12 @@ test("a text that changed before the tap is shown, and asks for a new one; offli
     ),
   ).toBeVisible();
   await expect(app.locator(".comm-letter")).toContainText("Vi tackar nej");
-  await expect(approve).toBeVisible();
+  // Another text stands where the reply was: it is not approved until the owner has said they saw it.
+  await expect(approve).toHaveAttribute("aria-disabled", "true");
   await settled(app);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/changed-390.png` });
+  await app.getByRole("button", { name: "Jag har sett ändringen" }).click();
+  await expect(approve).not.toHaveAttribute("aria-disabled");
 
   await setHostReply(page, "get_communication_item", { isError: true });
   await setHostReply(page, "decide_communication_draft", { isError: true });

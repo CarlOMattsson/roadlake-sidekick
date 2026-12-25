@@ -51,8 +51,8 @@ type ConnectionsTransport = Pick<
  *
  * The connection this very app is using (`current`, set by the server for the credential of the call) stands first and
  * says so in place of its kind: "Den här telefonen · använd för 2 min sedan". This phone has no Återkalla (the server
- * refuses a device's revoke of itself, `own_device`); its row says where it is disconnected instead, and that a switch
- * pairs the new phone first. Another current
+ * refuses a device's revoke of itself, `own_device`); its row leads to the phone's screen about switching phones instead,
+ * which shows what has not arrived yet and disconnects it (`onSwitchPhone`). Another current
  * connection (a personal token) keeps Återkalla, and its question says first that it is the one in use.
  *
  * Where this connection may not read the list (it lacks the owner scope), the view is one calm sentence that points to
@@ -66,6 +66,7 @@ export function ConnectionsView({
   onData,
   onModelContext,
   onOpenFull,
+  onSwitchPhone,
   full = false,
 }: {
   initial: ConnectionsRead;
@@ -78,6 +79,8 @@ export function ConnectionsView({
   onModelContext?: (summary: string) => void;
   /** Opens this view in fullscreen (the inline card's main link); absent: the card lists every row. */
   onOpenFull?: () => void;
+  /** Opens the phone's screen about switching to a new one, from the row of the phone in use. Absent: no button. */
+  onSwitchPhone?: () => void;
   full?: boolean;
 }) {
   // Rows revoked in this view stay among the active ones, so the row the owner acted on does not jump away. The card
@@ -307,6 +310,15 @@ export function ConnectionsView({
           >
             <span>{labels.capabilitiesCount(count)}</span>
             <ChevronDownIcon size={16} />
+          </button>
+        ) : null}
+        {ownDevice && onSwitchPhone ? (
+          <button
+            type="button"
+            className="sk-btn--secondary sk-btn--compact control-row-btn control-switch-btn"
+            onClick={onSwitchPhone}
+          >
+            {labels.switchPhone}
           </button>
         ) : null}
         {transport.revokeConnection && !asking && !ownDevice ? (

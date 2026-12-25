@@ -81,14 +81,16 @@ describe("ApproveGroup", () => {
     ).toBeVisible();
     await user.click(rows[1]!);
     expect(rows[1]).toHaveAttribute("aria-pressed", "false");
-    await user.click(within(group).getByRole("button", { name: "Godkänn 2" }));
+    await user.click(
+      within(group).getByRole("button", { name: "Godkänn 2 valda" }),
+    );
     expect(approve).toHaveBeenCalledWith(["a", "c"]);
     rows[0]!.focus();
     await user.keyboard(" ");
     expect(rows[0]).toHaveAttribute("aria-pressed", "false");
     await user.click(rows[1]!);
     expect(
-      within(group).getByRole("button", { name: "Godkänn 2" }),
+      within(group).getByRole("button", { name: "Godkänn 2 valda" }),
     ).toBeVisible();
   });
 
@@ -110,10 +112,8 @@ describe("ApproveGroup", () => {
     const approve = vi.fn();
     render(<Harness list={items} max={3} onApproveAll={approve} />);
     expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(3);
-    expect(
-      screen.getByText("2 till efter de här, högst 3 åt gången"),
-    ).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Godkänn 3" }));
+    expect(screen.getByText("Visar 3 av 5, högst 3 åt gången")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Godkänn 3 valda" }));
     expect(approve).toHaveBeenCalledWith(["a", "b", "c"]);
   });
 
@@ -146,9 +146,11 @@ describe("ApproveGroup", () => {
     render(
       <Harness locale="en-GB" list={items} max={3} onApproveAll={vi.fn()} />,
     );
-    expect(screen.getByRole("button", { name: "Approve 3" })).toBeVisible();
     expect(
-      screen.getByText("2 more after these, at most 3 at a time"),
+      screen.getByRole("button", { name: "Approve 3 selected" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Showing 3 of 5, at most 3 at a time"),
     ).toBeVisible();
   });
 });

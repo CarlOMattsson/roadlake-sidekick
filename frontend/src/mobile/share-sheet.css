@@ -48,6 +48,11 @@
   border-color: var(--sk-danger-line);
 }
 
+/* Held while it is unclear whether the save went through, as faint as the choices above it. */
+.mobile-share__input:disabled {
+  opacity: 0.5;
+}
+
 .mobile-share__error {
   margin: 0;
   font: var(--sk-type-meta);

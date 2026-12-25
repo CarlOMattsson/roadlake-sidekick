@@ -159,6 +159,7 @@ cd frontend/android
 ./gradlew --write-locks \
   :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebugAndroidTest \
   :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug \
+  :attention:ktlintCheck :attention:testDebugUnitTest :attention:lintDebug \
   :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
 ```
 

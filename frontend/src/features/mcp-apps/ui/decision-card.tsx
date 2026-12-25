@@ -14,6 +14,7 @@ import { ChevronRightIcon } from "./icons";
 import { KeyScope } from "./key-scope";
 import { ErrorNotice } from "./states";
 import { TrustNote } from "./trust-note";
+import { SHORT, useCardFit } from "./use-card-fit";
 import "./tokens.css";
 import "./family.css";
 import "./decision-card.css";
@@ -34,6 +35,9 @@ import "./decision-card.css";
  * note the note is the reason to read: its first reason, one change and no "Varför", so an inline card stays within a
  * phone's card height (`full` shows every reason). A suspicious card shows no change inline: it cannot be approved
  * there, and a long value (an account number) would take the lines its reason needs; Review leads to all of them.
+ * `whole` is for an inline card that answers for one suggestion on its own: every change, each text whole. Approve is
+ * offered only once the card is measured to fit so (use-card-fit.ts); until then, and where it does not fit, the texts
+ * are clamped and Review stands in the place of Approve, so nobody approves a text that is cut beside the button.
  * `full` shows every change ("före → efter" when `before` is given), the whole sentence and the check's line
  * ("Kontrollerad · säker 94 %", "Inte kontrollerad"); `children` follow them in `full` (a QuoteBlock with the
  * untrusted text).
@@ -90,7 +94,7 @@ export type DecisionCardProps = {
      */
     approve?: () => void;
     dismiss?: () => void;
-    /** Opens the detail view. Required for a suspicious card inline, which cannot be approved there. */
+    /** Opens the detail view. Required for an inline card that cannot be approved there: a suspicious one, or `whole`. */
     review?: () => void;
     /** Opens the target's form in suggestion mode (`full` only). */
     edit?: () => void;
@@ -103,6 +107,8 @@ export type DecisionCardProps = {
   /** Other words for the two answers ("Starta", "Hoppa över idag" on a ready conversation). */
   answerLabels?: { approve?: string; dismiss?: string };
   density?: "inline" | "full";
+  /** Inline: every change, and no Approve beside a text that does not fit (needs `actions.review`). */
+  whole?: boolean;
   /** `full` without the card's surface and edge: the detail pane beside a list. */
   frame?: boolean;
   busy?: DecisionAnswer;
@@ -134,6 +140,7 @@ export function DecisionCard({
   actions,
   answerLabels,
   density = "inline",
+  whole = false,
   frame = true,
   busy,
   failed,
@@ -153,6 +160,11 @@ export function DecisionCard({
 
   // The undecided height, read while undecided, so a decided card that holds keeps it.
   const root = useRef<HTMLElement | null>(null);
+  const fits = useCardFit(
+    root,
+    JSON.stringify([locale, kicker, title, changes, why, source, trust]),
+    whole && !full && !decided,
+  );
   const [held, setHeld] = useState<number | null>(null);
   useLayoutEffect(() => {
     if (!decided && root.current)
@@ -162,6 +174,7 @@ export function DecisionCard({
   const classes = [
     "sk-decision",
     `sk-decision--${density}`,
+    whole && !full ? "sk-decision--whole" : null,
     frame ? "sk-card" : "sk-decision--bare",
     className,
   ]
@@ -195,9 +208,11 @@ export function DecisionCard({
     );
   }
 
-  const shownChanges = full
-    ? changes
-    : changes.slice(0, suspicious ? 0 : noted ? 1 : INLINE_CHANGES);
+  const shownChanges =
+    full || (whole && !suspicious)
+      ? changes
+      : changes.slice(0, suspicious ? 0 : noted ? 1 : INLINE_CHANGES);
+  const short = whole && !full && fits !== true;
   const hiddenChanges = changes.length - shownChanges.length;
   const kickerText = [
     kicker,
@@ -223,6 +238,7 @@ export function DecisionCard({
       aria-labelledby={titleId}
       aria-busy={waiting || undefined}
       data-trust={trust ? state : undefined}
+      {...{ [SHORT]: short ? "true" : undefined }}
     >
       {noted ? (
         <TrustNote
@@ -238,7 +254,10 @@ export function DecisionCard({
         />
       ) : null}
       <p className="sk-eyebrow sk-decision__kicker">{kickerText}</p>
-      <Heading className="sk-card__title sk-decision__title" id={titleId}>
+      <Heading
+        className={`sk-card__title sk-decision__title${actions.open ? " sk-decision__title--open" : ""}`}
+        id={titleId}
+      >
         {actions.open ? (
           <button
             type="button"
@@ -291,11 +310,14 @@ export function DecisionCard({
       ) : null}
       {checkLine ? <p className="sk-card__meta">{checkLine}</p> : null}
       {full ? children : null}
+      {short && fits === false && !suspicious ? (
+        <p className="sk-card__meta sk-decision__read-first">{t.readFirst}</p>
+      ) : null}
       <Answers
         locale={locale}
         full={full}
         suspicious={suspicious}
-        actions={actions}
+        actions={short ? { ...actions, approve: undefined } : actions}
         answerLabels={answerLabels}
         busy={busy}
         title={title}
@@ -463,6 +485,15 @@ function Answers({
           onClick={guard(actions.approve)}
         >
           {approveLabel}
+        </button>
+      ) : actions.review && !full ? (
+        <button
+          type="button"
+          className={buttonClass("secondary", compact)}
+          {...held}
+          onClick={guard(actions.review)}
+        >
+          {t.review}
         </button>
       ) : null}
     </div>

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
+import type { RefObject } from "react";
 import type { ReceiptState } from "../../mcp-apps/ui/receipt";
 import { useTapGuard } from "../../mcp-apps/tap-guard";
 import type { ShoppingLabels } from "../labels";
 import type { ShoppingItem } from "../transport";
 import type { usePurchases } from "./use-purchases";
+import { useShiftedRows } from "./use-shifted-rows";
 
 /**
  * The name of the ring of the row next to the held row that has focus (the one after it, else the one before it that is
@@ -48,6 +50,10 @@ type Params = {
   purchases: ReturnType<typeof usePurchases>;
   /** The items as drawn now (asked purchases included). */
   items: ShoppingItem[];
+  /** The rows' buttons as drawn, by item id. */
+  rows: RefObject<Record<string, HTMLElement | null>>;
+  /** When the phone's offline copy on screen was read, or null for the server's list: its note stands over the rows. */
+  copiedAt: number | null;
   error: { rowId: string | null } | null;
   conflict: { rowId: string | null } | null;
 };
@@ -65,12 +71,22 @@ export function useTickReceipt({
   receipt,
   purchases,
   items,
+  rows,
+  copiedAt,
   error,
   conflict,
 }: Params) {
   const { held, waiting, togglePurchase, releaseAll, canTakeBack } = purchases;
+  const { refused } = purchases.refusals;
   const shown = receipt.current;
   const guard = useTapGuard();
+  useShiftedRows(guard, rows, [
+    items,
+    held,
+    waiting,
+    copiedAt,
+    Object.keys(refused).join(" "),
+  ]);
   const heldNow = useRef(held);
   useEffect(() => {
     heldNow.current = held;

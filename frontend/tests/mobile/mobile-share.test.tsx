@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { declareEnabledRooms } from "@/features/mcp-apps/enabled-rooms";
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
@@ -9,7 +9,7 @@ import { PairingGate } from "@/mobile/pairing-gate";
 import type { MobilePlatform } from "@/mobile/platform";
 import { shareLabelsEn, shareLabelsSv } from "@/mobile/share-labels";
 import { ShareSheet } from "@/mobile/share-sheet";
-import type { SharedText } from "@/mobile/sidekick-native";
+import type { NativeResponse, SharedText } from "@/mobile/sidekick-native";
 import { useIncomingShare } from "@/mobile/use-incoming-share";
 import {
   fakeNative,
@@ -148,7 +148,7 @@ describe("ShareSheet", () => {
     await user.click(screen.getByRole("button", { name: "Spara" }));
 
     expect(
-      await screen.findByText("Det gick inte att spara. Texten finns kvar."),
+      await screen.findByText(/^Oklart om anteckningen sparades/),
     ).toBeVisible();
     expect(screen.getByLabelText("Titel")).toHaveValue("Harbour notes");
     expect(
@@ -156,7 +156,7 @@ describe("ShareSheet", () => {
     ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("https://example.org/article")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Spara" }));
+    await user.click(screen.getByRole("button", { name: "Försök igen" }));
     expect(await screen.findByText("Tillagd i dagens dagbok.")).toBeVisible();
     const keys = native.requests.map((request) => request.idempotencyKey);
     expect(keys[0]).toBeTruthy();
@@ -181,6 +181,190 @@ describe("ShareSheet", () => {
       body: { source_text: "https://example.org/article" },
     });
     expect(kept?.idempotencyKey).toBe(native.requests[0]?.idempotencyKey);
+  });
+
+  it("keeps a shared journal entry out of memory when the owner chooses it, and offers it for the journal only", async () => {
+    const user = userEvent.setup();
+    const native = nativeThatSaves();
+    mount(native);
+    const choice = () =>
+      screen.queryByRole("button", { name: "Håll utanför minnet" });
+
+    expect(choice()).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Dagens dagbok" }));
+    await user.click(choice()!);
+    // Another kind has no such choice, and it is still made when the journal is chosen again.
+    await user.click(screen.getByRole("button", { name: "Uppgift" }));
+    expect(choice()).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Dagens dagbok" }));
+    expect(choice()).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Spara" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Tillagd i dagens dagbok.Utanför minnet",
+    );
+    expect(native.requests[0]?.body).toHaveProperty("memory_excluded", true);
+  });
+
+  it("says that a server which refuses the choice did not save the entry", async () => {
+    const user = userEvent.setup();
+    // A server from before the field refuses the unknown one (422) instead of saving the entry without it.
+    const native = fakeNative(() => ({ status: 422, body: {} }));
+    mount(native);
+
+    await user.click(screen.getByRole("button", { name: "Dagens dagbok" }));
+    await user.click(
+      screen.getByRole("button", { name: "Håll utanför minnet" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Spara" }));
+
+    expect(
+      await screen.findByText(/Servern kan vara för gammal/),
+    ).toBeVisible();
+    expect(native.requests).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Håll utanför minnet" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  describe("a save that may have gone through", () => {
+    const noAnswer = () => {
+      throw nativeError("network", 0);
+    };
+    /** Answers in turn, the last one again; an outbox that keeps nothing, so a lost answer leaves the outcome open. */
+    function nativeThatAnswers(...answers: (() => NativeResponse)[]) {
+      const native = fakeNative(() =>
+        (answers.length > 1 ? answers.shift()! : answers[0]!)(),
+      );
+      native.queueRecordWrite.mockResolvedValue({ queued: false });
+      return native;
+    }
+    const button = (name: string) => screen.getByRole("button", { name });
+
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      ["no answer came", noAnswer],
+      ["the gateway answered 502", () => ({ status: 502, body: {} })],
+      ["the gateway answered 504", () => ({ status: 504, body: "" })],
+      ["the request timed out at a proxy", () => ({ status: 408, body: {} })],
+      ["the answer cannot be read", () => ({ status: 200, body: "<html>" })],
+    ])(
+      "locks what was sent, and Try again sends the same request with the same key: %s",
+      async (_, open) => {
+        vi.useFakeTimers({
+          now: new Date("2026-11-03T22:59:00Z"),
+          toFake: ["Date"],
+        });
+        const user = userEvent.setup();
+        const native = nativeThatAnswers(open, open, () => ok(ENTRY));
+        mount(native);
+        await user.click(button("Dagens dagbok"));
+        await user.click(button("Spara"));
+
+        expect(
+          await screen.findByText(/^Oklart om anteckningen sparades/),
+        ).toBeVisible();
+        for (const name of ["Uppgift", "Dagens dagbok", "Håll utanför minnet"])
+          expect(button(name)).toBeDisabled();
+        expect(screen.getByLabelText("Titel")).toBeDisabled();
+        await user.click(button("Håll utanför minnet"));
+        expect(button("Håll utanför minnet")).toHaveAttribute(
+          "aria-pressed",
+          "false",
+        );
+        expect(screen.queryByRole("button", { name: "Spara" })).toBeNull();
+
+        // Past the owner's midnight it is still the same entry, on the day it was sent for.
+        vi.setSystemTime(new Date("2026-11-03T23:01:00Z"));
+        await user.click(button("Försök igen"));
+        await waitFor(() => expect(native.requests).toHaveLength(2));
+        await waitFor(() => expect(button("Försök igen")).toBeEnabled());
+        await user.click(button("Försök igen"));
+
+        expect(
+          await screen.findByText("Tillagd i dagens dagbok."),
+        ).toBeVisible();
+        expect(native.requests).toHaveLength(3);
+        expect(native.requests[0]?.idempotencyKey).toBeTruthy();
+        expect(native.requests[1]).toEqual(native.requests[0]);
+        expect(native.requests[2]).toEqual(native.requests[0]);
+      },
+    );
+
+    it("stays locked when the retry is refused for a reason that says nothing of the first save", async () => {
+      const user = userEvent.setup();
+      const native = nativeThatAnswers(noAnswer, () => ({
+        status: 403,
+        body: {},
+      }));
+      mount(native);
+      await user.click(button("Dagens dagbok"));
+      await user.click(button("Spara"));
+      await user.click(
+        await screen.findByRole("button", { name: "Försök igen" }),
+      );
+
+      await waitFor(() => expect(native.requests).toHaveLength(2));
+      expect(
+        await screen.findByText(/^Oklart om anteckningen sparades/),
+      ).toBeVisible();
+      expect(button("Håll utanför minnet")).toBeDisabled();
+      await user.click(button("Försök igen"));
+      await waitFor(() => expect(native.requests).toHaveLength(3));
+      expect(native.requests[2]).toEqual(native.requests[0]);
+    });
+
+    it("sends the same key when the sheet was closed and the same text is shared and saved again", async () => {
+      const user = userEvent.setup();
+      const native = nativeThatAnswers(noAnswer, () => ok(TASK));
+      const first = mount(native);
+      await user.click(button("Spara"));
+      await screen.findByText(/^Oklart om uppgiften sparades/);
+      first.unmount();
+
+      mount(native);
+      await user.click(button("Spara"));
+      await screen.findByText("Sparad som uppgift.");
+      expect(native.requests[1]).toEqual(native.requests[0]);
+    });
+
+    it("can be closed, and says so of a task and in English too", async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      mount(nativeThatAnswers(noAnswer), ARTICLE, "en", onClose);
+      await user.click(button("Save"));
+
+      expect(
+        await screen.findByText(/^Unclear whether the task was saved/),
+      ).toBeVisible();
+      await user.click(button("Close"));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("locks nothing after a refusal, which is surely not saved", async () => {
+      const user = userEvent.setup();
+      const native = nativeThatAnswers(
+        () => ({ status: 422, body: { code: "validation_error" } }),
+        () => ok(ENTRY),
+      );
+      mount(native);
+      await user.click(button("Dagens dagbok"));
+      await user.click(button("Spara"));
+
+      expect(
+        await screen.findByText("Det gick inte att spara. Texten finns kvar."),
+      ).toBeVisible();
+      expect(screen.getByLabelText("Titel")).toBeEnabled();
+      expect(button("Uppgift")).toBeEnabled();
+      await user.click(button("Håll utanför minnet"));
+      await user.click(button("Spara"));
+      await screen.findByText("Tillagd i dagens dagbok.");
+      expect(native.requests[1]?.body).toHaveProperty("memory_excluded", true);
+      expect(native.requests[1]?.idempotencyKey).not.toBe(
+        native.requests[0]?.idempotencyKey,
+      );
+    });
   });
 
   it("asks for a title instead of sending an empty one", async () => {
@@ -456,12 +640,10 @@ describe("ShareSheet and the Library", () => {
     mount(native, LINK_ONLY);
 
     await user.click(screen.getByRole("button", { name: "Spara" }));
-    expect(
-      await screen.findByText("Det gick inte att spara. Texten finns kvar."),
-    ).toBeVisible();
+    expect(await screen.findByText(/^Oklart om/)).toBeVisible();
     expect(screen.getByText("https://example.org/article")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Spara" }));
+    await user.click(screen.getByRole("button", { name: "Försök igen" }));
     expect(await screen.findByText("Sparad i biblioteket.")).toBeVisible();
     const keys = native.requests.map((request) => request.idempotencyKey);
     expect(keys[1]).toBe(keys[0]);

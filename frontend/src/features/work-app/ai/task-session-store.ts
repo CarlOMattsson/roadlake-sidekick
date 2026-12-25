@@ -115,5 +115,12 @@ export function taskSessionStore<T>(
     return () => void listeners.delete(listener);
   }
 
-  return { get, set, subscribe };
+  /** How many Tasks have a value, in memory or in `text`, what the phone kept: whichever has more. */
+  const count = (text: string | undefined) =>
+    Math.max(
+      [...values.values()].filter((value) => value !== null).length,
+      valuesOf(text).length,
+    );
+
+  return { get, set, subscribe, count };
 }

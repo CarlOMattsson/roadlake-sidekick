@@ -23,6 +23,8 @@ import type {
 export type Override = {
   status: string;
   version: number;
+  /** The title the reply gave: a Task renamed in its own view, or by someone else, is told by the name it has now. */
+  title?: string;
   due_at?: string | null;
   /** The completion on record the reply gave (a recurring Task keeps it when reopened), for the next Undo. */
   last_completed_at?: string | null;
@@ -109,38 +111,34 @@ export function afterWrite(
 ): Override {
   const rest = { ...previous };
   delete rest.cycle;
-  const completed = { last_completed_at: task.last_completed_at ?? null };
-  if (due)
-    return {
-      ...rest,
-      status: task.status,
-      version: task.version,
-      due_at: task.due_at,
-      ...completed,
-    };
-  if (isRecurringCycle(task, before))
-    return {
-      ...rest,
-      status: task.status,
-      version: task.version,
-      due_at: task.due_at ?? null,
-      ...completed,
-      cycle: { from: before ?? null },
-    };
-  return { ...rest, status: task.status, version: task.version, ...completed };
+  const written = {
+    ...rest,
+    status: task.status,
+    version: task.version,
+    ...(task.title ? { title: task.title } : {}),
+    due_at: task.due_at ?? null,
+    last_completed_at: task.last_completed_at ?? null,
+  };
+  return !due && isRecurringCycle(task, before)
+    ? { ...written, cycle: { from: before ?? null } }
+    : written;
 }
 
-/** The row with the override of its key applied: the status, version and (for a due move) due date it last wrote. */
+/**
+ * The row with the override of its key applied: the Task as its last write left it. A row read at a later version than
+ * that write stands as read: someone changed the Task since.
+ */
 export function currentWith(
   all: Record<string, Override>,
   item: WorkItemRecord,
 ): WorkItemRecord {
   const over = all[cardKey(item)];
-  if (!over) return item;
+  if (!over || (item.version ?? 0) > over.version) return item;
   return {
     ...item,
     status: over.status,
     version: over.version,
+    ...(over.title !== undefined ? { title: over.title } : {}),
     ...(over.due_at !== undefined ? { due_at: over.due_at } : {}),
     ...(over.last_completed_at !== undefined
       ? { last_completed_at: over.last_completed_at }

@@ -360,17 +360,16 @@ test("the compact card keeps its rows, headings and add field in a phone's measu
   // The ring is the 24 px status glyph.
   const glyph = ring.locator(".sk-status-glyph");
   expect((await box(glyph)).width).toBeCloseTo(24, 0);
-  // The add field and its button share one row, both 44 px high.
-  const [field, add] = await Promise.all([
-    box(card.locator(".shopping-batch > input")),
-    box(card.locator(".shopping-batch > button")),
-  ]);
-  expect(field.height).toBeGreaterThanOrEqual(44);
-  expect(add.height).toBeGreaterThanOrEqual(44);
-  expect(
-    Math.abs(field.y + field.height / 2 - (add.y + add.height / 2)),
-  ).toBeLessThan(2);
-  expect(add.x).toBeGreaterThanOrEqual(field.x + field.width - 1);
+  // Adding stands behind one row with a plus, 44 px high; its field opens in the row's place and Esc closes it again.
+  const addRow = card.getByRole("button", { name: "Add item", exact: true });
+  expect((await box(addRow)).height).toBeGreaterThanOrEqual(44);
+  await expect(card.getByRole("textbox")).toHaveCount(0);
+  await addRow.click();
+  const field = card.getByRole("textbox", { name: "Add item" });
+  await expect(field).toBeFocused();
+  expect((await box(field)).height).toBeGreaterThanOrEqual(44);
+  await field.press("Escape");
+  await expect(addRow).toBeFocused();
 
   // Show all only lifts the row cap: the card stays compact (no hairline) and lists every open row.
   const shown = await card.locator(".shopping-items--folded > li").count();

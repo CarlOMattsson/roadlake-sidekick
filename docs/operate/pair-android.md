@@ -265,6 +265,26 @@ save and keeps your text, so you can press **Save** again. If the phone is not
 paired yet, the pairing screen says the shared text waits, and the sheet opens after pairing. Pictures and files are not accepted, only
 plain text.
 
+### See what interrupts you
+
+**Settings, Interruptions** counts which apps and channels send notifications and which of them make a sound or vibrate,
+for today and the past seven days, and suggests where a change in Android's own settings would help. It works on the
+phone alone (Android 10 or newer) and is off until you give Sidekick notification access; the screen says what is read
+and kept before it opens Android's setting. For an APK installed outside an app store, Android 13 and newer may answer
+that the setting is restricted: open the app's info page (the screen has a button), choose **Allow restricted settings**
+in the menu with three dots, and try again.
+
+No notification is removed, delayed or changed. Kept: counts per day, app and channel, encrypted on the phone, until you
+delete them. Not kept: message text, titles and senders. A conversation is counted under its app only, because apps often
+name its channel after a person or a phone number; to recognise such a channel again, a keyed fingerprint of it is kept,
+not the name. A group summary is counted under its app only too. Calls, alarms, codes, banks, security and ongoing
+activities are only counted as one number without an app; nothing else about them is kept, not their channel either. An
+app can still have a person's name kept if it names a channel after them and posts a notification there that is none of
+the above, shows no sign of a conversation and does not show the name, also when the channel's messages are codes or
+otherwise protected. Nothing is sent to your server or to Claude. You can stop the counting, delete the counts or take
+back the access at any time; what arrives while the counting is stopped is not counted afterwards either. Disconnecting
+the phone from the server does not delete the counts.
+
 ### Writing without a network
 
 A task you create or edit, a project you edit, and a journal entry you write or edit while the phone has no connection

@@ -121,11 +121,20 @@ describe("QueueNotice", () => {
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
-  it("offers only 'Ta bort' for a refused purchase, which would be refused again", async () => {
+  it("offers only 'Låt vara' for a refused purchase, which would be refused again", async () => {
     mount(nativeWith(REJECTED_PURCHASE));
     expect(await screen.findByText(/Köp av en vara\./)).toBeVisible();
     expect(screen.queryByRole("button", { name: /Försök igen/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Ta bort/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Låt vara/ })).toBeVisible();
+  });
+
+  it("names a refused purchase by its item, whichever way it went", () => {
+    const named: FailedWrite = { ...REJECTED_PURCHASE, title: "Bröd" };
+    expect(describeWrite(named, queueNoticeLabelsSv)).toBe("Köpt: Bröd");
+    expect(describeWrite(named, queueNoticeLabelsEn)).toBe("Bought: Bröd");
+    expect(
+      describeWrite({ ...named, purchased: false }, queueNoticeLabelsSv),
+    ).toBe("Tillbaka på listan: Bröd");
   });
 
   it("offers only 'Ta bort' for a write whose key is older than the server's idempotency window", async () => {

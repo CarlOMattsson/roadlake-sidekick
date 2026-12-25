@@ -15,7 +15,7 @@ import { workEn } from "@/features/work-app/shared/labels";
 import { linksLabelsEn } from "@/features/work-app/shared/links-labels";
 import { taskPlaceLabelsEn } from "@/features/work-app/tasks/task-place-labels";
 import { manageLabelsEn } from "@/features/work-app/shared/manage-labels";
-import { dueAtFromDateInput } from "@/features/work-app/tasks/task-edit";
+import { dueAtFromDateInput } from "@/features/work-app/tasks/task-draft";
 import { type WorkContact } from "@/features/work-app/transport/transport";
 import {
   KEY,

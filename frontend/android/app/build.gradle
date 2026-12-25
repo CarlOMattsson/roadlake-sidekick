@@ -67,6 +67,8 @@ dependencies {
     implementation "androidx.biometric:biometric:$androidxBiometricVersion"
     implementation project(':capacitor-android')
     implementation project(':companion-core')
+    // Other apps' notifications (ADR-017): its own module, so that the listener cannot reach the network.
+    implementation project(':attention')
     // The Today widget (ADR-005): Glance renders a native widget; WorkManager refreshes it and drains its outbox.
     implementation "androidx.glance:glance-appwidget:$glanceVersion"
     implementation "androidx.work:work-runtime-ktx:$workVersion"

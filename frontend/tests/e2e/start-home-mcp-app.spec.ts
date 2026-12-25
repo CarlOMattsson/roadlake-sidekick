@@ -127,6 +127,36 @@ const calls = async (page: Page, name: string) =>
   (await simulatedHostState(page)).calls.filter((call) => call.name === name);
 
 for (const width of [390, 320] as const)
+  test(`Back to Start puts the page where it was left, also with its heading half under the strip (${width})`, async ({
+    page,
+  }) => {
+    const { app } = await open(page, { width, height: 600 });
+    const scroll = () =>
+      app
+        .locator("body")
+        .evaluate(() => Math.round(document.scrollingElement!.scrollTop));
+    // The heading's middle at the strip's lower edge: the place where a focus moved to it would be brought clear.
+    const left = await app.locator(".start-inbox-title").evaluate((title) => {
+      const box = title.getBoundingClientRect();
+      const strip = document
+        .querySelector(".sk-rooms__bar")!
+        .getBoundingClientRect();
+      document.scrollingElement!.scrollTop =
+        box.top + box.height / 2 - strip.bottom;
+      return Math.round(document.scrollingElement!.scrollTop);
+    });
+    expect(left).toBeGreaterThan(0);
+    await home(app)
+      .getByRole("button", { name: /^Öppna Agenda/ })
+      .evaluate((button: HTMLElement) => button.click());
+    const back = app.getByRole("button", { name: /^Tillbaka till Start/ });
+    await back.click();
+    await expect(app.locator(".start-inbox-title")).toBeFocused();
+    await settled(app);
+    expect(await scroll()).toBe(left);
+  });
+
+for (const width of [390, 320] as const)
   test(`Start opens on the day, every block in its order (${width}, light)`, async ({
     page,
   }) => {

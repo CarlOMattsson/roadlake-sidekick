@@ -2,7 +2,11 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { agendaLabelsFor } from "@/features/work-app/agenda/agenda-labels";
-import { keepHeld } from "@/features/work-app/agenda/parts/agenda-helpers";
+import {
+  afterWrite,
+  currentWith,
+  keepHeld,
+} from "@/features/work-app/agenda/parts/agenda-helpers";
 import {
   workEn,
   workSv,
@@ -126,6 +130,65 @@ describe.each([
     expect(
       screen.getByRole("button", { name: agendaTask.title }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a Task renamed before it is marked done", () => {
+  it("stands on its row in the agenda by the name it has now, done and after its Ångra", async () => {
+    const renamed = "Ring Anna före torsdag";
+    let task: WorkTask = taskA;
+    const host = transport({
+      getTask: vi.fn(() => Promise.resolve({ task })),
+      updateTask: vi.fn(
+        (_id: string, version: number, changes: WorkTaskChanges) => {
+          task = { ...task, ...changes, version: version + 1 } as WorkTask;
+          return Promise.resolve({ task });
+        },
+      ),
+      getWorkAgenda: vi.fn(() =>
+        Promise.resolve({
+          items:
+            task.status === "completed"
+              ? []
+              : [{ ...agendaTask, title: task.title, version: task.version }],
+          next_cursor: null,
+        }),
+      ),
+    });
+    render(<WorkView transport={host} initial={agendaFrame} labels={workSv} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: agendaTask.title }));
+    // Claude renames it while the owner has it open; the owner's own write then carries the new name.
+    task = { ...taskA, title: renamed };
+    await user.click(
+      await screen.findByRole("button", { name: workSv.markDone }),
+    );
+    const row = await screen.findByRole("button", { name: renamed });
+    expect(row).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: agendaTask.title })).toBeNull();
+    await user.click(
+      await screen.findByRole("button", { name: undoOf(workSv) }),
+    );
+    await waitFor(() => expect(task.status).toBe("todo"));
+    expect(
+      await screen.findByRole("button", { name: renamed }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a row read at a later version than its last write", () => {
+  it("stands as read", () => {
+    const over = afterWrite(
+      undefined,
+      { ...taskA, title: "Ring Anna", status: "todo", version: 3 },
+      false,
+    );
+    const key = `task:${taskA.id}`;
+    const read = { ...agendaTask, title: "Ring Anna i dag", version: 4 };
+    expect(currentWith({ [key]: over }, read)).toEqual(read);
+    expect(currentWith({ [key]: over }, { ...read, version: 3 }).title).toBe(
+      "Ring Anna",
+    );
   });
 });
 

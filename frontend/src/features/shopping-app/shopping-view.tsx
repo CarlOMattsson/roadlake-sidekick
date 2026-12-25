@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type {
   ShoppingDetail,
   ShoppingItem,
@@ -6,10 +6,8 @@ import type {
 } from "./transport";
 import type { ShoppingLabels } from "./labels";
 import { finePointer } from "../mcp-apps/ui/shortcuts";
-import { roomEnabled } from "../mcp-apps/enabled-rooms";
 import { useMoreMark } from "../mcp-apps/update-reminder";
 import { useLicenseMenu } from "../mcp-apps/license-mark";
-import { controlEntry } from "../mcp-apps/ui/control-entry";
 import { EmptyState } from "../mcp-apps/ui/states";
 import { PlusIcon } from "../mcp-apps/ui/icons";
 import { OpenLink } from "../mcp-apps/ui/open-link";
@@ -31,9 +29,11 @@ import {
 import { ListPicker, NameForm } from "./shopping-view-parts/list-forms";
 import type { RowEnv } from "./shopping-view-parts/row-parts";
 import { ShoppingHeader } from "./shopping-view-parts/shopping-header";
+import { useControlEntry } from "./shopping-view-parts/use-control-entry";
 import { useItemEditing } from "./shopping-view-parts/use-item-editing";
 import { usePanels } from "./shopping-view-parts/use-panels";
 import { usePurchases } from "./shopping-view-parts/use-purchases";
+import { useRefusedShown } from "./shopping-view-parts/use-refused-purchases";
 import { useShoppingRead } from "./shopping-view-parts/use-shopping-read";
 import { useShoppingWrites } from "./shopping-view-parts/use-shopping-writes";
 import { useWriteForms } from "./shopping-view-parts/use-write-forms";
@@ -70,6 +70,7 @@ export function ShoppingView({
   writtenTick,
   sendMessage,
   onOpenFull,
+  active = true,
 }: {
   transport: ShoppingTransport;
   labels: ShoppingLabels;
@@ -112,6 +113,8 @@ export function ShoppingView({
    * list and "Open Shopping" for the picker, instead of "Show all" growing the card in place.
    */
   onOpenFull?: () => void;
+  /** Whether the view is on screen (its room is the one shown): only then it answers for the refused purchases it draws. */
+  active?: boolean;
 }) {
   // The row's hint: the long press on touch, the right click and Shift+F10 with a fine pointer.
   const holdTip = finePointer() ? t.holdKeys : t.holdTip;
@@ -184,6 +187,7 @@ export function ShoppingView({
     waiting,
     asked: quick.asked,
     held,
+    refused: purchases.refusals.refused,
     fullscreen,
     compact,
     store,
@@ -205,30 +209,25 @@ export function ShoppingView({
   // The changes of this list still waiting on the phone (purchases, and items added offline): counted where the list
   // says how far it is, so they are seen also when the bought ones are folded away.
   const waitingCount = items.filter((item) => item.id in waiting).length;
-  useBackOnline(read, waiting, receipt, t);
+  const editor = useItemEditing(list?.archived);
+  const { setEditing } = editor;
+  useBackOnline(read, purchases, receipt, t, editor.followRow);
   const toggle = useTickReceipt({
     labels: t,
     receipt,
     purchases,
     items,
+    rows: editor.rowButtons,
+    copiedAt,
     error,
     conflict,
   });
-  const editor = useItemEditing(list?.archived);
-  const { setEditing } = editor;
   // The ⋯ menu in the header of the fullscreen view. It holds "Edit list" and closes when an item is chosen.
   const moreButton = useRef<HTMLButtonElement>(null);
   // The license coin asks (Control off): this ⋯ opens on its row.
   useLicenseMenu(moreButton, () => setPanel("moreOpen", true));
   const moreMark = useMoreMark(t.moreActions);
-  // The last entry of the list's ⋯ (designsystem §3): the host's own settings (the phone), else `control` when the
-  // room can open another room.
-  const control = useMemo(() => {
-    if (hostSettings) return hostSettings;
-    if (!onNavigate || !roomEnabled("control")) return undefined;
-    const entry = controlEntry(t.dateLocale.startsWith("sv") ? "sv" : "en");
-    return { label: entry.label, onOpen: () => onNavigate(entry.target) };
-  }, [hostSettings, onNavigate, t.dateLocale]);
+  const control = useControlEntry(t, hostSettings, onNavigate);
   /** Chooses the list to read, or "" for the picker of all lists. The last list and its open panels are forgotten. */
   function chooseList(next: string, refresh = true) {
     setId(next);
@@ -253,6 +252,7 @@ export function ShoppingView({
     ...view.shownGroups.flatMap((group) => group.shown.map((row) => row.id)),
     ...(panels.boughtOpen ? settled.map((row) => row.id) : []),
   ]);
+  useRefusedShown(transport.offline, active, purchases.refusals, drawnRows);
   const rowEnv: RowEnv = {
     labels: t,
     holdTip,
@@ -263,6 +263,8 @@ export function ShoppingView({
     rowQueue,
     waiting,
     canTakeBack: purchases.canTakeBack,
+    refused: purchases.refusals.refused,
+    onLeaveRefused: (itemId) => purchases.refusals.settle([itemId]),
     conflict,
     error,
     failedWrite,
@@ -336,6 +338,18 @@ export function ShoppingView({
       rail={rail}
     />
   );
+  // Adding stands behind one press everywhere: first in the full list, last in the folded card.
+  const addField = (
+    <AddItemField
+      labels={t}
+      fullscreen={fullscreen}
+      open={panels.addOpen}
+      addButton={forms.addButton}
+      onCreate={forms.addOne}
+      onOpen={forms.openAddField}
+      onClose={forms.closeAddField}
+    />
+  );
   const body = (
     <>
       {/* Edit list (fullscreen): the field renames the open list with update_shopping_list. No create form, no picker. */}
@@ -375,6 +389,7 @@ export function ShoppingView({
             folded={folded && !panels.editOpen}
             purchasedCount={purchased.length}
             waitingCount={waitingCount}
+            steady={Boolean(transport.offline)}
             shopLabel={view.shopLabel}
             busy={busy}
             onArchive={() =>
@@ -384,17 +399,7 @@ export function ShoppingView({
               )
             }
           />
-          {canAdd && (
-            <AddItemField
-              labels={t}
-              fullscreen={fullscreen}
-              open={panels.addOpen}
-              addButton={forms.addButton}
-              onCreate={forms.addOne}
-              onOpen={forms.openAddField}
-              onClose={forms.closeAddField}
-            />
-          )}
+          {canAdd && addField}
           <ItemGroups
             shownGroups={view.shownGroups}
             rowCount={rows.length}
@@ -462,10 +467,10 @@ export function ShoppingView({
             busy={busy}
             onPage={goToPage}
           />
-          {!list.archived && !storeMode && (
+          {folded && !list.archived && addField}
+          {!list.archived && !storeMode && !folded && (
             <BatchForm
               labels={t}
-              folded={folded}
               names={forms.names}
               invalid={forms.invalidBatch}
               busy={busy}
@@ -480,7 +485,7 @@ export function ShoppingView({
               label={t.openList}
               more={
                 rows.length > view.shownCount
-                  ? t.hiddenItems(rows.length - view.shownCount)
+                  ? t.moreToBuy(rows.length - view.shownCount)
                   : undefined
               }
               onOpen={onOpenFull}

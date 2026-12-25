@@ -40,6 +40,31 @@
 .sk-decision--inline .sk-trust--suspicious[data-flow="run"] .sk-trust__text {
   -webkit-line-clamp: 3;
 }
+/* A card that answers for one suggestion on its own (whole): every text whole. Where that is too high, or not measured
+   yet (data-short, use-card-fit.ts), it is a short version that leads to the full view and has no Approve. */
+.sk-decision--whole:not([data-short])
+  :is(
+    .sk-decision__title,
+    .sk-decision__change,
+    .sk-decision__why,
+    .sk-trust__text
+  ) {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+.sk-decision--whole[data-short]
+  :is(.sk-decision__kicker, .sk-decision__open-text) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.sk-decision--whole[data-short] .sk-decision__change:nth-child(n + 4) {
+  display: none;
+}
+.sk-decision--whole:not([data-short]) .sk-decision__read-first {
+  display: none;
+}
 .sk-decision .sk-decision__change-label,
 .sk-decision .sk-decision__change-before,
 .sk-decision .sk-decision__change-more {
@@ -158,15 +183,19 @@
 }
 
 /* A card in a list opens its detail from the title (`actions.open`): the title's own type and colour, a › at the end,
-   and at least 44 to tap without moving the title (the extra height lies over the gaps around it). */
+   and at least 44 to tap without moving the title (the extra height lies over the gaps around it). It stands whole, on
+   as many lines as it needs: the clamp of a plain card title would cut the button's own lines. */
+.sk-decision .sk-decision__title--open {
+  display: block;
+  overflow: visible;
+}
 .sk-decision .sk-decision__open {
   display: flex;
   align-items: center;
   gap: var(--sk-s2);
   width: 100%;
-  min-height: var(--sk-tap);
   margin-block: calc((var(--sk-tap) - 1lh) / -2);
-  padding: 0;
+  padding: calc((var(--sk-tap) - 1lh) / 2) 0;
   border: 0;
   border-radius: 4px;
   background: none;

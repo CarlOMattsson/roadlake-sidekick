@@ -1,21 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import { priorityLabel, type WorkLabels } from "../shared/labels";
-import {
-  isCompleteDate,
-  keepEdits,
-  titleProblem,
-  type TitleProblem,
-} from "../shared/fields";
-import { DESCRIPTION_MAX_LENGTH } from "../hierarchy/project-edit";
-import {
-  parseDueDay,
-  ownerClockTime,
-  ownerDayPlus,
-  ownerDaysToNextMonday,
-  ownerDueAt,
-  ownerEndOfDay,
-} from "../../mcp-apps/ui/due";
+import { ownerDayPlus } from "../../mcp-apps/ui/due";
 import {
   type WorkContact,
   type WorkTask,
@@ -23,197 +9,20 @@ import {
   type WorkTransport,
 } from "../transport/transport";
 import { useUnsavedGuard } from "../../mcp-apps/unsaved-guard";
-import { followUpAtOf, waitingSinceOf } from "../shared/waiting";
+import { detailDate } from "../view/parts/detail-date";
+import {
+  changedFields,
+  draftFromTask,
+  dueShortcutValue,
+  fieldProblem,
+  follow,
+  PRIORITY_CHOICES,
+  type DraftField,
+  type DraftState,
+  type FieldProblem,
+} from "./task-draft";
+import { SavedInstead } from "./task-edit-saved";
 import { EditWaiting, type WaitingDraft } from "./task-edit-waiting";
-
-/** The priorities the form offers; a Task with urgent keeps that value, shown as an extra option. */
-type PriorityChoice = NonNullable<WorkTaskChanges["priority"]>;
-/** The priorities a Task can be given here; the editor and the priority chip offer these. */
-export const PRIORITY_CHOICES = [
-  "low",
-  "normal",
-  "high",
-] as const satisfies readonly PriorityChoice[];
-export function isPriorityChoice(value: string): value is PriorityChoice {
-  return (PRIORITY_CHOICES as readonly string[]).includes(value);
-}
-
-/**
- * Editable Task fields as the form shows them; due is an owner-zone YYYY-MM-DD or "", time the owner-zone HH:MM the
- * Task is due at or "" for a bare date. Priority is the raw
- * value ("normal" when the Task has none). The status is not here: the status choice in the Task
- * view writes it. The waiting fields are owner-zone days and the waiting Contact's id, "" for none.
- */
-export type TaskDraft = {
-  title: string;
-  description: string;
-  priority: string;
-  due: string;
-  time: string;
-} & WaitingDraft;
-/**
- * `base` is the Task as the user last saw it (opening the editor, or the latest reload). A field
- * counts as changed only while it differs from base, so an edit reverted by hand is not sent.
- * `dueIncomplete`, `timeIncomplete` and `waitingIncomplete` are set while the date or time input holds a partial entry the
- * browser cannot read.
- */
-export type DraftState = {
-  values: TaskDraft;
-  base: TaskDraft;
-  dueIncomplete: boolean;
-  timeIncomplete?: boolean;
-  waitingIncomplete?: boolean;
-};
-export type FieldProblem =
-  | TitleProblem
-  | "descriptionTooLong"
-  | "dueIncomplete"
-  | "timeIncomplete"
-  | "waitingIncomplete";
-type DraftField = keyof TaskDraft;
-/** The date shortcuts above the due date field: today, tomorrow, the next Monday, or no date. */
-type DueShortcut = "today" | "tomorrow" | "nextWeek" | "none";
-
-export function draftFromTask(task: WorkTask): TaskDraft {
-  return {
-    title: task.title,
-    description: task.description ?? "",
-    priority: task.priority ?? "normal",
-    due: dateInputValue(task.due_at),
-    time: ownerClockTime(task.due_at) ?? "",
-    waitingSince: dateInputValue(task.waiting_since ?? null),
-    followUp: dateInputValue(task.follow_up_at ?? null),
-    waitingContact: task.waiting_on_contact_id ?? "",
-  };
-}
-
-/** The owner calendar day of a due instant as YYYY-MM-DD for a date input; "" when there is no due date. */
-export function dateInputValue(iso: string | null): string {
-  const day = parseDueDay(iso);
-  if (day === null) return "";
-  return new Date(day * 86_400_000).toISOString().slice(0, 10);
-}
-
-/**
- * The date input value a shortcut sets, counted from `now`. The next Monday is the same day the
- * agenda's "Next week" moves an overdue Task to (the Monday after this week's Monday).
- */
-function dueShortcutValue(shortcut: DueShortcut, now: Date): string {
-  if (shortcut === "none") return "";
-  const days =
-    shortcut === "today"
-      ? 0
-      : shortcut === "tomorrow"
-        ? 1
-        : ownerDaysToNextMonday(now);
-  return ownerDayPlus(now, days);
-}
-
-/**
- * due_at is an instant (date-time), not a calendar date. The chosen day is stored as 23:59 on that day in
- * the owner's zone, the one the app shows dates in, whatever the browser's zone is; `dateInputValue`
- * reads the same owner day back, so an untouched field never changes the due. "" clears the date and yields null.
- */
-export function dueAtFromDateInput(value: string): string | null {
-  if (!value) return null;
-  return ownerEndOfDay(value);
-}
-
-/**
- * The due instant of a draft: the day with its time (23:59 for a bare date, as `dueAtFromDateInput`), or null when there
- * is no date. The time is kept when only the day changes, so a Task that reminds at 17:30 still does.
- */
-function dueAtFromDraft(values: TaskDraft): string | null {
-  return values.due ? ownerDueAt(values.due, values.time) : null;
-}
-
-/** The first field problem that blocks Save, or none. */
-export function fieldProblem(state: DraftState): FieldProblem | undefined {
-  const title = titleProblem(state.values.title);
-  if (title) return title;
-  if (Array.from(state.values.description).length > DESCRIPTION_MAX_LENGTH)
-    return "descriptionTooLong";
-  if (
-    state.dueIncomplete ||
-    (state.values.due !== "" && !isCompleteDate(state.values.due))
-  )
-    return "dueIncomplete";
-  if (state.timeIncomplete) return "timeIncomplete";
-  if (state.waitingIncomplete) return "waitingIncomplete";
-  return undefined;
-}
-
-/**
- * The waiting fields that differ from base. A Contact and a follow-up day only exist while the Task waits, so an emptied
- * "waiting since" ends the wait, emptying all three; the editor never leaves a day or a Contact without a wait.
- */
-function waitingChanges(
-  { values, base }: Pick<DraftState, "values" | "base">,
-  now: Date,
-): WorkTaskChanges {
-  if (values.waitingSince === "")
-    return base.waitingSince === ""
-      ? {}
-      : {
-          waiting_since: null,
-          follow_up_at: null,
-          waiting_on_contact_id: null,
-        };
-  const changes: WorkTaskChanges = {};
-  if (values.waitingSince !== base.waitingSince)
-    changes.waiting_since = waitingSinceOf(values.waitingSince, now);
-  if (values.followUp !== base.followUp)
-    changes.follow_up_at = values.followUp
-      ? followUpAtOf(values.followUp)
-      : null;
-  if (values.waitingContact !== base.waitingContact)
-    changes.waiting_on_contact_id = values.waitingContact || null;
-  return changes;
-}
-
-/**
- * Only the fields that differ from what the user last saw. A field the user did not change is
- * never sent, so a reload cannot overwrite someone else's change. An incomplete date is not a
- * change; Save is blocked for it instead. An emptied description is sent as null, which clears it.
- */
-export function changedFields(
-  state: DraftState,
-  now: Date = new Date(),
-): WorkTaskChanges {
-  const { values, base } = state;
-  const changes: WorkTaskChanges = {};
-  if (values.title.trim() !== base.title.trim())
-    changes.title = values.title.trim();
-  if (values.description.trim() !== base.description.trim())
-    changes.description = values.description.trim() || null;
-  if (values.priority !== base.priority && isPriorityChoice(values.priority))
-    changes.priority = values.priority;
-  if (
-    !state.dueIncomplete &&
-    !state.timeIncomplete &&
-    (values.due !== base.due ||
-      (values.due !== "" && values.time !== base.time))
-  )
-    changes.due_at = dueAtFromDraft(values);
-  if (!state.waitingIncomplete)
-    Object.assign(changes, waitingChanges(state, now));
-  return changes;
-}
-
-/**
- * After a reload the base becomes the latest Task. A field the user changed keeps the user's
- * value so it can be saved again; an untouched field follows the latest Task.
- */
-function follow(current: DraftState, task: WorkTask): DraftState {
-  const fresh = draftFromTask(task);
-  return {
-    values: keepEdits(current, fresh),
-    base: fresh,
-    dueIncomplete: current.dueIncomplete,
-    timeIncomplete: current.timeIncomplete,
-    waitingIncomplete: current.waitingIncomplete,
-  };
-}
 
 export function TaskEditor({
   task,
@@ -252,6 +61,7 @@ export function TaskEditor({
   );
   const titleInput = useRef<HTMLInputElement>(null);
   const descriptionInput = useRef<HTMLTextAreaElement>(null);
+  const priorityInput = useRef<HTMLSelectElement>(null);
   const dueInput = useRef<HTMLInputElement>(null);
   const timeInput = useRef<HTMLInputElement>(null);
   const titleId = useId();
@@ -261,6 +71,7 @@ export function TaskEditor({
   const timeId = useId();
   const titleErrorId = useId();
   const descriptionErrorId = useId();
+  const savedId = useId();
   const dueErrorId = useId();
   const timeErrorId = useId();
   // Adjusts state during render when a reload delivers a new Task (same pattern as WorkView).
@@ -285,6 +96,61 @@ export function TaskEditor({
       ...current,
       values: { ...current.values, [field]: value },
     }));
+  }
+  /** The fields of `group` someone else changed too, and that still differ from what they saved. */
+  function contested(...group: DraftField[]) {
+    return group.some(
+      (field) =>
+        state.contested?.includes(field) &&
+        state.values[field] !== state.base[field],
+    );
+  }
+  /** The saved value and its button, under the field it belongs to; `input` takes the focus back. */
+  function savedInstead(
+    field: "title" | "description" | "priority" | "due",
+    value: string,
+    input: { readonly current: HTMLElement | null },
+  ) {
+    const group: DraftField[] = field === "due" ? ["due", "time"] : [field];
+    if (!contested(...group)) return null;
+    return (
+      <SavedInstead
+        id={`${savedId}-${field}`}
+        field={field}
+        value={value}
+        busy={busy}
+        labels={t}
+        onUse={() => {
+          setProblem(undefined);
+          setState((current) => ({
+            ...current,
+            values: {
+              ...current.values,
+              ...Object.fromEntries(
+                group.map((name) => [name, current.base[name]]),
+              ),
+            },
+            ...(field === "due"
+              ? { dueIncomplete: false, timeIncomplete: false }
+              : {}),
+          }));
+          input.current?.focus();
+        }}
+      />
+    );
+  }
+  /** What describes an input: its error while it has one, and the saved value while that is contested. */
+  function describedBy(
+    field: "title" | "description" | "priority" | "due",
+    error?: string | false,
+  ) {
+    const saved = contested(
+      ...(field === "due" ? (["due", "time"] as const) : [field]),
+    );
+    return (
+      [error, saved && `${savedId}-${field}`].filter(Boolean).join(" ") ||
+      undefined
+    );
   }
   /** A shortcut sets the date like the date input does, and it is a complete date, not a partial entry. */
   function setDue(value: string) {
@@ -345,7 +211,7 @@ export function TaskEditor({
         value={state.values.title}
         disabled={busy}
         aria-invalid={titleBad ? true : undefined}
-        aria-describedby={titleBad ? titleErrorId : undefined}
+        aria-describedby={describedBy("title", titleBad && titleErrorId)}
         onChange={(event) => setField("title", event.target.value)}
       />
       {titleBad && (
@@ -353,6 +219,7 @@ export function TaskEditor({
           {problem === "required" ? t.titleRequired : t.titleTooLong}
         </p>
       )}
+      {savedInstead("title", state.base.title, titleInput)}
       <label htmlFor={descriptionId}>{t.description}</label>
       <textarea
         id={descriptionId}
@@ -361,13 +228,19 @@ export function TaskEditor({
         value={state.values.description}
         disabled={busy}
         aria-invalid={descriptionBad ? true : undefined}
-        aria-describedby={descriptionBad ? descriptionErrorId : undefined}
+        aria-describedby={describedBy(
+          "description",
+          descriptionBad && descriptionErrorId,
+        )}
         onChange={(event) => setField("description", event.target.value)}
       />
       {descriptionBad && <p id={descriptionErrorId}>{t.descriptionTooLong}</p>}
+      {savedInstead("description", state.base.description, descriptionInput)}
       <label htmlFor={priorityId}>{t.priority}</label>
       <select
         id={priorityId}
+        ref={priorityInput}
+        aria-describedby={describedBy("priority")}
         value={state.values.priority}
         disabled={busy}
         onChange={(event) => setField("priority", event.target.value)}
@@ -378,6 +251,11 @@ export function TaskEditor({
           </option>
         ))}
       </select>
+      {savedInstead(
+        "priority",
+        priorityLabel(t, state.base.priority),
+        priorityInput,
+      )}
       <label htmlFor={dueId}>{t.due}</label>
       <div className="work-due-chips" role="group" aria-label={t.dueShortcuts}>
         <button
@@ -417,9 +295,10 @@ export function TaskEditor({
           value={state.values.due}
           disabled={busy}
           aria-invalid={problem === "dueIncomplete" ? true : undefined}
-          aria-describedby={
-            problem === "dueIncomplete" ? dueErrorId : undefined
-          }
+          aria-describedby={describedBy(
+            "due",
+            problem === "dueIncomplete" && dueErrorId,
+          )}
           onChange={(event) => {
             // A partial entry reads as "" with badInput set; it is neither a change nor a clear.
             const incomplete = event.target.validity.badInput;
@@ -450,6 +329,11 @@ export function TaskEditor({
         )}
       </div>
       {problem === "dueIncomplete" && <p id={dueErrorId}>{t.dueIncomplete}</p>}
+      {savedInstead(
+        "due",
+        task.due_at ? detailDate(task.due_at, t) : "",
+        dueInput,
+      )}
       {state.values.due && (
         <>
           <label htmlFor={timeId}>{t.dueTime}</label>

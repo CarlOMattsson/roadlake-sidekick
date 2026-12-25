@@ -549,6 +549,57 @@
 .sidekick-communications .comm-draft__actions > .sk-btn--compact {
   min-height: var(--sk-tap);
 }
+.sidekick-communications .comm-draft__actions:empty {
+  display: none;
+}
+/* The next step and the words about it, in the draft's own rhythm. Read again on the way back from Claude they step back
+   while the state line says so, after a moment so a quick answer moves nothing. */
+.sidekick-communications .comm-draft__foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s3);
+}
+.sidekick-communications .comm-draft__foot[aria-busy] {
+  opacity: 0.6;
+  transition: opacity 0.15s 0.3s;
+}
+/* Under reduced motion the dimmed state shows at once, without the fade; it stays visible at 0.6 and the state line
+   still says that Claude is at work. */
+@media (prefers-reduced-motion: reduce) {
+  .sidekick-communications .comm-draft__foot[aria-busy] {
+    transition: none;
+  }
+}
+.sidekick-communications .comm-draft__first > .comm-out-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s2);
+  max-width: 100%;
+  min-height: var(--sk-tap);
+  text-decoration: none;
+  white-space: normal;
+}
+.sidekick-communications .comm-out-btn > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+/* Its button is wide and its text is two sentences: on a phone the button stands under them, not beside a thin column. */
+@container (max-width: 30rem) {
+  .sidekick-communications .comm-behind {
+    grid-template-columns: var(--sk-icon, 24px) minmax(0, 1fr);
+  }
+  .sidekick-communications .comm-behind > .sk-message__action {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+/* Over the letter once it is approved: whose version it is. */
+.sidekick-communications .comm-draft__version {
+  margin: var(--sk-s3) 0 calc(var(--sk-s1) * -1);
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-semibold);
+}
 .sidekick-communications .comm-draft__note {
   margin-block-start: calc(var(--sk-s3) * -1 + var(--sk-s1));
 }
@@ -648,6 +699,12 @@
   flex: none;
   width: 16px;
   height: 16px;
+}
+/* Whose move the approved reply is: the one line of the card that asks something of the owner. */
+.sidekick-communications .comm-paper__next {
+  font: var(--sk-type-meta);
+  font-weight: var(--sk-weight-semibold);
+  color: var(--sk-fg);
 }
 .sidekick-communications .comm-paper__state {
   flex: 1;
@@ -973,8 +1030,10 @@
 }
 
 /* ---- The inline card ---- */
-.sidekick-communications .comm-card__overdue {
-  color: var(--sk-overdue-fg);
+/* What a matter asks of the owner, first on the card's row. */
+.sidekick-communications .comm-card .comm-ask {
+  color: var(--sk-fg);
+  font-weight: var(--sk-weight-medium);
 }
 .sidekick-communications .comm-card .sk-card__meta {
   margin: 0;

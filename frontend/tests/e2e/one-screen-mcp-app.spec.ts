@@ -1,6 +1,19 @@
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { FrameLocator, Page } from "@playwright/test";
+import { cutBesideApprove } from "./cut-text";
+import {
+  automationReplies,
+  evening,
+  invoices,
+  morning,
+} from "./automations-fixtures";
+import {
+  details as suggestionDetails,
+  inboxPage,
+  sid,
+  suggestionReplies,
+} from "./suggestions-fixtures";
 import {
   FIXTURE_NOW,
   TRASH_NOW,
@@ -71,10 +84,70 @@ const hostOffer = (theme: string, locale: string) => ({
   availableDisplayModes: ["inline", "fullscreen"],
 });
 
+/** A long automation: every text at the server's own limit, so nothing in it can be shown whole on a card. */
+const longAutomation = {
+  ...evening,
+  title: "Kvällsgenomgång av mejl, kalender och allt som väntar på svar",
+  purpose: "Går igenom dagen och föreslår uppföljningar. ".repeat(7).trim(),
+  instruction: "Gå igenom dagens möten och mejl. ".repeat(110).trim(),
+  auto_effects: ["create_task" as const, "create_contact" as const],
+  allowed_effects: ["create_task" as const, "create_contact" as const],
+  apply_mode: "auto_low_risk" as const,
+};
+/** A task whose description no card can show whole, and a contact with every field, under an unsure check. */
+const longSuggestion = {
+  ...suggestionDetails[sid(7)]!,
+  payload: {
+    title: "Svara Erik om hyresgästen",
+    due_on: "2026-11-25",
+    priority: "high",
+    description: "Erik väntar på besked om hyran och nycklarna. ".repeat(12),
+  },
+};
+const fullSuggestion = {
+  ...suggestionDetails[sid(5)]!,
+  summary:
+    "Create contact: Lena Margareta Holm-Andersson, projektledare för köket och badrummet på Storgatan",
+  payload: {
+    ...suggestionDetails[sid(5)]!.payload,
+    phone: "+46 70 000 00 00",
+    context_note: "Ansvarar för köket på Storgatan och svarar helst på mejl.",
+  },
+};
+/** Every field of a contact at the length the server allows: the card's short version, which leads to the full view. */
+const fullLengths = {
+  ...suggestionDetails[sid(5)]!,
+  automation_title: "Genomgång av alla mejl från leverantörer "
+    .repeat(3)
+    .trim(),
+  payload: {
+    display_name: "Lena Margareta Holm-Andersson ".repeat(6).trim(),
+    role: "Projektledare för kök och badrum ".repeat(5).trim(),
+    organization: "Holm Bygg och Fastighetsservice i Mälardalen "
+      .repeat(4)
+      .trim(),
+    email: `${"lena.holm.".repeat(6)}andersson@example.org`,
+    phone: "+46 70 000 00 00",
+    context_note: "Ansvarar för köket på Storgatan. ".repeat(50).trim(),
+  },
+};
+const loneItem = suggestionDetails[sid(7)]!;
+const automationCard = (name: string, record: unknown) =>
+  (["sv", "en"] as const).map((locale) => ({
+    name: locale === "sv" ? name : `${name}-en`,
+    resource: "sidekick" as const,
+    tool: "get_automation",
+    result: { automation: record },
+    replies: automationReplies,
+    locale,
+  }));
+
 type Step = (app: FrameLocator, page: Page) => Promise<void>;
 type Scenario = {
   name: string;
-  resource: "work" | "journal" | "shopping" | "control";
+  resource: "work" | "journal" | "shopping" | "control" | "sidekick";
+  /** The tool the host names; absent: the shape of the result routes it. */
+  tool?: string;
   result: unknown;
   replies: Record<string, unknown>;
   /** The card's language; Swedish without it. */
@@ -255,6 +328,57 @@ const scenarios: Scenario[] = [
     },
     locale: "en",
   },
+  // ----- Start -----
+  ...automationCard("start-automation-utan-fraga", invoices),
+  ...automationCard("start-automation-andrad", evening),
+  ...automationCard("start-automation-lang", longAutomation),
+  ...automationCard("start-automation-godkand", morning),
+  ...(["sv", "en"] as const).map((locale) => ({
+    name: locale === "sv" ? "start-forslag" : "start-forslag-en",
+    resource: "sidekick" as const,
+    tool: "list_suggestions",
+    result: inboxPage,
+    replies: suggestionReplies,
+    locale,
+  })),
+  ...(["sv", "en"] as const).flatMap((locale) =>
+    (
+      [
+        ["start-ensamt-forslag", loneItem],
+        ["start-ensamt-forslag-maxlangd", fullLengths],
+      ] as const
+    ).map(([name, suggestion]) => ({
+      name: locale === "sv" ? name : `${name}-en`,
+      resource: "sidekick" as const,
+      tool: "list_suggestions",
+      result: { ...inboxPage, groups: [], items: [suggestion] },
+      replies: {
+        ...suggestionReplies,
+        get_suggestion: { structuredContent: { suggestion } },
+      },
+      locale,
+      steps: async (app: FrameLocator) => {
+        await app.locator("article.sk-decision").waitFor();
+      },
+    })),
+  ),
+  ...(["sv", "en"] as const).flatMap((locale) =>
+    (
+      [
+        ["start-ett-forslag", suggestionDetails[sid(5)]],
+        ["start-ett-forslag-alla-falt", fullSuggestion],
+        ["start-ett-forslag-langt", longSuggestion],
+        ["start-ett-forslag-maxlangd", fullLengths],
+      ] as const
+    ).map(([name, suggestion]) => ({
+      name: locale === "sv" ? name : `${name}-en`,
+      resource: "sidekick" as const,
+      tool: "get_suggestion",
+      result: { suggestion },
+      replies: suggestionReplies,
+      locale,
+    })),
+  ),
   {
     name: "control-anslutningar",
     resource: "control",
@@ -307,10 +431,12 @@ for (const scenario of scenarios) {
         resource: readBuiltApp(scenario.resource, locale),
         width: combo.width,
         height: 1600,
-        hostContext: (combo.offer ? hostOffer : hostInline)(
-          combo.theme,
-          locale,
-        ),
+        hostContext: {
+          ...(combo.offer ? hostOffer : hostInline)(combo.theme, locale),
+          ...(scenario.tool
+            ? { toolInfo: { id: 1, tool: { name: scenario.tool } } }
+            : {}),
+        },
         // A host that proxies tools: the strip would show here if inline cards had one.
         hostCapabilities: { serverTools: {}, message: {} },
         replies: scenario.replies,
@@ -350,6 +476,10 @@ for (const scenario of scenarios) {
         measured.height,
         `card height (${measured.text})`,
       ).toBeLessThanOrEqual(MAX_CARD_HEIGHT);
+      expect(
+        await opened.app.locator("html").evaluate(cutBesideApprove),
+        "no text is cut beside an approve button",
+      ).toEqual([]);
       expect(opened.failures).toEqual([]);
     });
   }

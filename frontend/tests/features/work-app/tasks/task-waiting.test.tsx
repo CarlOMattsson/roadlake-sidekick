@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { workEn, workSv } from "@/features/work-app/shared/labels";
 import { TaskWaiting } from "@/features/work-app/tasks/task-waiting";
-import { dateInputValue } from "@/features/work-app/tasks/task-edit";
+import { dateInputValue } from "@/features/work-app/tasks/task-draft";
 import type {
   WorkTask,
   WorkTaskChanges,

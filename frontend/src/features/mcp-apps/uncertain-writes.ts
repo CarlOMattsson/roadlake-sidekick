@@ -117,6 +117,16 @@ export function writesOf(text: string | undefined): UncertainWrite[] {
   });
 }
 
+/** How many writes of `operation` are without an answer, in memory or in `text`, what the phone kept: whichever has more. */
+export function openWriteCount(
+  operation: KeptOperation,
+  text: string | undefined,
+): number {
+  const count = (list: readonly UncertainWrite[]) =>
+    list.filter((write) => write.operation === operation).length;
+  return Math.max(count(writes), count(writesOf(text)));
+}
+
 /** What is kept of an open write: not whether a check is under way. */
 function kept({ checking, checkFailed, ...rest }: UncertainWrite) {
   void checking;
@@ -211,6 +221,11 @@ export function uncertainWrite(
   return object === undefined
     ? undefined
     : writes.find((write) => same(write, operation, object));
+}
+
+/** Whether any object has an open write of the operation. */
+export function hasUncertainWrite(operation: KeptOperation): boolean {
+  return writes.some((write) => write.operation === operation);
 }
 
 /** Whether the object takes no further write now: its last one may have been recorded. */

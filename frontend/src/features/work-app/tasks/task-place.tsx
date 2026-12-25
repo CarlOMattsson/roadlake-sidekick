@@ -15,6 +15,7 @@ import type { WorkLabels } from "../shared/labels";
 import { PropLabel } from "../../mcp-apps/ui/chip-choices";
 import { taskPlaceLabelsFor } from "./task-place-labels";
 import { TaskPriority } from "./task-priority";
+import { linkedProject } from "./task-project";
 import { TaskRepeat } from "./task-repeat";
 import type {
   WorkFrame,
@@ -28,7 +29,7 @@ import type {
  * property chip).
  * The place chip (the `place` label and its name) says where the Task belongs (a Project, a Process, a Domain or `unsortedHeading`); a
  * tap opens a panel with the place picker, and a choice is one update_task through `onChoose`. The same panel holds
- * the open link for a Project or Process. Where the host cannot write the place (the phone), the
+ * the open link for a Process, or for a Project that is not linked under the title (task-project.tsx). Where the host cannot write the place (the phone), the
  * panel keeps only the open link, and a place with neither is plain text. The repeat rule (TaskRepeat) and the priority
  * (TaskPriority) are the Task's own chips next to it: a picker where the host can write, a read-only chip where it
  * cannot.
@@ -78,9 +79,12 @@ export function TaskPlace({
   const writable =
     offers("update_task", { changes: placeChanges(place) }) &&
     offers("get_work_hierarchy");
-  // The Project or Process page the panel links to; a Domain has no page of its own.
+  // The Project or Process page the panel links to; a Domain has no page of its own, and a Project linked under the
+  // title is not linked twice.
   const target =
-    place?.kind === "project" && projectOpenable
+    place?.kind === "project" &&
+    projectOpenable &&
+    !linkedProject(task, projectOpenable)
       ? ({ kind: "project", id: place.id } as const)
       : place?.kind === "process" && offers("get_process")
         ? ({ kind: "process", id: place.id } as const)

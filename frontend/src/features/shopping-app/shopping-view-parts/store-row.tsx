@@ -10,6 +10,7 @@ import { ItemEditor } from "./item-editor";
 import { hasQuickChanges, hasRowPanel, RowMenu, RowQuick } from "./row-quick";
 import { heldWord, isHolding, queuedMark, rowFailure } from "./row-parts";
 import type { RowEnv } from "./row-parts";
+import { RefusedNotice } from "./refused-notice";
 import { useRowKeys } from "./use-row-keys";
 import "./store-row-keys.css";
 
@@ -29,6 +30,7 @@ export function StoreRow({
   env: RowEnv;
 }) {
   const { labels: t, held, rowQueue } = env;
+  const ring = useRef<HTMLButtonElement>(null);
   const holding = isHolding(item, env, inPlace);
   const amount = isDefaultAmount(item, t.dateLocale)
     ? ""
@@ -43,26 +45,29 @@ export function StoreRow({
       ? boughtOnText(item, t)
       : itemMeta(item, t);
   // A change waiting for a network is told on the status line under the name, where "bought 2 Nov" stands, and the
-  // name and amount keep their own colour: the filled ring and this line carry the state, not a faded row.
-  const meta = waiting
-    ? rowMeta
-      ? `${t.waitingToSync} · ${rowMeta}`
-      : t.waitingToSync
-    : rowMeta;
+  // name and amount keep their own colour: the filled ring and this line carry the state, not a faded row. A held row
+  // says it in the room of its quick controls instead (heldWord), so no row moves while the owner is ticking.
+  const meta =
+    waiting && !holding
+      ? rowMeta
+        ? `${t.waitingToSync} · ${rowMeta}`
+        : t.waitingToSync
+      : rowMeta;
   // A row that cannot be changed (an archived list, or a change still in the phone's outbox) cannot be opened either.
   const locked = env.archived || waiting;
   // The ring of a change still waiting there takes it back out of the outbox, so a wrong tap offline can be undone.
   const takesBack = waiting && !env.archived && env.canTakeBack(item.id);
   const ringLocked = env.archived || (waiting && !takesBack);
-  // A waiting purchase says Undo on its status line (and the ring does the same: a correction, not a new purchase).
+  // The ring of a waiting purchase undoes it: a correction, not a new purchase. The row has an Undo of its own once the
+  // receipt bar, which carries it meanwhile, has gone.
   const undoable = takesBack && item.purchased;
   // An open row can step its amount and move to another list without opening the change form.
   const quick = hasQuickChanges(item, env, Boolean(locked), holding);
   // A held row that had the quick changes keeps their room, unseen, and says `bought` there: its text keeps the width
-  // it had, so a long name wraps as before and the row keeps its height. A held row that now waits on the phone has the
-  // status line instead.
+  // it had, so a long name wraps as before and the row keeps its height.
   const heldSlot =
-    holding && !waiting && !env.archived && Boolean(env.onStep && env.onMove);
+    holding && !env.archived && Boolean(env.onStep && env.onMove);
+  const refused = env.refused[item.id];
   const [menuOpen, setMenuOpen] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -88,6 +93,7 @@ export function StoreRow({
       >
         <button
           type="button"
+          ref={ring}
           className="shopping-ring"
           disabled={ringLocked}
           aria-label={
@@ -140,7 +146,7 @@ export function StoreRow({
             {/* The name and the amount share one baseline. */}
             <span className="shopping-store-text">
               <span className="shopping-store-name">{item.name}</span>
-              {holding && !heldSlot && !waiting ? (
+              {holding && !heldSlot ? (
                 <span className="shopping-held" aria-hidden="true">
                   {amount
                     ? `${heldWord(item, env)} · ${amount}`
@@ -162,7 +168,7 @@ export function StoreRow({
             </span>
           )}
         </button>
-        {undoable && (
+        {undoable && !heldSlot && (
           <button
             type="button"
             className="sk-btn sk-btn--quiet sk-btn--compact shopping-row-undo"
@@ -211,7 +217,28 @@ export function StoreRow({
           onClose={() => setMenuOpen(false)}
         />
       )}
-      {(inPlace || !held[item.id]) && rowFailure(item, env)}
+      {((inPlace || !held[item.id]) && rowFailure(item, env)) ||
+        (refused && (
+          <RefusedNotice
+            labels={t}
+            name={item.name}
+            refused={refused}
+            // The notice goes with its press: the focus goes to the ring, which stays.
+            // An archived list takes no tick, so it offers no new try.
+            onRetry={
+              env.archived
+                ? undefined
+                : () => {
+                    ring.current?.focus({ preventScroll: true });
+                    env.onToggle(item);
+                  }
+            }
+            onLeave={() => {
+              ring.current?.focus({ preventScroll: true });
+              env.onLeaveRefused(item.id);
+            }}
+          />
+        ))}
       {env.editing?.id === item.id && (
         <ItemEditor
           key={`${item.id}:${item.version}`}

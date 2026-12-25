@@ -58,6 +58,8 @@ const automationsEn = {
   manualOnly: "Only when you start it",
   /** A cadence's rule in words ("daily") and the local time. */
   at: (every: string, time: string) => `${every} at ${time}`,
+  /** A rule that ends: the line and its last day. */
+  until: (line: string, day: string) => `${line} until ${day}`,
   runners: {
     claude: "Claude",
     claude_code: "Claude Code",
@@ -83,10 +85,13 @@ const automationsEn = {
   groupedFrom: (percent: number) =>
     `safe ones can be approved together from ${percent} % sure`,
   appliesDirectly: (effects: string, percent: number) =>
-    `Adds ${effects} without asking when the check is at least ${percent} % sure`,
+    `Adds ${effects} without asking when the check is at least ${percent} % sure and nothing was flagged`,
   appliesNothingYet:
     "Set to add suggestions without asking, but no kind is chosen",
   restWait: "everything else waits for you",
+  /** The caps on what is added without a click, under the limits of a run. */
+  autoLimits: (perRun: number, perDay: number) =>
+    `At most ${perRun} per run and ${perDay} a day are added without asking`,
   limits: (count: number, budget: string) =>
     `At most ${count} ${count === 1 ? "suggestion" : "suggestions"} and ${budget} per run`,
   usd: (amount: number) => `${amount.toFixed(2)} USD`,
@@ -124,6 +129,12 @@ const automationsEn = {
   approveTitle: "Approve this automation?",
   approveBody:
     "You approve exactly what is shown here: the instruction, what it reads, when it runs and its limits. If anything changes afterwards, it does not run until you approve it again.",
+  /** The inline card, which leads to where all of it is read and approved. */
+  readBefore: "Read the instruction and every condition before you approve.",
+  decideYourself:
+    "To decide on every suggestion yourself, ask Claude to change it.",
+  readAndApprove: "Read all and approve",
+  openAutomation: "Open the automation",
   approve: "Approve",
   approveStep: "Approve…",
   approving: "Approving…",
@@ -152,7 +163,7 @@ const automationsEn = {
     perDay: number,
   ) => [
     `${effects} are added at once, without your click, when the independent check is at least ${percent} % sure and nothing was flagged.`,
-    `At most ${perRun} per run and ${perDay} a day. Everything else waits for you as usual.`,
+    `At most ${perRun} per run and ${perDay} a day are added this way. Everything else waits for you as usual.`,
     "You see them afterwards in Suggestions and can undo them.",
   ],
   confirmNoKinds:
@@ -205,6 +216,7 @@ const automationsSv: AutomationLabels = {
   },
   manualOnly: "Bara när du startar den",
   at: (every, time) => `${every} kl. ${time}`,
+  until: (line, day) => `${line} till och med ${day}`,
   runners: {
     claude: "Claude",
     claude_code: "Claude Code",
@@ -229,10 +241,12 @@ const automationsSv: AutomationLabels = {
   groupedFrom: (percent) =>
     `säkra kan godkännas tillsammans från ${percent} % säkerhet`,
   appliesDirectly: (effects, percent) =>
-    `Lägger in ${effects} utan att fråga när kontrollen är minst ${percent} % säker`,
+    `Lägger in ${effects} utan att fråga när kontrollen är minst ${percent} % säker och inget har flaggats`,
   appliesNothingYet:
     "Inställd på att lägga in förslag utan att fråga, men ingen typ är vald",
   restWait: "allt annat väntar på dig",
+  autoLimits: (perRun, perDay) =>
+    `Högst ${perRun} per körning och ${perDay} per dag läggs in utan att fråga`,
   limits: (count, budget) => `Högst ${count} förslag och ${budget} per körning`,
   usd: (amount) => `${amount.toFixed(2).replace(".", ",")} USD`,
   models: { standard: "Standard (billig)", strong: "Stark" },
@@ -266,6 +280,11 @@ const automationsSv: AutomationLabels = {
   approveTitle: "Godkänna den här automationen?",
   approveBody:
     "Du godkänner exakt det som står här: instruktionen, vad den läser, när den körs och dess gränser. Ändras något efteråt körs den inte förrän du godkänner igen.",
+  readBefore: "Läs instruktionen och alla villkor innan du godkänner.",
+  decideYourself:
+    "Vill du besluta om varje förslag själv, be Claude ändra det.",
+  readAndApprove: "Läs allt och godkänn",
+  openAutomation: "Öppna automationen",
   approve: "Godkänn",
   approveStep: "Godkänn…",
   approving: "Godkänner…",
@@ -287,7 +306,7 @@ const automationsSv: AutomationLabels = {
   confirmHeading: "Den lägger in förslag utan att fråga dig",
   confirmLines: (effects, percent, perRun, perDay) => [
     `${effects} läggs in direkt, utan ditt klick, när den oberoende kontrollen är minst ${percent} % säker och inget har flaggats.`,
-    `Högst ${perRun} per körning och ${perDay} per dag. Allt annat väntar på dig som vanligt.`,
+    `Högst ${perRun} per körning och ${perDay} per dag läggs in så. Allt annat väntar på dig som vanligt.`,
     "Du ser dem efteråt i Förslag och kan ångra dem.",
   ],
   confirmNoKinds:

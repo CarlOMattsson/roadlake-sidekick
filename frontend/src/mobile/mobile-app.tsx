@@ -11,7 +11,9 @@
  *
  * The phone's settings (settings-panel.tsx) open from the settings entry at the end of every room's ⋯ menu, where
  * Control stands in Claude. They cover the shell, which stays mounted, and Back (‹ Arbete or system Back) returns.
- * The trash (phone-trash.tsx) opens from a row in the settings and covers them the same way; Back closes it first.
+ * The trash (phone-trash.tsx), the interruptions (attention-screen.tsx) and the screen about switching phones
+ * (phone-switch.tsx) open from rows in the settings and cover them the same way; Back closes them first. The last one
+ * opens from Anslutningar too, and Back then leads there.
  */
 import {
   useCallback,
@@ -23,10 +25,13 @@ import {
   useState,
 } from "react";
 
+import { hasHandover } from "@/features/mcp-apps/handover";
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import type { RoomId } from "@/features/mcp-apps/router";
+import { ROOT_VIEW } from "@/features/mcp-apps/nav-state";
 import { Button } from "@/features/mcp-apps/ui/button";
 import { SidekickShell } from "@/features/mcp-apps/sidekick-shell";
+import { controlLabels } from "@/features/control-app/labels";
 import {
   SIDEKICK_ROOMS,
   RoomHostContext,
@@ -39,9 +44,12 @@ import {
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import type { SharedText, SidekickNativePlugin } from "./sidekick-native";
 import { useAppNavIcons } from "./app-nav-icons";
+import type { SidekickAttentionPlugin } from "./attention-native";
+import { AttentionScreen } from "./attention-screen";
 import { useSafeAreaInsets } from "./insets";
 import { parseLaunchHint, startEntryOf } from "./launch-hint";
 import { PairingGateContext } from "./pairing-gate";
+import { PhoneSwitch, type SwitchNative } from "./phone-switch";
 import { PhoneTrash } from "./phone-trash";
 import type { MobilePlatform } from "./platform";
 import { PushNotice } from "./push-notice";
@@ -85,11 +93,16 @@ const MOBILE_MORE_ROOMS = [
 
 /** Coming back to the foreground reads again only when the last read is older than this. */
 export const RESUME_REFRESH_AFTER_MS = 30_000;
+/** The same while something is handed over to Claude: the owner may be back just after Claude is done. */
+export const RESUME_HANDED_OVER_AFTER_MS = 5_000;
 
 /** The tools that read; a call to one of them is a read of the room's data. */
 const READ_TOOL = /^(get|list)_/;
 
 type QueueNoticeNative = QueueNoticeProps["native"];
+
+/** The screens that cover the settings, each opened from a row there. */
+type OverScreen = "trash" | "attention" | "switch";
 
 export type MobileAppProps = {
   transport: RoomTransport;
@@ -110,9 +123,12 @@ export type MobileAppProps = {
    */
   native?: Pick<SidekickNativePlugin, "setLocale"> &
     SettingsNative &
+    SwitchNative &
     ServerRoomsNative &
     ServerLicenseNative &
     QueueNoticeNative;
+  /** The phone's own interruption counts (ADR-017): a row in the settings. Absent (a browser): no such row. */
+  attention?: SidekickAttentionPlugin;
 };
 
 export function MobileApp({
@@ -123,6 +139,7 @@ export function MobileApp({
   onLocale,
   share,
   onShareClosed,
+  attention,
 }: MobileAppProps) {
   const [start, setStart] = useState(() =>
     startEntryOf(parseLaunchHint(platform.launchSearch())),
@@ -150,7 +167,9 @@ export function MobileApp({
   }, [native, locale]);
 
   // Back in the foreground: the rooms read again in place (the shell's stale mechanism), unless a read is younger than
-  // RESUME_REFRESH_AFTER_MS (the first read of the app counts, through `noting` below). The moment is taken when the event arrives, so a second event before the read starts adds none.
+  // RESUME_REFRESH_AFTER_MS, or RESUME_HANDED_OVER_AFTER_MS with a handover to Claude open (the first read of the app
+  // counts, through `noting` below). The moment is taken when the event arrives, so a second event before the read starts
+  // adds none.
   const lastRead = useRef(0);
   const [staleTick, setStaleTick] = useState(0);
   // Push is read again on every return too: the owner may have installed ntfy meanwhile.
@@ -164,11 +183,40 @@ export function MobileApp({
       platform.onResume(() => {
         setPushTick((tick) => tick + 1);
         const now = Date.now();
-        if (now - lastRead.current < RESUME_REFRESH_AFTER_MS) return;
+        const fresh = hasHandover()
+          ? RESUME_HANDED_OVER_AFTER_MS
+          : RESUME_REFRESH_AFTER_MS;
+        if (now - lastRead.current < fresh) return;
         lastRead.current = now;
         setStaleTick((tick) => tick + 1);
       }),
     [platform],
+  );
+  // The refused purchases the Shopping room on screen tells of itself: the phone's card leaves them out.
+  const [refusedShown, setRefusedShown] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  // The outbox changed through the page (a purchase settled in its row): the card reads it again.
+  const [queueTick, setQueueTick] = useState(0);
+  useEffect(
+    () => transport.offline?.onQueueChanged(() => setQueueTick((n) => n + 1)),
+    [transport],
+  );
+  // A shopping list opened from the card: read here and handed to the room as a result, so the room opens on it.
+  const showList = useCallback(
+    (listId: string) => {
+      const open = (data?: unknown) =>
+        setStart({
+          room: "shopping",
+          view: ROOT_VIEW,
+          data,
+          resultId: Date.now(),
+        });
+      transport
+        .call("get_shopping_list", { list_id: listId, limit: 100, offset: 0 })
+        .then(open, () => open());
+    },
+    [transport],
   );
   const noting = useMemo<RoomTransport>(
     () => ({
@@ -181,7 +229,10 @@ export function MobileApp({
       supportsTool: transport.supportsTool,
       supportsCall: transport.supportsCall,
       holdsDecision: transport.holdsDecision,
-      offline: transport.offline,
+      offline: transport.offline && {
+        ...transport.offline,
+        refusedShown: (keys) => setRefusedShown(new Set(keys)),
+      },
     }),
     [transport],
   );
@@ -206,22 +257,43 @@ export function MobileApp({
     wasOpen.current = settingsOpen;
   }, [settingsOpen]);
 
-  // The trash screen over the settings. The focus goes back to its row when it closes.
-  const [trashOpen, setTrashOpen] = useState(false);
-  const trashOpener = useRef<HTMLElement | null>(null);
-  const openTrash = useCallback(() => {
-    trashOpener.current =
+  // The screen over the settings (the trash, the interruptions, switching phones). The focus goes back to its row when
+  // it closes.
+  const [over, setOver] = useState<OverScreen>();
+  const overOpener = useRef<HTMLElement | null>(null);
+  const openOver = useCallback((screen: OverScreen) => {
+    overOpener.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    setTrashOpen(true);
+    setOver(screen);
   }, []);
-  const closeTrash = useCallback(() => setTrashOpen(false), []);
-  const trashWasOpen = useRef(false);
+  const overWasOpen = useRef(false);
   useEffect(() => {
-    if (trashWasOpen.current && !trashOpen) trashOpener.current?.focus();
-    trashWasOpen.current = trashOpen;
-  }, [trashOpen]);
+    if (overWasOpen.current && !over) overOpener.current?.focus();
+    overWasOpen.current = over !== undefined;
+  }, [over]);
+  // Anslutningar opened the switch screen: it leads back there, and not to the settings under it.
+  const [switchBack, setSwitchBack] = useState(false);
+  const openSwitchFromRoom = useCallback(
+    (from: RoomId) => {
+      openSettings(from);
+      overOpener.current = null;
+      setSwitchBack(true);
+      setOver("switch");
+    },
+    [openSettings],
+  );
+  const closeOver = useCallback(() => {
+    setOver(undefined);
+    if (!switchBack) return;
+    setSwitchBack(false);
+    setSettingsOpen(false);
+  }, [switchBack]);
+  /** Android's settings for Sidekick's notifications; a refusal leaves the owner where they were. */
+  const openNotificationSettings = useCallback(() => {
+    native?.openNotificationSettings().catch(() => undefined);
+  }, [native]);
   // A restored record is back in its room: the rooms read again, as when the app returns to the foreground.
   const roomsChanged = useCallback(() => setStaleTick((tick) => tick + 1), []);
   // Records written without a network that the phone has since sent are read again, in place of their stand-ins.
@@ -229,8 +301,15 @@ export function MobileApp({
   const gate = useContext(PairingGateContext);
   const settingsLabel = settingsLabelsFor(locale).title;
   const hostSettings = useMemo(
-    () => (native ? { label: settingsLabel, onOpen: openSettings } : undefined),
-    [native, settingsLabel, openSettings],
+    () =>
+      native
+        ? {
+            label: settingsLabel,
+            onOpen: openSettings,
+            onSwitchPhone: openSwitchFromRoom,
+          }
+        : undefined,
+    [native, settingsLabel, openSettings, openSwitchFromRoom],
   );
 
   // System Back: the settings close first, then the shell's handler when it has one layer to leave, else the platform's.
@@ -239,11 +318,11 @@ export function MobileApp({
     shellBack.current = handler;
   }, []);
   const settingsShown = useRef(false);
-  const trashShown = useRef(false);
+  const overShown = useRef(false);
   useLayoutEffect(() => {
     settingsShown.current = settingsOpen;
-    trashShown.current = trashOpen;
-  }, [settingsOpen, trashOpen]);
+    overShown.current = over !== undefined;
+  }, [settingsOpen, over]);
   // Back leaves a share sheet that is open before anything else; the shared text is not kept. Set in a layout effect,
   // so a Back pressed the moment the sheet is on screen already finds it.
   const shareShown = useRef<(() => void) | undefined>(undefined);
@@ -258,8 +337,8 @@ export function MobileApp({
           shareShown.current();
           return true;
         }
-        if (trashShown.current) {
-          setTrashOpen(false);
+        if (overShown.current) {
+          closeOver();
           return true;
         }
         if (settingsShown.current) {
@@ -268,7 +347,7 @@ export function MobileApp({
         }
         return shellBack.current?.() ?? false;
       }),
-    [platform],
+    [platform, closeOver],
   );
 
   const host = useMemo<RoomHost>(
@@ -292,6 +371,12 @@ export function MobileApp({
     }),
     [noting, native, openSettings],
   );
+
+  function unpaired(serverRevoked: boolean) {
+    // What the page held of the old pairing (a journal draft) is forgotten before the form shows.
+    transport.offline?.pairingEnded?.();
+    gate?.unpaired(serverRevoked);
+  }
 
   // The stored rooms are read before the first draw, so a room that is off never shows, not even for a moment.
   // The shell's own background covers the screen meanwhile (no blank frame between the pairing gate and the rooms).
@@ -331,7 +416,10 @@ export function MobileApp({
             <QueueNotice
               native={native}
               locale={locale}
-              refreshKey={pushTick}
+              refreshKey={pushTick + queueTick}
+              shownElsewhere={refusedShown}
+              onShowItem={showList}
+              onChanged={transport.offline?.queueChanged}
             />
           ) : null}
           {native ? (
@@ -348,7 +436,7 @@ export function MobileApp({
           />
         ) : null}
         {native && settingsOpen && !share ? (
-          <div hidden={trashOpen}>
+          <div hidden={over !== undefined}>
             <SettingsPanel
               native={native}
               locale={locale}
@@ -356,22 +444,49 @@ export function MobileApp({
               refreshKey={pushTick}
               onLocale={onLocale}
               navIcons={{ value: navIcons, onChange: chooseNavIcons }}
-              onOpenTrash={openTrash}
+              onOpenTrash={() => openOver("trash")}
+              onOpenAttention={
+                attention ? () => openOver("attention") : undefined
+              }
+              onOpenSwitch={() => openOver("switch")}
               onBack={closeSettings}
-              onUnpaired={(serverRevoked) => {
-                // What the page held of the old pairing (a journal draft) is forgotten before the form shows.
-                transport.offline?.pairingEnded?.();
-                gate?.unpaired(serverRevoked);
-              }}
+              onUnpaired={unpaired}
             />
           </div>
         ) : null}
-        {native && settingsOpen && trashOpen && !share ? (
+        {native && settingsOpen && over === "switch" && !share ? (
+          <PhoneSwitch
+            native={native}
+            locale={locale}
+            backLabel={
+              switchBack
+                ? controlLabels[locale].connectionsTitle
+                : settingsLabel
+            }
+            onBack={closeOver}
+            refreshKey={pushTick}
+            onUnpaired={unpaired}
+            onAtStake={gate?.atStake}
+            onQueueChanged={transport.offline?.queueChanged}
+          />
+        ) : null}
+        {native && settingsOpen && over === "trash" && !share ? (
           <PhoneTrash
             transport={noting}
             locale={locale}
-            onBack={closeTrash}
+            onBack={closeOver}
             onChanged={roomsChanged}
+          />
+        ) : null}
+        {attention && settingsOpen && over === "attention" && !share ? (
+          <AttentionScreen
+            attention={attention}
+            locale={locale}
+            refreshKey={pushTick}
+            onBack={closeOver}
+            onNotificationSettings={
+              native ? openNotificationSettings : undefined
+            }
           />
         ) : null}
       </RoomHostContext.Provider>

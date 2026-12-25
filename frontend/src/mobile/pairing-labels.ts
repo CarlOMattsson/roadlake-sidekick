@@ -47,6 +47,8 @@ export type PairingLabels = {
   cancel: string;
   /** Shown after the server refused the stored credential. */
   lost: string;
+  /** After `lost`, when the switch screen had counted unsent changes: the end of the pairing erased them. */
+  undelivered: (count: number) => string;
   /** Shown after the owner disconnected the phone in the settings, and the server confirmed. */
   unpaired: string;
   /** Shown after the owner disconnected the phone, when the server could not confirm (the phone is cleared anyway). */
@@ -115,6 +117,10 @@ export const pairingLabelsSv: PairingLabels = {
   confirm: "Koppla",
   cancel: "Avbryt",
   lost: "Kopplingen har upphört. Koppla igen.",
+  undelivered: (count) =>
+    count === 1
+      ? "1 ändring på telefonen kom inte fram och finns inte kvar här."
+      : `${count} ändringar på telefonen kom inte fram och finns inte kvar här.`,
   unpaired: "Telefonen är frånkopplad.",
   unpairedUnconfirmed:
     "Telefonen är frånkopplad, men servern kunde inte bekräfta det. Be den som sköter servern spärra telefonen, eller koppla den på nytt.",
@@ -182,6 +188,10 @@ export const pairingLabelsEn: PairingLabels = {
   confirm: "Connect",
   cancel: "Cancel",
   lost: "The connection has ended. Connect again.",
+  undelivered: (count) =>
+    count === 1
+      ? "1 change on this phone didn’t arrive and is no longer here."
+      : `${count} changes on this phone didn’t arrive and are no longer here.`,
   unpaired: "This phone is disconnected.",
   unpairedUnconfirmed:
     "This phone is disconnected, but the server couldn’t confirm it. Ask whoever runs the server to revoke the phone, or connect it again.",

@@ -394,6 +394,7 @@ function Room(props: RoomProps) {
               sendMessage={props.sendMessage}
               listen={listen}
               onFacts={onFacts}
+              refreshKey={props.refreshKey}
               showDraft={draftAsk?.id === openId ? draftAsk?.n : 0}
             />
           ) : !one ? (

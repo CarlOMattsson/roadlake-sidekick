@@ -11,6 +11,7 @@ import type { WorkStep, WorkTransport } from "../transport/transport";
 import { StepCreate } from "../steps/step-create";
 import { useTaskSteps } from "../steps/use-task-steps";
 import { StepRow, ticksClaudeStep } from "./step-row";
+import type { TaskStepList } from "./use-task-changed";
 
 /**
  * Steps of one Task with a checkbox per Step. Checking completes the Step; unchecking sets it
@@ -28,7 +29,7 @@ export function TaskSteps({
   receipt,
   stepExtra,
   refreshKey = 0,
-  onOpenCount,
+  onList,
   onStepCreated,
 }: {
   taskId: string;
@@ -41,10 +42,10 @@ export function TaskSteps({
   /** A new value reads the Steps again in place (a reviewed AI Step moved on the server). */
   refreshKey?: number;
   /**
-   * Told how many of the Steps are open whenever the list is read or changed (undefined while it is not known: not yet
-   * read, or more Steps than the list holds). The Task's "Markera klar" names them, since completing the Task completes them.
+   * Told what the list holds whenever it is read or changed, and undefined when it is taken off the view. The Task's
+   * "Markera klar" names the open Steps, since completing the Task completes them.
    */
-  onOpenCount?: (count: number | undefined) => void;
+  onList?: (list: TaskStepList | undefined) => void;
   /** Told after `addStep` created a Step, so the Task can say what its pending Ångra leaves as it is. */
   onStepCreated?: () => void;
 }) {
@@ -116,13 +117,15 @@ export function TaskSteps({
   ).length;
   const openCount =
     phase === "ready" && !hasMore ? state.steps.length - doneCount : undefined;
-  const tellOpenCount = useRef(onOpenCount);
+  const reading = phase === "loading" || state.refreshing;
+  const tellList = useRef(onList);
   useEffect(() => {
-    tellOpenCount.current = onOpenCount;
+    tellList.current = onList;
   });
   useEffect(() => {
-    tellOpenCount.current?.(openCount);
-  }, [openCount]);
+    tellList.current?.({ steps: state.steps, open: openCount, reading });
+  }, [state.steps, openCount, reading]);
+  useEffect(() => () => tellList.current?.(undefined), []);
   // The count is left out while more Steps exist than the list holds: the count would then be wrong.
   const heading =
     state.steps.length && !hasMore

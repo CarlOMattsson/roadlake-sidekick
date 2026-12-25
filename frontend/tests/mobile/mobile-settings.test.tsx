@@ -436,7 +436,9 @@ describe("SettingsPanel: Den här telefonen", () => {
 
   it("says that unsent changes are lost and how a switch keeps them, with the confirm button", async () => {
     const user = userEvent.setup();
-    panel(fakeNative(answer));
+    const native = fakeNative(answer);
+    native.completions.set("019f0000-0000-7000-8000-0000000000a1", 1);
+    panel(native);
 
     await user.click(
       await screen.findByRole("button", {
@@ -445,25 +447,29 @@ describe("SettingsPanel: Den här telefonen", () => {
     );
 
     const yes = screen.getByRole("button", { name: "Koppla från" });
-    expect(yes).toHaveAccessibleDescription(
-      "Sidekick töms på telefonen. För att koppla igen behövs en ny kopplingskod. " +
-        "Ändringar som väntar på telefonen och inte har skickats går förlorade. " +
-        "Byter du telefon? Para ihop den nya först och öppna Sidekick här med nät, så att det som väntar skickas innan du kopplar från.",
+    await waitFor(() =>
+      expect(yes).toHaveAccessibleDescription(
+        "Sidekick töms på telefonen. För att koppla igen behövs en ny kopplingskod. " +
+          "1 ändring på telefonen har inte skickats och går förlorad. " +
+          "Byter du telefon? Para ihop den nya först. Under Byta telefon ser du när allt härifrån är framme.",
+      ),
     );
     expect(screen.getByText("Byter du telefon?").tagName).toBe("STRONG");
   });
 
   it("says it in English too", async () => {
     const user = userEvent.setup();
-    panel(fakeNative(answer), { locale: "en" });
+    const native = fakeNative(answer);
+    native.leftOnPhone.mockRejectedValue(new Error("unavailable"));
+    panel(native, { locale: "en" });
 
     await user.click(
       await screen.findByRole("button", { name: "Disconnect this phone" }),
     );
 
     expect(
-      screen.getByText(
-        "Changes waiting on this phone that haven’t been sent are lost.",
+      await screen.findByText(
+        "Couldn’t count what is waiting on this phone. Anything not sent will be lost.",
       ),
     ).toBeVisible();
     expect(

@@ -568,6 +568,29 @@ describe("the Shopping room in a shop without coverage", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("lets nothing grow over or in the list while items are ticked: the rows stay under the thumb", async () => {
+    const user = userEvent.setup();
+    const { native } = phone({
+      online: false,
+      cachedAt: Date.now() - 3_600_000,
+    });
+    expect(await screen.findByText(shoppingEn.offlineHint)).toBeInTheDocument();
+    await user.click(
+      await screen.findByRole("button", { name: "Mark Milk as bought" }),
+    );
+    await waitFor(() => expect(native.outbox.size).toBe(1));
+    const row = (
+      await screen.findByRole("button", { name: "Undo marking Milk as bought" })
+    ).closest("li")!;
+    // The row says it waits where its amount controls stood, and gets no line and no button of its own.
+    await waitFor(() => expect(row).toHaveTextContent(shoppingEn.waitingShort));
+    expect(row.querySelector(".shopping-quick-held__room")).not.toBeNull();
+    expect(row.querySelector(".shopping-store-meta")).toBeNull();
+    expect(row.querySelector(".shopping-row-undo")).toBeNull();
+    // The note over the list keeps its words, though a change now waits.
+    expect(screen.getByText(shoppingEn.offlineHint)).toBeInTheDocument();
+  });
+
   it("reads the list again once the outbox has sent the purchase", async () => {
     const user = userEvent.setup();
     const { native, state } = phone({ online: false });

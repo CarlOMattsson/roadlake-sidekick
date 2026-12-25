@@ -1,36 +1,35 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
-import { endHandover } from "../mcp-apps/handover";
 import { buttonClass } from "../mcp-apps/ui/button";
 import { ConfirmationNote } from "../mcp-apps/ui/confirmation-note";
 import { CopyInstruction } from "../mcp-apps/ui/copy-instruction";
 import { holdsWrites } from "../mcp-apps/uncertain-writes";
 import { approvesAgain, changeFacts, changeSummary } from "./change-notice";
-import { claudeHandover, viaOf, type CopyText } from "./claude-handover";
+import {
+  checkHandoverOf,
+  claudeHandover,
+  handoverOf,
+  viaOf,
+  type CopyText,
+} from "./claude-handover";
 import { DraftLetter, OutLink } from "./draft-letter";
 import {
   ThreadWarning,
   Outcome,
   type DraftSurroundings,
 } from "./draft-notices";
-import { draftForm, missingFor, type ServerDraft } from "./server-draft";
+import {
+  draftForm,
+  isHandedOver,
+  missingFor,
+  type ServerDraft,
+} from "./server-draft";
 import { hiddenIn } from "./hidden-text";
+import { useSettled } from "./use-settled";
 import type { CommunicationsLabels } from "./labels";
 import type { Decision } from "./transport";
 import { useAskClaude } from "./use-ask-claude";
 import type { DraftEditorApi } from "./use-draft-editor";
-
-/**
- * A tap this soon after the text or the state on screen changed was aimed at what stood there before, or is the second
- * half of a double tap: it decides nothing.
- */
-const SETTLE_MS = 600;
 
 /** Where the owner can go from the review besides deciding. */
 type ReviewChoices = {
@@ -39,15 +38,6 @@ type ReviewChoices = {
   /** Asks whether to discard the draft, as its ⋯ does. */
   onDiscard: () => void;
 };
-
-/** Whether `what` has stood unchanged long enough for a tap to be about it. */
-function useSettled(what: string): () => boolean {
-  const since = useRef(0);
-  useLayoutEffect(() => {
-    since.current = performance.now();
-  }, [what]);
-  return () => performance.now() - since.current >= SETTLE_MS;
-}
 
 /** A button that decides: held with aria-disabled while it cannot, so the focus stays on it. */
 function DecideButton({
@@ -85,6 +75,7 @@ function ReviewFoot({
   server,
   item,
   behind = false,
+  news,
   onOpenLink,
   sendMessage,
   onWrite,
@@ -104,14 +95,8 @@ function ReviewFoot({
   const { saving, failed, deciding, stale, refused, confirmation } =
     draft.editor;
   const form = draftForm(server.state);
-  // A handover to Claude ends once the draft has left the state it was copied for: an approved reply sent, under way,
-  // taken back or changed; a draft at the service sent or thrown away.
-  const handover = `reply:${server.id}`;
-  const checkHandover = `reply-check:${server.id}`;
-  useEffect(() => {
-    if (form !== "approved") endHandover(handover);
-    if (form !== "drafted") endHandover(checkHandover);
-  }, [form, handover, checkHandover]);
+  const handover = handoverOf(server);
+  const checkHandover = checkHandoverOf(server);
   // A change took an earlier approval: approving now is a new decision, and the words say so.
   const again = approvesAgain(draft.editor, server);
   // Something in the reply is not shown here (the server's word, or its refusal): it is not approved from this app.
@@ -132,6 +117,8 @@ function ReviewFoot({
   const can = (decision: Decision) =>
     server.decisions?.includes(decision) ?? true;
 
+  // Nothing is approved while the return is being read, nor before the owner has said they saw what changed.
+  const unapprovable = news === "fetching" || draft.editor.unseen;
   const decide = (
     decision: Decision,
     variant: "primary" | "secondary",
@@ -141,7 +128,7 @@ function ReviewFoot({
     <DecideButton
       key={decision}
       variant={variant}
-      held={held}
+      held={held || (decision === "approve" && unapprovable)}
       busy={deciding === decision}
       onPress={() => {
         if (settled()) draft.decide(decision);
@@ -160,7 +147,7 @@ function ReviewFoot({
       <DecideButton
         key="ask"
         variant={variant}
-        held={question.state === "asking"}
+        held={question.state === "asking" || news !== undefined}
         busy={question.state === "asking"}
         onPress={() => {
           if (settled()) put(text);
@@ -192,6 +179,8 @@ function ReviewFoot({
   let actions: ReactNode[] = [];
   /** The instruction to copy where the next step is Claude's and this view cannot ask it. */
   let instruction: CopyText | null = null;
+  /** The next step itself, before every word about it. */
+  let first: ReactNode = null;
   const told = claudeHandover(server, item, labels);
   // The reply is named by its subject, or its matter's title: all Claude needs to find it.
   const subject = server.subject?.trim() || item?.title?.trim();
@@ -217,7 +206,11 @@ function ReviewFoot({
         lead = words.approveLead;
         if (again)
           summary = changeSummary(labels, changeFacts(draft.editor, server));
-        hint = again ? words.approveAgainHint(via) : words.approveHint(via);
+        hint = draft.editor.unseen
+          ? t.unseenHint
+          : again
+            ? words.approveAgainHint(via)
+            : words.approveHint(via);
         actions.push(
           decide(
             "approve",
@@ -264,14 +257,15 @@ function ReviewFoot({
       const url = server.deliveries[0]?.message?.url;
       hint = t.draftedNext;
       if (!question.ask && subject) instruction = told.copyCheck(subject);
-      actions = [
-        ask(url ? "secondary" : "primary", t.askCheck, told.askCheck),
-        url ? (
-          <OutLink key="open" url={url} labels={labels} onOpenLink={onOpenLink}>
-            {t.openDrafted(via.service)}
-          </OutLink>
-        ) : null,
-      ];
+      if (url)
+        first = (
+          <div className="comm-draft__first">
+            <OutLink url={url} labels={labels} onOpenLink={onOpenLink} button>
+              {t.openDrafted(via.service)}
+            </OutLink>
+          </div>
+        );
+      actions = [ask(url ? "secondary" : "primary", t.askCheck, told.askCheck)];
       break;
     }
     case "uncertain":
@@ -331,13 +325,27 @@ function ReviewFoot({
     case "draft":
       break;
   }
+  if (news === "unknown" && isHandedOver(server.state)) {
+    // Claude may have done it already: until that is known, nothing says that it is not, or asks for it again.
+    lead = null;
+    hint = null;
+    instruction = null;
+  }
   if (asked) {
     lead = null;
     summary = null;
     hint = t.asked;
   }
   return (
-    <>
+    <div
+      className="comm-draft__foot"
+      aria-busy={
+        (news === "fetching" &&
+          (form === "ready" || isHandedOver(server.state))) ||
+        undefined
+      }
+    >
+      {first}
       {summary ? (
         <p className="comm-hint" data-lead="">
           {summary}
@@ -359,6 +367,7 @@ function ReviewFoot({
           {...instruction}
           locale={labels.dateLocale}
           handover={form === "drafted" ? checkHandover : handover}
+          held={news !== undefined}
         />
       ) : null}
       {failed && !saving ? (
@@ -388,13 +397,17 @@ function ReviewFoot({
       >
         {actions}
       </div>
-    </>
+    </div>
   );
 }
 
 /**
  * A draft that is no longer being written (ADR-015 §3, §4): the reply exactly as it would go, where it stands, and the
- * owner's decision after it. The owner approves, takes it back, or opens it again; nothing is sent from here.
+ * owner's decision. The owner approves, takes it back, or opens it again; nothing is sent from here.
+ *
+ * Before the approval the decision follows the letter. After it the letter has been read: what became of it and the next
+ * step come first, and the letter stands under them as the version that was approved, which is all Sidekick can show (the
+ * text may be changed at the service).
  */
 export function DraftReview({
   onWrite,
@@ -409,11 +422,26 @@ export function DraftReview({
   const { labels, server, item, onOpenLink } = around;
   const actionsRef = useRef<HTMLDivElement>(null);
   const change = changeFacts(around.draft.editor, server);
+  const ready = draftForm(server.state) === "ready";
+  /* A question that was asked, and the time a tap must wait, belong to one state. */
+  const foot = (
+    <ReviewFoot
+      key={server.state}
+      {...around}
+      actionsRef={actionsRef}
+      onWrite={onWrite}
+      onDiscard={onDiscard}
+    />
+  );
   // The decision follows the letter in natural order, never fixed to the screen: it cannot be reached (and so approved)
   // without having scrolled past the letter's text. Only a long list of files after the text has a way past it.
   return (
     <>
       <Outcome labels={labels} server={server} />
+      {ready ? null : foot}
+      {ready ? null : (
+        <p className="comm-draft__version">{labels.approval.approvedVersion}</p>
+      )}
       <ThreadWarning labels={labels} server={server} item={item} />
       <DraftLetter
         draft={server}
@@ -424,7 +452,7 @@ export function DraftReview({
         recipientsChanged={change.recipients}
         filesChanged={change.files}
         onSkipFiles={
-          draftForm(server.state) === "ready"
+          ready
             ? () => {
                 actionsRef.current?.focus({ preventScroll: true });
                 actionsRef.current?.scrollIntoView?.({ block: "end" });
@@ -432,14 +460,7 @@ export function DraftReview({
             : undefined
         }
       />
-      {/* A question that was asked, and the time a tap must wait, belong to one state. */}
-      <ReviewFoot
-        key={server.state}
-        {...around}
-        actionsRef={actionsRef}
-        onWrite={onWrite}
-        onDiscard={onDiscard}
-      />
+      {ready ? foot : null}
     </>
   );
 }

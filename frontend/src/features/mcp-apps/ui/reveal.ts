@@ -119,10 +119,23 @@ export function revealClear(target: HTMLElement): void {
   }
 }
 
+// The control `focusInPlace` moves the focus to, while its focus event runs.
+let inPlace: HTMLElement | null = null;
+
+/**
+ * Moves the focus to `target` and leaves the page exactly where it is (useRevealOnFocus does not bring it clear): a
+ * view that was put back where the owner left it, whose heading may stand half under the strip.
+ */
+export function focusInPlace(target: HTMLElement): void {
+  inPlace = target;
+  target.focus({ preventScroll: true });
+  inPlace = null;
+}
+
 /**
  * Keeps what takes the focus inside `root` clear of the bands that stay on top (revealClear): a Tab or Shift+Tab, an
  * arrow key in a list, a view that moves the focus itself. A control the finger pressed is left where it is, so the
- * page never moves under a press.
+ * page never moves under a press, and so is one that takes it by `focusInPlace`.
  */
 export function useRevealOnFocus(
   root: RefObject<HTMLElement | null>,
@@ -151,6 +164,11 @@ export function useRevealOnFocus(
     const onFocus = (event: FocusEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLElement) || underPress(target)) return;
+      if (target === inPlace) {
+        // Nor is what had the focus before it brought clear.
+        cancelAnimationFrame(frame);
+        return;
+      }
       // After the browser's own scroll for the focus.
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
