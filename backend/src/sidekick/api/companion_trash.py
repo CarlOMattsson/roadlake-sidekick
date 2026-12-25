@@ -11,6 +11,7 @@ names the record) and calls the lifecycle use case the MCP tools `move_to_trash`
 - `POST /companion/v1/tasks/{task_id}/trash`, `.../untrash`
 - `POST /companion/v1/journal/entries/{entry_id}/trash`, `.../untrash`
 - `POST /companion/v1/shopping/items/{item_id}/trash`, `.../untrash`
+- `POST /companion/v1/communications/items/{item_id}/trash`, `.../untrash`
   (`{"version"}`: the record's version for `trash`, the trash record's version for `untrash`)
 - `GET  /companion/v1/trash`  = `list_trash` over the kinds above that the device may trash
   (`limit` 1-100, default 50, `cursor`; `kind` narrows it to one of them; the answer also says
@@ -25,11 +26,11 @@ names the record) and calls the lifecycle use case the MCP tools `move_to_trash`
   emptied, as before.
 
 Permanent removal is not an MCP tool (D-031). Here it is a human action in the app: it needs an
-explicit `confirm: true` in the body, only a Task already in the trash can be removed (the use case
-refuses everything else, and a Journal entry or a Shopping item can never be removed this way), and
-a Task that still has Steps stays (409). Every other write carries `Idempotency-Key`; a stale
-`version` is 409 `stale_version`, another owner's id is 404, and the owner is always the
-credential's.
+explicit `confirm: true` in the body, only a Task already in the trash can be removed, and a Task
+that still has Steps stays (409). No route removes another kind: a Journal entry, a Shopping item
+and a Communications matter can never be removed for good from here. Every other write carries
+`Idempotency-Key`; a stale `version` is 409 `stale_version`, another owner's id is 404, and the
+owner is always the credential's.
 A room that is switched off (`SIDEKICK_ENABLED_ROOMS`) gets no trash route of its own.
 """
 
@@ -55,6 +56,8 @@ from sidekick.api.companion import (
     no_store_headers,
 )
 from sidekick.companion.operations import (
+    COMMUNICATION_ITEM_TRASH,
+    COMMUNICATION_ITEM_UNTRASH,
     JOURNAL_ENTRY_TRASH,
     JOURNAL_ENTRY_UNTRASH,
     SHOPPING_ITEM_TRASH,
@@ -88,7 +91,7 @@ MAX_EMPTY_BODY_BYTES = 128 * 1024
 
 Version = Annotated[int, Field(ge=1)]
 # The kinds the list may be narrowed to: the kinds with a trash route of this module.
-ListedKind = Literal["task", "journal_entry", "shopping_item"]
+ListedKind = Literal["task", "journal_entry", "shopping_item", "communication_item"]
 
 
 class _Body(BaseModel):
@@ -187,6 +190,8 @@ def add_trash_routes(router: CompanionRouter, rooms: Collection[str]) -> None:
         _add_journal_routes(router)
     if "shopping" in rooms:
         _add_shopping_routes(router)
+    if "communications" in rooms:
+        _add_communication_routes(router)
     _add_list_and_empty_routes(router, rooms)
 
 
@@ -250,6 +255,36 @@ def _add_shopping_routes(router: CompanionRouter) -> None:
             kind=RecordKind.SHOPPING_ITEM,
             record_id=item_id,
             operation=SHOPPING_ITEM_UNTRASH,
+            to_trash=False,
+        )
+
+
+def _add_communication_routes(router: CompanionRouter) -> None:
+    @router.register(_spec("/communications/items/{item_id}/trash", COMMUNICATION_ITEM_TRASH))
+    async def communication_item_trash(
+        request: Request, item_id: UUID, credential: Credential, idempotency_key: IdempotencyKey
+    ) -> JSONResponse:
+        return await _transition(
+            request,
+            credential,
+            idempotency_key,
+            kind=RecordKind.COMMUNICATION_ITEM,
+            record_id=item_id,
+            operation=COMMUNICATION_ITEM_TRASH,
+            to_trash=True,
+        )
+
+    @router.register(_spec("/communications/items/{item_id}/untrash", COMMUNICATION_ITEM_UNTRASH))
+    async def communication_item_untrash(
+        request: Request, item_id: UUID, credential: Credential, idempotency_key: IdempotencyKey
+    ) -> JSONResponse:
+        return await _transition(
+            request,
+            credential,
+            idempotency_key,
+            kind=RecordKind.COMMUNICATION_ITEM,
+            record_id=item_id,
+            operation=COMMUNICATION_ITEM_UNTRASH,
             to_trash=False,
         )
 
@@ -377,4 +412,6 @@ def _shown_kinds(rooms: Collection[str]) -> frozenset[RecordKind]:
         shown.add(RecordKind.JOURNAL_ENTRY)
     if "shopping" in rooms:
         shown.add(RecordKind.SHOPPING_ITEM)
+    if "communications" in rooms:
+        shown.add(RecordKind.COMMUNICATION_ITEM)
     return frozenset(shown)

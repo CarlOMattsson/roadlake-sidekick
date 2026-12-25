@@ -4,11 +4,12 @@
  * (`TrashItemRecord`, `TrashListResult`), so the rooms cannot tell the difference. No generic execute, no path from the
  * caller, no argument outside what the route takes.
  *
- *   move_to_trash       -> POST /companion/v1/{tasks|journal/entries|shopping/items}/{id}/trash    ({ version })
- *   restore_from_trash  -> POST /companion/v1/{tasks|journal/entries|shopping/items}/{id}/untrash  ({ version })
- *   list_trash          -> GET  /companion/v1/trash                                  (kind, limit, cursor)
+ *   move_to_trash       -> POST /companion/v1/{collection}/{id}/trash    ({ version })
+ *   restore_from_trash  -> POST /companion/v1/{collection}/{id}/untrash  ({ version })
+ *   list_trash          -> GET  /companion/v1/trash                      (kind, limit, cursor)
  *
- * Only a Task, a Journal entry and a Shopping item can be moved: any other kind is answered no by `supportsCall`.
+ * `collection` is tasks, journal/entries, shopping/items or communications/items. Only a Task, a Journal entry, a
+ * Shopping item and a Communications matter can be moved: any other kind is answered no by `supportsCall`.
  * Permanent removal is not a tool of the server (D-031) and exists only here, for the phone's own trash view, under two
  * names that no room of Claude has:
  *
@@ -16,8 +17,8 @@
  *   empty_trash         -> POST /companion/v1/trash/empty            ({ confirm: true, expected? })
  *
  * Both are refused here, before anything is sent, unless the caller passes `confirmed: true`, which only the trash
- * view sets after the owner has said yes in a dialog. A Journal entry and a Shopping item cannot be erased at all: the
- * server refuses them and this planner has no route for them.
+ * view sets after the owner has said yes in a dialog. No other kind can be erased from here: the server has no route for
+ * it and neither has this planner.
  *
  * `expected` on `empty_trash` is the list of trashed Tasks the owner was shown, each `{ id, version }` as `list_trash`
  * gave it, at most `MAX_EXPECTED_TASKS`; the server then removes nothing unless the trash holds exactly those (409
@@ -36,7 +37,12 @@ import {
 export const MAX_EXPECTED_TASKS = 1000;
 
 /** The kinds the app may move to the trash and back; the server answers no route for any other. */
-export const TRASH_KINDS = ["task", "journal_entry", "shopping_item"] as const;
+export const TRASH_KINDS = [
+  "task",
+  "journal_entry",
+  "shopping_item",
+  "communication_item",
+] as const;
 export type TrashKind = (typeof TRASH_KINDS)[number];
 
 /** The routes, for reading and for the contract tests that compare them with the backend. Nothing is built from it. */
@@ -66,6 +72,14 @@ export const TRASH_ROUTES = {
     method: "POST",
     path: "/companion/v1/shopping/items/{item_id}/untrash",
   },
+  trash_communication_item: {
+    method: "POST",
+    path: "/companion/v1/communications/items/{item_id}/trash",
+  },
+  untrash_communication_item: {
+    method: "POST",
+    path: "/companion/v1/communications/items/{item_id}/untrash",
+  },
   list_trash: { method: "GET", path: "/companion/v1/trash" },
   empty_trash: { method: "POST", path: "/companion/v1/trash/empty" },
 } as const;
@@ -84,6 +98,7 @@ const COLLECTION: Record<TrashKind, string> = {
   task: "tasks",
   journal_entry: "journal/entries",
   shopping_item: "shopping/items",
+  communication_item: "communications/items",
 };
 
 /** True for a kind the app may move to the trash. */

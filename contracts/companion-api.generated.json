@@ -5702,7 +5702,6 @@
                 "anyOf": [
                   {
                     "items": {
-                      "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                       "enum": [
                         "create_task",
                         "create_contact"
@@ -5746,7 +5745,6 @@
                 "anyOf": [
                   {
                     "items": {
-                      "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                       "enum": [
                         "create_task",
                         "create_contact"
@@ -11522,7 +11520,6 @@
             "properties": {
               "allowed_effects": {
                 "items": {
-                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                   "enum": [
                     "create_task",
                     "create_contact"
@@ -11590,7 +11587,6 @@
               },
               "auto_effects": {
                 "items": {
-                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                   "enum": [
                     "create_task",
                     "create_contact"
@@ -16657,7 +16653,6 @@
             "properties": {
               "allowed_effects": {
                 "items": {
-                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                   "enum": [
                     "create_task",
                     "create_contact"
@@ -16725,7 +16720,6 @@
               },
               "auto_effects": {
                 "items": {
-                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                   "enum": [
                     "create_task",
                     "create_contact"
@@ -17113,7 +17107,6 @@
                 "effect": {
                   "anyOf": [
                     {
-                      "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                       "enum": [
                         "create_task",
                         "create_contact"
@@ -33228,7 +33221,6 @@
             "properties": {
               "allowed_effects": {
                 "items": {
-                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                   "enum": [
                     "create_task",
                     "create_contact"
@@ -33296,7 +33288,6 @@
               },
               "auto_effects": {
                 "items": {
-                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                   "enum": [
                     "create_task",
                     "create_contact"
@@ -42063,6 +42054,140 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/companion/v1/communications/items/{item_id}/trash": {
+      "post": {
+        "operationId": "communication.item_trash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 4096
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "communication.item_trash",
+        "x-sidekick-also-capability": "companion:communications:read",
+        "x-sidekick-capability": "companion:communications:write"
+      }
+    },
+    "/companion/v1/communications/items/{item_id}/untrash": {
+      "post": {
+        "operationId": "communication.item_untrash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 4096
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "communication.item_untrash",
+        "x-sidekick-also-capability": "companion:communications:read",
+        "x-sidekick-capability": "companion:communications:write"
+      }
+    },
     "/companion/v1/device": {
       "delete": {
         "operationId": "device.unpair",
@@ -57736,7 +57861,8 @@
                   "enum": [
                     "task",
                     "journal_entry",
-                    "shopping_item"
+                    "shopping_item",
+                    "communication_item"
                   ],
                   "type": "string"
                 },

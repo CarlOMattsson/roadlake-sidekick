@@ -5,6 +5,11 @@ import type { ItemChangeRow, ItemChanges, ItemDetail } from "./transport";
 /** An edit under way: the field and the version the owner has last been shown, and whether a save was refused since. */
 type Began = { text: string; version: number; refused?: boolean };
 
+/** The text being written when it says something else than the field did when the edit began. */
+function written(text: string | undefined, began: Began): string | undefined {
+  return text?.trim() === began.text.trim() ? undefined : text;
+}
+
 type Write = (
   changes: ItemChanges,
   clear?: ItemChangeRow["clear"],
@@ -16,7 +21,8 @@ type Write = (
  * read brings meanwhile (`changedUnder` says that it brought another text). When someone else changed the field since
  * the owner was last shown it, the save names that version, so it is refused and said; what the matter holds with that
  * message is then what they have been shown, so their next save goes on it, and a still later change is refused again.
- * An edit that changed nothing saves nothing.
+ * An edit that changed nothing saves nothing. `unsaved` is what the owner has changed and not saved, for the views that
+ * take the fields away (the matter in the trash).
  */
 export function useMatterEdits(
   item: ItemDetail | undefined,
@@ -49,6 +55,10 @@ export function useMatterEdits(
   return {
     note,
     title,
+    unsaved: {
+      note: written(note, noteFrom),
+      title: written(title, titleFrom),
+    },
     setTitle,
     editTitle: () => {
       if (!item) return;

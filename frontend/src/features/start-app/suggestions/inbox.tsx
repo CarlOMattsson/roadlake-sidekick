@@ -27,9 +27,11 @@ import {
 import type { SuggestionLabels } from "./labels";
 import {
   appendPage,
+  groupRows,
   inboxOf,
+  listedChanges,
   MAX_PER_CONFIRMATION,
-  suggestionTitle,
+  wholeSuggestion,
   type InboxGroup,
   type SuggestionItem,
   type SuggestionPage,
@@ -227,6 +229,7 @@ export function SuggestionsInbox({
               })
             }
             onApprove={(ids) => decisions.approveGroup(group, ids)}
+            onOpen={onOpenSuggestion}
           />
         ))}
         {review.length > 0 ? (
@@ -238,10 +241,11 @@ export function SuggestionsInbox({
               {t.reviewHeading(review.length)}
             </h3>
             <ul className="start-inbox-cards">
-              {review.map((item) => (
+              {review.map(wholeSuggestion).map((item) => (
                 <ReviewItem key={item.id} id={item.id} split={splitList}>
                   <ReviewCard
                     item={item}
+                    changes={listedChanges(item, t)}
                     t={t}
                     state={decisions.card(item.id)}
                     inList
@@ -327,6 +331,7 @@ function GroupCard({
   excluded,
   onToggle,
   onApprove,
+  onOpen,
 }: {
   group: InboxGroup;
   t: SuggestionLabels;
@@ -334,6 +339,7 @@ function GroupCard({
   excluded: ReadonlySet<string>;
   onToggle: (id: string) => void;
   onApprove: (ids: string[]) => void;
+  onOpen?: (item: SuggestionItem) => void;
 }) {
   if (state.decided)
     return (
@@ -353,16 +359,20 @@ function GroupCard({
       <ApproveGroup
         locale={t.dateLocale}
         title={t.safeHeading(group.items.length)}
-        items={group.items.map((item) => ({
-          id: item.id,
-          label: suggestionTitle(item.effect, item.summary, t),
-        }))}
+        items={groupRows(group.items, t)}
         excluded={excluded}
         onToggle={onToggle}
         onApproveAll={onApprove}
         busy={state.busy}
         failed={state.failed}
         max={MAX_PER_CONFIRMATION}
+        onReview={
+          onOpen &&
+          ((id) => {
+            const item = group.items.find((one) => one.id === id);
+            if (item) onOpen(item);
+          })
+        }
       />
     </section>
   );

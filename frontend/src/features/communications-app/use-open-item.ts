@@ -225,6 +225,8 @@ export function useOpenItem(
           reload();
           return "stale" as const;
         }
+        // Another device may have thrown the matter away: the read says so, and what was written stays.
+        if (isGone(error)) reload();
         return "failed" as const;
       }
     },

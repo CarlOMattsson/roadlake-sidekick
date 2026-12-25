@@ -2,7 +2,7 @@
 // and the platform are simulated; this is not a real Android run or a real Claude host.
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
@@ -22,6 +22,7 @@ import {
   reviewItems,
   sid,
 } from "@tests/e2e/suggestions-fixtures";
+import { stubCardLayout } from "@tests/features/mcp-apps/ui/card-layout";
 
 const AGENDA = { items: [], filters: {}, next_cursor: null };
 const DIGEST = "a".repeat(64);
@@ -110,7 +111,12 @@ const writes = (native: FakeNative) =>
     (request) => !/_automations?(_report)?$/.test(request.path),
   );
 
-afterEach(() => cleanup());
+beforeEach(() => stubCardLayout(300));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("the Start room on the phone", () => {
   it("is the first cell of the room strip, before Arbete", async () => {

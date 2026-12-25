@@ -216,6 +216,7 @@ export function OpenMatter({
         <ItemPane
           labels={labels}
           locale={locale}
+          id={id}
           open={open}
           api={api}
           onBack={one ? onClose : undefined}
@@ -227,6 +228,7 @@ export function OpenMatter({
           narrow={one}
           onWritten={onWritten}
           draft={card}
+          unsavedReply={draft.editor.dirty ? draft.editor.body : undefined}
           replySent={current !== null && draftForm(current.state) === "sent"}
           draftWaits={server !== null && draftForm(server.state) !== "draft"}
         >

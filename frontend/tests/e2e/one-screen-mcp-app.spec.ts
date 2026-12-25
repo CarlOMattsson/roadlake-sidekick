@@ -12,6 +12,7 @@ import {
   details as suggestionDetails,
   inboxPage,
   sid,
+  longGroupPage,
   suggestionReplies,
 } from "./suggestions-fixtures";
 import {
@@ -333,14 +334,21 @@ const scenarios: Scenario[] = [
   ...automationCard("start-automation-andrad", evening),
   ...automationCard("start-automation-lang", longAutomation),
   ...automationCard("start-automation-godkand", morning),
-  ...(["sv", "en"] as const).map((locale) => ({
-    name: locale === "sv" ? "start-forslag" : "start-forslag-en",
-    resource: "sidekick" as const,
-    tool: "list_suggestions",
-    result: inboxPage,
-    replies: suggestionReplies,
-    locale,
-  })),
+  ...(["sv", "en"] as const).flatMap((locale) =>
+    (
+      [
+        ["start-forslag", inboxPage],
+        ["start-forslag-langa", longGroupPage],
+      ] as const
+    ).map(([name, result]) => ({
+      name: locale === "sv" ? name : `${name}-en`,
+      resource: "sidekick" as const,
+      tool: "list_suggestions",
+      result,
+      replies: suggestionReplies,
+      locale,
+    })),
+  ),
   ...(["sv", "en"] as const).flatMap((locale) =>
     (
       [
@@ -404,12 +412,20 @@ const combos = [
 function measureInFrame() {
   const root = document.getElementById("root");
   let bottom = 0;
+  /** Its lower edge as drawn: a line that a clamped text cuts away takes no room. */
+  const drawnBottom = (el: Element) => {
+    let edge = el.getBoundingClientRect().bottom;
+    for (let up = el.parentElement; up; up = up.parentElement)
+      if (getComputedStyle(up).webkitLineClamp !== "none")
+        edge = Math.min(edge, up.getBoundingClientRect().bottom);
+    return edge;
+  };
   for (const el of Array.from(document.body.querySelectorAll("*"))) {
     const r = el.getBoundingClientRect();
     // Visually hidden helper text (1 px boxes) does not take room.
     if (r.width <= 1 || r.height <= 1) continue;
     if (getComputedStyle(el).position === "fixed") continue;
-    bottom = Math.max(bottom, r.bottom + window.scrollY);
+    bottom = Math.max(bottom, drawnBottom(el) + window.scrollY);
   }
   const rootRect = root?.getBoundingClientRect();
   return {

@@ -8,11 +8,13 @@ import {
 import {
   appendPage,
   appliedTarget,
+  groupRows,
   inboxOf,
   isDecisions,
   isSuggestionDetail,
   isSuggestionPage,
   isUndo,
+  listedChanges,
   payloadChanges,
   sourceQuotes,
   suggestionIdOf,
@@ -158,10 +160,11 @@ describe("the detail's words", () => {
     vi.useRealTimers();
   });
 
-  it("names a task's day, a priority other than normal, and a project only as one", () => {
+  it("names a task's day, a priority other than normal, and its project", () => {
     const changes = payloadChanges(
       {
         effect: "create_task",
+        project_title: "Köket",
         payload: {
           title: "X",
           due_on: "2026-11-27",
@@ -177,8 +180,16 @@ describe("the detail's words", () => {
       "Projekt",
     ]);
     expect(changes[1]!.value).toBe("Hög");
-    expect(changes[2]!.value).toBe("I ett projekt");
+    expect(changes[2]!.value).toBe("Köket");
     expect(changes[0]!.value).toMatch(/27/);
+  });
+
+  it("shows a field the app does not know as it was sent, never nothing", () => {
+    const payload = { title: "X", assignee: "Anna", tags: ["a"], cost: null };
+    expect(payloadChanges({ effect: "create_task", payload }, sv)).toEqual([
+      { label: "assignee", value: "Anna" },
+      { label: "tags", value: '["a"]' },
+    ]);
   });
 
   it("quotes the source facts under a label that says where they come from", () => {
@@ -189,6 +200,43 @@ describe("the detail's words", () => {
       },
     ]);
     expect(sourceQuotes(details[sid(7)]!, sv)).toEqual([]);
+  });
+});
+
+describe("a list's card", () => {
+  const listed = groupItems[2]!;
+
+  it("says all that approving sets, with the project by name and the whole of a name the server cut", () => {
+    const name = `${"Lång rubrik ".repeat(12)}slut`;
+    const cut = {
+      ...listed,
+      summary: `Create task: ${name.slice(0, 119)}…`,
+      payload: { ...listed.payload, title: name },
+    };
+    expect(groupRows([cut], sv)).toEqual([
+      {
+        id: listed.id,
+        label: `Skapa uppgift: ${name}`,
+        sets: [
+          expect.stringMatching(/^Förfaller: .*30/),
+          "Projekt: Köket på Storgatan",
+        ],
+      },
+    ]);
+  });
+
+  it("is not whole without its payload, with a project that has no name here, or with a field the app does not know", () => {
+    const old = { ...listed, payload: undefined } as unknown as typeof listed;
+    for (const item of [
+      { ...listed, payload: {} },
+      { ...listed, project_title: null },
+      { ...listed, payload: { ...listed.payload, assignee: "Anna" } },
+      { ...listed, payload: { ...listed.payload, due_on: ["2026-11-27"] } },
+      old,
+    ]) {
+      expect(listedChanges(item, sv)).toBeUndefined();
+      expect(groupRows([item], sv)[0]!.sets).toBeNull();
+    }
   });
 });
 

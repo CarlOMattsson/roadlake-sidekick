@@ -383,7 +383,7 @@ compact primary, Avböj a secondary and Ändra stands apart at the start; below 
 48 high. Inline shows at most two changes ("+n" for the rest) and "Varför" in two lines; under a trust note one change, no
 "Varför", and the note's first reason. The card of one suggestion in the chat shows every change with
 every text whole, and where that does not fit it offers Granska instead of Godkänn: no approve button stands beside a
-cut text. A lone suggestion of a list is read in full first, since the list has only its line, cut at 119 characters. The detail shows every change ("före → efter", the old value struck through),
+cut text. In the inbox the same holds for a card up to 340 high; a higher one is short and leads to its detail. The detail shows every change ("före → efter", the old value struck through),
 every reason and the check line ("Kontrollerad · säker 94 %", "Inte kontrollerad"). A failed answer puts its line under
 the buttons and the card stays; a decided card becomes its receipt ("Tillagd: Lena Holm · Öppna ›") and keeps its height
 while Ångra is offered. Inline the four states (ok, unsure, suspicious, a group of three with one taken out) are under
@@ -406,6 +406,13 @@ in the group** (a round tick means done, and nothing here is done yet), and one 
 alla 3", "Godkänn 2 valda"). A tap on a row takes it out or
 back; there is no "select all". Where Claude's voice mode answers, one confirmation covers at most three, and the rest
 are counted over the button ("Visar 3 av 5, högst 3 åt gången"). A suspicious or unsure suggestion is never in it.
+Under each name a muted line says what else approving sets ("Förfaller: fre 27 nov · Projekt: Köket"). **The button covers
+only what the owner can read.** Where the group fits its card (measured) every row stands whole. Where it does not, a name
+is cut after two lines and the muted line after one, and a row with a cut text is out of the group, its box empty, with
+"Läs allt för att ta med" under it; opening it takes it in, and it stays in when it is closed ("Visa mindre"). Inline one
+row is open at a time and the card stays under 560: a row that would not fit has "Granska ›" to its detail instead, as has
+one whose content the list does not say whole (over 1 000 characters, a project that is gone, a field the app does not know).
+At large text the card grows past 560 rather than cutting what the button covers.
 
 **Automation card.** Inline an automation is a summary: its purpose, when it runs and what it reads, and while it waits
 for approval how it handles its suggestions (the one emphasised line) and its limits. It has no Godkänn: an approval

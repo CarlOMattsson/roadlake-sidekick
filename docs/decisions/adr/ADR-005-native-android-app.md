@@ -322,6 +322,17 @@ notifications shows the same buttons and the phone carries them out.
   and never shows what is on them. The complication is a number and has no field for a title, because a watch face is
   seen by everyone near it. Both are drawn from what is stored and drawn again only when that has changed.
 
+## Amendment 2026-12-25: Communications matters and the trash
+
+The phone can also move a Communications matter to the trash, undo that, and see and restore it on the trash screen,
+through the use case of the MCP tools `move_to_trash` and `restore_from_trash` (kind `communication_item`). The routes
+are `POST /companion/v1/communications/items/{id}/trash` and `.../untrash`, and `GET /companion/v1/trash` lists matters
+too. There is no new capability: each route needs `companion:communications:write` with
+`companion:communications:read`. An instance that does not name the Communications room has neither route and lists no
+matter. As ADR-015 says, trashing erases the matter's temporary source text and takes an approval back; Sidekick still
+fetches and sends nothing. Permanent removal of a matter is not included: no route removes one, and emptying the trash
+leaves it.
+
 ## Alternatives considered
 
 | Alternative | Why not chosen |

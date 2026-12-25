@@ -740,23 +740,31 @@ class AutomationStore(SuggestionQueries):
     # --- what a proposal may refer to ---------------------------------------------------------
 
     @staticmethod
+    def usable_project_titles(
+        session: Session, owner_id: UUID, project_ids: Collection[UUID]
+    ) -> dict[UUID, str]:
+        """Of these, the projects that are the owner's and neither archived nor in the trash, each
+        with its title."""
+
+        if not project_ids:
+            return {}
+        rows = session.execute(
+            select(ProjectRow.id, ProjectRow.title).where(
+                ProjectRow.owner_id == owner_id,
+                ProjectRow.id.in_(project_ids),
+                ProjectRow.trashed_at.is_(None),
+                ProjectRow.archived_at.is_(None),
+            )
+        )
+        return {project_id: title for project_id, title in rows}
+
+    @staticmethod
     def usable_project_ids(
         session: Session, owner_id: UUID, project_ids: Collection[UUID]
     ) -> frozenset[UUID]:
-        """Of these, the projects that are the owner's and neither archived nor in the trash."""
+        """The ids of `usable_project_titles`."""
 
-        if not project_ids:
-            return frozenset()
-        return frozenset(
-            session.scalars(
-                select(ProjectRow.id).where(
-                    ProjectRow.owner_id == owner_id,
-                    ProjectRow.id.in_(project_ids),
-                    ProjectRow.trashed_at.is_(None),
-                    ProjectRow.archived_at.is_(None),
-                )
-            )
-        )
+        return frozenset(AutomationStore.usable_project_titles(session, owner_id, project_ids))
 
     @staticmethod
     def existing_contact_email_keys(

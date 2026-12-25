@@ -249,7 +249,7 @@ the owner's clock.
   edited?: boolean                                // "ändrad av dig" after the source
   actions: { approve?; dismiss?; review?; edit?; open? }   // an answer left out is not drawn (a ready conversation without messages or skip); review: a suspicious card's way to its detail; open: the title leads to it (a list)
   answerLabels?: { approve?; dismiss? }           // "Starta", "Hoppa över idag" on a ready conversation
-  whole?: boolean                                 // inline, one suggestion on its own: every text whole, Godkänn only once measured to fit
+  whole?: boolean | number                        // inline: every text whole, Godkänn only once measured to fit (a number: that height, for a list)
   density?: "inline" | "full"   frame?: boolean   // frame={false}: the detail pane beside a list
   busy?: "approve" | "dismiss"  failed?: "approve" | "dismiss"
   applyError?: "project_gone" | "conflict" | "invalid_payload" | "not_permitted"
@@ -294,10 +294,11 @@ the card _reads_ the codes; which cards may be grouped or decided by a tool is t
 Fixtures in the server's shape: `suggestions` in the frontend UX test fixtures.
 
 ```ts
-<ApproveGroup locale  title  items: { id; label; detail? }[]  excluded: ReadonlySet<string>
+<ApproveGroup locale  title  items: { id; label; detail?; sets?: string[] | null }[]  excluded: ReadonlySet<string>
   onToggle(id)  onApproveAll(ids)  busy?  failed?
   max?: number                                    // at most this many per confirmation
   heading?: "card" | "section"  headingLevel?
+  card?: boolean  onReview?(id)                   // items with `sets`: in an inline card; the way to one item's own view
   words?: ApproveWords  action?: ReactNode />     // another group's words, and a quiet button beside the first
 groupBatch(items, excluded, max?) → { batch, ids, beyond }
 ```
@@ -311,6 +312,13 @@ confirmation**: a view answering there passes `max={3}`, and a tool path that co
 `groupBatch` for the same ids. The view resets `excluded` when the items change. `detail` is a muted line under the
 label (at most two lines); with `words` the group asks something else than an approval (the facts that become cards:
 "Skapa 2 kort"), and `action` is the way to take none of them.
+
+`sets` is what approving an item sets besides its label ("Förfaller: fre 27 nov"), and the group then covers only rows
+whose text can be read. It is measured (`useGroupFit`): whole rows where the group fits, else short ones, where a cut row
+is out of the group until it is opened ("Läs allt för att ta med"). In a `card` one row is open at a time, and one that would
+make the card too high has "Granska ›" (`onReview`) instead, as has a row with `sets: null` (the caller does not hold all
+of it). Without `onReview` a long row opens in place whatever its height, and an unknown one stays out of the group. What
+was read is kept by the row's text, so a changed row is read again.
 
 ```ts
 <TrustNote state: "unsure" | "suspicious"  reason?  locale  title?  flow?: "block" | "run" />

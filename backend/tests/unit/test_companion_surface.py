@@ -114,6 +114,8 @@ PATH_PARAMETERS = {
         ("GET", "/companion/v1/review"),
         ("GET", f"/companion/v1/review/cards/{TASK}"),
         ("POST", "/companion/v1/review/answers"),
+        ("POST", f"/companion/v1/communications/items/{TASK}/trash"),
+        ("POST", f"/companion/v1/communications/items/{TASK}/untrash"),
     ],
 )
 def test_the_companion_routes_are_public_by_method_and_path(method: str, path: str) -> None:
@@ -409,8 +411,10 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
             "automation:write",
             "contacts:write",
             # The phone's Start reads what Claude's does (owner's decision 2026-12-16): the
-            # Communications counts and matters and the board's tiers. Never `deliver` or a write.
+            # Communications counts and matters and the board's tiers. Never `deliver`; the only
+            # write is moving a matter to the trash and back.
             "communications:read",
+            "communications:write",
             "priorities:read",
             # The reading library and the day's repetition.
             "library:read",
@@ -847,7 +851,8 @@ def test_the_caddy_example_forwards_the_trash_routes_by_exact_method_and_path() 
         "@companion_post_trash {\n\t\tmethod POST\n"
         "\t\tpath_regexp ^/companion/v1/"
         f"(tasks/{uuid}/(trash|untrash|erase)|journal/entries/{uuid}/(trash|untrash)"
-        f"|shopping/items/{uuid}/(trash|untrash))$\n\t}}\n"
+        f"|shopping/items/{uuid}/(trash|untrash)"
+        f"|communications/items/{uuid}/(trash|untrash))$\n\t}}\n"
     )
     assert matcher in caddy
     assert (
@@ -871,6 +876,9 @@ def test_the_caddy_example_forwards_the_trash_routes_by_exact_method_and_path() 
 
 def test_the_trash_operations_hold_the_scopes_of_one_kind_each_and_nothing_else() -> None:
     by_name = {item.name: item for item in OPERATIONS}
+    assert {
+        item.name for item in OPERATIONS if "communications:write" in item.application_scopes
+    } == {"communication.item_trash", "communication.item_untrash"}
     kinds = {
         "task.trash": "tasks",
         "task.untrash": "tasks",
@@ -878,6 +886,8 @@ def test_the_trash_operations_hold_the_scopes_of_one_kind_each_and_nothing_else(
         "journal.entry_untrash": "journal",
         "shopping.item_trash": "shopping",
         "shopping.item_untrash": "shopping",
+        "communication.item_trash": "communications",
+        "communication.item_untrash": "communications",
     }
     for name, area in kinds.items():
         operation = by_name[name]

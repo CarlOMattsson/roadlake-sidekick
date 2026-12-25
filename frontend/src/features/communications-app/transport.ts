@@ -230,10 +230,13 @@ export type CommunicationsTransport = {
   /**
    * The matter to the trash at its version (move_to_trash, kind communication_item), answering the trash record's
    * version, and back out of it (restore_from_trash). Both or neither: a host that offers one gets no delete.
+   * `find` answers the trash record's version of a matter another device threw away (list_trash); absent where the
+   * host cannot list the trash.
    */
   trash?: {
     move: (id: string, version: number, key: string) => Promise<number>;
     restore: (id: string, trashVersion: number, key: string) => Promise<void>;
+    find?: (id: string) => Promise<number | undefined>;
   };
   /**
    * The recurring review, a ready conversation of Start. Absent where the host cannot save one. `titles` names the
@@ -392,6 +395,19 @@ export function createCommunicationsTransport(
                 idempotency_key: key,
               });
             },
+            ...(supportsTool?.("list_trash") === false
+              ? {}
+              : {
+                  // Newest first, so a matter thrown away just now is on the first page.
+                  find: (id: string) =>
+                    call<ToolResults["list_trash"]>("list_trash", {
+                      kind: "communication_item",
+                      limit: 100,
+                    }).then(
+                      (read) =>
+                        read.items.find((one) => one.id === id)?.version,
+                    ),
+                }),
           },
         }),
     ...(supportsTool?.("save_ready_conversation") === false

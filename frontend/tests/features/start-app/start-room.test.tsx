@@ -41,7 +41,10 @@ function setLocale(locale: "sv" | "en") {
   document.head.append(meta);
 }
 
+beforeEach(() => stubCardLayout(300));
 afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   document.head
     .querySelectorAll('meta[name="sidekick-app-locale"]')
     .forEach((meta) => meta.remove());
@@ -266,11 +269,6 @@ describe("the Start room's other views", () => {
   });
 
   describe("one suggestion in the conversation", () => {
-    beforeEach(() => stubCardLayout(300));
-    afterEach(() => {
-      vi.unstubAllGlobals();
-      vi.restoreAllMocks();
-    });
     const show = (
       initial: unknown,
       options: {
@@ -324,31 +322,19 @@ describe("the Start room's other views", () => {
       },
     );
 
-    it("reads a lone suggestion of the inbox in full before it offers Godkänn", async () => {
-      let answer: (value: unknown) => void = () => undefined;
-      show(onlyReview, {
-        answers: {
-          get_suggestion: () => new Promise((resolve) => (answer = resolve)),
-        },
-      });
-      await Promise.resolve();
-      expect(screen.queryByRole("button", { name: /^Godkänn/ })).toBeNull();
-      await waitFor(() => {
-        answer({ suggestion: details[sid(7)] });
-        expect(screen.getByRole("button", { name: "Godkänn" })).toBeTruthy();
-      });
-      expect(screen.getByText("Förfaller:")).toBeTruthy();
-    });
-
-    it("has Granska, never Godkänn, for a lone suggestion that cannot be read in full", async () => {
+    it("shows what a lone suggestion of the inbox sets over Godkänn, without another read", () => {
       show(onlyReview);
-      expect(
-        await screen.findByRole("button", { name: "Granska" }),
-      ).toBeTruthy();
+      expect(screen.getByText("Förfaller:")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Godkänn" })).toBeTruthy();
+    });
+
+    it("has Granska, never Godkänn, for a lone suggestion the list does not hold all of", () => {
+      show({ ...onlyReview, items: [{ ...reviewItems[2]!, payload: {} }] });
+      expect(screen.getByRole("button", { name: "Granska" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: /^Godkänn/ })).toBeNull();
     });
 
-    it("treats a safe group of one as a lone suggestion", async () => {
+    it("treats a safe group of one as a lone suggestion", () => {
       const [only] = groupItems;
       show({
         ...inboxPage,
@@ -357,18 +343,20 @@ describe("the Start room's other views", () => {
         ],
         items: [only],
       });
-      expect(
-        await screen.findByRole("button", { name: "Granska" }),
-      ).toBeTruthy();
-      expect(screen.queryByRole("button", { name: /^Godkänn/ })).toBeNull();
+      expect(screen.getByRole("button", { name: "Godkänn" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /vald|alla/ })).toBeNull();
     });
 
-    it("has no Godkänn in the inbox beside a line the server cut", () => {
+    it("has no Godkänn in the inbox for a card the list does not hold all of", () => {
       show(
         {
           ...onlyReview,
           items: [
-            { ...reviewItems[2]!, summary: `Create task: ${"a".repeat(119)}…` },
+            {
+              ...reviewItems[2]!,
+              summary: `Create task: ${"a".repeat(119)}…`,
+              payload: {},
+            },
           ],
         },
         { mode: "full" },

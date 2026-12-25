@@ -18,6 +18,7 @@ import type {
   DecisionChange,
   DecisionTrust,
 } from "../../mcp-apps/ui/decision-card";
+import type { ApproveGroupItem } from "../../mcp-apps/ui/approve-group";
 import type { SuggestionLabels } from "./labels";
 
 export type SuggestionPage = ToolResults["list_suggestions"];
@@ -120,20 +121,50 @@ const NAME_FIELD: Record<SuggestionItem["effect"], string> = {
   create_contact: "display_name",
 };
 
+/** The payload's whole name; undefined without a payload (purged, too long for the list, or from an older server). */
+const wholeName = (item: Pick<SuggestionItem, "effect" | "payload">) =>
+  text((item.payload as Obj | undefined)?.[NAME_FIELD[item.effect]]);
+
 /**
- * The suggestion with its line made from the payload's whole name. The server cuts its line at 119 characters, which is
- * enough for a list, but what is approved is the payload: where the owner approves one suggestion, all of its name is
- * read first. A purged payload has no name, and the server's line stands.
+ * The suggestion with its line made from the payload's whole name. The server cuts its line at 119 characters, but what
+ * is approved is the payload, so all of its name is read first. Without a payload the server's line stands.
  */
-export function wholeSuggestion(detail: SuggestionDetail): SuggestionDetail {
-  const name = text(detail.payload[NAME_FIELD[detail.effect]]);
+export function wholeSuggestion<
+  T extends Pick<SuggestionItem, "effect" | "payload" | "summary">,
+>(item: T): T {
+  const name = wholeName(item);
   return name === undefined
-    ? detail
-    : { ...detail, summary: `${SERVER_PREFIX[detail.effect]}: ${name}` };
+    ? item
+    : { ...item, summary: `${SERVER_PREFIX[item.effect]}: ${name}` };
 }
 
-/** Whether the server cut the line of a list's card, so that its name cannot be read there. */
-export const isCutLine = (summary: string) => summary.endsWith("\u2026");
+/**
+ * What approving a list's card would set, or undefined where the list does not say all of it: its payload was left out,
+ * the Project it links has no name here, or it holds a field this app has no words for. Such a card is approved only in its own view.
+ */
+export function listedChanges(
+  item: SuggestionItem,
+  t: SuggestionLabels,
+): DecisionChange[] | undefined {
+  if (wholeName(item) === undefined) return undefined;
+  if (text(item.payload.project_id) && !item.project_title) return undefined;
+  if (unknownFields(item).length > 0) return undefined;
+  return payloadChanges(item, t);
+}
+
+/** A safe group's cards as the group's rows: the whole name, and what approving sets besides it. */
+export function groupRows(
+  items: readonly SuggestionItem[],
+  t: SuggestionLabels,
+): ApproveGroupItem[] {
+  return items.map((item) => ({
+    id: item.id,
+    label: suggestionTitle(item.effect, wholeSuggestion(item).summary, t),
+    sets:
+      listedChanges(item, t)?.map(({ label, value }) => `${label}: ${value}`) ??
+      null,
+  }));
+}
 
 const SERVER_PREFIX: Record<SuggestionItem["effect"], string> = {
   create_task: "Create task",
@@ -253,13 +284,40 @@ export function momentDay(at: string, locale: string): string {
   }).format(when);
 }
 
+/** The payload's fields this app has words for, by effect; the first is the record's name. */
+const KNOWN_FIELDS: Record<string, readonly string[] | undefined> = {
+  create_task: ["title", "due_on", "priority", "project_id", "description"],
+  create_contact: [
+    "display_name",
+    "role",
+    "organization",
+    "email",
+    "phone",
+    "context_note",
+  ],
+};
+
+/** What the payload sets in a field (or a form) this app does not know, as a newer server may send it. */
+const unknownFields = ({
+  effect,
+  payload,
+}: Pick<SuggestionItem, "effect" | "payload">) =>
+  Object.entries(payload).filter(
+    ([field, value]) =>
+      value !== null &&
+      !(typeof value === "string" && KNOWN_FIELDS[effect]?.includes(field)),
+  );
+
 /**
  * What approving would set, from the payload's own fields, in the order a person reads them. The field that names the
- * record (a Task's title, a Contact's name) is in the card's title and not repeated. A Project is named only as "in a
- * project": the app does not read another record to name it.
+ * record (a Task's title, a Contact's name) is in the card's title and not repeated. A Project without a name here is
+ * gone or may not be read, and the line says so. A field this app does not know stands last as it was sent, so that
+ * nothing is approved unseen.
  */
 export function payloadChanges(
-  detail: Pick<SuggestionDetail, "effect" | "payload">,
+  detail: Pick<SuggestionItem, "effect" | "payload"> & {
+    project_title?: string | null;
+  },
   t: SuggestionLabels,
 ): DecisionChange[] {
   const payload = detail.payload;
@@ -273,15 +331,19 @@ export function payloadChanges(
     const priority = text(payload.priority);
     if (priority && priority !== "normal")
       add(t.fields.priority, t.priorities[priority] ?? priority);
-    if (text(payload.project_id)) add(t.fields.project, t.inAProject);
+    if (text(payload.project_id))
+      add(t.fields.project, detail.project_title ?? t.projectUnnamed);
     add(t.fields.description, text(payload.description));
   } else {
     add(t.fields.role, text(payload.role));
     add(t.fields.organization, text(payload.organization));
     add(t.fields.email, text(payload.email));
-    add(t.fields.phone, text(payload.phone));
+    // A number is read in one piece, so it keeps to one line where it can.
+    add(t.fields.phone, text(payload.phone)?.replaceAll(" ", "\u00a0"));
     add(t.fields.context_note, text(payload.context_note));
   }
+  for (const [field, value] of unknownFields(detail))
+    add(field, typeof value === "string" ? value : JSON.stringify(value));
   return changes;
 }
 

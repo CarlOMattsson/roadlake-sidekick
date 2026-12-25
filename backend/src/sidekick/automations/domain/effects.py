@@ -45,9 +45,9 @@ _MAX_TASK_DESCRIPTION_CHARS = 2_000
 _MAX_CONTEXT_NOTE_CHARS = 2_000
 
 
+# What a suggestion may do. Every member is undoable and stays inside Sidekick. A comment, not a
+# docstring: that would be copied into the schema of every tool that names an effect.
 class EffectKind(StrEnum):
-    """What a suggestion may do. Every member is undoable and stays inside Sidekick."""
-
     CREATE_TASK = "create_task"
     CREATE_CONTACT = "create_contact"
 

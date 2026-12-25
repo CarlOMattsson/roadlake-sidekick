@@ -153,7 +153,7 @@ A nested field is listed under its parent as `parent.field`; `parent[].field` is
 
 ## `list_suggestions`
 
-List the owner's suggestions from automations, oldest first (pending unless state is given): a line each, flags, the independent check, and the high-confidence groups.
+List the owner's suggestions from automations, oldest first (pending unless state is given): a line and any short payload each, flags, the independent check, and the high-confidence groups.
 
 Access: read
 

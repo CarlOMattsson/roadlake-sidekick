@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { RoomTarget } from "../../mcp-apps/room-types";
 import { ApproveGroup } from "../../mcp-apps/ui/approve-group";
@@ -8,17 +8,16 @@ import { AppFrame } from "../../mcp-apps/ui/layout";
 import { OpenLink } from "../../mcp-apps/ui/open-link";
 import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
 import { ErrorNotice, SkeletonRows } from "../../mcp-apps/ui/states";
-import { useRead } from "../../mcp-apps/ui/use-read";
 import type { SuggestionLabels } from "./labels";
 import {
+  groupRows,
   inboxOf,
+  listedChanges,
   MAX_PER_CONFIRMATION,
   payloadChanges,
-  suggestionTitle,
   wholeSuggestion,
   type DecisionsResult,
   type SuggestionDetail,
-  type SuggestionItem,
   type SuggestionPage,
 } from "./model";
 import { useInbox } from "./inbox";
@@ -79,10 +78,15 @@ export function SuggestionsCard({
     );
 
   const { groups, review } = inboxOf(read.page);
-  // A group of one is a lone suggestion: it is read in full before it can be approved.
+  // A group of one is a lone suggestion.
   const lone = groups[0]?.items.length === 1 ? groups[0].items[0] : undefined;
   const group = lone ? undefined : groups[0];
-  const first = lone ?? review[0];
+  const next = lone ?? review[0];
+  const first = next && wholeSuggestion(next);
+  const openOne = onOpenFull
+    ? (id: string) =>
+        onOpenFull({ room: "start", view: "suggestion", id, label: t.kicker })
+    : undefined;
   const waiting =
     groups.reduce((sum, entry) => sum + entry.items.length, 0) + review.length;
   const shown = group
@@ -121,10 +125,7 @@ export function SuggestionsCard({
             <ApproveGroup
               locale={t.dateLocale}
               title={t.safeCount(group.items.length)}
-              items={group.items.map((item) => ({
-                id: item.id,
-                label: suggestionTitle(item.effect, item.summary, t),
-              }))}
+              items={groupRows(group.items, t)}
               excluded={excluded}
               onToggle={(id) =>
                 setExcluded((now) => {
@@ -138,6 +139,8 @@ export function SuggestionsCard({
               busy={state.busy}
               failed={state.failed}
               max={MAX_PER_CONFIRMATION}
+              card
+              onReview={openOne}
             />
           )}
           {foot}
@@ -151,23 +154,16 @@ export function SuggestionsCard({
     return (
       <InlineFrame>
         <div className="start-card-single">
-          <LoneSuggestion
-            key={`${first.id}:${first.version}`}
-            api={api}
+          <ReviewCard
+            key={first.id}
             item={first}
+            changes={listedChanges(first, t)}
             t={t}
-            decisions={decisions}
-            onOpen={
-              onOpenFull
-                ? () =>
-                    onOpenFull({
-                      room: "start",
-                      view: "suggestion",
-                      id: first.id,
-                      label: t.kicker,
-                    })
-                : undefined
+            state={decisions.card(first.id)}
+            onAnswer={(answer, confirmed) =>
+              decisions.answer(first, answer, confirmed)
             }
+            onOpen={openOne && (() => openOne(first.id))}
             onOpenRecord={onOpenRecord}
           />
           {foot ? <div className="start-card-foot">{foot}</div> : null}
@@ -184,54 +180,6 @@ export function SuggestionsCard({
         {foot}
       </div>
     </InlineFrame>
-  );
-}
-
-/**
- * One suggestion of the inbox alone on the card. The list has only its line, so it is read in full first (a skeleton
- * holds its place, so no button changes under a finger); where that fails the card leads to the suggestion instead.
- */
-function LoneSuggestion({
-  api,
-  item,
-  t,
-  decisions,
-  onOpen,
-  onOpenRecord,
-}: {
-  api: SuggestionTransport;
-  item: SuggestionItem;
-  t: SuggestionLabels;
-  decisions: ReturnType<typeof useDecisions>;
-  onOpen?: () => void;
-  onOpenRecord?: (target: RoomTarget) => void;
-}) {
-  const read = useCallback(
-    () => api.get(item.id).then((result) => wholeSuggestion(result.suggestion)),
-    [api, item.id],
-  );
-  const [state] = useRead(read);
-  if (state.phase === "reading")
-    return (
-      <div className="sk-card" aria-busy="true">
-        <p className="sk-eyebrow">{t.kicker}</p>
-        <SkeletonRows rows={2} glyph={false} />
-      </div>
-    );
-  const detail = state.phase === "ready" ? state.value : undefined;
-  const card = detail ?? item;
-  return (
-    <ReviewCard
-      item={card}
-      changes={detail && payloadChanges(detail, t)}
-      t={t}
-      state={decisions.card(item.id)}
-      onAnswer={(answer, confirmed) =>
-        decisions.answer(card, answer, confirmed)
-      }
-      onOpen={onOpen}
-      onOpenRecord={onOpenRecord}
-    />
   );
 }
 

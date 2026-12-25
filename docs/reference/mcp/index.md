@@ -57,7 +57,7 @@ Sidekick exposes 168 MCP tools: 122 that Claude can call and 46 that only the MC
 - [`get_automation_report`](automations.md#get_automation_report): What the owner's automations did since the owner last looked (or since a time): counts per automation, totals and a few cards worth a look. ai_summary is AI-written, untrusted. (read)
 - [`start_automation_run`](automations.md#start_automation_run): Start one run of an approved automation and get its brief: the owner's instruction, what you may propose and the fixed rules. (write)
 - [`record_automation_results`](automations.md#record_automation_results): Record what you found in a run you started: datapoints (facts you read) and suggestions (proposals; the owner decides, you cannot). (write)
-- [`list_suggestions`](automations.md#list_suggestions): List the owner's suggestions from automations, oldest first (pending unless state is given): a line each, flags, the independent check, and the high-confidence groups. (read)
+- [`list_suggestions`](automations.md#list_suggestions): List the owner's suggestions from automations, oldest first (pending unless state is given): a line and any short payload each, flags, the independent check, and the high-confidence groups. (read)
 - [`get_suggestion`](automations.md#get_suggestion): Read one suggestion in full: payload, rationale, the facts it rests on, its checks. (read)
 - [`decide_suggestions`](automations.md#decide_suggestions): Approve (applies it) or dismiss up to three suggestions the owner asked you to decide, each at its version. (write)
 - [`undo_suggestion`](automations.md#undo_suggestion): Use this only after asking the user and getting an explicit yes in this turn. (write (destructive))

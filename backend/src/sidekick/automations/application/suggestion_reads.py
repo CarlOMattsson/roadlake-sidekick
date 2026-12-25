@@ -8,7 +8,7 @@ automation's current thresholds and the run's state when it is read, never taken
 flag alone.
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -38,6 +38,7 @@ from sidekick.shared.types import (
 )
 
 READ_SCOPE = "automation:read"
+PROJECT_READ_SCOPE = "projects:read"
 MAX_PAGE = 25
 MAX_AUTO_APPLIED = 50
 """The most auto-applied cards one read returns."""
@@ -89,6 +90,9 @@ class SuggestionReadStore(TransactionalStore, Protocol):
     def get_datapoints(
         self, session: TxSession, owner_id: UUID, datapoint_ids: Collection[UUID]
     ) -> list[Datapoint]: ...
+    def usable_project_titles(
+        self, session: TxSession, owner_id: UUID, project_ids: Collection[UUID]
+    ) -> Mapping[UUID, str]: ...
 
 
 class Lookup:
@@ -131,6 +135,8 @@ class SuggestionView:
     automation_title: str
     source_label: str | None
     blockers: tuple[BulkBlocker, ...]
+    project_title: str | None = None
+    """The project the payload names, for a reader who may read projects; None when it is gone."""
 
     @property
     def bulk_eligible(self) -> bool:
@@ -228,7 +234,7 @@ class SuggestionReads:
             readable = readable_effects(actor)
             shown = [card for card in cards if card.effect in readable]
             lookup = Lookup(self.store, session, actor.user_id)
-            views = self._views(session, actor.user_id, lookup, shown)
+            views = self._views(session, actor, lookup, shown)
             if group is GroupFilter.HIGH_CONFIDENCE:
                 views = [view for view in views if view.bulk_eligible]
             groups = (
@@ -264,7 +270,7 @@ class SuggestionReads:
             readable = readable_effects(actor)
             shown = [card for card in cards if card.effect in readable]
             lookup = Lookup(self.store, session, actor.user_id)
-            views = self._views(session, actor.user_id, lookup, shown)
+            views = self._views(session, actor, lookup, shown)
             return AutoAppliedList(tuple(views), len(cards) - len(shown))
 
         return self.store.transaction(read)
@@ -278,7 +284,7 @@ class SuggestionReads:
             card = self.store.get_suggestion(session, actor.user_id, suggestion_id)
             actor.require(CATALOGUE[card.effect].read_scope)
             lookup = Lookup(self.store, session, actor.user_id)
-            (view,) = self._views(session, actor.user_id, lookup, [card])
+            (view,) = self._views(session, actor, lookup, [card])
             points = self.store.get_datapoints(session, actor.user_id, card.datapoint_ids)
             checks = self.store.list_checks(session, actor.user_id, card.id)
             return SuggestionDetail(view, tuple(points), tuple(checks))
@@ -286,19 +292,30 @@ class SuggestionReads:
         return self.store.transaction(read)
 
     def _views(
-        self, session: TxSession, owner_id: UUID, lookup: Lookup, cards: Sequence[Suggestion]
+        self, session: TxSession, actor: Actor, lookup: Lookup, cards: Sequence[Suggestion]
     ) -> list[SuggestionView]:
         ids = {point_id for card in cards for point_id in card.datapoint_ids}
         labels = {
             point.id: point.source_label
-            for point in self.store.get_datapoints(session, owner_id, ids)
+            for point in self.store.get_datapoints(session, actor.user_id, ids)
         }
+        projects = {
+            card.id: UUID(project)
+            for card in cards
+            if isinstance(project := card.payload.get("project_id"), str)
+        }
+        titles: Mapping[UUID, str] = (
+            self.store.usable_project_titles(session, actor.user_id, set(projects.values()))
+            if projects and PROJECT_READ_SCOPE in actor.scopes
+            else {}
+        )
         return [
             SuggestionView(
                 card,
                 lookup.automation(card.automation_id).title,
                 next((labels[ref] for ref in card.datapoint_ids if labels.get(ref)), None),
                 lookup.blockers(card),
+                titles.get(projects[card.id]) if card.id in projects else None,
             )
             for card in cards
         ]

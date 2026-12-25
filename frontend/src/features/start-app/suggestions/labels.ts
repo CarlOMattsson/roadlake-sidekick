@@ -59,8 +59,8 @@ const suggestionsEn = {
     string,
     string
   >,
-  /** A Project the suggestion links: the app does not read its name. */
-  inAProject: "In a project",
+  /** A Project the suggestion links whose name the server does not give. */
+  projectUnnamed: "Archived, deleted or not visible here",
   /** The label over untrusted text, by where it came from. */
   quoteFrom: {
     mail: "From the e-mail, not written by Sidekick",
@@ -179,7 +179,7 @@ const suggestionsSv: SuggestionLabels = {
     context_note: "Anteckning",
   },
   priorities: { low: "Låg", normal: "Normal", high: "Hög" },
-  inAProject: "I ett projekt",
+  projectUnnamed: "Arkiverat, borttaget eller inte synligt här",
   quoteFrom: {
     mail: "Ur mejlet, inte skrivet av Sidekick",
     calendar: "Ur kalendern, inte skrivet av Sidekick",

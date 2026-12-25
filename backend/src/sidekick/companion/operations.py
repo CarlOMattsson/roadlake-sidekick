@@ -287,14 +287,14 @@ PROJECT_UPDATE = CompanionOperation(
 
 # --- The trash ------------------------------------------------------------------------------------
 # The owner's manual deleting for the moments the owner cannot talk to Claude (ADR-005, "Amendment
-# 2026-11-15"): move a Task, a Journal entry or a Shopping item to the trash and take it back, which
-# is the use case of the MCP tools `move_to_trash` and `restore_from_trash`, under the room's own
-# write capability and with the room's read capability too, because the answer names the record.
-# Only a trashed Task can be removed permanently (the use case refuses the other two kinds), by its
-# own route with a confirmation in the body; emptying the trash removes the trashed Tasks. Both
-# need `companion:work:erase`, a capability of its own that is irreversible and therefore granted
-# on its own, and `companion:work:write` besides. No route reaches any other kind, so a device
-# cannot trash a Project, a Contact or a Step.
+# 2026-11-15"): move a Task, a Journal entry, a Shopping item or a Communications matter to the
+# trash and take it back, which is the use case of the MCP tools `move_to_trash` and
+# `restore_from_trash`, under the room's own write capability and with the room's read capability
+# too, because the answer names the record. Only a trashed Task can be removed permanently (no route
+# removes another kind), by its own route with a confirmation in the body; emptying the trash
+# removes the trashed Tasks. Both need `companion:work:erase`, a capability of its own that is
+# irreversible and therefore granted on its own, and `companion:work:write` besides. No route
+# reaches any other kind, so a device cannot trash a Project, a Contact or a Step.
 TASK_TRASH = CompanionOperation(
     "task.trash",
     "companion:work:write",
@@ -343,6 +343,20 @@ SHOPPING_ITEM_UNTRASH = CompanionOperation(
     frozenset({"shopping:write", "shopping:read"}),
     also="companion:shopping:read",
 )
+# A matter's draft follows it into the trash, and an approval does not wait there (ADR-015): the
+# write capability that saves matters is enough, since trashing only withdraws.
+COMMUNICATION_ITEM_TRASH = CompanionOperation(
+    "communication.item_trash",
+    "companion:communications:write",
+    frozenset({"communications:write", "communications:read"}),
+    also="companion:communications:read",
+)
+COMMUNICATION_ITEM_UNTRASH = CompanionOperation(
+    "communication.item_untrash",
+    "companion:communications:write",
+    frozenset({"communications:write", "communications:read"}),
+    also="companion:communications:read",
+)
 
 # --- Start and the suggestion inbox ---------------------------------------------------------------
 # The phone's Start view is `get_start` (the same use case, `structured.start`): what is due, who
@@ -353,8 +367,8 @@ SHOPPING_ITEM_UNTRASH = CompanionOperation(
 # `communications:read` and `priorities:read` (owner's decision 2026-12-16: the phone holds all)
 # give the Communications counts, the priority board and the matters and tiers of `next_step`, so
 # the phone's Start names the same next moves as Claude's. The route takes the scopes of a room
-# that is off away (`within_rooms`), so a room that is off shows nothing. No other Communications
-# operation is reachable from the phone, and `communications:deliver` is never carried here.
+# that is off away (`within_rooms`), so a room that is off shows nothing. `communications:deliver`
+# is never carried here.
 START_READ = CompanionOperation(
     "start.read",
     "companion:start:read",
@@ -455,6 +469,7 @@ TRASH_KIND_OPERATIONS: dict[RecordKind, CompanionOperation] = {
     RecordKind.TASK: TASK_TRASH,
     RecordKind.JOURNAL_ENTRY: JOURNAL_ENTRY_TRASH,
     RecordKind.SHOPPING_ITEM: SHOPPING_ITEM_TRASH,
+    RecordKind.COMMUNICATION_ITEM: COMMUNICATION_ITEM_TRASH,
 }
 
 OPERATIONS: tuple[CompanionOperation, ...] = (
@@ -504,6 +519,8 @@ OPERATIONS: tuple[CompanionOperation, ...] = (
     JOURNAL_ENTRY_UNTRASH,
     SHOPPING_ITEM_TRASH,
     SHOPPING_ITEM_UNTRASH,
+    COMMUNICATION_ITEM_TRASH,
+    COMMUNICATION_ITEM_UNTRASH,
     START_READ,
     SUGGESTIONS_READ,
     SUGGESTION_DETAIL,

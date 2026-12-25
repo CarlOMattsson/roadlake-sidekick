@@ -10,12 +10,14 @@ stays in the card: no log, audit event or replay record holds it.
 import asyncio
 from datetime import timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastmcp.client.client import CallToolResult
 from sqlalchemy import text
 
+from sidekick.shared.types import Actor
+from sidekick.structured.automation_suggestion_records import MAX_LISTED_PAYLOAD_CHARS
 from tests.support.automation_run_world import (
     all_text,
     count,
@@ -114,6 +116,132 @@ async def test_the_inbox_lists_pending_cards_with_a_line_the_flags_and_the_check
     assert listed["groups"] == []
     assert listed["hidden"] == 0
     assert listed["next_cursor"] is None
+
+
+def owners_project(desk: Desk, title: str, owner_id: UUID | None = None) -> UUID:
+    """A Project of the cards' owner (or of `owner_id`), in a Domain of its own."""
+
+    owner = Actor(owner_id or desk.claude.user_id, frozenset({"projects:write"}))
+    container = desk.world.container
+    domain = container.contexts.create_domain(
+        owner, name="Home", description=None, idempotency_key=f"d-{uuid4().hex}"
+    )
+    return container.projects.create(
+        owner, title=title, domain_id=domain.id, idempotency_key=f"p-{uuid4().hex}"
+    ).id
+
+
+async def test_the_inbox_carries_what_approving_would_set_and_the_projects_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await make_desk(monkeypatch)
+    project = owners_project(desk, "Köket på Storgatan")
+    title = "Betala fakturan " * 12
+    await propose(
+        desk,
+        task_suggestion(
+            payload={
+                "title": title,
+                "project_id": str(project),
+                "due_on": "2026-11-27",
+                "description": "Konto 9999",
+            }
+        ),
+    )
+
+    (item,) = (await ok(desk, desk.claude, "list_suggestions"))["items"]
+    detail = await get(desk, item)
+
+    assert item["summary"].endswith("\u2026")
+    assert item["payload"] == {
+        "title": title.strip(),
+        "project_id": str(project),
+        "priority": "normal",
+        "due_on": "2026-11-27",
+        "description": "Konto 9999",
+    }
+    assert item["project_title"] == detail["project_title"] == "Köket på Storgatan"
+
+
+async def test_a_project_that_is_gone_or_may_not_be_read_has_no_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await make_desk(monkeypatch)
+    project = owners_project(desk, "SENTINEL-PROJECT")
+    (card,) = await propose(
+        desk, task_suggestion(payload={"title": "Call", "project_id": str(project)})
+    )
+    tasks_only = owner_actor(desk.world, "automation:read", "tasks:read")
+
+    unnamed = await call(desk, tasks_only, "list_suggestions")
+    store: Any = desk.world.container.session_factory
+    with store.begin() as session:
+        session.execute(
+            text("UPDATE sidekick.projects SET trashed_at = now() WHERE id = :id"), {"id": project}
+        )
+    gone = await get(desk, card)
+
+    assert unnamed.structured_content is not None
+    assert unnamed.structured_content["items"][0]["project_title"] is None
+    assert "SENTINEL-PROJECT" not in all_text(unnamed)
+    assert gone["project_title"] is None
+
+
+async def test_another_owners_project_has_no_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    desk = await make_desk(monkeypatch)
+    foreign = owners_project(desk, "SENTINEL-FOREIGN", desk.other.user_id)
+    (card,) = await propose(desk)
+    # A proposal cannot name it, so the row is written as a fault would leave it.
+    set_card(desk, card["id"], payload={"title": "Call", "project_id": str(foreign)})
+
+    listed = await call(desk, desk.claude, "list_suggestions")
+    detail = await call(desk, desk.claude, "get_suggestion", suggestion_id=card["id"])
+
+    assert listed.structured_content is not None and detail.structured_content is not None
+    (item,) = listed.structured_content["items"]
+    assert item["payload"]["project_id"] == str(foreign)
+    assert item["project_title"] is None
+    assert detail.structured_content["suggestion"]["project_title"] is None
+    assert "SENTINEL-FOREIGN" not in all_text(listed) + all_text(detail)
+
+
+async def test_the_inbox_leaves_out_a_payload_that_is_long_decided_or_purged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await make_desk(monkeypatch)
+    proposed = await propose(
+        desk,
+        task_suggestion(payload={"title": "Long", "description": "x" * MAX_LISTED_PAYLOAD_CHARS}),
+        task_suggestion(payload={"title": "Decided", "description": "SENTINEL-DECIDED"}),
+        task_suggestion(payload={"title": "Purged", "description": "SENTINEL-PURGED"}),
+    )
+    # Cards of one call share their time, so the list's order among them is not the call's.
+    by_line = {card["summary"]: card for card in proposed}
+    long, decided, purged = (
+        by_line[f"Create task: {title}"] for title in ("Long", "Decided", "Purged")
+    )
+    decided_in_session(monkeypatch, OTHER_SESSION)
+    await decide(desk, desk.claude, decision(decided))
+    store: Any = desk.world.container.session_factory
+    with store.begin() as session:
+        session.execute(
+            text(
+                "UPDATE sidekick.automation_suggestions SET payload = NULL, "
+                "proposed_payload = NULL, payload_purged_at = now() WHERE id = :id"
+            ),
+            {"id": UUID(purged["id"])},
+        )
+
+    pending = await call(desk, desk.claude, "list_suggestions")
+    applied = await call(desk, desk.claude, "list_suggestions", state="applied")
+
+    assert pending.structured_content is not None
+    listed = {item["id"]: item for item in pending.structured_content["items"]}
+    assert listed[long["id"]]["payload"] == {}
+    assert (await get(desk, long))["payload"]["title"] == "Long"
+    assert listed[purged["id"]]["payload"] == {}
+    assert listed[purged["id"]]["summary"] == "Create task"
+    assert "SENTINEL-DECIDED" not in all_text(applied)
 
 
 async def test_a_card_of_a_domain_the_session_cannot_read_is_counted_and_not_shown(

@@ -104,6 +104,8 @@ COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("POST", re.compile(rf"/companion/v1/journal/entries/{_UUID}/untrash")),
     ("POST", re.compile(rf"/companion/v1/shopping/items/{_UUID}/trash")),
     ("POST", re.compile(rf"/companion/v1/shopping/items/{_UUID}/untrash")),
+    ("POST", re.compile(rf"/companion/v1/communications/items/{_UUID}/trash")),
+    ("POST", re.compile(rf"/companion/v1/communications/items/{_UUID}/untrash")),
     ("GET", re.compile(r"/companion/v1/trash")),
     ("POST", re.compile(r"/companion/v1/trash/empty")),
     # Start and the suggestion inbox (sidekick.api.companion_start).
@@ -132,6 +134,7 @@ COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
 COMPANION_ROOM_PREFIXES: dict[str, tuple[str, ...]] = {
     "shopping": ("/companion/v1/shopping/",),
     "journal": ("/companion/v1/journal/",),
+    "communications": ("/companion/v1/communications/",),
     # Repetition belongs to `start`, which is always on, but a card is library text: its route goes
     # with the library.
     "library": ("/companion/v1/library/", "/companion/v1/review/cards/"),

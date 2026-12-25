@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 
 import { appLocale } from "../mcp-apps/app-locale";
 import { roomEnabled } from "../mcp-apps/enabled-rooms";
@@ -19,10 +19,17 @@ import { LinksSection, linksOf } from "./links-section";
 import { MatterAnswers, MatterChips, MatterState } from "./matter-props";
 import { MatterNote, TitleEdit } from "./matter-note";
 import { SourceSection } from "./source-section";
+import {
+  hasUnsaved,
+  KeptText,
+  TrashedLine,
+  useFindTrashed,
+} from "./trashed-matter";
 import { useMatterEdits } from "./use-matter-edits";
-import type {
-  CommunicationsTransport,
-  ItemChangeRow,
+import {
+  isStale,
+  type CommunicationsTransport,
+  type ItemChangeRow,
   ItemChanges,
   LinkKind,
 } from "./transport";
@@ -46,12 +53,14 @@ type Trashed = { id: string; version: number; busy: boolean; failed: boolean };
  * in with its temporary text (source-section.tsx), the reply draft as
  * its own card (`draft`, one column), the property chips, and the answers Later ⌄ and Resolved. Its ⋯ holds Edit,
  * Link …, one Remove link per link, Move to trash and Memory and control. Every write goes at the
- * version read; one someone else got in first reads the matter again and says so, and a note being written stays.
+ * version read; one someone else got in first reads the matter again and says so, and a note being written stays. A
+ * matter thrown away elsewhere while something was being written shows as in the trash, with Ångra and that text.
  * Each change is confirmed in the receipt bar at the view's foot, with Ångra where it can be undone.
  */
 export function ItemPane({
   labels,
   locale,
+  id: matterId,
   open,
   api,
   onBack,
@@ -65,10 +74,13 @@ export function ItemPane({
   draft,
   draftWaits,
   replySent,
+  unsavedReply,
   children,
 }: {
   labels: CommunicationsLabels;
   locale: string;
+  /** The matter's id, also once it can no longer be read. */
+  id: string;
   open: OpenItem;
   /** What the matter reaches beyond itself: the link search, a new Task, the trash. Each absent where the host lacks it. */
   api: Pick<
@@ -94,6 +106,8 @@ export function ItemPane({
   draftWaits?: boolean;
   /** The matter's latest reply has been sent. */
   replySent?: boolean;
+  /** The reply's text while it is not saved. */
+  unsavedReply?: string;
   /** The draft under the matter (two panes). */
   children?: ReactNode;
 }) {
@@ -150,6 +164,18 @@ export function ItemPane({
     receipt.show({ message: field === "note" ? m.noteSaved : m.titleSaved }),
   );
   const { note, title } = edits;
+  const unsaved = { ...edits.unsaved, reply: unsavedReply };
+  const thrownAway = useCallback(
+    (version: number) =>
+      setTrashed({ id: matterId, version, busy: false, failed: false }),
+    [matterId],
+  );
+  useFindTrashed(
+    api.trash?.find,
+    matterId,
+    open.phase === "gone" && !trashed && hasUnsaved(unsaved),
+    thrownAway,
+  );
   const editTitle = () => {
     setMenuOpen(false);
     edits.editTitle();
@@ -238,45 +264,39 @@ export function ItemPane({
         restoreKey.current.key,
       );
       restoreKey.current = undefined;
-      setTrashed(undefined);
-      open.reload();
-      onWritten();
-    } catch {
-      setTrashed({ ...trashed, busy: false, failed: true });
+      back();
+    } catch (error) {
+      if (!isStale(error)) {
+        setTrashed({ ...trashed, busy: false, failed: true });
+        return;
+      }
+      // Taken back, or thrown away again, elsewhere: the trash says which, and Ångra then names what is there now.
+      restoreKey.current = undefined;
+      const version = await api.trash.find?.(trashed.id).catch(() => undefined);
+      if (version === undefined) back();
+      else setTrashed({ ...trashed, version, busy: false, failed: false });
     }
+  }
+  /** Out of the trash: the matter is read again, and a save that found it gone is no longer news. */
+  function back() {
+    setTrashed(undefined);
+    setOutcome(undefined);
+    open.reload();
+    onWritten();
   }
 
   if (trashed)
     return (
       <div className="comm-item">
         {head}
-        <div className="comm-trashed">
-          <div className="comm-trashed__line">
-            <p role="status">{m.trashed}</p>
-            <button
-              type="button"
-              className="sk-btn sk-btn--secondary sk-btn--compact"
-              disabled={trashed.busy}
-              onClick={() => void restore()}
-            >
-              {labels.undo}
-            </button>
-          </div>
-          {roomEnabled("control") ? (
-            <p className="comm-hint">
-              {m.trashedWhere(controlEntry(appLocale()).label)}
-            </p>
-          ) : null}
-          {trashed.failed ? (
-            <ErrorNotice
-              placement="row"
-              locale={locale}
-              message={m.restoreFailed}
-              retrying={trashed.busy}
-              onRetry={() => void restore()}
-            />
-          ) : null}
-        </div>
+        <TrashedLine
+          labels={labels}
+          locale={locale}
+          busy={trashed.busy}
+          failed={trashed.failed}
+          onUndo={() => void restore()}
+        />
+        <KeptText unsaved={unsaved} labels={labels} />
       </div>
     );
 
@@ -293,6 +313,7 @@ export function ItemPane({
             ? m.trashedWhere(controlEntry(appLocale()).label)
             : null}
         </MessageBox>
+        <KeptText unsaved={unsaved} labels={labels} />
       </div>
     );
   if (open.phase === "failed")

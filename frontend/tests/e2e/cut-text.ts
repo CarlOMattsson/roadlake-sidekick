@@ -1,12 +1,15 @@
 /**
  * The texts drawn cut (clamped, or with an ellipsis) in a frame that has an approve button. An approval may only stand
- * beside text that can be read whole, so the answer must be empty. Runs in the page: `locator("html").evaluate(...)`.
+ * beside text that can be read whole, so the answer must be empty. What no approval covers is left out: a card without
+ * an approve button of its own, and a row that is not in its group (it may be cut until the owner has read it, which is
+ * what takes it in). Runs in the page: `locator("html").evaluate(...)`.
  */
 export function cutBesideApprove(): string[] {
-  const approves = [...document.querySelectorAll("button")].some((button) =>
-    /^(Godkänn|Approve)/.test(button.textContent ?? ""),
-  );
-  if (!approves) return [];
+  const approves = (within: ParentNode) =>
+    [...within.querySelectorAll("button")].some((button) =>
+      /^(Godkänn|Approve)/.test(button.textContent ?? ""),
+    );
+  if (!approves(document)) return [];
   /** Whether a text in it is drawn under its lower edge: a button in it may reach further, for its tap area. */
   const textBelow = (el: Element) => {
     const { bottom } = el.getBoundingClientRect();
@@ -21,6 +24,13 @@ export function cutBesideApprove(): string[] {
   return [...document.body.querySelectorAll<HTMLElement>("*")]
     .filter((el) => {
       const style = getComputedStyle(el);
+      const card = el.closest(".sk-decision");
+      const row = el.closest(".sk-approve__item");
+      if (
+        (card && !approves(card)) ||
+        row?.querySelector('.sk-approve__row[aria-pressed="false"]')
+      )
+        return false;
       // Text for assistive technology alone is a 1 px box.
       if (el.clientWidth <= 1 || style.overflow === "visible") return false;
       return (

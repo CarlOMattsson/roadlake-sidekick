@@ -892,6 +892,7 @@ export type ToolResults = {
       >;
       id: string;
       payload: Record<string, unknown>;
+      project_title: string | null;
       rationale: string;
       source_label: string | null;
       state:
@@ -1256,6 +1257,8 @@ export type ToolResults = {
         | "large_batch"
       >;
       id: string;
+      payload: Record<string, unknown>;
+      project_title: string | null;
       source_label: string | null;
       state:
         | "received"

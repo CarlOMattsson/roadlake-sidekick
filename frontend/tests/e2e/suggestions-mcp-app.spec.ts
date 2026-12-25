@@ -14,6 +14,8 @@ import {
   emptyPage,
   groupDecided,
   inboxPage,
+  longGroupPage,
+  LONG_NAME,
   reviewItems,
   sid,
   suggestionReplies,
@@ -214,7 +216,7 @@ for (const width of [740, 390, 360] as const)
       app.getByRole("button", { name: "Öppna alla 7 förslag" }),
     ).toBeVisible();
     const box = await inline.boundingBox();
-    expect(box?.height ?? 999).toBeLessThanOrEqual(340);
+    expect(box?.height ?? 999).toBeLessThanOrEqual(450);
     await shot(page, `inline-${width}-light`);
   });
 
@@ -311,14 +313,18 @@ for (const width of [320, 375] as const)
       expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
     });
 
-test("a lone suggestion of the inbox shows all it sets over Godkänn, and Granska where it cannot be read", async ({
+test("a lone suggestion of the inbox shows all it sets over Godkänn, and Granska where the list lacks it", async ({
   page,
 }) => {
-  const lone = { ...inboxPage, groups: [], items: [reviewItems[2]!] };
+  const lone = (item: (typeof reviewItems)[number]) => ({
+    ...inboxPage,
+    groups: [],
+    items: [item],
+  });
   const readable = await open(page, {
     width: 320,
     displayMode: "inline",
-    result: lone,
+    result: lone(reviewItems[2]!),
   });
   await expect(readable.app.getByText("Förfaller:")).toBeVisible();
   await expect(
@@ -327,12 +333,197 @@ test("a lone suggestion of the inbox shows all it sets over Godkänn, and Gransk
   const { app } = await open(page, {
     width: 320,
     displayMode: "inline",
-    result: lone,
-    replies: { get_suggestion: { isError: true } },
+    result: lone({ ...reviewItems[2]!, payload: {} }),
   });
   await expect(app.getByRole("button", { name: "Granska" })).toBeVisible();
   await expect(app.getByRole("button", { name: /^Godkänn/ })).toHaveCount(0);
 });
+
+/** The pressable parts of the group, each at least 44 to tap, and no scroller inside the card. */
+async function tappable(app: FrameLocator) {
+  const small = await app.locator(".sk-approve").evaluate((group) =>
+    [...group.querySelectorAll("button")]
+      .map((button) => {
+        const { height } = button.getBoundingClientRect();
+        const { top, bottom } = getComputedStyle(button, "::after");
+        const reach = (parseFloat(top) || 0) + (parseFloat(bottom) || 0);
+        return {
+          text: button.textContent,
+          height: height - Math.min(0, reach),
+        };
+      })
+      .filter(({ height }) => height < 43.5),
+  );
+  expect(small).toEqual([]);
+  const scrollers = await app
+    .locator(".sk-approve")
+    .evaluate(
+      (group) =>
+        [...group.querySelectorAll("*")].filter((el) =>
+          /auto|scroll/.test(getComputedStyle(el).overflowY),
+        ).length,
+    );
+  expect(scrollers).toBe(0);
+}
+
+const cardHeight = async (app: FrameLocator) =>
+  (await app.locator(".start-inline").boundingBox())!.height;
+
+for (const width of [320, 375, 412] as const)
+  for (const locale of ["sv", "en"] as const)
+    test(`the group's card says what each row sets, all of it over Godkänn (${width}, ${locale})`, async ({
+      page,
+    }) => {
+      const theme = locale === "en" ? "dark" : "light";
+      const { app } = await open(page, {
+        width,
+        locale,
+        theme,
+        displayMode: "inline",
+      });
+      for (const text of [
+        "maja.berg@example.org",
+        "+46 70 000 00 01",
+        "Köket på Storgatan",
+      ])
+        await expect(app.getByText(text)).toBeVisible();
+      await expect(app.getByText(/^(Förfaller|Due): .*27/)).toBeVisible();
+      await expect(
+        app.getByRole("button", { name: /^(Godkänn 3 valda|Approve 3)/ }),
+      ).toBeVisible();
+      await expect(app.getByText(/^(Läs allt|Read all)/)).toHaveCount(0);
+      expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+      await tappable(app);
+      await shot(page, `group-${width}-${theme}-${locale}`);
+      expect(await cardHeight(app)).toBeLessThanOrEqual(560);
+    });
+
+for (const width of [320, 375, 412] as const)
+  for (const theme of ["light", "dark"] as const)
+    test(`a group too long for its card takes in a row only once it is read (${width}, ${theme})`, async ({
+      page,
+    }) => {
+      const { app } = await open(page, {
+        width,
+        theme,
+        displayMode: "inline",
+        result: longGroupPage,
+        replies: { decide_suggestions: groupDecided },
+      });
+      const row = (name: RegExp) => app.getByRole("button", { name }).first();
+      const maja = row(/^Skapa kontakt: Maja Berg/);
+      await expect(maja).toHaveAttribute("aria-pressed", "false");
+      await expect(row(/^Godkänn/)).toHaveAttribute("aria-disabled", "true");
+      expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+      await tappable(app);
+      expect(await cardHeight(app)).toBeLessThanOrEqual(560);
+      await shot(page, `group-long-${width}-${theme}`);
+
+      await row(/^Läs allt för att ta med: Skapa kontakt: Maja/).click();
+      await expect(app.getByText(/före klockan tio\.$/)).toBeVisible();
+      await expect(maja).toHaveAttribute("aria-pressed", "true");
+      expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+      await tappable(app);
+      expect(await cardHeight(app)).toBeLessThanOrEqual(560);
+      await shot(page, `group-long-${width}-${theme}-open`);
+      await row(/^Godkänn 1 vald/).click();
+      const { calls } = await simulatedHostState(page);
+      expect(
+        calls.find((call) => call.name === "decide_suggestions")?.arguments
+          .items,
+      ).toEqual([
+        { suggestion_id: sid(2), expected_version: 1, decision: "approve" },
+      ]);
+    });
+
+for (const [name, result] of [
+  ["short", inboxPage],
+  ["long", longGroupPage],
+] as const)
+  for (const width of [320, 412] as const)
+    test(`the ${name} group's card at 150 % text cuts nothing beside Godkänn (${width})`, async ({
+      page,
+    }) => {
+      const { app } = await open(page, {
+        width,
+        height: 1200,
+        displayMode: "inline",
+        result,
+      });
+      await app
+        .locator("html")
+        .evaluate((root) => (root.style.fontSize = "24px"));
+      await settled(app);
+      expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+      await tappable(app);
+      const wide = await app
+        .locator("html")
+        .evaluate((root) => root.scrollWidth - root.clientWidth);
+      expect(wide).toBeLessThanOrEqual(1);
+      await shot(page, `group-${name}-${width}-150`);
+      test.info().annotations.push({
+        type: "height",
+        description: `${name} ${width}: ${Math.round(await cardHeight(app))}`,
+      });
+    });
+
+test("a row too long to open in the card leads to the suggestion", async ({
+  page,
+}) => {
+  const { app } = await open(page, {
+    width: 320,
+    displayMode: "inline",
+    result: longGroupPage,
+  });
+  await app
+    .getByRole("button", { name: /^Granska: Skapa uppgift: Boka/ })
+    .click();
+  await expect
+    .poll(async () =>
+      (await simulatedHostState(page)).calls.map(
+        (call) => call.arguments.suggestion_id,
+      ),
+    )
+    .toContain(sid(3));
+});
+
+for (const [width, scale] of [
+  [320, 1],
+  [412, 1],
+  [375, 1.5],
+  [320, 2],
+] as const)
+  test(`the inbox opens a group's long rows in place (${width}, text ${scale * 100} %)`, async ({
+    page,
+  }) => {
+    const { app } = await open(page, { width, result: longGroupPage });
+    if (scale !== 1) {
+      await app
+        .locator("html")
+        .evaluate(
+          (root, size) => (root.style.fontSize = size),
+          `${scale * 16}px`,
+        );
+      await settled(app);
+    }
+    await shot(page, `inbox-long-${width}-${scale * 100}`);
+    for (const name of [/: Skapa uppgift: Betala/, /: Skapa uppgift: Boka/])
+      await app
+        .getByRole("button", { name })
+        .and(app.getByRole("button", { name: /^Läs allt/ }))
+        .click();
+    await expect(app.getByText(LONG_NAME)).toBeVisible();
+    await expect(app.getByRole("button", { name: /^Visa mindre/ })).toHaveCount(
+      2,
+    );
+    expect(await app.locator("html").evaluate(cutBesideApprove)).toEqual([]);
+    await tappable(app);
+    const wide = await app
+      .locator("html")
+      .evaluate((root) => root.scrollWidth - root.clientWidth);
+    expect(wide).toBeLessThanOrEqual(1);
+    await shot(page, `inbox-long-${width}-${scale * 100}-open`);
+  });
 
 test("an empty inbox says so, in English too", async ({ page }) => {
   const { app } = await open(page, {

@@ -91,8 +91,9 @@ const buttonClass = /\.[\w-]*(?:-btn|-button|-lead|-open|-back)(?![\w-])/;
 // inline card's link row and the journal card's linked-contact chip are listed by name, never by pattern.
 const compactTonal = /\.sk-btn--compact(?![\w-])|\.sk-chip(?![\w-])/;
 const compactText = /\.work-agenda-menu-close(?![\w-])/;
+// The approve group's "Läs allt" button is listed by name too: its ::after is 44 px by inset (approve-group.css).
 const afterTargetButton =
-  /\.work-compact-card\s*>\s*\.work-compact-action\.sk-btn--open(?![\w-])|\.journal-card-links\s+button\.journal-link-name(?![\w-])/;
+  /\.work-compact-card\s*>\s*\.work-compact-action\.sk-btn--open(?![\w-])|\.journal-card-links\s+button\.journal-link-name(?![\w-])|\.sk-approve\s+button\.sk-approve__more(?![\w-])/;
 // A row title and the Status ring have min-height 0 on purpose: their 48 target is the ::after over the row.
 const rowTargetButton =
   /\.work-agenda-body\s*>\s*button(?![\w-])|\.work-card-head\s*>\s*button/;

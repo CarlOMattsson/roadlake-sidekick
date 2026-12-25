@@ -72,8 +72,83 @@
   font: var(--sk-type-meta);
   color: var(--sk-muted);
 }
-/* A row taken out of the group: the label in the muted colour, so the box and the words both say it. */
-.sk-approve button.sk-approve__row[aria-pressed="false"] .sk-approve__label {
+/* What approving the item sets, under its name: the meta type, one after the other with a dot between. A short row cuts
+   the name after two lines and this after one; an open row has one per line. */
+.sk-approve :is(.sk-approve__name, .sk-approve__sets) {
+  display: block;
+}
+.sk-approve .sk-approve__sets {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sk-approve .sk-approve__sets > span + span::before {
+  content: " · ";
+}
+.sk-approve [data-row="open"] .sk-approve__sets > span {
+  display: block;
+}
+.sk-approve [data-row="open"] .sk-approve__sets > span::before {
+  content: none;
+}
+.sk-approve [data-row="short"] [data-clamp] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sk-approve [data-row="short"] .sk-approve__sets {
+  -webkit-line-clamp: 1;
+}
+/* Beside an open row in a card a cut row keeps one line of its name, which leaves the room to the open one. */
+.sk-approve [data-row="tight"] .sk-approve__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sk-approve [data-row="tight"] .sk-approve__sets {
+  display: none;
+}
+/* "Läs allt för att ta med" under a cut row, on its label's edge, in the place of the row's lower air. The target
+   reaches up over the cut text, never down over the next row. */
+.sk-approve
+  [data-row]:not([data-row="whole"])
+  .sk-approve__row:has(+ .sk-approve__more) {
+  padding-bottom: 0;
+}
+.sk-approve button.sk-approve__more {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sk-s1);
+  min-height: 28px;
+  margin: 0 0 0 calc(var(--sk-ring-glyph) + var(--sk-s3));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-meta);
+  font-weight: var(--sk-weight-semibold);
+  text-align: start;
+  cursor: pointer;
+}
+.sk-approve .sk-approve__more > svg {
+  flex: none;
+  width: max(var(--sk-glyph), 0.85em);
+  height: max(var(--sk-glyph), 0.85em);
+}
+.sk-approve button.sk-approve__more::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - var(--sk-tap)) calc(var(--sk-s3) * -1) 0;
+}
+.sk-approve [data-row="whole"]:not([data-unknown]) button.sk-approve__more {
+  display: none;
+}
+/* A row taken out of the group: the label in the muted colour, so the box and the words both say it. One that is not in
+   it because it is not read yet keeps the text's colour: it is there to be read. */
+.sk-approve
+  button.sk-approve__row[aria-pressed="false"]:not([data-unread])
+  .sk-approve__label {
   color: var(--sk-muted);
 }
 

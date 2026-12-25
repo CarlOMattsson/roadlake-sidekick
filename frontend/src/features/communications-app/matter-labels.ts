@@ -69,6 +69,10 @@ export const matterViewEn = {
   trashedWhere: (control: string) => `You find it under ${control}.`,
   trashFailed: "Couldn’t move it to the trash. Try again.",
   restoreFailed: "Couldn’t take it back. Try again.",
+  keptHint: "Not saved. What you wrote is kept here.",
+  keptTitle: "The title you wrote",
+  keptNote: "The note you wrote",
+  keptReply: "The reply you wrote",
 };
 
 export const matterViewSv: typeof matterViewEn = {
@@ -134,4 +138,8 @@ export const matterViewSv: typeof matterViewEn = {
   trashedWhere: (control: string) => `Du hittar det under ${control}.`,
   trashFailed: "Det gick inte att flytta till papperskorgen. Försök igen.",
   restoreFailed: "Det gick inte att ta tillbaka det. Försök igen.",
+  keptHint: "Inte sparat. Det du skrev finns kvar här.",
+  keptTitle: "Titeln du skrev",
+  keptNote: "Anteckningen du skrev",
+  keptReply: "Svaret du skrev",
 };

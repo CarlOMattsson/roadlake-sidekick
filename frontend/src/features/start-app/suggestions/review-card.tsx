@@ -4,19 +4,17 @@ import {
   type DecisionChange,
 } from "../../mcp-apps/ui/decision-card";
 import type { SuggestionLabels } from "./labels";
-import {
-  isCutLine,
-  suggestionTitle,
-  suggestionTrust,
-  type SuggestionItem,
-} from "./model";
+import { suggestionTitle, suggestionTrust, type SuggestionItem } from "./model";
 import type { useDecisions } from "./use-decisions";
+
+/** The height a card in the inbox may take with all of its texts; a higher one is short and leads to its detail. */
+const LISTED_CARD = 340;
 
 /**
  * One card to review alone: its title opens the detail. In the inbox (`inList`) the kicker is the automation alone,
  * since every card there is a suggestion; on its own in the chat it says "Förslag · från Morgonmejl".
- * Granska takes the place of Godkänn where the card cannot say what it would approve: on its own without `changes`,
- * and in the inbox where the server cut its line.
+ * Granska takes the place of Godkänn where the card cannot say all it would approve: without `changes`, or where they
+ * do not fit.
  */
 export function ReviewCard({
   item,
@@ -29,7 +27,7 @@ export function ReviewCard({
   onOpenRecord,
 }: {
   item: SuggestionItem;
-  /** What approving would set, where the caller holds the whole suggestion (a list answer has only its title). */
+  /** What approving would set; undefined where the caller does not hold all of it (`listedChanges`). */
   changes?: DecisionChange[];
   inList?: boolean;
   t: SuggestionLabels;
@@ -41,7 +39,6 @@ export function ReviewCard({
   const trust = suggestionTrust(item, t.dateLocale);
   const flagged = trust.state === "unsure" || trust.state === "suspicious";
   const target = state.decided?.target;
-  const approvable = inList ? !isCutLine(item.summary) : changes !== undefined;
   const approve = () => onAnswer("approve", flagged);
   return (
     <DecisionCard
@@ -50,11 +47,11 @@ export function ReviewCard({
       title={suggestionTitle(item.effect, item.summary, t)}
       source={inList ? undefined : { name: item.automation_title }}
       changes={changes}
-      whole={changes !== undefined}
+      whole={changes !== undefined && (inList ? LISTED_CARD : true)}
       trust={trust}
       edited={item.edited}
       actions={{
-        approve: approvable ? approve : undefined,
+        approve: changes ? approve : undefined,
         dismiss: () => onAnswer("dismiss", false),
         review: onOpen,
         open: onOpen,

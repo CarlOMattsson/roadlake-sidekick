@@ -107,8 +107,11 @@ export type DecisionCardProps = {
   /** Other words for the two answers ("Starta", "Hoppa över idag" on a ready conversation). */
   answerLabels?: { approve?: string; dismiss?: string };
   density?: "inline" | "full";
-  /** Inline: every change, and no Approve beside a text that does not fit (needs `actions.review`). */
-  whole?: boolean;
+  /**
+   * Inline: every change, and no Approve beside a text that does not fit (needs `actions.review`). A number is the
+   * height the card may take whole, for a card in a list.
+   */
+  whole?: boolean | number;
   /** `full` without the card's surface and edge: the detail pane beside a list. */
   frame?: boolean;
   busy?: DecisionAnswer;
@@ -163,7 +166,8 @@ export function DecisionCard({
   const fits = useCardFit(
     root,
     JSON.stringify([locale, kicker, title, changes, why, source, trust]),
-    whole && !full && !decided,
+    Boolean(whole) && !full && !decided,
+    typeof whole === "number" ? whole : undefined,
   );
   const [held, setHeld] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -212,7 +216,7 @@ export function DecisionCard({
     full || (whole && !suspicious)
       ? changes
       : changes.slice(0, suspicious ? 0 : noted ? 1 : INLINE_CHANGES);
-  const short = whole && !full && fits !== true;
+  const short = Boolean(whole) && !full && fits !== true;
   const hiddenChanges = changes.length - shownChanges.length;
   const kickerText = [
     kicker,

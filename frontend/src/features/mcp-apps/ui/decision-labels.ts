@@ -85,6 +85,10 @@ const decisionEn = {
     /** A group larger than one confirmation: how many of it are listed; the others come after these. */
     shown: (shown: number, total: number) =>
       `Showing ${shown} of ${total}, at most ${shown} at a time`,
+    /** Under a row whose text is cut: it is in the group only once it has been read. */
+    readToInclude: "Read all to include",
+    read: "Read all",
+    less: "Show less",
   },
 };
 
@@ -155,6 +159,9 @@ const decisionSv: DecisionLabels = {
     none: "Godkänn",
     shown: (shown, total) =>
       `Visar ${shown} av ${total}, högst ${shown} åt gången`,
+    readToInclude: "Läs allt för att ta med",
+    read: "Läs allt",
+    less: "Visa mindre",
   },
 };
 

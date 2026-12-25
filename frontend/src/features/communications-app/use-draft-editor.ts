@@ -23,6 +23,7 @@ import { stateEnd } from "./queue-state";
 import { useServerAlarm, type ServerClock } from "./server-clock";
 import {
   currentVersionOf,
+  isGone,
   isStale,
   isTicketRefusal,
   needsNewerApp,
@@ -176,9 +177,18 @@ export function useDraftEditor({
 
   // A new read of the matter: offered to the editor, which decides (see draft-state.ts). A decision whose answer was
   // lost is settled by it only as recorded, when the draft moved on since; that it was not made is said only by Check
-  // status.
+  // status. A matter that could not be read and now can (out of the trash) takes up a save that was refused meanwhile.
+  const unread = useRef(false);
   useEffect(() => {
-    if (!read || read.item.id !== itemId) return;
+    if (!read) {
+      unread.current = true;
+      return;
+    }
+    if (read.item.id !== itemId) return;
+    if (unread.current) {
+      unread.current = false;
+      dispatch({ type: "back" });
+    }
     const draft = openDraft(read.drafts, read.decisions);
     dispatch({ type: "loaded", draft, sent: sentDraft(read.drafts) });
     const held = uncertainWrite(DECIDE, itemId);
@@ -211,7 +221,11 @@ export function useDraftEditor({
             type: "saveStale",
             ...(currentVersion !== undefined ? { currentVersion } : {}),
           });
-        } else dispatch({ type: "saveFailed" });
+        } else {
+          dispatch({ type: "saveFailed" });
+          // Another device may have thrown the matter away: the read says so, and the text stays.
+          if (isGone(error)) deps.current.reload();
+        }
       },
     );
   }, []);

@@ -39,8 +39,8 @@ app's React rooms read exactly the structured content they read in Claude:
   `description`, `start_date` and `target_date` only (`{"version", ...}` + `Idempotency-Key`)
 - `POST /companion/v1/tasks/{task_id}/trash`, `.../untrash`, `.../erase`, `GET /companion/v1/trash`
   and `POST /companion/v1/trash/empty` = `move_to_trash`, `restore_from_trash`, `list_trash`, and
-  the permanent removal of a trashed Task (the Journal and Shopping items have the same `trash` and
-  `untrash`; `sidekick.api.companion_trash`)
+  the permanent removal of a trashed Task (Journal entries, Shopping items and Communications
+  matters have the same `trash` and `untrash`; `sidekick.api.companion_trash`)
 - `GET  /companion/v1/start`, `GET /companion/v1/suggestions` and the suggestion decisions
   (`sidekick.api.companion_start`): the Start view and the inbox of suggestions from automations
 - `POST /companion/v1/library/captures`,

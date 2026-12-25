@@ -20,6 +20,7 @@ describe("move_to_trash and restore_from_trash over the companion routes", () =>
     ["task", "tasks"],
     ["journal_entry", "journal/entries"],
     ["shopping_item", "shopping/items"],
+    ["communication_item", "communications/items"],
   ])(
     "sends a %s to its own trash and untrash route with the version and key",
     async (kind, collection) => {
@@ -98,6 +99,26 @@ describe("move_to_trash and restore_from_trash over the companion routes", () =>
 });
 
 describe("list_trash over the companion route", () => {
+  it("narrows the list to the Communications matters", async () => {
+    const native = fakeNative(() =>
+      ok({ items: [], has_more: false, next_cursor: null }),
+    );
+    const transport = new CompanionRoomTransport(native);
+
+    await transport.call("list_trash", {
+      kind: "communication_item",
+      limit: 100,
+    });
+
+    expect(native.requests).toEqual([
+      {
+        method: "GET",
+        path: "/companion/v1/trash",
+        query: { kind: "communication_item", limit: "100" },
+      },
+    ]);
+  });
+
   it("reads GET /companion/v1/trash with only its own query", async () => {
     const native = fakeNative(() =>
       ok({ items: [RECORD], has_more: false, next_cursor: null }),

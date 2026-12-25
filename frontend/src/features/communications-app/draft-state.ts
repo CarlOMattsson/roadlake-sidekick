@@ -114,6 +114,8 @@ export type DraftAction =
   | { type: "saveStarted" }
   | { type: "saved"; summary: DraftSummary; sent: DraftText | undefined }
   | { type: "saveFailed" }
+  /** The matter can be read again: a save that failed is tried again by itself. */
+  | { type: "back" }
   | { type: "saveStale"; currentVersion?: number }
   | { type: "summary"; summary: DraftSummary | null }
   | { type: "decideStarted"; decision: Decision }
@@ -462,6 +464,8 @@ export function draftReducer(
         : state;
     case "saveFailed":
       return { ...state, saving: false, failed: true };
+    case "back":
+      return state.failed ? { ...state, failed: false } : state;
     case "saveStale":
       // The version the save named is old: the room reads the matter again, and `loaded` decides.
       return {

@@ -370,12 +370,12 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
     },
     "companion:communications:write": {
         "sv": (
-            "spara ärenden och skriva utkast till svar; ett utkast godkänns inte härifrån "
-            "(kräver även communications:read)"
+            "spara ärenden, skriva utkast till svar och flytta ärenden till papperskorgen; ett "
+            "utkast godkänns inte härifrån (kräver även communications:read)"
         ),
         "en": (
-            "save matters and write reply drafts; a draft is not approved from here "
-            "(also needs communications:read)"
+            "save matters, write reply drafts and move matters to the trash; a draft is not "
+            "approved from here (also needs communications:read)"
         ),
     },
     "companion:communications:decide": {

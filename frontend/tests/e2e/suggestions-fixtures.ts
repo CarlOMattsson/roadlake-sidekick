@@ -19,7 +19,16 @@ const safeCheck = (confidence: number): Item["check"] => ({
   confidence,
 });
 
-function item(n: number, partial: Partial<Item>): Item {
+/** A card; its payload holds the name its line says, and what `sets` adds to it. */
+export function item(
+  n: number,
+  { payload: sets, ...partial }: Partial<Item>,
+): Item {
+  const effect = partial.effect ?? "create_task";
+  const name = (partial.summary ?? "Create task: Untitled").replace(
+    /^Create \w+: /,
+    "",
+  );
   return {
     apply_error: null,
     automation_id: automationId,
@@ -31,6 +40,11 @@ function item(n: number, partial: Partial<Item>): Item {
     expires_at: "2026-11-30T06:00:00Z",
     flags: [],
     id: sid(n),
+    payload: {
+      [effect === "create_task" ? "title" : "display_name"]: name,
+      ...sets,
+    },
+    project_title: null,
     source_label: null,
     state: "pending",
     summary: "Create task: Untitled",
@@ -43,17 +57,21 @@ function item(n: number, partial: Partial<Item>): Item {
 export const groupItems: Item[] = [
   item(1, {
     summary: "Create task: Ring Karin om offerten",
+    payload: { due_on: "2026-11-27" },
     bulk_eligible: true,
     check: safeCheck(94),
   }),
   item(2, {
     effect: "create_contact",
     summary: "Create contact: Maja Berg",
+    payload: { email: "maja.berg@example.org", phone: "+46 70 000 00 01" },
     bulk_eligible: true,
     check: safeCheck(97),
   }),
   item(3, {
     summary: "Create task: Boka plattsättaren",
+    payload: { project_id: sid(850), due_on: "2026-11-30" },
+    project_title: "Köket på Storgatan",
     bulk_eligible: true,
     check: safeCheck(95),
   }),
@@ -68,16 +86,27 @@ export const reviewItems: Item[] = [
   item(5, {
     effect: "create_contact",
     summary: "Create contact: Lena Holm",
+    payload: {
+      role: "Projektledare",
+      organization: "Holm Bygg",
+      email: "lena.holm@example.org",
+    },
     check: { state: "checked", verdict: "uncertain", confidence: 61 },
     flags: ["duplicate_existing"],
   }),
   item(6, {
     summary: "Create task: Betala ny faktura",
+    payload: {
+      due_on: "2026-11-23",
+      priority: "high",
+      description: "Konto SE45 5000 0000 0583 9825 7466",
+    },
     check: { state: "checked", verdict: "suspicious", confidence: 8 },
     flags: ["contains_link", "payment_related"],
   }),
   item(7, {
     summary: "Create task: Svara Erik om hyresgästen",
+    payload: { due_on: "2026-11-25" },
     automation_title: "Kvällsgenomgång",
   }),
 ];
@@ -114,7 +143,6 @@ function detailOf(entry: Item, partial: Partial<Detail> = {}): Detail {
     decided_at: null,
     decided_by: null,
     decision_channel: null,
-    payload: {},
     rationale: "",
     undone_at: null,
     ...partial,
@@ -123,12 +151,6 @@ function detailOf(entry: Item, partial: Partial<Detail> = {}): Detail {
 
 export const details: Record<string, Detail> = {
   [sid(5)]: detailOf(reviewItems[0]!, {
-    payload: {
-      display_name: "Lena Holm",
-      role: "Projektledare",
-      organization: "Holm Bygg",
-      email: "lena.holm@example.org",
-    },
     rationale: "Lena skrev under mejlet om köket.",
     blockers: ["verdict_not_ok", "flagged"],
     checks: [
@@ -157,12 +179,6 @@ export const details: Record<string, Detail> = {
     ],
   }),
   [sid(6)]: detailOf(reviewItems[1]!, {
-    payload: {
-      title: "Betala ny faktura",
-      due_on: "2026-11-23",
-      priority: "high",
-      description: "Konto SE45 5000 0000 0583 9825 7466",
-    },
     rationale: "Mejlet ber om att betalningen flyttas i dag.",
     blockers: ["verdict_not_ok", "flagged"],
     checks: [
@@ -189,9 +205,46 @@ export const details: Record<string, Detail> = {
     ],
   }),
   [sid(7)]: detailOf(reviewItems[2]!, {
-    payload: { title: "Svara Erik om hyresgästen", due_on: "2026-11-25" },
     rationale: "Erik väntar på besked sedan i fredags.",
   }),
+};
+
+/**
+ * A group whose content does not fit a card whole: a name of 180 characters that the server cut in its line, a contact
+ * with a note, and a description of some lines.
+ */
+export const LONG_NAME =
+  "Betala fakturan till Holm Bygg för köket på Storgatan, men bara om den stämmer med offerten från i våras och de tre tilläggen som Anna redan har godkänt, till det nya kontot som slutar 9999";
+const longItems: Item[] = [
+  {
+    ...groupItems[0]!,
+    summary: `Create task: ${LONG_NAME.slice(0, 119)}\u2026`,
+    payload: { title: LONG_NAME, due_on: "2026-11-27", priority: "high" },
+  },
+  {
+    ...groupItems[1]!,
+    payload: {
+      ...groupItems[1]!.payload,
+      role: "Projektledare",
+      organization: "Holm Bygg",
+      context_note:
+        "Ansvarar för köket på Storgatan och svarar helst på mejl före klockan tio.",
+    },
+  },
+  {
+    ...groupItems[2]!,
+    payload: {
+      ...groupItems[2]!.payload,
+      description: "Fråga om han kan börja före jul och vad det kostar. "
+        .repeat(14)
+        .trim(),
+    },
+  },
+  groupItems[3]!,
+];
+export const longGroupPage: Page = {
+  ...inboxPage,
+  items: [...longItems, ...reviewItems],
 };
 
 const reply = (structuredContent: unknown) => ({ structuredContent });

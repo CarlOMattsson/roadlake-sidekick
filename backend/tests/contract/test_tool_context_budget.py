@@ -251,7 +251,9 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # attempt and the new state, outcome and code in the Communications outputs; measured 403 200.
 # 2026-12-23: raised to 403 250 so that the hand-over schema says the approved reply is used as its
 # delivery mode says; measured 403 225.
-OUTPUT_SCHEMA_CHAR_CAP = 403_250
+# 2026-12-25: raised to 403 700 for the `unsent_at_service` field of Start's next step (a reply
+# still unsent at its service: the service and when it was saved); measured 403 666.
+OUTPUT_SCHEMA_CHAR_CAP = 403_700
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

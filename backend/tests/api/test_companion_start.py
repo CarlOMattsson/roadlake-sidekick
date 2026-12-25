@@ -167,6 +167,8 @@ def test_the_inbox_lists_a_card_and_gives_it_in_full() -> None:
         assert [item["id"] for item in page["items"]] == [card["id"]]
         assert page["items"][0]["summary"] == f"Create task: {SECRET}"
         assert page["items"][0]["state"] == "pending" and page["groups"] == []
+        # What approving would set comes with the list, so the phone shows it beside its answer.
+        assert page["items"][0]["payload"] == {"title": SECRET}
         detail = client.get(f"{COMPANION}/suggestions/{card['id']}", headers=bearer(token))
         assert detail.status_code == 200, detail.text
         assert detail.headers["cache-control"] == "no-store"
