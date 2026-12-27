@@ -333,7 +333,7 @@ def guard_psycopg_pq(pq_module: Any) -> None:
 
     The binary implementation is an immutable C type, so its methods cannot be wrapped in place.
     This covers direct use of `pq.PGconn` and the pure-Python generators, among them
-    `generators.connect_start`, through which both `Connection` classes dial (psycopg 3.3.10).
+    `generators.connect_start`, through which both `Connection` classes dial (psycopg 3.3.10 on).
     The compiled `generators.connect` of an older binary build never touched `pq.PGconn`, which
     is why `guard_psycopg_generators` exists as well.
     """

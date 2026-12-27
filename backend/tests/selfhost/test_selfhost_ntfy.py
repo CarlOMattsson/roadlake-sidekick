@@ -46,11 +46,11 @@ def _ntfy_path_regex(caddy: str) -> re.Pattern[str]:
     return re.compile(patterns[0])
 
 
-def test_the_image_is_pinned_to_v2_38_4_by_digest(ntfy: dict) -> None:
-    assert re.fullmatch(r"binwiederhier/ntfy:v2\.38\.4@sha256:[0-9a-f]{64}", ntfy["image"])
-    # The digest of the v2.38.4 manifest list that deploy/selfhost/compose.yaml pins.
+def test_the_image_is_pinned_to_v2_39_0_by_digest(ntfy: dict) -> None:
+    assert re.fullmatch(r"binwiederhier/ntfy:v2\.39\.0@sha256:[0-9a-f]{64}", ntfy["image"])
+    # The digest of the v2.39.0 manifest list that deploy/selfhost/compose.yaml pins.
     assert ntfy["image"].endswith(
-        "sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559"
+        "sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d"
     )
 
 

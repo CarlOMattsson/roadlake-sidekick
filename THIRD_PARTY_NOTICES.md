@@ -21,7 +21,7 @@ move and this file does not.
 | aiofile | 3.12.3 | Apache-2.0 | Dmitry Orlov (https://github.com/mosquito/aiofile) |
 | annotated-doc | 0.0.4 | MIT | Sebastián Ramírez (https://github.com/fastapi/annotated-doc) |
 | annotated-types | 0.7.0 | MIT License | Adrian Garcia Badaracco (https://github.com/annotated-types/annotated-types) |
-| anthropic | 2.23.0 | Apache-2.0 | Anthropic (https://github.com/anthropics/anthropic-sdk-python) |
+| anthropic | 2.25.0 | Apache-2.0 | Anthropic (https://github.com/anthropics/anthropic-sdk-python) |
 | anyio | 4.16.0 | MIT | Alex Grönholm (https://github.com/agronholm/anyio) |
 | attrs | 26.1.0 | MIT | Hynek Schlawack (https://www.attrs.org/) |
 | authlib | 1.9.5 | BSD-3-Clause | Hsiaoming Yang (https://github.com/authlib/authlib) |
@@ -37,16 +37,16 @@ move and this file does not.
 | docstring-parser | 0.18.0 | MIT | Marcin Kurczewski (https://github.com/rr-/docstring_parser) |
 | email-validator | 2.3.0 | Unlicense | Joshua Tauberer (https://github.com/JoshData/python-email-validator) |
 | exceptiongroup | 1.3.1 | MIT License | Alex Grönholm (https://github.com/agronholm/exceptiongroup) |
-| fastapi | 0.168.3 | MIT | Sebastián Ramírez (https://github.com/fastapi/fastapi) |
+| fastapi | 0.168.4 | MIT | Sebastián Ramírez (https://github.com/fastapi/fastapi) |
 | fastmcp | 4.1.6 | Apache-2.0 | Jeremiah Lowin, Nate Nowack (https://gofastmcp.com) |
 | fastmcp-slim | 4.1.6 | Apache-2.0 | Jeremiah Lowin, Nate Nowack (https://gofastmcp.com) |
 | fsrs | 6.3.4 | MIT License | Jarrett Ye (https://github.com/open-spaced-repetition/py-fsrs) |
 | griffelib | 2.1.0 | ISC | Timothée Mazzucotelli (https://pypi.org/project/griffelib/) |
 | h11 | 0.16.0 | MIT | Nathaniel J. Smith (https://github.com/python-hyper/h11) |
 | httpcore | 1.0.9 | BSD-3-Clause | Tom Christie (https://www.encode.io/httpcore/) |
-| httpcore2 | 2.18.1 | BSD-3-Clause | Tom Christie (https://github.com/pydantic/httpx2) |
+| httpcore2 | 2.18.2 | BSD-3-Clause | Tom Christie (https://github.com/pydantic/httpx2) |
 | httpx | 0.29.0 | BSD-3-Clause | Tom Christie (https://github.com/encode/httpx) |
-| httpx2 | 2.18.1 | BSD-3-Clause | Tom Christie (https://github.com/pydantic/httpx2) |
+| httpx2 | 2.18.2 | BSD-3-Clause | Tom Christie (https://github.com/pydantic/httpx2) |
 | idna | 3.18 | BSD-3-Clause | Kim Davies (https://github.com/kjd/idna) |
 | importlib-metadata | 8.7.1 | Apache-2.0 | Jason R. Coombs (https://github.com/python/importlib_metadata) |
 | jiter | 0.19.0 | MIT | Samuel Colvin (https://github.com/pydantic/jiter/) |
@@ -56,8 +56,8 @@ move and this file does not.
 | jsonschema-path | 0.5.0 | Apache-2.0 | Artur Maciag (https://github.com/p1c2u/jsonschema-path) |
 | jsonschema-specifications | 2025.9.1 | MIT | Julian Berman (https://github.com/python-jsonschema/jsonschema-specifications) |
 | markdown-it-py | 4.2.0 | MIT License | Chris Sewell (https://github.com/executablebooks/markdown-it-py) |
-| mcp | 2.4.0 | MIT | Model Context Protocol a Series of LF Projects, LLC. (https://modelcontextprotocol.io) |
-| mcp-types | 2.4.0 | MIT | Model Context Protocol a Series of LF Projects, LLC. (https://modelcontextprotocol.io) |
+| mcp | 2.4.1 | MIT | Model Context Protocol a Series of LF Projects, LLC. (https://modelcontextprotocol.io) |
+| mcp-types | 2.4.1 | MIT | Model Context Protocol a Series of LF Projects, LLC. (https://modelcontextprotocol.io) |
 | mdurl | 0.1.2 | MIT License | Taneli Hukkinen (https://github.com/executablebooks/mdurl) |
 | openapi-pydantic | 0.6.0 | MIT | Mike Oakley (https://github.com/mike-oakley/openapi-pydantic) |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | OpenTelemetry Authors (https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api) |
@@ -66,8 +66,8 @@ move and this file does not.
 | packaging | 26.3 | Apache-2.0 OR BSD-2-Clause | Donald Stufft (https://github.com/pypa/packaging) |
 | pathable | 0.6.0 | Apache-2.0 | Artur Maciag (https://github.com/p1c2u/pathable) |
 | platformdirs | 4.10.1 | MIT | Bernát Gábor (https://github.com/tox-dev/platformdirs) |
-| psycopg | 3.3.10 | LGPL-3.0-only | Daniele Varrazzo (https://psycopg.org/) |
-| psycopg-binary | 3.3.10 | LGPL-3.0-only | Daniele Varrazzo (https://psycopg.org/) |
+| psycopg | 3.3.11 | LGPL-3.0-only | Daniele Varrazzo (https://psycopg.org/) |
+| psycopg-binary | 3.3.11 | LGPL-3.0-only | Daniele Varrazzo (https://psycopg.org/) |
 | py-key-value-aio | 0.4.6 | Apache-2.0 | see project (https://pypi.org/project/py-key-value-aio/) |
 | pycparser | 3.0 | BSD-3-Clause | Eli Bendersky (https://github.com/eliben/pycparser) |
 | pydantic | 2.14.4 | MIT | Samuel Colvin (https://github.com/pydantic/pydantic) |

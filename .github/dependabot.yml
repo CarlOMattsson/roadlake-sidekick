@@ -2,11 +2,16 @@ version: 2
 
 # Weekly update pull requests. Minor and patch updates are grouped into one pull request per
 # ecosystem; major updates stay separate so each one is reviewed on its own.
+#
+# cooldown: a release is proposed only when it is seven days old, so that a broken or compromised release has time
+# to be noticed and withdrawn. It applies to version updates only; security updates are opened at once.
 updates:
   - package-ecosystem: uv
     directory: /backend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       uv-minor-patch:
         update-types: [minor, patch]
@@ -23,6 +28,8 @@ updates:
       - /website/tools/diagrams
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
@@ -48,6 +55,8 @@ updates:
     directory: /frontend/android
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       gradle-minor-patch:
         update-types: [minor, patch]
@@ -56,6 +65,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions-minor-patch:
         update-types: [minor, patch]
@@ -64,6 +75,8 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       docker-minor-patch:
         update-types: [minor, patch]
@@ -79,6 +92,8 @@ updates:
       - /deploy/work
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       compose-minor-patch:
         update-types: [minor, patch]

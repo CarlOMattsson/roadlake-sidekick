@@ -1,6 +1,6 @@
 """Answer the SDK's per-call input-schema lookup from a cache instead of running `tools/list`.
 
-mcp 2.4.0 checks the `Mcp-Param-*` headers of every 2026-07-28 `tools/call` that carries arguments
+mcp 2.4.1 checks the `Mcp-Param-*` headers of every 2026-07-28 `tools/call` that carries arguments
 against the called tool's input schema. Unless the low-level server has `get_tool_input_schema`,
 the SDK gets that schema by running the server's whole `tools/list` handler first. FastMCP 4.1.6
 does not set it, so every call paid for a full listing: about 70 ms of CPU on the event loop with
@@ -52,7 +52,7 @@ from sidekick.shared.compat import low_level_server, set_tool_input_schema_looku
 LOGGER = logging.getLogger("sidekick.mcp.input_schemas")
 
 REVIEWED_FASTMCP_VERSION: Final = "4.1.6"
-REVIEWED_MCP_VERSION: Final = "2.4.0"
+REVIEWED_MCP_VERSION: Final = "2.4.1"
 #: The only protocol era that reaches the lookup: the `Mcp-Param` check is on the 2026-07-28 path.
 MODERN_PROTOCOL_VERSION: Final = "2026-07-28"
 
