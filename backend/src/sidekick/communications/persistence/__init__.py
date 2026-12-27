@@ -313,6 +313,28 @@ class CommunicationStore(ContextStore, DeliveryStore):
         return PriorityTierLookup.for_matters(session, owner_id, item_ids)
 
     @staticmethod
+    def withdraw_approvals(session: Session, owner_id: UUID, item_id: UUID, now: datetime) -> None:
+        """Take the approval of the matter's approved reply back: it goes to review again. Called
+        when the matter is resolved or moved to the trash, so an approval does not wait there. A
+        reply already handed out is left as it is; its attempt still awaits its report."""
+
+        session.execute(
+            update(CommunicationDraftRow)
+            .where(
+                CommunicationDraftRow.owner_id == owner_id,
+                CommunicationDraftRow.item_id == item_id,
+                CommunicationDraftRow.state == DraftState.APPROVED.value,
+            )
+            .values(
+                state=DraftState.READY_FOR_REVIEW.value,
+                approved_digest=None,
+                approved_at=None,
+                version=CommunicationDraftRow.version + 1,
+                updated_at=now,
+            )
+        )
+
+    @staticmethod
     def touch_item(session: Session, owner_id: UUID, item_id: UUID, now: datetime) -> None:
         """Move the matter's `changed_at` (its draft changed); its version stays."""
 

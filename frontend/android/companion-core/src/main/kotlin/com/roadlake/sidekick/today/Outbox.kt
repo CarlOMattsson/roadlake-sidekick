@@ -287,14 +287,23 @@ class Outbox(
      * Adds a record write: a new Task ([OutboxKind.TASK_CREATE], [subjectId] is [NEW_SUBJECT]), or an edit of the row
      * [subjectId] written against [version], with the request body the page built ([bodyJson], sent as it is) and the key
      * the first attempt carried. The same key queued again is the same write. A second edit of a Task or Project that
-     * already has one waiting is folded into it (the later value of a field wins) while the first has never been tried,
-     * under a new key; otherwise, and for any other kind, it is refused (null), never dropped unseen. Null also when it is
+     * already has one waiting is folded into it (the later value of a field wins) while neither has been tried, under a
+     * new key; otherwise, and for any other kind, it is refused (null), never dropped unseen. [tried]: a request with this
+     * key may already have reached the server, so the entry starts with that attempt. Null also when it is
      * not safely kept: a full queue, a body over the cap, or a failed or uncertain write: the caller retries with the same key.
      */
-    fun enqueueRecordWrite(kind: OutboxKind, subjectId: String, version: Int, bodyJson: String, idempotencyKey: String): OutboxEntry? {
+    fun enqueueRecordWrite(
+        kind: OutboxKind,
+        subjectId: String,
+        version: Int,
+        bodyJson: String,
+        idempotencyKey: String,
+        tried: Boolean = false,
+    ): OutboxEntry? {
         require(kind.sendsPayload && !kind.aTap && kind != OutboxKind.SHOPPING_ADD)
         if (bodyJson.length > maxPayloadChars) return null
-        return add(kind, subjectId, version, idempotencyKey, purchased = false, payload = bodyJson)
+        val attempts = if (tried) 1 else 0
+        return add(kind, subjectId, version, idempotencyKey, purchased = false, payload = bodyJson, attempts = attempts)
     }
 
     /**
@@ -359,7 +368,7 @@ class Outbox(
         current.entries.lastOrNull(same)?.let { existing ->
             if (kind.sendsPayload && existing.idempotencyKey != idempotencyKey) {
                 // A different edit of a row that already has one waiting: folded in, or refused; never dropped.
-                val folded = if (kind.mergesEdits && existing.attempts == 0 &&
+                val folded = if (kind.mergesEdits && existing.attempts == 0 && attempts == 0 &&
                     existing.idempotencyKey !in sending
                 ) {
                     fold(existing, version, payload)
@@ -479,7 +488,8 @@ class Outbox(
     }
 
     /**
-     * Puts a failed write back to be sent again with its key, as new (the age counts from now). False when no such failed
+     * Puts a failed write back to be sent again with its key; its age counts from now, but its attempts stay, since a
+     * write that was once on its way may be on the server. False when no such failed
      * entry exists, when its key is older than the server's idempotency window (it would be applied as a new write, so
      * it can only be removed), when it is an undo that lost its purchase ([OutboxEntry.after]: there is no version to send
      * it against), or when it could not be saved.
@@ -495,7 +505,7 @@ class Outbox(
                     if (it.idempotencyKey == idempotencyKey &&
                         it.failure != null
                     ) {
-                        it.copy(createdAtMillis = clock(), attempts = 0, failure = null)
+                        it.copy(createdAtMillis = clock(), failure = null)
                     } else {
                         it
                     }

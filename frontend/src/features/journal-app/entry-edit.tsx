@@ -68,6 +68,7 @@ export function EntryEditForm({
   const [asking, setAsking] = useState(false);
   const changed = Object.keys(changedFields(state)).length > 0;
   useUnsavedGuard(changed);
+  const formRef = useRef<HTMLDivElement>(null);
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const textInput = useRef<HTMLTextAreaElement>(null);
   const pointInputs = useRef<(HTMLInputElement | null)[]>([]);
@@ -121,6 +122,7 @@ export function EntryEditForm({
   const saveKey = saveKeyName();
   return (
     <FocusForm
+      formRef={formRef}
       label={t.edit}
       onSave={save}
       onCancel={cancel}

@@ -11,6 +11,7 @@ from sidekick.shared.types import Actor
 from tests.db import configure_database_requirement, database_factory, dispose_test_engines
 from tests.support.fakes import JournalProviderSpy, journal_candidate_snapshot
 from tests.support.schema_cache import install_schema_cache
+from tests.support.sharding import parse_shard, split
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -21,12 +22,18 @@ def pytest_configure(config: pytest.Config) -> None:
     configure_database_requirement(_full_run(config))
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """The tests marked `slowest` first.
+# Before xdist's own hook, which appends "@group" to the node id of a grouped test.
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Keep this run's shard (`--shard`), with the tests marked `slowest` first.
 
     With xdist the end of a run is whatever starts last, and a test of 80 seconds that is handed out
     at the end of the queue is the run's end. The sort is stable: the rest keep their order.
     """
+    shard = config.getoption("--shard")
+    if shard:
+        items[:], others = split(items, *parse_shard(shard))
+        config.hook.pytest_deselected(items=others)
     items.sort(key=lambda item: item.get_closest_marker("slowest") is None)
 
 
@@ -216,6 +223,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="store_true",
         default=False,
         help="Run the slow suites too (api, integration, bdd, contract, mcp, ops, selfhost, eval).",
+    )
+    parser.addoption(
+        "--shard",
+        default="",
+        metavar="INDEX/COUNT",
+        help="Run one part of the collected tests, for example 2/4 (tests/support/sharding.py).",
     )
 
 

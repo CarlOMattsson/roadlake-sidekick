@@ -29,8 +29,9 @@ import: the full gate before a push is what catches the rest.
   helpers that import other helpers; when a top-level conftest.py imports it, the whole suite.
 - Any other file selects the test files that name its file name (tests that read the repository's
   own files name them).
-- The policy tests (backend/tests/policy and every file marked `pytest.mark.policy`) and the
-  generated-contract test always run: they are quick and read the whole repository.
+- The policy tests (backend/tests/policy and every file marked `pytest.mark.policy`), the
+  generated-contract test and the device tool input gate (backend/tests/unit/test_device_tool_contract.py) always
+  run: they are quick and read the whole repository.
 - The test files the change itself adds or edits (backend/tests/**/test_*.py, and the Vitest files
   under frontend/tests) are also listed for the flake guard: check-all.sh runs them again a few
   times under load, because a test that is new or has just changed is the one most likely to
@@ -97,9 +98,14 @@ WHOLE_SUITE = (
     (f"{TESTS}/fixtures/*", "a shared test fixture changed"),
 )
 
-#: The tests that always run with backend-tests: quick, no database, and they read the whole tree.
+#: The tests that always run with backend-tests: quick, no database, and they read the whole tree. The device tool
+#: input gate is one of them: its schemas are built from the domain types of every package (an enum in automations
+#: reaches it), so no path rule finds it.
 ALWAYS_DIRS = (f"{TESTS}/policy",)
-ALWAYS_FILES = (f"{TESTS}/contract/test_generated_contracts.py",)
+ALWAYS_FILES = (
+    f"{TESTS}/contract/test_generated_contracts.py",
+    f"{TESTS}/unit/test_device_tool_contract.py",
+)
 POLICY_MARK = re.compile(r"\bpytest\.mark\.policy\b")
 
 #: Stages that run as a whole when any changed file matches one of their patterns.

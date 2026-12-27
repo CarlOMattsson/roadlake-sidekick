@@ -66,7 +66,7 @@ A scope is a permission that the server checks on every call.
 | Read | `journal:read` |
 | Write and edit | `journal:write` |
 
-The example configuration does not give Claude access to the journal. You add it yourself. [Read how to change what the session may do](../operate/connect-claude.md).
+In 0.3.0 the example configuration does not give Claude access to the journal; you add it yourself. On `main`, not yet released, a server that leaves `SIDEKICK_MCP_OAUTH_SCOPES` unset gives Claude the scopes of every room that is on, the journal among them. [Read how to change what the session may do](../operate/connect-claude.md).
 
 :::caution[Claude reads the journal text]
 With `journal:read` Claude can read your entries, including the text itself. What Claude reads leaves your server and is shared with Claude. [Read who sees what](../explanation/security-and-privacy.md).

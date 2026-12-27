@@ -65,7 +65,7 @@ En scope är en behörighet som servern kontrollerar vid varje anrop.
 | Läsa | `journal:read` |
 | Skriva och ändra | `journal:write` |
 
-Exempelkonfigurationen ger inte Claude tillgång till dagboken. Du lägger till den själv. [Läs hur du ändrar vad sessionen får göra](../operate/connect-claude.sv.md).
+I 0.3.0 ger exempelkonfigurationen inte Claude tillgång till dagboken; du lägger till den själv. På `main`, ännu inte släppt, ger en server som lämnar `SIDEKICK_MCP_OAUTH_SCOPES` osatt Claude scopes för alla rum som är på, också dagboken. [Läs hur du ändrar vad sessionen får göra](../operate/connect-claude.sv.md).
 
 :::caution[Claude läser dagbokstexten]
 Med `journal:read` kan Claude läsa dina inlägg, också själva texten. Det Claude läser lämnar din server och delas med Claude. [Läs vem som ser vad](../explanation/security-and-privacy.sv.md).

@@ -439,6 +439,23 @@ async def test_no_reply_to_a_resolved_or_trashed_matter_is_approved_or_handed_ou
     assert world.stored(approved) == ("ready_for_review", None), "the trash takes the approval"
 
 
+async def test_resolving_takes_an_approval_and_reopening_does_not_give_it_back(
+    world: World,
+) -> None:
+    draft = await world.approved()
+    await _change_matter(world, draft, {"title": "Offer, second round"})
+    assert world.stored(draft)[0] == "approved"
+
+    await _change_matter(world, draft, {"state": "resolved", "resolution": "answered"})
+    assert world.stored(draft) == ("ready_for_review", None)
+
+    await _change_matter(world, draft, {"state": "open"})
+    begun = await world.call(world.claude, BEGIN, **_begin(draft))
+    assert _refusal(begun) == ("conflict", "approval_invalid")
+    assert not (await world.decide(draft)).is_error
+    assert (await world.ok(BEGIN, **_begin(await world.shown(draft))))["reply"]["body"] == BODY
+
+
 async def test_a_lapsed_approval_reads_as_ready_everywhere_and_is_given_anew(
     world: World,
 ) -> None:

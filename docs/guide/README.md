@@ -23,9 +23,11 @@ The most effective way to use Sidekick is a conversation with Claude in voice mo
 
 ## The rooms show and let you tap
 
-There are four rooms, Work (Arbete), Journal (Dagbok), Contacts (Kontakter) and Shopping (Inköp), plus Control, with the heading "Minne och kontroll" (Memory and control). A room is a view that Claude shows inside the conversation. There you check things off, change dates, write by hand and move between records.
+The rooms are Start, Work (Arbete), Journal (Dagbok), Shopping (Inköp) and Contacts (Kontakter), plus Control, with the heading "Minne och kontroll" (Memory and control). A room is a view that Claude shows inside the conversation. There you check things off, change dates, write by hand and move between records.
 
-At the top of every room is a strip with the four rooms, so you can switch rooms without asking Claude. "Minne och kontroll", the last item in the ⋯ menu of every room, opens Control on Sidekick's memory.
+Two more rooms are off until the server names them in `SIDEKICK_ENABLED_ROOMS`: Communications (Kommunikation), for the conversations that wait on you, and Library (Bibliotek), for what you want to read and remember. The Library is on `main` and not in a release yet.
+
+At the top of every room is a strip with Start, Work, Journal and Shopping, and a last cell, "Mer" (More), that opens Contacts and the two optional rooms. So you can switch rooms without asking Claude. "Minne och kontroll", the last item in the ⋯ menu of every room, opens Control on Sidekick's memory.
 
 ## Cards in the conversation and full screen
 
@@ -51,10 +53,13 @@ The rooms' labels are Swedish by default. Set `SIDEKICK_MCP_APP_LOCALE=en` on th
 
 | Swedish | English |
 | --- | --- |
+| Start | Home |
 | Arbete | Work |
 | Dagbok | Journal |
-| Kontakter | Contacts |
 | Inköp | Shopping |
+| Kontakter | Contacts |
+| Kommunikation | Communications |
+| Bibliotek | Library |
 | Minne och kontroll | Memory and control |
 
 The Android app has its own language setting. [Read more about language in the rooms, the app and the server](../reference/languages.md).

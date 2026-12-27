@@ -3,6 +3,7 @@
  * invents a part: a block is drawn only when the server sent it, and no count of nothing is shown.
  */
 import type { RoomTarget } from "../../mcp-apps/room-types";
+import type { RecordRef } from "../../mcp-apps/ui/split-layout";
 import {
   ownerClockTime,
   ownerDayNumber,
@@ -177,7 +178,7 @@ export function recordTarget(item: {
   kind: string;
   id: string;
   title: string;
-}): RoomTarget | undefined {
+}): (RoomTarget & RecordRef) | undefined {
   if (item.kind === "task")
     return { room: "work", view: "task", id: item.id, label: item.title };
   if (item.kind === "project")

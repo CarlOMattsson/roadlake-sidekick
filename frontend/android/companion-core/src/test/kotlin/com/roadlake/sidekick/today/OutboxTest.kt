@@ -548,6 +548,19 @@ class OutboxTest {
     }
 
     @Test
+    fun aPurchaseThatOnceLeftThePhoneStaysTriedWhenItIsRetried() {
+        val outbox = outbox()
+        outbox.enqueuePurchase(TASK_A, 3, purchased = true, "watch-key-6")
+        outbox.recordAttempt(TASK_A, "watch-key-6")
+        now += Outbox.MAX_AGE_MILLIS + 1
+        assertEquals(OutboxFailure.EXPIRED, outbox.failed().single().failure)
+
+        assertTrue(outbox.retryFailed("watch-key-6"))
+
+        assertEquals("the server may still have it", TakeBack.UNDO_QUEUED, outbox.takeBackPurchase(TASK_A))
+    }
+
+    @Test
     fun takingBackAPurchaseLeavesTheOtherWritesAlone() {
         val outbox = outbox()
         outbox.enqueue(TASK_A, 3, "widget-key-1")

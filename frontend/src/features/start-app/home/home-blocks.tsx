@@ -7,6 +7,7 @@ import { ChevronRightIcon } from "../../mcp-apps/ui/icons";
 import { InsightLine } from "../../mcp-apps/ui/insight-line";
 import { MarkedTitle } from "../../mcp-apps/ui/marked-title";
 import { Row } from "../../mcp-apps/ui/row";
+import { recordKey } from "../../mcp-apps/ui/split-layout";
 import { EmptyState, ErrorNotice } from "../../mcp-apps/ui/states";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
 import { topTitles } from "../priorities/model";
@@ -109,6 +110,7 @@ export function HomeBlocks({
       ? {
           label: t.completeTask(cardRow.title),
           busy: done.busy.has(cardRow.id),
+          record: recordKey({ room: "work", view: "task", id: cardRow.id }),
           onComplete: () => done.complete?.(cardRow),
         }
       : undefined;
@@ -218,6 +220,7 @@ export function HomeBlocks({
                     return (
                       <Row
                         key={row.id}
+                        record={target}
                         leading={
                           ring ? (
                             <StatusGlyph kind="task" status="todo" />

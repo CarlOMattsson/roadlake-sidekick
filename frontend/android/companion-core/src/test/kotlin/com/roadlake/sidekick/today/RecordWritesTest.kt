@@ -121,6 +121,38 @@ class RecordWritesTest {
         assertEquals(0, entry.attempts)
     }
 
+    /** The page's own edit request under [key], which gets no answer. */
+    private fun Harness.unanswered(key: String) {
+        answer(editTask, CompanionException("timeout"))
+        runCatching { client.request("POST", editTask, null, editBody(3, "title" to "A"), key) }
+    }
+
+    @Test
+    fun anEditQueuedAfterAnUnansweredRequestTakesNoSecondEditIntoIt() {
+        val h = Harness()
+        h.unanswered("edit-key-0001")
+        h.queue(OutboxKind.TASK_EDIT, TASK_A, 3, editBody(3, "title" to "A"), "edit-key-0001")
+
+        val second = h.queue(OutboxKind.TASK_EDIT, TASK_A, 3, editBody(3, "note" to "B"), "edit-key-0002")
+
+        assertEquals("refused visibly, not dropped", EnqueueResult.STORAGE_FAILED, second.result)
+        val entry = writeQueue(h).single()
+        assertEquals("the server may replay it", "edit-key-0001", entry.idempotencyKey)
+        assertFalse(entry.bodyJson().contains("note"))
+    }
+
+    @Test
+    fun anEditWhoseOwnRequestMayHaveArrivedIsNotFoldedIntoAnUntriedOne() {
+        val h = Harness()
+        h.queue(OutboxKind.TASK_EDIT, TASK_A, 3, editBody(3, "title" to "A"), "edit-key-0001")
+        h.unanswered("edit-key-0002")
+
+        val second = h.queue(OutboxKind.TASK_EDIT, TASK_A, 3, editBody(3, "note" to "B"), "edit-key-0002")
+
+        assertEquals("it keeps its own key for the retry", EnqueueResult.STORAGE_FAILED, second.result)
+        assertEquals("edit-key-0001", writeQueue(h).single().idempotencyKey)
+    }
+
     @Test
     fun theLowerVersionWinsWhenTheLaterEditRestsOnAnOlderOne() {
         val h = Harness()

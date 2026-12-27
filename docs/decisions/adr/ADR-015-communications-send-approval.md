@@ -1,9 +1,12 @@
 # ADR-015: Communications: host-mediated sources, temporary source context and owner-approved delivery
 
 - Status: Accepted (D-099, 2026-12-01). Phase 1 (matters and reply drafts, no sources, no sending) is delivered;
-  phases 2a (sources) and 2b (approval and delivery) are built on this record; the tools of 2b are in place
-  (2026-12-11), their room and worker are not yet. It does not change ADR-013. ADR-007 gained the opt-in scope
-  `communications:deliver` with those tools. Approval on the phone waits for an amendment to ADR-005.
+  phases 2a (sources) and 2b (approval and delivery) are built on this record: the tools, the room where the owner
+  approves a reply, and the worker that settles attempts left without an outcome and erases sent texts. It does
+  not change ADR-013. ADR-007 gained the scope `communications:deliver` with those tools; see the amendment of
+  2026-12-16 for who holds it. A paired phone approves a reply through the device tools of
+  [ADR-016](ADR-016-device-tool-gateway.md) and never sends. Amended 2026-12-23 (attachments, delivery mode and drafts
+  at the service, D-101).
 - Date: 2026-12-01
 - Owners: Sidekick application maintainers
 

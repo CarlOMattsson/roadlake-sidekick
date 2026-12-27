@@ -630,7 +630,7 @@ flake_guard_frontend() {
   done
 }
 
-# The CI frontend job runs the unit tests with the coverage threshold after the mobile bundle is built.
+# The CI frontend-unit job runs the unit tests with the coverage threshold after the mobile bundle is built.
 stage_coverage() {
   need npm
   run npm --prefix frontend run build:mobile

@@ -219,6 +219,28 @@ describe("Nästa steg on the Start home view", () => {
     expect(args).toMatchObject({ task_id: homeIds.overdueOld });
   });
 
+  it("gives the focus to the card's ring when Ångra brings its Task back", async () => {
+    const { transport } = transportOf({
+      get_start: () => tasksOnly,
+      update_task: (args) => {
+        const { status } = args.changes as { status: "completed" | "todo" };
+        return {
+          task: { id: homeIds.overdueOld, title: "x", status, version: 3 },
+        };
+      },
+    });
+    renderRoom(transport);
+    const name = "Markera Boka tid hos tandläkaren som klar";
+    fireEvent.click(await screen.findByRole("button", { name }));
+    const undo = await screen.findByRole("button", { name: "Ångra" });
+    undo.focus();
+    fireEvent.click(undo);
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("aria-label")).toBe(name),
+    );
+    expect(document.activeElement?.closest(".start-next")).not.toBeNull();
+  });
+
   it("says once that nothing needs the owner, in place of the old empty line", async () => {
     const { transport } = homeOf(quietWithNext);
     renderRoom(transport);

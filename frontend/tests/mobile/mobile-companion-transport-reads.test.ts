@@ -128,6 +128,29 @@ describe("CompanionRoomTransport idempotency", () => {
     }
   });
 
+  it.each([
+    ["a clock set back does not extend it", -60 * 60_000, 6 * 60_000, false],
+    ["a small clock correction does not end it", -2_000, 10_000, true],
+  ])("%s: the lifetime of a transport key", async (_, step, waited, same) => {
+    vi.useFakeTimers({ now: 2 * 60 * 60_000 });
+    try {
+      const native = fakeNative(() => ({ status: 408, body: null }));
+      const transport = new CompanionRoomTransport(native);
+      const send = () =>
+        transport.call("complete_task", complete).catch(() => undefined);
+
+      await send();
+      vi.setSystemTime(Date.now() + step);
+      vi.advanceTimersByTime(waited);
+      await send();
+
+      const [first, second] = native.requests;
+      expect(second?.idempotencyKey === first?.idempotencyKey).toBe(same);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("counts the lifetime of a key from the last try", async () => {
     vi.useFakeTimers({ now: 0 });
     try {

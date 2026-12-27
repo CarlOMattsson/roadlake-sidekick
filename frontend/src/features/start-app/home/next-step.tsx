@@ -73,7 +73,13 @@ export function NextStepBlock({
    * The ring of the card's Task when it is a task of today: the same tick as the row it stands for (use-task-done.ts),
    * since that row leaves "Idag och försenat" while the card shows it. Absent for any other card.
    */
-  ring?: { label: string; busy: boolean; onComplete: () => void };
+  ring?: {
+    label: string;
+    busy: boolean;
+    /** The Task's record: an Ångra of the tick finds the card by it (`data-sk-record`, ui/reveal.ts). */
+    record: string;
+    onComplete: () => void;
+  };
 }) {
   const ids = useId();
   const words = t.nextStep;
@@ -305,6 +311,7 @@ export function NextStepBlock({
         className={card ? "sk-card start-next__card" : "start-next__state"}
         data-open={open ? "" : undefined}
         data-ring={card && ring && !open ? "" : undefined}
+        data-sk-record={card && ring && !open ? ring.record : undefined}
       >
         {card && ring && !open ? (
           <button

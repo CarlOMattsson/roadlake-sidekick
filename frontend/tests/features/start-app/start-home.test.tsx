@@ -545,7 +545,9 @@ describe("the Start room's home view", () => {
     });
     expect(first[0]!.idempotency_key).toMatch(/^[0-9a-f-]{36}$/);
 
-    fireEvent.click(screen.getByRole("button", { name: "Ångra" }));
+    const undo = screen.getByRole("button", { name: "Ångra" });
+    undo.focus();
+    fireEvent.click(undo);
     await waitFor(() => expect(updates(call)).toHaveLength(2));
     const second = updates(call)[1]!;
     // Ångra writes "todo" against the version the tick left, with a key of its own.
@@ -564,6 +566,37 @@ describe("the Start room's home view", () => {
     expect(
       screen.getByText("Öppen igen: Boka tid hos tandläkaren"),
     ).toBeTruthy();
+    // The button pressed went with its receipt: the focus is on the row that came back.
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(
+        /^Boka tid hos tandläkaren/,
+      ),
+    );
+  });
+
+  it("puts the focus on the page's title when Ångra of a tick fails", async () => {
+    const { transport } = transportOf({
+      get_start: () => fullStart,
+      update_task: (args) => {
+        if ((args.changes as { status: string }).status === "todo")
+          throw new Error("down");
+        return taskReply(homeIds.overdueOld, "completed", 3);
+      },
+    });
+    render(
+      <StartRoom mode="full" transport={transport} onNavigate={vi.fn()} />,
+    );
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
+    fireEvent.click(ring("Boka tid hos tandläkaren"));
+    const undo = await screen.findByRole("button", { name: "Ångra" });
+    undo.focus();
+    fireEvent.click(undo);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Ångra" })).toBeNull(),
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Måndag 23 november" }),
+    ).toBe(document.activeElement);
   });
 
   it("says a tick that failed, keeps the row, and retries with the same key", async () => {

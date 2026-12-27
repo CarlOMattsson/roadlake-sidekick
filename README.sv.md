@@ -35,6 +35,9 @@ Roadlake Sidekick är en personlig assistent som du kör på din egen server: du
 > Android-appen på en riktig telefon och på Linux; macOS är ännu inte provat. 0.3.0 har en enkelriktad
 > databasmigrering: uppdateraren tar först en säkerhetskopia och stannar före den om du inte tillåter den.
 > [Ändringsloggen](CHANGELOG.md) (på engelska) har uppgraderingsanvisningarna.
+>
+> Grenen `main` ligger före 0.3.0. Det som finns på `main` men inte i någon release är märkt "ännu inte släppt" nedan
+> och står under Unreleased i ändringsloggen.
 
 Sidekick samlar arbete och uppgifter, dagbok, inköp, kontakter och de samtal som väntar på dig i ett självhostat,
 MCP-först system för en person.
@@ -54,14 +57,15 @@ PostgreSQL-databas.
 | **Dagbok** | Flera anteckningar per dag, egen skrivning och redigering, anteckningar och sammanfattningar skrivna av Claude, taggar, länkad kontext, en dagvy och en veckovy måndag till söndag, foton på en anteckning eller en dag med tid, plats och kamera, och de ärenden i Kommunikation som rört sig den dagen. |
 | **Kontakter** | Personer, organisationer, roller, kontaktvägar, relationsanteckningar och taggar, länkade till uppgifter, projekt och dagboksanteckningar; vem du väntar på och när personen senast fanns i dagboken. |
 | **Inköp** | Listor, mängder med + och −, butiksgrupper, flytt av en vara till en annan lista, avprickning och ångra, presentmottagare bland dina kontakter. Lägger du till något du har köpt förut hamnar det tillbaka på listan. |
-| **Kommunikation** | Avstängt som förval: lägg till `communications` i `SIDEKICK_ENABLED_ROOMS` ([konfiguration](docs/reference/configuration.md), på engelska). Ett ställe för samtalen som väntar på dig. Claude läser din e-post och chatt via sina egna kopplingar, noterar vad som behöver svar, beslut eller uppföljning och skriver utkast som du redigerar bredvid. Kön är grupperad efter vems tur det är, och varje ärende kopplas till personerna, projekten och uppgifterna det gäller. I värdar som stöder appverktyg i MCP-appar kan Claude också öppna ett ärende, markera ärenden, byta flik och öppna nästa utkast; se [Appverktyg](#appverktyg-claude-i-rummet). Sidekick hämtar eller skickar aldrig meddelanden själv. |
+| **Kommunikation** | Avstängt som förval: lägg till `communications` i `SIDEKICK_ENABLED_ROOMS` ([konfiguration](docs/reference/configuration.md), på engelska). Ett ställe för samtalen som väntar på dig. Claude läser din e-post och chatt via sina egna kopplingar, noterar vad som behöver svar, beslut eller uppföljning och skriver utkast som du redigerar bredvid. Kön är grupperad efter vems tur det är, och varje ärende kopplas till personerna, projekten och uppgifterna det gäller. I värdar som stöder appverktyg i MCP-appar kan Claude också öppna ett ärende, markera ärenden, byta flik och öppna nästa utkast; se [Appverktyg](#appverktyg-claude-i-rummet). Sidekick hämtar eller skickar aldrig meddelanden själv. Ännu inte släppt: du godkänner ett svar i rummet, med mottagare, bilagor (visade som filnamn, typ och storlek; Sidekick lagrar ingen fil) och om det ska skickas eller sparas som utkast hos e-posttjänsten. Claude får sedan den godkända texten en gång och skickar den via sin egen koppling. Varje ändring av svaret tar tillbaka godkännandet. |
+| **Bibliotek** | Ännu inte släppt. Avstängt som förval: lägg till `library` i `SIDEKICK_ENABLED_ROOMS` och slå på det i rummets inställningar. Artiklar, sidor och texter som du vill läsa eller spara. Claude läser en sida och sparar den rensade texten; servern hämtar aldrig en adress. Du anger hur långt du har läst och vad du vill läsa härnäst, och Claude håller wikisidor som länkar källorna per ämne. Claude kan föreslå korta kort med fråga och svar ur en källa; du väljer vilka du behåller, och rummet Start visar de kort som ska repeteras varje dag. Biblioteket kan speglas till en mapp i ett [Obsidian-valv](docs/operate/library-vault.sv.md). |
 | **Prioriteringar** | En kort tavla i rummet Start över vad som väger tyngst: tre nivåer, Viktigast, Viktigt och Inte nu, med högst tre poster i varje. Du ändrar den när något förändras. Assistenten använder den för att bedöma vad som kommer först, och i agendan och granskningskön i Arbete bryter den lika lägen mellan dina uppgifter. |
 | **AI-steg** | Lämna en uppgift till AI: Claude gör en plan med steg för dig och för AI, du godkänner den i appen, och AI-stegen körs inom kostnadstak och ett begränsat antal försök, med varje resultat för dig att godta eller göra om. |
 | **Automationer** | Återkommande AI-arbete som bara föreslår: du godkänner varje automations specifikation, dess körningar sparar förslag, och inget ändras förrän du har bestämt dig. Att tillämpa förslag som kontrollen har släppt igenom utan klick är avslaget som förval och kräver en separat bekräftelse. |
 | **Färdiga samtal** | Stående uppmaningar, till exempel en morgongenomgång, som Claude kan erbjuda enligt ett schema; en instruktion du inte själv har skrivit visas som overifierad text. |
 | **Kontroll** | Papperskorg och återställning, senaste ändringar, de anslutningar som kan nå Sidekick (återkallas efter en bekräftelse) och kontroller för Sidekicks minne. Permanent radering är inget publikt verktyg. |
 | **Minne** | Valfritt Hindsight-minne härlett från dina poster, med omkopplare per källa, paus och undantag per post. |
-| **Android** | Parkoppling, rummen Start, Arbete, Dagbok och Inköp (bocka av, lägga till och ändra uppgifter, skriva dagbok och lägga till foton, sköta listor, ta ställning till förslag), en papperskorg med ångra, en Idag-widget och påminnelser via UnifiedPush genom din egen härdade ntfy-server, med ntfy.sh som reserv. |
+| **Android** | Parkoppling, rummen Start, Arbete, Dagbok och Inköp (bocka av, lägga till och ändra uppgifter, skriva dagbok och lägga till foton, sköta listor, ta ställning till förslag), en papperskorg med ångra, en Idag-widget och påminnelser via UnifiedPush genom din egen härdade ntfy-server, med ntfy.sh som reserv. Ännu inte släppt: Kontakter, Kommunikation, Bibliotek och Kontroll i appen, under Mer; att godkänna ett svar efter skärmlås eller fingeravtryck (telefonen skickar aldrig); att dela en länk eller text till Biblioteket; och en räkning av vilka appar som avbryter dig, som bara finns i telefonen. |
 
 På en bred skärm visar rumsremsan varje rums namn; på en telefon visar det öppna rummet ikon och namn, och de andra
 bara en ikon.
@@ -97,14 +101,15 @@ Claude arbetar genom en kurerad uppsättning MCP-verktyg, så du frågar på van
 - **Dagbok:** `write_journal_entry`, `get_journal_day` och `list_journal_entries`, och `set_daily_journal_summary` för dagens sammanfattning.
 - **Kontakter:** `list_contacts`, `create_contact` och `get_contact_context`, med länkar till uppgifter och projekt.
 - **Kommunikation:** `get_communications` och `get_communication_item`, `save_communication_items` för att notera eller ändra ärenden och `save_communication_draft` för ett svarsutkast.
+- **Bibliotek (ännu inte släppt):** `save_to_library`, `list_library` och `search_library`, `save_library_page` för en wikisida och `propose_review_facts` för kort att minnas.
 - **Prioriteringar:** `get_priorities` och `set_priorities` (högst tre ändringar per anrop).
 - **Inköp:** `get_shopping_list`, `add_shopping_items` och `set_shopping_items_purchased`.
 - **AI-steg:** `set_ai_plan` och `get_ai_plan`, `start_ai_step` och `review_ai_step_result`.
 - **Automationer och förslag:** `save_automation` gör ett utkast, `start_automation_run` och `record_automation_results` kör det, `list_suggestions` och `decide_suggestions` (högst tre åt gången, när du ber om det) tar hand om det som hittades, och `undo_suggestion` tar tillbaka ett godkännande.
 - **Kontroll och minne:** `move_to_trash` och `restore_from_trash`, `list_connections` och `recall_memory` när det valfria minnet är på.
 
-Vissa beslut är bara dina: att godkänna en AI-plan, en automation eller en grupp säkra förslag görs i rummet, inte
-genom ett verktyg som Claude kan anropa. Appen visar servern att beslutet är ditt med en signerad engångsbiljett som
+Vissa beslut är bara dina: att godkänna en AI-plan, en automation, en grupp säkra förslag eller (ännu inte släppt) ett
+svar i Kommunikation görs i rummet, inte genom ett verktyg som Claude kan anropa. Appen visar servern att beslutet är ditt med en signerad engångsbiljett som
 gäller i 15 minuter.
 
 ### Appverktyg: Claude i rummet

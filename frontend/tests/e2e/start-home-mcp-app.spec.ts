@@ -309,6 +309,13 @@ test("a task of today is ticked done with its ring, and Ångra brings it back", 
     view.getByRole("heading", { level: 3, name: "Idag och försenat (4)" }),
   ).toBeVisible();
   await expect(ring).toBeVisible();
+  // The row that came back has the focus, not the page.
+  await expect(
+    view
+      .getByRole("listitem")
+      .filter({ hasText: "Boka tid hos tandläkaren" })
+      .locator(".sk-row-open"),
+  ).toBeFocused();
   const writes = await calls(page, "update_task");
   expect(writes).toHaveLength(2);
   expect(writes[0]?.arguments).toMatchObject({

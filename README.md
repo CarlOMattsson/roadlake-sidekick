@@ -35,6 +35,9 @@ Roadlake Sidekick is a personal assistant you run on your own server: you ask Cl
 > Android app on a real phone and on Linux; macOS has not been tried yet. 0.3.0 has one one-way database migration:
 > the updater takes a backup first and stops before it unless you allow it. The [changelog](CHANGELOG.md) has the
 > upgrade notes.
+>
+> The `main` branch is ahead of 0.3.0. What is on `main` and not in a release yet is marked "not yet released" below
+> and listed under Unreleased in the changelog.
 
 Sidekick brings work and tasks, journal, shopping, contacts and the conversations waiting on you together in one
 self-hosted, MCP-first system for one person. You talk to it through Claude, and interactive MCP Apps rooms open inside the conversation when you want to
@@ -53,19 +56,20 @@ your own PostgreSQL database.
 | **Journal** | Several entries per day, manual writing and editing, entries and summaries written by Claude, tags, linked context, a day view and a Monday-to-Sunday week view, photos on an entry or a day with their time, place and camera, and the Communications matters that moved that day. |
 | **Contacts** | People, organisations, roles, contact channels, relationship notes and tags, linked to tasks, projects and journal entries; who you are waiting on and when they were last in the journal. |
 | **Shopping** | Lists, quantities with + and −, store groups, moving an item to another list, purchase ticks and undo, gift recipients from your contacts. Adding something you have bought before puts it back on the list. |
-| **Communications** | Off by default: add `communications` to `SIDEKICK_ENABLED_ROOMS` ([configuration](docs/reference/configuration.md)). One place for the conversations that need something from you. Claude reads your mail and chat through its own connectors, records what needs a reply, a decision or a follow-up, and drafts answers you edit beside it. The queue is grouped by whose move it is, and each matter links to the people, projects and tasks it concerns. In hosts that support MCP Apps app tools, Claude can also open a matter, select matters, switch tab and open the next draft; see [App Tools](#app-tools-claude-inside-the-room). Sidekick itself never fetches or sends messages. |
+| **Communications** | Off by default: add `communications` to `SIDEKICK_ENABLED_ROOMS` ([configuration](docs/reference/configuration.md)). One place for the conversations that need something from you. Claude reads your mail and chat through its own connectors, records what needs a reply, a decision or a follow-up, and drafts answers you edit beside it. The queue is grouped by whose move it is, and each matter links to the people, projects and tasks it concerns. In hosts that support MCP Apps app tools, Claude can also open a matter, select matters, switch tab and open the next draft; see [App Tools](#app-tools-claude-inside-the-room). Sidekick itself never fetches or sends messages. Not yet released: you approve a reply in the room, with its recipients, its attachments (shown as file name, type and size; Sidekick stores no file) and whether it is sent or saved as a draft at the mail service. Claude is then given the approved text once and sends it through its own connector. Any change to the reply takes the approval back. |
+| **Library** | Not yet released. Off by default: add `library` to `SIDEKICK_ENABLED_ROOMS` and turn it on in the room's settings. Articles, pages and texts you want to read or keep. Claude reads a page and saves the cleaned text; the server never fetches an address. You mark how far you have read and what to read next, and Claude keeps wiki pages that link the sources by topic. Claude can propose short question and answer cards from a source; you choose which to keep, and the Start room shows the cards that are due each day. The Library can be mirrored to a folder in an [Obsidian vault](docs/operate/library-vault.md). |
 | **Priorities** | A short board in the Start room for what matters most: three tiers, Top, Important and Not now, with at most three entries each. Revise it whenever things change. The assistant uses it to judge what comes first, and in the agenda and the review queue it breaks ties between your tasks. |
 | **AI steps** | Hand a task to AI: Claude drafts a plan of steps for you and for AI, you approve it in the app, and the AI steps run within money caps and a limit of attempts, with each result for you to accept or redo. |
 | **Automations** | Recurring AI work that only proposes: you approve each automation's spec, its runs record suggestions, and nothing changes until you decide. Applying cleared suggestions without a click is off by default and needs a separate confirmation. |
 | **Ready conversations** | Standing prompts, such as a morning review, that Claude can offer on a schedule; an instruction you did not write yourself is shown as unverified text. |
 | **Control** | Trash and restore, recent changes, the connections that can reach Sidekick (revoked after a confirmation), and controls for Sidekick's memory. Permanent deletion is not a public tool. |
 | **Memory** | Optional Hindsight memory derived from your records, with per-source switches, pause and per-record exclusion. |
-| **Android** | Pairing, Start, Work, Journal and Shopping rooms (check off, add and edit tasks, write the journal and add photos, keep lists, review suggestions), a trash with undo, a Today widget, and reminders over UnifiedPush through your own hardened ntfy server, with ntfy.sh as a fallback. |
+| **Android** | Pairing, Start, Work, Journal and Shopping rooms (check off, add and edit tasks, write the journal and add photos, keep lists, review suggestions), a trash with undo, a Today widget, and reminders over UnifiedPush through your own hardened ntfy server, with ntfy.sh as a fallback. Not yet released: Contacts, Communications, Library and Control in the app, under More; approving a reply after the screen lock or a fingerprint (the phone never sends); sharing a link or text to the Library; and a count of which apps interrupt you, kept on the phone only. |
 
 On a wide screen the room strip names each room; on a phone the open room shows its icon and name, and the others an
 icon only.
 
-The MCP apps' labels are Swedish by default (Start = Start, Arbete = Work, Dagbok = Journal, Inköp = Shopping, Kommunikation = Communications, Minne och kontroll = Memory and control).
+The MCP apps' labels are Swedish by default (Start = Home, Arbete = Work, Dagbok = Journal, Kontakter = Contacts, Inköp = Shopping, Kommunikation = Communications, Bibliotek = Library, Minne och kontroll = Memory and control).
 Set `SIDEKICK_MCP_APP_LOCALE=en` on the server for English. The Android app has its own language setting; see
 [Languages](docs/reference/languages.md#the-android-app).
 
@@ -97,14 +101,15 @@ Claude works through a curated set of MCP tools, so you ask in plain language an
 - **Journal:** `write_journal_entry`, `get_journal_day` and `list_journal_entries`, and `set_daily_journal_summary` for a day's summary.
 - **Contacts:** `list_contacts`, `create_contact` and `get_contact_context`, with links to tasks and projects.
 - **Communications:** `get_communications` and `get_communication_item`, `save_communication_items` to record or update matters, and `save_communication_draft` for a reply draft.
+- **Library (not yet released):** `save_to_library`, `list_library` and `search_library`, `save_library_page` for a wiki page, and `propose_review_facts` for cards to remember.
 - **Priorities:** `get_priorities` and `set_priorities` (at most three changes per call).
 - **Shopping:** `get_shopping_list`, `add_shopping_items` and `set_shopping_items_purchased`.
 - **AI steps:** `set_ai_plan` and `get_ai_plan`, `start_ai_step` and `review_ai_step_result`.
 - **Automations and suggestions:** `save_automation` drafts one, `start_automation_run` and `record_automation_results` run it, `list_suggestions` and `decide_suggestions` (at most three at a time, when you ask) handle what it found, and `undo_suggestion` takes an approval back.
 - **Control and memory:** `move_to_trash` and `restore_from_trash`, `list_connections`, and `recall_memory` when the optional memory is on.
 
-Some decisions are yours alone: approving an AI plan, an automation or a group of safe suggestions happens in the room,
-not through a tool Claude can call. The app proves the decision to the server with a signed, single-use ticket that is valid
+Some decisions are yours alone: approving an AI plan, an automation, a group of safe suggestions or (not yet released)
+a reply in Communications happens in the room, not through a tool Claude can call. The app proves the decision to the server with a signed, single-use ticket that is valid
 for 15 minutes.
 
 ### App Tools: Claude inside the room

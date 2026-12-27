@@ -124,16 +124,16 @@ if [ "$DO_WEBSITE" -eq 1 ] && need_tool npm website; then
     done
   fi
   # The Playwright Chromium of the website check: `install --dry-run` lists where each browser belongs; install only when
-  # one of those places is missing.
+  # one of those places is missing. The binary is the one `npm ci` installed from the lockfile, so nothing is fetched by name.
   if [ -d website/node_modules/playwright ]; then
     missing_browser=0
     while IFS= read -r location; do
       [ -d "$location" ] || missing_browser=1
-    done < <(npm --prefix website exec -- playwright install --dry-run chromium 2>/dev/null |
+    done < <(website/node_modules/.bin/playwright install --dry-run chromium 2>/dev/null |
       sed -n 's/^ *Install location: *//p')
     if [ "$missing_browser" -eq 1 ]; then
-      echo "+ npm --prefix website exec -- playwright install chromium"
-      if npm --prefix website exec -- playwright install chromium; then
+      echo "+ website/node_modules/.bin/playwright install chromium"
+      if website/node_modules/.bin/playwright install chromium; then
         note browsers "installed (Chromium for the website check)"
       else
         note browsers "FAILED: playwright install chromium"

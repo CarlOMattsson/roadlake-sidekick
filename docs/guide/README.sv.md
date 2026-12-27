@@ -23,9 +23,11 @@ Det effektivaste sättet att använda Sidekick är att prata med Claude i röstl
 
 ## Rummen visar och låter dig klicka
 
-Det finns fyra rum, Arbete, Dagbok, Kontakter och Inköp, och dessutom Kontroll, med rubriken "Minne och kontroll". Ett rum är en vy som Claude visar inne i samtalet. Där bockar du av, byter datum, skriver för hand och bläddrar mellan poster.
+Rummen är Start, Arbete, Dagbok, Inköp och Kontakter, och dessutom Kontroll, med rubriken "Minne och kontroll". Ett rum är en vy som Claude visar inne i samtalet. Där bockar du av, byter datum, skriver för hand och bläddrar mellan poster.
 
-Överst i varje rum finns en remsa med de fyra rummen, så du kan byta rum utan att fråga Claude. "Minne och kontroll", sist i menyn ⋯ i varje rum, öppnar Kontroll på Sidekicks minne.
+Två rum till är avstängda tills servern namnger dem i `SIDEKICK_ENABLED_ROOMS`: Kommunikation, för de samtal som väntar på dig, och Bibliotek, för det du vill läsa och minnas. Biblioteket finns på `main` men inte i någon release än.
+
+Överst i varje rum finns en remsa med Start, Arbete, Dagbok och Inköp, och en sista ruta, "Mer", som öppnar Kontakter och de två valfria rummen. Så kan du byta rum utan att fråga Claude. "Minne och kontroll", sist i menyn ⋯ i varje rum, öppnar Kontroll på Sidekicks minne.
 
 ## Kort i samtalet och helskärm
 
@@ -51,10 +53,13 @@ Rummens etiketter är svenska som förval. Sätt `SIDEKICK_MCP_APP_LOCALE=en` p�
 
 | Svenska | Engelska |
 | --- | --- |
+| Start | Home |
 | Arbete | Work |
 | Dagbok | Journal |
-| Kontakter | Contacts |
 | Inköp | Shopping |
+| Kontakter | Contacts |
+| Kommunikation | Communications |
+| Bibliotek | Library |
 | Minne och kontroll | Memory and control |
 
 Android-appen har en egen språkinställning. [Läs mer om språk i rummen, appen och servern](../reference/languages.sv.md).

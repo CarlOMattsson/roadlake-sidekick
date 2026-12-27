@@ -4429,7 +4429,6 @@
             "anyOf": [
               {
                 "items": {
-                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                   "enum": [
                     "create_task",
                     "create_contact"
@@ -4473,7 +4472,6 @@
             "anyOf": [
               {
                 "items": {
-                  "description": "What a suggestion may do. Every member is undoable and stays inside Sidekick.",
                   "enum": [
                     "create_task",
                     "create_contact"

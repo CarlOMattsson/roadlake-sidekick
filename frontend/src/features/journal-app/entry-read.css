@@ -191,6 +191,7 @@
 /* Under the phone's writing head the text needs no reserve for a bar at the foot: six lines, so the word count follows
    a short note closely instead of floating under an empty page. */
 .sidekick-journal .journal-write-head ~ .journal-focus-text {
+  --journal-text-min: 6lh;
   min-height: 6lh;
 }
 /* Where the field grows with its text the page scrolls, not the field. */
@@ -198,6 +199,22 @@
   .sidekick-journal .journal-focus-text {
     max-height: none;
     overflow-y: hidden;
+  }
+}
+/* On a phone the text grows only to what the window shows between the bands, and scrolls inside itself past that: the
+   field is then in view as a whole while it is written in, so the page stands still and the word count, the key points
+   and Save follow close under it. At least three lines, whatever large text leaves. Only in fullscreen: an inline frame
+   takes its height from its content, and a bound from the window would shrink it in a loop. */
+@container sk-frame (max-width: 32rem) {
+  .sidekick-journal.journal-fullscreen .journal-focus .journal-focus-text {
+    --journal-text-max: max(
+      3lh,
+      100dvh - var(--journal-band-top, 6rem) - var(--sk-foot-reserve, 0px) -
+        var(--journal-focus-bar-h, 0px) - var(--sk-s5)
+    );
+    min-height: min(var(--journal-text-min, 8lh), var(--journal-text-max));
+    max-height: var(--journal-text-max);
+    overflow-y: auto;
   }
 }
 /* The fields' names: small and quiet above each field, kept while text is typed. 4 to the
@@ -248,11 +265,39 @@
 .sidekick-journal .journal-write-head > * {
   background: var(--color-background-primary, Canvas);
 }
-/* A field that takes focus scrolls into view under the head, whose height the form measures (use-band-height.ts). */
-.sidekick-journal :is(.journal-focus-title, .journal-focus-text) {
+/* What lies over the page above the form: the strip and the writing head, whose height the form measures (entry-focus.tsx
+   useWritingBands, which reads this sum back in pixels for the page's scroll padding). The appended form scrolls into
+   view under it. */
+.sidekick-journal .journal-focus {
   scroll-margin-block-start: calc(
     var(--sk-sticky-top, 0px) + var(--journal-write-head-h, 0px) + var(--sk-s2)
   );
+}
+/* While something is written the page scrolls between the bands: the strip and the writing head above, the bar with Save
+   and Cancel (or the memory choice), the tone that fades the text above it and the host's reply field below. The browser
+   brings the caret into view inside this padding, and without it the line being written stopped behind the bar. It
+   stands in for the controls' own margins, so nothing is counted twice. */
+html:has(.sidekick-journal .journal-focus:focus-within) {
+  scroll-padding-block: var(--journal-band-top, 0px)
+    calc(
+      var(--sk-foot-reserve, 0px) + var(--journal-focus-bar-h, 0px) +
+        var(--sk-s5)
+    );
+}
+/* A detail that the host's fixed frame makes scroll by itself (split-layout.css) stands under the strip already. */
+:is([data-pane="detail"], [data-pane="drawer"]):has(
+  .sidekick-journal .journal-focus:focus-within
+) {
+  scroll-padding-block: var(--sk-s2)
+    calc(
+      var(--sk-foot-reserve, 0px) + var(--journal-focus-bar-h, 0px) +
+        var(--sk-s5)
+    );
+}
+.sidekick-journal
+  .journal-focus:focus-within
+  :is(button, input, select, textarea) {
+  scroll-margin-block: 0;
 }
 .sidekick-journal .journal-write-bar {
   display: flex;
@@ -331,20 +376,10 @@
   padding-block: var(--sk-s2);
   background: var(--color-background-primary, Canvas);
 }
-/* Under the phone's writing head the line being typed stays above the bar: the browser brings the caret into view, and
-   without this it stopped behind the bar. As high as the bar with what the choice means under it and the tone above it. */
-html:has(.sidekick-journal .journal-write-head ~ .journal-focus-bar) {
-  scroll-padding-block-end: calc(
-    var(--sk-foot-reserve, 0px) + min(8.5rem, 30dvh)
-  );
-}
-/* A small phone with the keyboard up: what is left belongs to the text, so the choice follows it instead. */
+/* A small phone with the keyboard up: what is left belongs to the text, so the bar follows it instead. */
 @media (max-height: 400px) {
-  .sidekick-journal .journal-write-head ~ .journal-focus-bar {
+  .sidekick-journal .journal-focus-bar {
     position: static;
-  }
-  html:has(.sidekick-journal .journal-write-head ~ .journal-focus-bar) {
-    scroll-padding-block-end: var(--sk-foot-reserve, 0px);
   }
 }
 @container scroll-state(stuck: bottom) {

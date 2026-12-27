@@ -6,13 +6,66 @@ All notable changes to Roadlake Sidekick are listed here. The format follows
 
 ## [Unreleased]
 
+Everything in this section is on `main` and not in a release yet.
+
 ### Upgrade notes
 
-- If you run your own Caddy (`--profile vps`), copy `deploy/selfhost/Caddyfile.example` over your `Caddyfile` again.
+- The next release has two one-way (`contract`) database migrations, `130_push_review_reminders` and
+  `137_communication_attachments`. Each replaces database constraints with wider ones. The other new migrations (129,
+  131 to 136) only add tables and columns. A 0.3.0 image keeps working on the database after migration 130; after
+  migration 137 it does not, as described below.
+- Take a backup before you update. The updater takes one itself, and it stops before a one-way migration unless you
+  allow it with `--allow-breaking-migration`.
+- Do not go back to an earlier image alone after migration 137, once a reply in Communications has had attachments or
+  has been set to be saved as a draft. An earlier image starts on the newer database but shows such a reply as an
+  ordinary one. Fix forward, or restore the backup taken before the update together with the previous image. The
+  rollback of migration 137 refuses to run while such replies exist. See
+  [Update Sidekick](docs/operate/update.md).
+- If you run your own Caddy (`--profile vps`), copy `deploy/selfhost/Caddyfile.example` over your `Caddyfile` again. It
+  has new routes for the Android app: the rooms on the phone, the Library, the watch's pairing, and moving a
+  Communications matter to the trash and back. Without them the phone gets 404 on those.
 - If you left `SIDEKICK_MCP_OAUTH_SCOPES` empty or unset, the Claude connector now gets more scopes (see Changed). Reconnect the connector to receive them.
+- The `memory` profile now pins Hindsight 1.3.1 (0.3.0 pinned 1.2.3). Hindsight migrates its own volume when it starts
+  on the newer version, and an older Hindsight does not start on the migrated volume. Archive the volume first; see
+  [Memory](docs/operate/memory.md).
 
 ### Added
 
+- Library, off unless `library` is named in `SIDEKICK_ENABLED_ROOMS` and turned on in the room's settings: a place for
+  articles, pages and texts you want to read or keep. Claude reads a page and saves the cleaned text, you mark how far
+  you have read and what to read next, and Claude keeps wiki pages that link the sources by topic. The server never
+  fetches an address itself.
+- Repetition: Claude proposes short question and answer cards from a source, you choose which to keep, and the Start
+  room shows the cards that are due each day. Both sides of a card are shown in the app only. A paired phone gets at
+  most one reminder a day, which carries the number of due cards and no text.
+- Library in Obsidian: the automation worker can mirror the Library as Markdown files to a folder in an Obsidian
+  vault and take in pages saved there with Obsidian Web Clipper. Off until you set it up; see
+  [Open the library in Obsidian](docs/operate/library-vault.md).
+- Communications: you approve a reply in the room, as it would go, with its recipients, subject and thread. The
+  approval covers that exact reply, and any change to it takes the approval back and says what changed. Claude is then
+  given the approved text once and sends it through its own connector. Sidekick itself still never sends.
+- Communications: a reply can list up to 10 attachments, as file name, type and size. Sidekick stores no file. The
+  room shows the attachments before you approve, and a change to them takes the approval back.
+- Communications: a reply can be saved as a draft at the mail service instead of being sent. That needs its own
+  approval, and approving a draft does not approve sending. A reply that waits as a draft is shown as not sent, in the
+  matter and on Start.
+- Communications: for Gmail and Outlook the room can keep a short excerpt of the source next to a matter for at most 24
+  hours, when `SIDEKICK_COMMUNICATIONS_CONTEXT` names the source. It is off by default.
+- Communications: resolving a matter or moving it to the trash takes the approval of its reply back, and the approval
+  does not return when the matter is reopened or restored.
+- Android: every room the server shows is now in the app. Contacts, Communications, Library and Control stand under
+  More, next to Start, Work, Journal and Shopping. The phone asks for the screen lock or a fingerprint before you
+  approve a reply, an automation or an AI plan, revoke a connection or delete something for good. The phone never
+  sends a reply.
+- Android: a Communications matter can be moved to the trash, undone and restored from the phone.
+- Android: Settings, Interruptions counts which apps and channels send notifications, and which of them make a sound
+  or vibrate. It is off until you give notification access, needs Android 10 or newer, and works on the phone alone.
+  The counts are encrypted on the phone. No message text, title or sender is kept, and nothing is sent to your server
+  or to Claude.
+- Android: Switch phones shows what the old phone still holds (changes waiting to be sent, refused changes and drafts)
+  before you disconnect it.
+- Android: an entry you have begun in the Journal is kept as an encrypted draft on the phone, and an entry that waits
+  to be sent can be read without a network.
 - Android: a reminder for a due task has the buttons Done and Tomorrow, which work without opening the app and wait for
   a network when there is none. A phone paired before this release shows only Done until you run
   `python -m sidekick.companion.cli grant --device-id ID --scope companion:tasks:reschedule`.
@@ -25,9 +78,37 @@ All notable changes to Roadlake Sidekick are listed here. The format follows
   partly done, postponed, outdated or round done. A suggestion never sends anything. The card is shown in the Claude app
   and on Android.
 - Android: the Start view shows Communications matters and priority levels.
+- Journal: a new entry can be kept out of memory from its first save, in the day view and in the phone's share sheet.
+- Journal: the day picker shows how many notes each day holds.
+- Work: agenda rows say how many steps a task has left.
+- Off-site backups: an optional script sends the encrypted backups to a place off the server, through rclone or to a
+  mounted folder, checks each upload and reports when the newest copy is too old. See
+  [Keep an off-site copy of your backups](docs/operate/offsite-backup.md).
+- `memory-worker --retry-parked` gives memory rows that were set aside after repeated failures another try.
 
 ### Changed
 
+- Suggestions: when several are approved together, each row shows what that suggestion would save and the name of its
+  project. A suggestion counts in the group only when all of it can be read there or you have opened it, and one with a
+  field the app does not know is left for review.
+- Cards in the chat are shorter. A single suggestion can be approved on its card only when the card shows all of it;
+  otherwise the button is Review. An automation is approved in the full view, where its whole instruction is shown.
+- Library: the card where you choose among proposed facts shows each answer in full before it can be chosen. A fact
+  you have not read is neither made a card nor dropped; it comes back with the next choice.
+- Communications: an open matter is read again when you come back to the app. A reply that changed while it was on
+  screen says so and cannot be approved until you have seen the change.
+- Work: when a task was changed somewhere else while you edited it, the app says what changed and keeps what you were
+  writing.
+- Work: a step you tick off and then undo, or whose task is reopened, goes back to the status it had before, not
+  always to "to do".
+- Work: all overdue tasks are moved at once, with Undo, instead of after a question.
+- Journal on a phone: the text field of a long entry scrolls inside itself, so Save stays in reach, and the line you
+  are writing stays clear of the keyboard, the Save bar and the room strip.
+- Android and the watch, writing without a network: a purchase or an edit whose request may have reached the server is
+  treated as tried, so it is not written twice and a later edit is not merged into it. Undoing a purchase that waits
+  is sent only after the purchase is known to have been applied. A purchase the server refused stays on its row until
+  you settle it.
+- Android: the app can ask the server whether a change that got no answer was recorded, instead of guessing.
 - The automation worker no longer catches up one task per missed period. A scheduled process that missed several
   periods (the worker was down, or this is its first start on a server that has run for weeks) gets one task, for the
   latest due period, and its schedule moves to the next future period. The skipped periods are listed in the activity
@@ -36,11 +117,17 @@ All notable changes to Roadlake Sidekick are listed here. The format follows
   already paired. Watches and devices paired with a narrower preset are not changed.
 - With `SIDEKICK_MCP_OAUTH_SCOPES` empty or unset, the Claude connector gets every scope except `ai:run`,
   `automation:run` and `license:write`. The manager no longer requires the variable to be set.
+- Owner exports and backups carry the Library, the repetition cards and the attachment details of replies.
 
 ### Fixed
 
 - The example Caddyfile now forwards every route the Android app calls. The Start view, the suggestion inbox and reading a
   journal photo answered 404 behind it.
+- Communications: an approved reply is not handed out a second time after its matter was resolved, trashed or changed,
+  also when the matter was reopened or restored soon afterwards.
+- Communications: the temporary source excerpt disappears from the screen the moment its time is up.
+- Communications: a reply text with characters you cannot see is refused, and the refusal names them.
+- Start: after Undo, the focus goes to the task that came back.
 
 ## [0.3.0] - 2026-12-02
 

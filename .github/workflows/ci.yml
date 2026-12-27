@@ -21,14 +21,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
+  # The backend is split so that no job takes long: `backend` runs the checks that are not the suite, `backend-tests`
+  # runs the suite in equal parts side by side, and `backend-coverage` applies the coverage threshold to the whole.
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       SIDEKICK_ENVIRONMENT: test
       TZ: UTC
-      # pytest-xdist workers; each gets its own database sidekick_test_w0..w(N-1), as tools/test-db-pool.sh does.
-      SIDEKICK_TEST_WORKERS: "4"
       SIDEKICK_TEST_DATABASE_URL: postgresql+psycopg://sidekick_app:sidekick_app@127.0.0.1:55433/sidekick_test
       SIDEKICK_TEST_MIGRATION_DATABASE_URL: postgresql+psycopg://sidekick_migrator:sidekick_migrator@127.0.0.1:55433/sidekick_test
       SIDEKICK_TEST_ADMIN_DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:55433/sidekick_test
@@ -40,7 +40,80 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres
         ports: ["55433:5432"]
+        # The data lives in memory, as in deploy/compose.test.yaml: the suite empties the tables before nearly every
+        # test, and a disposable database has nothing to keep.
         options: >-
+          --tmpfs /var/lib/postgresql
+          --health-cmd "pg_isready -U postgres -d sidekick_test"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "0.11.8", enable-cache: true }
+      - run: uv sync --project backend --frozen --all-groups
+      - name: Create bounded database roles
+        run: docker exec -i "${{ job.services.postgres.id }}" psql -v ON_ERROR_STOP=1 -U postgres -d sidekick_test -f /dev/stdin < deploy/postgres-init.test-only.sql
+      - name: Apply migrations explicitly
+        run: uv run --project backend yoyo apply --batch --database "$SIDEKICK_TEST_MIGRATION_DATABASE_URL" migrations
+      - run: uv run ruff format --check . ../tools/workctl
+        working-directory: backend
+      - run: uv run ruff check --no-cache . ../tools/workctl
+        working-directory: backend
+      - run: uv run pyright
+        working-directory: backend
+      # Wall-clock bounds run alone and serially, so another worker's load cannot inflate them; the
+      # bounds are generous (a structural regression, not runner noise). The deterministic guards
+      # (statement counts) run in backend-tests.
+      - name: Performance tests
+        run: uv run pytest -q --full -m performance
+        working-directory: backend
+      # Policy tests read the repository's own source, docs and config (layering, language, version sync, no constant secrets).
+      # They run on their own so a rule violation is named as such, and the step needs no database.
+      - name: Policy tests
+        run: uv run pytest -q --full -m policy
+        working-directory: backend
+      # The reviewed baselines under contracts/reviewed/ are accepted artifacts and are
+      # never regenerated; the suite in backend-tests compares them with the running implementation.
+      # Only the single snapshot of the current surface is regenerated and diffed.
+      - name: Verify the contract snapshot and the generated references are regenerated, not drifting
+        run: |
+          uv run --project backend python -m sidekick.api.export_openapi --output contracts/openapi.generated.json
+          uv run --project backend python -m sidekick.mcp.export_contract --output contracts/mcp-tools.generated.json
+          uv run --project backend python -m sidekick.api.export_companion_contract --output contracts/companion-api.generated.json
+          git diff --exit-code -- contracts
+          uv run --project backend python -m sidekick.mcp.export_tool_reference --check
+          uv run --project backend python -m sidekick.export_reference --check
+
+  backend-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      SIDEKICK_ENVIRONMENT: test
+      TZ: UTC
+      # pytest-xdist workers; each gets its own database sidekick_test_w0..w(N-1), as tools/test-db-pool.sh does.
+      SIDEKICK_TEST_WORKERS: "4"
+      # Python 3.13 measures line coverage much faster through sys.monitoring than through the default tracer.
+      COVERAGE_CORE: sysmon
+      SIDEKICK_TEST_DATABASE_URL: postgresql+psycopg://sidekick_app:sidekick_app@127.0.0.1:55433/sidekick_test
+      SIDEKICK_TEST_MIGRATION_DATABASE_URL: postgresql+psycopg://sidekick_migrator:sidekick_migrator@127.0.0.1:55433/sidekick_test
+      SIDEKICK_TEST_ADMIN_DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:55433/sidekick_test
+    services:
+      postgres:
+        image: postgres:18.6-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+        env:
+          POSTGRES_DB: sidekick_test
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports: ["55433:5432"]
+        # The data lives in memory, as in deploy/compose.test.yaml: the suite empties the tables before nearly every
+        # test, and a disposable database has nothing to keep.
+        options: >-
+          --tmpfs /var/lib/postgresql
           --health-cmd "pg_isready -U postgres -d sidekick_test"
           --health-interval 2s --health-timeout 3s --health-retries 20
     steps:
@@ -60,40 +133,44 @@ jobs:
           done
       - name: Apply migrations explicitly
         run: uv run --project backend yoyo apply --batch --database "$SIDEKICK_TEST_MIGRATION_DATABASE_URL" migrations
-      - run: uv run ruff format --check . ../tools/workctl
+      # Each shard is a fixed part of the collected tests (backend/tests/support/sharding.py); together they are the
+      # whole suite. The threshold is applied in backend-coverage.
+      - run: uv run pytest -q --full -n "$SIDEKICK_TEST_WORKERS" --dist loadgroup --shard "${{ matrix.shard }}/${{ strategy.job-total }}" -m "not policy and not performance" --cov=sidekick --cov-report= --durations=25
         working-directory: backend
-      - run: uv run ruff check --no-cache . ../tools/workctl
+        env:
+          COVERAGE_FILE: coverage-shard-${{ matrix.shard }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-coverage-${{ matrix.shard }}
+          path: backend/coverage-shard-${{ matrix.shard }}
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  backend-coverage:
+    # The threshold holds for the whole suite, so it is applied to the data of all shards put together.
+    needs: backend-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "0.11.8", enable-cache: true }
+      - run: uv sync --project backend --frozen --all-groups
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: backend-coverage-*
+          merge-multiple: true
+          path: backend/coverage-shards
+      - run: uv run coverage combine coverage-shards/coverage-shard-*
         working-directory: backend
-      - run: uv run pyright
+      - run: uv run coverage report --skip-covered --fail-under=90
         working-directory: backend
-      - run: uv run pytest -q --full -n "$SIDEKICK_TEST_WORKERS" --dist loadgroup -m "not policy and not performance" --cov=sidekick --cov-fail-under=90
-        working-directory: backend
-      # Wall-clock bounds run alone and serially, so another worker's load cannot inflate them; the
-      # bounds are generous (a structural regression, not runner noise). The deterministic guards
-      # (statement counts) run in the step above.
-      - name: Performance tests
-        run: uv run pytest -q --full -m performance
-        working-directory: backend
-      # Policy tests read the repository's own source, docs and config (layering, language, version sync, no constant secrets).
-      # They run on their own so a rule violation is named as such, and the step needs no database.
-      - name: Policy tests
-        run: uv run pytest -q --full -m policy
-        working-directory: backend
-      # The reviewed baselines under contracts/reviewed/ are accepted artifacts and are
-      # never regenerated; the suite above compares them with the running implementation.
-      # Only the single snapshot of the current surface is regenerated and diffed.
-      - name: Verify the contract snapshot and the generated references are regenerated, not drifting
-        run: |
-          uv run --project backend python -m sidekick.api.export_openapi --output contracts/openapi.generated.json
-          uv run --project backend python -m sidekick.mcp.export_contract --output contracts/mcp-tools.generated.json
-          uv run --project backend python -m sidekick.api.export_companion_contract --output contracts/companion-api.generated.json
-          git diff --exit-code -- contracts
-          uv run --project backend python -m sidekick.mcp.export_tool_reference --check
-          uv run --project backend python -m sidekick.export_reference --check
 
   frontend:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       # What the runner has anyway, stated so that the local gate (tools/check-all.sh) can say the same.
       TZ: UTC
@@ -115,6 +192,25 @@ jobs:
         working-directory: frontend
       - run: npm run typecheck
         working-directory: frontend
+
+  frontend-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # What the runner has anyway, stated so that the local gate (tools/check-all.sh) can say the same.
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          {
+            node-version-file: .node-version,
+            cache: npm,
+            cache-dependency-path: frontend/package-lock.json,
+          }
+      - run: npm ci
+        working-directory: frontend
       # The mobile bundle is built before the unit tests: mobile-csp.test.ts checks the built page and fails
       # (in CI) when it is missing.
       - run: npm run build:mobile
@@ -124,12 +220,56 @@ jobs:
       # The same view tests again with the Preact aliases of the shipped bundle (see vitest.mcp-app-preact.config.ts).
       - run: npm run test:mcp-app:preact
         working-directory: frontend
-      # The runner's zone is UTC; the views count days on the owner's calendar, so the unit tests run once more in a zone
-      # that differs from both UTC and the owner's.
+
+  frontend-unit-timezone:
+    # The runner's zone is UTC; the views count days on the owner's calendar, so the unit tests run once more in a zone
+    # that differs from both UTC and the owner's.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: America/Los_Angeles
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          {
+            node-version-file: .node-version,
+            cache: npm,
+            cache-dependency-path: frontend/package-lock.json,
+          }
+      - run: npm ci
+        working-directory: frontend
+      # The mobile bundle is built before the unit tests: mobile-csp.test.ts checks the built page and fails
+      # (in CI) when it is missing.
+      - run: npm run build:mobile
+        working-directory: frontend
       - run: npm test
         working-directory: frontend
-        env:
-          TZ: America/Los_Angeles
+
+  mcp-app-browser:
+    # The browser specs of the "main" project, in equal parts side by side.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      # What the runner has anyway, stated so that the local gate (tools/check-all.sh) can say the same.
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          {
+            node-version-file: .node-version,
+            cache: npm,
+            cache-dependency-path: frontend/package-lock.json,
+          }
+      - run: npm ci
+        working-directory: frontend
       # The MCP App browser probes read backend/src/sidekick/mcp/apps/sidekick.html, so the
       # resource is rebuilt from source before any probe runs, and the checked-in copy (which
       # the backend image ships) must equal that build. A probe can then never pass on stale HTML.
@@ -140,7 +280,37 @@ jobs:
       # The browser tests run in the Playwright image pinned in tools/ci-images.sh, the same one that
       # tools/check-all.sh uses locally, so browser build and fonts (they decide card heights) are identical.
       - name: MCP App browser tests (Playwright image)
-        run: bash tools/playwright-docker.sh npx playwright test --config playwright.mcp-app.config.ts
+        run: bash tools/playwright-docker.sh npx playwright test --config playwright.mcp-app.config.ts --project=main --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  mcp-app-audit:
+    # What must not share a machine with the other browser specs: the CPU-throttled measurements, then the mobile audit.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # What the runner has anyway, stated so that the local gate (tools/check-all.sh) can say the same.
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          {
+            node-version-file: .node-version,
+            cache: npm,
+            cache-dependency-path: frontend/package-lock.json,
+          }
+      - run: npm ci
+        working-directory: frontend
+      # The MCP App browser probes read backend/src/sidekick/mcp/apps/sidekick.html, so the
+      # resource is rebuilt from source before any probe runs, and the checked-in copy (which
+      # the backend image ships) must equal that build. A probe can then never pass on stale HTML.
+      - run: npm run build:mcp-app
+        working-directory: frontend
+      - name: Checked-in MCP App resource matches the source build
+        run: git diff --exit-code -- backend/src/sidekick/mcp/apps/sidekick.html
+      # --no-deps: the "main" project that "perf" depends on locally runs in mcp-app-browser.
+      - name: MCP App performance tests (Playwright image)
+        run: bash tools/playwright-docker.sh npx playwright test --config playwright.mcp-app.config.ts --project=perf --no-deps
       # The mobile audit runs on the same simulated host.
       - name: Mobile audit (simulated MCP host, Playwright image)
         run: bash tools/playwright-docker.sh npx playwright test --config playwright.mobile-audit.config.ts
@@ -191,6 +361,16 @@ jobs:
         working-directory: frontend
       - run: npx cap sync android
         working-directory: frontend
+      # Maven Central limits requests from shared runners (HTTP 429), which fails the build before anything has run.
+      # Resolving the plugins runs no task of the project, so it can be tried again; the build and tests run once.
+      - name: Resolve the Gradle plugins
+        run: |
+          for wait in 30 90; do
+            ./gradlew --quiet help && exit 0
+            sleep "$wait"
+          done
+          ./gradlew --quiet help
+        working-directory: frontend/android
       - run: ./gradlew :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug :attention:ktlintCheck :attention:testDebugUnitTest :attention:lintDebug :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
         working-directory: frontend/android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -236,6 +416,16 @@ jobs:
         working-directory: frontend
       - run: npx cap sync android
         working-directory: frontend
+      # Maven Central limits requests from shared runners (HTTP 429), which fails the build before anything has run.
+      # Resolving the plugins runs no task of the project, so it can be tried again; the build and tests run once.
+      - name: Resolve the Gradle plugins
+        run: |
+          for wait in 30 90; do
+            ./gradlew --quiet help && exit 0
+            sleep "$wait"
+          done
+          ./gradlew --quiet help
+        working-directory: frontend/android
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

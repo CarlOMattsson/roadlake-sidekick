@@ -144,6 +144,9 @@ class CommunicationStoreProtocol(DeliveryStoreProtocol, Protocol):
     def save_item(
         self, session: TxSession, item: Item, expected_version: int | None = None
     ) -> None: ...
+    def withdraw_approvals(
+        self, session: TxSession, owner_id: UUID, item_id: UUID, now: datetime
+    ) -> None: ...
     def list_items(
         self,
         session: TxSession,
@@ -908,15 +911,17 @@ class _SaveRun:
             self.store.save_item(self.session, updated, row.expected_version)
             self._audit(updated, "updated")
             self._drop_context_when_left(current, updated)
+            if _resolves(current, updated):
+                self.store.withdraw_approvals(
+                    self.session, self.actor.user_id, updated.id, self.now
+                )
         self.results.append((item_id, False, updated is not current))
 
     def _drop_context_when_left(self, before: Item, after: Item) -> None:
         """Source text does not outlive what it was kept for: it is erased outright (never through
         the trash) when the matter is resolved or moves to another source."""
 
-        left = after.source_kind is not before.source_kind or (
-            after.state is ItemState.RESOLVED and before.state is not ItemState.RESOLVED
-        )
+        left = after.source_kind is not before.source_kind or _resolves(before, after)
         if left and self.store.delete_context(self.session, self.actor.user_id, after.id):
             self.store.append_audit(
                 self.session,
@@ -946,6 +951,10 @@ class _SaveRun:
             target_id=item.id,
             correlation_id=self.correlation_id,
         )
+
+
+def _resolves(before: Item, after: Item) -> bool:
+    return after.state is ItemState.RESOLVED and before.state is not ItemState.RESOLVED
 
 
 def _moment(value: object) -> datetime:

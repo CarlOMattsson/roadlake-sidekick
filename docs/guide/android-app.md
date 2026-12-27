@@ -2,12 +2,16 @@
 
 [Svenska](android-app.sv.md)
 
-<!-- description: The Android app shows Work, Journal and Shopping from the same server as Claude. What the app does, what it does not do, and how to get started. -->
+<!-- description: The Android app shows the rooms from the same server as Claude. What the app does, what it does not do, and how to get started. -->
 
 The Android app is a second surface for the same Sidekick server, next to Claude. It shows the same records from the same database. From the first release on, every release on GitHub Releases carries a signed APK, `sidekick-X.Y.Z.apk`, that you install directly. You can also build the app yourself from the source code.
 
 :::note[First release]
 The app is in daily use on a real phone against a real server. It is also built and tested automatically, including on an emulator.
+:::
+
+:::note[Ahead of the release]
+This page describes the app as it is on `main`. The 0.3.0 APK does not have these yet: the rooms under More, Library in the share sheet, Interruptions, and the count on the "Switch phones" screen.
 :::
 
 ## What the app does
@@ -16,7 +20,9 @@ The app is in daily use on a real phone against a real server. It is also built 
 - **Work:** today's agenda, projects, tasks and steps. You can read them, check them off and reopen them, add a task with + and change a task's title, note, due date, place and priority, and change a project's title, status, description and dates. Claude is still the main way in; the forms are for when you cannot talk.
 - **Shopping:** lists and items. You can create lists, add, edit, tick off and undo.
 - **Journal:** read days and entries, and write or edit entries by hand.
-- **Share to Sidekick:** share a link or a text from another app to Sidekick. A small sheet shows what you shared and a title you can edit. You choose Task, Today's journal or, when the server has the Library turned on, Library. Nothing is written until you press Save. A shared link starts on Library when it is offered. Without a network the save waits on the phone and is sent when there is one (a Library save and a journal entry wait in an encrypted file that is removed once the server has taken them), and a save the server refuses stays visible with its title, to copy, try again or remove. A phone paired before the Library existed needs one permission once: `python -m sidekick.companion.cli grant --device-id ID --scope companion:library:write`. Without it the sheet says so and keeps your text. The app has no Library screen yet.
+- **Share to Sidekick:** share a link or a text from another app to Sidekick. A small sheet shows what you shared and a title you can edit. You choose Task, Today's journal or, when the server has the Library turned on, Library. Nothing is written until you press Save. A shared link starts on Library when it is offered. Without a network the save waits on the phone and is sent when there is one (a Library save and a journal entry wait in an encrypted file that is removed once the server has taken them), and a save the server refuses stays visible with its title, to copy, try again or remove. A phone paired before the Library existed needs one permission once: `python -m sidekick.companion.cli grant --device-id ID --scope companion:library:write`. Without it the sheet says so and keeps your text.
+- **More:** the last cell of the room bar opens Contacts, Control and, when the server has them turned on, Communications and Library. In Communications you can approve a reply; the phone first asks for the screen lock or a fingerprint, and it never sends anything itself. A matter can be moved to the trash, undone and restored. In Library you read your sources and wiki pages; the day's repetition cards are on Start.
+- **Interruptions:** under Settings, a count of which apps and channels send notifications and which of them make a sound or vibrate. It is off until you give notification access, and needs Android 10 or newer. The counts stay encrypted on the phone: no message text, title or sender is kept, and nothing is sent to your server or to Claude. [Read what is counted](../operate/pair-android.md#see-what-interrupts-you).
 - **Trash:** you can move a task, a journal entry or a shopping item to the trash and undo it at once. Under Settings you see what is in the trash, and you can restore it. A task can also be deleted for good there, after a confirmation, if the phone has been given the separate permission for it. A task that still has steps or links must have them removed in Claude first. Journal entries and shopping items can never be deleted for good, not from the app and not from Claude. Deleting for good needs a connection.
 - **The Today widget:** today's tasks on your home screen. [Read about the widget and reminders](today-widget.md).
 - **Settings:** notification status, a test notification, the app's language, what the room bar shows, the phone's connection, switching phones, the option to disconnect the phone and the license key.
@@ -25,8 +31,8 @@ The app is in daily use on a real phone against a real server. It is also built 
 
 - It does not create projects, domains or processes. It does not delete them either, and it does not delete contacts or steps. You do that in Claude.
 - A phone paired earlier with the app preset gets every permission when the server starts; no `grant` is needed. A device paired with its own narrower list keeps it until you grant more.
-- It runs no AI and does not talk to Claude.
-- It does not show Contacts or Control.
+- It does not talk to Claude and runs no AI itself. An AI plan you approve in the app runs on the server.
+- It does not send a reply in Communications. Claude does that through its own connector, after your approval.
 - It does not change tags and has no tag filter, and it does not show the actions on a step.
 - It has no QR scanner and does not ask for the camera.
 - It does not back up its connection or transfer it to a new phone.

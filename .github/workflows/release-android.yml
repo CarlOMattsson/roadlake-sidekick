@@ -57,6 +57,16 @@ jobs:
         working-directory: frontend
       - run: npx cap sync android
         working-directory: frontend
+      # Maven Central limits requests from shared runners (HTTP 429), which fails the build before anything has run.
+      # Resolving the plugins runs no task of the project, so it can be tried again; the build runs once.
+      - name: Resolve the Gradle plugins
+        run: |
+          for wait in 30 90; do
+            ./gradlew --quiet help && exit 0
+            sleep "$wait"
+          done
+          ./gradlew --quiet help
+        working-directory: frontend/android
       - run: ./gradlew :app:assembleRelease
         working-directory: frontend/android
 

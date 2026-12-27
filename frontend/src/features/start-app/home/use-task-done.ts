@@ -3,6 +3,7 @@ import { useRef, useState, type RefObject } from "react";
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { stepsClosedBy } from "../../mcp-apps/step-moves";
 import type { useReceipt } from "../../mcp-apps/ui/receipt";
+import { recordKey } from "../../mcp-apps/ui/split-layout";
 import type { HomeLabels } from "./labels";
 import type { StartTodayRow } from "./model";
 import { withId, withoutId } from "./sets";
@@ -13,7 +14,8 @@ export type TaskDoneState = ReturnType<typeof useTaskDone>;
 /**
  * The ring of a task of today. Ticking sends update_task with the status "completed" against the row's version, once
  * per press (a retry of the same press reuses its idempotency key). The row leaves "Idag" at once, the count with it,
- * and the receipt bar offers Ångra, which writes "todo" back against the version the tick left. A recurring task
+ * and the receipt bar offers Ångra, which writes "todo" back against the version the tick left; the focus then goes to
+ * the task where it stands again, its row or the "Nästa steg" card. A recurring task
  * comes back from the server open again with its next date: the row leaves the same way, and the receipt has no
  * Ångra, because that would have to put the earlier completion on record back too and this page does not hold it.
  * Where the host cannot write the tick the rows have no ring; where it cannot write it back the receipt has no Ångra.
@@ -36,20 +38,23 @@ export function useTaskDone({
   const keys = useRef(new Map<string, PendingKey>());
   const running = useRef(new Set<string>());
 
-  /** One write of a row: `send` is the tool call; the signature keeps its key across a retry of the same press. */
+  /**
+   * One write of a row: `send` is the tool call; the signature keeps its key across a retry of the same press. Resolves
+   * once `done` or `fail` has run.
+   */
   const write = <Reply>(
     id: string,
     signature: string,
     send: (key: string) => Promise<Reply>,
     done: (reply: Reply) => void,
     fail: () => void,
-  ) => {
-    if (running.current.has(id)) return;
+  ): Promise<void> => {
+    if (running.current.has(id)) return Promise.resolve();
     const pending = keyFor(keys.current.get(signature), signature);
     keys.current.set(signature, pending);
     running.current.add(id);
     setBusy((now) => withId(now, id));
-    send(pending.key).then(
+    return send(pending.key).then(
       (reply) => {
         running.current.delete(id);
         keys.current.delete(signature);
@@ -64,10 +69,11 @@ export function useTaskDone({
     );
   };
 
-  const reopen = (row: StartTodayRow, version: number) => {
+  /** Resolves when the row is back, which is when the receipt bar gives it the focus. */
+  const reopen = async (row: StartTodayRow, version: number) => {
     const reopenTask = api.reopen;
     if (!reopenTask) return;
-    write(
+    await write(
       row.id,
       `${row.id}:reopen:${version}`,
       (key) => reopenTask(row.id, version, key),
@@ -76,14 +82,18 @@ export function useTaskDone({
         receipt.show({ message: t.taskReopened(row.title) });
         reload();
       },
-      () => receipt.show({ message: t.reopenFailed }),
+      () => {
+        receipt.show({ message: t.reopenFailed });
+        // The row stays away, and the button that was pressed went with its receipt.
+        titleRef.current?.focus();
+      },
     );
   };
 
   const complete = (row: StartTodayRow) => {
     const completeTask = api.complete;
     if (!completeTask) return;
-    write(
+    void write(
       row.id,
       `${row.id}:complete:${row.version}`,
       (key) => completeTask(row.id, row.version, key),
@@ -94,7 +104,11 @@ export function useTaskDone({
         titleRef.current?.focus();
         const back =
           api.reopen && task.status === "completed"
-            ? { label: t.undo, onUndo: () => reopen(row, task.version) }
+            ? {
+                label: t.undo,
+                onUndo: () => reopen(row, task.version),
+                record: recordKey({ room: "work", view: "task", id: row.id }),
+              }
             : undefined;
         // The steps the tick closed with the task: the answer's own list, else the count the row held (a replay). A
         // recurring task comes back open with its steps reset, so no step was closed and the row's count says nothing.

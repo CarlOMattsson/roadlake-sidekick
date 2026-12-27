@@ -11,19 +11,22 @@ import { keyFor, type PendingKey } from "@/features/mcp-apps/idempotency";
  */
 export const KEY_LIFETIME_MS = 5 * 60_000;
 
+/** When a key was last tried, on both clocks. */
+type Tried = PendingKey & { wall: number; awake: number };
+
 export class TransportKeys {
-  private readonly pending = new Map<
-    string,
-    PendingKey & { triedAt: number }
-  >();
+  private readonly pending = new Map<string, Tried>();
 
   /** The key of the action with this signature: the pending one while it is fresh, else a new one. */
   of(signature: string): string {
-    const now = Date.now();
+    const wall = Date.now();
+    const awake = performance.now();
     const last = this.pending.get(signature);
-    const fresh = last && now - last.triedAt <= KEY_LIFETIME_MS;
+    // The longer of the two: the wall clock counts sleep but can be set back, the other never goes back but may pause.
+    const fresh =
+      last && Math.max(wall - last.wall, awake - last.awake) <= KEY_LIFETIME_MS;
     const { key } = keyFor(fresh ? last : undefined, signature);
-    this.pending.set(signature, { signature, key, triedAt: now });
+    this.pending.set(signature, { signature, key, wall, awake });
     return key;
   }
 

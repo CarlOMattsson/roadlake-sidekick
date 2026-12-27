@@ -1,4 +1,3 @@
-import { useBandHeight } from "../mcp-apps/use-band-height";
 import {
   useCallback,
   useEffect,
@@ -25,7 +24,6 @@ import {
   FocusTitle,
   keepVisible,
   saveKeyName,
-  useKeepFocusedFieldVisible,
 } from "./entry-focus";
 import { entryFitsBody, TEXT_MAX, TITLE_MAX } from "./entry-limits";
 import { KeepOutOfMemoryChoice } from "./entry-memory-choice";
@@ -231,8 +229,6 @@ export function EntryTextForm({
   const textId = useId();
   const errorId = useId();
   const heading = isNew ? t.newEntryHeading : t.appendText;
-  useKeepFocusedFieldVisible(formRef);
-  useBandHeight(formRef, ".journal-write-head", "--journal-write-head-h");
 
   // Focus moves into the form the user just opened, without the browser's own scroll: a new entry opens with the day
   // heading and the form in view (scrolled to the top, no jump to a half-open keyboard); an appended text is

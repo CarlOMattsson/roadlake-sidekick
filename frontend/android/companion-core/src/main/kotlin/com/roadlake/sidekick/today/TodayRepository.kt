@@ -243,7 +243,8 @@ class TodayRepository(
         if (!client.status().paired) return QueuedWrite(EnqueueResult.NOT_PAIRED, null)
         var entry: OutboxEntry? = null
         val current = generation.runIfCurrent(underGeneration) {
-            entry = boxOf(kind).enqueueRecordWrite(kind, subjectId, version, bodyJson, idempotencyKey)
+            val tried = client.mayHaveReached(idempotencyKey)
+            entry = boxOf(kind).enqueueRecordWrite(kind, subjectId, version, bodyJson, idempotencyKey, tried)
         }
         return when {
             !current -> QueuedWrite(EnqueueResult.NOT_PAIRED, null)

@@ -62,6 +62,7 @@ const SPECS = [
   "app-navigation-record-link-mcp-app.spec.ts",
   "meta-line-mcp-app.spec.ts",
   "journal-styles-mcp-app.spec.ts",
+  "journal-writing-mcp-app.spec.ts",
   "ui-family-styles-mcp-app.spec.ts",
   "work-hit-targets-mcp-app.spec.ts",
   "layout-mcp-app.spec.ts",
