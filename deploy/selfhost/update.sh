@@ -27,7 +27,8 @@
 #   4 with every writer stopped, so that no confirmed write is missed: encrypted owner backup with the CURRENT image
 #     (existing sidekick-backup-worker), then a pg_dump snapshot of the whole database, ENCRYPTED (the only way
 #     back from a bad migration)
-#   5 run the explicit migrator, start api and the workers that were running with the new digest
+#   5 run the explicit migrator, start api and the workers that were running with the new digest. Hindsight is never
+#     recreated or upgraded here (it migrates its volume one way): see start_memory_worker.
 #   6 wait for readiness inside the api container (READINESS_PY, the same code as the compose healthcheck): the
 #     running api process answers HTTP (2xx, or the intended 404), and the database answers with the schema at the revision the image expects.
 #     An older image without the readiness module is judged by the HTTP answer alone, so a rollback to it passes.
@@ -94,7 +95,8 @@ policy() { python3 -I "$POLICY_PY" "$@"; }
 # list the updater uses to find which are running, stop them before the migration, start them again with the new
 # (or, on rollback, the previous) image and keep them stopped when a manual restore is needed. A new worker
 # service in compose.yaml is added here and nowhere else. ntfy, caddy and hindsight are other images, not touched
-# (start_api only recreates a running caddy, so that it picks up the current network configuration).
+# (start_api only recreates a running caddy, so that it picks up the current network configuration, and only starts an
+# existing Hindsight container for the memory worker).
 WORKERS=(":automation-worker" "backup:backup" "push:push" "memory:memory-worker" "ai:ai-worker")
 # Run inside the api container; exit 0 = ready. The api healthcheck in compose.yaml holds the same code (a test
 # keeps them equal). 1) The running api process must answer HTTP within 10 s: 2xx, or the intended 404 (the public
@@ -411,7 +413,8 @@ if [ "$mode" = "dry-run" ]; then
      and renamed into place before the migration starts (a snapshot that fails this stops the update); read it back with
      --decrypt-snapshot FILE > out.dump
   5. run migrate with the new image; write release.env
-     (SIDEKICK_API_IMAGE=new, SIDEKICK_API_IMAGE_PREVIOUS=$previous_ref); start api and those workers with the new digest
+     (SIDEKICK_API_IMAGE=new, SIDEKICK_API_IMAGE_PREVIOUS=$previous_ref); start api and those workers with the new digest.
+     Hindsight (memory) is not upgraded: an existing container is kept as it is
   6. wait up to ${HEALTH_TIMEOUT}s for readiness (api process answers HTTP; database answers and schema at the image's revision;
      every worker started with it is running and healthy)
   7. on failure: previous image back if class=expand or the schema is unchanged; otherwise api stays
@@ -620,13 +623,38 @@ migration_count() { # number of applied yoyo migrations, or "unknown"
   db_query 'select count(*) from _yoyo_migration' | grep -E '^[0-9]+$' || echo unknown
 }
 
+# memory-worker depends on hindsight in compose.yaml, so a plain `up` of the worker also recreates Hindsight on the
+# release's pin: its volume is migrated one way without an archive, and when that image is not on this machine the `up`
+# fails after Sidekick's own migration. `start` only starts the container that exists; `--no-deps` leaves it alone.
+start_memory_worker() {
+  compose --profile memory start hindsight >/dev/null ||
+    echo "update.sh: warning: could not start the existing Hindsight container" >&2
+  compose --profile memory up -d --no-build --pull never --no-deps memory-worker
+}
+
+memory_version_notice() { # says so when the Hindsight container is not on the release's pin; changes nothing
+  local cid running pinned
+  cid="$(compose --profile memory ps -a -q hindsight 2>/dev/null)" || return 0
+  [ -n "$cid" ] || return 0
+  running="$(docker inspect -f '{{.Config.Image}}' "$cid" 2>/dev/null)" || return 0
+  pinned="$(compose --profile memory config --images hindsight 2>/dev/null)" || return 0
+  [ -n "$running" ] && [ -n "$pinned" ] && [ "$running" != "$pinned" ] || return 0
+  cat <<EOF
+update.sh: memory was NOT upgraded. Hindsight still runs $running
+  and this release pins $pinned.
+  Hindsight migrates its volume one way, so archive the volume first (docs/operate/memory.md), then run (with the
+  -p and -f options you gave update.sh):
+  docker compose --env-file selfhost.env --env-file release.env --profile memory up -d hindsight
+EOF
+}
+
 start_api() { # $1 = image ref
   export SIDEKICK_API_IMAGE="$1"
-  local profiles=() services=(api) entry
+  local profiles=() services=(api) entry memory=0
   started_workers=()
   for entry in ${running_workers[@]+"${running_workers[@]}"}; do
     [ -z "${entry%%:*}" ] || profiles+=(--profile "${entry%%:*}")
-    services+=("${entry#*:}")
+    if [ "${entry#*:}" = memory-worker ]; then memory=1; else services+=("${entry#*:}"); fi
     started_workers+=("$entry")
   done
   # Default-on (profile-less) workers are part of the base stack: start them whether or not they ran before, so an
@@ -642,7 +670,8 @@ start_api() { # $1 = image ref
     profiles+=(--profile vps)
     services+=(caddy)
   fi
-  compose ${profiles[@]+"${profiles[@]}"} up -d --no-build --pull never "${services[@]}"
+  compose ${profiles[@]+"${profiles[@]}"} up -d --no-build --pull never "${services[@]}" || return 1
+  [ "$memory" -eq 0 ] || start_memory_worker
 }
 
 manual_restore_help() {
@@ -849,3 +878,4 @@ else
   echo "update.sh: warning: could not prune old snapshots in $STATE_DIR/snapshots" >&2
 fi
 echo "update.sh: updated to $image; previous image kept as $previous_ref for a manual rollback"
+memory_version_notice

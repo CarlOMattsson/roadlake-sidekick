@@ -93,11 +93,11 @@ def test_the_stub_records_and_stops_a_target_the_guard_admits(
     with pytest.raises(OutboundAttempted):
         socket.socket().connect(("127.0.0.1", 1))
     assert outbound_attempts == [
-        "psycopg.generators.connect",
-        "psycopg.generators.connect",
-        "psycopg.generators.connect",
+        "psycopg.pq.PGconn.connect_start",
+        "psycopg.pq.PGconn.connect_start",
+        "psycopg.pq.PGconn.connect_start",
         "psycopg.pq.PGconn.connect",
-        "psycopg.generators.connect",
+        "psycopg.pq.PGconn.connect_start",
         "socket.create_connection",
         "socket.connect",
     ]
@@ -123,6 +123,8 @@ def test_the_lower_entry_points_refuse_before_dialing(conninfo: bytes) -> None:
         psycopg.pq.PGconn.connect(conninfo)
     with pytest.raises(RuntimeError):
         psycopg.generators.connect(conninfo.decode())
+    with pytest.raises(RuntimeError):
+        psycopg.generators.connect_start(conninfo.decode())
 
 
 def test_the_lower_entry_points_refuse_a_libpq_environment(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -57,9 +57,7 @@ describe("activityText", () => {
   it("words a task operation with the name in both languages", () => {
     const e = entry({ after_values: { title: "Ring Karin" } });
     expect(activityText(controlSv, e)).toBe("Uppgift skapad: Ring Karin");
-    expect(activityText(controlEn as typeof controlSv, e)).toBe(
-      "Task created: Ring Karin",
-    );
+    expect(activityText(controlEn, e)).toBe("Task created: Ring Karin");
   });
 
   it("uses the run state for a run operation", () => {

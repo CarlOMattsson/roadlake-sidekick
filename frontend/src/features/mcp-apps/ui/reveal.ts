@@ -207,25 +207,69 @@ export function recordControl(
   );
 }
 
+/** How long the row of an Ångra is waited for: the view may have to read from the server before it draws it. */
+export const RECORD_WAIT_MS = 10_000;
+
+/** What the owner does that says they have gone on to something else. */
+const MOVED_ON = ["pointerdown", "keydown", "wheel"] as const;
+
 /**
  * After an Ångra whose button went with its bar: the focus, which fell to the page, goes to the row of `record` that
  * the undo put back, and the row comes into view clear of the bands, so the owner sees and hears which object came
- * back. The row may come back a few frames later (a write the view answers first); a focus the owner moved meanwhile
- * stays where it is.
+ * back. Call it at the press, with the button `pressed` and the undo's write as `written`; the row is looked for from
+ * when the write has settled.
+ *
+ * The view may draw the row at any later time (after a read of its own), so each change of the page is looked at, for
+ * `RECORD_WAIT_MS` at most; the pressed button may still stand in the page with the focus until then. Nothing happens
+ * once the owner has moved on: the focus is on something else, or they have pressed, typed or scrolled meanwhile.
  */
-export function focusRecord(record: string, frames = 30): void {
-  let left = frames;
+export function focusRecord(
+  record: string,
+  pressed?: Element,
+  written?: PromiseLike<unknown>,
+): void {
+  let over = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let observer: MutationObserver | undefined;
+  const stop = () => {
+    over = true;
+    clearTimeout(timer);
+    observer?.disconnect();
+    for (const type of MOVED_ON) document.removeEventListener(type, stop, true);
+  };
   const attempt = () => {
+    if (over) return;
     const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    const control = recordControl(document, record);
-    if (control) {
-      control.focus({ preventScroll: true });
-      revealClear(control);
+    if (
+      active &&
+      active !== document.body &&
+      active !== pressed &&
+      active.isConnected
+    ) {
+      stop();
       return;
     }
-    left -= 1;
-    if (left > 0) requestAnimationFrame(attempt);
+    const control = recordControl(document, record);
+    if (!control) return;
+    control.focus({ preventScroll: true });
+    // A row that is drawn but hidden takes no focus: wait until it is shown.
+    if (document.activeElement !== control) return;
+    stop();
+    revealClear(control);
   };
-  requestAnimationFrame(attempt);
+  const look = () => {
+    if (over) return;
+    timer = setTimeout(stop, RECORD_WAIT_MS);
+    observer = new MutationObserver(attempt);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    });
+    // The row may be there already, with nothing more to change on the page.
+    requestAnimationFrame(attempt);
+  };
+  for (const type of MOVED_ON) document.addEventListener(type, stop, true);
+  if (written) void written.then(look, look);
+  else look();
 }

@@ -574,6 +574,75 @@ describe("the Start room's home view", () => {
     );
   });
 
+  /**
+   * Ticks the task of today, waits for the page to be read again and presses Ångra. The read after Ångra is answered by
+   * `again`, and only that answer brings the row back.
+   */
+  async function tickAndUndo(again: () => unknown = () => fullStart) {
+    let reads = 0;
+    const { transport } = transportOf({
+      get_start: () => {
+        reads += 1;
+        if (reads === 2) return afterTick;
+        return reads === 3 ? again() : fullStart;
+      },
+      update_task: (args) =>
+        taskReply(
+          homeIds.overdueOld,
+          (args.changes as { status: "completed" | "todo" }).status,
+          3,
+        ),
+    });
+    render(
+      <StartRoom mode="full" transport={transport} onNavigate={vi.fn()} />,
+    );
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(4\)$/ });
+    fireEvent.click(ring("Boka tid hos tandläkaren"));
+    const undo = await screen.findByRole("button", { name: "Ångra" });
+    await screen.findByRole("heading", { name: /^Idag och försenat\s*\(3\)$/ });
+    undo.focus();
+    return () => fireEvent.click(undo);
+  }
+
+  const focusOnTheRow = () =>
+    waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(
+        /^Boka tid hos tandläkaren/,
+      ),
+    );
+
+  it("lands the focus on the row Ångra brought back when a frame runs before the page is drawn", async () => {
+    const pressUndo = await tickAndUndo();
+    // A frame that comes at once: the pressed button still stands in the page, with the focus.
+    const frames = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((done) => {
+        queueMicrotask(() => done(0));
+        return 0;
+      });
+    pressUndo();
+    await focusOnTheRow();
+    frames.mockRestore();
+  });
+
+  it("lands the focus on the row Ångra brought back when its read is slow", async () => {
+    let answer = () => {};
+    const slow = new Promise((resolve) => {
+      answer = () => resolve(fullStart);
+    });
+    const pressUndo = await tickAndUndo(() => slow);
+    pressUndo();
+    await screen.findByText("Öppen igen: Boka tid hos tandläkaren");
+    // Well over half a second of frames go by before the server answers.
+    for (let frame = 0; frame < 40; frame += 1)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(
+      screen.queryByRole("button", { name: /^Markera Boka tid/ }),
+    ).toBeNull();
+    answer();
+    await focusOnTheRow();
+  });
+
   it("puts the focus on the page's title when Ångra of a tick fails", async () => {
     const { transport } = transportOf({
       get_start: () => fullStart,

@@ -27,14 +27,14 @@ if TYPE_CHECKING:
     from opentelemetry.sdk.trace import TracerProvider
     from sqlalchemy.orm import Mapper
 
-# --- fastmcp 4.1.6 / mcp 2.3.0 ---------------------------------------------------------------
+# --- fastmcp 4.1.6 / mcp 2.4.0 ---------------------------------------------------------------
 
 
 def low_level_server(server: FastMCP) -> Any | None:
     """The MCP SDK server that FastMCP wraps (`FastMCP._mcp_server`), or None if it is gone.
 
     Why: the SDK reads `get_tool_input_schema` from it on every tool call and FastMCP does not
-    set it. fastmcp 4.1.6, mcp 2.3.0.
+    set it. fastmcp 4.1.6, mcp 2.4.0.
     """
 
     return getattr(server, "_mcp_server", None)
@@ -45,7 +45,7 @@ def set_tool_input_schema_lookup(
 ) -> None:
     """Install the SDK's per-call input-schema lookup on `server`.
 
-    Why: avoids running a full `tools/list` for every `tools/call`. fastmcp 4.1.6, mcp 2.3.0.
+    Why: avoids running a full `tools/list` for every `tools/call`. fastmcp 4.1.6, mcp 2.4.0.
     """
 
     server._mcp_server.get_tool_input_schema = lookup  # pyright: ignore[reportPrivateUsage]

@@ -27,14 +27,21 @@ språkmodellsleverantör du väljer.
    Hindsight vägrar starta om `HINDSIGHT_API_RETAIN_CHUNK_SIZE` inte är lägre än
    `HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS`.
 
-**Hindsight-version.** Profilen `memory` pinnar Hindsight 1.3.1 med digest (`ghcr.io/vectorize-io/hindsight:1.3.1@sha256:b664c536...`).
+**Hindsight-version.** Profilen `memory` pinnar Hindsight 1.4.1 med digest (`ghcr.io/vectorize-io/hindsight:1.4.1@sha256:d0d945ae...`).
 Utgåvan beskrivs i `contracts/reviewed/hindsight-memory/hindsight-memory-sources.yaml`. Ändra inte digesten för hand.
 
 **Flytta en befintlig minnesvolym till en ny Hindsight-version.** Hindsight migrerar databasen i sin volym när den startar
-på en nyare version, och steget kan inte ångras: en äldre Hindsight startar inte på en migrerad volym. Arkivera volymen
+på en nyare version, och steget kan inte ångras: en äldre Hindsight är inte byggd för en migrerad volym. Arkivera volymen
 först (se [Säkerhetskopiering och återställning](backup-and-restore.sv.md), "Hindsight-minnet"), uppdatera sedan; för att
 gå tillbaka återställer du arkivet med den tidigare avbilden. Flytten från 0.8.4 till 1.2.1 kördes mot en volym med
 banker, dokument och fakta: allt fanns kvar efteråt, och sökning, lagring och radering fungerade på de migrerade
 uppgifterna. Flytten från 1.2.3 till 1.3.1 kördes på samma sätt (tre migreringar som bara rör data, inbäddad Postgres 18.1 till 18.7 på plats): samma resultat, och volymen går inte tillbaka utan arkivet. Sidekick kontrollerar vid start att varje bank fortfarande har sina dokument och skickar på nytt det som saknas.
+Flytten från 1.3.1 till 1.4.1 (fem schemamigreringar) kördes med påhittade data: banker, dokument och träffar vid återkallning var
+desamma före och efter. 1.3.1 startade i den körningen också på den migrerade volymen, men räkna inte med det: gå tillbaka med arkivet.
+
+`update.sh` flyttar inte volymen åt dig: skriptet behåller den Hindsight-container du har och säger till när releasen
+pinnar en annan version. När du har arkiverat volymen flyttar du den med
+`docker compose --env-file selfhost.env --env-file release.env --profile memory up -d hindsight` (utelämna
+`--env-file release.env` om filen inte finns).
 
 Minnesinställningarna heter `SIDEKICK_MEMORY_*`.

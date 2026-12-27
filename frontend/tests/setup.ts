@@ -17,7 +17,7 @@ import { resetUncertainWritesForTest } from "../src/features/mcp-apps/uncertain-
  */
 configure({ asyncUtilTimeout: 5_000 });
 
-/* jsdom lacks the observers and media query API the primitives rely on. */
+/* jsdom lacks the observers the primitives rely on. */
 if (!("ResizeObserver" in globalThis)) {
   globalThis.ResizeObserver = class {
     observe() {}
@@ -30,8 +30,11 @@ if (!("ResizeObserver" in globalThis)) {
  * the interface says, not how it moves, and the reduced branch is the one that
  * must always keep every control and value present. The motion branch has its
  * own test that overrides this.
+ *
+ * It replaces jsdom's own `matchMedia`, which answers for a desktop with a mouse: the default under test is the
+ * phone, so every other query answers false.
  */
-if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+if (typeof window !== "undefined") {
   window.matchMedia = (query: string) => ({
     matches: query.includes("prefers-reduced-motion"),
     media: query,

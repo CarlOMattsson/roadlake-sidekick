@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   focusInPlace,
   focusRecord,
+  RECORD_WAIT_MS,
   recordControl,
   revealClear,
   useRevealOnFocus,
@@ -216,5 +217,60 @@ describe("recordControl and focusRecord", () => {
     screen.getByRole("button", { name: "Sök" }).focus();
     focusRecord("work:task:1");
     expect(document.activeElement?.textContent).toBe("Sök");
+  });
+
+  const row = `<li data-sk-record="work:task:1" tabindex="-1">Ring Anna</li>`;
+  /** The write has settled and the page has changed: the observer has run. */
+  const settled = () => new Promise((resolve) => setTimeout(resolve));
+  const draw = () => document.body.insertAdjacentHTML("beforeend", row);
+
+  it("waits for a row the view draws later, also past the pressed button", async () => {
+    document.body.innerHTML = `<button type="button">Ångra</button>`;
+    const pressed = screen.getByRole("button");
+    pressed.focus();
+    focusRecord("work:task:1", pressed, Promise.resolve());
+    await settled();
+    expect(document.activeElement).toBe(pressed);
+    pressed.remove();
+    await settled();
+    draw();
+    await settled();
+    expect(document.activeElement?.textContent).toBe("Ring Anna");
+  });
+
+  it.each([
+    ["a press", () => fireEvent.pointerDown(document.body)],
+    ["a key", () => fireEvent.keyDown(document.body, { key: "Tab" })],
+    ["a scroll", () => fireEvent.wheel(document.body)],
+  ])(
+    "takes no focus after %s, also one made while the write is under way",
+    async (_what, act) => {
+      document.body.innerHTML = "";
+      let answer = () => {};
+      focusRecord(
+        "work:task:1",
+        undefined,
+        new Promise<void>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      act();
+      answer();
+      await settled();
+      draw();
+      await settled();
+      expect(document.activeElement).toBe(document.body);
+    },
+  );
+
+  it("gives up on a row that does not come back in time", async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = "";
+    focusRecord("work:task:1");
+    await vi.advanceTimersByTimeAsync(RECORD_WAIT_MS);
+    draw();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.activeElement).toBe(document.body);
+    vi.useRealTimers();
   });
 });

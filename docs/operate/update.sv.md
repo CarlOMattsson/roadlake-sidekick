@@ -22,9 +22,20 @@ $C --profile vps up -d               # med de profiler du använder, som i Förs
 
 Den här vägen har ingen signatur att kontrollera; det du litar på är utcheckningen.
 
+**Med minnet påslaget: arkivera före ett manuellt `up -d`.** En release kan pinna en nyare Hindsight. Varje `up -d` som
+tar med profilen `memory` (`--profile memory` eller `COMPOSE_PROFILES`) återskapar då Hindsight på den versionen, och
+Hindsight migrerar sin volym enkelriktat. Arkivera volymen först, så som [Slå på minnet](memory.sv.md) beskriver under
+"Flytta en befintlig minnesvolym". Vill du uppdatera Sidekick och behålla Hindsight som den är, utelämna profilen i
+`up -d` ovan (utan att `COMPOSE_PROFILES` är satt) och starta workern för sig:
+`$C --profile memory up -d --no-deps memory-worker`.
+
 **Till en signerad, digest-låst image.** `update.sh` verifierar signaturen, tar en krypterad ägarbackup och en
 krypterad ögonblicksbild av databasen, kör migreraren och väntar tills API:et är redo (det når databasen och schemat har den nya imagens revision) och varje arbetare den startat körs och är frisk; annars går den tillbaka till den förra imagen när schemat tillåter det (se "Om en uppdatering misslyckas"); databasen rullas aldrig tillbaka. Som förval skriver den
 ut planen och ändrar ingenting förrän du anger `--apply`.
+
+`update.sh` uppgraderar aldrig Hindsight. Skriptet behåller den Hindsight-container du har (och startar den om den står
+stilla) och säger efter uppdateringen till om releasen pinnar en annan version.
+[Flytta minnesvolymen](memory.sv.md) när du själv väljer det.
 
 ```bash
 ./update.sh                                   # torrkörning
@@ -46,7 +57,8 @@ uppdateringens tillståndsfiler, och vägrar utan dem. `--apply` kräver också 
 skriptet, eftersom besluten i uppdateringen finns där.
 
 När `--apply` har körts står den låsta imagen i `release.env`. Skicka med den som en andra `--env-file` till
-varje senare compose-kommando: `docker compose --env-file selfhost.env --env-file release.env up -d`. Huvudet
+varje senare compose-kommando: `docker compose --env-file selfhost.env --env-file release.env up -d` (med minnet
+påslaget, läs först varningen ovan om arkivering). Huvudet
 i `update.sh` beskriver hela ordningen och reglerna för återgång.
 
 **Vilka versioner som får uppdatera till vilka.** Varje release anger den äldsta version den kan uppdateras från

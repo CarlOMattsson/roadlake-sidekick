@@ -22,10 +22,20 @@ $C --profile vps up -d               # with the profiles you use, as in First st
 
 There is no signature to check on this route; the checkout is what you trust.
 
+**With memory on, archive before a manual `up -d`.** A release may pin a newer Hindsight. Any `up -d` that includes
+the `memory` profile (`--profile memory`, or `COMPOSE_PROFILES`) then recreates Hindsight on that version, and
+Hindsight migrates its volume one way. Archive the volume first, as [Turn on memory](memory.md) describes under
+"Moving an existing memory volume". To update Sidekick and keep Hindsight as it is, leave the profile out of the
+`up -d` above (with `COMPOSE_PROFILES` unset) and start the worker alone:
+`$C --profile memory up -d --no-deps memory-worker`.
+
 **To a signed, digest-pinned image.** `update.sh` verifies the signature, takes an encrypted owner backup and an
 encrypted database snapshot, runs the migrator and waits until the API is ready (it answers the database and the
 schema is at the revision of the new image) and every worker it started is running and healthy; otherwise it goes back to the previous image when the schema allows it (see "If an update fails"); it never rolls back the database. It prints the plan by default and changes
 nothing until `--apply`.
+
+`update.sh` never upgrades Hindsight. It keeps the Hindsight container you have (and starts it if it is stopped), and
+says after the update when the release pins another version. [Move the memory volume](memory.md) when you choose to.
 
 ```bash
 ./update.sh                                   # dry run
@@ -46,7 +56,8 @@ state files, and refuses without them. `--apply` also needs the `update_policy.p
 because the update decisions live there.
 
 Once `--apply` has run, the pinned image is recorded in `release.env`; pass it as a second `--env-file` to every later
-compose command: `docker compose --env-file selfhost.env --env-file release.env up -d`. See the header of `update.sh`
+compose command: `docker compose --env-file selfhost.env --env-file release.env up -d` (with memory on, read the warning
+about archiving above first). See the header of `update.sh`
 for the full order and the rollback rules.
 
 **Which versions may update to which.** Each release declares the oldest version it can be updated from (the image

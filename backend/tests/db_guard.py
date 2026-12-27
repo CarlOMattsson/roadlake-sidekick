@@ -332,9 +332,10 @@ def guard_psycopg_pq(pq_module: Any) -> None:
     """Replace `psycopg.pq.PGconn` by a subclass whose `connect` and `connect_start` validate.
 
     The binary implementation is an immutable C type, so its methods cannot be wrapped in place.
-    This covers direct use of `pq.PGconn` and the pure-Python generators; the compiled generator
-    that psycopg uses with the binary build never touches `pq.PGconn`, which is why
-    `guard_psycopg_generators` exists as well.
+    This covers direct use of `pq.PGconn` and the pure-Python generators, among them
+    `generators.connect_start`, through which both `Connection` classes dial (psycopg 3.3.10).
+    The compiled `generators.connect` of an older binary build never touched `pq.PGconn`, which
+    is why `guard_psycopg_generators` exists as well.
     """
 
     base = pq_module.PGconn
@@ -363,11 +364,10 @@ def guard_psycopg_pq(pq_module: Any) -> None:
 
 
 def guard_psycopg_generators(generators_module: Any) -> None:
-    """Wrap `psycopg.generators.connect`, the generator both `Connection` classes dial through.
+    """Wrap `psycopg.generators.connect`, the generator that opens a connection without blocking.
 
-    With psycopg's binary build it is a compiled function that calls libpq directly, so this is
-    the real lowest point of a psycopg connection. It is looked up as `generators.connect` on
-    every connection, so replacing the module attribute is enough.
+    Some binary builds compile it to call libpq directly, past `pq.PGconn`, so it is checked on
+    its own. It is looked up as `generators.connect`, so replacing the module attribute is enough.
     """
 
     original = generators_module.connect

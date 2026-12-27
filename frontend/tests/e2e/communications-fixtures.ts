@@ -315,12 +315,7 @@ export async function openCommunications(
           answers: Object.fromEntries(
             rows.map((one) => [
               one.id,
-              ok(
-                itemRead(
-                  one,
-                  one.draft ? (one.draft as Record<string, unknown>) : null,
-                ),
-              ),
+              ok(itemRead(one, one.draft ? one.draft : null)),
             ]),
           ),
         },

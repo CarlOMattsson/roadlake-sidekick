@@ -108,7 +108,7 @@ if args[:1] != ["compose"]:
         print(container_status(service), state.get("policy", {}).get(service, "no"))
         sys.exit(0)
     if args[:1] == ["inspect"]:
-        print(state["image"])
+        print(state["hindsight_image"] if args[-1] == "cid-hindsight" else state["image"])
         sys.exit(0)
     sys.exit(0)
 
@@ -121,6 +121,10 @@ while args and args[0].startswith("-"):
         profiles.append(value)
 sub, rest = args[0], args[1:]
 services = [item for item in rest if not item.startswith("-")]
+# Compose also brings up what a named service depends on, and recreates it when its pin has changed.
+pulls_in_hindsight = sub == "up" and (
+    "hindsight" in services or ("memory-worker" in services and "--no-deps" not in rest)
+)
 image = os.environ.get("SIDEKICK_API_IMAGE", "")
 entry = {"sub": sub, "profiles": profiles, "args": rest, "image": image}
 
@@ -151,8 +155,23 @@ if sub == "stop":
             state.get("status", {}).pop(service, None)
     save()
     sys.exit(fail_if("FAKE_STOP_RC_" + services[0].upper().replace("-", "_")))
+if sub == "config":
+    print(os.environ.get("FAKE_HINDSIGHT_PIN", ""))
+    sys.exit(0)
+if sub == "start":
+    log(entry)
+    for service in services:
+        if service in state["running"]:  # only a container that exists can be started
+            state["running"][service] = True
+    save()
+    sys.exit(0)
 if sub == "up":
     log(entry)
+    if pulls_in_hindsight and "hindsight_image" in state:
+        if os.environ.get("FAKE_HINDSIGHT_IMAGE_MISSING"):
+            sys.exit(1)  # "No such image": compose gives up and starts nothing
+        state["hindsight_image"] = os.environ["FAKE_HINDSIGHT_PIN"]
+        state["running"]["hindsight"] = True
     for service in services:
         state["running"][service] = True
         state.get("status", {}).pop(service, None)
@@ -332,6 +351,21 @@ def index_of(calls: list[dict], predicate) -> int:
     return next(position for position, call in enumerate(calls) if predicate(call))
 
 
+def last_start(calls: list[dict]) -> dict:
+    """The last start of api and the workers as one: the memory worker has an `up` of its own."""
+
+    ups = [call for call in calls if call["sub"] == "up"]
+    last = ups[-1]
+    if last["args"][-1] == "memory-worker" and "--no-deps" in last["args"]:
+        main = ups[-2]
+        return {
+            "image": last["image"],
+            "profiles": sorted({*main["profiles"], *last["profiles"]}),
+            "args": main["args"] + ["memory-worker"],
+        }
+    return last
+
+
 def is_migrate(call: dict) -> bool:
     return call["sub"] == "run" and "migrate" in call["args"]
 
@@ -345,7 +379,7 @@ def test_every_running_worker_is_stopped_before_the_migration_and_started_after_
     migrate = index_of(calls, is_migrate)
     stopped_before = [c["args"][0] for c in calls[:migrate] if c["sub"] == "stop"]
     assert sorted(stopped_before) == ["api", "automation-worker", "backup", "memory-worker", "push"]
-    final_up = [c for c in calls[migrate:] if c["sub"] == "up"][-1]
+    final_up = last_start(calls[migrate:])
     assert final_up["image"] == NEW
     assert sorted(final_up["profiles"]) == ["backup", "memory", "push"]
     assert sorted(final_up["args"][-5:]) == [
@@ -366,10 +400,10 @@ def test_only_the_workers_that_were_running_are_touched(harness: Harness) -> Non
     assert result.returncode == 0, result.stderr
     calls = harness.calls()
     assert sorted(stops(calls)) == ["api", "memory-worker"]
-    final_up = [c for c in calls if c["sub"] == "up"][-1]
+    final_up = last_start(calls)
     assert final_up["profiles"] == ["memory"]
     # the default-on automation-worker did not run before and is started anyway (see the next tests)
-    assert final_up["args"][-3:] == ["api", "memory-worker", "automation-worker"]
+    assert final_up["args"][-3:] == ["api", "automation-worker", "memory-worker"]
     assert harness.running_now().get("backup") is None
     assert harness.running_now().get("push") is None
 
@@ -386,7 +420,7 @@ def test_the_ai_worker_is_stopped_before_the_migration_and_started_again_with_it
     migrate = index_of(calls, is_migrate)
     stopped_before = [c for c in calls[:migrate] if c["sub"] == "stop"]
     assert [c["profiles"] for c in stopped_before if c["args"][0] == "ai-worker"] == [["ai"]]
-    final_up = [c for c in calls[migrate:] if c["sub"] == "up"][-1]
+    final_up = last_start(calls[migrate:])
     assert final_up["image"] == NEW
     assert sorted(final_up["profiles"]) == ["ai", "backup", "memory", "push"]
     assert "ai-worker" in final_up["args"]
@@ -415,7 +449,7 @@ def test_the_automation_worker_is_stopped_and_restarted_without_a_profile(
     calls = harness.calls()
     assert sorted(stops(calls)) == ["api", "automation-worker"]
     assert all(c["profiles"] == [] for c in calls if c["sub"] == "stop")
-    final_up = [c for c in calls if c["sub"] == "up"][-1]
+    final_up = last_start(calls)
     assert final_up["profiles"] == []
     assert final_up["args"][-2:] == ["api", "automation-worker"]
 
@@ -431,7 +465,7 @@ def test_a_default_on_worker_that_did_not_exist_before_is_started_by_the_update(
     assert result.returncode == 0, result.stderr
     calls = harness.calls()
     assert "automation-worker" not in stops(calls)
-    final_up = [c for c in calls if c["sub"] == "up"][-1]
+    final_up = last_start(calls)
     assert final_up["profiles"] == ["backup"]
     assert final_up["args"][-3:] == ["api", "backup", "automation-worker"]
     assert harness.running_now()["automation-worker"] is True
@@ -452,7 +486,7 @@ def test_rollback_also_starts_the_default_on_worker(harness: Harness) -> None:
     result = harness.apply(FAKE_READY_IMAGES=PREVIOUS)
     assert result.returncode == 1
     assert harness.journal_states()[-1] == "ROLLED_BACK"
-    rollback = [c for c in harness.calls() if c["sub"] == "up"][-1]
+    rollback = last_start(harness.calls())
     assert rollback["image"] == PREVIOUS
     assert rollback["args"][-2:] == ["api", "automation-worker"]
 
@@ -465,7 +499,7 @@ def test_a_running_caddy_is_recreated_with_api_so_it_joins_the_proxy_network(
     harness.set_running(ALL_WORKERS + ",caddy")
     result = harness.apply()
     assert result.returncode == 0, result.stderr
-    final_up = [c for c in harness.calls() if c["sub"] == "up"][-1]
+    final_up = last_start(harness.calls())
     assert "vps" in final_up["profiles"]
     assert "caddy" in final_up["args"] and "api" in final_up["args"]
 
@@ -474,7 +508,7 @@ def test_rollback_recreates_a_running_caddy_too(harness: Harness) -> None:
     harness.set_running(ALL_WORKERS + ",caddy")
     result = harness.apply(FAKE_READY_IMAGES=PREVIOUS)
     assert result.returncode == 1
-    rollback = [c for c in harness.calls() if c["sub"] == "up"][-1]
+    rollback = last_start(harness.calls())
     assert rollback["image"] == PREVIOUS
     assert "vps" in rollback["profiles"] and "caddy" in rollback["args"]
 
@@ -620,7 +654,7 @@ def test_a_worker_that_is_not_plainly_running_is_stopped_before_the_backup_and_s
     backup = index_of(calls, lambda c: c["sub"] == "run" and "sidekick-backup-worker" in c["args"])
     stopped_before = {c["args"][0] for c in calls[:backup] if c["sub"] == "stop"}
     assert stopped_before == {"api", "automation-worker", "backup", "memory-worker", "push"}
-    final_up = [c for c in calls if c["sub"] == "up"][-1]
+    final_up = last_start(calls)
     assert "push" in final_up["args"] and "push" in final_up["profiles"]
     assert harness.running_now()["push"] is True
     assert harness.journal_states()[-1] == "DONE"
@@ -667,8 +701,7 @@ def test_rollback_starts_api_and_all_workers_with_the_previous_image(harness: Ha
     result = harness.apply(FAKE_READY_IMAGES=PREVIOUS)  # the new image never becomes ready
     assert result.returncode == 1
     assert harness.journal_states()[-3:] == ["MIGRATING", "ROLLING_BACK", "ROLLED_BACK"]
-    ups = [c for c in harness.calls() if c["sub"] == "up"]
-    rollback = ups[-1]
+    rollback = last_start(harness.calls())
     assert rollback["image"] == PREVIOUS
     assert sorted(rollback["args"][-5:]) == [
         "api",
@@ -703,7 +736,7 @@ def test_a_breaking_migration_that_cannot_roll_back_leaves_api_and_workers_stopp
     assert [name for name in stopped if running.get(name)] == []
     assert "STOPPED" in result.stderr
     # no attempt to start the previous image on a schema it may not support
-    last_up = [c for c in harness.calls() if c["sub"] == "up"][-1]
+    last_up = last_start(harness.calls())
     assert last_up["image"] == NEW
 
 
@@ -1091,7 +1124,7 @@ def test_an_update_killed_while_stopping_the_writers_is_resumed_and_starts_them_
     assert "RESUMING" in states and states[-1] == "DONE"
     running = harness.running_now()
     assert all(running[n] for n in ("api", "automation-worker", "backup", "push", "memory-worker"))
-    final_up = [c for c in harness.calls() if c["sub"] == "up"][-1]
+    final_up = last_start(harness.calls())
     assert sorted(final_up["profiles"]) == ["backup", "memory", "push"]
     assert_lock_released(harness)
 
@@ -1648,3 +1681,73 @@ def test_an_update_without_python3_is_refused_before_anything_runs(
     assert result.returncode == 1
     assert "python3 not found" in result.stderr
     assert harness.calls() == []
+
+
+OLD_HINDSIGHT = "ghcr.io/vectorize-io/hindsight:1.2.3@sha256:" + "b" * 64
+NEW_HINDSIGHT = "ghcr.io/vectorize-io/hindsight:1.4.1@sha256:" + "c" * 64
+
+
+def add_old_hindsight(harness: Harness, *, running: bool = True) -> None:
+    """A Hindsight container from the previous release; compose.yaml now pins a newer one."""
+
+    state = json.loads(harness.state_path.read_text())
+    state["hindsight_image"] = OLD_HINDSIGHT
+    state["running"]["hindsight"] = running
+    harness.state_path.write_text(json.dumps(state), encoding="utf-8")
+    harness.env["FAKE_HINDSIGHT_PIN"] = NEW_HINDSIGHT
+
+
+def hindsight_image(harness: Harness) -> str:
+    return json.loads(harness.state_path.read_text())["hindsight_image"]
+
+
+def test_the_update_never_upgrades_hindsight_and_says_how_to(harness: Harness) -> None:
+    """Hindsight migrates its volume one way, so only the owner may move it, after an archive."""
+
+    add_old_hindsight(harness)
+    result = harness.apply()
+    assert result.returncode == 0, result.stderr
+    assert hindsight_image(harness) == OLD_HINDSIGHT
+    assert harness.running_now()["memory-worker"] is True
+    assert "memory was NOT upgraded" in result.stdout
+    assert OLD_HINDSIGHT in result.stdout and NEW_HINDSIGHT in result.stdout
+    assert "docs/operate/memory.md" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("ready", "final_state"), [(NEW, "DONE"), (PREVIOUS, "ROLLED_BACK")], ids=["ok", "rollback"]
+)
+def test_a_missing_new_hindsight_image_does_not_break_the_update_after_the_migration(
+    harness: Harness, ready: str, final_state: str
+) -> None:
+    add_old_hindsight(harness)
+    harness.apply(FAKE_HINDSIGHT_IMAGE_MISSING="1", FAKE_READY_IMAGES=ready)
+    assert harness.journal_states()[-1] == final_state
+    assert all(harness.running_now().values())
+    assert hindsight_image(harness) == OLD_HINDSIGHT
+
+
+def test_a_stopped_hindsight_is_started_as_it_is(harness: Harness) -> None:
+    add_old_hindsight(harness, running=False)
+    result = harness.apply()
+    assert result.returncode == 0, result.stderr
+    assert harness.running_now()["hindsight"] is True
+    assert hindsight_image(harness) == OLD_HINDSIGHT
+
+
+def test_no_memory_notice_when_hindsight_is_on_the_pin_or_absent(harness: Harness) -> None:
+    result = harness.apply()
+    assert result.returncode == 0, result.stderr
+    assert "memory was NOT upgraded" not in result.stdout
+
+
+def test_only_the_memory_worker_depends_on_hindsight() -> None:
+    """start_api keeps Hindsight out for the memory worker only; another dependent would move it."""
+
+    compose = yaml.safe_load((SELFHOST / "compose.yaml").read_text(encoding="utf-8"))
+    dependents = [
+        name
+        for name, service in compose["services"].items()
+        if "hindsight" in (service.get("depends_on") or {})
+    ]
+    assert dependents == ["memory-worker"]

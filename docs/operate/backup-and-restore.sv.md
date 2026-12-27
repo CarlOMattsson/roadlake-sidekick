@@ -170,7 +170,7 @@ C="docker compose --env-file selfhost.env --profile memory"
 $C stop hindsight
 (umask 077; docker run --rm --network none -v sidekick_hindsight_pg0:/src:ro \
   --entrypoint tar "$($C config --images | grep vectorize-io/hindsight)" -C /src -czf - . > hindsight-$(date +%Y%m%d).tar.gz)
-$C up -d hindsight
+$C start hindsight
 ```
 
 För att återställa arkivet: stoppa allt som använder minnet, töm volymen och packa upp arkivet i den med samma låsta

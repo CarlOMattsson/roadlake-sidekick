@@ -198,14 +198,13 @@ function ReceiptItem({
               type="button"
               className="sk-btn sk-btn--quiet sk-btn--compact sk-receipt__action sk-undo-time"
               disabled={busy}
-              onClick={() => {
+              onClick={(event) => {
                 setBusy(true);
-                void Promise.resolve()
+                const written = Promise.resolve()
                   .then(() => undo.onUndo())
-                  .finally(() => {
-                    onDismiss(receipt.id, true);
-                    if (undo.record) focusRecord(undo.record);
-                  });
+                  .finally(() => onDismiss(receipt.id, true));
+                if (undo.record)
+                  focusRecord(undo.record, event.currentTarget, written);
               }}
             >
               {undo.label}

@@ -25,9 +25,9 @@ Everything in this section is on `main` and not in a release yet.
   has new routes for the Android app: the rooms on the phone, the Library, the watch's pairing, and moving a
   Communications matter to the trash and back. Without them the phone gets 404 on those.
 - If you left `SIDEKICK_MCP_OAUTH_SCOPES` empty or unset, the Claude connector now gets more scopes (see Changed). Reconnect the connector to receive them.
-- The `memory` profile now pins Hindsight 1.3.1 (0.3.0 pinned 1.2.3). Hindsight migrates its own volume when it starts
-  on the newer version, and an older Hindsight does not start on the migrated volume. Archive the volume first; see
-  [Memory](docs/operate/memory.md).
+- The `memory` profile now pins Hindsight 1.4.1 (0.3.0 pinned 1.2.3). `update.sh` does not upgrade Hindsight: it keeps
+  the container you have and says how to move. A manual `up -d` with the `memory` profile does upgrade it, and Hindsight
+  then migrates its volume one way. Archive the volume first; see [Memory](docs/operate/memory.md).
 
 ### Added
 
