@@ -61,6 +61,7 @@ export function NextStepBlock({
   onRetry,
   failed,
   ring,
+  pace,
 }: {
   next: NextStepState;
   t: HomeLabels;
@@ -69,6 +70,8 @@ export function NextStepBlock({
   onRetry: () => void;
   /** The line of a part that could not be read at all (get_start's `unavailable`). */
   failed: ReactNode;
+  /** Today's pace, the row under the heading; absent where it cannot be read or chosen. */
+  pace?: ReactNode;
   /**
    * The ring of the card's Task when it is a task of today: the same tick as the row it stands for (use-task-done.ts),
    * since that row leaves "Idag och försenat" while the card shows it. Absent for any other card.
@@ -298,6 +301,7 @@ export function NextStepBlock({
           </p>
         ) : null}
       </div>
+      {pace}
       {failed}
       {unread ? (
         <ErrorNotice

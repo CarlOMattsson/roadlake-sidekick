@@ -14,7 +14,7 @@ Sidekick är en personlig assistent som du kör på din egen server. Du sköter 
 
 ### Behöver jag Claude?
 
-Ja. Sidekick har inget eget webbgränssnitt. Claude är gränssnittet, och Android-appen är en andra yta för arbete, dagbok och inköp. [Läs vad Android-appen gör](guide/android-app.sv.md).
+Ja. Sidekick har inget eget webbgränssnitt. Claude är gränssnittet, och Android-appen är en andra yta mot samma rum. [Läs vad Android-appen gör](guide/android-app.sv.md).
 
 ### Vilken Claude-plan behöver jag?
 
@@ -22,7 +22,7 @@ En plan som stöder anpassade connectors, alltså kopplingar till egna servrar. 
 
 ### Är Sidekick färdigt?
 
-Nej. Version 0.1.0 är den första versionen och är inte släppt ännu. Från och med första releasen har varje release en signerad containeravbild och en signerad Android-APK; till dess bygger du båda själv ur källkoden. Den används dagligen med Claude, med Android-appen på en riktig telefon och på Linux; macOS är ännu inte provat. [Se vad som är provat](maintainers/release.sv.md).
+Ja, det finns releaser, var och en med en signerad containeravbild och en signerad Android-APK ([senaste releasen](https://github.com/CarlOMattsson/roadlake-sidekick/releases/latest)). Före version 1.0 kan en release ändra saker på sätt som bryter bakåt. Den används dagligen med Claude, med Android-appen på en riktig telefon och på Linux; macOS är ännu inte provat. [Se vad som är provat](maintainers/release.sv.md).
 
 ### Varför är rummen på svenska?
 
@@ -36,7 +36,7 @@ I PostgreSQL på din egen server. Sidekick skickar ingen telemetri och har ingen
 
 ### Läser Claude min dagbok?
 
-Bara om du ger connectorn behörigheten `journal:read`. Då kan Claude läsa inläggen, också själva texten, och det Claude läser delas med Claude. Exempelkonfigurationen ger ingen tillgång till dagboken. [Läs vad Claude ser](explanation/security-and-privacy.sv.md#vad-claude-ser).
+Som förval kan Claude det: sätter du ingen `SIDEKICK_MCP_OAUTH_SCOPES` får connectorn läsa och skriva i dagboken. Vill du hålla Claude utanför sätter du en lista utan `journal:read`, eller stänger av rummet Dagbok ([vad connectorn får göra](operate/connect-claude.sv.md)). Det Claude läser, också texten i dina inlägg, delas med Claude. [Läs vad Claude ser](explanation/security-and-privacy.sv.md#vad-claude-ser).
 
 ### Skickas mina data till någon AI-leverantör?
 
@@ -76,7 +76,7 @@ Ja, på två sätt: jobbpaketet kör Sidekick på en laptop mot Claude Desktop l
 
 ### Hur uppdaterar jag?
 
-Ta en backup först. Sedan uppdaterar du antingen från källkoden eller till en signerad avbild med `update.sh`, som bara visar planen tills du lägger till `--apply`. Det finns ingen publicerad avbild än, så tills vidare gäller källkodsvägen. [Läs hur du uppdaterar](operate/update.sv.md).
+Ta en backup först. Uppdatera sedan till en signerad releaseavbild med `update.sh`, som bara visar planen tills du lägger till `--apply`, eller uppdatera från källkoden. [Läs hur du uppdaterar](operate/update.sv.md).
 
 ### Hur flyttar jag mina data?
 
@@ -86,7 +86,7 @@ Ta en backup i den gamla installationen, starta den nya från en tom databas och
 
 ### Finns det en iOS-app?
 
-Nej. Det finns en Android-app. Från och med första releasen laddar du ner en signerad APK från releasen på GitHub, och du kan också bygga den själv ur källkoden. [Läs om Android-appen](guide/android-app.sv.md).
+Nej. Det finns en Android-app. Ladda ner den signerade APK:n från en release på GitHub, eller bygg den själv ur källkoden. [Läs om Android-appen](guide/android-app.sv.md).
 
 ### Behöver appen Googles tjänster?
 

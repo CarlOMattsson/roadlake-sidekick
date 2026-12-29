@@ -11,7 +11,7 @@ import itertools
 import json
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -25,7 +25,8 @@ from sidekick.communications.domain import SourceKind
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.change_source import change_source
-from sidekick.shared.types import Actor
+from sidekick.shared.persistence.models import PushReminderRow
+from sidekick.shared.types import Actor, utc_now
 from tests.support import photo_files
 from tests.support.app_origin import origin_for
 from tests.support.journal_drafts import seed_entry_draft
@@ -75,6 +76,7 @@ NAME_KIND: dict[str, str] = {
     "replaces_id": "priority",
     "reference_id": "reference",
     "connection_id": "connection",
+    "reminder_id": "reminder",
     # The activity filter names a record of the type given next to it; the sweep uses `task`.
     "aggregate_id": "task",
     # The Library: a wiki page (a topic is one), a fact, the proposal a fact came in, and the card a
@@ -668,6 +670,18 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
         )
         seed.records["priority"] = Record(saved["top"][0]["id"], saved["version"])
         await seed_library(client, seed, call, label)
+        # Today's pace, one row per owner: another owner's choice must not move it.
+        await call("set_day_pace", {"pace": "extra"})
+        due_task = (
+            await call(
+                "create_task",
+                {
+                    "title": label("due task"),
+                    "due_at": (utc_now() + timedelta(hours=1)).isoformat(),
+                },
+            )
+        )["task"]
+        seed.records["reminder"] = _due_reminder(container, seed, due_task, label("reminder"))
         # A trashed record of each trashable kind.
         for kind in TRASHABLE:
             record = await make(kind)
@@ -687,6 +701,29 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
     [token] = container.auth.list_personal_tokens(user_id)
     seed.records["connection"] = Record(str(token.id), None)
     return seed
+
+
+def _due_reminder(
+    container: Container, seed: OwnerSeed, task: dict[str, Any], title: str
+) -> Record:
+    """A due reminder of the Task that has just been shown, so it can be snoozed."""
+
+    reminder_id, now = uuid4(), utc_now()
+    with container.session_factory.begin() as session:
+        session.add(
+            PushReminderRow(
+                id=reminder_id,
+                user_id=seed.user_id,
+                kind="due",
+                dedup_key=f"d:{task['id']}",
+                task_id=UUID(task["id"]),
+                due_at=datetime.fromisoformat(task["due_at"]),
+                payload_title=title,
+                scheduled_for=now,
+                created_at=now,
+            )
+        )
+    return Record(str(reminder_id), None)
 
 
 async def seed_library(

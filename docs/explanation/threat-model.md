@@ -45,7 +45,8 @@ registration, no web sign-in and no cookie.
 5. **Application to database.** Runtime processes use the least-privilege `sidekick_app` role and cannot run DDL; only
    the migrator role changes the schema.
 6. **Sidekick to optional services.** Hindsight (memory) receives text derived from the records and may call a model
-   provider the owner configures; ntfy (push) receives content-free wake-ups. Both are off unless configured.
+   provider the owner configures; ntfy (push) receives content-free wake-ups. Both are off unless configured. The `ai`
+   worker and Communications have their own boundaries, 10 and 11 below.
 7. **Job package to the outside** (the optional `deploy/work` profile). Only the gateway container has a route out;
    every other service sits on internal networks, and the only published port is the gateway's, on loopback
    (`deploy/work/compose.yaml`; `test_only_the_gateway_has_a_route_to_the_outside` and
@@ -55,6 +56,17 @@ registration, no web sign-in and no cookie.
 
 9. **Build to user.** Images are pinned by digest, signed and accompanied by an SBOM; the updater verifies the
    signature before it replaces anything.
+10. **The `ai` worker to a model provider** (optional). A separate process and network, its only route out. It runs an
+    AI step that the owner approved and pressed Run on, with the Anthropic key that only it holds
+    ([ADR-012](../decisions/adr/ADR-012-server-runs-approved-ai-steps.md)), and, when the check is configured, checks what
+    automations propose with Anthropic, OpenRouter or a private server
+    ([ADR-013](../decisions/adr/ADR-013-automations-and-suggestions.md)). The calls have no tools. What comes back is a
+    result to review or a verdict: the check gates only group approval and auto-apply and authorises nothing.
+11. **Communications: the host between Sidekick and the mail or chat service**
+    ([ADR-015](../decisions/adr/ADR-015-communications-send-approval.md)). Sidekick never fetches and never sends; the
+    host does both with its own connectors. The owner approves the exact reply in the app and the host is then given
+    that text. This is a gate in the workflow, not a technical barrier: Sidekick cannot stop a host from sending with
+    another connector. An excerpt of a source is kept at most 24 hours in a table that is never exported.
 
 ## Threats and controls
 
@@ -63,7 +75,7 @@ registration, no web sign-in and no cookie.
 | Unauthenticated access to records | Authentication on every MCP and companion route; an allowlist of public paths; deny by default. |
 | Privilege escalation across scopes or owners | Scopes and owner filtering are enforced in the shared application use cases, not in the transport or the UI; a stored scope the code no longer defines is dropped at verification; tests cover allow and deny for each tool. |
 | Credential theft or replay | Tokens are stored only as keyed digests (HMAC with a server pepper) with a purpose column, so an MCP token and a device credential cannot be exchanged; expiry, revocation and last-used are checked on each call (for sign-in through GitHub, a successful check of the GitHub grant is reused for 300 seconds by default, `SIDEKICK_MCP_OAUTH_UPSTREAM_CACHE_SECONDS`, so a revoked grant can keep working that long unless the setting is lowered or the api container is recreated; an owner who is disabled is refused at once); device credentials last 30 days by default and renew themselves; pairing codes are redeemed atomically once. |
-| Prompt injection through stored text or tool output | Stored text cannot select an actor, widen a scope or trigger another tool; writes are direct, owner-checked commands with versions and idempotency keys; the one AI-reviewed flow (the journal draft) needs the owner to finalize; destructive operations are trash and restore, and permanent deletion is not a public tool. |
+| Prompt injection through stored text or tool output | Stored text cannot select an actor, widen a scope or trigger another tool; writes are direct, owner-checked commands with versions and idempotency keys; journal drafts, AI plans and results, suggestions, the approval of a reply and proposed facts wait for the owner's decision; destructive operations are trash and restore, and permanent deletion is not a public tool. |
 | Leakage through logs, traces and errors | Structured logs use an allowlist of fields; titles, text, prompts, tokens and bodies are never logged; errors returned to clients are generic and carry a correlation id; tests prove redaction. |
 | Resource exhaustion | Request body size and read-time limits, bounded batch sizes and page sizes, limits on device-credential renewals and test notifications, timeouts on outgoing calls. The model-visible tool list also has a fixed context budget, and its output schemas a ceiling, so tool definitions cannot grow past what a host puts in the model's context without a reviewed change (`backend/tests/contract/test_tool_context_budget.py`); the size of each tool's answer is bounded by the page and batch sizes above. |
 | Data loss or silent corruption | Optimistic versions on writes, durable idempotency, append-only event ledger, trash before deletion, encrypted backups that are decrypted and checked again before they count, and a drill that restores them. |

@@ -2,14 +2,14 @@
 
 [English](first-day.md)
 
-<!-- description: En genomgång i åtta steg av alla fyra rum, från dagens läge till papperskorgen, när Claude väl är ansluten till din server. -->
+<!-- description: En genomgång i åtta steg av de fyra rummen med poster, från dagens läge till papperskorgen, när Claude väl är ansluten till din server. -->
 
-När connectorn är ansluten kan du prova alla fyra rum i ett enda samtal. En connector är kopplingen mellan Claude och din server. Följ stegen i ordning, de bygger på varandra.
+När connectorn är ansluten kan du prova Arbete, Kontakter, Dagbok och Inköp i ett enda samtal. En connector är kopplingen mellan Claude och din server. Följ stegen i ordning, de bygger på varandra.
 
 Frågorna nedan är förslag. Skriv med egna ord. Claude väljer verktyg efter vad du ber om, och svaren ser inte likadana ut varje gång.
 
 :::note[Innan du börjar: ge Claude rätt behörigheter]
-En scope är en behörighet som servern kontrollerar vid varje anrop. Exempelkonfigurationen ger Claude bara läsrätt till projekt, uppgifter, kontakter och inköp. För att följa hela guiden behöver sessionen också `tasks:write`, `contacts:write`, `shopping:write`, `journal:read` och `journal:write`. [Läs hur du ändrar vad sessionen får göra](../operate/connect-claude.sv.md).
+En scope är en behörighet som servern kontrollerar vid varje anrop. Har du inte satt `SIDEKICK_MCP_OAUTH_SCOPES` har sessionen redan det guiden behöver. Har du satt en lista behöver den `projects:read`, `tasks:read`, `tasks:write`, `contacts:read`, `contacts:write`, `shopping:read`, `shopping:write`, `journal:read` och `journal:write`. [Läs vad sessionen får göra](../operate/connect-claude.sv.md).
 :::
 
 ## 1. Fråga hur dagen ser ut

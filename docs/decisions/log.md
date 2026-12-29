@@ -105,7 +105,8 @@ Status: Delivered (partial); the HTTP part was removed by D-082.
 Archiving keeps a record readable and linkable. Trash is a recoverable state with its own restore. Permanent
 removal accepts only a record already in the trash and has no MCP tool. It was once a confirmed owner action
 over HTTP; since D-082 removed those routes, the application method exists but no public surface (MCP or
-companion) exposes it. MCP offers `list_trash`, `move_to_trash` and `restore_from_trash`. Journal sources are
+companion) exposes it. Since D-095 the Android app can delete trashed Tasks for good
+(`companion:work:erase`); MCP still has no such tool. MCP offers `list_trash`, `move_to_trash` and `restore_from_trash`. Journal sources are
 immutable and cannot be trashed. Why: nothing a model calls may delete data for good. Retention and further
 detail surfaces remain open.
 
@@ -141,7 +142,7 @@ Status: Accepted requirement; implementation continues.
 Removing the own frontend does not remove packaging: a customer must be able to run Sidekick on their own
 server or an always-on home computer with guided DNS/TLS/auth, updates, backup and recovery. The aim is to
 run a signed release image without building from source; until a release image is published, the package
-builds the image locally (`--build`). Only the own product UI is retired. See `deploy/selfhost/`.
+builds the image locally (`--build`). Signed release images are now published. Only the own product UI is retired. See `deploy/selfhost/`.
 
 ### D-055 - Commerce stays separate from product content
 
@@ -431,7 +432,7 @@ suggestions from a closed, versioned effect catalogue, and the owner approves ev
 digest of its spec. Suggestions are decided by the owner. The model may decide at most three suggestions per call and
 never a flagged card, and it is refused for the session that ran the automation. Group approval exists only in the app.
 An independent checker without tools gates only convenience (group approval and the opt-in auto-apply) and never
-authorises anything. Automations are off by default and are enabled per installation; cost limits are settings. Journal
+authorises anything. Automations are off by default: nothing runs until you approve one. Cost limits are settings. Journal
 photos are stored as files with their metadata in PostgreSQL, can be erased through the trash, never go to memory, and
 are downscaled and re-encoded by the client before upload. This partly amends D-064: the narrow deciding tool and the
 app-only group approval apply to suggestions and to nothing else. No chat engine, provider registry or agent returns.
@@ -453,7 +454,7 @@ clears it. Sending needs the opt-in scope `communications:deliver`, allows one l
 
 ### D-100 - Priorities: one board, three tiers
 
-Status: Accepted (2026-12-01), design by Fable; phase 1 is being built. Stays inside
+Status: Accepted (2026-12-01), design by Fable. Delivered in 0.3.0. Stays inside
 [ADR-006](adr/ADR-006-persistence-and-idempotent-writes.md),
 [ADR-007](adr/ADR-007-authentication-credentials-and-scopes.md), ADR-008 and ADR-009, so no new ADR is needed.
 Each owner has one priority board with three tiers, `top`, `important` and `not_now`, and at most three rows in each. A

@@ -25,6 +25,7 @@ class FakeProcessRuns:
 
     def __init__(self) -> None:
         self.fail = False
+        self.day_pace = FakeDayPace()
 
     def recover_stalled_outbox(self) -> None:
         return None
@@ -33,6 +34,15 @@ class FakeProcessRuns:
         if self.fail:
             raise RuntimeError(f"database said {SECRET}")
         return []
+
+
+class FakeDayPace:
+    def __init__(self) -> None:
+        self.prunes = 0
+
+    def prune(self) -> int:
+        self.prunes += 1
+        return 0
 
 
 class FakeHeartbeat:
@@ -51,7 +61,9 @@ def _process_runs(monkeypatch: pytest.MonkeyPatch) -> FakeProcessRuns:
     runs = FakeProcessRuns()
     sources = SimpleNamespace(policy_of=lambda _source: None)
     communications = SimpleNamespace(sources=sources)
-    container = SimpleNamespace(process_runs=runs, communications=communications)
+    container = SimpleNamespace(
+        process_runs=runs, communications=communications, day_pace=runs.day_pace
+    )
     settings = SimpleNamespace(
         database_url="postgresql+psycopg://unused", database_timeouts=DatabaseTimeouts()
     )
@@ -94,6 +106,12 @@ def test_the_idempotency_prune_logs_the_fact_and_never_the_count(
     assert len(records) == 1
     assert not hasattr(records[0], "idempotency_pruned_count")
     assert str(PRUNED) not in caplog.text
+
+
+def test_the_prune_pass_also_drops_yesterdays_pace(process_runs: FakeProcessRuns) -> None:
+    assert asyncio.run(process_run_worker.run_worker(once=True)) is True
+
+    assert process_runs.day_pace.prunes == 1
 
 
 def test_once_returns_true_when_the_iteration_succeeds(process_runs: FakeProcessRuns) -> None:

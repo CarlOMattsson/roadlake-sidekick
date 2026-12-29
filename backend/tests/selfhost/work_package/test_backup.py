@@ -85,6 +85,22 @@ def test_backup_keeps_the_database_dump_and_the_memory_archive_with_the_same_sta
     assert not list(backups.glob("*.part"))
 
 
+@pytest.mark.parametrize(("photos", "status"), [("0", 0), ("2", 1)])
+def test_backup_asks_the_image_for_the_photos_and_warns_when_it_has_no_program_for_them(
+    mini_repo: Path, photos: str, status: int
+) -> None:
+    """An image from before the photo copy prints nothing for the call."""
+
+    work = ready_repo(mini_repo)
+    result = run_work(mini_repo, "backup", STUB_IMAGE="old", STUB_PHOTOS=photos)
+    assert result.returncode == status, result.stderr
+    assert "avbilden är äldre" in result.stderr
+    calls = docker_calls(mini_repo)
+    assert "-e SIDEKICK_BACKUP_ENCRYPTION_KEY automation-worker timeout -k 30 1800 python" in calls
+    assert backup_key(work).decode().strip() not in calls
+    assert list((work / "backups").glob("sidekick-*.sql.enc"))
+
+
 def test_backup_files_are_private_from_the_first_byte(mini_repo: Path) -> None:
     """The dump and the Hindsight archive are created 0600 before a byte is written."""
 
@@ -144,6 +160,7 @@ def test_nothing_is_stopped_or_started_when_no_writer_is_running(mini_repo: Path
         + """echo "$*" >> "$STUB_CALLS"
 case "$*" in
   *pg_dump*) echo '-- PostgreSQL database dump complete' ;;
+  *journal_attachments*) echo 0 ;;
   *"ps -a -q"*) echo "cid-${*##* }" ;;
   *"inspect -f {{.State.Status}}"*) echo "exited always" ;;
   *"ps -q"*) echo cid ;;
@@ -164,7 +181,8 @@ exit 0
 def test_backup_without_a_memory_volume_still_dumps_the_database(mini_repo: Path) -> None:
     dump_line = "echo '-- PostgreSQL database dump complete'"
     (mini_repo / "bin" / "docker").write_text(
-        f'#!/bin/sh\n{CRYPTO_STUB}case "$*" in\n  *pg_dump*) {dump_line} ;;\nesac\nexit 0\n',
+        f'#!/bin/sh\n{CRYPTO_STUB}case "$*" in\n  *pg_dump*) {dump_line} ;;\n'
+        "  *journal_attachments*) echo 0 ;;\nesac\nexit 0\n",
         encoding="utf-8",
     )
     work = ready_repo(mini_repo)

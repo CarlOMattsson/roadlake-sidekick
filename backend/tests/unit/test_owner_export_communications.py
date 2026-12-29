@@ -503,6 +503,7 @@ _ADDED_LATER = {
     "memory_forgotten_units",
     "communication_source_context",
     "library_vault_files",
+    "day_pace",
 }
 
 

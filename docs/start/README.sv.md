@@ -6,9 +6,7 @@
 
 Det finns fyra sätt att börja. Välj efter var Sidekick ska köra och vad du vill göra.
 
-:::note[Första versionen]
-Sidekick 0.1.0 är den första versionen. Den används dagligen med Claude, med Android-appen på en riktig telefon och på Linux. macOS är ännu inte provat.
-:::
+Sidekick används dagligen med Claude, med Android-appen på en riktig telefon och på Linux. macOS är ännu inte provat.
 
 ## Det här behöver du för en egen server
 
@@ -35,7 +33,7 @@ För dig som vill använda Sidekick på jobbet utan publik adress. Jobbpaketet k
 
 ### Din första dag
 
-För dig som redan har en server igång och Claude ansluten. Guiden tar dig genom alla fyra rum i ett samtal.
+För dig som redan har en server igång och Claude ansluten. Guiden tar dig genom Arbete, Kontakter, Dagbok och Inköp i ett samtal.
 
 [Gå till Din första dag med Sidekick](first-day.sv.md)
 

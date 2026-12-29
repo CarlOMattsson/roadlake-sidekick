@@ -16,6 +16,7 @@ import { ownerToday } from "../mcp-apps/app-timezone";
 import type { RoomProps, RoomTarget } from "../mcp-apps/room-types";
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import { AppFrame } from "../mcp-apps/ui/layout";
+import { focusRecord } from "../mcp-apps/ui/reveal";
 import { useReceipt } from "../mcp-apps/ui/receipt";
 import { useRoomShortcuts } from "../mcp-apps/ui/shortcut-registry";
 import { ErrorNotice } from "../mcp-apps/ui/states";
@@ -205,6 +206,13 @@ function Room(props: RoomProps) {
     setOpenId(id);
   }
 
+  /** Back to the queue: the focus goes to the row of the matter that was open (ui/reveal.ts). */
+  function closeItem() {
+    if (openId) focusRecord(openId);
+    setDraftAsk(undefined);
+    setOpenId(undefined);
+  }
+
   async function create(title: string): Promise<boolean> {
     const row: ItemChangeRow = { changes: { title } };
     createKey.current = keyFor(createKey.current, title);
@@ -258,7 +266,7 @@ function Room(props: RoomProps) {
       e: () =>
         root?.querySelector<HTMLTextAreaElement>("[data-draft-body]")?.focus(),
       Escape: () => {
-        if (layout === "one" && openId) setOpenId(undefined);
+        if (layout === "one" && openId) closeItem();
         else if (actions.choosing) actions.endChoosing();
       },
     },
@@ -385,10 +393,7 @@ function Room(props: RoomProps) {
               layout={layout}
               onRows={live.applyRows}
               onWritten={live.kick}
-              onClose={() => {
-                setDraftAsk(undefined);
-                setOpenId(undefined);
-              }}
+              onClose={closeItem}
               onNavigate={props.onNavigate}
               onOpenLink={props.transport.openLink}
               sendMessage={props.sendMessage}

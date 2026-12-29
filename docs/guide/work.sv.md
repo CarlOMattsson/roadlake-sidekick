@@ -35,7 +35,7 @@ Du kan också öppna uppgiften och trycka på datumet eller statusen under titel
 
 ## Flytta försenade uppgifter till imorgon
 
-När agendan har försenade uppgifter finns raden "Flytta … försenade till imorgon" efter den sista försenade uppgiften. Tryck på den så flyttas uppgifterna till imorgon direkt, utan fråga. En rad "N uppgifter flyttades till imorgon." med "Ångra" ligger kvar en kort stund, så att du kan lägga tillbaka dem på sina gamla datum.
+När agendan har försenade uppgifter finns raden "Flytta alla N till imorgon", eller "Flytta 1 försenad till imorgon" när det är en, efter den sista försenade uppgiften. Tryck på den så flyttas uppgifterna till imorgon direkt, utan fråga. En rad "N uppgifter flyttades till imorgon." med "Ångra" ligger kvar en kort stund, så att du kan lägga tillbaka dem på sina gamla datum.
 
 ## Dela upp en uppgift i steg
 
@@ -72,6 +72,10 @@ I fullskärmsläget av Arbete är "Sparade vyer" första valet i menyn ⋯ ("Fle
 ## Koppla en kontakt till en uppgift
 
 Öppna uppgiften och tryck på "+ Koppla kontakt". Kopplingen syns sedan både i uppgiften och hos kontakten.
+
+## Låt AI göra några av stegen
+
+Vissa steg i en uppgift kan göras av AI: ett första utkast, research, en sammanfattning. Märk uppgiften "Möjlig med AI" i menyn ⋯, be Claude planera den och tryck på "Godkänn planen" i rummet. Din egen Claude Code eller din server kör sedan AI-stegen, och varje resultat väntar på att du granskar det. Ett AI-steg skriver bara text i Sidekick; att skicka, köpa och radera gör du själv. [Kör AI-steg](../operate/ai-steps.sv.md) beskriver hur du sätter upp det och vad det kostar.
 
 ## Det här ber du hellre Claude om
 

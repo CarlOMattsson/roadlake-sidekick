@@ -36,7 +36,7 @@ Tap the item's row, next to the ring. This opens the item's form, where you chan
 
 ## Mark an item as a gift
 
-Under "Fler fält", "Presentmottagare (valfritt)" (Gift recipient, optional) links the item to one of your contacts. Search for the contact with "Sök kontakt" (Find contact) and choose it. The form shows the recipient's name when the session may read contacts (`contacts:read`); otherwise it says "Nuvarande mottagare" (Current recipient). The search needs the Contacts room and is not in the Android app, which keeps a recipient that is already set.
+Under "Fler fält", "Presentmottagare (valfritt)" (Gift recipient, optional) links the item to one of your contacts. Search for the contact with "Sök kontakt" (Find contact) and choose it. The form shows the recipient's name when the session may read contacts (`contacts:read`); otherwise it says "Nuvarande mottagare" (Current recipient). The search needs the Contacts room and permission to read contacts; it works in the Android app too.
 
 ## Create, rename or archive a list
 

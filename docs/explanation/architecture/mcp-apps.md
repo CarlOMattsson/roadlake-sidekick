@@ -36,8 +36,8 @@ This is an embedded web interface. Native installation and unrestricted device a
 - The Android app runs the same room components from assets packaged in the app, with no host bridge. A
   closed list of room calls is mapped to the companion routes under `/companion/v1/` (when
   `SIDEKICK_COMPANION_ENABLED=true`), which call the same use cases with paired, revocable device credentials.
-  The rooms are therefore reachable over two transports, MCP and the companion adapter, and Work, Journal and Shopping
-  are available through both.
+  The rooms are therefore reachable over two transports, MCP and the companion adapter, and every room the server shows
+  is available through both.
 - Another host (including a local one) is eligible only after its actual MCP Apps support is verified. Tool discovery alone
   is not evidence. A simulated test host is a test fixture, not a host.
 
@@ -88,7 +88,8 @@ approval per call, name and schema limits) are in Anthropic's
 
 User-operated controls are kept separate from model-generated text. MCP tools are direct commands that the server
 checks for owner, scope, observed version and idempotency, and the host's permission to call a tool is not approval
-of future changes. The review flow that remains is the journal draft: text derived by analysis stays a draft until
+of future changes. What the owner must decide is reviewed: journal drafts, AI plans and results, suggestions, reply approval and proposed
+facts; approvals in a room carry a decision ticket. Text derived by analysis stays a draft until
 the owner updates, rejects or finalizes it, and approval text supplied by a browser or model grants nothing.
 
 Destructive actions are reversible (trash, never permanent removal), need the write scope of the record's area,

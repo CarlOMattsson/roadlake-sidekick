@@ -8,7 +8,9 @@ project, volume or bind that is not an ``sk-drill-`` one. The environment steers
 * ``DRILL_FAKE_LOG``    the file every call is appended to (one JSON line per call)
 * ``DRILL_FAKE_FROM`` / ``DRILL_FAKE_TO``  the two images; the schema is 10 for the first and 12 for the second
 * ``DRILL_FAKE_FAIL``   a comma list of ways to misbehave, to prove the drill notices: ``lose-marker``,
-  ``no-schema-move``, ``wrong-key-accepted``, ``lose-hindsight``
+  ``no-schema-move``, ``wrong-key-accepted``, ``lose-hindsight``, ``no-restart-policy`` (the memory worker has none),
+  ``no-recovery`` (the automation worker stays unhealthy after a start), ``not-restarted-by-daemon`` (the daemon
+  restart keeps the containers as they were), ``foreign-container`` (something else runs on the machine)
 
 Standard library only; it runs with the host's ``python3 -I``. The exit status is the fake docker's own.
 """
@@ -30,6 +32,7 @@ MAGIC = b"SIDEKICK-SNAPSHOT-1\n"
 USER_ID = "00000000-0000-4000-8000-000000000001"
 PROJECT_PREFIX = "sk-drill-"
 FROM_SCHEMA, TO_SCHEMA = 10, 12
+CONTAINER_LIST_FIELD = "StartedAt"  # the inspect format of workctl.containers asks for it
 COMPOSE_VALUE_FLAGS = (
     "--wait-timeout",
     "--pull",
@@ -272,6 +275,8 @@ class FakeDocker:
                 out(state["marker"] + "\n")
             else:
                 die(1, 'ERROR:  relation "public.drill_marker" does not exist')
+        elif "journal_attachments" in text:
+            out("0\n")  # the drill stores no journal photo
         elif "from sidekick.users" in text:
             if "username = 'jobb'" in text and "count(*)" not in text:
                 out(USER_ID + "\n" if state["jobb"] else "")
@@ -357,7 +362,7 @@ class FakeDocker:
                 out("cid-%s\n" % names[-1])
         elif sub == "up":
             self.compose_up(project, profiles, rest, image)
-        elif sub == "stop":
+        elif sub in ("stop", "kill"):
             running = self.state["running"]
             for name in services_of(rest) or list(running):
                 running[name] = False
@@ -401,6 +406,7 @@ class FakeDocker:
             }
         for name in names:
             state["running"][name] = True
+        state["project"] = project or state.get("project", "")
         if "api" in names:
             if image:
                 state["image"] = image
@@ -497,12 +503,46 @@ class FakeDocker:
                 out("expand\n")
         die(0)
 
+    def container_line(self, service: str) -> str:
+        """One line of the inspect format of workctl.containers."""
+        running = self.state["running"].get(service)
+        boot = self.state.get("boots", {}).get(service, 0)
+        health = self.state.get("health", {}).get(service) or (
+            "healthy" if running else "unhealthy"
+        )
+        if "no-recovery" in self.fail and boot and service == "automation-worker":
+            health = "starting"
+        policy = "unless-stopped"
+        if "no-restart-policy" in self.fail and service == "memory-worker":
+            policy = "no"
+        status = "running" if running else "exited"
+        return f"{service}|{status}|{health}|{policy}|boot-{boot}"
+
+    def start(self, service: str) -> None:
+        self.state["running"][service] = True
+        boots = self.state.setdefault("boots", {})
+        boots[service] = boots.get(service, 0) + 1
+
+    def daemon_restart(self, argv: Sequence[str]) -> None:
+        if list(argv) != ["-n", "systemctl", "restart", "docker"]:
+            die(99, "fake sudo: refusing " + " ".join(argv))
+        if "not-restarted-by-daemon" not in self.fail:
+            for service, running in list(self.state["running"].items()):
+                if running:
+                    self.start(service)
+            self.save()
+        die(0)
+
     def inspect(self, argv: Sequence[str]) -> None:
         fmt = (
             argv[argv.index("-f") + 1]
             if "-f" in argv
             else argv[argv.index("--format") + 1]
         )
+        if CONTAINER_LIST_FIELD in fmt:
+            for item in argv[argv.index(fmt) + 1 :]:
+                out(self.container_line(item.replace("cid-", "", 1)) + "\n")
+            die(0)
         cid = argv[-1]
         running = self.state["running"].get(cid.replace("cid-", "", 1))
         if (
@@ -518,6 +558,16 @@ class FakeDocker:
         die(0)
 
     def ps(self, argv: Sequence[str]) -> None:
+        if "label=com.docker.compose.oneoff=False" in argv:  # every container of the project, stopped ones too
+            for name in self.state["running"]:
+                out("cid-%s\n" % name)
+        if "--format" in argv and "{{.ID}}" in argv[-1]:  # what runs on the machine, with its project
+            for name, running in self.state["running"].items():
+                if running:
+                    out("cid-%s %s\n" % (name, self.state.get("project", "")))
+            if "foreign-container" in self.fail:
+                out("cid-other another-project\n")
+            die(0)
         service = ""
         for item in argv:
             if item.startswith("label=com.docker.compose.service="):
@@ -583,6 +633,12 @@ class FakeDocker:
             self.in_container(argv[1:][argv[1:].index(names[0]) + 1 :] if names else [])
         elif cmd == "volume":
             self.volume(argv)
+        elif cmd == "start":
+            for item in argv[1:]:
+                self.start(item.replace("cid-", "", 1))
+            self.save()
+        elif cmd == "__sudo":
+            self.daemon_restart(argv[1:])
         elif cmd == "run":
             self.docker_run(argv[1:])
         die(0)

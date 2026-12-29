@@ -67,7 +67,7 @@ You need the `backup` profile running (see [Backup and restore](backup-and-resto
 ./offsite.sh status      # exit 0 fresh, 1 stale or none, 3 the target cannot be read
 ```
 
-It prints one line (`fresh` or `stale`, with the age) and the exit status is for a watchdog or for cron mail. Without a target set it prints `off` and exits 0.
+It prints one line (`fresh` or `stale`, with the age) and the exit status is for a watchdog or for cron mail. Without a target set it prints `off` and exits 0. The [watchdog](watchdog.md) asks it for you and sends a message.
 
 ## Restore from the off-site copy
 

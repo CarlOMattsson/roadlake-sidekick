@@ -18,7 +18,7 @@ flowchart LR
         mcp["FastMCP tools<br/>mounted in FastAPI"]
         companion["Companion routes<br/>/companion/v1"]
         usecases["Shared application use cases"]
-        workers["Workers<br/>automation · memory · push · backup"]
+        workers["Workers<br/>automation · memory · push · backup · ai"]
     end
     pg[("PostgreSQL<br/>records, identity, events")]
     hindsight["Hindsight (optional)<br/>derived memory"]
@@ -37,8 +37,8 @@ flowchart LR
     workers -. reminders .-> ntfy -.-> android
 ```
 
-- **Claude is the main interface.** It calls a curated set of MCP tools; the rooms (Work, Journal, Contacts,
-  Shopping, Control) are MCP Apps that Claude renders in a sandbox and that reach the server only through the
+- **Claude is the main interface.** It calls a curated set of MCP tools; the rooms (Start, Work, Journal,
+  Shopping, Contacts, Control and, when turned on, Communications and Library) are MCP Apps that Claude renders in a sandbox and that reach the server only through the
   host bridge. Sidekick has no web frontend of its own. See
   [MCP Apps as Sidekick's product frontend](architecture/mcp-apps.md). Every tool, with its scopes and
   parameters, is listed in the [MCP tool reference](../reference/mcp/index.md).
@@ -49,8 +49,8 @@ flowchart LR
   routes with a paired, revocable device credential, not to the MCP endpoint
   ([ADR-005](../decisions/adr/ADR-005-native-android-app.md)).
 - **Workers** are separate processes from the same image: the automation worker turns due recurring processes
-  into tasks; the optional memory, push and backup workers keep Hindsight in step, deliver reminders after
-  commit and write encrypted owner exports.
+  into tasks; the optional memory, push, backup and ai workers keep Hindsight in step, deliver reminders after
+  commit, write encrypted owner exports, and run approved AI steps and the automation check.
 - **Memory is derived and rebuildable.** Hindsight is fed from your records, recall is checked against
-  current PostgreSQL state, and it never grants authority. Sidekick itself calls no language model; Hindsight
-  calls the model provider you configure for it.
+  current PostgreSQL state, and it never grants authority. Sidekick calls a language model only in the optional `ai` worker (AI steps you run and the
+  automation check); Hindsight calls the model provider you configure for it.

@@ -3,7 +3,7 @@ import type { StepMoves } from "../../mcp-apps/step-moves";
 import { toolOffered } from "../../mcp-apps/tool-support";
 import type { ToolResults } from "@/lib/mcp/tool-results.generated";
 import type { StartHome, WaitingAgendaItem } from "./model";
-import type { MatterRead } from "./next-step-model";
+import type { DayPace, MatterRead } from "./next-step-model";
 
 /**
  * What update_task answers: the Task as the server holds it now, and the Steps the write closed with it. A host that
@@ -32,6 +32,8 @@ export type HomeTransport = {
   complete?: (id: string, version: number, key: string) => Promise<TaskReply>;
   reopen?: (id: string, version: number, key: string) => Promise<unknown>;
   matter?: (id: string) => Promise<MatterRead>;
+  /** Chooses today's pace (set_day_pace); offered only where the host answers that tool. */
+  setPace?: (pace: DayPace, key: string) => Promise<unknown>;
   /** The waiting Tasks beyond the rows get_start sends: get_work_agenda's waiting view, one page. */
   waiting?: () => Promise<{ items: WaitingAgendaItem[] }>;
 };
@@ -95,6 +97,14 @@ export function createHomeTransport(transport: RoomTransport): HomeTransport {
               limit: WAITING_PAGE,
               cursor: null,
             }),
+        }
+      : {}),
+    // Offered wherever the transport names the tool. Neither Claude nor the phone tells the app which scopes the
+    // connection holds, so without the write scope the row stands and a tap answers with the failure receipt.
+    ...(toolOffered(transport, "set_day_pace")
+      ? {
+          setPace: (pace: DayPace, key: string) =>
+            call("set_day_pace", { pace, idempotency_key: key }),
         }
       : {}),
     ...(toolOffered(transport, "get_communication_item")

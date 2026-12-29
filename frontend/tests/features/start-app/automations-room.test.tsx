@@ -61,6 +61,36 @@ function openDetail(answers: Answers, record: typeof morning) {
 }
 
 describe("an automation's approval", () => {
+  it("shows that a run reads the owner's priorities where it is approved", async () => {
+    const reading = { ...evening, reads_priorities: true };
+    openDetail({}, reading);
+
+    expect(await screen.findByText("Dina prioriteringar")).toBeTruthy();
+    expect(screen.getByText("Läser dem")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "För att välja vad den föreslår först. Den kan inte ändra dem.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Godkänn" })).toBeTruthy();
+  });
+
+  it("says with the approval that it showed that a run reads the priorities", async () => {
+    const reading = { ...evening, reads_priorities: true };
+    const { call } = openDetail(
+      {
+        get_automation: byId([reading]),
+        approve_automation: () => ({ automation: approvedOf(reading) }),
+      },
+      reading,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Godkänn" }));
+
+    await waitFor(() => expect(approvals(call)).toHaveLength(1));
+    expect(approvals(call)[0]![1]).toMatchObject({ shows_priorities: true });
+  });
+
   it("approves a spec that only proposes with the digest as shown, and no confirmation", async () => {
     const { call } = openDetail(
       {
@@ -82,6 +112,7 @@ describe("an automation's approval", () => {
       spec_digest: evening.spec_digest,
     });
     expect(args).not.toHaveProperty("auto_apply_confirmed");
+    expect(args).not.toHaveProperty("shows_priorities");
     expect(typeof args.idempotency_key).toBe("string");
     expect(await screen.findByText("Godkänd: Kvällsgenomgång")).toBeTruthy();
   });

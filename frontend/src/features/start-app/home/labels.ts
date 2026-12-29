@@ -14,7 +14,8 @@ type Part =
   | "communications"
   | "priorities"
   | "review"
-  | "next_step";
+  | "next_step"
+  | "pace";
 
 const homeEn = {
   dateLocale: "en-GB",
@@ -129,6 +130,14 @@ const homeEn = {
    * "Nästa steg" (next-step.tsx): one card at a time, at most three in a round. Every sentence is put together from
    * the closed codes and the dates of get_start's `next_step`; the headline is the record's own title, shown as data.
    */
+  /** Today's pace: the group's name, its three choices and the failure. */
+  pace: {
+    label: "Pace today",
+    calmer: "Calmer",
+    usual: "As usual",
+    extra: "Extra energy",
+    failed: "Could not change the pace. Try again.",
+  },
   nextStep: {
     heading: "Next step",
     /** Beside the marks: "1 of 3". */
@@ -225,6 +234,7 @@ const homeEn = {
     priorities: "Couldn’t refresh Priorities",
     review: "Couldn’t refresh the review",
     next_step: "Couldn’t refresh the next step",
+    pace: "Couldn’t refresh today’s pace",
   } satisfies Record<Part, string>,
 };
 
@@ -308,6 +318,13 @@ const homeSv: HomeLabels = {
   prioritiesLead: "Viktigast nu",
   prioritiesEmpty: "Säg vad som är viktigast just nu",
   prioritiesOpen: (titles) => `Viktigast nu: ${titles}. Öppna Prioriteringar`,
+  pace: {
+    label: "Tempo idag",
+    calmer: "Lugnare",
+    usual: "Som vanligt",
+    extra: "Extra energi",
+    failed: "Kunde inte ändra tempot. Försök igen.",
+  },
   nextStep: {
     heading: "Nästa steg",
     position: (index, total) => `${index} av ${total}`,
@@ -388,6 +405,7 @@ const homeSv: HomeLabels = {
     priorities: "Kunde inte uppdatera Prioriteringar",
     review: "Kunde inte uppdatera repetitionen",
     next_step: "Kunde inte uppdatera nästa steg",
+    pace: "Kunde inte uppdatera dagens tempo",
   },
 };
 

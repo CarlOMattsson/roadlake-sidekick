@@ -82,6 +82,7 @@ NO_REFERENCE_TOOLS: dict[str, str] = {
     "get_memory_status": "reads the caller's own memory settings and counts",
     "get_review": "counts the caller's own cards that are up today; names no card, no input",
     "save_to_library": "saves the caller's own source from text fields; an address is only a key",
+    "set_day_pace": "writes the caller's own pace for today; one row per owner, no id",
     "capture_to_library": "saves the caller's own capture from text fields",
     "search_library": "a text query over the caller's own sources and wiki pages",
     "update_library_settings": "the caller's own switch and note; one row per owner, no id",
@@ -492,6 +493,7 @@ COMPANION_NO_REFERENCE: dict[str, str] = {
     "POST /tools/search": "searches the caller's own records by a text; takes no id",
     "POST /tools/recall_memory": "recalls the caller's own facts by a text; takes no id",
     "POST /tools/get_today_brief": "reads the caller's own day; takes no id",
+    "POST /tools/set_day_pace": "writes the caller's own pace for today; one row per owner, no id",
     "POST /tools/get_operation_status": "reads the caller's own replay record by a key header "
     "and a closed operation",
 }

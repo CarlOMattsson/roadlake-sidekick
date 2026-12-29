@@ -68,6 +68,9 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
         DeviceTool(
             "start_ready_conversation", "companion:ready:write", also="companion:ready:read"
         ),
+        # Today's pace is Start's own state: the write right on Start the phone already holds
+        # (`start:write`), and the answer is what the Start view shows.
+        DeviceTool("set_day_pace", "companion:ready:write", also="companion:start:read"),
         # Contacts. A read that names a Contact's projects or tasks also needs the capability that
         # reads them, and a link names the capability that reads the record it links to: the
         # scopes the tool holds come from its own table, the device's rights are named here.

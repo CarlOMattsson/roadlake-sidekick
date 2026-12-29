@@ -2,6 +2,7 @@ package com.roadlake.sidekick.today
 
 import com.roadlake.sidekick.companion.CompanionClient
 import com.roadlake.sidekick.companion.CompanionException
+import com.roadlake.sidekick.companion.IsoInstant
 import com.roadlake.sidekick.companion.OwnerDay
 import com.roadlake.sidekick.companion.OwnerZone
 import com.roadlake.sidekick.companion.PairingGeneration
@@ -70,6 +71,8 @@ class TodayRepository(
     private val generation: PairingGeneration = PairingGeneration(),
     /** The server refused a tick for good, so it has left the queue. Called by the sync, for the user to be told where they ticked. */
     private val onRefused: (OutboxEntry) -> Unit = {},
+    /** The server answered a queued write and it has left the queue. Called by the sync. */
+    private val onSent: (OutboxEntry) -> Unit = {},
     /** How many rows of Today are read and kept; the server's count says how many there are. */
     rows: Int = TodaySnapshot.MAX_TASKS,
 ) {
@@ -118,6 +121,15 @@ class TodayRepository(
     fun enqueueTomorrow(taskId: String, version: Int, keyFor: (day: String) -> String): EnqueueResult {
         val day = tomorrow()
         return tap(generation.current()) { outbox.enqueueReschedule(taskId, version, day, keyFor(day)) }
+    }
+
+    /**
+     * Queues the snooze of the reminder [reminderId] as it was shown at [showing] (the server's `scheduled_for`), stamped
+     * with the time of this press. Returns before any network call.
+     */
+    fun enqueueSnooze(reminderId: String, showing: String, idempotencyKey: String): EnqueueResult {
+        val pressedAt = IsoInstant.format(clock())
+        return tap(generation.current()) { outbox.enqueueSnooze(reminderId, showing, pressedAt, idempotencyKey) }
     }
 
     private fun tapRow(taskId: String, add: (TodayTask) -> OutboxEntry?): EnqueueResult {
@@ -432,7 +444,7 @@ class TodayRepository(
                             // 409 (changed elsewhere), 404/410 (gone) and the other refusals are final: no automatic rebase.
                             if (!generation.runIfCurrent(captured) { settle(box, entry) }) return endedPairing()
                             // Any other write has no row in Today: it stays in its queue as failed, and the app tells the user.
-                            if (!entry.kind.aTap) continue
+                            if (!entry.kind.onTask) continue
                             val outcome = when {
                                 result.status == 409 || result.status == 404 || result.status == 410 -> TodayNotice.CONFLICT
                                 entry.kind == OutboxKind.TASK_RESCHEDULE -> TodayNotice.MOVE_REJECTED
@@ -452,7 +464,8 @@ class TodayRepository(
     /** The server has answered finally: the entry leaves its queue, and the row of a Task that is done or moved leaves the cached Today. */
     private fun finish(box: Outbox, entry: OutboxEntry, appliedVersion: Int?) {
         box.remove(entry.subjectId, entry.idempotencyKey, appliedVersion)
-        if (entry.kind.aTap) dropRow(entry.subjectId)
+        if (entry.kind.onTask) dropRow(entry.subjectId)
+        onSent(entry)
     }
 
     /**
@@ -473,11 +486,14 @@ class TodayRepository(
         }
     }
 
-    /** A final refusal: a tap on a Task leaves the queue (a notice tells it, and it is counted as lost); any other write stays as failed, for the user to retry or remove. */
+    /**
+     * A final refusal: a tap leaves the queue and is told (one on a Task is counted as lost); any other write stays as
+     * failed, for the user to retry or remove.
+     */
     private fun settle(box: Outbox, entry: OutboxEntry) {
         if (entry.kind.aTap) {
             box.dropRefusedTap(entry.subjectId, entry.idempotencyKey)
-            dropRow(entry.subjectId)
+            if (entry.kind.onTask) dropRow(entry.subjectId)
             onRefused(entry)
         } else {
             box.markRejected(entry.subjectId, entry.idempotencyKey)

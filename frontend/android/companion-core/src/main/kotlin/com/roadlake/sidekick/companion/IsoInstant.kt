@@ -31,6 +31,11 @@ object IsoInstant {
         return sign * (digits.substring(0, 2).toLong() * 60 + digits.substring(2, 4).toLong()) * 60_000
     }
 
+    /** [millis] as UTC ("2026-11-08T14:30:00Z"), to the second. */
+    fun format(millis: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT)
+        .apply { timeZone = TimeZone.getTimeZone("UTC") }
+        .format(millis)
+
     /** "HH:mm" of [millis] on the wall clock of [zone]. */
     fun clock(millis: Long, zone: TimeZone): String = SimpleDateFormat("HH:mm", Locale.ROOT).apply { timeZone = zone }.format(millis)
 }

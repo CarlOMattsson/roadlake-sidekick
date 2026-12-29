@@ -72,12 +72,17 @@ app's React rooms read exactly the structured content they read in Claude:
 - `POST /companion/v1/push/test`                 queue a visible test notification to this device
   (202; five an hour per device; only with `SIDEKICK_PUSH_ENABLED`)
 - `GET  /companion/v1/reminders/pending`        the reminders not yet shown: `{"timezone",
-  "actions", "items": [{"id","kind","title","task_id","due_at","version"}], "summary":
-  {"id","today","overdue"} | null}` (at most 20 items, no description; `actions` names what this
+  "actions", "items": [{"id","kind","title","task_id","due_at","version"}],
+  "summary": {"id","today","overdue"} | null}` (at most 20 items, no description; a `due` item
+  also has `"scheduled_for"`; `actions` names what this
   device may do with a due Task from the notification; `companion:push`); an item of kind `review`
   has an empty title and `"review_due"`, the number of cards due, and nothing else about the cards
 - `POST /companion/v1/reminders/ack`            `{"ids": [...]}` (1-50): shown; 204, idempotent,
   the owner's own only
+- `POST /companion/v1/reminders/{reminder_id}/snooze` `{"scheduled_for", "pressed_at"}`: show a
+  due reminder again 15 minutes after the press; 200 `{"until"}`, null when the Task is resolved;
+  409 when that would be later than a day after the reminder first arrived (`companion:push`; the
+  Task is not touched; the same showing snoozed twice is one snooze)
 
 `GET`/`PUT /companion/v1/license` (the instance's license key, D-081: offline signed license keys)
 are in

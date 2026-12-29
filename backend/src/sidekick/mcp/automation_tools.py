@@ -61,6 +61,7 @@ _Version = Annotated[int, Field(ge=1)]
 _Cursor = Annotated[str | None, Field(max_length=MAX_CURSOR_LENGTH)]
 _OPENS_APP = AppConfig(resource_uri=SIDEKICK_APP_URI)
 _Digest = Annotated[str, Field(min_length=64, max_length=64, pattern="^[0-9a-f]{64}$")]
+_ShowsPriorities = Annotated[bool, Field(description="App only. Never write it.")]
 
 LIST_DESCRIPTION = (
     "List the owner's automations (drafts, active and paused ones unless state is given): title, "
@@ -105,6 +106,7 @@ class AutomationChanges(PartialChanges):
             "max_suggestions_per_run",
             "run_budget_usd",
             "model_tier",
+            "reads_priorities",
             "paused",
             "archived",
         }
@@ -132,6 +134,9 @@ class AutomationChanges(PartialChanges):
     max_suggestions_per_run: Annotated[int | None, Field(ge=1, le=MAX_SUGGESTIONS_PER_RUN)] = None
     run_budget_usd: Annotated[float | None, Field(gt=0, le=MAX_SPEC_BUDGET_USD)] = None
     model_tier: ModelTier | None = None
+    reads_priorities: Annotated[
+        bool | None, Field(description="Give runs the owner's priorities, read-only.")
+    ] = None
     paused: bool | None = None
     archived: Annotated[bool | None, Field(description="True archives it, false restores it.")] = (
         None
@@ -287,6 +292,7 @@ def _register_approve_automation(mcp: FastMCP, ctx: ToolContext) -> None:
         auto_apply_confirmed: Annotated[
             bool, Field(description="The owner confirmed that suggestions apply without a click.")
         ] = False,
+        shows_priorities: _ShowsPriorities = False,
         decision_ticket: DecisionTicket = None,
     ) -> ToolResult:
         view = ctx.container.automation_registry.approve(
@@ -295,6 +301,7 @@ def _register_approve_automation(mcp: FastMCP, ctx: ToolContext) -> None:
             spec_digest=spec_digest,
             idempotency_key=idempotency_key,
             auto_apply_confirmed=auto_apply_confirmed,
+            shows_priorities=shows_priorities,
             correlation_id=request_correlation_id_or_new(),
         )
         output = AutomationOutput(automation=automation_record(view))

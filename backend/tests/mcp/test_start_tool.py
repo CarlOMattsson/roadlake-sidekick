@@ -116,12 +116,14 @@ async def test_an_empty_day_has_a_day_and_no_part() -> None:
     async with Client(_server(container, Actor(owner, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
-    # next_step is the one part that always answers, so "nothing" is said on purpose.
+    # next_step is the one part that always answers, so "nothing" is said on purpose; the pace is
+    # there too, so that it can be chosen on an empty day.
     assert _data(start) == {
         "day": TODAY,
         "weekday": "måndag",
         "timezone": "Europe/Stockholm",
         "next_step": {"status": "nothing", "items": [], "skipped_sources": []},
+        "pace": "usual",
     }
     assert _text(start) == f"Inget att visa på startvyn.\n{DAY_LINE}"
 
@@ -247,12 +249,17 @@ async def test_a_room_that_is_off_takes_its_part_away_even_with_the_scope() -> N
 async def test_another_owners_records_are_never_part_of_the_view() -> None:
     container, owner = _setup()
     await _seed(container, owner)
+    container.day_pace.clock = FixedClock(NOON)
+    container.day_pace.choose(
+        Actor(owner, frozenset({"start:write"})), "calmer", idempotency_key="start-pace"
+    )
     other = container.auth.provision_user("start-other", "Other Owner")
     async with Client(_server(container, Actor(other, EVERYTHING))) as client:
         start = await client.call_tool("get_start", {})
 
     # The other owner's records give no card: next_step says "nothing" and holds no item.
-    assert set(_data(start)) == {"day", "weekday", "timezone", "next_step"}
+    assert set(_data(start)) == {"day", "weekday", "timezone", "next_step", "pace"}
+    assert _data(start)["pace"] == "usual"
     assert _data(start)["next_step"] == {"status": "nothing", "items": [], "skipped_sources": []}
 
 

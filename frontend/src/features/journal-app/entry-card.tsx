@@ -226,16 +226,25 @@ function linkParts(
   return parts;
 }
 
-/** A separator a summary may put between the title and the rest of its text, such as "Möte: ..." or "Möte – ...". */
-const TITLE_SEPARATOR = /^\s*[\p{P}\p{S}]/u;
-/** Everything up to the text after that separator. */
-const TITLE_SEPARATORS = /^[\s\p{P}\p{S}]+/u;
+/**
+ * A separator a summary may put between the title and the rest of its text, such as "Möte: ..." or "Möte – ...". It ends
+ * before a space or the end of the text, so a mark that belongs to the next word ("-5 grader", "(inställt)") is not one.
+ */
+const TITLE_SEPARATOR = /^\s*[\p{P}\p{S}]+(?=\s|$)/u;
+
+/** A text as it is compared with another: case, spacing and a closing full stop say nothing of their own. */
+const plain = (text: string) =>
+  text
+    .replace(/\s+/g, " ")
+    .replace(/[ .]+$/, "")
+    .toLocaleLowerCase("sv");
 
 /**
- * The summary as the card shows it. A summary that repeats the title (ignoring case) shows nothing. One that starts with
- * the title followed by a punctuation mark or symbol ("Möte: ...", "Möte – ...", "Möte. ...") shows only the rest. A title that is
- * merely the first word or the start of a longer word of an ordinary sentence ("Promenad" in "Promenad runt sjön ...",
- * "Möte" in "Mötesanteckningar") does not count as a start: the whole summary is shown.
+ * The summary as the card shows it. A summary that repeats the title (ignoring case, spacing and a closing full stop)
+ * shows nothing. One that starts with the title followed by a punctuation mark or symbol ("Möte: ...", "Möte – ...",
+ * "Möte. ...") shows only the rest. A title that is merely the first word or the start of a longer word of an ordinary
+ * sentence ("Promenad" in "Promenad runt sjön ...", "Möte" in "Mötesanteckningar") does not count as a start: the whole
+ * summary is shown.
  */
 export function summaryRest(
   title: string,
@@ -243,7 +252,7 @@ export function summaryRest(
 ): string | undefined {
   const heading = title.trim();
   const text = summary?.trim() ?? "";
-  if (text === "") return undefined;
+  if (text === "" || plain(text) === plain(heading)) return undefined;
   if (heading === "") return text;
   // Lower-casing can change the length of some characters, so the comparison uses the original string.
   const head = text.slice(0, heading.length);
@@ -251,10 +260,30 @@ export function summaryRest(
     return text;
   }
   const after = text.slice(heading.length);
-  if (after.trim() === "") return undefined;
   if (!TITLE_SEPARATOR.test(after)) return text;
-  const rest = after.replace(TITLE_SEPARATORS, "");
-  return rest === "" ? undefined : rest;
+  return after.replace(TITLE_SEPARATOR, "").trim() || undefined;
+}
+
+/**
+ * A title longer than this says the gist by itself (it takes two lines or more on a phone), and a summary under it is
+ * mostly the same sentence again. A count, not a measure, so no row re-renders on a resize.
+ */
+const LONG_TITLE_CHARS = 50;
+
+/**
+ * A summary in a compact list: `shown` under a short title; under a long one `folded`, the summary word for word, which
+ * the row keeps behind a fold. Neither when the summary says nothing the title does not. Only lengths and the texts
+ * themselves decide, never a guess at what they mean, so a date or a "not" that differs is always there to unfold.
+ */
+export function summaryPreview(
+  title: string,
+  summary: string | null,
+): { shown?: string; folded?: string } {
+  const rest = summaryRest(title, summary);
+  if (rest === undefined) return {};
+  return title.trim().length > LONG_TITLE_CHARS
+    ? { folded: summary?.trim() }
+    : { shown: rest };
 }
 
 /**

@@ -49,7 +49,7 @@ Setup asks two questions you should answer on purpose:
 - **Language of the app and of Claude's answers:** Swedish (`sv`, the proposal) or English (`en`). It is stored as
   `SIDEKICK_WORK_LOCALE` in `deploy/work/work.env` and is separate from the language of the guide's own texts.
 - **Rooms:** the proposal for a work machine is every room except shopping: `work` (required), `journal`, `contacts`
-  and `control`. Shopping stays off unless you add it; answer `-` to switch every room on. See
+  and `control`. Shopping stays off unless you add it; answer `-` to switch on the default rooms (add `communications` or `library` to the list to get them). See
   [Rooms](../operate/work-laptop/README.md#rooms).
 
 **For an AI assistant setting this up for the user:** ask the user which language the app should have (propose Swedish)

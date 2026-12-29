@@ -11,10 +11,12 @@ Download the signed Android app or build it from source, install it and connect 
 The app is a second surface for the same Sidekick server, next to Claude. It talks to the server's
 companion routes under `/companion/v1/` and to nothing else.
 
-It creates and changes tasks, changes projects, and moves tasks, journal entries and shopping items to the trash. It does not create or restructure projects, run AI, or talk to Claude: those happen in Claude. It has no QR
-scanner and no camera permission: the pairing code is typed, pasted, or arrives through a pairing link. It does not back up or transfer
-its credential (`android:allowBackup="false"`). It runs on Android 7.0 or newer (`minSdk` 24).
-Android 13 and newer ask for notification permission once, after pairing. There is no iOS app.
+What you can do in it, and what stays in Claude, is described in the guide: [The Android app](../guide/android-app.md).
+It never sends a message and does not talk to Claude.
+
+It has no QR scanner and no camera permission: the pairing code is typed, pasted, or arrives through a pairing link. It
+does not back up or transfer its credential (`android:allowBackup="false"`). It runs on Android 7.0 or newer
+(`minSdk` 24). Android 13 and newer ask for notification permission once, after pairing. There is no iOS app.
 
 ## Download the signed app
 
@@ -36,7 +38,7 @@ again.
 | JDK | 21 (CI uses Temurin 21; the Kotlin target is JVM 21) | `.github/workflows/ci.yml`, `frontend/android/app/build.gradle` |
 | Android SDK | Platform 36 (`compileSdk` and `targetSdk` are 36) | `frontend/android/variables.gradle` |
 | Node.js | 22 (CI pins 22.23.4) with npm 10 | `.node-version`, `frontend/package.json` |
-| Gradle | 8.14.3, downloaded by the wrapper (`./gradlew`) | `frontend/android/gradle/wrapper/gradle-wrapper.properties` |
+| Gradle | 9.9.4, downloaded by the wrapper (`./gradlew`) | `frontend/android/gradle/wrapper/gradle-wrapper.properties` |
 
 Point Gradle at the SDK with `ANDROID_HOME`, or with `sdk.dir=<path>` in a file named `local.properties` in the `android` folder of the frontend
 (that file is git-ignored). The first build downloads Gradle and the Android and Kotlin dependencies from

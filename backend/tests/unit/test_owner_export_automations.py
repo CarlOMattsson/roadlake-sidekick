@@ -29,7 +29,7 @@ from sidekick.owner_export.restore_remap import (
     restore_id,
     restore_source_order,
 )
-from tests.support.older_export_formats import HEAD_115, as_format_8
+from tests.support.older_export_formats import HEAD_115, as_format_8, as_format_19
 
 OWNER_ID = UUID("00000000-0000-7000-8000-000000000001")
 TARGET_ID = UUID("00000000-0000-7000-8000-0000000000aa")
@@ -68,6 +68,7 @@ def _automation() -> dict[str, object]:
         "max_suggestions_per_run": 15,
         "run_budget_microusd": 1_000_000,
         "model_tier": "standard",
+        "reads_priorities": False,
         "state": "active",
         "spec_digest": "a" * 64,
         "approved_digest": "a" * 64,
@@ -440,6 +441,16 @@ def test_an_automation_row_of_another_owner_is_refused() -> None:
 
     with pytest.raises(ExportRefused, match="crosses the owner boundary"):
         verify_export(document)
+
+
+def test_a_format_19_export_is_read_and_its_automations_have_no_priorities_choice() -> None:
+    older = as_format_19(_document(automations=[_automation()]))
+
+    assert older["format_version"] == 19
+    assert "reads_priorities" not in older["collections"]["automations"][0]
+    verify_export(older)
+    assert build_restore_plan(older, TARGET_ID).status == "ready"
+    assert "reads_priorities" not in remapped_restore_rows(older, TARGET_ID)["automations"][0]
 
 
 @pytest.mark.parametrize(

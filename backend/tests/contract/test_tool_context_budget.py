@@ -128,7 +128,10 @@ CHARS_PER_TOKEN = 3.5
 # 2026-12-23: raised to 39 500 for the attachments and delivery mode a reply draft takes
 # (`save_communication_draft`) and the app's statement of what it can show
 # (`get_communication_item`); measured 39 431.
-TOKEN_BUDGET = 39_500
+# 2026-12-28: raised to 39 700 for `set_day_pace` (today's pace: calmer, usual or extra and an
+# idempotency key, about 110 tokens with the rule that only the user chooses it) and `pace` in
+# `get_start`'s description; measured 39 625, rounded up.
+TOKEN_BUDGET = 39_700
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -253,7 +256,9 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # delivery mode says; measured 403 225.
 # 2026-12-25: raised to 403 700 for the `unsent_at_service` field of Start's next step (a reply
 # still unsent at its service: the service and when it was saved); measured 403 666.
-OUTPUT_SCHEMA_CHAR_CAP = 403_700
+# 2026-12-28: raised to 404 000 for the output of `set_day_pace` (day and pace) and `pace` in
+# `get_start`'s output; measured 403 956.
+OUTPUT_SCHEMA_CHAR_CAP = 404_000
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

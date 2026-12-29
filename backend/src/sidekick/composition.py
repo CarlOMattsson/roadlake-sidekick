@@ -19,6 +19,7 @@ from sidekick.automations.application.report import AutomationReportService
 from sidekick.automations.application.runs import AutomationRunService
 from sidekick.automations.application.suggestions import SuggestionService
 from sidekick.automations.effect_applier import ServiceEffectApplier
+from sidekick.automations.infrastructure.priorities import BoardForRuns
 from sidekick.automations.persistence import SqlAutomationStore
 from sidekick.automations.report_store import SqlReportStore
 from sidekick.communications.application import CommunicationService
@@ -30,7 +31,7 @@ from sidekick.companion.persistence import CompanionDeviceStore
 from sidekick.companion.push import PushSubscriptionService
 from sidekick.companion.push_outbox_store import install_wake_hook
 from sidekick.companion.push_reminder_store import SqlReminderStore
-from sidekick.companion.push_reminders import ReminderService
+from sidekick.companion.push_reminders import ReminderService, reminder_policy
 from sidekick.companion.push_subscription_store import SqlPushSubscriptionStore
 from sidekick.companion.service import CompanionDeviceService
 from sidekick.connections.service import ConnectionService
@@ -87,8 +88,9 @@ from sidekick.shared.types import CursorCodec, SystemClock
 from sidekick.shopping.application.service import ShoppingService
 from sidekick.shopping.persistence.store import ShoppingStore
 from sidekick.start.application.ingredients import IngredientSources
+from sidekick.start.application.pace import DayPaceService
 from sidekick.start.application.ready import ReadyConversationService
-from sidekick.start.persistence import SqlReadyStore
+from sidekick.start.persistence import SqlDayPaceStore, SqlReadyStore
 from sidekick.start.sources import (
     JournalDiaryDaySource,
     PrioritiesBoardSource,
@@ -177,6 +179,7 @@ class Container:
     automation_report: AutomationReportService
     # The owner's standing prompts for Claude on a schedule, composed from the other rooms on start.
     ready_conversations: ReadyConversationService
+    day_pace: DayPaceService
     # The Communications room (opt-in): matters the owner follows and their reply drafts.
     communications: CommunicationService
     # The two counts the Start view shows about it (numbers only, never a title or a name).
@@ -251,6 +254,15 @@ def audit_photo_files(settings: Settings) -> PhotoFileAudit:
     )
     references = store.transaction(JournalPhotoStore.file_references)
     return create_photo_files(settings).audit(references)
+
+
+def list_photo_files(settings: Settings) -> list[tuple[UUID, str, str, int]]:
+    """Every photo file the database names, for the copy kept beside a database dump."""
+
+    store = StoreBase(
+        create_session_factory(settings.database_url, timeouts=settings.database_timeouts)
+    )
+    return store.transaction(JournalPhotoStore.file_listing)
 
 
 def create_lifecycle_service(
@@ -431,6 +443,40 @@ def _create_priorities(factory: SessionFactory, telemetry: TelemetryPort) -> Pri
     return PriorityService(SqlPriorityStore(factory, telemetry), SystemClock(), telemetry)
 
 
+class _AutomationServices(NamedTuple):
+    registry: AutomationRegistryService
+    runs: AutomationRunService
+    suggestions: SuggestionService
+    activity: AutomationActivityService
+    report: AutomationReportService
+
+
+def _create_automation_services(
+    factory: SessionFactory,
+    settings: Settings,
+    telemetry: TelemetryPort,
+    cursor_codec: CursorCodec,
+    tasks: TaskService,
+    contacts: ContactService,
+    priorities: PriorityService,
+) -> _AutomationServices:
+    """The automation use cases; an approved automation may be given the board, to read only."""
+
+    store = SqlAutomationStore(factory, telemetry)
+    board = BoardForRuns(priorities)
+    return _AutomationServices(
+        registry=AutomationRegistryService.from_settings(
+            store, SystemClock(), cursor_codec, settings, board
+        ),
+        runs=AutomationRunService.from_settings(store, SystemClock(), settings, telemetry, board),
+        suggestions=_create_suggestion_service(
+            store, tasks, contacts, cursor_codec, factory, settings, telemetry
+        ),
+        activity=AutomationActivityService(store),
+        report=AutomationReportService(SqlReportStore(factory, telemetry), SystemClock()),
+    )
+
+
 def _create_library(
     factory: SessionFactory, settings: Settings, telemetry: TelemetryPort, cursor_codec: CursorCodec
 ) -> LibraryServices:
@@ -607,15 +653,16 @@ def create_container(
         settings, stores.work, cursor_codec, resolved_telemetry, activity_ledger
     )
     contacts = ContactService(stores.contacts, SystemClock(), cursor_codec, activity_ledger)
-    automation_store = SqlAutomationStore(factory, resolved_telemetry)
     memory_store = SqlAlchemyMemoryStore(factory)
     auth_service = create_auth_service(factory, settings, memory_store)
     journal_day = JournalDayService(
         stores.journal, SystemClock(), cursor_codec, owner_timezone=settings.owner_zone
     )
     shopping = _create_shopping_service(factory, settings, resolved_telemetry)
-    automation_activity = AutomationActivityService(automation_store)
     priorities = _create_priorities(factory, resolved_telemetry)
+    automations = _create_automation_services(
+        factory, settings, resolved_telemetry, cursor_codec, tasks, contacts, priorities
+    )
     companion_devices = CompanionDeviceService(CompanionDeviceStore(factory), auth_service)
     webhook_tokens = WebhookTokenService(WebhookTokenStore(factory), auth_service)
     container = Container(
@@ -657,24 +704,19 @@ def create_container(
         ai_plans=ai_services.plans,
         ai_runs=ai_services.runs,
         ai_server_runs=ai_services.server_runs,
-        automation_registry=AutomationRegistryService.from_settings(
-            automation_store, SystemClock(), cursor_codec, settings
-        ),
-        automation_runs=AutomationRunService.from_settings(
-            automation_store, SystemClock(), settings, resolved_telemetry
-        ),
-        automation_suggestions=_create_suggestion_service(
-            automation_store, tasks, contacts, cursor_codec, factory, settings, resolved_telemetry
-        ),
-        automation_activity=automation_activity,
-        automation_report=AutomationReportService(
-            SqlReportStore(factory, resolved_telemetry), SystemClock()
+        automation_registry=automations.registry,
+        automation_runs=automations.runs,
+        automation_suggestions=automations.suggestions,
+        automation_activity=automations.activity,
+        automation_report=automations.report,
+        day_pace=DayPaceService(
+            SqlDayPaceStore(factory, resolved_telemetry), SystemClock(), settings.owner_zone
         ),
         ready_conversations=_create_ready_service(
             factory,
             settings,
             resolved_telemetry,
-            (work_lists, contacts, shopping, journal_day, automation_activity),
+            (work_lists, contacts, shopping, journal_day, automations.activity),
             priorities,
         ),
         communications=_create_communications(factory, settings, resolved_telemetry, cursor_codec),
@@ -687,7 +729,9 @@ def create_container(
         push_subscriptions=PushSubscriptionService.from_settings(
             SqlPushSubscriptionStore(factory), settings
         ),
-        reminders=ReminderService(SqlReminderStore(factory), locale=settings.mcp_app_locale),
+        reminders=ReminderService(
+            SqlReminderStore(factory), reminder_policy(settings), locale=settings.mcp_app_locale
+        ),
         webhook_tokens=webhook_tokens,
         connections=ConnectionService(auth_service, companion_devices, webhook_tokens),
         license=LicenseService(LicenseStore(factory), settings.license_public_key),

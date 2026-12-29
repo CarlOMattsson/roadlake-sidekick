@@ -15,6 +15,10 @@
   .start-inbox-section:focus:not(:focus-visible) {
   outline: none;
 }
+/* Today's pace (pace-row.tsx): one row of three between the heading and the card it orders. */
+.sidekick-start .start-pace {
+  margin-block-end: var(--sk-s1);
+}
 .sidekick-start .start-next__progress {
   display: flex;
   flex: none;

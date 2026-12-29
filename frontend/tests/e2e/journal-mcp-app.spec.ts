@@ -133,9 +133,7 @@ test("sandboxed Journal App moves from day to entry to original and back on a mo
   // Inline, the day shows as its glance; Open expands the day inline (no fullscreen is offered here).
   await app.getByRole("button", { name: /^(Open|Show all)/ }).click();
   await app
-    .getByRole("button", {
-      name: 'Mötet <img src="https://example.org/tracker" onerror="alert(1)">',
-    })
+    .getByRole("button", { name: /^Mötet <img src="https:\/\/example\.org/ })
     .click();
   const entryHeading = app.getByRole("heading", { level: 2 });
   await expect(entryHeading).toBeFocused();

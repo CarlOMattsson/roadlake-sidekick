@@ -751,6 +751,7 @@ export type ToolResults = {
       skipped_sources: Array<"tasks" | "communications">;
       status: "ready" | "partial" | "all_deferred" | "nothing";
     } | null;
+    pace: "calmer" | "usual" | "extra" | null;
     priorities: {
       important: Array<StartPriority>;
       not_now: Array<StartPriority>;
@@ -812,7 +813,8 @@ export type ToolResults = {
         | "communications"
         | "priorities"
         | "review"
-        | "next_step";
+        | "next_step"
+        | "pace";
     }> | null;
     waiting: {
       capped: boolean;
@@ -1590,6 +1592,10 @@ export type ToolResults = {
     item_id: string;
   };
   set_daily_journal_summary: JournalSummaryResult;
+  set_day_pace: {
+    day: string;
+    pace: "calmer" | "usual" | "extra";
+  };
   set_license_key: {
     accepted: boolean;
     expires?: string | null;
@@ -1881,6 +1887,7 @@ export type ToolInputs = {
     automation_id: string;
     decision_ticket?: string | null;
     idempotency_key: string;
+    shows_priorities?: boolean;
     spec_digest: string;
   };
   approve_suggestion_group: {
@@ -2840,6 +2847,7 @@ export type ToolInputs = {
       model_tier?: "standard" | "strong" | null;
       paused?: boolean | null;
       purpose?: string | null;
+      reads_priorities?: boolean | null;
       run_budget_usd?: number | null;
       runner?: "claude" | "claude_code" | "server" | "any" | null;
       sources?: Array<
@@ -3071,6 +3079,10 @@ export type ToolInputs = {
     idempotency_key: string;
     journal_date: string;
     summary_text: string;
+  };
+  set_day_pace: {
+    idempotency_key: string;
+    pace: "calmer" | "usual" | "extra";
   };
   set_license_key: {
     key: string;
@@ -3768,6 +3780,7 @@ export type AutomationRecord = {
   model_tier: "standard" | "strong";
   pending_suggestions: number;
   purpose: string;
+  reads_priorities: boolean;
   run_budget_usd: number;
   runnable: boolean;
   runner: "claude" | "claude_code" | "server" | "any";

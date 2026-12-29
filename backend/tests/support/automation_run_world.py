@@ -147,6 +147,7 @@ async def approved_automation(
         automation_id=draft["id"],
         spec_digest=draft["spec_digest"],
         **({"auto_apply_confirmed": True} if auto_apply_confirmed else {}),
+        **({"shows_priorities": True} if values.get("reads_priorities") else {}),
     )
     return approved["automation"]
 

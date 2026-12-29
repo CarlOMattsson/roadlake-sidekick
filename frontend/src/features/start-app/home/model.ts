@@ -72,6 +72,7 @@ const NAMED_FAILURES: readonly StartPart[] = [
   "communications",
   "priorities",
   "next_step",
+  "pace",
 ];
 
 export function failedParts(start: StartHome): StartPart[] {

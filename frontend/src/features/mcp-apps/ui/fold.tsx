@@ -13,6 +13,7 @@ export function Fold({
   onToggle,
   className,
   controls,
+  of,
 }: {
   text: string;
   meta?: string;
@@ -21,6 +22,8 @@ export function Fold({
   className?: string;
   /** The id of the region it opens, when that region stays in the page while folded (aria-controls). */
   controls?: string;
+  /** What it belongs to, for assistive technology, where a list holds several folds of the same name. */
+  of?: string;
 }) {
   return (
     <button
@@ -28,6 +31,7 @@ export function Fold({
       className={className ? `sk-fold ${className}` : "sk-fold"}
       aria-expanded={open}
       aria-controls={controls}
+      aria-label={of && `${text}: ${of}`}
       onClick={onToggle}
     >
       <span className="sk-fold-text">

@@ -2,7 +2,7 @@ import { formatDayHeading, formatLongDate, formatTime } from "./dates";
 import { doneCountLine } from "./done-section";
 import type { JournalLabels } from "./labels";
 import type { JournalDay } from "./transport";
-import { summaryRest } from "./entry-card";
+import { summaryPreview } from "./entry-card";
 import { OpenLink } from "../mcp-apps/ui/open-link";
 import { EmptyState } from "../mcp-apps/ui/states";
 import "./journal.css";
@@ -32,7 +32,7 @@ function latestEntry(entries: JournalDay["entries"]) {
 /**
  * Inline day glance, shown inline: the weekday and date, the day's overview (at most three lines), the number of
  * entries as one muted line, the first entries (each a button that opens that entry, at most three; in a card 37.5rem
- * wide or more the latest also shows the first two lines of its text), a "Review N drafts" button when drafts wait,
+ * wide or more the latest also shows the first two lines of its text, unless its title is long enough to say it), a "Review N drafts" button when drafts wait,
  * what was done on the day as one muted count line («Gjort · 1 uppgift · 1 steg», read-only; the fold with its rows is
  * in the day view), and the card's one link (`OpenLink`, "Öppna Dagbok ›", with "· N till" for the entries the rows
  * leave out). A day with nothing written and no summary is the family's empty state (one sentence and what to say to
@@ -118,7 +118,7 @@ export function DayGlance({
             {shown.map((entry) => {
               const excerpt =
                 entry === excerptEntry
-                  ? summaryRest(entry.title, entry.summary)
+                  ? summaryPreview(entry.title, entry.summary).shown
                   : undefined;
               return (
                 <li key={entry.id} data-sk-row>

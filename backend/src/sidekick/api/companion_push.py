@@ -14,7 +14,7 @@ from uuid import UUID
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from sidekick.api.companion import (
@@ -68,8 +68,19 @@ class AckRequest(BaseModel):
     ids: list[UUID] = Field(min_length=1, max_length=MAX_ACK_IDS)
 
 
+class SnoozeReminderRequest(BaseModel):
+    """`{"scheduled_for", "pressed_at"}`: the showing that was snoozed, as `pending` named it,
+    and when the button was pressed (a press may wait offline)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scheduled_for: AwareDatetime
+    pressed_at: AwareDatetime
+
+
 SUBSCRIPTION_BODY = RequestBody(PushSubscriptionRequest, MAX_PUSH_BODY_BYTES)
 ACK_BODY = RequestBody(AckRequest, MAX_ACK_BODY_BYTES)
+SNOOZE_BODY = RequestBody(SnoozeReminderRequest, MAX_PUSH_BODY_BYTES)
 
 
 def _push_service(request: Request) -> PushSubscriptionService:
@@ -77,7 +88,11 @@ def _push_service(request: Request) -> PushSubscriptionService:
 
 
 # What a notification about a due Task may offer, and the operation each offer calls.
-_REMINDER_ACTIONS = (("complete", TASK_COMPLETE), ("reschedule", TASK_RESCHEDULE))
+_REMINDER_ACTIONS = (
+    ("complete", TASK_COMPLETE),
+    ("reschedule", TASK_RESCHEDULE),
+    ("snooze", PUSH_REMINDERS),
+)
 
 
 def _reminder_actions(credential: CompanionCredential) -> list[str]:
@@ -99,6 +114,9 @@ def _item_json(item: PendingItem) -> dict[str, Any]:
         "due_at": iso(item.due_at),
         "version": item.version,
     }
+    if item.kind == "due":
+        # Which showing this is; a snooze names it.
+        entry["scheduled_for"] = iso(item.scheduled_for)
     if item.review_due is not None:
         # A repetition reminder: the count of cards due and nothing a card asks about.
         entry["review_due"] = item.review_due
@@ -202,6 +220,22 @@ async def reminders_ack(request: Request, credential: Credential) -> Response:
     return Response(status_code=204, headers=no_store_headers)
 
 
+async def reminder_snooze(request: Request, reminder_id: UUID) -> JSONResponse:
+    credential = await credential_for(request)
+    actor = operation_actor(credential, PUSH_REMINDERS)
+    body = await SNOOZE_BODY.read(request)
+    until = await run_in_threadpool(
+        lambda: reminder_service(request).snooze(
+            actor.user_id,
+            reminder_id,
+            fired_at=body.scheduled_for,
+            pressed_at=body.pressed_at,
+        )
+    )
+    # `until` is null when the Task is resolved, so the reminder will not come back.
+    return JSONResponse(headers=no_store_headers, content={"until": iso(until)})
+
+
 def add_push_routes(router: CompanionRouter) -> None:
     """Register the push subscription and reminder routes on the companion router."""
 
@@ -230,4 +264,13 @@ def add_push_routes(router: CompanionRouter) -> None:
             "POST", "/reminders/ack", f"{PUSH_REMINDERS.name}.ack", body=ACK_BODY, status_code=204
         ),
         reminders_ack,
+    )
+    router.add(
+        CompanionRouteSpec(
+            "POST",
+            "/reminders/{reminder_id}/snooze",
+            f"{PUSH_REMINDERS.name}.snooze",
+            body=SNOOZE_BODY,
+        ),
+        reminder_snooze,
     )

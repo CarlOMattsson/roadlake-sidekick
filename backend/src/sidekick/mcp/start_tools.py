@@ -1,4 +1,4 @@
-"""Read-only Start view: what needs the owner's attention now, in one call.
+"""The Start view, what needs the owner's attention now in one call, and today's pace.
 
 `get_start` composes the parts in `sidekick.start.application.start` from the same use cases the
 rest of Sidekick reads, so it adds no selection rules of its own and stores nothing. Each part needs
@@ -7,6 +7,9 @@ in `get_today_brief`. A part that fails is named in `unavailable` and the others
 line holds counts only: no title, no name and no sentence a model wrote.
 The day is the owner's calendar day in `Settings.owner_zone`; a row after the spoken line names
 its weekday and the zone.
+
+`set_day_pace` is the one write: the owner's choice of pace for today (ADR-018, section 10). It
+orders `next_step` and changes no task.
 """
 
 from __future__ import annotations
@@ -17,15 +20,17 @@ from fastmcp import FastMCP
 from fastmcp.apps import AppConfig
 from fastmcp.tools import ToolResult
 
-from sidekick.mcp.annotations import READ
+from sidekick.mcp.annotations import READ, WRITE
 from sidekick.mcp.correlation import request_correlation_id_or_new
+from sidekick.mcp.idempotency import IdempotencyKey
 from sidekick.mcp.results import output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.shared.locale import DEFAULT_LOCALE, AppLocale
 from sidekick.start.application.start import StartParts, priorities_block
+from sidekick.start.domain.pace import DayPace
 from sidekick.structured.owner_day import day_line
-from sidekick.structured.start import StartOutput, start_structured
+from sidekick.structured.start import DayPaceOutput, StartOutput, start_structured
 
 DESCRIPTION = (
     "Use when the user opens Start or asks what needs attention now. Returns, in the "
@@ -33,8 +38,16 @@ DESCRIPTION = (
     "model wrote it, untrusted), ready conversations (start_ready_conversation), "
     "automation suggestions and activity since the last look (counts), overdue and "
     "today's tasks (3 rows), tasks waiting on someone (2 rows), menu, Communications and "
-    "repetition counts, the priorities, next_step (up to 3 moves, ids only). Read-only; "
+    "repetition counts, priorities, next_step (up to 3 moves, ids only), pace. Read-only; "
     "a part needs its data's read scope. A failed part is in unavailable."
+)
+
+
+PACE_DESCRIPTION = (
+    "Set the pace the user chose for today: calmer, usual or extra (more energy). Only when the "
+    "user says so, never inferred, and noted nowhere else. Lasts today; usual clears it. "
+    "next_step then prefers smaller or larger estimates among equal tasks. New idempotency_key "
+    "per choice."
 )
 
 
@@ -49,6 +62,9 @@ class _Words:
     communications: str
     review: str
     nothing: str
+    calmer: str
+    usual: str
+    extra: str
 
 
 _WORDS: dict[AppLocale, _Words] = {
@@ -60,6 +76,9 @@ _WORDS: dict[AppLocale, _Words] = {
         communications="{count} ärenden väntar på dig",
         review="{count} kort att repetera",
         nothing="Inget att visa på startvyn.",
+        calmer="Tempo idag: lugnare.",
+        usual="Tempo idag: som vanligt.",
+        extra="Tempo idag: extra energi.",
     ),
     "en": _Words(
         today="{count} today",
@@ -69,6 +88,9 @@ _WORDS: dict[AppLocale, _Words] = {
         communications="{count} matters waiting on you",
         review="{count} cards to repeat",
         nothing="Nothing to show on Start.",
+        calmer="Pace today: calmer.",
+        usual="Pace today: as usual.",
+        extra="Pace today: extra energy.",
     ),
 }
 
@@ -99,8 +121,13 @@ def _spoken_line(parts: StartParts, locale: AppLocale = DEFAULT_LOCALE) -> str:
     return " · ".join(pieces) if pieces else words.nothing
 
 
+def _pace_line(pace: DayPace, locale: AppLocale) -> str:
+    words = _WORDS[locale]
+    return {"calmer": words.calmer, "usual": words.usual, "extra": words.extra}[pace]
+
+
 def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
-    """Register the read-only Start view; it opens no app card."""
+    """Register the Start view and today's pace; neither opens an app card."""
 
     @mcp.tool(
         name="get_start",
@@ -118,8 +145,33 @@ def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
         locale = ctx.container.settings.mcp_app_locale
         spoken = _spoken_line(built.parts, locale)
         lines = [spoken, day_line(built.output, locale)]
+        pace = built.parts.get("pace", "usual")
+        if pace != "usual":
+            lines.append(_pace_line(pace, locale))
         board = built.parts.get("priorities")
         block = None if board is None else priorities_block(board)
         if block is not None:
             lines.append(block)
         return result(structured, "\n".join(lines))
+
+    _register_pace(mcp, ctx)
+
+
+def _register_pace(mcp: FastMCP, ctx: ToolContext) -> None:
+    @mcp.tool(
+        name="set_day_pace",
+        description=PACE_DESCRIPTION,
+        output_schema=output_schema(DayPaceOutput),
+        annotations=WRITE,
+    )
+    @ctx.instrument("set_day_pace")
+    def set_day_pace(
+        pace: DayPace,
+        idempotency_key: IdempotencyKey,
+    ) -> ToolResult:
+        chosen = ctx.container.day_pace.choose(
+            ctx.actor_provider(), pace, idempotency_key=idempotency_key
+        )
+        output = DayPaceOutput(day=chosen.day, pace=chosen.pace)
+        locale = ctx.container.settings.mcp_app_locale
+        return result(output.model_dump(mode="json"), _pace_line(chosen.pace, locale))

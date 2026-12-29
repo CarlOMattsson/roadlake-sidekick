@@ -166,12 +166,14 @@ def enqueue_reminder_push(
     reminder_id: UUID,
     *,
     only_device_id: UUID | None = None,
+    send_at: datetime | None = None,
     now: datetime | None = None,
 ) -> int:
     """Queue an `r` push for one reminder to each active subscription of the owner (or only the
     one of `only_device_id`), in the caller's transaction. The outbox carries the reminder's id as
-    its dedup key and nothing else: the reminder's content stays in `push_reminders`. Returns how
-    many pushes were queued."""
+    its dedup key and nothing else: the reminder's content stays in `push_reminders`. With
+    `send_at` (a snooze) the push is due then, and the reminder's earlier push row is reused.
+    Returns how many pushes were queued."""
 
     moment = now or utc_now()
     statement = (
@@ -192,18 +194,28 @@ def enqueue_reminder_push(
                 "kind": REMINDER,
                 "dedup_key": str(reminder_id),
                 "created_at": moment,
-                "next_attempt_at": moment,
+                "next_attempt_at": send_at or moment,
                 "attempts": 0,
             }
             for subscription_id in subscription_ids
         ]
     )
-    result = session.execute(
-        insertion.on_conflict_do_nothing(
-            index_elements=[PushOutboxRow.subscription_id, PushOutboxRow.dedup_key],
+    target = [PushOutboxRow.subscription_id, PushOutboxRow.dedup_key]
+    statement_on_conflict = (
+        insertion.on_conflict_do_nothing(index_elements=target, index_where=reminder_dedup_filter())
+        if send_at is None
+        else insertion.on_conflict_do_update(
+            index_elements=target,
             index_where=reminder_dedup_filter(),
-        ).returning(PushOutboxRow.id)
+            set_={
+                "next_attempt_at": send_at,
+                "attempts": 0,
+                "delivered_at": None,
+                "last_error_kind": None,
+            },
+        )
     )
+    result = session.execute(statement_on_conflict.returning(PushOutboxRow.id))
     return len(result.all())
 
 

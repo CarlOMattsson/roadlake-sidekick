@@ -107,8 +107,9 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
         "owner reopens it first."
     ),
     "client_update_required": (
-        "The reply has attachments or is to be saved as a draft, which this app cannot show. The "
-        "owner updates the app and approves there."
+        "This app cannot show all of what is being approved: a reply with attachments or one to "
+        "be saved as a draft, or an automation that reads the priorities. The owner updates the "
+        "app and approves there."
     ),
     "tier_full": (
         "That tier already holds three priorities. Ask the owner which one should give way, then "

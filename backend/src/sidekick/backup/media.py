@@ -18,10 +18,11 @@ import os
 import shutil
 import stat
 import uuid
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
@@ -71,13 +72,13 @@ class BackupMediaStore:
         message = _LABEL + owner_id.bytes + digest.encode("ascii")
         return hmac.new(self._name_key, message, hashlib.sha256).hexdigest()
 
-    def _path(self, owner_id: UUID, digest: str) -> Path:
+    def path_of(self, owner_id: UUID, digest: str) -> Path:
         name = self.name_of(owner_id, digest)
         return self._folder / name[:2] / name
 
     def has(self, owner_id: UUID, digest: str) -> bool:
         try:
-            return stat.S_ISREG(self._path(owner_id, digest).lstat().st_mode)
+            return stat.S_ISREG(self.path_of(owner_id, digest).lstat().st_mode)
         except FileNotFoundError:
             return False
 
@@ -88,7 +89,7 @@ class BackupMediaStore:
         unlisted to a newer backup that is kept.
         """
 
-        path = self._path(owner_id, digest)
+        path = self.path_of(owner_id, digest)
         try:
             stamp = max(path.lstat().st_mtime, when.timestamp())
             os.utime(path, (stamp, stamp), follow_symlinks=False)
@@ -102,7 +103,7 @@ class BackupMediaStore:
 
         require_matching_bytes(file, data)
         token = self._fernet.encrypt(data)
-        final = self._path(owner_id, file.digest)
+        final = self.path_of(owner_id, file.digest)
         self._private_directory(final.parent)
         self._private_directory(self._folder / _INCOMING)
         temporary = self._folder / _INCOMING / uuid.uuid4().hex
@@ -130,7 +131,7 @@ class BackupMediaStore:
         """The decrypted bytes of a file; `MediaFileMissing` when absent, damaged or not a match."""
 
         try:
-            descriptor = os.open(self._path(owner_id, file.digest), os.O_RDONLY | os.O_NOFOLLOW)
+            descriptor = os.open(self.path_of(owner_id, file.digest), os.O_RDONLY | os.O_NOFOLLOW)
         except OSError:
             raise MediaFileMissing("a photo file is missing from the backup") from None
         with os.fdopen(descriptor, "rb") as handle:
@@ -259,29 +260,40 @@ def ensure_room_for(directory: Path, needed_bytes: int) -> None:
         )
 
 
-def copy_media(
-    store: BackupMediaStore,
+class MediaTarget(Protocol):
+    """Where `copy_files` puts the files (a `BackupMediaStore`, or one that sends them on)."""
+
+    def has(self, owner_id: UUID, digest: str) -> bool: ...
+
+    def touch(self, owner_id: UUID, digest: str, when: datetime) -> bool: ...
+
+    def put(self, owner_id: UUID, file: MediaFile, data: bytes, when: datetime) -> None: ...
+
+
+def copy_files(
+    store: MediaTarget,
     source: PhotoFileSource,
-    exports: Sequence[Mapping[str, Any]],
+    wanted: Iterable[tuple[UUID, MediaFile]],
     *,
     when: datetime,
-    media_directory: Path,
+    require_room: Callable[[int], None],
 ) -> MediaCopy:
-    """Bring every file the exports list into the backup folder, and mark all of them as listed.
+    """Bring every wanted file into the store, and mark all of them as listed.
 
-    A file the folder has is only touched. A new one is read from the live files, encrypted and
+    A file the store has is only touched. A new one is read from the live files, encrypted and
     read back. One that the live files no longer have is recorded as missing and does not stop the
     backup: the rows are still worth keeping, and `sidekick-admin media verify` is where the
-    operator learns of the loss.
+    operator learns of the loss. `require_room` is asked for the bytes of the new files first and
+    refuses by raising.
     """
 
-    wanted = [(_owner_of(export), file) for export in exports for file in media_files(export)]
-    absent = {(owner, file) for owner, file in wanted if not store.has(owner, file.digest)}
+    listed = list(dict.fromkeys(wanted))
+    absent = {(owner, file) for owner, file in listed if not store.has(owner, file.digest)}
     # Fernet and base64 make a stored file about a third larger than the photo.
-    ensure_room_for(media_directory, sum(file.size * 4 // 3 + 256 for _, file in absent))
+    require_room(sum(file.size * 4 // 3 + 256 for _, file in absent))
     stored = reused = 0
     missing: list[tuple[UUID, str]] = []
-    for owner, file in wanted:
+    for owner, file in listed:
         if (owner, file) not in absent and store.touch(owner, file.digest, when):
             reused += 1
             continue
@@ -294,4 +306,23 @@ def copy_media(
         stored += 1
     return MediaCopy(
         stored, reused, tuple(sorted(missing, key=lambda pair: (str(pair[0]), pair[1])))
+    )
+
+
+def copy_media(
+    store: BackupMediaStore,
+    source: PhotoFileSource,
+    exports: Sequence[Mapping[str, Any]],
+    *,
+    when: datetime,
+    media_directory: Path,
+) -> MediaCopy:
+    """`copy_files` for the files the exports list, refusing when the disk cannot take them."""
+
+    return copy_files(
+        store,
+        source,
+        [(_owner_of(export), file) for export in exports for file in media_files(export)],
+        when=when,
+        require_room=partial(ensure_room_for, media_directory),
     )

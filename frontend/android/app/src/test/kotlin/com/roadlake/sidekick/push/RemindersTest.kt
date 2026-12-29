@@ -56,7 +56,7 @@ class RemindersCodecTest {
                 summary = """{"id":"s1","today":3,"overdue":2}""",
             ),
         )!!
-        assertEquals(listOf("s1", "r1", "t1"), pending.ids)
+        assertEquals(listOf("s1", "r1", "t1"), pending.keys)
         assertEquals(3, pending.summary!!.today)
         assertEquals(2, pending.summary!!.overdue)
         assertEquals(ReminderKind.DUE, pending.items[0].kind)
@@ -70,14 +70,14 @@ class RemindersCodecTest {
     fun anUnknownKindIsIgnoredAndNotAcknowledged() {
         val unknown = """{"id":"x1","kind":"digest","title":"?","task_id":null,"due_at":null}"""
         val pending = RemindersCodec.parse(body(items = unknown + "," + due("r1", "A")))!!
-        assertEquals(listOf("r1"), pending.ids)
+        assertEquals(listOf("r1"), pending.keys)
     }
 
     @Test
     fun aNullSummaryAndEmptyItemsGiveNothing() {
         val pending = RemindersCodec.parse(body())!!
         assertNull(pending.summary)
-        assertTrue(pending.ids.isEmpty())
+        assertTrue(pending.keys.isEmpty())
     }
 
     @Test
@@ -89,7 +89,7 @@ class RemindersCodecTest {
     @Test
     fun aDuplicateIdAppearsOnce() {
         val pending = RemindersCodec.parse(body(items = due("r1", "A") + "," + due("r1", "A again")))!!
-        assertEquals(listOf("r1"), pending.ids)
+        assertEquals(listOf("r1"), pending.keys)
     }
 
     @Test
@@ -102,7 +102,7 @@ class RemindersCodecTest {
     fun aDueReminderWithoutATitleOrAnIdIsSkipped() {
         val noTitle = """{"id":"r2","kind":"due","title":"  ","task_id":null,"due_at":null}"""
         val noId = """{"kind":"due","title":"A","task_id":null,"due_at":null}"""
-        assertTrue(RemindersCodec.parse(body(items = "$noTitle,$noId"))!!.ids.isEmpty())
+        assertTrue(RemindersCodec.parse(body(items = "$noTitle,$noId"))!!.keys.isEmpty())
     }
 
     @Test
@@ -236,6 +236,33 @@ class ReminderFlowTest {
 
     private fun flow(api: Api) =
         ReminderFlow(api, { permitted }, screen, { FakeTexts() }, { TimeZone.getTimeZone("UTC") }, unacked, generation)
+
+    private fun showing(at: String) = due("r1", "A").dropLast(1) + ",\"scheduled_for\":\"$at\"}"
+
+    @Test
+    fun aLaterShowingIsShownAlsoWhileTheAcknowledgementOfTheFirstIsStillWaiting() {
+        val api = Api(CompanionResponse(200, body(showing("2026-11-08T13:15:00Z"))), ackAnswer = CompanionException("network"))
+        val flow = flow(api)
+        flow.run()
+        flow.run()
+        assertEquals("the same showing once", 1, screen.calls)
+        api.pendingAnswer = CompanionResponse(200, body(showing("2026-11-08T13:30:00Z")))
+        api.ackAnswer = CompanionResponse(204, "")
+        flow.run()
+        assertEquals(2, screen.calls)
+        assertEquals("the server is told ids only", listOf("r1"), api.acks.last())
+        assertTrue(unacked.ids.isEmpty())
+    }
+
+    @Test
+    fun anIdStoredWithoutAShowingIsStillAcknowledgedAndHidesNoShowing() {
+        unacked.ids = listOf("r1")
+        val api = Api(CompanionResponse(200, body(showing("2026-11-08T13:15:00Z"))))
+        flow(api).run()
+        assertEquals(1, screen.calls)
+        assertEquals(listOf(listOf("r1")), api.acks)
+        assertTrue(unacked.ids.isEmpty())
+    }
 
     private fun ok(items: String, summary: String = "null", zone: String? = null) = CompanionResponse(200, body(items, summary, zone))
 

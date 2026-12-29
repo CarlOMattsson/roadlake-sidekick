@@ -201,7 +201,7 @@ Owner's decision: the server refuses a call that does not come from the app, wit
 
 Access: write
 
-Scopes: requires `automation:read`, `automation:write`; some arguments or parts of the answer also use `contacts:write`, `tasks:write`.
+Scopes: requires `automation:read`, `automation:write`; some arguments or parts of the answer also use `contacts:write`, `priorities:read`, `tasks:write`.
 
 Returns: `AutomationOutput` with `automation` (AutomationRecord).
 
@@ -212,6 +212,7 @@ Returns: `AutomationOutput` with `automation` (AutomationRecord).
 | `spec_digest` | string | yes | 64 to 64 characters; pattern `^[0-9a-f]{64}$` |
 | `auto_apply_confirmed` | boolean | no | default `false`; The owner confirmed that suggestions apply without a click. |
 | `decision_ticket` | string | no | up to 160 characters; may be null; App only. |
+| `shows_priorities` | boolean | no | default `false`; App only. |
 
 ### `mark_automation_report_seen`
 

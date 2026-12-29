@@ -149,7 +149,12 @@ export type FailedWrite = {
 
 /** What a write waiting on the phone is, as the phone counts them: the record writes, and the taps and the shopping. */
 export type LeftKind =
-  RecordWriteKind | "task" | "reschedule_task" | "purchase" | "add";
+  | RecordWriteKind
+  | "task"
+  | "reschedule_task"
+  | "snooze_reminder"
+  | "purchase"
+  | "add";
 
 /**
  * What the phone's queues hold that the server has not taken, by kind and count and never its content. `waiting` is sent

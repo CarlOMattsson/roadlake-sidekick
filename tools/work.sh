@@ -19,7 +19,8 @@
 #   bash tools/work.sh status              health, proof that the egress is closed, the model ids the server offers
 #   bash tools/work.sh backup              dump the database and copy Hindsight's memory into deploy/work/backups/, both
 #                                          encrypted with a key kept apart (deploy/work/secrets/backup.key); a backup counts
-#                                          only after it was decrypted and checked again
+#                                          only after it was decrypted and checked again. New journal photo files are
+#                                          copied, encrypted with the same key, to deploy/work/backups/media/
 #   bash tools/work.sh autostart on|off    start at login: systemd user unit (Linux) or launchd agent (macOS)
 #   bash tools/work.sh update [--allow-breaking-migration]
 #                                          backup (database and memory), git pull --ff-only, check the migration class,

@@ -44,6 +44,11 @@
     <string name="reminder_test">Test notification from Sidekick</string>
     <string name="reminder_action_complete">Done</string>
     <string name="reminder_action_tomorrow">Tomorrow</string>
+    <string name="reminder_action_snooze">In 15 min</string>
+    <string name="reminder_snooze_waiting_title">Not sent to the server yet</string>
+    <string name="reminder_snooze_waiting_text">The 15-minute snooze is sent when the phone reaches the server.</string>
+    <string name="reminder_snooze_refused_title">Couldn’t snooze the reminder</string>
+    <string name="reminder_snooze_refused_text">Open Sidekick and check the task.</string>
     <string name="reminder_refused_title">The task was not changed</string>
     <string name="reminder_refused_text">It was changed elsewhere. Open it and try again.</string>
     <plurals name="reminder_public_title">

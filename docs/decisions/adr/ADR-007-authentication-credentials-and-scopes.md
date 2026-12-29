@@ -111,3 +111,10 @@ the session exactly as before. Personal tokens are unchanged: opt-in scopes are 
 - `backend/src/sidekick/companion/operations.py`
 - `backend/tests/contract/test_mcp_tool_scope_gate.py`
 - `backend/tests/api/test_companion.py`
+
+## Addendum 2026-12-28: the current scope vocabulary
+
+The scopes named in this record are those of its date. The [scope reference](../../reference/scopes.md), generated from
+the code, lists the current vocabulary, which since then includes the Start, repetition, priorities, Library and
+Communications scopes. What an OAuth session holds by default is described in
+[Connect Claude](../../operate/connect-claude.md).

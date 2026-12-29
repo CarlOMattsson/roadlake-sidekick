@@ -158,6 +158,7 @@ EXPECTED_TOOLS = {
     "create_tasks",
     "get_today_brief",
     "get_start",
+    "set_day_pace",
     "get_operation_status",
     "get_priorities",
     "set_priorities",

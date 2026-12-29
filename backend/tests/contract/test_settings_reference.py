@@ -20,6 +20,7 @@ REFERENCE_FILE = ROOT / "docs" / "reference" / "configuration.md"
 # `SIDEKICK_*` keys that appear in the example env files but are deliberately not `Settings`
 # fields. Each is read by something other than the backend settings class.
 _OFFSITE = "deploy/selfhost/offsite.py, from offsite.env (not selfhost.env)"
+_WATCHDOG = "deploy/selfhost/watchdog.py, from watchdog.env (not selfhost.env)"
 NOT_SETTINGS_SIDEKICK_KEYS = {
     "SIDEKICK_SEED_LOGIN": "read by `python -m tools.seed` from its own file (.env.seed)",
     "SIDEKICK_SEED_DISPLAY_NAME": "read by `python -m tools.seed` from its own file (.env.seed)",
@@ -45,6 +46,15 @@ NOT_SETTINGS_SIDEKICK_KEYS = {
     "SIDEKICK_WORK_PORT": "tools/work.sh and deploy/work/compose.yaml",
     "SIDEKICK_WORK_CA_BUNDLE": "tools/work.sh and deploy/work/compose.yaml",
     "SIDEKICK_WORK_API_IMAGE": "tools/work.sh and deploy/work/compose.yaml",
+    "SIDEKICK_WATCHDOG_URL": _WATCHDOG,
+    "SIDEKICK_WATCHDOG_SERVICES": _WATCHDOG,
+    "SIDEKICK_WATCHDOG_NTFY_URL": _WATCHDOG,
+    "SIDEKICK_WATCHDOG_NTFY_TOKEN_FILE": _WATCHDOG,
+    "SIDEKICK_WATCHDOG_ALERT_COMMAND": _WATCHDOG,
+    "SIDEKICK_WATCHDOG_HEARTBEAT_URL": _WATCHDOG,
+    "SIDEKICK_WATCHDOG_FAILURES": _WATCHDOG,
+    "SIDEKICK_WATCHDOG_NAME": _WATCHDOG,
+    "SIDEKICK_WATCHDOG_PROJECT": _WATCHDOG,
 }
 # Keys of other services configured through the same kind of file.
 NOT_SIDEKICK_KEY_PATTERN = re.compile(
@@ -127,6 +137,13 @@ def test_example_env_files_use_only_declared_settings() -> None:
             elif not NOT_SIDEKICK_KEY_PATTERN.fullmatch(key):
                 undeclared.append(f"{path.name}: {key}")
     assert undeclared == []
+
+
+def test_the_watchdog_example_names_only_what_the_watchdog_reads() -> None:
+    source = (ROOT / "deploy/selfhost/watchdog.py").read_text(encoding="utf-8")
+    names = re.findall(r'(?:\bget\(|_url\(values, )"([A-Z_]+)"', source)
+    read = {f"SIDEKICK_WATCHDOG_{name}" for name in names}
+    assert _keys(ROOT / "deploy/selfhost/watchdog.env.example") <= read
 
 
 def test_listed_non_settings_keys_are_not_settings_and_still_appear_in_an_example() -> None:

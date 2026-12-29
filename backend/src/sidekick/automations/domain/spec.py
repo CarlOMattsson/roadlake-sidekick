@@ -2,9 +2,9 @@
 
 An automation runs only while the digest of its current spec equals the digest the owner
 approved. The digest covers everything that steers a run (instruction, sources, runner, cadence,
-effects, apply mode, thresholds, budget and model tier) and nothing else: not the title, the
-state or a pause. A model that edits the instruction therefore makes the automation unrunnable
-until the owner approves again in the app.
+effects, apply mode, thresholds, budget, model tier and whether a run is given the owner's
+priorities) and nothing else: not the title, the state or a pause. A model that edits the
+instruction therefore makes the automation unrunnable until the owner approves again in the app.
 """
 
 import hashlib
@@ -201,6 +201,8 @@ class AutomationSpecV1(BaseModel):
         default=DEFAULT_RUN_BUDGET_MICROUSD, gt=0, le=MAX_RUN_BUDGET_MICROUSD
     )
     model_tier: ModelTier = ModelTier.STANDARD
+    reads_priorities: bool = False
+    """A run is given the compact block of the owner's priority board, to read only."""
 
     @field_validator("purpose", mode="before")
     @classmethod
@@ -253,9 +255,16 @@ def spec_digest(spec: AutomationSpecV1) -> str:
 
     The spec holds no title, state or pause, so none of them can change the digest. Sources and
     effects are sorted and unique, so the order the owner listed them in does not matter.
+
+    `reads_priorities` is left out while it is false: a spec without the choice keeps the digest
+    it had before the choice existed, so an approval given then still holds. Turning it on
+    changes the digest.
     """
 
-    canonical = {"v": DIGEST_VERSION, "spec": spec.model_dump(mode="json")}
+    values = spec.model_dump(mode="json")
+    if not spec.reads_priorities:
+        del values["reads_priorities"]
+    canonical = {"v": DIGEST_VERSION, "spec": values}
     encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 

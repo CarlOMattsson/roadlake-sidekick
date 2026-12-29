@@ -1,7 +1,8 @@
 """The first scenario of the drill: the self-hosted stack with ``deploy/selfhost/update.sh``.
 
 Install the previous image, write a marker (a row in the database and a file in the Hindsight volume), update through
-the real ``update.sh``, back up the way the guide does, destroy the volumes, check that a wrong key opens nothing,
+the real ``update.sh``, restart the stack and let the real ``watchdog.py`` see it go and return (``drillrestart``),
+back up the way the guide does, destroy the volumes, check that a wrong key opens nothing,
 restore and find the marker again. The restored stack comes up as a neutral copy, the way a test restore does
 (``SIDEKICK_NEUTRAL_COPY`` in ``selfhost.env``), and the drill reads the setting back from the running api. The stack
 runs with its ``memory`` profile (the real Hindsight container, a model address that goes nowhere), so the Hindsight
@@ -13,8 +14,10 @@ The scenario is shaped like the repository: ``update.sh`` finds ``tools/workctl`
 from __future__ import annotations
 
 import re
+import shlex
 from collections.abc import Callable
 
+from . import drillrestart, watchstate
 from . import drillsteps as sk
 from .drillhost import Done
 from .drillsteps import Run, Step, StepFailed, expect_eq
@@ -87,13 +90,17 @@ class Selfhost:
         self.repo = shared.tmp / "selfhost"
         self.dir = self.repo / "deploy" / "selfhost"
         self.backups = self.dir / "drill-backups"
+        self.alerts = self.dir / "drill-watchdog-messages.txt"
 
     def steps(self) -> list[tuple[str, Callable[[Step], None]]]:
+        daemon = [("restart-daemon", self.restart_daemon)] if self.shared.restart_daemon else []
         return [
             ("install", self.install),
             ("marker", self.marker),
             ("update", self.update),
             ("verify-updated", self.verify_updated),
+            ("restart-recovery", self.restart_recovery),
+            *daemon,
             ("backup", self.backup),
             ("destroy-volumes", self.destroy),
             ("key-fails-closed", self.key_closed),
@@ -164,6 +171,39 @@ class Selfhost:
         pending.write_text(selfhost_env(app, backup_key, owner, tenant), encoding="utf-8")
         pending.chmod(0o600)
         pending.replace(target)
+
+    # -- the watchdog -------------------------------------------------------------------------------------------
+
+    def watchdog(self, step: Step, action: str = "run") -> None:
+        """One call of the real watchdog.py against this stack; its messages go to a file of the drill. Every setting
+        is given here, so nothing of the caller's shell reaches it."""
+        url = f"http://127.0.0.1:{self.port}/.well-known/oauth-protected-resource/mcp"
+        values = {
+            "PROJECT": self.project,
+            "SERVICES": "memory-worker,hindsight",
+            "URL": "" if self.shared.dry else url,
+            "ALERT_COMMAND": f"tee -a {shlex.quote(str(self.alerts))}",
+            "FAILURES": "1",
+            "NAME": "Sidekick",
+            "NTFY_URL": "",
+            "NTFY_TOKEN_FILE": "",
+            "HEARTBEAT_URL": "",
+            "STATE_DIR": "",
+        }
+        env = {f"SIDEKICK_WATCHDOG_{name}": value for name, value in values.items()}
+        step.sh(["python3", "-I", str(self.dir / "watchdog.py"), action], env=env)
+
+    def expect_message(self, words: str, *parts: str) -> None:
+        lines = self.alerts.read_text(encoding="utf-8").splitlines() if self.alerts.is_file() else []
+        head = f"Sidekick: {words}: "
+        named = sk.last_line("\n".join(lines)).removeprefix(head).split(", ") if lines else []
+        if not lines or not lines[-1].startswith(head) or not set(parts) <= set(named):
+            raise StepFailed(f"the watchdog did not say '{words}' for {', '.join(parts)}")
+
+    def verify_data(self, step: Step) -> None:
+        kv = self.shared.kv
+        expect_eq("marker row", self.psql(step, MARKER_QUERY), kv["sh_marker"])
+        expect_eq("Hindsight volume file", sk.hs_read(step, self.project, "hindsight"), kv["sh_hs"])
 
     # -- the steps ----------------------------------------------------------------------------------------------
 
@@ -243,6 +283,27 @@ class Selfhost:
         if b"drill_marker" not in listing:
             raise StepFailed("the pre-update snapshot does not list the marker table")
 
+    def restart_recovery(self, step: Step) -> None:
+        found = drillrestart.long_running(step, self.project)
+        self.watchdog(step)
+        if self.alerts.is_file() and self.alerts.stat().st_size:
+            raise StepFailed("the watchdog sent a message about a healthy stack")
+        drillrestart.kill_project(step, self.project, self.compose("kill"))
+        self.watchdog(step)
+        self.expect_message(watchstate.DOWN, "api", "postgres")
+        drillrestart.start_cold(step, found)
+        drillrestart.wait_recovered(step, self.project)
+        self.watchdog(step)
+        self.expect_message("back up", "api", "postgres")
+        self.watchdog(step, "status")
+        self.verify_data(step)
+
+    def restart_daemon(self, step: Step) -> None:
+        drillrestart.restart_daemon(step, self.project, self.shared.projects)
+        self.watchdog(step)
+        self.watchdog(step, "status")
+        self.verify_data(step)
+
     def backup(self, step: Step) -> None:
         self.backups.mkdir(parents=True, exist_ok=True)
         pg_dump = [
@@ -256,6 +317,7 @@ class Selfhost:
             "sidekick",
             "-Fc",
             "--exclude-table-data=sidekick.communication_source_context",
+            "--exclude-table-data=sidekick.day_pace",
         ]
         dump = step.read_bytes(self.compose(*pg_dump))
         (self.backups / "sidekick.dump.enc").write_bytes(self.crypto(step, "encrypt", dump))

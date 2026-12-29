@@ -270,6 +270,27 @@ class JournalPhotoStore:
         return [(owner, digest) for owner, digest in session.execute(photos.union(thumbs))]
 
     @staticmethod
+    def file_listing(session: Session) -> list[tuple[UUID, str, str, int]]:
+        """The files of `file_references` as (owner, digest, media type of the photo, bytes)."""
+
+        photos = select(
+            JournalAttachmentRow.owner_id,
+            JournalAttachmentRow.content_digest,
+            JournalAttachmentRow.media_type,
+            JournalAttachmentRow.byte_size,
+        )
+        thumbs = select(
+            JournalAttachmentRow.owner_id,
+            JournalAttachmentRow.thumb_digest,
+            JournalAttachmentRow.media_type,
+            JournalAttachmentRow.thumb_size,
+        )
+        return [
+            (owner, digest, media_type, size)
+            for owner, digest, media_type, size in session.execute(photos.union(thumbs))
+        ]
+
+    @staticmethod
     def digests_in_use(session: Session, owner_id: UUID, digests: Collection[str]) -> set[str]:
         """Which of `digests` the owner's rows still name, as a photo file or as a thumbnail."""
 

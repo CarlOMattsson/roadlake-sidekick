@@ -164,6 +164,49 @@ describe("EntryRow", () => {
   });
 });
 
+describe("a summary under a long title", () => {
+  const title =
+    "Morgonpromenad vid sjön och planering av veckans viktigaste uppgifter";
+
+  it("is folded beside the row's button, and one press shows it without opening the entry", async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    renderRow({ onOpen }, journalSv, { title });
+    const fold = screen.getByRole("button", {
+      name: `${journalSv.summaryLabel}: ${title}`,
+    });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    expect(fold.closest(".journal-entry-card")).toBeNull();
+    expect(screen.queryByText(ENTRY.summary!)).toBeNull();
+
+    await user.click(fold);
+    const text = screen.getByText(ENTRY.summary!);
+    expect(fold).toHaveAttribute("aria-controls", text.id);
+    expect(fold).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByText(ENTRY.summary!)).toBeNull();
+    expect(fold).toHaveFocus();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("is called her own text when she wrote it", () => {
+    renderRow({}, journalEn, { title, summary_by: "you" });
+    expect(
+      screen.getByRole("button", {
+        name: `${journalEn.entryTextLabel}: ${title}`,
+      }),
+    ).toHaveTextContent(journalEn.entryTextLabel);
+  });
+
+  it.each([[null], [title]])(
+    "has no fold when it adds nothing (%s)",
+    (text) => {
+      renderRow({}, journalSv, { title, summary: text });
+      expect(screen.queryByRole("button")).toBeNull();
+    },
+  );
+});
+
 describe("how many tags a row names", () => {
   const tags = ["kund", "viktig", "familj", "hus", "resa"];
 

@@ -1,7 +1,7 @@
 # Sidekick MCP app design system
 
-The rules every Sidekick MCP App view follows: the rooms (Work, Journal, Contacts, Shopping, Control) and the
-inline cards. Source comments in `frontend/src/features/**` cite sections of this document as
+The rules every Sidekick MCP App view follows: the rooms (Start, Work, Journal, Shopping, Contacts, Communications, Library, Control)
+and the inline cards. Source comments in `frontend/src/features/**` cite sections of this document as
 "designsystem §N"; the numbering is stable. Tokens live in `frontend/src/features/mcp-apps/ui/tokens.css`,
 the shared components in `ui/family.css`, `ui/row.css` and `ui/layout.css`. When a rule changes, change this
 document and the token together.
@@ -28,7 +28,7 @@ host. That is not a test in a real Claude or Android host, and nothing here clai
    ellipsis, and at most one trailing control. No dividers between rows. The ring's column is 0 px wide.
 4. **One section rhythm.** Section heading 18/24 600 (19.8 at 110 %), 24 above and 4 below its box.
 5. **Headers.** A detail view is: back row, title directly under it, one meta line, controls. The journal's
-   title row carries the day-step arrows and ⋯. Control's back row reads "‹ Arbete" and its title "Kontroll"
+   title row carries the day-step arrows and ⋯. Control's back row reads "‹ Arbete" and its title "Minne och kontroll"
    stands under it.
 6. **States.** The frame is always real; only the content changes. The loading skeleton has no visible text and
    follows the row template. Every change is confirmed in the receipt bar (`useReceipt`/`ReceiptBar`, `ui/receipt.tsx`)
@@ -82,7 +82,7 @@ or the retired `--sk-text-*` outside `tokens.css`.
 
 | Token                    | px / line                                      | Weight                                          | Used for                                                                                     |
 | ------------------------ | ---------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `--sk-type-title`        | 22 / 28                                        | 600                                             | view title: task, contact, list, the journal's date, "Kontroll"                              |
+| `--sk-type-title`        | 22 / 28                                        | 600                                             | view title: task, contact, list, the journal's date, "Minne och kontroll"                    |
 | `--sk-type-display`      | = title; 28 / 34 in a wide frame's detail pane | 600                                             | a record's title in the detail pane (set by the split layout)                                |
 | `--sk-type-read`         | = body; 18 / 30 in a wide frame                | 400                                             | journal text read and written in one size, at most `--sk-read-measure` (66ch)                |
 | `--sk-type-card`         | 18 / 24                                        | 600                                             | inline card title                                                                            |
@@ -225,8 +225,8 @@ The head stays one row at every width and text size. When the tabs do not fit be
 picker with the chosen view's name and ⌄ ("Status ⌄"), opening the same menu as ⋯. The search field in Contacts
 has no frame but a field surface (`--sk-surface`, radius 8, 40 drawn, 44 target, 8 under the strip); focus is a
 2 px inset ring (a system `Highlight` outline under forced colors). Search is a standing field where search is
-the room's main action (Contacts) and an icon where tabs take the row (Work). Every room's ⋯ menu ends with "Kontroll"
-("Control").
+the room's main action (Contacts) and an icon where tabs take the row (Work). Every room's ⋯ menu ends with "Minne och kontroll"
+("Memory and control").
 
 **Back row (Tillbakarad)** on detail levels is 44 high with a 48 target, 4 under the strip, on the same y as the
 room head. On the left is "‹ Parent" as a text button (`--sk-type-label` 600, no frame) that always names the
@@ -296,7 +296,8 @@ red text on the time only ("5 dagar försenad"). A meta line never repeats its g
 - Titles and meta lines use `overflow-wrap: break-word` and `hyphens: manual`, never `anywhere`.
 
 **Note row (Anteckningsrad).** One row for Journal and Contact: the title, the meta line ("12:30 · Anna Andersson · 1 uppgift"),
-then an excerpt of at most 2 lines in `--sk-fg-2`. › aligns with the title line. No icon, no frame, no surface.
+then an excerpt of at most 2 lines in `--sk-fg-2`. In Journal, a title over 50 characters says the gist itself: its summary is
+folded under the row ("Sammanfattning ⌄"), whole when open, and a summary that only repeats its title is not shown. › aligns with the title line. No icon, no frame, no surface.
 
 **Chevron rule (Chevronregeln).** › means "opens a view". ⌄ right after a label means "unfolds" and turns when open; › is
 never used to unfold. ⋯ lives only in heads (room head and back row), never in a list row. An undone row that has collapsed shows no ›.
@@ -365,7 +366,7 @@ the ring's column and a long press for their menu.
 holds the note. "Kontaktvägar ⌄" is a fold row with the meta "E-post och telefon", collapsed by default and absent when both are missing; unfolded it lists the values as rows that open through the
 bridge's `openLink`. Then Tasks, Notes and Projects with the usual section rhythm.
 
-**Control.** Back row "‹ Arbete" (or the source room), title "Kontroll", then three tabs: "Borttaget · Historik · Sidekicks minne" ("Deleted · History · Sidekick's memory"). Deleted rows end in a tertiary "Återställ"; History
+**Control.** Back row "‹ Arbete" (or the source room), title "Minne och kontroll", then three tabs: "Borttaget · Historik · Sidekicks minne" ("Deleted · History · Sidekick's memory"). Deleted rows end in a tertiary "Återställ"; History
 lists changes and Claude's activity, newest first, with Undo/Restore in the same style; Sidekick's memory starts with "Minnet är på" at section level with its meta line, then
 "Pausa minnet" as an action row, then the "Källor" group with a switch per source. The switch is a ruled track: on = `--sk-fg` track with a `--sk-bg` knob, off = 2 px `--sk-border` edge with a `--sk-muted` knob, no text beside it;
 the state is the first part of the row's meta ("På · 214 anteckningar i minnet"). Tabs stick under the strip; the title scrolls away.
@@ -469,7 +470,7 @@ never a card's text. The view has one card (`FlipCard`), "3 kvar" with a thin ba
 | Chip height                                   | 40 drawn, 48 target                                                                                                                                                                                                                             | It reads as pressable yet lower than buttons, so the hierarchy holds.               |
 | Filters in Agenda                             | Behind the search icon in the tab row                                                                                                                                                                                                           | A text field would push the first task about 70 px down.                            |
 | "Board" or "Status"                           | **Status**, back row "‹ Status"                                                                                                                                                                                                                 | The name says how the view groups, as a list (412) and as columns (≥ 768).          |
-| Kontrolls navigering                          | Control is a sub-view of the room the user came from; the back row reads "‹ Arbete" (or that room). Opened directly by Claude, the parent is Work (`CONTROL_PARENT`). The entry is "Kontroll" last in a room's ⋯ menu. The strip marks no room. | Control belongs to no room, and the back row carries the orientation.               |
+| Kontrolls navigering                          | Control is a sub-view of the room the user came from; the back row reads "‹ Arbete" (or that room). Opened directly by Claude, the parent is Work (`CONTROL_PARENT`). The entry is "Minne och kontroll" last in a room's ⋯ menu. The strip marks no room. | Control belongs to no room, and the back row carries the orientation.               |
 | Skelettets orientering                        | A real frame with the active room marked; the skeleton only replaces rows                                                                                                                                                                       | Nothing jumps when the content arrives.                                             |
 | Restore: framed or text                       | Tertiary text in muted colour, 48 × 48, centred in the row's end                                                                                                                                                                                | Three framed buttons are a wall; unframed text read as a heading.                   |
 | › on rows                                     | The chevron rule in §3                                                                                                                                                                                                                          | The row's actions decide, not taste.                                                |

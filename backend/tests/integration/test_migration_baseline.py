@@ -33,6 +33,7 @@ from tests.support.migration_baseline import (
     AI_SERVER_QUEUE,
     AI_STEPS,
     ATTACHMENT_DETAILS,
+    AUTOMATION_READS_PRIORITIES,
     AUTOMATIONS,
     BASELINE,
     COMMUNICATION_ATTACHMENTS,
@@ -40,6 +41,7 @@ from tests.support.migration_baseline import (
     COMMUNICATION_SOURCES,
     COMMUNICATIONS,
     CONTACT_SLACK,
+    DAY_PACE,
     DRAFT_APPROVAL_WITHDRAWN,
     DRAFT_WITHDRAWN_RECIPIENTS,
     DROP_AUTOMATION,
@@ -148,6 +150,7 @@ APP_PRIVILEGES = {
     "contacts": "SIUD",
     "daily_journal_summaries": "SIU",
     "daily_journal_summary_entries": "SID",
+    "day_pace": "SIUD",
     "domain_events": "SI",
     "domain_tags": "SIUD",
     "domains": "SIUD",
@@ -258,6 +261,8 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         DRAFT_APPROVAL_WITHDRAWN,
         DRAFT_WITHDRAWN_RECIPIENTS,
         COMMUNICATION_ATTACHMENTS,
+        AUTOMATION_READS_PRIORITIES,
+        DAY_PACE,
     }
     engine = create_engine(_admin_url())
     try:
@@ -333,7 +338,7 @@ def test_a_fresh_install_matches_the_checked_in_schema_fingerprint() -> None:
 
     assert fresh == expected, (
         "The schema built by migrations/ differs from the checked-in fingerprint. If the change "
-        "is intended, regenerate with SIDEKICK_UPDATE_BASELINE_SNAPSHOT=1 (see this test's "
+        "is intended, regenerate with the script in this test's "
         "docstring). Differences:\n" + _fingerprint_diff(expected, fresh)
     )
     # The whole catalogue is in the new names; nothing of the old product name is left in it.
@@ -483,6 +488,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "DROP FUNCTION sidekick.guard_communication_approval(); "
         "DROP FUNCTION sidekick.guard_communication_delivery(); "
         "DROP TABLE sidekick.journal_attachments; "
+        "DROP TABLE sidekick.day_pace; "
         "DROP TABLE sidekick.ready_conversation_days, sidekick.ready_conversations; "
         "DROP TABLE sidekick.review_log, sidekick.review_cards, sidekick.review_settings; "
         "DROP TABLE sidekick.library_vault_files, sidekick.library_item_pages, "
@@ -546,6 +552,8 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         DRAFT_APPROVAL_WITHDRAWN,
         DRAFT_WITHDRAWN_RECIPIENTS,
         COMMUNICATION_ATTACHMENTS,
+        AUTOMATION_READS_PRIORITIES,
+        DAY_PACE,
     }
     engine = create_engine(_admin_url())
     try:
@@ -591,6 +599,8 @@ def _stamp(ids: list[str]) -> None:
         DRAFT_APPROVAL_WITHDRAWN,
         DRAFT_WITHDRAWN_RECIPIENTS,
         COMMUNICATION_ATTACHMENTS,
+        AUTOMATION_READS_PRIORITIES,
+        DAY_PACE,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

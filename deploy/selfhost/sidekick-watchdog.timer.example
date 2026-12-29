@@ -1,0 +1,10 @@
+# Starts the watchdog every five minutes, and first five minutes after a boot so that the stack has time to come up.
+[Unit]
+Description=Sidekick watchdog every five minutes
+
+[Timer]
+OnStartupSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

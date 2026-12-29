@@ -112,7 +112,7 @@ schemas and annotations are public contracts, described in
 
 ## Workers and operator commands
 
-Background workers (automation, memory, push, backup) and the operator CLIs are entrances beside the
-two interfaces, not a product surface of their own. The automation worker builds the shared
+Background workers (automation, memory, push, backup and `ai`) and the operator CLIs are entrances beside the
+two interfaces, not a product surface of their own. The automation and `ai` workers build the shared
 `Container`; the memory, push and backup workers create their session factory from the same
 settings and use the store directly, under the same least-privilege runtime role.

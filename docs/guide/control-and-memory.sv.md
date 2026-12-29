@@ -47,9 +47,16 @@ Tryck på "Glöm anteckningen" (för en kontakt, ett projekt eller en uppgift he
 
 Licensraden står längst ned i Kontroll. Utan nyckel står det "Gratisversion" där. Tills licensnycklar börjar säljas står det i stället för en köpknapp att licenser snart kan köpas. Välj "Ange licensnyckel", klistra in nyckeln i fältet "Licensnyckel", som visar hur en nyckel ser ut som ledtråd, och välj "Spara". [Läs mer om att ange en licensnyckel](../operate/license-key.sv.md).
 
+## Anslutningar
+
+"Anslutningar", överst i Kontroll, listar det som når Sidekick förutom Claudes connector: personliga token, kopplade
+telefoner och klockor samt webhook-token, och låter dig återkalla en. Det går inte att ångra. I Claude kräver det
+`license:write`, som connectorn inte får som förval ([Anslut Claude](../operate/connect-claude.sv.md)); utan det
+använder du serverns kommandorad.
+
 ## Det här går inte härifrån
 
-Permanent radering är inte ett publikt verktyg. Varken Claude eller rummen kan radera något för gott. Den som sköter servern tömmer papperskorgen med ett kommando. [Läs hur du tömmer papperskorgen](../operate/empty-trash.sv.md).
+Permanent radering är inte ett publikt verktyg: varken Claude eller rummen i Claude kan radera något för gott. Android-appen kan det, för en uppgift i papperskorgen, när telefonen har rättigheten för det. I övrigt tömmer den som sköter servern papperskorgen med ett kommando. [Läs hur du tömmer papperskorgen](../operate/empty-trash.sv.md).
 
 ## Scopes som Kontroll behöver
 

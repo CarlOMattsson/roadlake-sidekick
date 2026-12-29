@@ -268,6 +268,7 @@ export function QueueRow({
     <li
       className="sk-row comm-row"
       data-sk-row=""
+      data-sk-record={row.id}
       data-item={row.id}
       data-undo={settled ? "on" : undefined}
       aria-current={open ? "true" : undefined}

@@ -30,8 +30,11 @@ def cosign_standin(identity: str) -> str:
     return COSIGN_STANDIN.replace("IDENTITY", identity)
 
 
-def registry_compose(port: int) -> str:
-    return f'services:\n  registry:\n    image: {REGISTRY_IMAGE}\n    ports:\n      - "127.0.0.1:{port}:5000"\n'
+def registry_compose(port: int, restarts: bool = False) -> str:
+    """``restarts``: the daemon is restarted during the run (``--restart-daemon``), and a later scenario still pulls."""
+    policy = "    restart: unless-stopped\n" if restarts else ""
+    ports = f'    ports:\n      - "127.0.0.1:{port}:5000"\n'
+    return f"services:\n  registry:\n    image: {REGISTRY_IMAGE}\n{policy}{ports}"
 
 
 def newest_migration(migrations: Path) -> str:
@@ -47,7 +50,7 @@ def build_images(step: Step, shared: Run, *, project: str, address: str, refs: l
     port = int(address.rsplit(":", 1)[1])
     registry = shared.tmp / "registry"
     registry.mkdir(parents=True, exist_ok=True)
-    (registry / "compose.yaml").write_text(registry_compose(port), encoding="utf-8")
+    (registry / "compose.yaml").write_text(registry_compose(port, shared.restart_daemon), encoding="utf-8")
     compose = ["docker", "compose", "-p", project, "-f", str(registry / "compose.yaml")]
     step.sh([*compose, "up", "-d", "--wait", "--wait-timeout", "120"])
     for _ in range(REGISTRY_WAIT_SECONDS):

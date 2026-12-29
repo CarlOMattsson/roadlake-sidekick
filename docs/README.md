@@ -18,7 +18,7 @@ New here? Start with one of these:
 | [Choose your path](start/README.md) | Four ways to start: your own server, a work laptop, your first day, or development. |
 | [First start on a server](start/self-hosted-server.md) | From a clean clone to a server that answers: requirements, secrets, build, owner and check. |
 | [Sidekick on a work laptop](start/work-laptop.md) | The work package: Sidekick and a private memory in Docker on a laptop, used from Claude Desktop with outbound network access closed. |
-| [Your first day with Sidekick](start/first-day.md) | One conversation that takes you through all four rooms. |
+| [Your first day with Sidekick](start/first-day.md) | One conversation that takes you through the four record rooms. |
 | [Run Sidekick locally as a developer](start/first-contribution.md) | Setup from a clone, the backend, a scoped token and a first look at the rooms. |
 
 ## User guide
@@ -26,10 +26,13 @@ New here? Start with one of these:
 | Document | What it covers |
 | --- | --- |
 | [The conversation and the rooms](guide/README.md) | How you work with Sidekick through Claude, and what each room is for. |
+| [Start](guide/start.md) | What needs you now: today's tasks, your priorities, ready conversations and what your automations suggest. |
 | [Work](guide/work.md) | The agenda, the status board and projects: create tasks, check them off, change dates and split them into steps. |
 | [Journal](guide/journal.md) | One day at a time with a summary and entries: change day, write by hand and let Claude write for you. |
 | [Contacts](guide/contacts.md) | People and organisations in context: search, add, edit and link contacts. |
 | [Shopping](guide/shopping.md) | A list grouped by store: add items, tick off what you bought, undo and change quantities. |
+| [Communications](guide/communications.md) | The conversations that wait on you, and replies you approve before Claude sends them. Off until the server names the room. |
+| [Library](guide/library.md) | What you want to read and remember: saving, the reading queue, wiki pages and review cards. Not yet released. |
 | [Control and memory](guide/control-and-memory.md) | The trash, the history and Sidekick's memory. |
 | [The Android app](guide/android-app.md) | What the app does and does not do, and how to get started. |
 | [The Today widget and reminders](guide/today-widget.md) | Today's tasks on the home screen, and reminders through ntfy and UnifiedPush. |
@@ -49,10 +52,11 @@ New here? Start with one of these:
 | [Turn on memory](operate/memory.md) | The `memory` profile: nothing is derived or sent until you turn it on. |
 | [Open the library in Obsidian](operate/library-vault.md) | Mirror your reading library to a vault and save web pages with Obsidian Web Clipper. |
 | [Run AI steps](operate/ai-steps.md) | Let your own Claude Code, or your server with your own Anthropic key, run the AI steps of an approved task. |
+| [A daily routine with automations](operate/daily-routine.md) | Let Claude run a routine every day that reports through Sidekick: draft, approve, run, and decide on the suggestions. |
 | [Push reminders through ntfy](operate/push-reminders.md) | Wake-ups with no content to the phone, which fetches what to show by itself. |
 | [Enter a license key](operate/license-key.md) | In a room, in the Android app or from the command line. |
 | [Empty the trash](operate/empty-trash.md) | Empty the trash for good with one command, and what is kept anyway. |
-| [Move data between installations](operate/move-data.md) | Move your records from one 0.1.0 installation to another. |
+| [Move data between installations](operate/move-data.md) | Move your records from one installation to another. |
 | [Webhooks](operate/webhooks.md) | Let home or phone automation add a shopping item or a task through a token-protected endpoint. |
 | [Resource limits and secrets](operate/limits-and-secrets.md) | The memory and process limits of each container, and the settings each one receives. |
 | [Operating the work package](operate/work-laptop/README.md) | The network, start at login, backup and update, the model server and uninstalling. |

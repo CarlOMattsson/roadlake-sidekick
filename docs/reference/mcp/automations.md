@@ -4,7 +4,11 @@
 
 [MCP tool reference](index.md) | 10 model-visible tools. The tools of this area that only the MCP App rooms call are on the [app-only page](app-only.md).
 
-What a run costs: Claude or Claude Code runs a client run on its own side, so the cost it reports is its own estimate. Sidekick stores it as an estimate, shows it as one and never counts it against a money cap. Only the daily limit of runs binds a client run. The money caps (the automation share and the monthly cap) bind only what Sidekick's own server spends on model calls.
+What a run costs: Claude or Claude Code runs a client run on its own side, so the cost it reports is its own estimate. Sidekick stores it as an estimate and never counts it against a money cap; the app shows it in the sum of the runs without a label. Only the daily limit of runs binds a client run. The money caps (the automation share and the monthly cap) bind only what Sidekick's own server spends on model calls.
+
+An automation reads the owner's priorities only when its approved spec has reads_priorities: the run's brief then holds the compact block, as data, and the runner gets no priorities scope.
+
+A walk-through from a draft to a first reviewed run is in [A daily routine with automations](../../operate/daily-routine.md).
 
 ## `list_automations`
 
@@ -68,6 +72,7 @@ Returns: `SavedAutomationOutput` with `automation` (AutomationRecord), `ignored_
 | `changes.model_tier` | string | no | one of `standard`, `strong`; may be null |
 | `changes.paused` | boolean | no | may be null |
 | `changes.purpose` | string | no | 1 to 300 characters; may be null |
+| `changes.reads_priorities` | boolean | no | may be null; Give runs the owner's priorities, read-only. |
 | `changes.run_budget_usd` | number | no | above 0; up to 1000.0; may be null |
 | `changes.runner` | string | no | one of `claude`, `claude_code`, `server`, `any`; may be null |
 | `changes.sources` | array of string | no | items: `mail`, `calendar`, `chat`, `web`, `sidekick`, `manual`; may be null |

@@ -79,7 +79,14 @@ from sidekick.shared.persistence.models import (
 from sidekick.shopping.persistence.rows import ShoppingItemRow, ShoppingListRow, ShoppingStatusRow
 
 EXPORT_FORMAT = "sidekick.owner-export"
-EXPORT_FORMAT_VERSION = 19
+EXPORT_FORMAT_VERSION = 20
+# Format 19 (written at migration 137) lacks `automations.reads_priorities`, which migration 138
+# added: whether a run is given the owner's priorities. Such an export is still read: its
+# automations restore without the choice.
+FORMAT_WITHOUT_AUTOMATION_PRIORITIES = 19
+COLUMNS_ADDED_IN_FORMAT_20: dict[str, frozenset[str]] = {
+    "automations": frozenset({"reads_priorities"})
+}
 # Format 18 (written at migrations 133 to 136) has none of what migration 137 added: a draft's
 # delivery mode and attachments, and when an attempt was left as a draft at the service. Such an
 # export is still read: its replies restore as ones to be sent, without attachments.
@@ -303,6 +310,11 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     # Adds the attachments and delivery mode of a reply and when an attempt was left as a draft,
     # which are exported (format 19); the trace of added and removed attachments is not.
     ("137_communication_attachments", False),
+    # Adds whether an automation's runs are given the owner's priorities, an exported column
+    # (format 20).
+    ("138_automation_reads_priorities", False),
+    # Adds today's pace, one row for one day that is never exported. No exported column changes.
+    ("139_day_pace", True),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -344,10 +356,12 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # a format 15 export at migration 128 (the priority board came with it), a format 16 export at
 # migration 129, 130 or 131 (the reading library came with it), a format 17 export at migration 132
 # (the attempts to send a reply came with it), a format 18 export at migration 133, 134, 135 or
-# 136 (the replaced answers came with it) and a format 19 export at migration 137 (the heads from
-# the last format-changing migration on).
+# 136 (the replaced answers came with it), a format 19 export at migration 137 (the attachments of
+# replies came with it) and a format 20 export at migration 138 (the heads from the last
+# format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
+    FORMAT_WITHOUT_AUTOMATION_PRIORITIES: frozenset({"137_communication_attachments"}),
     FORMAT_WITHOUT_ATTACHMENTS: frozenset(
         {
             "133_review_log_supersedes",
@@ -521,6 +535,8 @@ EXCLUDED_COLLECTIONS: tuple[str, ...] = (
     "communication_source_context",
     # The manifest of the Obsidian folder: derived, rebuilt from the files.
     "library_vault_files",
+    # Today's pace (ADR-018, section 10): a setting for one day, never a history.
+    "day_pace",
 )
 # The names added to the exclusion catalogue after the first release, by the migration that added
 # them. A document lists the names added at or before its own head.
@@ -528,6 +544,7 @@ EXCLUDED_ADDED_AT_HEAD: dict[str, frozenset[str]] = {
     "108_memory_forgotten_facts": frozenset({"memory_forgotten_facts", "memory_forgotten_units"}),
     "127_communications_sources": frozenset({"communication_source_context"}),
     "129_library": frozenset({"library_vault_files"}),
+    "139_day_pace": frozenset({"day_pace"}),
 }
 
 

@@ -42,6 +42,7 @@ function automation(n: number, partial: Partial<Automation>): Automation {
     model_tier: "standard",
     pending_suggestions: 0,
     purpose: "Föreslår uppgifter ur morgonens mejl.",
+    reads_priorities: false,
     run_budget_usd: 1,
     runnable: false,
     runner: "server",

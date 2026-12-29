@@ -194,7 +194,7 @@ class CommunicationStoreProtocol(DeliveryStoreProtocol, Protocol):
         self, session: TxSession, owner_id: UUID, since: datetime, limit: int
     ) -> list[Item]: ...
     def drafts_changed_since(
-        self, session: TxSession, owner_id: UUID, since: datetime, limit: int
+        self, session: TxSession, owner_id: UUID, since: datetime, now: datetime, limit: int
     ) -> list[Draft]: ...
     def count_ready_drafts(self, session: TxSession, owner_id: UUID, now: datetime) -> int: ...
     def next_step_items(
@@ -515,8 +515,10 @@ class CommunicationService:
         Without a cursor nothing is listed: the room has just read the queue and holds the marker
         that read returned. The poll looks a few seconds before the marker so a write that
         committed late is still seen; the room drops what it already holds by version. Matters in
-        the trash are named in `removed`. More than `POLL_LIMIT` changes answer `resync`: read the
-        queue again. No text of a draft is returned, only its digest.
+        the trash are named in `removed`. An approval can stop holding without a write to its draft
+        (its time ran out, or the message it answers moved): that draft is listed too, its matter is
+        not. More than `POLL_LIMIT` changes answer `resync`: read the queue again. No text of a
+        draft is returned, only its digest.
         """
 
         actor.require(READ_SCOPE)
@@ -530,7 +532,9 @@ class CommunicationService:
                 return PollResult(cursor=marker, counts=counts)
             bound = since - POLL_OVERLAP
             changed = self.store.changed_since(session, actor.user_id, bound, POLL_LIMIT + 1)
-            drafts = self.store.drafts_changed_since(session, actor.user_id, bound, POLL_LIMIT + 1)
+            drafts = self.store.drafts_changed_since(
+                session, actor.user_id, bound, now, POLL_LIMIT + 1
+            )
             if len(changed) > POLL_LIMIT or len(drafts) > POLL_LIMIT:
                 return PollResult(cursor=marker, counts=counts, resync=True)
             live = [item for item in changed if item.trashed_at is None]

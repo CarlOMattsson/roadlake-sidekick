@@ -47,9 +47,16 @@ Tap "Glöm anteckningen" (Forget the entry; for a contact, project or task the b
 
 The license row is at the bottom of Control. Without a key it says "Gratisversion" (Free version). Until license keys go on sale, the row says that they will soon be available to buy in place of a buy button. Choose "Ange licensnyckel" (Enter license key), paste the key into the field labelled "Licensnyckel" (License key), which shows the shape of a key as a hint, and choose "Spara" (Save). [Read more about entering a license key](../operate/license-key.md).
 
+## Connections
+
+"Anslutningar" (Connections), at the top of Control, lists what reaches Sidekick besides the Claude connector: personal
+tokens, paired phones and watches, and webhook tokens, and lets you revoke one. Revoking cannot be undone. In Claude this
+needs `license:write`, which the connector does not get by default ([Connect Claude](../operate/connect-claude.md));
+without it, use the server's command line.
+
 ## What you cannot do from here
 
-Permanent deletion is not a public tool. Neither Claude nor the rooms can delete anything for good. Whoever runs the server empties the trash with a command. [Read how to empty the trash](../operate/empty-trash.md).
+Permanent deletion is not a public tool: neither Claude nor the rooms in Claude can delete anything for good. The Android app can, for a trashed task, when the phone has the permission for it. Otherwise whoever runs the server empties the trash with a command. [Read how to empty the trash](../operate/empty-trash.md).
 
 ## Scopes Control needs
 

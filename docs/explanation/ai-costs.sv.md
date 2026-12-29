@@ -9,7 +9,7 @@ Sidekick i sig är gratis. AI:n runt det är inte alltid gratis. Den här sidan 
 ## Kort version
 
 - **Använd Sidekick i Claude med ett Claude-abonnemang. Vi rekommenderar det.** När du arbetar via connectorn gör Claude AI-arbetet och det ingår i ditt abonnemang. Sidekick lägger ingen AI-kostnad ovanpå.
-- **Ett abonnemang täcker inte allt.** Det som din egen server kör själv kräver en API-nyckel, och en API-nyckel debiteras per anrop av leverantören. Det gäller AI-steg som körs på servern, minnet (Hindsight) när det använder en modell via nyckel och, senare, automationer och deras kontrollmodell.
+- **Ett abonnemang täcker inte allt.** Det som din egen server kör själv kräver en API-nyckel, och en API-nyckel debiteras per anrop av leverantören. Det gäller AI-steg som körs på servern, minnet (Hindsight) när det använder en modell via nyckel och modellen som kontrollerar det automationer föreslår.
 - **Inget av detta är på som förval.** Du slår på varje del själv, och varje del kräver en nyckel som du själv anger.
 - **Du kan använda Sidekick utan något av det.** Uppgifter, dagbok, kontakter och inköpslistor anropar ingen modell.
 
@@ -21,7 +21,8 @@ Sidekick i sig är gratis. AI:n runt det är inte alltid gratis. Den här sidan 
 | AI-steg som körs av din egen Claude Code | Din dator | Din Claude-plan, eller en API-nyckel om du använder en | Du startar dem |
 | AI-steg som körs på din server (Kör) | Din server | Per anrop med din Anthropic API-nyckel | Av |
 | Minne (Hindsight) | Din server | Per anrop med nyckeln till den modellleverantör du väljer; inbäddningarna körs lokalt | Av |
-| Automationer och kontrollmodell (kommande, inte byggda än) | Din server | Per anrop med din nyckel | Finns inte än; av som förval när de kommer |
+| Automationer som körs av Claude eller din egen Claude Code | Claude, eller din dator | Din Claude-plan, eller en API-nyckel om du använder en | Du godkänner varje automation |
+| Kontrollen av det automationer föreslår | Din server | Per anrop med din nyckel; inget för en modell i ditt eget nät | Av |
 
 ## De två sorternas nyckel
 
@@ -46,9 +47,11 @@ Servern räknar ut det mesta ett anrop kan kosta innan anropet görs, och vägra
 
 Minnet har egna dagsgränser för hur mycket som skickas till modellleverantören: som förval 40 poster från liveändringar, 150 från bakgrundsinläsningen och 400 000 tecken totalt per ägare och dag.
 
-## Kommande: automationer
+## Automationer
 
-*Inte byggt än. Det här är planen, inte en funktion du kan använda.* Automationer blir avstängda som förval och körs på din server med en API-nyckel, tillsammans med en kontrollmodell som granskar vad de föreslår. Planerade gränser: ett eget tak för automationer, 15 USD per månad som förval inom månadstaket på 50 USD och justerbart; högst 1 USD per körning; högst 20 körningar per dag. Kontrollmodellens anrop räknas mot samma tak. Med en Anthropic-nyckel är Sonnet planerad förvald modell. Med OpenRouter rekommenderar vi en billig modell hos en betrodd värd.
+En automation körs av Claude eller av din egen Claude Code, så själva körningen täcks på samma sätt som allt annat du gör där. Din server kör inga automationer. Kostnaden en körare rapporterar är dess egen uppskattning: Sidekick sparar den och räknar den inte mot något tak.
+
+Det som kan kosta pengar på din server är den valfria kontrollen, en andra modell som tittar på varje förslag. Den är av som förval och körs i `ai-worker` med din egen nyckel. Dess anrop räknas mot körningens budget (1 USD som förval), mot automationernas del av månaden (15 USD som förval, inom månadstaket på 50 USD) och mot månadstaket. Med OpenRouter rekommenderar vi en billig modell hos en betrodd värd. Högst 20 körningar kan startas per dag. [En daglig rutin med automationer](../operate/daily-routine.sv.md) beskriver hela flödet.
 
 ## Att välja med OpenRouter
 

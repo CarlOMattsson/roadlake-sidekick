@@ -39,7 +39,8 @@ kopierar dem, en krypterad fil per foto, till `media/` bredvid backupfilerna (`/
 filer som mappen inte redan har kopieras, så en backup efter den första går snabbt, och en fil lämnar mappen när ingen
 sparad backup längre listar den. Namnen är en nyckelad hash av ägaren och fotot, så mappen avslöjar inte vilket foto som
 är vilket. Kopieringskommandot ovan tar med `media/`-mappen: förvara den tillsammans med backupfilerna. En
-uppdateringsbild är en databasdump och innehåller inte fotofilerna. En fil som redan var förlorad när backupen togs
+uppdateringsbild är en databasdump och innehåller inte fotofilerna. Ingen av dem innehåller dagens tempo på Start: efter
+en återställning är dagen "som vanligt". En fil som redan var förlorad när backupen togs
 stoppar den inte: backupen noterar det och arbetaren loggar hur många som saknas. För att se vad som är förlorat kan du
 hasha varje fil som databasen nämner (bara antal; slutstatus 1 om någon saknas eller är skadad) och läsa varje fil som en
 backup listar:
@@ -74,8 +75,7 @@ taket hålls fortfarande i minnet, och i några kopior, medan den krypteras och 
 (skapa den först med `sidekick-admin create-user`, steg 3 under [Första start](../start/self-hosted-server.sv.md#första-start)). `restore.sh` är ett tunt
 omslag kring `sidekick-backup import` i en engångscontainer av `api`. Det visar planen och skriver ingenting utan
 `--apply`; med `--apply` skriver det exakt den plan det just visade (matchad med checksumman) och kontrollerar
-radantalen. En målägare som redan har data nekas, och det gör också fel nyckel eller en ändrad plan. Bara backuper och
-exporter som 0.1.0 skrivit läses (exportformat 4 till 6); äldre läses inte. Utan omslaget används `sidekick-backup import`:
+radantalen. En målägare som redan har data nekas, och det gör också fel nyckel eller en ändrad plan. Backuper och exporter från alla releaser läses (exportformat 4 och senare, upp till det nuvarande); äldre format från före releaserna läses inte. Utan omslaget används `sidekick-backup import`:
 
 ```bash
 ./restore.sh --backup FILE.skbackup --target-owner UUID [--source-owner UUID]           # bara planen
@@ -105,7 +105,7 @@ en kopia som ska vara tyst.
 Fotona följer med ägaren. `restore.sh` tar `media/`-mappen som ligger bredvid backupfilen, eller den du anger med
 `--media-dir MAPP`, och skriver filerna till volymen `media` under målägaren. Planen visar hur många filer den listar
 och hur många den kan läsa; utan mappen säger planen att inga kan läsas och `--apply` avvisar innan något skrivs. En
-exportmapp (exportdokumentet och en mapp `media/`, exportformat 10) återställs på samma sätt, som `--backup MAPP`. Gör en från en
+exportmapp (exportdokumentet och en mapp `media/`) återställs på samma sätt, som `--backup MAPP`. Gör en från en
 backup med `sidekick-backup extract-export-folder FIL.skbackup UTMAPP` (mappen får inte finnas ännu; fotofilerna
 dekrypteras in i den, så håll den privat) och kontrollera en med `sidekick-owner-export verify MAPP`.
 
@@ -130,7 +130,7 @@ Den gamla databasen byter namn och raderas inte:
 PREV="$(grep ' STARTED ' update-state/journal.log | tail -n 1 | sed -n 's/.* previous=\([^ ]*\).*/\1/p')"
 export SIDEKICK_API_IMAGE="${PREV:-roadlake-sidekick:selfhost}"
 C="docker compose --env-file selfhost.env"        # ingen release.env här
-$C --profile backup --profile push --profile memory stop api automation-worker backup push memory-worker
+$C --profile backup --profile push --profile memory --profile ai stop api automation-worker backup push memory-worker ai-worker
 PG="$C exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 -q"
 $PG -d postgres -c "ALTER DATABASE sidekick RENAME TO sidekick_before_restore"
 $PG -d postgres <<'SQL'

@@ -13,6 +13,10 @@ pytestmark = pytest.mark.policy
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 EXCLUSION = "--exclude-table-data=sidekick.communication_source_context"
+# Today's pace (ADR-018, section 10): no dump keeps it, since regular dumps would be a history.
+PACE_EXCLUSION = "--exclude-table-data=sidekick.day_pace"
+# Scripts that may still lack it, by file name; none now.
+PACE_PENDING: frozenset[str] = frozenset()
 SEARCHED = ("tools", "deploy")
 SUFFIXES = {".sh", ".py"}
 # A call, not a comment or a name: `pg_dump -U ...` in a shell line, or `"pg_dump",` in a list.
@@ -82,3 +86,24 @@ def test_every_pg_dump_call_leaves_out_the_source_context_data() -> None:
     ]
 
     assert missing == [], f"add {EXCLUSION} to the pg_dump call at: {missing}"
+
+
+def _missing_pace(*, pending: bool) -> list[str]:
+    return [
+        f"{path.relative_to(REPO_ROOT)}:{number}"
+        for path, number, logical in _calls()
+        if (path.name in PACE_PENDING) is pending and PACE_EXCLUSION not in logical
+    ]
+
+
+def test_every_pg_dump_call_leaves_out_todays_pace() -> None:
+    missing = _missing_pace(pending=False)
+
+    assert missing == [], f"add {PACE_EXCLUSION} to the pg_dump call at: {missing}"
+
+
+def test_a_pending_script_is_still_without_the_pace_exclusion() -> None:
+    # Fails once the script leaves the row out: then take its name out of PACE_PENDING.
+    present = [path.name for path, _, _ in _calls() if path.name in PACE_PENDING]
+
+    assert len(_missing_pace(pending=True)) == len(present)

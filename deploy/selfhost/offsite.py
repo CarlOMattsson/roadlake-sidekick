@@ -415,8 +415,8 @@ class Settings:
         return bool(self.target)
 
 
-def read_env_file(path: Optional[Path]) -> Dict[str, str]:
-    """Only ``SIDEKICK_OFFSITE_*=value`` lines of a plain env file; anything else in it is never read."""
+def read_env_file(path: Optional[Path], prefix: str = "SIDEKICK_OFFSITE_") -> Dict[str, str]:
+    """Only ``<prefix>*=value`` lines of a plain env file; anything else in it is never read."""
 
     values: Dict[str, str] = {}
     if path is None:
@@ -427,7 +427,7 @@ def read_env_file(path: Optional[Path]) -> Dict[str, str]:
         return values
     for line in text.splitlines():
         stripped = line.strip()
-        if not stripped.startswith("SIDEKICK_OFFSITE_") or "=" not in stripped:
+        if not stripped.startswith(prefix) or "=" not in stripped:
             continue
         name, _, raw = stripped.partition("=")
         value = raw.strip()

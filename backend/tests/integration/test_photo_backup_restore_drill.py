@@ -22,7 +22,8 @@ from sidekick import composition
 from sidekick.admin import cli as admin_cli
 from sidekick.api.app import create_container
 from sidekick.backup import cli as backup_cli
-from sidekick.backup.bundle import BackupResult, OwnerBackupService
+from sidekick.backup import instance_photos
+from sidekick.backup.bundle import BackupResult, OwnerBackupService, open_media_store
 from sidekick.backup.media import backup_media_directory
 from sidekick.composition import Container
 from sidekick.journal.application.photos import PhotoUpload
@@ -397,3 +398,25 @@ def test_media_verify_counts_what_is_lost_and_names_nothing(
     assert json.loads(lost)["missing"] == 4
     assert drill.entry_photo.content_digest not in lost
     assert str(drill.source) not in lost
+
+
+@pytest.mark.integration
+def test_the_photos_beside_a_dump_come_back_from_the_listing_of_the_database(
+    drill: Drill, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """`sidekick.backup.instance_photos` names the photo and the thumbnail of every photo row."""
+
+    monkeypatch.setattr(instance_photos, "get_settings", lambda: drill.settings)
+    wanted = [pair for pair in instance_photos.wanted_files() if pair[0] == drill.source]
+    assert len(wanted) == 4
+    folder = tmp_path / "dumps" / "media"
+    store = open_media_store(folder, KEY)
+    counts = instance_photos.copy_into(
+        store, folder, wanted, drill.service.files, floor=0, when=START
+    )
+    assert (counts.new, counts.missing) == (4, 0)
+
+    drill.lose_the_files_of(drill.source)
+    result = instance_photos.put_back([store], wanted, drill.service.files)
+    assert (result.restored, result.missing) == (4, 0)
+    assert composition.audit_photo_files(drill.settings).missing == 0

@@ -9,7 +9,7 @@ Sidekick itself is free. The AI around it is not always free. This page says whe
 ## The short version
 
 - **Use Sidekick in Claude with a Claude subscription. We recommend it.** When you work through the connector, Claude does the AI work and it is covered by your subscription. Sidekick adds no AI cost on top.
-- **A subscription does not cover everything.** Anything that your own server runs by itself needs an API key, and an API key is billed per call by the provider. That applies to AI steps that run on the server, to memory (Hindsight) when it uses a model through a key, and, later, to automations and their check model.
+- **A subscription does not cover everything.** Anything that your own server runs by itself needs an API key, and an API key is billed per call by the provider. That applies to AI steps that run on the server, to memory (Hindsight) when it uses a model through a key, and to the model that checks what automations suggest.
 - **Nothing in this list is on by default.** You turn each one on, and each one needs a key you supply.
 - **You can use Sidekick without any of it.** Tasks, journal, contacts and shopping lists do not call a model.
 
@@ -21,7 +21,8 @@ Sidekick itself is free. The AI around it is not always free. This page says whe
 | AI steps run by your own Claude Code | Your computer | Your Claude plan, or an API key if you use one | You start them |
 | AI steps run on your server (Run) | Your server | Per call with your Anthropic API key | Off |
 | Memory (Hindsight) | Your server | Per call with the key of the model provider you choose; embeddings run locally | Off |
-| Automations and a check model (coming, not built yet) | Your server | Per call with your key | Not available; off by default when they arrive |
+| Automations run by Claude or your own Claude Code | Claude, or your computer | Your Claude plan, or an API key if you use one | You approve each automation |
+| The check of what automations suggest | Your server | Per call with your key; nothing for a model on your own network | Off |
 
 ## The two kinds of key
 
@@ -46,9 +47,11 @@ The server works out the most a call can cost before it makes the call, and refu
 
 Memory has its own daily limits on how much is sent to the model provider: by default 40 records from live changes, 150 from the backfill, and 400 000 characters in total per owner and day.
 
-## Coming: automations
+## Automations
 
-*Not built yet. This is the plan, not a feature you can use.* Automations will be off by default and run on your server with an API key, together with a check model that reviews what they propose. Planned limits: a separate automation cap, 15 USD per month by default inside the 50 USD monthly cap and adjustable; at most 1 USD per run; at most 20 runs per day. The check model's calls count against the same cap. With an Anthropic key, Sonnet is the planned default model. With OpenRouter we recommend a cheap model from a trusted host.
+An automation is run by Claude or by your own Claude Code, so the run itself is covered the same way as everything else you do there. Your server does not run automations. The cost a runner reports is its own estimate: Sidekick stores it and counts it against no cap.
+
+What can cost money on your server is the optional check, a second model that looks at each suggestion. It is off by default and runs in `ai-worker` with your own key. Its calls count against the budget of the run (1 USD by default), against the automations' share of the month (15 USD by default, inside the 50 USD monthly cap) and against the monthly cap. With OpenRouter we recommend a cheap model from a trusted host. At most 20 runs can be started per day. [A daily routine with automations](../operate/daily-routine.md) has the whole flow.
 
 ## Choosing with OpenRouter
 

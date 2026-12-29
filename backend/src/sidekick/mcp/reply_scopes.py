@@ -95,6 +95,8 @@ WRITE_REPLY_READ_SCOPES: Final[Mapping[str, str]] = {
         ("save_ready_conversation", "start_ready_conversation", "skip_ready_conversation"),
         "start:read",
     ),
+    # Today's pace: the reply says the pace that holds now.
+    "set_day_pace": "start:read",
     # Communications: the reply carries the matter, the draft or the approved text, so the write
     # tools need the room's read scope.
     **dict.fromkeys(
@@ -191,6 +193,8 @@ RECEIPT_ONLY_WRITES: Final[frozenset[str]] = frozenset(
         # The runner tools answer with ids, counts and closed codes. `start_automation_run` also
         # carries the brief: the owner's instruction, which a run holding `automation:run` alone
         # is meant to follow, so asking for `automation:read` too would defeat the narrow token.
+        # For an automation the owner approved to read priorities, the brief carries the compact
+        # block of the board too; `priorities:read` is not asked of the runner for the same reason.
         "start_automation_run",
         "record_automation_results",
         # A decision answers with ids, states and closed codes, never a card's text.

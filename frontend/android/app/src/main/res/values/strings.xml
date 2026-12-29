@@ -55,6 +55,11 @@
     <!-- The buttons of a reminder, and what is shown when the server refused what was pressed. -->
     <string name="reminder_action_complete">Klar</string>
     <string name="reminder_action_tomorrow">Imorgon</string>
+    <string name="reminder_action_snooze">Om 15 min</string>
+    <string name="reminder_snooze_waiting_title">Inte skickat till servern än</string>
+    <string name="reminder_snooze_waiting_text">Påminnelsen om 15 minuter skickas när telefonen når servern.</string>
+    <string name="reminder_snooze_refused_title">Det gick inte att skjuta upp påminnelsen</string>
+    <string name="reminder_snooze_refused_text">Öppna Sidekick och kontrollera uppgiften.</string>
     <string name="reminder_refused_title">Uppgiften är inte ändrad</string>
     <string name="reminder_refused_text">Den har ändrats på annat håll. Öppna den och försök igen.</string>
     <plurals name="reminder_public_title">

@@ -20,6 +20,7 @@ from tools.workctl.drillhost import Done, Host
 HEADER = b"SIDEKICK-SNAPSHOT-1\n"
 KEY_VARIABLE = "SIDEKICK_BACKUP_ENCRYPTION_KEY"
 KEY_FILE_VARIABLE = "SIDEKICK_WORK_BACKUP_KEY_FILE"
+SERVICES = ("postgres", "api", "automation-worker", "memory-worker", "hindsight")
 
 
 def tar_with(name: str, content: str) -> bytes:
@@ -108,13 +109,57 @@ class Healthy:
         self.pushed = 0
         self.work_image = ""
         self.lost = False
+        self.stopped: set[str] = set()
+        self.boots = 0
+        self.reported = False
 
     def __call__(self, call: str, stdin: bytes | None, env: Mapping[str, str]) -> Any:
-        for handler in (self.database, self.volume, self.crypto, self.scripts, self.images):
+        for handler in (
+            self.restarts,
+            self.database,
+            self.volume,
+            self.crypto,
+            self.scripts,
+            self.images,
+        ):
             reply = handler(call, stdin, env)
             if reply is not NotImplemented:
                 return reply
         return None
+
+    # -- the restart steps ---
+
+    def restarts(self, call: str, stdin: bytes | None, env: Mapping[str, str]) -> Any:
+        if "oneoff=False" in call:
+            return "\n".join(f"c-{name}" for name in SERVICES)
+        if call.startswith("docker inspect -f {{index"):
+            return "".join(self.inspected(name) for name in call.split(" c-")[1:])
+        if call.startswith("docker compose") and call.endswith(" kill"):
+            self.stopped = set(SERVICES)
+            return b""
+        if call.startswith("docker start "):
+            self.stopped.discard(call.removeprefix("docker start c-"))
+            return b""
+        if call == "sudo -n systemctl restart docker":
+            self.boots += 1
+            return b""
+        if "watchdog.py" in call:
+            return self.watched(env) if call.endswith(" run") else b""
+        return NotImplemented
+
+    def inspected(self, service: str) -> str:
+        status = "exited" if service in self.stopped else "running"
+        return f"{service}|{status}|healthy|unless-stopped|boot-{self.boots}\n"
+
+    def watched(self, env: Mapping[str, str]) -> bytes:
+        """Stands in for watchdog.py: a message when the stack goes down and when it is back."""
+        messages = Path(env["SIDEKICK_WATCHDOG_ALERT_COMMAND"].removeprefix("tee -a "))
+        if bool(self.stopped) is not self.reported:
+            self.reported = bool(self.stopped)
+            words = "down" if self.reported else "back up"
+            with messages.open("a") as handle:
+                handle.write(f"Sidekick: {words}: api, postgres\n")
+        return b""
 
     # -- docker, compose, psql ---
 

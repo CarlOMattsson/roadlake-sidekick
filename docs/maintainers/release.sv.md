@@ -23,13 +23,11 @@ i `backend/pyproject.toml`; `tools/check-version-sync.py` (också ett enhetstest
 `backend/src/sidekick/__init__.py`, `frontend/package.json`, `frontend/package-lock.json`, Androids
 `versionName`/`versionCode` eller `CHANGELOG.md` inte stämmer överens. Se [Versioner](#versioner).
 
-## Första versionen och vad som är verifierat
+## Releaser och vad som är verifierat
 
-Version 0.1.0 är den första versionen. Tills den är publicerad finns ingen tagg, containerimage eller APK att ladda ner,
-så du bygger båda från repot (första serverstarten bygger imagen från din kopia; se
-[Snabbstart](../../QUICKSTART.md) och [android.sv.md](../operate/pair-android.sv.md)). Från första releasen bär varje
-GitHub-release den signerade APK:n `sidekick-X.Y.Z.apk`, och imagen publiceras på `ghcr.io` (se
-[Vad en release ger](#vad-en-release-ger)); att bygga dem själv fungerar fortfarande.
+Den första publika releasen var 0.1.1; [senaste releasen](https://github.com/CarlOMattsson/roadlake-sidekick/releases/latest)
+finns på GitHub. Varje release har den signerade APK:n `sidekick-X.Y.Z.apk` och publicerar containeravbilden på
+`ghcr.io` (se [Vad en release ger](#vad-en-release-ger)); att bygga dem själv fungerar fortfarande.
 
 - **Drillat på Linux-containrar:** installation, uppdatering, backup och återställning av den självhostade stacken och
   av arbetsdatorpaketet (`tools/drill.sh`, också en releasegrind).
@@ -42,7 +40,7 @@ GitHub-release den signerade APK:n `sidekick-X.Y.Z.apk`, och imagen publiceras p
   riktig telefon och servern på Linux.
 - **Ännu inte provat:** macOS.
 
-Räkna med skavanker och brytande ändringar tills en release är publicerad.
+Före version 1.0 får du räkna med skavanker och brytande ändringar.
 
 ## Vad en release ger
 

@@ -15,14 +15,23 @@ first). The same input always gives the same order.
 A Task and a matter become one card only when the matter names that Task in its explicit link and
 both are candidates; the better-ranked one carries the card and the card offers both surfaces.
 Titles are never compared.
+
+Today's pace changes one thing only: among Tasks equal in step, moment and tier, the ones with a
+time estimate trade places among themselves, the smallest first on a calmer day and the largest
+first with extra energy. A Task without an estimate keeps its place, and so does one that a matter
+of the same group names, because the two are one card. No deadline, follow-up or tier is ever
+passed. Without a choice the order is exactly the one above.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from itertools import groupby
 from typing import Final, Literal
 from uuid import UUID
+
+from sidekick.start.domain.pace import USUAL, DayPace
 
 MAX_ITEMS: Final = 3
 """Cards in one round."""
@@ -55,6 +64,8 @@ class TaskCandidate:
     """False while the Task's earliest start is still ahead: it is deferred."""
     tier: str | None
     """The board's tier (`top`, `important`, `not_now`); None when the board does not reach it."""
+    estimated_minutes: int | None = None
+    """The Task's time estimate; None is unknown, never zero."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +128,8 @@ class _Ranked:
     choice: Choice
     link: UUID | None = None
     """The Task a matter's explicit link names; None for a Task and for an unlinked matter."""
+    minutes: int | None = None
+    """The estimate today's pace may order by; None for an unknown one and for a matter."""
 
 
 def choose(
@@ -125,6 +138,7 @@ def choose(
     *,
     now: datetime,
     zone: tzinfo,
+    pace: DayPace = USUAL,
 ) -> Selection:
     """At most `MAX_ITEMS` cards from the candidates, in order, without a duplicate."""
 
@@ -148,7 +162,29 @@ def choose(
         else:
             ranked.append(found)
     ranked.sort(key=lambda candidate: candidate.key)
-    return Selection(_cards(ranked), deferred_seen)
+    return Selection(_cards(_paced(ranked, pace)), deferred_seen)
+
+
+def _paced(ranked: list[_Ranked], pace: DayPace) -> list[_Ranked]:
+    """The sorted candidates under today's pace (see the module's last paragraph)."""
+
+    if pace == USUAL:
+        return ranked
+    sign = 1 if pace == "calmer" else -1
+    paced = list(ranked)
+    # The key is (step, moment, tier, id): all but the id make two candidates comparable.
+    for _, group in groupby(enumerate(ranked), key=lambda pair: pair[1].key[:3]):
+        members = list(group)
+        named = {candidate.link for _, candidate in members if candidate.link is not None}
+        places: list[int] = []
+        known: list[tuple[int, tuple[int, float, int, int], _Ranked]] = []
+        for place, candidate in members:
+            if candidate.minutes is not None and candidate.choice.id not in named:
+                places.append(place)
+                known.append((sign * candidate.minutes, candidate.key, candidate))
+        for place, (_, _, candidate) in zip(places, sorted(known), strict=True):
+            paced[place] = candidate
+    return paced
 
 
 def _cards(ranked: list[_Ranked]) -> tuple[Choice, ...]:
@@ -228,7 +264,8 @@ def _rank_task(task: TaskCandidate, now: datetime, zone: tzinfo, today: date) ->
         draft=None,
         checked_at=None,
     )
-    return _Ranked((step, _moment(when), _tier_rank(task.tier), task.id.int), choice)
+    key = (step, _moment(when), _tier_rank(task.tier), task.id.int)
+    return _Ranked(key, choice, minutes=task.estimated_minutes)
 
 
 def _rank_matter(matter: MatterCandidate, today: date, zone: tzinfo) -> _Ranked | None:

@@ -16,6 +16,9 @@ row per active subscription in `push_outbox`, written in one transaction, so the
 `{"k":"r"}` after the commit. The outbox and the push never carry the content; the phone fetches it
 with `ReminderService.pending` and acknowledges what it showed with `ack`.
 
+A due reminder can be snoozed (`ReminderService.snooze`): the same row is scheduled again, and
+pushed again then. The Task is not touched.
+
 `ReminderService` also queues the device's own test notification, at most five an hour per device.
 Nothing here logs a title: logs carry counts and closed kinds only.
 """
@@ -83,6 +86,17 @@ class ReminderStore(Protocol):
     ) -> PendingReminders: ...
 
     def acknowledge(self, user_id: UUID, ids: Sequence[UUID], now: datetime) -> int: ...
+
+    def snooze(
+        self,
+        user_id: UUID,
+        reminder_id: UUID,
+        *,
+        fired_at: datetime,
+        until: datetime,
+        max_age: timedelta,
+        now: datetime,
+    ) -> datetime | None: ...
 
     def queue_test(
         self,
@@ -253,10 +267,12 @@ class ReminderService:
     def __init__(
         self,
         store: ReminderStore,
+        policy: ReminderPolicy,
         clock: Callable[[], datetime] = utc_now,
         locale: AppLocale = DEFAULT_LOCALE,
     ) -> None:
         self._store = store
+        self._policy = policy
         self._clock = clock
         self._locale: AppLocale = locale
 
@@ -271,13 +287,36 @@ class ReminderService:
         )
 
     def ack(self, user_id: UUID, ids: Iterable[UUID]) -> int:
-        """Mark the owner's own reminders shown. Idempotent: unknown, foreign and already
-        acknowledged ids change nothing. Returns how many were newly acknowledged."""
+        """Mark the owner's own reminders shown. Idempotent: unknown, foreign, already
+        acknowledged and snoozed ids change nothing. Returns how many were newly acknowledged."""
 
         wanted = list(dict.fromkeys(ids))[:MAX_ACK_IDS]
         if not wanted:
             return 0
         return self._store.acknowledge(user_id, wanted, self._clock())
+
+    def snooze(
+        self, user_id: UUID, reminder_id: UUID, *, fired_at: datetime, pressed_at: datetime
+    ) -> datetime | None:
+        """Show the owner's due reminder again, `SNOOZE_DELAY` after the press and outside the
+        quiet hours. `fired_at` is the `scheduled_for` of the showing that was snoozed, so a press
+        delivered twice, or one on a showing that is already over, changes nothing; nor does any
+        press while the reminder is waiting to come back.
+
+        Returns the time it comes (or came) back, or None when it will not because the Task was
+        completed, trashed, archived or given another `due_at`. Raises `ReminderTooOld` when it
+        would be `PENDING_MAX_AGE` old by then, and `ReminderNotFound` for an id that is no due
+        reminder of the owner."""
+
+        now = self._clock()
+        return self._store.snooze(
+            user_id,
+            reminder_id,
+            fired_at=fired_at,
+            until=self._policy.snooze_time(fired_at, pressed_at, now),
+            max_age=PENDING_MAX_AGE,
+            now=now,
+        )
 
     def queue_test(
         self, user_id: UUID, device_id: UUID, *, correlation_id: str | None = None

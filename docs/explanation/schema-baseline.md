@@ -88,6 +88,13 @@ ordinary Tasks. Rolling it back drops only that column, so every ambition become
 export carries it in each Task row (format 7, first released with this column); a format 6 export has no such column
 and its Tasks restore as ordinary Tasks.
 
+## Migration 111: webhook tokens
+
+`111_webhook_tokens.py` is an additive (expand) migration. It adds `webhook_tokens`, one row per home or phone
+automation: the keyed digest of the token, its closed set of webhook scopes, a rate limit, an expiry and a revocation
+time. The application role may read, insert and update it but not delete. Rolling it back drops the table, which
+revokes every webhook token.
+
 ## Migration 112: AI steps
 
 `112_ai_steps.py` is an additive (expand) migration for steps that Claude Code may run. It adds `tasks.ai_possible_since`
@@ -148,7 +155,7 @@ time the photo was taken when the client sent it, and the position. A photo belo
 should never write. The bytes are not in PostgreSQL. Unlike `journal_entries`, the application role holds `DELETE` on
 this table, because a photo can be erased from the trash; it holds no DDL and no `TRUNCATE`. A row leaves with its
 owner or entry through the foreign keys. The photo's trash kind is `journal_attachment`; photos never go to memory. The
-owner export does not carry the table yet. Rolling it back drops the table, which loses only the photo metadata.
+owner export carries the table from export format 10. Rolling it back drops the table, which loses only the photo metadata.
 
 ## Migration 124: photo details
 
@@ -210,6 +217,14 @@ the two tables, which loses only the matters and drafts written after the migrat
 beside the Google ones and `other`. No table, column, row or grant changes; the hosts a link may use and the kinds that
 fit each provider stay in the application. Rolling it back restores the narrower constraint, and it fails while a
 reference with one of the new providers exists, so those are removed or changed first.
+
+## Migration 127: communication sources
+
+`127_communications_sources.py` is an additive (expand) migration. A matter gains where it lives (kind, account label,
+pointer to the thread), when it was last checked and how it was resolved. It adds `communication_reviews`, what Claude
+looked at, without message text, and `communication_source_context`, the only place source text may be kept: an
+`UNLOGGED` table whose rows live at most 24 hours and are never exported. Rolling it back drops the columns and tables,
+which loses only what was written since.
 
 ## Migration 128: priorities
 
@@ -326,6 +341,20 @@ reopens as "to do". The column is cleared when the Step is opened. No grant chan
 Rolling it back drops the column, which forgets the earlier statuses of the Steps that are completed at that moment. The
 owner export leaves the column out (the export format is unchanged): a restored Step reopens as "to do".
 
+## Migrations 135 and 136: an approval that an edit took away
+
+`135_draft_approval_withdrawn.py` and `136_draft_withdrawn_recipients.py` are additive (expand) migrations. They add
+nullable columns to `communication_drafts` that say when an edit took the approval of a reply away, which parts changed
+and who was added to or removed from the recipients. Rolling them back forgets those traces.
+
+## Migration 137: attachments and drafts at the service
+
+`137_communication_attachments.py` adds `delivery_mode` and `attachments` (file name, type, size and checksum, never a
+file) to replies and `drafted_at` to deliveries, and widens the checks to the new state and outcome. It is marked
+`contract` because it replaces constraints. Do not run an earlier image alone once those values are in use: it does not
+know them. The rollback refuses to run while a reply has attachments or is to be left as a draft, or a delivery was
+left as one, so this migration is one-way in practice. See [Update](../operate/update.md).
+
 ## Changing the schema: the checked-in fingerprint
 
 `backend/tests/fixtures/baseline-catalogue.json` is the schema fingerprint: after `yoyo apply` on an empty database,
@@ -337,9 +366,12 @@ changes the schema therefore commits the regenerated file with it:
 
 ```
 eval "$(bash tools/test-db-pool.sh env N)"
-SIDEKICK_UPDATE_BASELINE_SNAPSHOT=1 backend/.venv/bin/python -m pytest backend/tests/integration/test_migration_baseline.py \
-  -k checked_in_schema_fingerprint --full
-git diff backend/tests/fixtures/baseline-catalogue.json   # review: it must show exactly the intended change
+cd backend && .venv/bin/python -c "import json; \
+    from tests.integration import test_migration_baseline as m; \
+    m._reset_schema(); m._apply(m.MIGRATIONS_PATH); \
+    m.SNAPSHOT_PATH.write_text(json.dumps(m._snapshot(), indent=0, \
+    ensure_ascii=False, sort_keys=True) + '\\n', encoding='utf-8')"
+git diff tests/fixtures/baseline-catalogue.json   # review: it must show exactly the intended change
 ```
 
 Everything the MCP apps and the Android app use is in the baseline: tasks, projects, domains, steps, the journal,

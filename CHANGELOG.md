@@ -12,7 +12,7 @@ Everything in this section is on `main` and not in a release yet.
 
 - The next release has two one-way (`contract`) database migrations, `130_push_review_reminders` and
   `137_communication_attachments`. Each replaces database constraints with wider ones. The other new migrations (129,
-  131 to 136) only add tables and columns. A 0.3.0 image keeps working on the database after migration 130; after
+  131 to 136, 138 and 139) only add tables and columns. A 0.3.0 image keeps working on the database after migration 130; after
   migration 137 it does not, as described below.
 - Take a backup before you update. The updater takes one itself, and it stops before a one-way migration unless you
   allow it with `--allow-breaking-migration`.
@@ -22,8 +22,8 @@ Everything in this section is on `main` and not in a release yet.
   rollback of migration 137 refuses to run while such replies exist. See
   [Update Sidekick](docs/operate/update.md).
 - If you run your own Caddy (`--profile vps`), copy `deploy/selfhost/Caddyfile.example` over your `Caddyfile` again. It
-  has new routes for the Android app: the rooms on the phone, the Library, the watch's pairing, and moving a
-  Communications matter to the trash and back. Without them the phone gets 404 on those.
+  has new routes for the Android app: the rooms on the phone, the Library, the watch's pairing, moving a
+  Communications matter to the trash and back, and putting off a reminder. Without them the phone gets 404 on those.
 - If you left `SIDEKICK_MCP_OAUTH_SCOPES` empty or unset, the Claude connector now gets more scopes (see Changed). Reconnect the connector to receive them.
 - The `memory` profile now pins Hindsight 1.4.1 (0.3.0 pinned 1.2.3). `update.sh` does not upgrade Hindsight: it keeps
   the container you have and says how to move. A manual `up -d` with the `memory` profile does upgrade it, and Hindsight
@@ -31,6 +31,20 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Added
 
+- Self-hosting: an optional watchdog, `deploy/selfhost/watchdog.py`, tells you through ntfy or a command of your own
+  when the public address, the database, a worker or a backup stops working, and when it is back. It can ping a dead
+  man's switch elsewhere, since it cannot report that its own machine is down. See
+  [Get told when the server is down](docs/operate/watchdog.md) (#69).
+- The release drill kills and restarts its own stack and checks that it recovers; on a GitHub-hosted runner the
+  release workflow also restarts the Docker daemon (#69).
+- Android app: a reminder about a task has a third button, In 15 min, also on a watch that shows the phone's
+  notifications. The reminder comes back a quarter of an hour later, or after the quiet hours; the task and its due date
+  stay as they are. It does not come back once the task has been checked off, moved, archived or trashed. It can be
+  put off for a day at most. Without a network the reminder stays and the phone says that the press has not reached
+  the server.
+- Pace for today on Start, in Claude and on the phone: Calmer, As usual or Extra energy. Among tasks that are otherwise
+  equal the next step then prefers smaller or larger time estimates. Only today's choice is stored; it is left out of
+  the export and of database dumps. New tool `set_day_pace` (`start:write`; on the phone `companion:ready:write`).
 - Library, off unless `library` is named in `SIDEKICK_ENABLED_ROOMS` and turned on in the room's settings: a place for
   articles, pages and texts you want to read or keep. Claude reads a page and saves the cleaned text, you mark how far
   you have read and what to read next, and Claude keeps wiki pages that link the sources by topic. The server never
@@ -67,7 +81,8 @@ Everything in this section is on `main` and not in a release yet.
 - Android: an entry you have begun in the Journal is kept as an encrypted draft on the phone, and an entry that waits
   to be sent can be read without a network.
 - Android: a reminder for a due task has the buttons Done and Tomorrow, which work without opening the app and wait for
-  a network when there is none. A phone paired before this release shows only Done until you run
+  a network when there is none. A phone paired with the app preset gets the right to move a task when the server starts.
+  A device paired with its own narrower scope list shows only Done until you run
   `python -m sidekick.companion.cli grant --device-id ID --scope companion:tasks:reschedule`.
 - Android: a link or text shared to Sidekick can be saved to the Library, when the server has it turned on.
 - Pairing for a watch, the server's side: you open pairing for ten minutes, the watch shows a short code and you approve
@@ -85,6 +100,13 @@ Everything in this section is on `main` and not in a release yet.
   mounted folder, checks each upload and reports when the newest copy is too old. See
   [Keep an off-site copy of your backups](docs/operate/offsite-backup.md).
 - `memory-worker --retry-parked` gives memory rows that were set aside after repeated failures another try.
+- A guide to a daily routine that Claude runs and that reports through automations, in English and Swedish: see
+  [A daily routine with automations](docs/operate/daily-routine.md).
+- Automations can take your priorities into account (#101): a choice per automation, off unless you approve it, gives
+  each run the same short block of your board that the review queue and the daily brief carry, to read only. A run
+  still cannot open or change the board. Turning the choice on asks for a new approval, from an up-to-date app: a
+  phone app without the row is told to update. Automations you have already
+  approved are unchanged. Owner exports move to format 20, and earlier formats are still read.
 
 ### Changed
 
@@ -102,6 +124,9 @@ Everything in this section is on `main` and not in a release yet.
 - Work: a step you tick off and then undo, or whose task is reopened, goes back to the status it had before, not
   always to "to do".
 - Work: all overdue tasks are moved at once, with Undo, instead of after a question.
+- Journal: under a long title the day, the week and the list by tag show the title and the time, with the summary folded
+  under it, instead of nearly the same sentence twice. One press shows the whole summary in place. A summary under a
+  short title is in view as before, and one that only repeats its title is not shown.
 - Journal on a phone: the text field of a long entry scrolls inside itself, so Save stays in reach, and the line you
   are writing stays clear of the keyboard, the Save bar and the room strip.
 - Android and the watch, writing without a network: a purchase or an edit whose request may have reached the server is
@@ -116,8 +141,11 @@ Everything in this section is on `main` and not in a release yet.
 - Phones paired with the app preset get all companion capabilities when the server starts, including phones that were
   already paired. Watches and devices paired with a narrower preset are not changed.
 - With `SIDEKICK_MCP_OAUTH_SCOPES` empty or unset, the Claude connector gets every scope except `ai:run`,
-  `automation:run` and `license:write`. The manager no longer requires the variable to be set.
+  `automation:run` and `license:write`. The self-host example no longer sets a narrow list, so a new installation gets
+  this default, which is wider than the read-only list in 0.3.0's example.
 - Owner exports and backups carry the Library, the repetition cards and the attachment details of replies.
+- The AI costs page describes automations as they are: run by Claude or Claude Code, with the optional check as the
+  only part your server pays for.
 
 ### Fixed
 
@@ -127,7 +155,16 @@ Everything in this section is on `main` and not in a release yet.
   also when the matter was reopened or restored soon afterwards.
 - Communications: the temporary source excerpt disappears from the screen the moment its time is up.
 - Communications: a reply text with characters you cannot see is refused, and the refusal names them.
+- Communications: the live update of an open room now includes a reply whose approval stopped holding by itself,
+  because its 24 hours ran out or the message it answers was updated.
 - Start: after Undo, the focus goes to the task that came back.
+- Communications: Back from a matter on a phone puts the focus on the row it was opened from.
+- Journal: the number of entries of a day stands beside its dot in the week strip and is no longer cut off.
+- Journal: a summary that starts with its title keeps the mark in front of the next word, such as the minus sign in
+  "-5".
+- The backups of `tools/work.sh` (`backup`, `update`, `restore`) now include the journal photos, which a database dump
+  does not hold. They are copied once, encrypted with the backup key, to `deploy/work/backups/media/`, which is never
+  pruned, and `restore` puts back the missing ones. Sets taken before this have no photo files: take a new backup.
 
 ## [0.3.0] - 2026-12-02
 

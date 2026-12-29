@@ -121,7 +121,7 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     **_tools(ToolScopes(("automation:read",)), "list_automations", "get_automation"),
     "save_automation": ToolScopes(("automation:write",)),
     "approve_automation": ToolScopes(
-        ("automation:write",), optional=("contacts:write", "tasks:write")
+        ("automation:write",), optional=("contacts:write", "priorities:read", "tasks:write")
     ),
     # The report: counts, ids and closed codes of the owner's automations. Marking it as seen moves
     # one cursor and shows nothing.
@@ -294,6 +294,7 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         ),
     ),
     "skip_ready_conversation": ToolScopes(("start:write",)),
+    "set_day_pace": ToolScopes(("start:write",)),
     # Communications: the matters and drafts are the room's own. The reads and the item save also
     # name the linked person, task and project, each only with the read scope of its room.
     **_tools(

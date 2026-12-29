@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sidekick.shared.errors.core import NotFoundError, RateLimitedError
+from sidekick.shared.errors.core import ConflictError, NotFoundError, RateLimitedError
 
 
 class PushTestRateLimited(RateLimitedError):
@@ -15,6 +15,14 @@ class PushTestRateLimited(RateLimitedError):
 
 class NoActiveSubscription(NotFoundError):
     """The device has no active push subscription to send a test to."""
+
+
+class ReminderNotFound(NotFoundError):
+    """The owner has no due reminder with this id."""
+
+
+class ReminderTooOld(ConflictError):
+    """The snooze would bring the reminder back after its first day. The Task is still open."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +57,8 @@ class PendingItem:
     due_at: datetime | None
     # The Task's version as it is now, which an action on the notification is written against.
     version: int | None
+    # When it became pending: tells one showing of a snoozed reminder from the next.
+    scheduled_for: datetime
     # How many cards are due, for a repetition reminder; None for every other kind.
     review_due: int | None = None
 

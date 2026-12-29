@@ -219,6 +219,7 @@ class SidekickRuntime private constructor(context: Context) {
         System::currentTimeMillis,
         generation = generation,
         onRefused = { reminderActions.refused(it) },
+        onSent = { reminderActions.sent(it) },
     )
 
     /** The buttons of a reminder: queued in the same outbox as the widget's ticks, and sent at once when there is a network. */

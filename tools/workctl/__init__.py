@@ -65,6 +65,8 @@ Moved:
   stand-in that has the same methods (``backend/tests/selfhost/work_package/fakestack.py``).
 * ``stackfiles`` / ``desktopsetup`` / ``firststart``: the files compose mounts, the owner user and the Claude Desktop
   entry, and the hint after a failed first start.
+* ``photos``     : the journal photo files of a backup, copied from the media volume into ``backups/media/`` and put
+  back into it (encrypted files on a one-off container's stdin and stdout).
 * ``backupflow`` / ``updateflow`` / ``restoreflow`` / ``readiness``: the sequences of ``backup``, ``update`` and
   ``restore --apply`` (pause and resume of the writers, the swap and its way back, the migration, the wait for the api),
   each with the cleanup that runs on every way out. Their decisions are plain functions and methods; the order of the

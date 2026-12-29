@@ -67,7 +67,7 @@ Du behöver `backup`-profilen igång (se [Backup och återställning](backup-and
 ./offsite.sh status      # exit 0 färsk, 1 gammal eller ingen, 3 målet går inte att läsa
 ```
 
-Den skriver en rad (`fresh` eller `stale`, med åldern) och felkoden är till för en vakt eller för cron-mejl. Utan satt mål skriver den `off` och avslutar med 0.
+Den skriver en rad (`fresh` eller `stale`, med åldern) och felkoden är till för en vakt eller för cron-mejl. Utan satt mål skriver den `off` och avslutar med 0. [Vakten](watchdog.sv.md) frågar åt dig och skickar ett meddelande.
 
 ## Återställ från kopian utanför servern
 

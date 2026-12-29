@@ -387,6 +387,11 @@
         "default": null,
         "description": "App only. The proof the app got with the data it shows; never write one yourself."
       },
+      "shows_priorities": {
+        "default": false,
+        "description": "App only. Never write it.",
+        "type": "boolean"
+      },
       "spec_digest": {
         "maxLength": 64,
         "minLength": 64,
@@ -4633,6 +4638,17 @@
               }
             ]
           },
+          "reads_priorities": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Give runs the owner's priorities, read-only."
+          },
           "run_budget_usd": {
             "anyOf": [
               {
@@ -6083,6 +6099,23 @@
       "journal_date",
       "summary_text",
       "expected_entry_fingerprint"
+    ],
+    "type": "object"
+  },
+  "set_day_pace": {
+    "additionalProperties": false,
+    "properties": {
+      "pace": {
+        "enum": [
+          "calmer",
+          "usual",
+          "extra"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "pace"
     ],
     "type": "object"
   },

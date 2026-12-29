@@ -44,11 +44,8 @@ says after the update when the release pins another version. [Move the memory vo
 ```
 
 Without a signer identity (`--cert-identity` or `SIDEKICK_RELEASE_CERT_IDENTITY`) `--check` reports the signature as NOT
-CHECKED. The three values come from whoever publishes the image. The release workflow (`.github/workflows/release-image.yml`,
-started by hand) pushes `ghcr.io/<owner>/roadlake-sidekick`, where `<owner>` is the GitHub account or organisation that runs
-it, and prints the digest and the signer identity in the job summary of the run: the line `Digest:`, the line
-`Signer identity:` (of the form `https://github.com/<owner>/<repo>/.github/workflows/release-image.yml@<ref>`) and the
-`cosign verify` command with both. Use those two values exactly. Also give `--cert-issuer` only if the image was not
+CHECKED. The image, the digest and the signer identity stand in the release notes of each release, under "Verify": use them
+exactly as written there. Also give `--cert-issuer` only if the image was not
 signed by GitHub Actions (the default is `https://token.actions.githubusercontent.com`). `update.sh` needs `cosign`
 and refuses to go on without it. Every mode except `--decrypt-snapshot`, the dry run and `--check` included, also needs
 `python3` (3.9 or newer, nothing installed on top) and `tools/workctl` from the same checkout, which reads the update

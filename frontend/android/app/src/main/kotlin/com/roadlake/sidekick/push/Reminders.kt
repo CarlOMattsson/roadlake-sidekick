@@ -26,11 +26,15 @@ enum class ReminderAction(val wire: String) {
 
     /** Moves the Task to the day after the owner's today, counted when the button is pressed. */
     TOMORROW("reschedule"),
+
+    /** Shows the reminder again in a quarter of an hour. The Task is not touched. */
+    SNOOZE("snooze"),
 }
 
 /**
  * One reminder to show. [dueAtMillis] is null when the server sent no time; [version] is the Task's when the reminder was
  * fetched, or null from a server that does not say it (then nothing can be done to the Task from the notification).
+ * [showing] is the server's `scheduled_for`, sent back as it came to snooze this showing of it; null means no snooze.
  */
 class ReminderItem(
     val id: String,
@@ -39,7 +43,18 @@ class ReminderItem(
     val taskId: String?,
     val dueAtMillis: Long?,
     val version: Int? = null,
-)
+    val showing: String? = null,
+) {
+    /**
+     * What tells this from anything else shown: the id and, for a due reminder, the showing, since a snoozed one comes
+     * back under its old id.
+     */
+    val key: String get() = if (kind == ReminderKind.DUE && showing != null) "$id$KEY_SEPARATOR$showing" else id
+
+    companion object {
+        const val KEY_SEPARATOR = '|'
+    }
+}
 
 /** The morning summary: how many Tasks are due today and how many are overdue. */
 class ReminderSummary(val id: String, val today: Int, val overdue: Int)
@@ -54,7 +69,7 @@ class PendingReminders(
     val actions: Set<ReminderAction> = emptySet(),
 ) {
     /** Everything that is shown (or would be, without permission) and is acknowledged afterwards, the summary included. */
-    val ids: List<String> get() = listOfNotNull(summary?.id) + items.map { it.id }
+    val keys: List<String> get() = listOfNotNull(summary?.id) + items.map { it.key }
 }
 
 object RemindersCodec {
@@ -101,7 +116,8 @@ object RemindersCodec {
         val taskId = (entry.opt("task_id") as? String)?.takeIf { UUID.matches(it) }
         val dueAt = (entry.opt("due_at") as? String)?.let(IsoInstant::parse)
         val version = (entry.opt("version") as? Int)?.takeIf { it >= 1 }
-        return ReminderItem(id, kind, title, taskId, dueAt, version)
+        val showing = (entry.opt("scheduled_for") as? String)?.takeIf { IsoInstant.parse(it) != null }
+        return ReminderItem(id, kind, title, taskId, dueAt, version, showing)
     }
 
     private fun summary(entry: JSONObject?): ReminderSummary? {
@@ -136,13 +152,20 @@ sealed interface ReminderTarget {
 
 /**
  * What a press of a button on a reminder asks for: the Task as the reminder named it. The key is made of the reminder, the
- * version, the action and (for a move) the day, and of nothing else, so the same press delivered twice (the system may, and the watch may press
- * what the phone already did) is one request under one key, also after the process was killed in between.
+ * version, the action and (for a move) the day or (for a snooze) the showing, and of nothing else, so the same press
+ * delivered twice (the system may, and the watch may press what the phone already did) is one request under one key, also
+ * after the process was killed in between.
  */
-data class ReminderCommand(val action: ReminderAction, val reminderId: String, val taskId: String, val version: Int) {
+data class ReminderCommand(
+    val action: ReminderAction,
+    val reminderId: String,
+    val taskId: String,
+    val version: Int,
+    val showing: String? = null,
+) {
     val idempotencyKey: String get() = "$KEY_PREFIX$reminderId.v$version.${action.wire}"
 
-    fun idempotencyKey(day: String): String = "$idempotencyKey.$day"
+    fun idempotencyKey(part: String): String = "$idempotencyKey.$part"
 
     companion object {
         /** Marks a queued write as pressed on a notification, so a refusal of it is told in one. */
@@ -233,7 +256,8 @@ object ReminderNotices {
     private fun buttons(item: ReminderItem, actions: Set<ReminderAction>, texts: ReminderTexts): List<ReminderButton> {
         val taskId = item.taskId ?: return emptyList()
         val version = item.version ?: return emptyList()
-        return actions.map { ReminderButton(texts.action(it), ReminderCommand(it, item.id, taskId, version)) }
+        return actions.filter { it != ReminderAction.SNOOZE || item.showing != null }
+            .map { ReminderButton(texts.action(it), ReminderCommand(it, item.id, taskId, version, item.showing)) }
     }
 }
 
@@ -253,14 +277,29 @@ fun interface ReminderDisplay {
     /** Takes down the notification of one reminder: what it asked for has been done from it. */
     fun cancel(reminderId: String) = Unit
 
+    /** Takes it down only while it still is the showing named [showing]; a later showing of the reminder stays. */
+    fun cancelShowing(reminderId: String, showing: String) = Unit
+
     /** Tells that what was pressed on a reminder of [taskId] could not be done. Names no title. */
     fun showRefused(taskId: String) = Unit
+
+    /** Says, until [endSnooze], that the snooze of a reminder has not reached the server. Names no title. */
+    fun showSnoozeWaiting(reminderId: String) = Unit
+
+    /** Takes down what [showSnoozeWaiting] put up. */
+    fun endSnooze(reminderId: String) = Unit
+
+    /** Tells that the server would not snooze a reminder. Names no title. */
+    fun showSnoozeRefused(reminderId: String) = Unit
 
     /** Takes down every reminder notification this app has on screen (the pairing they belong to has ended). */
     fun cancelAll() = Unit
 }
 
-/** The ids that were shown but whose acknowledgement did not get through. Android: private preferences; tests: memory. */
+/**
+ * What was shown but not yet acknowledged, as [ReminderItem.key]s (a summary's is its id). A bare id, as stored before the
+ * keys, reads as one too. Android: private preferences; tests: memory.
+ */
 interface UnackedStore {
     fun load(): List<String>
 
@@ -275,9 +314,9 @@ interface UnackedStore {
  * Fetch, show, acknowledge (D-078). Free of Android types and logging, so it is unit tested on the JVM.
  *
  * Without the notification permission nothing is shown, but the acknowledgement is still sent so the server does not
- * collect reminders. The shown ids are kept in [unacked] until the acknowledgement is accepted: a failed one is tried
- * again with the next fetch, together with the new ids, and the reminders that come back are not shown a second time.
- * The list holds at most [MAX_UNACKED] ids, the oldest dropped first. Times are in the owner's zone from the answer,
+ * collect reminders. What was shown is kept in [unacked] until the acknowledgement is accepted: a failed one is tried
+ * again with the next fetch, together with the new ids, and a showing that comes back is not shown a second time (a
+ * later showing of a snoozed reminder is). The list holds at most [MAX_UNACKED] keys, the oldest dropped first. Times are in the owner's zone from the answer,
  * or, when the answer has none, in [deviceZone] (the owner's zone the pairing stored, the phone's own only when the
  * server never said one). Titles are never logged.
  *
@@ -327,24 +366,24 @@ class ReminderFlow(
         }
         val reminders = RemindersCodec.parse(pending.body) ?: return SyncOutcome.DONE
         val earlier = unacked.load()
-        val fresh = reminders.withoutIds(earlier.toSet())
-        val ids = (earlier + reminders.ids).distinct()
-        if (ids.isEmpty()) return SyncOutcome.DONE
+        val fresh = reminders.without(earlier.toSet())
+        val keys = (earlier + reminders.keys).distinct()
+        if (keys.isEmpty()) return SyncOutcome.DONE
 
         val remembered = generation.runIfCurrent(captured) {
-            if (fresh.ids.isNotEmpty() && permitted()) {
+            if (fresh.keys.isNotEmpty() && permitted()) {
                 try {
                     display.show(ReminderNotices.plan(fresh, texts(), reminders.zone ?: deviceZone()))
                 } catch (_: RuntimeException) {
                     // A notification that cannot be drawn (permission withdrawn meanwhile) is the same as "no permission".
                 }
             }
-            // Remembered before the call, so a lost answer or a crash still leaves the ids to be acknowledged next time.
-            unacked.save(ids.takeLast(MAX_UNACKED))
+            // Remembered before the call, so a lost answer or a crash still leaves them to be acknowledged next time.
+            unacked.save(keys.takeLast(MAX_UNACKED))
         }
         if (!remembered) return SyncOutcome.DONE
         val ack = try {
-            api.ack(ids)
+            api.ack(keys.map { it.substringBefore(ReminderItem.KEY_SEPARATOR) }.distinct())
         } catch (e: CompanionException) {
             return failed(e)
         }
@@ -355,8 +394,8 @@ class ReminderFlow(
 
     private fun failed(e: CompanionException) = if (e.code == "not_paired") SyncOutcome.DONE else SyncOutcome.RETRY
 
-    private fun PendingReminders.withoutIds(skip: Set<String>) =
-        PendingReminders(items.filter { it.id !in skip }, summary?.takeIf { it.id !in skip }, zone, actions)
+    private fun PendingReminders.without(skip: Set<String>) =
+        PendingReminders(items.filter { it.key !in skip }, summary?.takeIf { it.id !in skip }, zone, actions)
 
     companion object {
         const val MAX_UNACKED = 50

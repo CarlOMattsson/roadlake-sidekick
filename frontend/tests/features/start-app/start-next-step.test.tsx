@@ -651,3 +651,84 @@ describe("Nästa steg on the Start home view", () => {
     expect(live(section).textContent).toContain("Suggestion 1 of 3.");
   });
 });
+
+describe("today's pace", () => {
+  const unpaced = () => startWithNext(nextStep(roundOfThree));
+  const paced = (pace: "calmer" | "usual" | "extra") => ({
+    ...unpaced(),
+    pace,
+  });
+  const group = () => screen.queryByRole("group", { name: "Tempo idag" });
+  const pressed = () =>
+    within(group()!)
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("aria-pressed") === "true")
+      .map((button) => button.textContent);
+
+  it("shows the three choices with today's pressed, in the app's language", async () => {
+    const { transport } = homeOf(paced("calmer"));
+    renderRoom(transport);
+    await nextSection();
+    expect(
+      within(group()!)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Lugnare", "Som vanligt", "Extra energi"]);
+    expect(pressed()).toEqual(["Lugnare"]);
+  });
+
+  it("chooses with one tap, a new key each time, and reads the page again", async () => {
+    let pace: "calmer" | "usual" | "extra" = "usual";
+    const { transport, call } = transportOf({
+      get_start: () => paced(pace),
+      set_day_pace: (args) => {
+        pace = args.pace as typeof pace;
+        return { day: "2026-11-23", pace };
+      },
+    });
+    renderRoom(transport);
+    await nextSection();
+    const tap = (name: string) =>
+      fireEvent.click(within(group()!).getByRole("button", { name }));
+
+    tap("Lugnare");
+    expect(pressed()).toEqual(["Lugnare"]);
+    await waitFor(() => expect(pace).toBe("calmer"));
+    tap("Som vanligt");
+    await waitFor(() => expect(pace).toBe("usual"));
+    await waitFor(() => expect(pressed()).toEqual(["Som vanligt"]));
+
+    const keys = call.mock.calls
+      .filter(([name]) => name === "set_day_pace")
+      .map(([, args]) => (args as { idempotency_key: string }).idempotency_key);
+    expect(new Set(keys).size).toBe(2);
+    expect(
+      call.mock.calls.filter(([name]) => name === "get_start").length,
+    ).toBeGreaterThan(1);
+  });
+
+  it("goes back to the server's choice and says so when the write fails", async () => {
+    const { transport } = homeOf(paced("usual"));
+    renderRoom(transport);
+    await nextSection();
+    fireEvent.click(
+      within(group()!).getByRole("button", { name: "Extra energi" }),
+    );
+    await screen.findByText("Kunde inte ändra tempot. Försök igen.");
+    expect(pressed()).toEqual(["Som vanligt"]);
+  });
+
+  it("is not there without a pace from the server or without the tool", async () => {
+    const without = homeOf(unpaced());
+    const first = renderRoom(without.transport);
+    await nextSection();
+    expect(group()).toBeNull();
+    first.unmount();
+
+    holdRound(undefined);
+    const unable = homeOf(paced("usual"), (name) => name !== "set_day_pace");
+    renderRoom(unable.transport);
+    await nextSection();
+    expect(group()).toBeNull();
+  });
+});

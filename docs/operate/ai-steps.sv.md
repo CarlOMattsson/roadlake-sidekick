@@ -18,6 +18,8 @@ Vissa steg i en uppgift kan göras av AI: ett första utkast, research, en samma
 
 ## Ge Claude Code en egen token
 
+Den här vägen kräver en instans i utvecklingsläget `pat` ([QUICKSTART.sv.md](../../QUICKSTART.sv.md)). En server som loggar in via GitHub nekar personliga token på `/mcp`, som [Anslut Claude](connect-claude.sv.md) förklarar; [kör stegen på din server](#kör-ai-steg-på-din-server) där i stället.
+
 Claude Code behöver en personlig token med behörigheten `ai:run`. Den behörigheten är valfri: ingen vanlig token har den. Skapa en token med bara det körningen behöver:
 
 ```bash
@@ -30,8 +32,6 @@ uv run --project backend sidekick-admin create-token --user-id <USER_UUID> --lab
 
 > **Varning: ge aldrig modellen en token med både `ai:run` och `tasks:write`.** Tillsammans låter de en och samma klient köra ett steg, rapportera sitt eget resultat och sedan godkänna det, och godkänna eller ändra planen den kör. Då försvinner granskningen som låter dig styra. Den lokala stdio-anslutningen har alla behörigheter, så en modell som nås via stdio har båda: använd bara stdio för klienter du litar på med hela kontot, och använd den här begränsade token för klienten som kör stegen.
 
-En personlig token fungerar bara i utvecklingsläget `pat`. På en server som loggar in via GitHub nekar `/mcp` den, som [Anslut Claude](connect-claude.sv.md) förklarar, så den vägen finns inte där.
-
 ## Koppla Claude Code
 
 Lägg servern i en fil i mappen där du kör Claude Code, till exempel sidekick.mcp.json. Token ligger i en miljövariabel och kommer aldrig in i filen:
@@ -41,7 +41,7 @@ Lägg servern i en fil i mappen där du kör Claude Code, till exempel sidekick.
   "mcpServers": {
     "sidekick": {
       "type": "http",
-      "url": "https://<your-domain>/mcp",
+      "url": "http://127.0.0.1:8000/mcp/",
       "headers": {
         "Authorization": "Bearer ${SIDEKICK_AI_TOKEN}"
       }
@@ -50,7 +50,7 @@ Lägg servern i en fil i mappen där du kör Claude Code, till exempel sidekick.
 }
 ```
 
-Servernamnet `sidekick` ger prefixet `mcp__sidekick__` till verktygen och snedstreckskommandot. `url` är adressen till `/mcp` på din server, som i [Anslut Claude](connect-claude.sv.md).
+Servernamnet `sidekick` ger prefixet `mcp__sidekick__` till verktygen och snedstreckskommandot. `url` är adressen till `/mcp/` på den lokala utvecklingsinstansen.
 
 ## Kör stegen
 

@@ -69,6 +69,7 @@ export function useNextStep({
 }): NextStepState {
   const part = start?.next_step ?? undefined;
   const day = start?.day;
+  const pace = start?.pace ?? "usual";
   const [held, setHeld] = useState<Round | undefined>(heldRound);
   const commit = useCallback((round: Round | undefined) => {
     holdRound(round);
@@ -76,7 +77,8 @@ export function useNextStep({
   }, []);
   // The first answer with cards begins the round, and a new day begins a new one: state that follows the answer, set
   // while rendering so the card is there in the same paint. Without the part nothing is touched.
-  const round = part && day ? roundFor(held, day, part.items) : undefined;
+  const round =
+    part && day ? roundFor(held, day, part.items, pace, goneTasks) : undefined;
   if (part && day && round !== held) commit(round);
 
   const [open, setOpen] = useState<OpenDraft | undefined>();
@@ -123,7 +125,7 @@ export function useNextStep({
     });
   };
   const restart = () => {
-    if (part && day) commit(newRound(day, part.items));
+    if (part && day) commit(newRound(day, part.items, pace));
   };
 
   const shown = part ? viewOf(part, round, goneTasks) : undefined;

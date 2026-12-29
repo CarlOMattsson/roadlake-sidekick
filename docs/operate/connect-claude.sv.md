@@ -35,18 +35,38 @@ anslutningen. Godkänn den och logga sedan in med det GitHub-konto vars id du an
 med anslutningen på plats. Ett GitHub-konto som inte står i listan nekas efter inloggningen. Kontrollera
 genom att be Claude om något som Sidekick har, till exempel "Vilka uppgifter har jag öppna?".
 
-**Vad sessionen får göra.** Lämnas `SIDEKICK_MCP_OAUTH_SCOPES` tom får sessionen alla scopes för de rum som är på, även de
-som är opt-in (`communications:deliver`, `automation:read` och `automation:write`), eftersom det finns en ägare och Claude är
-ägarens egen connector. Tre scopes ingår aldrig i det förvalet: `ai:run` och `automation:run` hör till en rutins eller en
-kodagents egen token, och `license:write` skulle låta en session lista och återkalla dina inloggningar. Att godkänna ett svar
-eller en automation kräver fortfarande ditt tryck i appen, inte ett scope. En lista du sätter begränsar sessionen till exakt
-de scopes, oavsett vad klienten ber om och vad GitHub säger, och resten av stycket gäller en sådan lista. Exemplet levereras bara med läs-scopes för projekt, uppgifter, kontakter och inköp: Claude kan
-läsa det, kan inte ändra något och har ingen åtkomst till Dagboken. Lägg till `journal:read` för Dagboken. Ett
-`:write`-scope (anges bredvid sitt `:read`, till exempel `projects:write,projects:read`) låter Claude ändra den datan,
-`license:write` låter appen ange instansens licensnyckel och låter också Claude lista dina andra inloggningar (personliga token, parade telefoner och webhook-token) och återkalla vilken som helst av dem, vilket inte går att ångra (lägg bara till det om du vill det), och
-`automation:read` / `automation:write` låter Claude läsa och skriva utkast till dina automationer (du godkänner dem i appen; `automation:run`, för en rutins egen token, behövs aldrig här). Med rummet Kommunikation påslaget låter `communications:deliver` Claude hämta texten i ett svar du har godkänt i appen och notera hur det gick. Sidekick skickar ingenting självt och kan inte hindra Claude från att skicka med en annan anslutning, så behåll den anslutningens egen bekräftelse före sändning och ge aldrig detta scope till en rutin eller en kodagent. En lokal stdio-process (Claude Desktop) begränsas inte av listan: den har alla scopes för de rum som är på, även detta. Beviset för att du tryckte i appen skiljer på OAuth, personliga token och stdio, men inte på två personliga token, så räkna varje token med `communications:write` som en som kan handla i ditt namn. Utöka listan med eftertanke och skapa sedan om API:et
-(`docker compose --env-file selfhost.env up -d --force-recreate api`). Om Claude inte märker ändringen: ta
-bort anslutningen och lägg till den igen.
+**Vad sessionen får göra.** En scope är en behörighet som servern kontrollerar vid varje anrop.
+`SIDEKICK_MCP_OAUTH_SCOPES` bestämmer vilka scopes connectorn får, oavsett vad klienten ber om och vad GitHub säger. Här
+står förvalet och dess gränser, på ett ställe:
+
+| Connectorn får | Scopes |
+| --- | --- |
+| Som förval (inställningen tom eller osatt) | Läs- och skrivrätt i alla rum som är på, Dagboken inräknad; `automation:read` och `automation:write`; med rummet Kommunikation på även `communications:deliver` |
+| Bara om din lista namnger den | `license:write` |
+| Aldrig som förval, och inte avsedda för den här connectorn | `ai:run` och `automation:run`, som hör till en rutins eller en kodagents egen token |
+
+Rum som är avstängda (`SIDEKICK_ENABLED_ROOMS`) tar med sig sina scopes från sessionen. Att godkänna ett svar eller en
+automation kräver fortfarande ditt tryck i appen, inte ett scope.
+
+**Snäva in eller utöka.** En lista du sätter *ersätter* förvalet: sessionen får exakt de scopes, så namnge allt du vill
+ha. I `selfhost.env.example` ligger en snäv lista bortkommenterad; avkommentera den för att bara ge läsrätt till projekt,
+uppgifter, kontakter och inköp. En `selfhost.env` som kopierats från ett tidigare exempel kan ha en sådan lista aktiv, så
+kontrollera raden. Varje rum har ett `:read`- och ett `:write`-scope (ange båda, till exempel
+`projects:write,projects:read`, när Claude ska kunna läsa och ändra); [scope-referensen](../reference/scopes.md) listar
+alla.
+
+- `license:write` låter appen ange instansens licensnyckel och låter också Claude lista dina andra inloggningar
+  (personliga token, parade telefoner och webhook-token) och återkalla vilken som helst av dem, vilket inte går att
+  ångra. Lägg bara till det om du vill det.
+- `communications:deliver` låter Claude hämta texten i ett svar du har godkänt i appen och notera hur det gick. Sidekick
+  skickar ingenting självt och kan inte hindra Claude från att skicka med en annan connector, så behåll den connectorns
+  egen bekräftelse före sändning och ge aldrig detta scope till en rutin eller en kodagent. Beviset för att du tryckte i
+  appen skiljer på OAuth, personliga token och stdio, men inte på två personliga token, så räkna varje token med
+  `communications:write` som en som kan handla i ditt namn.
+- En lokal stdio-process (Claude Desktop) begränsas inte av inställningen: den har alla scopes för de rum som är på.
+
+Skapa om API:et efter en ändring (`docker compose --env-file selfhost.env up -d --force-recreate api`). Om Claude inte
+märker ändringen: ta bort anslutningen och lägg till den igen.
 
 Ett svar kan ha bilagor uppräknade, eller vara tänkt som ett utkast som Claude sparar i mejltjänsten så att du skickar det
 själv. Ditt godkännande täcker då det valet och varje fils namn, typ, storlek och kontrollsumma. Uppgifterna är vad Claude

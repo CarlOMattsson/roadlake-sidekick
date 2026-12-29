@@ -26,7 +26,7 @@ CARRIER_PROJECT = "label=com.docker.compose.project="
 MARKER_FILE = "drill-marker.txt"
 SNAPSHOT_FORMAT = "SIDEKICK-SNAPSHOT-1"
 # The deploy files a scenario needs; the env files and secrets of the repository (a developer's own) are left out.
-LEFT_OUT = ("*.env", "*secrets", "update-state", "Caddyfile", "*.partial")
+LEFT_OUT = ("*.env", "*secrets", "update-state", "watchdog-state", "Caddyfile", "*.partial")
 
 
 class StepFailed(Exception):
@@ -52,6 +52,9 @@ class Run:
     identity: str
     allow_same_schema: bool
     kv: dict[str, str] = field(default_factory=lambda: {})
+    projects: list[str] = field(default_factory=lambda: [])  # every compose project of the run
+    restart_daemon: bool = False
+    daemon_restart: tuple[str, ...] = ()
 
 
 class Step:

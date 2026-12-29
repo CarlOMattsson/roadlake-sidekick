@@ -36,10 +36,10 @@ class AutomationRow(Base):
 
     `spec_digest` is the SHA-256 over the canonical JSON of the definition: `purpose`,
     `instruction`, `sources`, `runner`, `cadence`, `allowed_effects`, `apply_mode`, `auto_effects`,
-    `bulk_threshold`, `auto_threshold`, `max_suggestions_per_run`, `run_budget_microusd` and
-    `model_tier`, but not the title or the state. The application computes it. An automation may run
-    only while its state is `active` and `approved_digest` equals `spec_digest`, so changing any of
-    those fields, `model_tier` included, takes the approval away.
+    `bulk_threshold`, `auto_threshold`, `max_suggestions_per_run`, `run_budget_microusd`,
+    `model_tier` and, when true, `reads_priorities`, but not the title or the state. The application
+    computes it. An automation may run only while its state is `active` and `approved_digest` equals
+    `spec_digest`, so changing any of those fields, `model_tier` included, takes the approval away.
     """
 
     __tablename__ = "automations"
@@ -64,6 +64,7 @@ class AutomationRow(Base):
     max_suggestions_per_run: Mapped[int] = mapped_column(SmallInteger, default=15)
     run_budget_microusd: Mapped[int] = mapped_column(BigInteger, default=1_000_000)
     model_tier: Mapped[str] = mapped_column(String(12), default="standard")
+    reads_priorities: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     state: Mapped[str] = mapped_column(String(12), default="draft")
     spec_digest: Mapped[str] = mapped_column(CHAR(64))
     approved_digest: Mapped[str | None] = mapped_column(CHAR(64))

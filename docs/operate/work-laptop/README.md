@@ -16,8 +16,9 @@ The work package runs locally against Claude Desktop and has a closed network, s
 ## Rooms
 
 Only the rooms you need can be enabled. The guide asks which rooms you want and proposes every room except shopping:
-`SIDEKICK_ENABLED_ROOMS=work,journal,contacts,control` in `deploy/work/work.env`. Press Enter to take the proposal, or answer `-` to switch every room on. The list must include `work` (Sidekick does not start without
-it); the other rooms are `journal`, `shopping`, `contacts` and `control`. The value goes into the api container's environment, so the
+`SIDEKICK_ENABLED_ROOMS=work,journal,contacts,control` in `deploy/work/work.env`. Press Enter to take the proposal, or answer `-` to switch on the default rooms. The list must include `work` (Sidekick does not start without
+it); the other rooms are `journal`, `shopping`, `contacts`, `control`, `communications` and `library`. `start` is
+always on. `communications` and `library` are off until you name them. The value goes into the api container's environment, so the
 HTTP surface and the stdio process Claude Desktop starts (it runs in the same container) show the same rooms. Change
 the line and run `bash tools/work.sh start` again.
 
@@ -28,10 +29,13 @@ the line and run `bash tools/work.sh start` again.
 | `shopping` | Shopping: lists, items and purchase check-offs. |
 | `contacts` | Contacts: people, contact details and links to work records. |
 | `control` | Control: trash and restore, recent changes and derived-memory controls. |
+| `start` | Start: what is waiting on you, across the other rooms. Always on. |
+| `communications` | Communications: conversations that wait on you and reply drafts. Off unless named. |
+| `library` | Library: saved sources and wiki pages. Off unless named. |
 
 For example, `SIDEKICK_ENABLED_ROOMS=work,contacts,control` enables three rooms. Disabling a room hides its
 navigation and MCP tools, and excludes its records from cross-room reads such as search; it keeps existing data.
-An empty or removed setting enables all rooms. The `-` shortcut belongs to `setup`, not to the setting value.
+An empty or removed setting enables the default rooms: every room except `communications` and `library`. The `-` shortcut belongs to `setup`, not to the setting value.
 
 ## Phone
 

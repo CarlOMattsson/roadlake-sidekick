@@ -2,7 +2,9 @@
 
 Reading needs `priorities:read` and writing `priorities:write` (and the read scope, because a write
 answers with the board). A link's name is looked up only when the actor may read that kind of
-record. An automation runner holds neither scope, so it can neither read nor write the board.
+record. An automation runner holds neither scope, so it can neither read nor write the board; for
+an automation whose approved spec asks for the priorities, the server puts the compact block in the
+run's brief (`sidekick.automations.infrastructure.priorities`).
 
 A write names the version of the board it read and an idempotency key. Nothing here logs or audits
 a title or a note: the audit record carries the operation and ids, and a replay record holds ids

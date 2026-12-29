@@ -30,6 +30,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
         private const val EXTRA_REMINDER = "reminder"
         private const val EXTRA_TASK = "task"
         private const val EXTRA_VERSION = "version"
+        private const val EXTRA_SHOWING = "showing"
 
         /** Immutable and explicit. The request code is the notification's, and the action tells its buttons apart. */
         fun pendingIntent(context: Context, command: ReminderCommand): PendingIntent = PendingIntent.getBroadcast(
@@ -39,7 +40,8 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 .setAction(ACTION_PREFIX + command.action.wire)
                 .putExtra(EXTRA_REMINDER, command.reminderId)
                 .putExtra(EXTRA_TASK, command.taskId)
-                .putExtra(EXTRA_VERSION, command.version),
+                .putExtra(EXTRA_VERSION, command.version)
+                .putExtra(EXTRA_SHOWING, command.showing),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -50,6 +52,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 reminderId = intent.getStringExtra(EXTRA_REMINDER) ?: return null,
                 taskId = intent.getStringExtra(EXTRA_TASK) ?: return null,
                 version = intent.getIntExtra(EXTRA_VERSION, 0).takeIf { it >= 1 } ?: return null,
+                showing = intent.getStringExtra(EXTRA_SHOWING),
             )
         }
     }

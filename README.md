@@ -128,7 +128,7 @@ The rooms in Swedish, the default language, with fictitious sample data in a sim
 <table>
   <tr>
     <td align="center" valign="top"><img src="docs/images/rooms/work-status-board-dark.png" width="200" alt="Work room, status board in dark mode, with a To do group of fictitious tasks."><br><strong>Work</strong><br>Status board, dark mode</td>
-    <td align="center" valign="top"><img src="docs/images/rooms/journal-day.png" width="200" alt="Journal room showing one day with week navigation, a daily summary and an entry."><br><strong>Journal</strong><br>A day with its summary</td>
+    <td align="center" valign="top"><img src="docs/images/rooms/journal-day.png" width="200" alt="Journal room showing one day with week navigation, a daily summary and two entries."><br><strong>Journal</strong><br>A day with its summary</td>
     <td align="center" valign="top"><img src="docs/images/rooms/contact.png" width="200" alt="Contacts room showing a fictitious supplier with role, organisation and notes."><br><strong>Contacts</strong><br>A person in context</td>
     <td align="center" valign="top"><img src="docs/images/rooms/shopping-list.png" width="200" alt="Shopping room showing a list grouped by store with purchase progress and quantities."><br><strong>Shopping</strong><br>A list grouped by store</td>
   </tr>
@@ -190,7 +190,7 @@ Sidekick sends no telemetry or analytics; it only contacts the services you conf
   the running server, see [Connect Claude](docs/operate/connect-claude.md); to pair the Android app, see
   [Android app](docs/operate/pair-android.md).
 - **Developers:** Sidekick can also run as a local stdio MCP server for Claude Desktop from a source checkout; see step 4 of [Run Sidekick locally as a developer](docs/start/first-contribution.md).
-- **Android app:** from the first release on, install the signed APK attached to the GitHub release, or build the app
+- **Android app:** install the signed APK attached to the GitHub release, or build the app
   from this repository (JDK 21, Android SDK 36, Node.js 22.23.4 or newer), and pair it with your server; see [Build, install and pair Android](docs/operate/pair-android.md).
 
 ## Develop

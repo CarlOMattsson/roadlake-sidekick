@@ -1,20 +1,26 @@
 """The backup flow: its order, what a failure leaves behind and what always starts again."""
 
+import os
 import signal
 import stat
+import sys
+from collections.abc import Sequence
 from pathlib import Path
+from typing import IO
 
 import pytest
 from tools.workctl import backupflow
-from tools.workctl.stack import Stop
+from tools.workctl.stack import Stack, Stop
 
 from tests.selfhost.work_package.fakestack import (
+    EXPORT_PHOTOS,
     START_HINDSIGHT,
     START_WRITERS,
     STOP_HINDSIGHT,
     STOP_WRITERS,
     FakeStack,
     Healthy,
+    photo_tar,
 )
 
 
@@ -292,3 +298,147 @@ def test_the_first_backup_creates_the_key_and_reports_it_without_its_content(
     assert f"A new key for the backups was created: {stack.backup_key_file}" in out
     assert key not in out
     assert stat.S_IMODE(stack.backup_key_file.stat().st_mode) == 0o600
+
+
+# --- the journal photo files ---------------------------------------------------------------------
+
+PHOTO = "ab" + "0" * 62
+
+
+def _photos(stack: FakeStack) -> list[Path]:
+    return sorted(path for path in (stack.backups / "media").rglob("*") if path.is_file())
+
+
+def test_the_photo_files_are_copied_once_the_writers_are_up_again(tmp_path: Path) -> None:
+    class WithPhoto(Healthy):
+        def __call__(self, call: str) -> object:
+            if EXPORT_PHOTOS in call:
+                return photo_tar({f"ab/{PHOTO}": b"gAAAA-new"}, listed=1, new=1)
+            return super().__call__(call)
+
+    stack = _stack(tmp_path, WithPhoto())
+    assert backupflow.run_backup(stack) == 0
+    _order(stack, STOP_WRITERS, "pg_dump", START_WRITERS, EXPORT_PHOTOS)
+    (export,) = [call for call in stack.calls if EXPORT_PHOTOS in call]
+    assert " automation-worker timeout -k 30 1800 python -c " in export
+    assert export.endswith(f"--floor {3 * 1024**3}")
+    (photo,) = _photos(stack)
+    assert photo == stack.backups / "media" / "ab" / PHOTO
+    assert stat.S_IMODE(photo.stat().st_mode) == 0o600
+    assert stack.sent == [b""]  # the host had no file yet
+
+    photo.write_bytes(b"gAAAA-first")
+    assert backupflow.run_backup(stack) == 0
+    assert stack.sent[1] == f"{PHOTO}\n".encode()  # named, so it is not sent again
+    assert photo.read_bytes() == b"gAAAA-first", "an existing file is never written over"
+
+
+def test_the_backup_folder_never_gets_a_member_with_another_name(tmp_path: Path) -> None:
+    class Odd(Healthy):
+        def __call__(self, call: str) -> object:
+            if EXPORT_PHOTOS in call:
+                return photo_tar({"../escape": b"x", f"cd/{PHOTO}": b"x", "media": b"x"})
+            return super().__call__(call)
+
+    stack = _stack(tmp_path, Odd())
+    assert backupflow.run_backup(stack) == 0
+    assert _photos(stack) == []
+    assert not (stack.backups / "escape").exists()
+
+
+@pytest.mark.parametrize("answer", [False, b"not a tar" * 200, photo_tar()[:600]])
+def test_a_failed_photo_copy_keeps_the_set_and_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], answer: object
+) -> None:
+    class Broken(Healthy):
+        def __call__(self, call: str) -> object:
+            return answer if EXPORT_PHOTOS in call else super().__call__(call)
+
+    stack = _stack(tmp_path, Broken())
+    assert backupflow.run_backup(stack) == 1
+    (db,), (mem,) = _sets(stack)
+    assert db.stat().st_size and mem.stat().st_size
+    assert START_WRITERS in stack.calls
+    assert "journal photos were not backed up" in capsys.readouterr().err
+
+
+def test_the_limit_and_the_floor_can_be_set(tmp_path: Path) -> None:
+    stack = _stack(tmp_path)
+    stack.environ = {
+        "SIDEKICK_BACKUP_PHOTO_TIMEOUT": "60",
+        "SIDEKICK_BACKUP_PHOTO_FLOOR_GB": "7",
+    }
+    assert backupflow.run_backup(stack) == 0
+    (export,) = [call for call in stack.calls if EXPORT_PHOTOS in call]
+    assert " timeout -k 30 60 python -c " in export and export.endswith(f"--floor {7 * 1024**3}")
+
+
+@pytest.mark.parametrize(("listed", "status"), [("0\n", 0), ("3\n", 1), (False, 1)])
+def test_an_image_from_before_the_photo_copy_fails_the_backup_only_if_photos_are_listed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], listed: object, status: int
+) -> None:
+    class Older(Healthy):
+        def __call__(self, call: str) -> object:
+            if "journal_attachments" in call:
+                return listed
+            return b"" if EXPORT_PHOTOS in call else super().__call__(call)
+
+    stack = _stack(tmp_path, Older())
+    assert backupflow.run_backup(stack) == status
+    assert "the image is older than the checkout" in capsys.readouterr().err
+    assert _sets(stack)[0]
+
+
+def test_listed_photos_without_a_file_are_reported(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    class Gone(Healthy):
+        def __call__(self, call: str) -> object:
+            if EXPORT_PHOTOS in call:
+                return photo_tar(listed=3, kept=1, missing=2)
+            return super().__call__(call)
+
+    stack = _stack(tmp_path, Gone())
+    assert backupflow.run_backup(stack) == 1
+    assert "2 photo files that the database lists" in capsys.readouterr().err
+
+
+def test_old_sets_are_pruned_but_no_photo_file_ever_is(tmp_path: Path) -> None:
+    stack = _stack(tmp_path)
+    stack.environ = {"SIDEKICK_WORK_KEEP_BACKUPS": "1"}
+    old = stack.backups / "media" / "ab" / PHOTO
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"gAAAA")
+    os.utime(old, (0, 0))
+    for _ in range(2):
+        assert backupflow.run_backup(stack) == 0
+    assert len(_sets(stack)[0]) == 1
+    assert old.read_bytes() == b"gAAAA"
+
+
+@pytest.mark.parametrize(
+    ("program", "succeeded"),
+    [
+        ("import sys; sys.stdout.write(sys.stdin.read().upper())", True),
+        ("import sys; sys.stdout.write(sys.stdin.read().upper()); sys.exit(3)", False),
+        ("raise SystemExit(1)", False),
+    ],
+)
+def test_an_exchange_writes_the_input_reads_the_output_and_needs_both_to_succeed(
+    tmp_path: Path, program: str, succeeded: bool
+) -> None:
+    class Local(Stack):
+        def compose_argv(self, args: Sequence[str]) -> list[str]:
+            return [sys.executable, "-c", program]
+
+    stack = Local(tmp_path, project="p", lang="en", memory=False, environ=dict(os.environ))
+    stack.work.mkdir(parents=True)
+    read: list[bytes] = []
+
+    def send(target: IO[bytes]) -> None:
+        target.write(b"abc" * 100_000)
+
+    ok = stack.compose_exchange([], send, lambda source: read.append(source.read(3)), {})
+    assert ok is succeeded
+    if succeeded:
+        assert read == [b"ABC"], "what the reader leaves is drained, so the program ends well"

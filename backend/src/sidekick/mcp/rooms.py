@@ -126,6 +126,7 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
         "save_ready_conversation",
         "start_ready_conversation",
         "skip_ready_conversation",
+        "set_day_pace",
         "get_priorities",
         "set_priorities",
         # Repetition is done on Start. Its cards come from the rooms that are on.

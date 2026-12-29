@@ -18,7 +18,7 @@ Ny här? Börja med en av de här:
 | [Välj din väg](start/README.sv.md) | Fyra sätt att börja: en egen server, en jobbdator, din första dag eller utveckling. |
 | [Första starten på en server](start/self-hosted-server.sv.md) | Från en ren klon till en server som svarar: krav, hemligheter, bygge, ägare och kontroll. |
 | [Sidekick på jobbdatorn](start/work-laptop.sv.md) | Jobbpaketet: Sidekick och ett privat minne i Docker på en bärbar dator, använt från Claude Desktop med stängd utgående nätverkstrafik. |
-| [Din första dag med Sidekick](start/first-day.sv.md) | Ett samtal som tar dig genom alla fyra rummen. |
+| [Din första dag med Sidekick](start/first-day.sv.md) | Ett samtal som tar dig genom de fyra rummen med poster. |
 | [Kör Sidekick lokalt som utvecklare](start/first-contribution.sv.md) | Uppsättning från en klon, backend, en token med scopes och en första titt på rummen. |
 
 ## Användarguide
@@ -26,10 +26,13 @@ Ny här? Börja med en av de här:
 | Dokument | Innehåll |
 | --- | --- |
 | [Samtalet och rummen](guide/README.sv.md) | Hur du arbetar med Sidekick genom Claude, och vad varje rum är till för. |
+| [Start](guide/start.sv.md) | Det som behöver dig nu: dagens uppgifter, dina prioriteringar, färdiga samtal och det dina automationer föreslår. |
 | [Arbete](guide/work.sv.md) | Agenda, statustavla och projekt: skapa uppgifter, bocka av, byta datum och dela upp i steg. |
 | [Dagbok](guide/journal.sv.md) | En dag i taget med sammanfattning och inlägg: byta dag, skriva för hand och låta Claude skriva åt dig. |
 | [Kontakter](guide/contacts.sv.md) | Personer och organisationer i sitt sammanhang: söka, lägga till, ändra och koppla kontakter. |
 | [Inköp](guide/shopping.sv.md) | En lista grupperad per butik: lägga till varor, bocka av det du köpt, ångra och ändra antal. |
+| [Kommunikation](guide/communications.sv.md) | Samtalen som väntar på dig, och svar du godkänner innan Claude skickar dem. Av tills servern anger rummet. |
+| [Bibliotek](guide/library.sv.md) | Det du vill läsa och minnas: spara, läskön, wikisidor och repetitionskort. Inte släppt än. |
 | [Kontroll och minnet](guide/control-and-memory.sv.md) | Papperskorgen, historiken och Sidekicks minne. |
 | [Android-appen](guide/android-app.sv.md) | Vad appen gör och inte gör, och hur du kommer igång. |
 | [Idag-widgeten och påminnelserna](guide/today-widget.sv.md) | Dagens uppgifter på hemskärmen, och påminnelser via ntfy och UnifiedPush. |
@@ -49,10 +52,11 @@ Ny här? Börja med en av de här:
 | [Slå på minnet](operate/memory.sv.md) | Profilen `memory`: ingenting härleds eller skickas förrän du slår på den. |
 | [Öppna biblioteket i Obsidian](operate/library-vault.sv.md) | Spegla ditt läsbibliotek till ett valv och spara webbsidor med Obsidian Web Clipper. |
 | [Kör AI-steg](operate/ai-steps.sv.md) | Låt din egen Claude Code, eller din server med din egen Anthropic-nyckel, köra AI-stegen i en godkänd uppgift. |
+| [En daglig rutin med automationer](operate/daily-routine.sv.md) | Låt Claude köra en rutin varje dag som rapporterar genom Sidekick: utkast, godkännande, körning och beslut om förslagen. |
 | [Påminnelser via ntfy](operate/push-reminders.sv.md) | Väckningar utan innehåll till telefonen, som själv hämtar det som ska visas. |
 | [Ange en licensnyckel](operate/license-key.sv.md) | I ett rum, i Android-appen eller från kommandoraden. |
 | [Töm papperskorgen](operate/empty-trash.sv.md) | Töm papperskorgen för gott med ett kommando, och vad som blir kvar ändå. |
-| [Flytta data mellan installationer](operate/move-data.sv.md) | Flytta dina poster från en installation av 0.1.0 till en annan. |
+| [Flytta data mellan installationer](operate/move-data.sv.md) | Flytta dina poster från en installation till en annan. |
 | [Webhooks](operate/webhooks.sv.md) | Låt hem- eller telefonautomation lägga till en vara eller en uppgift genom en tokenskyddad adress. |
 | [Resursgränser och hemligheter](operate/limits-and-secrets.sv.md) | Varje containers minnes- och processgränser, och vilka inställningar varje container får. |
 | [Drift av jobbpaketet](operate/work-laptop/README.sv.md) | Nätverket, start vid inloggning, backup och uppdatering, modellservern och avinstallation. |

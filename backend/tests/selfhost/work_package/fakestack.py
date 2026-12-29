@@ -6,7 +6,10 @@ with its stages joined by `` | ``) and answered by ``answer(call)``: a write ret
 succeeded, a read the text it printed (``None`` for a failure), a pipeline whether it succeeded or
 the bytes the last stage printed."""
 
-from collections.abc import Callable, Sequence
+import io
+import json
+import tarfile
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import IO, Any
 
@@ -19,6 +22,26 @@ STOP_WRITERS = "compose stop api memory-worker automation-worker"
 START_WRITERS = "compose up -d --wait --wait-timeout 600 api memory-worker automation-worker"
 START_HINDSIGHT = "compose up -d --wait --wait-timeout 600 --no-deps hindsight"
 STOP_HINDSIGHT = "compose stop hindsight"
+EXPORT_PHOTOS = " export-stream "
+IMPORT_PHOTOS = " import-stream"
+
+
+def photo_tar(files: Mapping[str, bytes] | None = None, **counts: int) -> bytes:
+    """What the export program prints: the new files (`<2 hex>/<name>`) and then its counts."""
+    out = io.BytesIO()
+    summary = {"listed": 0, "new": 0, "kept": 0, "missing": 0, **counts}
+    members = {**(files or {}), "summary.json": json.dumps(summary).encode("ascii")}
+    with tarfile.open(fileobj=out, mode="w") as tar:
+        for name, data in members.items():
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            tar.addfile(member, io.BytesIO(data))
+    return out.getvalue()
+
+
+def photo_counts(**counts: int) -> bytes:
+    """What the import program prints."""
+    return json.dumps({"listed": 0, "present": 0, "restored": 0, "missing": 0, **counts}).encode()
 
 
 class Healthy:
@@ -55,6 +78,10 @@ class Healthy:
             return DUMP
         if call == "crypto decrypt | tar -tz":
             return ARCHIVE_LISTING
+        if EXPORT_PHOTOS in call:
+            return photo_tar()
+        if IMPORT_PHOTOS in call:
+            return photo_counts()
         return True
 
 
@@ -76,6 +103,7 @@ class FakeStack(Stack):
             directory.mkdir(parents=True, exist_ok=True)
         self.calls: list[str] = []
         self.synced: list[Path] = []
+        self.sent: list[bytes] = []  # what was written to the input of each compose exchange
         self.answer: Callable[[str], Any] = answer or (lambda _call: True)
 
     def _ask(self, call: str) -> Any:
@@ -98,6 +126,25 @@ class FakeStack(Stack):
         if isinstance(reply, bytes):
             out.write(reply)
         return not _failed(reply)
+
+    def compose_exchange(
+        self,
+        args: Sequence[str],
+        send: Callable[[IO[bytes]], None],
+        receive: Callable[[IO[bytes]], None],
+        extra_env: Mapping[str, str],
+    ) -> bool:
+        reply = self._ask(" ".join(["compose", *args]))
+        if _failed(reply):
+            return False
+        written = io.BytesIO()
+        send(written)
+        self.sent.append(written.getvalue())
+        try:
+            receive(io.BytesIO(reply if isinstance(reply, bytes) else b""))
+        except (ValueError, tarfile.TarError):
+            return False
+        return True
 
     def compose_read(self, *args: str, quiet: bool = False) -> str | None:
         reply = self._ask(" ".join(["compose", *args]))

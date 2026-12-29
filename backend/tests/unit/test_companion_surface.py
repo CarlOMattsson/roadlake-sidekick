@@ -54,6 +54,7 @@ PATH_PARAMETERS = {
     # The reading library and the day's repetition (sidekick.api.companion_library, _review)
     "{card_id}": TASK,
     "{journal_date}": "2026-11-09",
+    "{reminder_id}": TASK,
 }
 
 
@@ -71,6 +72,7 @@ PATH_PARAMETERS = {
         ("POST", "/companion/v1/push/test"),
         ("GET", "/companion/v1/reminders/pending"),
         ("POST", "/companion/v1/reminders/ack"),
+        ("POST", f"/companion/v1/reminders/{TASK}/snooze"),
         ("GET", "/companion/v1/work/agenda"),
         ("GET", "/companion/v1/work/today"),
         ("GET", f"/companion/v1/tasks/{TASK}"),
@@ -156,6 +158,8 @@ def test_the_companion_routes_are_public_by_method_and_path(method: str, path: s
         ("GET", "/companion/v1/reminders/ack"),
         ("DELETE", "/companion/v1/reminders/ack"),
         ("GET", "/companion/v1/reminders"),
+        ("GET", f"/companion/v1/reminders/{TASK}/snooze"),
+        ("POST", "/companion/v1/reminders/pending/snooze"),
         ("POST", "/companion/v1/work/agenda"),
         ("POST", "/companion/v1/work/today"),
         ("GET", "/companion/v1/work/today/"),
@@ -792,6 +796,8 @@ def test_the_caddy_example_forwards_the_push_test_and_the_reminder_ack_as_exact_
         in caddy
     )
     assert "reminders/*" not in caddy and "reminders/(" not in caddy
+    uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    assert f"|reminders/{uuid}/snooze)$" in caddy
 
 
 def test_the_caddy_example_forwards_the_work_routes_by_exact_method_and_path() -> None:

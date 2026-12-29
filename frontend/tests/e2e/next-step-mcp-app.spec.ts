@@ -630,3 +630,62 @@ test("a Task opened from the card leads on to its matter, and Back returns throu
   expect(await writes(page)).toEqual([]);
   expect(failures).toEqual([]);
 });
+
+// Today's pace: one row of three under the heading, at phone and desktop widths, in both languages and themes.
+for (const [width, theme, locale] of [
+  [320, "light", "sv"],
+  [320, "dark", "en"],
+  [375, "light", "sv"],
+  [375, "dark", "sv"],
+  [375, "light", "en"],
+  [800, "light", "en"],
+  [800, "dark", "sv"],
+] as const)
+  test(`today's pace is one row and one tap (${width}, ${theme}, ${locale})`, async ({
+    page,
+  }) => {
+    const cards = locale === "sv" ? roundOfThree : roundOfThreeEn;
+    const { app, failures } = await open(page, {
+      width,
+      height: 667,
+      theme,
+      locale,
+      replies: {
+        get_start: ok({
+          ...startWithNext(nextStep(cards)),
+          pace: "calmer",
+        }),
+        set_day_pace: ok({ day: "2026-11-23", pace: "extra" }),
+      },
+    });
+    const next = block(app);
+    const group = next.getByRole("group", {
+      name: locale === "sv" ? "Tempo idag" : "Pace today",
+    });
+    await expect(group.getByRole("button")).toHaveCount(3);
+    await expect(group.locator('[aria-pressed="true"]')).toHaveText(
+      locale === "sv" ? "Lugnare" : "Calmer",
+    );
+    // One row: the three choices stand side by side.
+    const tops = await group
+      .getByRole("button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+      );
+    expect(new Set(tops).size).toBe(1);
+    await expectFits(next);
+    // The card's actions are still on the first screen of a phone.
+    if (width === 375) {
+      const skip = next.locator(".start-next__actions button").last();
+      const box = await skip.boundingBox();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(667);
+    }
+    await shot(page, `tempo-${width}-${theme}-${locale}`);
+    await group
+      .getByRole("button", {
+        name: locale === "sv" ? "Extra energi" : "Extra energy",
+      })
+      .click();
+    await expect.poll(() => writes(page)).toEqual(["set_day_pace"]);
+    expect(failures).toEqual([]);
+  });

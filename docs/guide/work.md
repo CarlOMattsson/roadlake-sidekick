@@ -35,7 +35,7 @@ You can also open the task and tap the date or the status under the title.
 
 ## Move overdue tasks to tomorrow
 
-When the agenda has overdue tasks, the row "Flytta … försenade till imorgon" (Move … overdue to tomorrow) sits after the last overdue task. Tap it and the tasks move to tomorrow at once, without a question; a line "N uppgifter flyttades till imorgon." (N tasks were moved to tomorrow.) with "Ångra" (Undo) stays for a short while, so you can put them back on their own dates.
+When the agenda has overdue tasks, the row "Flytta alla N till imorgon" (Move all N to tomorrow), or "Flytta 1 försenad till imorgon" when there is one, sits after the last overdue task. Tap it and the tasks move to tomorrow at once, without a question; a line "N uppgifter flyttades till imorgon." (N tasks were moved to tomorrow.) with "Ångra" (Undo) stays for a short while, so you can put them back on their own dates.
 
 ## Split a task into steps
 
@@ -72,6 +72,10 @@ Open the task and choose ⋯ and then "Redigera" (Edit) to change the title, des
 ## Link a contact to a task
 
 Open the task and tap "+ Koppla kontakt" (Link contact). The link then shows both in the task and on the contact.
+
+## Let AI do some of the steps
+
+Some steps of a task can be done by AI: a first draft, research, a summary. Mark the task "Möjlig med AI" (Possible with AI) in its ⋯ menu, ask Claude to plan it, and tap "Godkänn planen" (Approve the plan) in the room. Your own Claude Code or your server then runs the AI steps, and every result waits for you to review it. An AI step only writes text inside Sidekick; sending, buying and deleting stay with you. [Run AI steps](../operate/ai-steps.md) has the setup and the costs.
 
 ## What you would rather ask Claude for
 

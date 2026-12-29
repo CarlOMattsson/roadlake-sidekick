@@ -9,6 +9,7 @@ from tools.workctl import backupflow, readiness, updateflow
 from tools.workctl.stack import Stop
 
 from tests.selfhost.work_package.fakestack import (
+    EXPORT_PHOTOS,
     START_WRITERS,
     STOP_WRITERS,
     FakeStack,
@@ -122,6 +123,22 @@ def test_a_failed_backup_puts_the_code_the_image_and_the_writers_back(
     assert answer.head == BEFORE
     assert MIGRATE not in stack.calls
     assert stack.calls.index(RETAG) < stack.calls.index(START_WRITERS)
+
+
+def test_photos_that_cannot_be_copied_do_not_stop_an_update_but_are_said_again_at_the_end(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    stack = _stack(tmp_path, Update(fail=(EXPORT_PHOTOS,)))
+    assert _run(stack) == 0
+    assert MIGRATE in stack.calls
+    assert "does not hold all journal photos" in capsys.readouterr().err
+
+
+def test_the_photo_files_are_copied_after_the_new_version_is_up(tmp_path: Path) -> None:
+    stack = _stack(tmp_path, Update())
+    assert _run(stack) == 0
+    up = stack.calls.index("compose up -d --wait --wait-timeout 600")
+    assert up < _first(stack.calls, EXPORT_PHOTOS)
 
 
 def test_a_refused_migration_class_puts_the_code_back_before_anything_is_stopped(

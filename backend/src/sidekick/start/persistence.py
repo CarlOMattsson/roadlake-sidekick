@@ -11,7 +11,8 @@ from datetime import date
 from typing import cast
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import case, delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -19,9 +20,14 @@ from sidekick.automations.domain.spec import Cadence
 from sidekick.shared.change_source import ChangeSource
 from sidekick.shared.errors import ConflictError, NotFoundError
 from sidekick.shared.observability import TelemetryPort
-from sidekick.shared.persistence.models import ReadyConversationDayRow, ReadyConversationRow
+from sidekick.shared.persistence.models import (
+    DayPaceRow,
+    ReadyConversationDayRow,
+    ReadyConversationRow,
+)
 from sidekick.shared.persistence.stores.base import StoreBase
 from sidekick.shared.types import validate_limit
+from sidekick.start.domain.pace import DayPace
 from sidekick.start.domain.ready import (
     DayState,
     Ingredient,
@@ -244,3 +250,44 @@ class SqlReadyStore(ReadyStore, StoreBase):
         self, session_factory: sessionmaker[Session], telemetry: TelemetryPort | None = None
     ) -> None:
         super().__init__(session_factory, telemetry)
+
+
+class SqlDayPaceStore(StoreBase):
+    """Today's pace, one row per owner; only a row of `day` counts, an earlier one is deleted."""
+
+    @staticmethod
+    def read_pace(session: Session, owner_id: UUID, day: date) -> DayPace | None:
+        row = session.get(DayPaceRow, owner_id)
+        if row is None:
+            return None
+        if row.day != day:
+            session.execute(
+                delete(DayPaceRow).where(DayPaceRow.owner_id == owner_id, DayPaceRow.day < day)
+            )
+            return None
+        return cast("DayPace", row.pace)
+
+    @staticmethod
+    def write_pace(session: Session, owner_id: UUID, day: date, pace: DayPace) -> int:
+        """Set the owner's row to `pace` for `day` and return its version. One statement, so two
+        choices at once cannot collide; the version starts over on a new day."""
+
+        statement = insert(DayPaceRow).values(owner_id=owner_id, day=day, pace=pace, version=1)
+        next_version = case(
+            (DayPaceRow.day == statement.excluded.day, DayPaceRow.version + 1), else_=1
+        )
+        return session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[DayPaceRow.owner_id],
+                set_={
+                    "day": statement.excluded.day,
+                    "pace": statement.excluded.pace,
+                    "version": next_version,
+                },
+            ).returning(DayPaceRow.version)
+        ).scalar_one()
+
+    @staticmethod
+    def prune_paces(session: Session, today: date) -> int:
+        outcome = session.execute(delete(DayPaceRow).where(DayPaceRow.day < today))
+        return int(getattr(outcome, "rowcount", 0) or 0)

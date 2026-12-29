@@ -22,6 +22,7 @@ SELFHOST_STEPS = [
     "marker",
     "update",
     "verify-updated",
+    "restart-recovery",
     "backup",
     "destroy-volumes",
     "key-fails-closed",
@@ -210,14 +211,15 @@ def test_both_scenarios_pass_every_step_in_order_and_the_summary_and_timings_fol
     assert set(statuses(result, "selfhost").values()) | set(statuses(result, "work").values()) == {
         "PASS"
     }
-    assert "SUMMARY: PASS (19 steps; scenarios: selfhost work)" in result.out
+    assert "SUMMARY: PASS (20 steps; scenarios: selfhost work)" in result.out
     table = result.out.split("TIMINGS (seconds):", 1)[1]
     assert re.findall(r"^  (PASS) (\S+) (\d+)$", table, re.M)[0] == (
         "PASS",
         "selfhost/install",
         "1",
     )
-    assert re.search(r"^  total 19$", table, re.M)
+    # The stand-in clock moves on each call: the step that waits for the stack reads it twice more.
+    assert re.search(r"^  total 22$", table, re.M)
     assert result.out.index("SUMMARY") < result.out.index("TIMINGS")
     assert "--- selfhost/install (exit 0, 1s)" in result.log
     assert "installed " + DIGEST_FROM in result.log
@@ -269,6 +271,34 @@ def test_the_self_hosted_backup_stops_hindsight_for_the_copy_and_starts_it_again
     )
     assert stop < tar < start
     assert all("--profile memory" in call for call in calls if " exec -T postgres" in call)
+
+
+def test_the_daemon_restart_of_a_real_run_is_systemctl_and_starts_no_container(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = drill(
+        tmp_path,
+        capsys,
+        "selfhost",
+        "--local-images",
+        "--restart-daemon",
+        GITHUB_ACTIONS="true",
+        RUNNER_ENVIRONMENT="github-hosted",
+    )
+    assert result.code == 0, result.out + result.err
+    assert list(statuses(result, "selfhost"))[5] == "restart-daemon"
+    calls = result.host.calls
+    restart = calls.index("sudo -n systemctl restart docker")
+    until_backup = calls[restart : next(i for i, call in enumerate(calls) if "pg_dump -U" in call)]
+    assert "docker info" in until_backup
+    assert not [call for call in until_backup if call.startswith("docker start") or " up " in call]
+
+
+def test_the_throw_away_registry_outlives_a_daemon_restart_only_when_there_is_one() -> None:
+    from tools.workctl import drillimages
+
+    assert "restart:" not in drillimages.registry_compose(5000)
+    assert "restart: unless-stopped" in drillimages.registry_compose(5000, restarts=True)
 
 
 def test_a_real_run_pulls_both_images_a_dry_run_pulls_none(

@@ -2,7 +2,11 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { JournalView } from "@/features/journal-app/journal-view";
-import { EntryCard, summaryRest } from "@/features/journal-app/entry-card";
+import {
+  EntryCard,
+  summaryPreview,
+  summaryRest,
+} from "@/features/journal-app/entry-card";
 import { journalEn, journalSv } from "@/features/journal-app/labels";
 import type {
   JournalEntry,
@@ -40,10 +44,48 @@ describe("summaryRest", () => {
     ["Möte", "Möte:"],
     ["Möte", "Möte –"],
     ["Möte", null],
+    ["Handla på vägen hem.", "handla på  vägen hem"],
   ])(
     "shows nothing when the summary is only the title (%s, %s)",
     (title, summary) => {
       expect(summaryRest(title, summary)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ["Temperatur", "Temperatur -5 grader", "Temperatur -5 grader"],
+    ["Temperatur", "Temperatur: -5 grader", "-5 grader"],
+    ["Möte", "Möte (inställt)", "Möte (inställt)"],
+  ])(
+    "keeps a mark that belongs to the next word (%s, %s)",
+    (title, summary, shown) => {
+      expect(summaryRest(title, summary)).toBe(shown);
+    },
+  );
+});
+
+describe("summaryPreview", () => {
+  const long =
+    "Mötet med styrelsen om lokalen är flyttat till torsdag 12 november";
+
+  it("shows a summary under a short title", () => {
+    expect(summaryPreview("Möte", "Möte: vi enades.")).toEqual({
+      shown: "vi enades.",
+    });
+  });
+
+  it.each([
+    ["Mötet är inte flyttat."],
+    [`${long}, inte tisdag.`],
+    [long.replace("12", "17")],
+  ])("folds it whole under a long title (%s)", (summary) => {
+    expect(summaryPreview(long, `  ${summary} `)).toEqual({ folded: summary });
+  });
+
+  it.each([[null], [""], ["  "], [long], [`${long.toUpperCase()}.`]])(
+    "offers nothing when it says nothing more (%s)",
+    (summary) => {
+      expect(summaryPreview(long, summary)).toEqual({});
     },
   );
 });

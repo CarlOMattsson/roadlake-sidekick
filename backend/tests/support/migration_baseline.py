@@ -55,6 +55,8 @@ STEP_STATUS_BEFORE_COMPLETION = "134_step_status_before_completion"
 DRAFT_APPROVAL_WITHDRAWN = "135_draft_approval_withdrawn"
 DRAFT_WITHDRAWN_RECIPIENTS = "136_draft_withdrawn_recipients"
 COMMUNICATION_ATTACHMENTS = "137_communication_attachments"
+AUTOMATION_READS_PRIORITIES = "138_automation_reads_priorities"
+DAY_PACE = "139_day_pace"
 
 
 # The catalogue facts a migration can change, each as sorted text rows. Deparsed definitions

@@ -16,6 +16,7 @@ Allt beskrivs i kommentarerna i `compose.yaml`. Guiderna ligger i `docs/`, i den
 - [Uppdatera](../../docs/operate/update.sv.md)
 - [Backup och återställning](../../docs/operate/backup-and-restore.sv.md)
 - [Töm papperskorgen](../../docs/operate/empty-trash.sv.md)
+- [Få veta när servern ligger nere](../../docs/operate/watchdog.sv.md)
 - [Hemdator med Tailscale Funnel](../../docs/start/self-hosted-server.sv.md#första-start): `docker compose --env-file selfhost.env --profile tailscale up -d` publicerar API:et på ditt `ts.net`-namn; ingen ändring av router eller brandvägg.
 - [Compose-profiler och filer](../../docs/reference/selfhost-profiles.sv.md): vad varje profil startar och vad varje fil i den här katalogen används till.
 

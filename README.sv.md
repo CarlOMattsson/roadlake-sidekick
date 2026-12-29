@@ -128,7 +128,7 @@ Rummen på svenska, som är standardspråket, med påhittade exempeldata i en si
 <table>
   <tr>
     <td align="center" valign="top"><img src="docs/images/rooms/work-status-board-dark.png" width="200" alt="Rummet Arbete, statustavlan i mörkt läge, med gruppen Att göra och påhittade uppgifter."><br><strong>Arbete</strong><br>Statustavlan i mörkt läge</td>
-    <td align="center" valign="top"><img src="docs/images/rooms/journal-day.png" width="200" alt="Rummet Dagbok med en dag, veckonavigering, en dagssammanfattning och en anteckning."><br><strong>Dagbok</strong><br>En dag med sammanfattning</td>
+    <td align="center" valign="top"><img src="docs/images/rooms/journal-day.png" width="200" alt="Rummet Dagbok med en dag, veckonavigering, en dagssammanfattning och två anteckningar."><br><strong>Dagbok</strong><br>En dag med sammanfattning</td>
     <td align="center" valign="top"><img src="docs/images/rooms/contact.png" width="200" alt="Rummet Kontakter med en påhittad leverantör, roll, organisation och anteckningar."><br><strong>Kontakter</strong><br>En person i sitt sammanhang</td>
     <td align="center" valign="top"><img src="docs/images/rooms/shopping-list.png" width="200" alt="Rummet Inköp med en lista grupperad per butik, avprickningsförlopp och mängder."><br><strong>Inköp</strong><br>En lista per butik</td>
   </tr>
@@ -191,7 +191,7 @@ Sidekick skickar ingen telemetri eller analys; det kontaktar bara de tjänster d
   [Anslut Claude](docs/operate/connect-claude.sv.md). Hur du parar Android-appen står i
   [Android-app](docs/operate/pair-android.sv.md).
 - **Utvecklare:** Sidekick kan också köras som en lokal stdio-MCP-server för Claude Desktop från en källkodskopia; se steg 4 i [Kör Sidekick lokalt som utvecklare](docs/start/first-contribution.sv.md).
-- **Android-appen:** från och med första releasen installerar du den signerade APK:n som ligger i GitHub-releasen, eller
+- **Android-appen:** installera den signerade APK:n som ligger i GitHub-releasen, eller
   bygger appen från det här repot (JDK 21, Android SDK 36, Node.js 22.23.4 eller nyare), och parar ihop den med din server; se [Bygg, installera och para ihop Android](docs/operate/pair-android.sv.md).
 
 ## Utveckla

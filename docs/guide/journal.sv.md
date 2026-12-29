@@ -2,11 +2,11 @@
 
 [English](journal.md)
 
-<!-- description: Rummet Dagbok visar en dag i taget med sammanfattning och inlägg. Så byter du dag, skriver för hand och låter Claude skriva åt dig. -->
+<!-- description: Rummet Dagbok visar en dag eller en vecka, med sammanfattning, inlägg och foton. Så byter du dag, skriver för hand och låter Claude skriva åt dig. -->
 
-Dagbok är rummet för det du vill minnas. Det visar en dag i taget, med flera inlägg per dag.
+Dagbok är rummet för det du vill minnas. Det öppnar på en dag, med flera inlägg per dag; i helskärm kan du byta till veckovy. Inlägg kan ha foton.
 
-![Rummet Dagbok med en dag, veckonavigering, en sammanfattning av dagen och ett inlägg.](../images/rooms/journal-day.png)
+![Rummet Dagbok med en dag, veckonavigering, en sammanfattning av dagen och två inlägg.](../images/rooms/journal-day.png)
 
 *Simulerad värd, påhittade data*
 
@@ -14,7 +14,7 @@ Dagbok är rummet för det du vill minnas. Det visar en dag i taget, med flera i
 
 - **Datumet** som rubrik, med en remsa för veckans dagar under. En prick under en dag betyder att dagen har anteckningar.
 - **Dagen i korthet**, en sammanfattning av dagen när det finns en.
-- **Anteckningar**, dagens inlägg.
+- **Anteckningar**, dagens inlägg. Under en kort rubrik ser du början av sammanfattningen. Under en lång rubrik är den hopfälld: tryck på "Sammanfattning", eller "Din text" om du skrev den själv, för att läsa den på plats.
 - **Gjort**, en hopfälld rad med det du blev klar med den dagen: uppgifter, steg och köpta varor. Öppen visar varje sort sina tre första rader, och "+N fler · Visa alla" öppnar resten av den sorten.
 - **Filtrera på tagg**, en rad under veckoremsan. Den visas så snart någon anteckning har en tagg.
 
@@ -65,7 +65,7 @@ En scope är en behörighet som servern kontrollerar vid varje anrop.
 | Läsa | `journal:read` |
 | Skriva och ändra | `journal:write` |
 
-I 0.3.0 ger exempelkonfigurationen inte Claude tillgång till dagboken; du lägger till den själv. På `main`, ännu inte släppt, ger en server som lämnar `SIDEKICK_MCP_OAUTH_SCOPES` osatt Claude scopes för alla rum som är på, också dagboken. [Läs hur du ändrar vad sessionen får göra](../operate/connect-claude.sv.md).
+Sätter du ingen lista med scopes har Claudes connector båda. [Läs vad connectorn får göra](../operate/connect-claude.sv.md).
 
 :::caution[Claude läser dagbokstexten]
 Med `journal:read` kan Claude läsa dina inlägg, också själva texten. Det Claude läser lämnar din server och delas med Claude. [Läs vem som ser vad](../explanation/security-and-privacy.sv.md).

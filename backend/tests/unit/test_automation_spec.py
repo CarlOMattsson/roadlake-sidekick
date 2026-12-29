@@ -246,3 +246,47 @@ def test_a_title_is_one_bounded_line() -> None:
     for bad in ("", "  \u200b ", "x" * 121):
         with pytest.raises(ValidationError):
             normalise_title(bad)
+
+
+# The digest of this spec as it was before `reads_priorities` existed. An approval given then is
+# stored as this value and must go on holding.
+_DIGEST_BEFORE_THE_PRIORITIES_CHOICE = (
+    "23cb5d81346c3593f7f185453570008de879100d000e203d19bbd9383c8c1c6e"
+)
+
+
+def _older_spec(**overrides: Any) -> AutomationSpecV1:
+    return parse_spec(
+        {
+            "purpose": "Sum up the inbox",
+            "instruction": "Read new mail and propose tasks.",
+            "sources": ["mail"],
+            "allowed_effects": ["create_task"],
+            **overrides,
+        }
+    )
+
+
+@pytest.mark.parametrize("choice", [{}, {"reads_priorities": False}])
+def test_a_spec_without_the_priorities_choice_keeps_its_digest_and_its_approval(
+    choice: dict[str, Any],
+) -> None:
+    digest = spec_digest(_older_spec(**choice))
+
+    assert digest == _DIGEST_BEFORE_THE_PRIORITIES_CHOICE
+    assert approval_state(digest, _DIGEST_BEFORE_THE_PRIORITIES_CHOICE) is ApprovalState.APPROVED
+
+
+def test_reading_the_priorities_is_off_by_default_and_turning_it_on_needs_a_new_approval() -> None:
+    assert spec().reads_priorities is False
+    on = spec_digest(_older_spec(reads_priorities=True))
+
+    assert on != _DIGEST_BEFORE_THE_PRIORITIES_CHOICE
+    assert (
+        approval_state(on, _DIGEST_BEFORE_THE_PRIORITIES_CHOICE)
+        is ApprovalState.CHANGED_SINCE_APPROVAL
+    )
+    assert (
+        approval_state(on, auto_confirmed_digest(_DIGEST_BEFORE_THE_PRIORITIES_CHOICE))
+        is ApprovalState.CHANGED_SINCE_APPROVAL
+    )

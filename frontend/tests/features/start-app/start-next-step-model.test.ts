@@ -48,6 +48,7 @@ describe("roundFor", () => {
     const round = roundFor(undefined, DAY, [itemA, itemB, itemC, itemD]);
     expect(round).toEqual({
       day: DAY,
+      pace: "usual",
       refs: [itemA.ref, itemB.ref, itemC.ref],
       skipped: [],
     });
@@ -63,12 +64,43 @@ describe("roundFor", () => {
     const held = newRound("2026-11-22", [itemA, itemB]);
     const round = roundFor(held, DAY, [itemC]);
     expect(round).not.toBe(held);
-    expect(round).toEqual({ day: DAY, refs: [itemC.ref], skipped: [] });
+    expect(round).toEqual({
+      day: DAY,
+      pace: "usual",
+      refs: [itemC.ref],
+      skipped: [],
+    });
   });
 
   it("has no round without cards and without a held round of the day", () => {
     expect(roundFor(undefined, DAY, [])).toBeUndefined();
     expect(roundFor(newRound("2026-11-22", [itemA]), DAY, [])).toBeUndefined();
+  });
+});
+
+describe("a new pace for the day", () => {
+  const held = withSkipped(newRound(DAY, [itemA, itemB, itemC]), itemA.ref);
+
+  it("takes the server's new order and keeps what was skipped in the round's three", () => {
+    const round = roundFor(held, DAY, [itemD, itemA, itemC], "calmer");
+    expect(round).toEqual({
+      day: DAY,
+      pace: "calmer",
+      refs: [itemA.ref, itemD.ref, itemC.ref],
+      skipped: [itemA.ref],
+    });
+    expect(roundFor(round, DAY, [itemB], "calmer")).toBe(round);
+  });
+
+  it("keeps a ticked task's place too, so no more than three cards are shown", () => {
+    const ticked = new Set([itemB.ref.slice("task:".length)]);
+    const round = roundFor(held, DAY, [itemD, itemC, itemA], "extra", ticked);
+    expect(round?.refs).toEqual([itemA.ref, itemB.ref, itemD.ref]);
+  });
+
+  it("starts over on a new day whatever the pace", () => {
+    const round = roundFor(held, "2026-11-24", [itemB], "calmer");
+    expect(round).toEqual(newRound("2026-11-24", [itemB], "calmer"));
   });
 });
 

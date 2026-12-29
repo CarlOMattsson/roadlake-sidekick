@@ -707,14 +707,28 @@ button.journal-entry-card {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-/* The narrowest phones (320–360 px, or large text): under a title of about three lines (entry-row.tsx) the excerpt
-   keeps one line, so one note does not take a third of the screen. */
-@container sk-frame (max-width: 23rem) {
-  .sidekick-journal
-    .journal-entry-row[data-long-title="true"]
-    .journal-entry-excerpt {
-    -webkit-line-clamp: 1;
-  }
+/* Under a long title the summary is folded (entry-row.tsx): one quiet line in the meta type, a tap high, in the air
+   the row above it gives up; open, the whole text stands under it. */
+.sidekick-journal .journal-entry-card:has(+ .sk-fold) {
+  padding-bottom: 0;
+}
+.sidekick-journal .journal-entry-row > .sk-fold {
+  width: calc(100% + 2 * var(--sk-s2));
+  max-width: none;
+  min-height: var(--sk-tap);
+  margin-inline: calc(-1 * var(--sk-s2));
+  padding: 0 var(--sk-s2);
+}
+/* The ring stays inside the fold, which reaches 8 past the text as the row's own tone does: outside it would cross the
+   time over it and the text under it. */
+.sidekick-journal .journal-entry-row > .sk-fold:focus-visible {
+  outline-offset: -2px;
+}
+.sidekick-journal .journal-entry-row > .journal-entry-excerpt {
+  display: block;
+  margin: 0;
+  padding-bottom: var(--sk-row-pad);
+  overflow-wrap: break-word;
 }
 /* An empty day (designsystem §3, Tomt): one muted sentence 12 under the strip (the week row's 9 is paid here), then "Berätta om dagen" 16 under it. */
 .sidekick-journal .journal-empty {
@@ -990,14 +1004,19 @@ button.journal-entry-card {
 .sidekick-journal .sk-day-strip-marker {
   display: grid;
   place-items: center;
+  place-content: center;
   grid-auto-flow: column;
   gap: var(--sk-s1);
   width: 100%;
   min-height: 0.5rem;
 }
-/* The count of a day with several notes: small and muted beside the dot, drawn only above 1. The row grows with it. */
+/* The count of a day with several notes: small and muted beside the dot, drawn only above 1. */
 .sidekick-journal .sk-day-strip-count {
-  font: var(--sk-type-meta);
+  font: var(--sk-type-caption);
+  /* As high as the marker row: a taller line pushed the dot and the count out under the cell. The 1 px keeps the
+     digits clear of today's disc over them. */
+  line-height: 0.5rem;
+  translate: 0 1px;
   color: var(--sk-muted);
 }
 /* Drawn from the attribute, not as text, so the cell's text stays the weekday and the number its name begins with

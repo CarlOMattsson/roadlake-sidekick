@@ -38,6 +38,7 @@ from sidekick.start.domain.insights import (
     WrittenBy,
     choose_insight,
 )
+from sidekick.start.domain.pace import USUAL, DayPace
 
 TODAY_ROW_LIMIT = 3
 WAITING_ROW_LIMIT = 2
@@ -55,6 +56,7 @@ PartName = Literal[
     "priorities",
     "review",
     "next_step",
+    "pace",
 ]
 """The parts that can fail. `insight` is pure and is named for completeness."""
 
@@ -216,6 +218,8 @@ class StartParts(TypedDict, total=False):
     priorities: StartPriorities
     review: StartReview
     next_step: StartNextStep
+    pace: DayPace
+    """Today's pace, `usual` when none was chosen; it orders `next_step`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,6 +258,12 @@ class ReadyFacts:
 class ReadySource(Protocol):
     def ready_now(self, actor: Actor) -> Sequence[ReadyFacts]:
         """The conversations that are ready now, at most `READY_ROW_LIMIT`, earliest first."""
+        ...
+
+
+class PaceSource(Protocol):
+    def today(self, actor: Actor) -> DayPace:
+        """The owner's choice for their day; `usual` when none was made. Needs `start:read`."""
         ...
 
 
@@ -329,6 +339,7 @@ class StartSources:
     priorities: PrioritiesSource
     review: ReviewSource
     next_step: NextStepSources
+    pace: PaceSource
 
 
 class _Composer:
@@ -527,6 +538,11 @@ class _Composer:
         if counts is not None and (counts.due or counts.done_today):
             self.parts["review"] = counts
 
+    def pace(self) -> None:
+        value: DayPace | None = self._attempt("pace", lambda: self.sources.pace.today(self.actor))
+        if value is not None:
+            self.parts["pace"] = value
+
     def next_step(self) -> None:
         part = self._attempt(
             "next_step",
@@ -536,6 +552,7 @@ class _Composer:
                 self.zone,
                 self.sources.next_step,
                 lambda error: self.on_failure("next_step", error),
+                self.parts.get("pace", USUAL),
             ),
         )
         if part is not None:
@@ -578,6 +595,7 @@ def compose_start(
     scopes = actor.scopes
     if "start:read" in scopes:
         composer.ready()
+        composer.pace()
     if "tasks:read" in scopes:
         composer.tasks()
         composer.waiting()

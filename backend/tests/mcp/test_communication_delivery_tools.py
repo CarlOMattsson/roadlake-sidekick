@@ -20,6 +20,7 @@ import pytest
 from fastmcp.client.client import CallToolResult
 from sqlalchemy import text
 
+from sidekick.communications.application import POLL_OVERLAP
 from sidekick.communications.delivery import APPROVAL_TTL, ATTEMPT_TIMEOUT
 from sidekick.communications.delivery_service import Decision
 from sidekick.communications.domain import DraftChange, DraftState
@@ -471,6 +472,8 @@ async def test_a_lapsed_approval_reads_as_ready_everywhere_and_is_given_anew(
         return state, page["items"][0]["draft"]["state"], page["counts"]["drafts_ready"], found
 
     assert await seen() == ("approved", "approved", 0, [0, 1])
+    # Past the poll's overlap: only the lapse itself can make the poll list the draft.
+    world.clock.offset = POLL_OVERLAP * 6
     cursor = (await world.ok("get_communications"))["poll_cursor"]
 
     world.clock.offset = APPROVAL_TTL + timedelta(minutes=1)
@@ -478,6 +481,9 @@ async def test_a_lapsed_approval_reads_as_ready_everywhere_and_is_given_anew(
     poll = await world.ok("poll_communications", True, cursor=cursor)
     assert poll["counts"]["drafts_ready"] == 1
     assert [entry["state"] for entry in poll["drafts"]] == ["ready_for_review"]
+    assert BODY not in json.dumps(poll)
+    later = await world.ok("poll_communications", True, cursor=poll["cursor"])
+    assert later["drafts"] == [], "a lapse is reported once, not by every poll"
     begun = await world.call(world.claude, BEGIN, **_begin(draft))
     assert _refusal(begun) == ("conflict", "approval_invalid")
     assert world.stored(draft)[0] == "approved", "a read writes nothing"
@@ -491,9 +497,14 @@ async def test_an_approval_ends_when_the_message_it_answers_moves(world: World) 
     """The pointer is refreshed in place by any write that names it, and it is what was approved."""
 
     draft = await world.approved()
+    world.clock.offset = POLL_OVERLAP * 6
+    cursor = (await world.ok("get_communications"))["poll_cursor"]
     await world.ready(reply_reference=_pointer(url="https://mail.google.com/mail/u/0/elsewhere"))
 
     assert (await world.shown(draft))["state"] == "ready_for_review"
+    poll = await world.ok("poll_communications", True, cursor=cursor)
+    states = {entry["id"]: entry["state"] for entry in poll["drafts"]}
+    assert states[draft["id"]] == "ready_for_review"
     counts = (await world.ok("get_communications"))["counts"]
     assert counts["drafts_ready"] == 2
     begun = await world.call(world.claude, BEGIN, **_begin(draft))

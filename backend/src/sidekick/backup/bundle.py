@@ -308,7 +308,7 @@ def backup_file_path(directory: Path, created_at: datetime) -> Path:
     return directory / f"{BACKUP_FILE_PREFIX}{stamp}-{uuid4().hex[:12]}{BACKUP_FILE_SUFFIX}"
 
 
-def _fsync_directory(directory: Path) -> None:
+def fsync_directory(directory: Path) -> None:
     """Flush a directory entry (a rename or an unlink) to disk; an `OSError` propagates."""
 
     descriptor = os.open(directory, os.O_RDONLY)
@@ -391,7 +391,7 @@ def write_backup_file(envelope: Mapping[str, Any], path: Path) -> None:
         os.replace(temporary, path)
         renamed = True
         path.chmod(0o600)
-        _fsync_directory(path.parent)
+        fsync_directory(path.parent)
     except BaseException:
         if renamed:
             path.unlink(missing_ok=True)
@@ -439,7 +439,7 @@ def prune_backup_files(
     if deleted:
         # The files are already gone; failing to flush that must not fail a good backup.
         with suppress(OSError):
-            _fsync_directory(directory)
+            fsync_directory(directory)
     return tuple(deleted)
 
 

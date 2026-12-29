@@ -39,7 +39,8 @@ copies them, one encrypted file each, into `media/` beside the backup files (`/v
 files that folder does not have yet are copied, so a backup after the first is quick, and a file leaves the folder when
 no kept backup lists it any more. The names are a keyed hash of the owner and the photo, so the folder tells nobody which
 photo is which. The copy command above takes the `media/` folder with it: keep it together with the backup files. An
-update snapshot is a database dump and does not hold the photo files. A file that was already lost when a backup is made
+update snapshot is a database dump and does not hold the photo files. Neither kind holds today's pace on Start: after a
+restore the day is "as usual". A file that was already lost when a backup is made
 does not stop it: the backup records it, and the worker logs how many are missing. To see what is lost, hash every file
 the database names (counts only; the exit status is 1 if one is missing or damaged), and read every file a backup lists:
 
@@ -72,8 +73,7 @@ just under the ceiling is still held in memory, and a few copies of it, while it
 it first with `sidekick-admin create-user`, step 3 of [First start](../start/self-hosted-server.md#first-start)). `restore.sh` is a thin wrapper
 around `sidekick-backup import` in a one-off `api` container. It shows the plan and writes nothing without `--apply`;
 with `--apply` it writes exactly the plan it just showed (matched by its checksum) and checks the row counts. A target
-owner that already holds data is refused, and so is a wrong key or a changed plan. Only backups and exports written by
-0.1.0 are read (export formats 4 to 6); older ones are not. Without the wrapper, use `sidekick-backup import`:
+owner that already holds data is refused, and so is a wrong key or a changed plan. Backups and exports from every release are read (export format 4 up to the current one); older, pre-release formats are not. Without the wrapper, use `sidekick-backup import`:
 
 ```bash
 ./restore.sh --backup FILE.skbackup --target-owner UUID [--source-owner UUID]           # plan only
@@ -103,7 +103,7 @@ meant to be quiet.
 Photos come back with the owner. `restore.sh` takes the `media/` folder that sits next to the backup file, or the one you
 name with `--media-dir DIR`, and writes the files into the `media` volume under the target owner. The plan shows how many
 files it lists and how many it can read; without the folder the plan says none can be read and `--apply` refuses before
-it writes anything. An export folder (the export document plus a `media/` folder, export format 10) is restored the same way, as
+it writes anything. An export folder (the export document plus a `media/` folder) is restored the same way, as
 `--backup FOLDER`. Make one from a backup with `sidekick-backup extract-export-folder FILE.skbackup OUTPUT_FOLDER` (the
 folder must not exist yet; the photo files are decrypted into it, so keep it private) and check one with
 `sidekick-owner-export verify FOLDER`.
@@ -128,7 +128,7 @@ sidekick-backup import FILE --target-owner UUID [--source-owner UUID] --apply --
 PREV="$(grep ' STARTED ' update-state/journal.log | tail -n 1 | sed -n 's/.* previous=\([^ ]*\).*/\1/p')"
 export SIDEKICK_API_IMAGE="${PREV:-roadlake-sidekick:selfhost}"
 C="docker compose --env-file selfhost.env"        # no release.env here
-$C --profile backup --profile push --profile memory stop api automation-worker backup push memory-worker
+$C --profile backup --profile push --profile memory --profile ai stop api automation-worker backup push memory-worker ai-worker
 PG="$C exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 -q"
 $PG -d postgres -c "ALTER DATABASE sidekick RENAME TO sidekick_before_restore"
 $PG -d postgres <<'SQL'

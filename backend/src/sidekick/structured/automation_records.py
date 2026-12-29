@@ -75,6 +75,9 @@ class AutomationRecord(AutomationSummary):
     auto_threshold: int
     max_suggestions_per_run: int
     run_budget_usd: float
+    reads_priorities: bool = Field(
+        description="Whether a run is given the owner's priority board, to read only."
+    )
     auto_apply_limits: AutoApplyLimits
     spec_digest: Annotated[str, Field(min_length=64, max_length=64)]
     approved_at: datetime | None = None
@@ -135,6 +138,7 @@ def automation_record(view: AutomationView) -> AutomationRecord:
             "auto_threshold": spec.auto_threshold,
             "max_suggestions_per_run": spec.max_suggestions_per_run,
             "run_budget_usd": spec.run_budget_microusd / MICROUSD_PER_USD,
+            "reads_priorities": spec.reads_priorities,
             "auto_apply_limits": {"per_run": MAX_AUTO_PER_RUN, "per_day": MAX_AUTO_PER_DAY},
             "spec_digest": item.spec_digest,
             "approved_at": item.approved_at,

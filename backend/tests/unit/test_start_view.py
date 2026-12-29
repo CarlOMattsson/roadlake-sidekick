@@ -35,6 +35,7 @@ from sidekick.start.application.start import (
     WaitingTasks,
     compose_start,
 )
+from sidekick.start.domain.pace import DayPace
 
 ZONE = ZoneInfo("Europe/Stockholm")
 NOW = datetime(2026, 11, 23, 10, 0, tzinfo=ZONE)
@@ -219,6 +220,17 @@ class NoMatters:
         return MatterRead(candidates=[], capped=False)
 
 
+class FakePace:
+    def __init__(self, pace: DayPace = "usual", error: Exception | None = None) -> None:
+        self.pace = pace
+        self.error = error
+
+    def today(self, actor: Actor) -> DayPace:
+        if self.error is not None:
+            raise self.error
+        return self.pace
+
+
 def _compose(
     scopes: frozenset[str] = EVERYTHING,
     *,
@@ -231,6 +243,7 @@ def _compose(
     priorities: FakePriorities | None = None,
     review: FakeReview | None = None,
     next_step: NextStepSources | None = None,
+    pace: FakePace | None = None,
     failures: list[tuple[PartName, Exception]] | None = None,
 ) -> StartView:
     sources = StartSources(
@@ -246,6 +259,7 @@ def _compose(
         or NextStepSources(
             tasks=NoTasks(), matters=NoMatters(), tiers=priorities or FakePriorities()
         ),
+        pace=pace or FakePace(),
     )
     sink = failures if failures is not None else []
     return compose_start(
@@ -265,6 +279,16 @@ def test_a_day_with_nothing_to_say_has_only_the_next_step_saying_so_and_no_failu
     assert set(view.parts) == {"next_step"}
     assert view.parts["next_step"].status == "nothing"
     assert view.unavailable == []
+
+
+def test_the_pace_is_sent_with_start_read_and_a_failed_read_is_named() -> None:
+    scopes = frozenset({"start:read"})
+
+    assert _compose(scopes, pace=FakePace("calmer")).parts["pace"] == "calmer"
+    assert "pace" not in _compose(pace=FakePace("calmer")).parts
+    failed = _compose(scopes, pace=FakePace(error=RuntimeError("down")))
+    assert "pace" not in failed.parts
+    assert [item.part for item in failed.unavailable] == ["pace"]
 
 
 def test_the_parts_show_what_the_sources_hold() -> None:

@@ -87,6 +87,13 @@ Befintliga uppgifter räknas som vanliga uppgifter. En återrullning tar bara bo
 en vanlig odaterad uppgift. Ägarexporten bär den på varje uppgiftsrad (format 7, som släpps första gången med den
 kolumnen); en export i format 6 har ingen sådan kolumn, och dess uppgifter återställs som vanliga uppgifter.
 
+## Migrering 111: webhook-token
+
+`111_webhook_tokens.py` är en additiv (expand) migrering. Den lägger till `webhook_tokens`, en rad per hem- eller
+telefonautomation: tokens nyckelade avtryck, dess stängda uppsättning webhook-scopes, en hastighetsgräns, en utgångstid
+och en återkallelsetid. Programrollen får läsa, lägga till och ändra men inte radera. En återrullning släpper tabellen,
+vilket återkallar alla webhook-token.
+
 ## Migrering 112: AI-steg
 
 `112_ai_steps.py` är en additiv (expand) migrering för steg som Claude Code får köra. Den lägger till
@@ -147,7 +154,7 @@ anteckning (`entry_id`) eller en dag (`journal_date`); CHECK-villkor håller all
 programmet aldrig borde skriva. Själva bytena ligger inte i PostgreSQL. Till skillnad från `journal_entries` har
 programrollen `DELETE` på tabellen, eftersom ett foto kan raderas ur papperskorgen; den har inga DDL-rättigheter och
 inget `TRUNCATE`. En rad försvinner med sin ägare eller anteckning via främmande nycklar. Fotots papperskorgsslag är
-`journal_attachment`; foton går aldrig till minnet. Ägarexporten bär ännu inte tabellen. En återrullning släpper
+`journal_attachment`; foton går aldrig till minnet. Ägarexporten bär tabellen från exportformat 10. En återrullning släpper
 tabellen, vilket bara förlorar fotometadatan.
 
 ## Migrering 124: fotodetaljer
@@ -213,6 +220,14 @@ och utkast som skrivits efter migreringen.
 av Google och `other`. Ingen tabell, kolumn, rad eller behörighet ändras; vilka värdar en länk får använda och vilka slag
 som passar varje leverantör finns kvar i applikationen. En återställning av migreringen återinför det smalare villkoret
 och misslyckas så länge det finns en referens med någon av de nya leverantörerna, så de tas bort eller ändras först.
+
+## Migrering 127: kommunikationens källor
+
+`127_communications_sources.py` är en additiv (expand) migrering. Ett ärende får veta var det hör hemma (slag,
+kontoetikett, pekare till tråden), när det senast kontrollerades och hur det löstes. Den lägger till
+`communication_reviews`, vad Claude har tittat på, utan meddelandetext, och `communication_source_context`, den enda
+platsen där källtext får ligga: en `UNLOGGED`-tabell vars rader lever högst 24 timmar och aldrig exporteras. En
+återrullning släpper kolumnerna och tabellerna, vilket bara förlorar det som skrivits sedan dess.
 
 ## Migrering 128: prioriteringar
 
@@ -332,6 +347,20 @@ fortfarande som "att göra". Kolumnen töms när steget öppnas. Inga behörighe
 En återställning av migreringen tar bort kolumnen, vilket glömmer de tidigare statusarna hos de steg som är klara just då.
 Ägarexporten utelämnar kolumnen (exportformatet är oförändrat): ett återläst steg öppnas som "att göra".
 
+## Migrering 135 och 136: ett godkännande som en ändring tog bort
+
+`135_draft_approval_withdrawn.py` och `136_draft_withdrawn_recipients.py` är additiva (expand) migreringar. De lägger
+till nullbara kolumner i `communication_drafts` som säger när en ändring tog bort godkännandet av ett svar, vilka delar
+som ändrades och vilka mottagare som lades till eller togs bort. En återrullning glömmer de spåren.
+
+## Migrering 137: bilagor och utkast hos tjänsten
+
+`137_communication_attachments.py` lägger till `delivery_mode` och `attachments` (filnamn, typ, storlek och
+kontrollsumma, aldrig en fil) på svar och `drafted_at` på leveranser, och vidgar kontrollerna till det nya tillståndet
+och utfallet. Den är märkt `contract` eftersom den byter ut villkor. Kör inte enbart en äldre avbild när de värdena
+används: den känner inte till dem. Återrullningen vägrar köra så länge ett svar har bilagor eller ska lämnas som utkast,
+eller en leverans har lämnats som utkast, så migreringen är enkelriktad i praktiken. Se [Uppdatera](../operate/update.sv.md).
+
 ## Ändra schemat: det incheckade fingeravtrycket
 
 `backend/tests/fixtures/baseline-catalogue.json` är schemats fingeravtryck: efter `yoyo apply` på en tom databas de
@@ -343,9 +372,12 @@ som ändrar schemat checkar därför in den omgenererade filen i samma commit:
 
 ```
 eval "$(bash tools/test-db-pool.sh env N)"
-SIDEKICK_UPDATE_BASELINE_SNAPSHOT=1 backend/.venv/bin/python -m pytest backend/tests/integration/test_migration_baseline.py \
-  -k checked_in_schema_fingerprint --full
-git diff backend/tests/fixtures/baseline-catalogue.json   # granska: exakt den avsedda ändringen
+cd backend && .venv/bin/python -c "import json; \
+    from tests.integration import test_migration_baseline as m; \
+    m._reset_schema(); m._apply(m.MIGRATIONS_PATH); \
+    m.SNAPSHOT_PATH.write_text(json.dumps(m._snapshot(), indent=0, \
+    ensure_ascii=False, sort_keys=True) + '\\n', encoding='utf-8')"
+git diff tests/fixtures/baseline-catalogue.json   # granska: exakt den avsedda ändringen
 ```
 
 Allt som MCP-apparna och Android-appen använder finns i baslinjen: uppgifter, projekt, domäner, steg, dagboken,

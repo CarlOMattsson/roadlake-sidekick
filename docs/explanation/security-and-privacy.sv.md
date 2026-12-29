@@ -19,6 +19,7 @@ Att självhosta betyder att du kör Sidekick på en server du själv styr. Dina 
 | Modellleverantören för minnet | Text ur de källor du har slagit på: dagbok, kontakter, projekt och uppgifter. Aldrig kontakters e-post, telefon, adress eller Slack-länk. | Bara om du har slagit på minnet |
 | GitHub | Att du loggar in på din server. Sidekick ber inte GitHub om något utöver vem du är. | När du loggar in connectorn |
 | Anthropic, för AI-steg på din server | Briefen för varje steg du kör: uppgiftens titel och beskrivning, stegets instruktion, åtgärdernas titlar, projektets titel samt kontaktnamn eller referenstitlar om steget tillåter det. Aldrig e-post, telefon, adress, Slack-länk, dagbokstext eller minne. | Bara om du har slagit på profilen `ai` och trycker på Kör |
+| Kontrollmodellens leverantör | Instruktionen för en automation och det den föreslår, som kan citera mejl eller sidor den har läst. | Bara om du har slagit på kontrollen (`SIDEKICK_AI_CHECK_PROVIDER`) |
 | ntfy-servern | Att en telefon väcktes, när det hände och telefonens IP-adress. Inget innehåll. | Bara om du har slagit på påminnelser |
 | Webbplatsens värd (GitHub) | Det en webbserver ser, till exempel din IP-adress, enligt GitHubs egen policy. | När du besöker den här webbplatsen |
 
@@ -28,7 +29,7 @@ Dina poster ligger i PostgreSQL på din server: uppgifter, projekt, dagbok, kont
 
 ## Vad Claude ser
 
-En scope är en behörighet som servern kontrollerar vid varje anrop. Du anger vilka scopes connectorn får, och Claude kan inte gå utanför dem. Exempelkonfigurationen ger bara läsrätt till projekt, uppgifter, kontakter och inköp, och ingen tillgång till dagboken.
+En scope är en behörighet som servern kontrollerar vid varje anrop. Du anger vilka scopes connectorn får, och Claude kan inte gå utanför dem. Sätter du ingen lista kan connectorn läsa och ändra i alla rum som är på, Dagboken inräknad; [Koppla in Claude](../operate/connect-claude.sv.md) säger exakt vad förvalet är och hur du snävar in det.
 
 Det Claude läser inom sina scopes lämnar din server. Det omfattas då av Anthropics villkor, inte av något Sidekick styr över. Ge därför de snävaste scopes som räcker för det du vill göra.
 
@@ -42,14 +43,14 @@ På jobbdatorn når containrarna (minnets anrop inräknade) bara företagets ege
 
 ## Ingen telemetri
 
-Sidekick skickar ingen telemetri och ingen statistik. Servern kontaktar bara de tjänster du själv ställer in: GitHub för inloggningen, en ntfy-server för påminnelser, en modellleverantör för minnet och, om du har slagit på det, Anthropic för AI-steg du kör på servern. Sidekick anropar ingen språkmodell på egen hand: ett anrop görs bara när du trycker på Kör på ett godkänt steg.
+Sidekick skickar ingen telemetri och ingen statistik. Servern kontaktar bara de tjänster du själv ställer in: GitHub för inloggningen, en ntfy-server för påminnelser, en modellleverantör för minnet och, om du har slagit på dem, Anthropic för AI-steg du kör på servern och leverantören av kontrollmodellen. Ett steg körs bara när du trycker på Kör på en godkänd plan. Kontrollen fungerar annorlunda: när du väl har satt `SIDEKICK_AI_CHECK_PROVIDER` kontrollerar `ai-worker` det automationer föreslår utan att du trycker.
 
 ## AI-steg på din server
 
 Det här avsnittet gäller bara om du har slagit på profilen `ai`. Då kan ett godkänt AI-steg köras på din server: du trycker på Kör i appen, och containern `ai-worker` gör ett anrop till Anthropics API. [Kör AI-steg](../operate/ai-steps.sv.md) förklarar hur du ställer in det.
 
 - **Nyckeln.** Din Anthropic-nyckel når bara `ai-worker`, som en fil. Den lagras aldrig i databasen, skrivs aldrig i en logg eller ett spår och returneras aldrig av något verktyg. I produktion vägrar API:t och de andra workers starta om de hittar nyckeln i sin miljö.
-- **Vägen ut.** `ai-worker` är den enda containern på ett eget nät, `ai`, som är den enda utgående vägen ut på internet. Den delar inget nät med Hindsight eller ntfy. API-adressen och nyckeln är fasta i koden, så ingen miljövariabel kan skicka nyckeln någon annanstans.
+- **Vägen ut.** `ai-worker` är den enda containern på ett eget nät, `ai`, som är den enda utgående vägen ut på internet. Den delar inget nät med Hindsight eller ntfy. För din Anthropic-nyckel är API-adressen och nyckeln fasta i koden, så ingen miljövariabel kan skicka den nyckeln någon annanstans. Kontrollmodellen kan använda en annan leverantör, OpenRouter eller en server på ditt eget nät, med en egen nyckel (`SIDEKICK_AI_CHECK_BASE_URL`).
 - **Vad som skickas.** Stegets brief går till Anthropic enligt Anthropics API-villkor: uppgiftens titel och beskrivning, stegets instruktion, åtgärdernas titlar, projektets titel och, om steget tillåter det, kontakters namn och referensers titlar. Aldrig e-post, telefon, adress, Slack-länk, dagbokstext eller minne.
 - **Promptinjektion.** En text i en uppgift kan försöka styra modellen. Fyra saker begränsar vad det kan leda till. Den godkända planen är den enda källan till instruktioner, och servern skriver den. Ägarens text hägnas in som data och rensas från styrtecken. Modellen har inga verktyg: den kan inte läsa, skriva, surfa eller skicka något. Svaret måste vara strikt JSON som servern kontrollerar, och servern lagrar det bara som text som du granskar. Sidekick försöker inte upptäcka injektioner med filter.
 - **Pengar.** Workern reserverar det mesta ett anrop kan kosta innan anropet görs, under ett lås per ägare, och avräknar den verkliga kostnaden efteråt. Taken gäller per steg, per uppgift och per månad. Ett anrop med okänt utfall bokas till sin reserverade kostnad. [Kör AI-steg](../operate/ai-steps.sv.md) har detaljerna.
@@ -79,7 +80,7 @@ Backuper krypteras när du har slagit på backup-profilen och skapat en nyckel. 
 - Vad Claude, modellleverantören eller ntfy-servern sparar. Sidekick begränsar vad som skickas men styr inte vad de behåller.
 - Någon som har en giltig behörighet. Återkalla telefoner och åtkomster som du inte längre använder.
 
-Sidekick 0.1.0 är den första versionen. Den används dagligen med Claude, med Android-appen på en riktig telefon och på Linux. macOS är ännu inte provat.
+Sidekick används dagligen med Claude, med Android-appen på en riktig telefon och på Linux. macOS är ännu inte provat.
 
 ## Rapportera en sårbarhet
 

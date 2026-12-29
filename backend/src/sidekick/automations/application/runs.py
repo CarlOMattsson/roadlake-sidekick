@@ -7,13 +7,16 @@ it has seen before and parks each card for the owner; it never applies anything.
 only for an active automation whose current spec is the one the owner approved, and the same
 occurrence started twice gives the same run.
 
+A run holds no scope that reads the owner's priorities. When the approved spec asks for them, the
+server itself puts the compact block in the brief (`RunPriorities`).
+
 Text in a run (a datapoint, a rationale, a summary) is untrusted. It is stored, shown escaped, and
 never written to a log, a metric or an audit event: those hold ids and closed codes only.
 """
 
 import logging
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
 from typing import Any, Protocol, cast
 from uuid import UUID, uuid4
@@ -70,10 +73,13 @@ from sidekick.automations.domain.screening import (
     screen_proposals,
 )
 from sidekick.automations.domain.spec import (
+    ApprovalState,
     NotRunnableCause,
     NotRunnableError,
     Runner,
+    approval_state,
     require_runnable,
+    spec_digest,
 )
 from sidekick.automations.domain.suggestion import (
     Suggestion,
@@ -85,7 +91,7 @@ from sidekick.automations.domain.text import match_key, normalise_line
 from sidekick.contacts.domain.normalization import normalize_email
 from sidekick.shared.config import Settings
 from sidekick.shared.errors import ConflictError, ValidationError
-from sidekick.shared.observability import TelemetryPort, safe_log_fields
+from sidekick.shared.observability import TelemetryPort, log_failure, safe_log_fields
 from sidekick.shared.owner_day import day_start, month_start
 from sidekick.shared.types import (
     Actor,
@@ -175,6 +181,14 @@ class AutomationRunStore(TransactionalStore, IdempotentStore, AuditingStore, Pro
         now: datetime,
         expected_version: int | None = None,
     ) -> None: ...
+
+
+class RunPriorities(Protocol):
+    def block(self, owner_id: UUID) -> str | None:
+        """The compact block of the owner's priority board, or None when nothing is ranked.
+
+        Only for a run whose approved spec asks for it: the caller has checked that."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +308,7 @@ class AutomationRunService:
         *,
         owner_timezone: tzinfo,
         telemetry: TelemetryPort,
+        priorities: RunPriorities,
     ) -> None:
         self.store = store
         self.clock = clock
@@ -301,6 +316,7 @@ class AutomationRunService:
         self.keys = keys
         self.owner_timezone = owner_timezone
         self.telemetry = telemetry
+        self.priorities = priorities
 
     @classmethod
     def from_settings(
@@ -309,6 +325,7 @@ class AutomationRunService:
         clock: Clock,
         settings: Settings,
         telemetry: TelemetryPort,
+        priorities: RunPriorities,
     ) -> "AutomationRunService":
         return cls(
             store,
@@ -317,6 +334,7 @@ class AutomationRunService:
             RunKeys.from_secret(settings.token_pepper),
             owner_timezone=settings.owner_zone,
             telemetry=telemetry,
+            priorities=priorities,
         )
 
     # --- start --------------------------------------------------------------------------------
@@ -377,7 +395,34 @@ class AutomationRunService:
                 return NothingDue(_NOTHING_DUE_ORDER[cast(int, record["reason"])])
             return self._started(session, actor, automation_id, UUID(str(record["id"])))
 
-        return self.store.transaction(run)
+        return self._with_priorities(actor.user_id, self.store.transaction(run))
+
+    def _with_priorities(self, owner_id: UUID, outcome: StartOutcome) -> StartOutcome:
+        """The outcome, with the owner's priorities in the brief when the approved spec asks for
+        them. A board that cannot be read costs the run only the block.
+
+        The approval is checked against the digest of the spec as read, not the stored one: a
+        choice that the approval never covered gives nothing."""
+
+        if isinstance(outcome, NothingDue) or not outcome.automation.spec.reads_priorities:
+            return outcome
+        automation = outcome.automation
+        approval = approval_state(spec_digest(automation.spec), automation.approved_digest)
+        if approval is not ApprovalState.APPROVED:
+            return outcome
+        try:
+            block = self.priorities.block(owner_id)
+        except Exception as error:
+            log_failure(
+                LOGGER,
+                "automation_priorities_block_failed",
+                error,
+                automation_run_id=str(outcome.run.id),
+            )
+            return outcome
+        if block is None:
+            return outcome
+        return replace(outcome, brief=_brief(outcome.automation, outcome.run, block))
 
     def _claim(
         self,
@@ -511,17 +556,7 @@ class AutomationRunService:
         _require_runnable_by(automation, run.runner)
         if run.spec_digest != automation.spec_digest:
             raise NotRunnableError(NotRunnableCause.CHANGED_SINCE_APPROVAL)
-        brief = render_brief(
-            BriefSource(
-                title=automation.title,
-                spec=automation.spec,
-                run_id=str(run.id),
-                occurrence_key=run.occurrence_key,
-                attempt=run.attempt,
-                lease_until=run.lease_until,
-            )
-        )
-        return StartedRun(run, automation, brief, effect_schemas(automation.spec))
+        return StartedRun(run, automation, _brief(automation, run), effect_schemas(automation.spec))
 
     # --- record -------------------------------------------------------------------------------
 
@@ -849,6 +884,20 @@ class AutomationRunService:
             "automation_run_finished",
             extra=safe_log_fields({"automation_run_id": str(run.id), "outcome": outcome}),
         )
+
+
+def _brief(automation: Automation, run: AutomationRun, priorities: str | None = None) -> str:
+    return render_brief(
+        BriefSource(
+            title=automation.title,
+            spec=automation.spec,
+            run_id=str(run.id),
+            occurrence_key=run.occurrence_key,
+            attempt=run.attempt,
+            lease_until=run.lease_until,
+            priorities=priorities,
+        )
+    )
 
 
 def _require_runnable_by(automation: Automation, runner: RunRunner) -> None:

@@ -130,15 +130,18 @@ Claude calls `get_work_agenda` and shows the Work agenda as an inline card: date
 and upcoming, built from the seeded data. Open the card to get the full room, and use its menu to move on to
 Contacts or Journal.
 
-A bearer-token client such as the MCP Inspector or Claude Code needs a token that covers every room. The
-command below grants the ten room scopes (the eleventh ordinary scope, `license:write`, only enters a license key and is left out, as are the two opt-in `automation:*` scopes) (`create-token` does not accept a
-shortcut for "all"):
+A bearer-token client such as the MCP Inspector or Claude Code needs a token that covers the rooms you use. The
+command below covers every room that is on by default. Add `communications:read`, `communications:write`,
+`library:read` and `library:write` if you turned those rooms on. It leaves out the opt-in scopes and `license:write`,
+which also lets its holder list and irrevocably revoke your connections (`create-token` has no shortcut for "all"):
 
 ```bash
 uv run --project backend sidekick-admin create-token --user-id <USER_UUID> --label "Local full" \
   --scope projects:read --scope projects:write --scope tasks:read --scope tasks:write \
   --scope contacts:read --scope contacts:write --scope journal:read --scope journal:write \
   --scope shopping:read --scope shopping:write \
+  --scope start:read --scope start:write --scope review:read --scope review:write \
+  --scope priorities:read --scope priorities:write \
   --expires-in-days 30
 ```
 

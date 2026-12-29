@@ -59,6 +59,7 @@ def run_drill(tmp_path: Path, *args: str, keep: bool = False, **env: str) -> Res
             "DRILL_FAKE_FAIL",
             "GITHUB_ACTIONS",
             "GITHUB_STEP_SUMMARY",
+            "RUNNER_ENVIRONMENT",
         }
     }
     environment = {
@@ -112,6 +113,8 @@ def test_all_dry_run_passes_every_step(passing: Result) -> None:
     steps = re.findall(r"^(PASS|FAIL) (selfhost|work)/(\S+) \(\d+s\)$", passing.stdout, re.M)
     assert {status for status, _, _ in steps} == {"PASS"}
     names = {(scenario, name) for _, scenario, name in steps}
+    assert ("selfhost", "restart-recovery") in names
+    assert "restart-daemon" not in passing.stdout
     for scenario in ("selfhost", "work"):
         for name in (
             "install",
@@ -132,7 +135,7 @@ def test_all_dry_run_passes_every_step(passing: Result) -> None:
 def test_every_step_reports_its_duration_and_a_table_follows_the_summary(passing: Result) -> None:
     table = passing.stdout.split("TIMINGS (seconds):", 1)[1]
     rows = re.findall(r"^  (PASS|FAIL) (\S+/\S+) (\d+)$", table, re.M)
-    assert len(rows) == 19
+    assert len(rows) == 20
     assert re.search(r"^  total \d+$", table, re.M)
     assert passing.stdout.index("SUMMARY: PASS") < passing.stdout.index("TIMINGS (seconds):")
 
@@ -158,6 +161,107 @@ def test_the_self_hosted_drill_runs_the_memory_profile_and_archives_hindsight_as
         passing.kept_dir / "selfhost" / "deploy" / "selfhost" / "hindsight.env"
     ).read_text()
     assert "HINDSIGHT_API_LLM_BASE_URL=http://model.drill.invalid" in hindsight_env
+
+
+def test_the_restart_step_kills_only_its_project_and_starts_it_database_last(
+    passing: Result,
+) -> None:
+    kill = next(i for i, argv in enumerate(passing.calls) if "kill" in argv)
+    assert compose_project(passing.calls[kill]) in passing.projects
+    assert [argv for argv in passing.calls if "kill" in argv] == [passing.calls[kill]]
+    starts = [argv[1].removeprefix("cid-") for argv in passing.calls if argv[:1] == ["start"]]
+    assert starts[-1] == "postgres" and set(starts) == {
+        "automation-worker",
+        "memory-worker",
+        "api",
+        "hindsight",
+        "postgres",
+    }
+    # Started by hand, without compose and its order: no `up` between the kill and the last start.
+    last_start = max(i for i, argv in enumerate(passing.calls) if argv[:1] == ["start"])
+    assert not [argv for argv in passing.calls[kill:last_start] if "up" in argv]
+    assert not [argv for argv in passing.calls if argv[:1] == ["__sudo"]]
+
+
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [
+        ("no-restart-policy", "these stay down after a restart: memory-worker"),
+        ("no-recovery", "not recovered after 2s: automation-worker=starting"),
+    ],
+)
+def test_a_stack_that_would_not_come_back_fails_the_drill(
+    tmp_path: Path, fault: str, message: str
+) -> None:
+    result = run_drill(tmp_path, "selfhost", "--dry-run", DRILL_FAKE_FAIL=fault)
+    assert result.process.returncode == 1, result.stdout
+    assert "FAIL selfhost/restart-recovery" in result.stdout
+    assert message in result.stdout
+
+
+def on_a_hosted_runner(tmp_path: Path, scenario: str, **env: str) -> Result:
+    return run_drill(
+        tmp_path,
+        scenario,
+        "--dry-run",
+        "--restart-daemon",
+        GITHUB_ACTIONS="true",
+        RUNNER_ENVIRONMENT="github-hosted",
+        **env,
+    )
+
+
+def test_on_a_hosted_runner_the_daemon_is_restarted_and_nothing_is_started_by_hand(
+    tmp_path: Path,
+) -> None:
+    result = on_a_hosted_runner(tmp_path, "selfhost")
+    assert result.process.returncode == 0, result.stdout + result.process.stderr
+    assert "PASS selfhost/restart-daemon" in result.stdout
+    restart = result.calls.index(["__sudo", "-n", "systemctl", "restart", "docker"])
+    following = result.calls[restart + 1 :]
+    until_backup = following[: next(i for i, argv in enumerate(following) if "pg_dump" in argv)]
+    assert ["info"] in until_backup
+    assert not [argv for argv in until_backup if argv[:1] == ["start"] or "up" in argv]
+
+
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [
+        ("foreign-container", "do not belong to this drill; the daemon is left alone"),
+        ("not-restarted-by-daemon", "not restarted by the daemon restart"),
+    ],
+)
+def test_the_daemon_step_fails_closed(tmp_path: Path, fault: str, message: str) -> None:
+    result = on_a_hosted_runner(tmp_path, "selfhost", DRILL_FAKE_FAIL=fault)
+    assert result.process.returncode == 1, result.stdout
+    assert "FAIL selfhost/restart-daemon" in result.stdout
+    assert message in result.stdout
+    restarted = [argv for argv in result.calls if argv[:1] == ["__sudo"]]
+    assert bool(restarted) is (fault != "foreign-container")
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {},
+        {"GITHUB_ACTIONS": "true"},
+        {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "self-hosted"},
+        {"RUNNER_ENVIRONMENT": "github-hosted"},
+    ],
+)
+def test_the_daemon_restart_is_refused_anywhere_but_on_a_hosted_runner(
+    tmp_path: Path, env: dict[str, str]
+) -> None:
+    result = run_drill(tmp_path, "selfhost", "--dry-run", "--restart-daemon", **env)
+    assert result.process.returncode == 2, result.stdout + result.process.stderr
+    assert "only runs on a GitHub-hosted runner" in result.process.stderr
+    assert result.calls == []
+
+
+def test_the_daemon_restart_needs_the_self_hosted_scenario(tmp_path: Path) -> None:
+    result = on_a_hosted_runner(tmp_path, "work")
+    assert result.process.returncode == 2
+    assert result.calls == []
 
 
 def test_each_scenario_has_its_own_sk_drill_project(passing: Result) -> None:

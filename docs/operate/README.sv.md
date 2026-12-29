@@ -6,9 +6,7 @@
 
 Här finns guiderna för dig som sköter en Sidekick-server. Varje guide gör en sak. Har du inte startat servern än börjar du i [Första starten på en server](../start/self-hosted-server.sv.md).
 
-:::note[Första versionen]
-Sidekick 0.1.0 är den första versionen och körs dagligen på Linux. macOS är ännu inte provat. Ta en backup innan du ändrar något.
-:::
+Sidekick körs dagligen på Linux; macOS är ännu inte provat. Ta en backup innan du ändrar något.
 
 ## Ansluta
 
@@ -18,12 +16,14 @@ Sidekick 0.1.0 är den första versionen och körs dagligen på Linux. macOS är
 - [Påminnelser via ntfy](push-reminders.sv.md): slå på påminnelser till telefonen, via den publika ntfy-servern eller en egen.
 - [Webhooks för Home Assistant och Tasker](webhooks.sv.md): låt hem- eller telefonautomation lägga till en vara eller en uppgift, med en token per integration.
 - [Kör AI-steg](ai-steps.sv.md): godkänn en plan, låt din egen Claude Code eller din egen server köra AI-stegen och granska det den skriver.
+- [En daglig rutin med automationer](daily-routine.sv.md): låt Claude skriva en automation, godkänn den i appen, kör den varje dag och ta ställning till förslagen.
 
 ## Sköta
 
 - [Uppdatera](update.sv.md): hämta ny kod och kör migreringarna, från källkod eller till en signerad avbild.
 - [Backup och återställning](backup-and-restore.sv.md): ta krypterade backuper, förvara nyckeln på annat håll och läs tillbaka.
 - [Ha en kopia av backuperna utanför servern](offsite-backup.sv.md): skicka de krypterade backuperna till Google Drive, S3, Backblaze B2 eller en NAS, kontrollera att de är färska och återställ från dem.
+- [Få veta när servern ligger nere](watchdog.sv.md): en vakt för den publika adressen, databasen, workrarna och backuperna, och ett dödmansgrepp för när maskinen är borta.
 - [Resursgränser och hemligheter per container](limits-and-secrets.sv.md): ändra minnes- och processgränserna och se vilka inställningar varje container får.
 - [Töm papperskorgen](empty-trash.sv.md): radera för gott det som ligger i papperskorgen, med ett kommando.
 - [Flytta data mellan installationer](move-data.sv.md): ta med dina poster till en ny server eller en tom databas.

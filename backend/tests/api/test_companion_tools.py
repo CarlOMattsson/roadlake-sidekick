@@ -413,6 +413,7 @@ def test_device_lists_the_tools_it_may_call_now(app: FastAPI) -> None:
         "search_library",
         "set_ai_plan",
         "set_daily_journal_summary",
+        "set_day_pace",
         "search",
         "set_memory_settings",
         "set_priorities",

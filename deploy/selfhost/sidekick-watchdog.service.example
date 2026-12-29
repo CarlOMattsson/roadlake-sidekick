@@ -1,0 +1,9 @@
+# One pass of the watchdog (docs/operate/watchdog.md). Copy both files to ~/.config/systemd/user/ without the
+# .example ending and put the path of your checkout below. The user must be able to run `docker`.
+[Unit]
+Description=Sidekick watchdog (one pass)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /path/to/roadlake-sidekick/deploy/selfhost/watchdog.py
+TimeoutStartSec=5min

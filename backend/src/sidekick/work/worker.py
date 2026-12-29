@@ -148,6 +148,8 @@ async def run_worker(*, once: bool = False) -> bool:
         # Only the fact is logged: replay records hold request data, so their number stays out too.
         if prune_idempotency_records(store):
             LOGGER.info("idempotency records pruned")
+        # Yesterday's pace goes even if nobody opens Start; nothing about it is logged.
+        container.day_pace.prune()
 
     def run_processes() -> None:
         container.process_runs.recover_stalled_outbox()

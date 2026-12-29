@@ -44,12 +44,8 @@ stilla) och säger efter uppdateringen till om releasen pinnar en annan version.
 ```
 
 Utan signerarens identitet (`--cert-identity` eller `SIDEKICK_RELEASE_CERT_IDENTITY`) rapporterar `--check` signaturen
-som NOT CHECKED. De tre värdena kommer från den som publicerar imagen. Release-arbetsflödet
-(`.github/workflows/release-image.yml`, startas för hand) publicerar `ghcr.io/<owner>/roadlake-sidekick`, där
-`<owner>` är GitHub-kontot eller organisationen som kör det, och skriver ut digesten och signerarens identitet
-i körningens jobbsammanfattning: raden `Digest:`, raden `Signer identity:` (på formen
-`https://github.com/<owner>/<repo>/.github/workflows/release-image.yml@<ref>`) och kommandot `cosign verify`
-med båda. Använd de två värdena exakt. Ange dessutom `--cert-issuer` bara om imagen inte signerades av GitHub
+som NOT CHECKED. Imagen, digesten och signeraridentiteten står i versionsanteckningarna för varje release, under "Verify": använd dem
+exakt som de står där. Ange dessutom `--cert-issuer` bara om imagen inte signerades av GitHub
 Actions (förvalet är `https://token.actions.githubusercontent.com`). `update.sh` kräver `cosign` och vägrar
 fortsätta utan det. Alla lägen utom `--decrypt-snapshot`, också torrkörningen och `--check`, kräver dessutom
 `python3` (3.9 eller nyare, inget extra installerat) och `tools/workctl` från samma utcheckning, som läser

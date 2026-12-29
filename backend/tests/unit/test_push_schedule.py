@@ -201,3 +201,34 @@ def test_a_summary_time_inside_the_quiet_hours_is_refused() -> None:
     with pytest.raises(ValueError, match="quiet"):
         settings(push_summary_time=time(22, 0))
     assert settings(push_summary_time=time(9, 30)).push_summary_time == time(9, 30)
+
+
+@pytest.mark.parametrize(
+    ("fired", "pressed", "now", "until"),
+    [
+        # Fifteen minutes from the press.
+        ("12:45", "12:50", "12:50", "13:05"),
+        # A press that waited offline counts from when it was made, and never ends in the past.
+        ("12:45", "12:50", "12:55", "13:05"),
+        ("12:45", "12:50", "14:00", "14:00"),
+        # The device's clock is held between the showing and the server's now.
+        ("12:45", "09:00", "12:50", "13:00"),
+        ("12:45", "18:00", "12:50", "13:05"),
+    ],
+)
+def test_a_snooze_counts_from_the_press(fired: str, pressed: str, now: str, until: str) -> None:
+    fired_at, pressed_at, moment, expected = (
+        local(f"2026-11-09T{clock}:00") for clock in (fired, pressed, now, until)
+    )
+
+    assert POLICY.snooze_time(fired_at, pressed_at, moment) == expected
+
+
+def test_a_snooze_is_fifteen_real_minutes_across_a_clock_change() -> None:
+    # Stockholm leaves summer time at 03:00 on 2026-10-25, when the clock goes back to 02:00.
+    policy = ReminderPolicy(STOCKHOLM, time(8, 0), timedelta(minutes=15), time(0, 0), time(0, 0))
+    pressed = utc("2026-10-25T00:55:00+00:00").astimezone(STOCKHOLM)
+
+    until = policy.snooze_time(pressed, pressed, pressed)
+
+    assert until.astimezone(UTC) == utc("2026-10-25T01:10:00+00:00")

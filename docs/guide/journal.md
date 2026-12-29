@@ -2,11 +2,11 @@
 
 [Svenska](journal.sv.md)
 
-<!-- description: The Journal room shows one day at a time with a summary and entries. How to change day, write by hand and let Claude write for you. -->
+<!-- description: The Journal room shows a day or a week, with a summary, entries and photos. How to change day, write by hand and let Claude write for you. -->
 
-Journal (Dagbok) is the room for what you want to remember. It shows one day at a time, with several entries per day.
+Journal (Dagbok) is the room for what you want to remember. It opens on one day, with several entries per day; in full screen you can switch to a week view. Entries can have photos.
 
-![The Journal room showing one day with week navigation, a daily summary and an entry.](../images/rooms/journal-day.png)
+![The Journal room showing one day with week navigation, a daily summary and two entries.](../images/rooms/journal-day.png)
 
 *Simulated host, fictitious data*
 
@@ -14,7 +14,7 @@ Journal (Dagbok) is the room for what you want to remember. It shows one day at 
 
 - **The date** as the heading, with a strip for the days of the week below it. A dot under a day means the day has notes.
 - **Dagen i korthet** (The day in brief), a summary of the day when there is one.
-- **Anteckningar** (Notes), the day's entries.
+- **Anteckningar** (Notes), the day's entries. Under a short title you see the start of the summary. Under a long title it is folded: tap "Sammanfattning" (Summary), or "Din text" (Your text) if you wrote it yourself, to read it in place.
 - **Gjort** (Done), a folded row with what you finished that day: tasks, steps and items bought. Open, each kind shows its first three rows, and "+N fler · Visa alla" (+N more · Show all) opens the rest of that kind.
 - **Filtrera på tagg** (Filter by tag), a row under the week strip. It shows once any entry has a tag.
 
@@ -66,7 +66,7 @@ A scope is a permission that the server checks on every call.
 | Read | `journal:read` |
 | Write and edit | `journal:write` |
 
-In 0.3.0 the example configuration does not give Claude access to the journal; you add it yourself. On `main`, not yet released, a server that leaves `SIDEKICK_MCP_OAUTH_SCOPES` unset gives Claude the scopes of every room that is on, the journal among them. [Read how to change what the session may do](../operate/connect-claude.md).
+Unless you set a list of scopes, the Claude connector has both. [Read what the connector may do](../operate/connect-claude.md).
 
 :::caution[Claude reads the journal text]
 With `journal:read` Claude can read your entries, including the text itself. What Claude reads leaves your server and is shared with Claude. [Read who sees what](../explanation/security-and-privacy.md).

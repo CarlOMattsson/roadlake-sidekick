@@ -19,6 +19,7 @@ To self-host means to run Sidekick on a server you control. Your records are sto
 | The model provider for memory | Text from the sources you switched on: journal, contacts, projects and tasks. Never contacts' email, phone, address or Slack link. | Only if you turned memory on |
 | GitHub | That you sign in to your server. Sidekick asks GitHub for nothing beyond who you are. | When you sign in the connector |
 | Anthropic, for AI steps on your server | The brief of each step you run: the task's title and description, the step's instruction, titles of actions, the project's title, and contact names or reference titles if the step allows it. Never e-mail, phone, address, Slack link, journal text or memory. | Only if you turned the `ai` profile on and press Run |
+| The check model's provider | The instruction of an automation and what it proposes, which can quote the mail or pages it read. | Only if you turned the check on (`SIDEKICK_AI_CHECK_PROVIDER`) |
 | The ntfy server | That a phone was woken, when it happened, and the phone's IP address. No content. | Only if you turned reminders on |
 | The website's host (GitHub) | What a web server sees, such as your IP address, under GitHub's own policy. | When you visit this website |
 
@@ -28,7 +29,7 @@ Your records live in PostgreSQL on your server: tasks, projects, journal, contac
 
 ## What Claude sees
 
-A scope is a permission that the server checks on every call. You set which scopes the connector gets, and Claude cannot go beyond them. The example configuration gives read access only, to projects, tasks, contacts and shopping, and no access to the journal.
+A scope is a permission that the server checks on every call. You set which scopes the connector gets, and Claude cannot go beyond them. Unless you set a list, the connector can read and change every room that is on, the journal included; [Connect Claude](../operate/connect-claude.md) says exactly what the default is and how to narrow it.
 
 What Claude reads within its scopes leaves your server. It is then covered by Anthropic's terms, not by anything Sidekick controls. So grant the narrowest scopes that are enough for what you want to do.
 
@@ -42,14 +43,14 @@ On a work laptop, the containers (including memory's calls) reach only your comp
 
 ## No telemetry
 
-Sidekick sends no telemetry and no analytics. The server only contacts the services you set up yourself: GitHub for sign-in, an ntfy server for reminders, a model provider for memory and, if you turned it on, Anthropic for AI steps you run on the server. Sidekick calls no language model on its own: a call is made only when you press Run on an approved step.
+Sidekick sends no telemetry and no analytics. The server only contacts the services you set up yourself: GitHub for sign-in, an ntfy server for reminders, a model provider for memory and, if you turned them on, Anthropic for AI steps you run on the server and the provider of the check model. A step is run only when you press Run on an approved plan. The check is different: once you set `SIDEKICK_AI_CHECK_PROVIDER`, the `ai-worker` checks what automations propose without a press.
 
 ## AI steps on your server
 
 This section applies only if you turned on the `ai` profile. Then an approved AI step can run on your server: you press Run in the app, and the container `ai-worker` makes a call to the Anthropic API. [Run AI steps](../operate/ai-steps.md) explains how to set it up.
 
 - **The key.** Your Anthropic API key reaches `ai-worker` only, as a file. It is never stored in the database, never written to a log or a trace, and never returned by any tool. In production the API and the other workers refuse to start if they find the key in their environment.
-- **The route out.** `ai-worker` is the only container on its own network, `ai`, which is the one outbound route to the internet. It shares no network with Hindsight or ntfy. The address of the API and the key are fixed in the code, so no environment variable can send the key elsewhere.
+- **The route out.** `ai-worker` is the only container on its own network, `ai`, which is the one outbound route to the internet. It shares no network with Hindsight or ntfy. For your Anthropic key, the address of the API and the key are fixed in the code, so no environment variable can send that key elsewhere. The check model can use another provider, OpenRouter or a server on your own network, with a key of its own (`SIDEKICK_AI_CHECK_BASE_URL`).
 - **What is sent.** The step's brief goes to Anthropic under Anthropic's API terms: the task's title and description, the step's instruction, the titles of the task's actions, the project's title and, if the step allows it, the names of contacts and the titles of references. Never e-mail, phone, address, Slack link, journal text or memory.
 - **Prompt injection.** A text in a task can try to steer the model. Four things limit what that can do. The approved plan is the only source of instructions, and the server writes it. The owner's text is fenced off as data and stripped of control characters. The model has no tools: it cannot read, write, browse or send anything. Its answer must be strict JSON that the server checks, and the server only stores it as text for you to review. Sidekick does not try to detect injections with filters.
 - **Money.** The worker reserves the most a call can cost before it makes the call, under one lock per owner, and settles the real cost afterwards. Caps apply per step, per task and per month. A call with an unknown outcome is booked at its reserved cost. [Run AI steps](../operate/ai-steps.md) has the details.
@@ -79,7 +80,7 @@ Backups are encrypted once you have turned on the backup profile and created a k
 - What Claude, the model provider or the ntfy server retain. Sidekick limits what is sent but does not control what they keep.
 - Someone who holds a valid credential. Revoke phones and access that you no longer use.
 
-Sidekick 0.1.0 is the first version. It is in daily use with Claude, with the Android app on a real phone and on Linux. macOS has not been tried yet.
+Sidekick is in daily use with Claude, with the Android app on a real phone and on Linux. macOS has not been tried yet.
 
 ## Report a vulnerability
 

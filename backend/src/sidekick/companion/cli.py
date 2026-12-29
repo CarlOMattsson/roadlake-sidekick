@@ -263,8 +263,14 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
         "en": "read the ready conversations (title, instruction, ingredients and schedule)",
     },
     "companion:ready:write": {
-        "sv": "spara, arkivera, hoppa över och starta färdiga samtal (kräver även ready:read)",
-        "en": "save, archive, skip and start ready conversations (also needs ready:read)",
+        "sv": (
+            "spara, arkivera, hoppa över och starta färdiga samtal (kräver även ready:read) och "
+            "välja dagens tempo (kräver även start:read)"
+        ),
+        "en": (
+            "save, archive, skip and start ready conversations (also needs ready:read), and "
+            "choose today\u2019s pace (also needs start:read)"
+        ),
     },
     "companion:control:read": {
         "sv": (

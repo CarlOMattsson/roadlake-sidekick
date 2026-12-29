@@ -19,7 +19,7 @@ import { productVersion } from '../../../lib/site';
   primary={{ label: 'Kom igång', page: ['docs/start', 'docs'] }}
   secondary={{ label: 'Se priser', page: 'pricing' }}
   githubLabel="Källkoden på GitHub"
-  shot={{ name: 'journal-day', alt: 'Rummet Dagbok med en dag, veckonavigering, en sammanfattning av dagen och ett inlägg.' }}
+  shot={{ name: 'journal-day', alt: 'Rummet Dagbok med en dag, veckonavigering, en sammanfattning av dagen och två inlägg.' }}
   note="Simulerad värd, påhittade data"
 />
 
@@ -45,18 +45,18 @@ import { productVersion } from '../../../lib/site';
 
 <Section
   title="Fem rum, en databas"
-  lead="Start samlar det som väntar på dig: dagens uppgifter att bocka av, vem du väntar på, en kort insikt om dagen, samtal som är redo att starta med Claude och förslag att godkänna. Start är nytt och kommer med nästa release. Här är de fyra andra rummen."
+  lead="Start samlar det som väntar på dig: dagens uppgifter att bocka av, vem du väntar på, en kort insikt om dagen, samtal som är redo att starta med Claude och förslag att godkänna. Här är de fyra andra rummen."
 >
   <RoomStrip
     rooms={[
       { name: 'work-status-board-dark', title: 'Arbete', text: 'Agenda, statustavla, projekt, uppgifter och steg, med datum och klockslag, prioritet, taggar, återkommande regler och vem du väntar på.', alt: 'Rummet Arbete med statustavlan i mörkt läge och en grupp med påhittade uppgifter att göra.' },
-      { name: 'journal-day', title: 'Dagbok', text: 'Flera inlägg per dag, skrivna av dig eller av Claude, med taggar, en sammanfattning av dagen och en veckovy.', alt: 'Rummet Dagbok med en dag, veckonavigering, en sammanfattning av dagen och ett inlägg.' },
+      { name: 'journal-day', title: 'Dagbok', text: 'Flera inlägg per dag, skrivna av dig eller av Claude, med taggar, en sammanfattning av dagen och en veckovy.', alt: 'Rummet Dagbok med en dag, veckonavigering, en sammanfattning av dagen och två inlägg.' },
       { name: 'contact', title: 'Kontakter', text: 'Personer och organisationer med taggar, kopplade till uppgifter, projekt och dagboksinlägg.', alt: 'Rummet Kontakter med en påhittad leverantör, med roll, organisation och anteckningar.' },
       { name: 'shopping-list', title: 'Inköp', text: 'Listor med antal och butiksgrupper. Du bockar av, ändrar antal med + och −, flyttar varor mellan listor och kan ångra.', alt: 'Rummet Inköp med en lista grupperad per butik, med antal och hur mycket som är köpt.' },
     ]}
     note="Simulerad värd, påhittade data. Bilderna är inte tagna i Claude."
   />
-  <p class="sec__more">Android-appen visar Arbete, Dagbok och Inköp ur samma databas, och där kan du skapa och ändra uppgifter, inlägg och varor. Det du skriver utan nät sparas och skickas när telefonen är uppkopplad igen. Idag-widgeten visar dagens uppgifter på hemskärmen, och påminnelser kommer via ntfy. Varje release har en signerad APK att installera, och du kan också bygga appen själv ur källkoden.</p>
+  <p class="sec__more">Android-appen visar Start, Arbete, Dagbok och Inköp ur samma databas, och där kan du skapa och ändra uppgifter, inlägg och varor. Det du skriver utan nät sparas och skickas när telefonen är uppkopplad igen. Idag-widgeten visar dagens uppgifter på hemskärmen, och påminnelser kommer via ntfy. Varje release har en signerad APK att installera, och du kan också bygga appen själv ur källkoden.</p>
   <p><PageLink page={['docs/guide/android-app', 'docs/android', 'docs']}>Läs om Android-appen <span aria-hidden="true">›</span></PageLink></p>
 </Section>
 
@@ -68,7 +68,7 @@ import { productVersion } from '../../../lib/site';
     <li><strong>Förslagsinkorgen i Start:</strong> förslagen delas upp i säkra grupper, som du godkänner högst tre åt gången, och i förslag att granska. Det du har godkänt eller avfärdat kan du ångra.</li>
     <li><strong>Redo att prata:</strong> ett färdigt samtal, till exempel en genomgång av dagen, väntar i Start när det är dags. Du startar det med Claude eller hoppar över det i dag.</li>
   </ul>
-  <p class="sec__more">Inget tillämpas av sig självt om du inte slår på det för en automation, med ett eget bekräftelsesteg och fasta tak. Automationerna, förslagsinkorgen och Redo att prata kommer med nästa release.</p>
+  <p class="sec__more">Inget tillämpas av sig självt om du inte slår på det för en automation, med ett eget bekräftelsesteg och fasta tak.</p>
   <p><PageLink page="ai-costs">Läs vad AI kostar <span aria-hidden="true">›</span></PageLink></p>
 </Section>
 

@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.selfhost.work_package.fakestack import photo_counts, photo_tar
 from tests.selfhost.work_package.support import (
     CRYPTO_STUB,
     DERIVED_ENV,
@@ -122,6 +123,9 @@ def _mini_repo(tmp_path: Path) -> Path:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     docker = bin_dir / "docker"
+    # What the photo program of the image answers; STUB_IMAGE=old is an image without it.
+    (bin_dir / "photos.tar").write_bytes(photo_tar())
+    (bin_dir / "photos.json").write_bytes(photo_counts())
     # A stand-in docker. It records the SIDEKICK_WORK_* values tools/work.sh derived and every
     # call, and answers what the script asks for: a container id and name, the owner's UUID, a
     # finished dump, a Hindsight volume and image, a tiny tar archive. STUB_FAIL=database|memory
@@ -159,6 +163,11 @@ case "$all" in
   *"up -d --wait --wait-timeout 600 api"*|*--force-recreate*) rm -f "$state.stopped" ;;
 esac
 case "$all" in
+  *" export-stream "*)
+    cat >/dev/null; [ "${STUB_IMAGE:-}" = old ] || cat "$(dirname "$0")/photos.tar" ;;
+  *" import-stream"*)
+    cat >/dev/null; [ "${STUB_IMAGE:-}" = old ] || cat "$(dirname "$0")/photos.json" ;;
+  *journal_attachments*) echo "${STUB_PHOTOS:-0}" ;;
   *"logs --no-color --tail 80 migrate"*) printf '%s\\n' "${STUB_MIGRATION_LOG:-}" ;;
   *"logs --no-color --tail 120 postgres"*) printf '%s\\n' "${STUB_POSTGRES_LOG:-}" ;;
   *"select coalesce(to_regclass("*)

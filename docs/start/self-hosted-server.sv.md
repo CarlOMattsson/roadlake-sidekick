@@ -18,8 +18,8 @@ Starta Sidekick på en egen Linux-server med Docker Compose. Guiden går från e
 - Ett GitHub-konto för inloggningen (du skapar OAuth-appen själv, se [Anslut Claude](../operate/connect-claude.sv.md)).
 - Hemligheter som du själv genererar. Inget hemligt ligger i det här repot.
 
-Det finns ingen publicerad image än: första starten bygger API-imagen från den här utcheckningen (några
-minuter). Hur du uppdaterar till en signerad, digest-låst image står under [Uppdatera](../operate/update.sv.md).
+Den första starten nedan bygger API-avbilden från din kopia (några minuter). Vill du i stället starta från en
+signerad releaseavbild, se [Starta från en släppt avbild](#starta-från-en-släppt-avbild).
 
 ## Första start
 
@@ -61,6 +61,22 @@ påminnelsen om uppdatering. De är valfria.
 export SIDEKICK_BUILD_COMMIT="$(git log -1 --format=%h)" SIDEKICK_BUILD_DATE="$(git log -1 --format=%cI)"
 docker compose --env-file selfhost.env build
 ```
+
+### Starta från en släppt avbild
+
+Det här ersätter steg 2. Varje [release](https://github.com/CarlOMattsson/roadlake-sidekick/releases) publicerar en
+signerad avbild, och versionsanteckningarna ger under "Verify" avbilden med sin digest och kommandot `cosign verify`.
+Checka i repot ut releasens tagg, så att compose-filerna stämmer med avbilden, verifiera signaturen med kommandot från
+anteckningarna och lås sedan avbilden i `release.env`, filen som [Uppdatera](../operate/update.sv.md) använder:
+
+```bash
+git checkout <tag>
+printf 'SIDEKICK_API_IMAGE=ghcr.io/carlomattsson/roadlake-sidekick@sha256:<digest>\n' > release.env
+docker compose --env-file selfhost.env --env-file release.env pull api
+```
+
+I alla `docker compose`-kommandon härifrån lägger du till `--env-file release.env` efter `--env-file selfhost.env`, och
+du kör inte `build`. Dokumentationen i en utcheckad tagg beskriver den releasen.
 
 **3. Skapa ägaren och hämta dess id.** `sidekick-admin create-user` skapar den enda användare som din
 inloggning kopplas till. Kommandot kräver varken lösenord eller terminal, och det kontrollerar inte

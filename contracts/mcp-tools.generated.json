@@ -16748,7 +16748,7 @@
       "readOnlyHint": true,
       "title": "Startvy"
     },
-    "description": "Use when the user opens Start or asks what needs attention now. Returns, in the owner's zone, the parts with something to say: one insight (written_by ai: a model wrote it, untrusted), ready conversations (start_ready_conversation), automation suggestions and activity since the last look (counts), overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu, Communications and repetition counts, the priorities, next_step (up to 3 moves, ids only). Read-only; a part needs its data's read scope. A failed part is in unavailable.",
+    "description": "Use when the user opens Start or asks what needs attention now. Returns, in the owner's zone, the parts with something to say: one insight (written_by ai: a model wrote it, untrusted), ready conversations (start_ready_conversation), automation suggestions and activity since the last look (counts), overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu, Communications and repetition counts, priorities, next_step (up to 3 moves, ids only), pace. Read-only; a part needs its data's read scope. A failed part is in unavailable.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -17161,6 +17161,23 @@
             }
           ],
           "default": null
+        },
+        "pace": {
+          "anyOf": [
+            {
+              "enum": [
+                "calmer",
+                "usual",
+                "extra"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pace"
         },
         "priorities": {
           "anyOf": [
@@ -17688,7 +17705,8 @@
                       "communications",
                       "priorities",
                       "review",
-                      "next_step"
+                      "next_step",
+                      "pace"
                     ],
                     "title": "Part",
                     "type": "string"
@@ -17816,6 +17834,67 @@
       "type": "object"
     },
     "title": "Startvy"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "V\u00e4lj dagens tempo"
+    },
+    "description": "Set the pace the user chose for today: calmer, usual or extra (more energy). Only when the user says so, never inferred, and noted nowhere else. Lasts today; usual clears it. next_step then prefers smaller or larger estimates among equal tasks. New idempotency_key per choice.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "type": "string"
+        },
+        "pace": {
+          "enum": [
+            "calmer",
+            "usual",
+            "extra"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "pace",
+        "idempotency_key"
+      ],
+      "type": "object"
+    },
+    "name": "set_day_pace",
+    "outputSchema": {
+      "additionalProperties": false,
+      "description": "Today's pace after a choice.",
+      "properties": {
+        "day": {
+          "format": "date",
+          "title": "Day",
+          "type": "string"
+        },
+        "pace": {
+          "enum": [
+            "calmer",
+            "usual",
+            "extra"
+          ],
+          "title": "Pace",
+          "type": "string"
+        }
+      },
+      "required": [
+        "day",
+        "pace"
+      ],
+      "title": "DayPaceOutput",
+      "type": "object"
+    },
+    "title": "V\u00e4lj dagens tempo"
   },
   {
     "_meta": {
@@ -50894,6 +50973,11 @@
               "title": "Purpose",
               "type": "string"
             },
+            "reads_priorities": {
+              "description": "Whether a run is given the owner's priority board, to read only.",
+              "title": "Reads Priorities",
+              "type": "boolean"
+            },
             "run_budget_usd": {
               "title": "Run Budget Usd",
               "type": "number"
@@ -50981,6 +51065,7 @@
             "auto_threshold",
             "max_suggestions_per_run",
             "run_budget_usd",
+            "reads_priorities",
             "auto_apply_limits",
             "spec_digest",
             "created_at",
@@ -51233,6 +51318,17 @@
                   "type": "null"
                 }
               ]
+            },
+            "reads_priorities": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Give runs the owner's priorities, read-only."
             },
             "run_budget_usd": {
               "anyOf": [
@@ -51558,6 +51654,11 @@
               "title": "Purpose",
               "type": "string"
             },
+            "reads_priorities": {
+              "description": "Whether a run is given the owner's priority board, to read only.",
+              "title": "Reads Priorities",
+              "type": "boolean"
+            },
             "run_budget_usd": {
               "title": "Run Budget Usd",
               "type": "number"
@@ -51645,6 +51746,7 @@
             "auto_threshold",
             "max_suggestions_per_run",
             "run_budget_usd",
+            "reads_priorities",
             "auto_apply_limits",
             "spec_digest",
             "created_at",
@@ -51720,6 +51822,11 @@
           "maxLength": 128,
           "minLength": 8,
           "type": "string"
+        },
+        "shows_priorities": {
+          "default": false,
+          "description": "App only. Never write it.",
+          "type": "boolean"
         },
         "spec_digest": {
           "maxLength": 64,
@@ -51953,6 +52060,11 @@
               "title": "Purpose",
               "type": "string"
             },
+            "reads_priorities": {
+              "description": "Whether a run is given the owner's priority board, to read only.",
+              "title": "Reads Priorities",
+              "type": "boolean"
+            },
             "run_budget_usd": {
               "title": "Run Budget Usd",
               "type": "number"
@@ -52040,6 +52152,7 @@
             "auto_threshold",
             "max_suggestions_per_run",
             "run_budget_usd",
+            "reads_priorities",
             "auto_apply_limits",
             "spec_digest",
             "created_at",

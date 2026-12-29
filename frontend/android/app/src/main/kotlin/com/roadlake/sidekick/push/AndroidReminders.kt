@@ -39,12 +39,21 @@ internal class AndroidReminderTexts(context: Context) : ReminderTexts {
         when (action) {
             ReminderAction.COMPLETE -> R.string.reminder_action_complete
             ReminderAction.TOMORROW -> R.string.reminder_action_tomorrow
+            ReminderAction.SNOOZE -> R.string.reminder_action_snooze
         },
     )
 
     fun refusedTitle(): String = localized.getString(R.string.reminder_refused_title)
 
     fun refusedText(): String = localized.getString(R.string.reminder_refused_text)
+
+    fun snoozeWaitingTitle(): String = localized.getString(R.string.reminder_snooze_waiting_title)
+
+    fun snoozeWaitingText(): String = localized.getString(R.string.reminder_snooze_waiting_text)
+
+    fun snoozeRefusedTitle(): String = localized.getString(R.string.reminder_snooze_refused_title)
+
+    fun snoozeRefusedText(): String = localized.getString(R.string.reminder_snooze_refused_text)
 
     override fun publicTitle(count: Int): String = localized.resources.getQuantityString(R.plurals.reminder_public_title, count, count)
 }
@@ -64,6 +73,7 @@ internal class AndroidReminderDisplay(private val context: Context) : ReminderDi
         PushChannels.create(context)
         val manager = NotificationManagerCompat.from(context)
         for (notice in notices) {
+            manager.cancel(snoozeId(notice.id))
             manager.notify(notice.notificationId, build(notice))
         }
         // The ids just posted are added to the active ones: the system registers a new notification asynchronously.
@@ -98,15 +108,60 @@ internal class AndroidReminderDisplay(private val context: Context) : ReminderDi
         NotificationManagerCompat.from(context).notify(id, notification)
     }
 
+    override fun cancelShowing(reminderId: String, showing: String) {
+        val id = ReminderNotice.notificationIdOf(reminderId)
+        val shown = context.getSystemService(NotificationManager::class.java)?.activeNotifications?.firstOrNull { it.id == id }
+        if (shown?.notification?.extras?.getString(EXTRA_SHOWING) == showing) cancel(reminderId)
+    }
+
+    override fun endSnooze(reminderId: String) = NotificationManagerCompat.from(context).cancel(snoozeId(reminderId))
+
+    // permitted() checks POST_NOTIFICATIONS; lint cannot see through the helper.
+    @SuppressLint("MissingPermission")
+    override fun showSnoozeWaiting(reminderId: String) {
+        if (!permitted()) return
+        PushChannels.create(context)
+        val texts = AndroidReminderTexts(context)
+        val id = snoozeId(reminderId)
+        val notification = status(id, texts.publicTitle(1), texts.snoozeWaitingTitle(), texts.snoozeWaitingText())
+            // It follows the press the owner just made, and goes by itself once the server has it.
+            .setSilent(true)
+            // After a day the server no longer brings the reminder back, so the words would be untrue.
+            .setTimeoutAfter(SNOOZE_STATUS_MILLIS)
+            .build()
+        NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    // permitted() checks POST_NOTIFICATIONS; lint cannot see through the helper.
+    @SuppressLint("MissingPermission")
+    override fun showSnoozeRefused(reminderId: String) {
+        if (!permitted()) return
+        PushChannels.create(context)
+        val texts = AndroidReminderTexts(context)
+        val id = ReminderNotice.notificationIdOf("snooze-refused-$reminderId")
+        val notification = status(id, texts.publicTitle(1), texts.snoozeRefusedTitle(), texts.snoozeRefusedText()).build()
+        NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    private fun status(id: Int, publicTitle: String, title: String, text: String): NotificationCompat.Builder = base(publicTitle)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setContentIntent(open(id, DeepLinks.today(context)))
+        // Not the reminders' group: taking down that group's summary takes its members with it.
+        .setGroup(SNOOZE_GROUP)
+
+    private fun snoozeId(reminderId: String): Int = ReminderNotice.notificationIdOf("snooze-$reminderId")
+
     override fun cancelAll() {
         val manager = NotificationManagerCompat.from(context)
-        activeIds().forEach { manager.cancel(it) }
+        (activeIds() + activeIds(SNOOZE_GROUP)).forEach { manager.cancel(it) }
     }
 
     /** The ids of the reminder notifications that are on screen now (group summary included; the count leaves it out). */
-    private fun activeIds(): List<Int> = (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
+    private fun activeIds(group: String = GROUP): List<Int> = context.getSystemService(NotificationManager::class.java)
         ?.activeNotifications
-        ?.filter { it.notification.group == GROUP }
+        ?.filter { it.notification.group == group }
         ?.map { it.id }
         .orEmpty()
 
@@ -120,6 +175,7 @@ internal class AndroidReminderDisplay(private val context: Context) : ReminderDi
         .setGroup(GROUP)
         .apply {
             notice.buttons.forEach { addAction(0, it.label, ReminderActionReceiver.pendingIntent(context, it.command)) }
+            notice.buttons.firstNotNullOfOrNull { it.command.showing }?.let { extras.putString(EXTRA_SHOWING, it) }
         }
         // The same reminder is one thing to dismiss on the phone and on the watch.
         .extend(NotificationCompat.WearableExtender().setDismissalId(notice.id))
@@ -153,10 +209,13 @@ internal class AndroidReminderDisplay(private val context: Context) : ReminderDi
 
     private companion object {
         const val GROUP = "sidekick_reminders"
+        const val SNOOZE_GROUP = "sidekick_snoozes"
+        const val EXTRA_SHOWING = "com.roadlake.sidekick.reminder.showing"
+        const val SNOOZE_STATUS_MILLIS = 24L * 60 * 60 * 1000
     }
 }
 
-/** [UnackedStore] in private preferences (a JSON array, oldest first). Reminder ids, never titles. */
+/** [UnackedStore] in private preferences (a JSON array, oldest first). Reminder ids and times, never titles. */
 internal class PreferencesUnackedStore(context: Context) : UnackedStore {
     private val preferences = context.applicationContext.getSharedPreferences("sidekick_reminders", Context.MODE_PRIVATE)
 

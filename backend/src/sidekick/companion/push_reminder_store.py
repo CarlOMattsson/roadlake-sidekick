@@ -27,6 +27,8 @@ from sidekick.companion.push_reminder_models import (
     PendingReminders,
     PendingSummary,
     PushTestRateLimited,
+    ReminderNotFound,
+    ReminderTooOld,
 )
 from sidekick.companion.push_subscription_store import record_device_event
 from sidekick.review.domain.cards import CardSource, ReviewSettings
@@ -192,6 +194,8 @@ class SqlReminderStore:
             PushReminderRow.user_id == user_id,
             PushReminderRow.acked_at.is_(None),
             PushReminderRow.scheduled_for >= now - max_age,
+            # A snoozed reminder waits for its time.
+            PushReminderRow.scheduled_for <= now,
         )
         task_is_current = and_(*_open_live_task(), TaskRow.due_at == PushReminderRow.due_at)
         with self._session_factory() as session:
@@ -225,6 +229,7 @@ class SqlReminderStore:
                     row.task_id,
                     row.due_at,
                     version,
+                    row.scheduled_for,
                     row.review_due,
                 )
                 for row, version in rows
@@ -246,11 +251,58 @@ class SqlReminderStore:
                     PushReminderRow.user_id == user_id,
                     PushReminderRow.id.in_(ids),
                     PushReminderRow.acked_at.is_(None),
+                    # A snoozed reminder has not been shown yet this time.
+                    PushReminderRow.scheduled_for <= now,
                 )
                 .values(acked_at=now)
                 .execution_options(synchronize_session=False)
             )
         return int(cast(CursorResult[Any], result).rowcount)
+
+    def snooze(
+        self,
+        user_id: UUID,
+        reminder_id: UUID,
+        *,
+        fired_at: datetime,
+        until: datetime,
+        max_age: timedelta,
+        now: datetime,
+    ) -> datetime | None:
+        """Schedule the owner's due reminder again at `until` and queue its `r` pushes for then,
+        in one transaction; the Task is only read. See `ReminderService.snooze`."""
+
+        with self._session_factory.begin() as session:
+            # Locked, so of two presses on the same showing only one moves it.
+            row = session.scalar(
+                select(PushReminderRow)
+                .where(
+                    PushReminderRow.id == reminder_id,
+                    PushReminderRow.user_id == user_id,
+                    PushReminderRow.kind == "due",
+                )
+                .with_for_update()
+            )
+            if row is None:
+                raise ReminderNotFound
+            current = session.scalar(
+                select(TaskRow.id).where(
+                    TaskRow.id == row.task_id, TaskRow.due_at == row.due_at, *_open_live_task()
+                )
+            )
+            if current is None:
+                return None
+            # Already snoozed, or a press on an earlier showing: nothing moves, also when the
+            # request names the showing that is still to come.
+            if row.scheduled_for > now or row.scheduled_for != fired_at:
+                return row.scheduled_for
+            # Counted from the first showing, so repeated snoozing cannot keep it alive for ever.
+            if until >= row.created_at + max_age:
+                raise ReminderTooOld
+            row.scheduled_for = until
+            row.acked_at = None
+            enqueue_reminder_push(session, user_id, reminder_id, send_at=until, now=now)
+        return until
 
     def queue_test(
         self,

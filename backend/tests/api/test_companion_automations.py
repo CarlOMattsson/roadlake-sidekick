@@ -80,7 +80,12 @@ def draft(client: TestClient, token: str, **changes: Any) -> dict[str, Any]:
 
 
 def approve(
-    client: TestClient, token: str, saved: dict[str, Any], *, ticket: str | None = None
+    client: TestClient,
+    token: str,
+    saved: dict[str, Any],
+    *,
+    ticket: str | None = None,
+    **extra: Any,
 ) -> Any:
     """Approve the draft as the phone does: with the ticket the read of that automation handed it
     (bound to the phone and to the digest it was shown), unless one is given."""
@@ -90,7 +95,7 @@ def approve(
         read = call(client, token, "get_automation", by_id)
         assert read.status_code == 200, read.text
         ticket = read.json()["tickets"][f"approve_automation:{saved['id']}"]
-    body = {**by_id, "spec_digest": saved["spec_digest"], "decision_ticket": ticket}
+    body = {**by_id, "spec_digest": saved["spec_digest"], "decision_ticket": ticket, **extra}
     return call(client, token, "approve_automation", body, key=True)
 
 
@@ -134,6 +139,23 @@ def test_a_phone_saves_lists_reads_approves_and_reads_the_report(app: FastAPI) -
 
         report = structured(call(client, token, "get_automation_report"))
         assert report["totals"]["runs"] == 0
+
+
+@pytest.mark.integration
+def test_a_phone_that_may_not_read_the_priorities_cannot_approve_reading_them(
+    app: FastAPI,
+) -> None:
+    user_id = owner(app)
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id, scopes=WRITE | DECIDE_TASKS)
+        saved = draft(client, token, reads_priorities=True)
+
+        forbidden(approve(client, token, saved, shows_priorities=True))
+
+        reads_them = DECIDE_TASKS | {"companion:priorities:read"}
+        allowed = paired_token(client, app, user_id, scopes=reads_them)
+        approved = approve(client, allowed, saved, shows_priorities=True)
+        assert structured(approved)["automation"]["approval"] == "approved"
 
 
 @pytest.mark.integration

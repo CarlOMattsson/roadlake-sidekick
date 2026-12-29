@@ -8,12 +8,15 @@ import pytest
 from tools.workctl import restore, restoreflow
 
 from tests.selfhost.work_package.fakestack import (
+    EXPORT_PHOTOS,
+    IMPORT_PHOTOS,
     START_HINDSIGHT,
     START_WRITERS,
     STOP_HINDSIGHT,
     STOP_WRITERS,
     FakeStack,
     Healthy,
+    photo_counts,
 )
 
 STAMP = "20260101-000000"
@@ -398,3 +401,77 @@ def test_without_any_complete_set_that_is_said(
         capsys.readouterr().err
         == f"No complete backup sets (database and memory with the same time) in {stack.backups}.\n"
     )
+
+
+# --- the journal photo files ---------------------------------------------------------------------
+
+
+def test_a_restore_sends_the_photo_files_beside_the_set_before_the_writers_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _answer(monkeypatch, "p")
+    elsewhere = tmp_path / "copied"
+    photo = elsewhere / "media" / "ab" / ("ab" + "0" * 62)
+    photo.parent.mkdir(parents=True)
+    photo.write_bytes(b"gAAAA-copy")
+    stack = _stack(tmp_path)
+    for name in (f"sidekick-{STAMP}.sql.enc", f"hindsight-{STAMP}.tar.gz.enc"):
+        (stack.backups / name).rename(elsewhere / name)
+    reference = str(elsewhere / f"sidekick-{STAMP}.sql.enc")
+    assert restoreflow.run_restore(stack, reference, apply=True) == 0
+    # The safety copy's photos while its database is still there.
+    assert _first(stack, EXPORT_PHOTOS) < _first(stack, MIGRATE) < _first(stack, IMPORT_PHOTOS)
+    assert _first(stack, IMPORT_PHOTOS) < stack.calls.index(START_WRITERS)
+    assert b"gAAAA-copy" in stack.sent[-1], "the last exchange is the put back"
+    assert "1 files in" in capsys.readouterr().out
+
+
+def test_a_set_without_photo_files_still_restores(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _answer(monkeypatch, "p")
+    stack = _stack(tmp_path)
+    assert restoreflow.run_restore(stack, STAMP, apply=True) == 0
+
+
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        (False, "could not be put back"),
+        (photo_counts(listed=2, restored=1, missing=1), "1 photo files that the database lists"),
+    ],
+)
+def test_photos_that_do_not_come_back_are_reported_and_nothing_is_rolled_back(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    answer: object,
+    message: str,
+) -> None:
+    class Photos(Databases):
+        def __call__(self, call: str) -> object:
+            return answer if IMPORT_PHOTOS in call else super().__call__(call)
+
+    _answer(monkeypatch, "p")
+    stack = _stack(tmp_path, Photos())
+    assert restoreflow.run_restore(stack, STAMP, apply=True) == 1
+    assert message in capsys.readouterr().err
+    assert START_WRITERS in stack.calls
+    assert not any("DROP DATABASE" in call for call in stack.calls)
+
+
+@pytest.mark.parametrize(("listed", "status"), [("0\n", 0), ("2\n", 1), (False, 1)])
+def test_without_an_answer_from_the_photo_program_the_database_decides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, listed: object, status: int
+) -> None:
+    """An image from before the photo copy prints nothing when asked to put photos back."""
+
+    class Older(Databases):
+        def __call__(self, call: str) -> object:
+            if "journal_attachments" in call:
+                return listed
+            return b"" if IMPORT_PHOTOS in call else super().__call__(call)
+
+    _answer(monkeypatch, "p")
+    stack = _stack(tmp_path, Older())
+    assert restoreflow.run_restore(stack, STAMP, apply=True) == status

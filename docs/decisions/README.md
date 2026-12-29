@@ -10,7 +10,7 @@ their evidence as files in this repository. Replaced log entries are in the [arc
 | Label      | Meaning                                                                                                                                                 |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `D-NNN`    | A numbered entry in the [decision log](log.md). Code comments, tests and documents cite it, for example `D-083`. The number is stable and never reused. |
-| `ADR-NNN`  | A numbered architecture decision record in [`adr/`](adr/). Every ADR is also entered in the log under its own `D-NNN`.                                  |
+| `ADR-NNN`  | A numbered architecture decision record in [`adr/`](adr/). Most ADRs are also entered in the log under their own `D-NNN`.                                  |
 | Accepted   | The decision is in force.                                                                                                                               |
 | Delivered  | The decision has been built.                                                                                                                            |
 | Superseded | A later decision replaced it. The entry names which one and lives in the [archive](archive.md).                                                         |
@@ -53,6 +53,7 @@ The records are the files in [`adr/`](adr/); the [index](#adr-index) below lists
 | [ADR-015](adr/ADR-015-communications-send-approval.md)          | Accepted              | Communications: the host sends, Sidekick holds the approved draft                       |
 | [ADR-016](adr/ADR-016-device-tool-gateway.md)                   | Accepted              | A paired device reaches the curated MCP tools through reviewed device tool routes       |
 | [ADR-017](adr/ADR-017-notification-boundary.md)                 | Proposed              | Other apps' notifications are handled on the phone; Claude reads them on request        |
+| [ADR-018](adr/ADR-018-health-data-boundary.md)                  | Proposed              | Health data: separate, consented, deletable, and never an automatic effect              |
 
 ## Numbering
 

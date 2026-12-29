@@ -4,7 +4,8 @@
   architecture, and corrected 2026-11-11 (the companion routes exist only when `SIDEKICK_COMPANION_ENABLED=true`); the
   decision is unchanged. Amended 2026-11-15 (D-095): the app may also create and edit Work records; see
   "Amendment 2026-11-15" below. Amended 2026-11-24: Start and the suggestion inbox on the phone; see
-  "Amendment 2026-11-24" below.
+  "Amendment 2026-11-24" below. Later amendments: 2026-12-11 (acting on a reminder; a watch app) and
+  2026-12-25 (Communications matters and the trash); addendum 2026-12-28.
 - Date: 2026-11-08
 - Owners: Sidekick application maintainers
 
@@ -370,3 +371,7 @@ leaves it.
 - Tests: `backend/tests/api/test_companion*.py`, `frontend/tests/mobile/mobile-companion-transport.test.ts`,
   `frontend/android/app/src/test/kotlin/com/roadlake/sidekick/`.
 - Related decisions: D-052, D-075, D-077 to D-084 in the [decision log](../log.md).
+
+## Addendum 2026-12-28: the Library room
+
+The amendment of 2026-12-11 says that the app has no Library room. It has one since then, under More.

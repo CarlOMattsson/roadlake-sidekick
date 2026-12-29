@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session, aliased, sessionmaker
 
 from sidekick.communications.context_store import ContextStore
 from sidekick.communications.delivery import (
+    APPROVAL_TTL,
     ATTEMPT_TIMEOUT,
     SENT_TEXT_TTL,
     approval_is_valid,
@@ -678,9 +679,12 @@ class CommunicationStore(ContextStore, DeliveryStore):
 
     @staticmethod
     def drafts_changed_since(
-        session: Session, owner_id: UUID, since: datetime, limit: int
+        session: Session, owner_id: UUID, since: datetime, now: datetime, limit: int
     ) -> list[Draft]:
-        """Drafts of live matters whose `updated_at` is after `since`, oldest change first."""
+        """Drafts of live matters that may read differently than at `since`, oldest row change
+        first: those written after it, and approved ones that no write to the draft touched, since
+        the approval ran out between `since` and `now` or the message the reply answers was
+        refreshed after `since`."""
 
         rows = session.execute(
             select_drafts()
@@ -693,7 +697,19 @@ class CommunicationStore(ContextStore, DeliveryStore):
             )
             .where(
                 CommunicationDraftRow.owner_id == owner_id,
-                CommunicationDraftRow.updated_at > since,
+                or_(
+                    CommunicationDraftRow.updated_at > since,
+                    and_(
+                        CommunicationDraftRow.state == DraftState.APPROVED.value,
+                        or_(
+                            and_(
+                                CommunicationDraftRow.approved_at >= since - APPROVAL_TTL,
+                                CommunicationDraftRow.approved_at < now - APPROVAL_TTL,
+                            ),
+                            ExternalReferenceRow.updated_at > since,
+                        ),
+                    ),
+                ),
                 CommunicationItemRow.trashed_at.is_(None),
             )
             .order_by(CommunicationDraftRow.updated_at, CommunicationDraftRow.id)

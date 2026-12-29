@@ -90,6 +90,7 @@ def spec_from_columns(row: AutomationRow) -> AutomationSpecV1:
             "max_suggestions_per_run": row.max_suggestions_per_run,
             "run_budget_microusd": row.run_budget_microusd,
             "model_tier": row.model_tier,
+            "reads_priorities": row.reads_priorities,
         }
     )
 

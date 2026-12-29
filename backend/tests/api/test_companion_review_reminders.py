@@ -19,7 +19,11 @@ from sqlalchemy import select, text
 
 from sidekick.api.app import create_app
 from sidekick.companion.push_reminder_store import SqlReminderStore
-from sidekick.companion.push_reminders import ReminderScheduler, ReminderService
+from sidekick.companion.push_reminders import (
+    ReminderScheduler,
+    ReminderService,
+    reminder_policy,
+)
 from sidekick.shared.persistence.models import PushOutboxRow, PushReminderRow
 from sidekick.work.persistence.store import SqlWorkStore
 from tests.db import database_factory
@@ -29,6 +33,7 @@ from tests.support.library_rows import insert_fact
 from tests.support.review_rows import insert_card, insert_log, insert_settings
 from tests.support.settings import make_settings
 
+POLICY = reminder_policy(make_settings())
 SECRET = "Hemlig kortfråga 7Q"
 # 18:00 in Stockholm (UTC+1): the default time of the reminder.
 EVENING = datetime(2026, 11, 9, 17, 0, tzinfo=UTC)
@@ -68,7 +73,7 @@ def setup(
     token, _device = subscribed(client, app, user_id)
     clock = clock or Clock(EVENING)
     container = app.state.container
-    container.reminders = ReminderService(SqlReminderStore(factory_of(app)), clock=clock)
+    container.reminders = ReminderService(SqlReminderStore(factory_of(app)), POLICY, clock=clock)
     if settings is not None:
         with factory_of(app).begin() as session:
             insert_settings(session.connection(), str(user_id), **{"enabled": True, **settings})

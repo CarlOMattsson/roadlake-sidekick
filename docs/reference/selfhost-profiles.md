@@ -38,6 +38,7 @@ The base stack needs no profile. Add profiles to the same `docker compose --env-
 | `update.sh` | Updates to a signed, digest-pinned image, with an encrypted snapshot first. See [Update](../operate/update.md). Its free-space check and snapshot pruning run from `tools/workctl` in the same checkout (`python3`). |
 | `restore.sh` | Restores one owner, with the photo files, from an encrypted backup or a plain export. See [Backup and restore](../operate/backup-and-restore.md). |
 | `offsite.sh`, `offsite.py`, `offsite.env.example` | The optional off-site copy of the encrypted backups to rclone or a folder, with retention, a freshness check and `restore.sh --from-offsite`. Needs the host's `python3` (3.9 or newer, standard library only). See [Keep an off-site copy of your backups](../operate/offsite-backup.md). |
+| `watchdog.py`, `watchdog.env.example`, `sidekick-watchdog.service.example`, `sidekick-watchdog.timer.example` | The optional watchdog: it tells you when the public address, the database, a worker or a backup stops working. Needs the host's `python3` and `tools/workctl` from the same checkout. See [Get told when the server is down](../operate/watchdog.md). |
 | `restore-ownership.sql` | Gives each object back its owner after a plain SQL dump has been restored. |
 | `snapshot_crypto.py` | Encrypts and decrypts the database snapshots that `update.sh` takes. |
 | `update_policy.py` | The decisions of `update.sh` (versions, migration class, rollback, recovery). Needs the host's `python3` (3.9 or newer, standard library only). |

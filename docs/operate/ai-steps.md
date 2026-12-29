@@ -18,6 +18,8 @@ Some steps of a task can be done by AI: a first draft, research, a summary, a ch
 
 ## Give Claude Code its own token
 
+This route needs an instance in the developer mode `pat` ([QUICKSTART.md](../../QUICKSTART.md)). A server that signs in through GitHub refuses personal tokens on `/mcp`, as [Connect Claude](connect-claude.md) explains; there, [run the steps on your server](#run-ai-steps-on-your-server) instead.
+
 Claude Code needs a personal token with the scope `ai:run`. That scope is opt-in: no ordinary token has it. Create a token with only what the run needs:
 
 ```bash
@@ -30,8 +32,6 @@ uv run --project backend sidekick-admin create-token --user-id <USER_UUID> --lab
 
 > **Warning: never give the model a token with both `ai:run` and `tasks:write`.** Together they let one client run a step, report its own result and then accept it, and approve or edit the plan it runs. That removes the review that keeps you in charge. The local stdio connection carries every scope, so a model reached over stdio has both powers: use stdio only for clients you trust with the whole account, and use this limited token for the client that runs steps.
 
-A personal token works only in the developer mode `pat`. On a server that signs in through GitHub, `/mcp` refuses it, as [Connect Claude](connect-claude.md) explains, so this route is not available there.
-
 ## Connect Claude Code
 
 Put the server in a file in the folder where you run Claude Code, for example sidekick.mcp.json. The token stays in an environment variable and never goes into the file:
@@ -41,7 +41,7 @@ Put the server in a file in the folder where you run Claude Code, for example si
   "mcpServers": {
     "sidekick": {
       "type": "http",
-      "url": "https://<your-domain>/mcp",
+      "url": "http://127.0.0.1:8000/mcp/",
       "headers": {
         "Authorization": "Bearer ${SIDEKICK_AI_TOKEN}"
       }
@@ -50,7 +50,7 @@ Put the server in a file in the folder where you run Claude Code, for example si
 }
 ```
 
-The server name `sidekick` gives the prefix `mcp__sidekick__` to the tools and the slash command. `url` is the `/mcp` address of your server, as in [Connect Claude](connect-claude.md).
+The server name `sidekick` gives the prefix `mcp__sidekick__` to the tools and the slash command. `url` is the `/mcp/` address of the local developer instance.
 
 ## Run the steps
 

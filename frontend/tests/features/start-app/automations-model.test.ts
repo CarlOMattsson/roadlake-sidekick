@@ -198,6 +198,28 @@ describe("one automation", () => {
     ).toBe("New contacts and new tasks");
   });
 
+  it("says whether a run reads the owner's priorities, both ways", () => {
+    const fact = (record: typeof morning, t: typeof sv) =>
+      factsOf(record, t).find((item) => item.key === "priorities");
+    const reading = { ...morning, reads_priorities: true };
+    expect(fact(morning, sv)).toEqual({
+      key: "priorities",
+      label: "Dina prioriteringar",
+      value: "Läser dem inte",
+      note: undefined,
+    });
+    expect(fact(morning, en)?.value).toBe("Does not read them");
+    expect(fact(reading, sv)).toMatchObject({
+      value: "Läser dem",
+      note: "För att välja vad den föreslår först. Den kan inte ändra dem.",
+    });
+    expect(fact(reading, en)).toMatchObject({
+      label: "Your priorities",
+      value: "Reads them",
+      note: "To choose what to propose first. It cannot change them.",
+    });
+  });
+
   it("finds its runs in the report", () => {
     const own = reportOf(report, morning.id);
     expect(countsLine(own.counts!, sv)).toBe(

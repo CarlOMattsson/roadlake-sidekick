@@ -43,12 +43,16 @@ from tests.support.journal_drafts import seed_entry_draft
 from tests.support.settings import make_settings
 
 #: Write tools the scenario exercises that commit no audit row, each with the reason. Only shrinks:
-#: a tool that starts to audit fails the test until it is removed here. Empty: every write tool
-#: audits, except the one below.
+#: a tool that starts to audit fails the test until it is removed here. Every write tool audits,
+#: except those below.
 NO_AUDIT: dict[str, str] = {
     "answer_review": (
         "an answer is a row of the answer log (card, grade, time, the app's key, channel) and that "
         "log is its record; the use case audits no answer, so as to repeat none of it elsewhere"
+    ),
+    "set_day_pace": (
+        "today's pace is kept in its own row for one day and nowhere else (ADR-018, section 10); "
+        "audit rows cannot be deleted, so they would be a history of it"
     ),
 }
 
@@ -1236,6 +1240,8 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
             "suspend_review_card", {"idempotency_key": key + "reviewsuspend", "card_id": card}
         )
         await call("trash_review_fact", {"idempotency_key": key + "libtrash", "fact_id": kept})
+
+        await call("set_day_pace", {"idempotency_key": key + "daypace", "pace": "calmer"})
 
         # The webhook token made before the scenario started is revoked once the owner confirms.
         await call(

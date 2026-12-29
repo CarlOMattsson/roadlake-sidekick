@@ -211,6 +211,7 @@ class NextStepTasksSource:
                     follow_up_at=row.follow_up_at,
                     actionable_now=row.actionable_now,
                     tier=None,
+                    estimated_minutes=row.estimated_minutes,
                 )
                 for row in rows
             ],

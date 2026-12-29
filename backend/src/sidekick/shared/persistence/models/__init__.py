@@ -63,6 +63,7 @@ from .contacts import (
     ProjectContactRow,
     TaskContactRow,
 )
+from .day_pace import DayPaceRow
 from .identity import PersonalAccessTokenRow, UserRow, WebhookTokenRow
 from .journal import (
     DailyJournalSummaryEntryRow,
@@ -163,6 +164,7 @@ __all__ = [
     "DailyJournalSummaryRow",
     "Date",
     "DateTime",
+    "DayPaceRow",
     "DeclarativeBase",
     "DomainEventRow",
     "DomainRow",

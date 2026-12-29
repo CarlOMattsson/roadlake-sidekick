@@ -27,6 +27,7 @@ from sidekick.start.domain.next_step import (
     TaskCandidate,
     choose,
 )
+from sidekick.start.domain.pace import USUAL, DayPace
 
 TASKS_READ = "tasks:read"
 COMMUNICATIONS_READ = "communications:read"
@@ -148,6 +149,7 @@ def compose_next_step(
     zone: tzinfo,
     sources: NextStepSources,
     on_failure: Callable[[Exception], None],
+    pace: DayPace = USUAL,
 ) -> StartNextStep | None:
     """The part, or None when the actor may read neither source (nothing is then said at all)."""
 
@@ -175,7 +177,7 @@ def compose_next_step(
         except Exception as error:
             on_failure(error)
             skipped.append("communications")
-    selection = choose(tasks, matters, now=now, zone=zone)
+    selection = choose(tasks, matters, now=now, zone=zone, pace=pace)
     items = [_item(actor, choice, sources.tasks, on_failure) for choice in selection.choices]
     if capped and not items and "tasks" not in skipped:
         skipped.append("tasks")  # the bounded read could not see every Task, so "nothing" is untrue

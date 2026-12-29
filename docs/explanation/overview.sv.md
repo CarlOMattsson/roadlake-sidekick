@@ -18,7 +18,7 @@ flowchart LR
         mcp["FastMCP-verktyg<br/>monterade i FastAPI"]
         companion["Companion-vägar<br/>/companion/v1"]
         usecases["Delade användningsfall"]
-        workers["Workers<br/>automation · minne · push · backup"]
+        workers["Workers<br/>automation · minne · push · backup · ai"]
     end
     pg[("PostgreSQL<br/>poster, identitet, händelser")]
     hindsight["Hindsight (valfritt)<br/>härlett minne"]
@@ -37,8 +37,8 @@ flowchart LR
     workers -. påminnelser .-> ntfy -.-> android
 ```
 
-- **Claude är huvudgränssnittet.** Claude anropar ett kurerat urval MCP-verktyg. Rummen (Arbete, Dagbok,
-  Kontakter, Inköp, Kontroll) är MCP-appar som Claude visar i en sandlåda och som bara når servern via värdens
+- **Claude är huvudgränssnittet.** Claude anropar ett kurerat urval MCP-verktyg. Rummen (Start, Arbete, Dagbok,
+  Inköp, Kontakter, Kontroll och, när de är påslagna, Kommunikation och Bibliotek) är MCP-appar som Claude visar i en sandlåda och som bara når servern via värdens
   brygga. Sidekick har inget eget webbgränssnitt. Se
   [MCP Apps as Sidekick's product frontend](architecture/mcp-apps.md) (engelska). Varje verktyg, med sina behörigheter och parametrar, finns i
   [referensen för MCP-verktygen](../reference/mcp/index.md) (engelska).
@@ -49,8 +49,8 @@ flowchart LR
   med en parkopplad enhetsnyckel som går att återkalla, inte med MCP-ändpunkten
   ([ADR-005](../decisions/adr/ADR-005-native-android-app.md)).
 - **Workers** är egna processer från samma image: automationsworkern gör förfallna återkommande processer till
-  uppgifter, och de valfria minnes-, push- och backupworkers håller Hindsight i takt, levererar påminnelser
-  efter commit och skriver krypterade ägarexporter.
+  uppgifter, och de valfria minnes-, push-, backup- och ai-workers håller Hindsight i takt, levererar påminnelser
+  efter commit, skriver krypterade ägarexporter och kör godkända AI-steg och automationskontrollen.
 - **Minnet är härlett och går att bygga om.** Hindsight matas från dina poster, det som hämtas kontrolleras mot
-  aktuellt läge i PostgreSQL och ger aldrig någon behörighet. Sidekick anropar själv ingen språkmodell; Hindsight
-  anropar den modelltjänst du konfigurerar för det.
+  aktuellt läge i PostgreSQL och ger aldrig någon behörighet. Sidekick anropar en språkmodell bara i den valfria `ai`-workern (AI-steg du kör och
+  automationskontrollen); Hindsight anropar den modelltjänst du konfigurerar för det.

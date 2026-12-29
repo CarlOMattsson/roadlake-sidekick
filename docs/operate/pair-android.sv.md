@@ -11,11 +11,13 @@ Ladda ner den signerade Android-appen eller bygg den ur källkoden, installera d
 Appen är en andra yta mot samma Sidekick-server, bredvid Claude. Den pratar med serverns companion-rutter
 under `/companion/v1/` och inget annat.
 
-Appen skapar och ändrar uppgifter, ändrar projekt och lägger uppgifter, dagboksinlägg och varor i papperskorgen. Den skapar eller omstrukturerar inte projekt, kör ingen AI och pratar inte med Claude: det gör du i Claude. Den
-har ingen QR-läsare och ingen kamerabehörighet: kopplingskoden skrivs, klistras in eller kommer med en kopplingslänk. Den säkerhetskopierar
-eller flyttar inte sin inloggningsuppgift (`android:allowBackup="false"`). Den kräver Android 7.0 eller nyare
-(`minSdk` 24). Android 13 och nyare frågar en gång om lov att visa aviseringar, efter parkopplingen. Det finns
-ingen iOS-app.
+Vad du kan göra i den, och vad som ligger kvar i Claude, står i guiden: [Android-appen](../guide/android-app.sv.md).
+Den skickar aldrig något meddelande och pratar inte med Claude.
+
+Den har ingen QR-läsare och ingen kamerabehörighet: kopplingskoden skrivs, klistras in eller kommer med en
+kopplingslänk. Den säkerhetskopierar eller flyttar inte sin inloggningsuppgift (`android:allowBackup="false"`). Den
+kräver Android 7.0 eller nyare (`minSdk` 24). Android 13 och nyare frågar en gång om lov att visa aviseringar, efter
+parkopplingen. Det finns ingen iOS-app.
 
 ## Ladda ner den signerade appen
 
@@ -37,7 +39,7 @@ först och para ihop igen.
 | JDK | 21 (CI använder Temurin 21; Kotlin-målet är JVM 21) | `.github/workflows/ci.yml`, `frontend/android/app/build.gradle` |
 | Android SDK | Plattform 36 (`compileSdk` och `targetSdk` är 36) | `frontend/android/variables.gradle` |
 | Node.js | 22 (CI låser 22.23.4) med npm 10 | `.node-version`, `frontend/package.json` |
-| Gradle | 8.14.3, hämtas av wrappern (`./gradlew`) | `frontend/android/gradle/wrapper/gradle-wrapper.properties` |
+| Gradle | 9.9.4, hämtas av wrappern (`./gradlew`) | `frontend/android/gradle/wrapper/gradle-wrapper.properties` |
 
 Peka ut SDK:n för Gradle med `ANDROID_HOME`, eller med `sdk.dir=<path>` i en fil som heter `local.properties` i frontendens mapp `android`
 (filen ignoreras av git). Första bygget hämtar Gradle och beroendena för Android och Kotlin från Googles och

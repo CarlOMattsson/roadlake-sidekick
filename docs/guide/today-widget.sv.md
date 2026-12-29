@@ -6,10 +6,6 @@
 
 Idag-widgeten visar dagens uppgifter på hemskärmen i Android. Påminnelserna säger till på morgonen och strax innan något ska göras. Båda hör till [Android-appen](android-app.sv.md).
 
-:::note[Första versionen]
-Widgeten och påminnelserna hör till Android-appen, som används dagligen på en riktig telefon.
-:::
-
 ## Lägg till widgeten
 
 1. Para ihop appen med din server.
@@ -34,6 +30,8 @@ Utan licensnyckel visar widgeten ett litet mynt i sitt huvud. Det är påminnels
 
 - **Morgonsammanfattningen** kommer på morgonen, men bara om något ska göras idag eller är försenat.
 - **Snart dags** kommer en stund innan en uppgift med klockslag ska göras.
+- **Repetition** (ännu inte släppt): har du slagit på repetitionen och dess påminnelse kommer högst en om dagen, med
+  antalet kort att repetera och ingen text.
 
 Ingenting aviseras under de tysta timmarna på kvällen och natten. Tiderna ställs in på servern.
 
@@ -43,9 +41,17 @@ Påminnelserna går via UnifiedPush, ett öppet sätt att väcka en app, och app
 
 Det som skickas är en väckning utan innehåll. Telefonen vaknar, hämtar det som är aktuellt från din server och visar notisen själv. Vad som syns på låsskärmen följer telefonens egen inställning.
 
-En påminnelse om en uppgift har två knappar, **Klar** och **Imorgon**. De fungerar utan att appen öppnas, också på en klocka som visar telefonens notiser. Imorgon flyttar uppgiften till nästa dag och behåller klockslaget om den har ett. Saknar telefonen nät väntar trycket och skickas senare. Har uppgiften ändrats på annat håll under tiden ändras ingenting, och en notis säger det.
+En påminnelse om en uppgift har tre knappar, **Klar**, **Imorgon** och **Om 15 min**. De fungerar utan att appen öppnas, också på en klocka som visar telefonens notiser. Imorgon flyttar uppgiften till nästa dag och behåller klockslaget om den har ett. Saknar telefonen nät väntar trycket och skickas senare. Har uppgiften ändrats på annat håll under tiden ändrar Klar och Imorgon ingenting, och en notis säger det.
 
-Servern behöver vara uppdaterad för att knapparna ska visas. En telefon som kopplades med appens förval får rätten att flytta uppgifter när servern startar; en enhet som kopplades med en egen, smalare lista visar bara Klar tills den fått rätten. [Så ger du den](../operate/pair-android.sv.md).
+**Om 15 min** visar samma påminnelse igen en kvart efter att du tryckte. Själva uppgiften ändras inte, inte heller datumet.
+
+- Trycker du flera gånger blir det ändå en enda ny påminnelse.
+- Har uppgiften under tiden bockats av, flyttats till en annan tid, arkiverats eller lagts i papperskorgen kommer påminnelsen inte tillbaka, var det än gjordes.
+- En påminnelse som skulle komma tillbaka under de tysta timmarna väntar tills de är slut.
+- En påminnelse kan skjutas upp i högst ett dygn, räknat från att den först kom. Ett tryck som skulle ta tillbaka den senare än så nekas: påminnelsen ligger kvar, och en notis säger att den inte kunde skjutas upp.
+- Tills servern har tagit emot trycket ligger påminnelsen kvar, och en notis säger att det inte är skickat. Når telefonen fram först när kvarten har gått kommer påminnelsen tillbaka direkt.
+
+Servern behöver vara uppdaterad för att knapparna ska visas. En telefon som kopplades med appens förval får rätten att flytta uppgifter när servern startar; en enhet som kopplades med en egen, smalare lista visar ingen Imorgon-knapp förrän den fått rätten. [Så ger du den](../operate/pair-android.sv.md).
 
 ## Slå på påminnelser
 

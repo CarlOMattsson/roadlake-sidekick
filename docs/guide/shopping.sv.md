@@ -36,7 +36,7 @@ Tryck på varans rad, bredvid ringen. Då öppnas varans formulär, där du änd
 
 ## Markera en vara som present
 
-Under "Fler fält" kopplar "Presentmottagare (valfritt)" varan till en av dina kontakter. Sök fram kontakten med "Sök kontakt" och välj den. Formuläret visar mottagarens namn när sessionen får läsa kontakter (`contacts:read`), annars står det "Nuvarande mottagare". Sökningen kräver rummet Kontakter och finns inte i Android-appen, som behåller en mottagare som redan är satt.
+Under "Fler fält" kopplar "Presentmottagare (valfritt)" varan till en av dina kontakter. Sök fram kontakten med "Sök kontakt" och välj den. Formuläret visar mottagarens namn när sessionen får läsa kontakter (`contacts:read`), annars står det "Nuvarande mottagare". Sökningen kräver rummet Kontakter och rätten att läsa kontakter; den finns även i Android-appen.
 
 ## Skapa, byt namn på eller arkivera en lista
 

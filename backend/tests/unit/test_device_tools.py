@@ -24,7 +24,7 @@ from sidekick.companion.device_tools import (
     OPTIONAL_SCOPE_CAPABILITY,
     DeviceTool,
 )
-from sidekick.companion.operations import CapabilityMissing
+from sidekick.companion.operations import START_READ, CapabilityMissing
 from sidekick.mcp.change_source import OWNER_DECISION_META, REQUIRES_APP_META
 from sidekick.mcp.connections import MAX_CAPABILITIES
 from sidekick.mcp.decision_ticket import TICKET_REQUIRED_META
@@ -75,6 +75,9 @@ def test_a_write_row_also_needs_the_read_capability_its_reply_needs() -> None:
     # The Work write capability predates the device tools and its room reads with the capability
     # that reads Tasks; every other room reads with `<its own name>:read`.
     read_of_room = {"companion:work": "companion:tasks:read"}
+    # Today's pace borrows the write right of the ready conversations, but its reply is Start's
+    # state, which the capability that reads Start opens and `companion:ready:read` does not.
+    read_of_row = {"set_day_pace": START_READ.capability}
     for tool in DEVICE_TOOLS.values():
         if tool.name in WRITE_REPLY_READ_SCOPES:
             reply_scope = WRITE_REPLY_READ_SCOPES[tool.name]
@@ -82,7 +85,8 @@ def test_a_write_row_also_needs_the_read_capability_its_reply_needs() -> None:
             # The read capability of the row's own room (`companion:ready:read` for the room's
             # writes, whatever the application scope of its reply is called).
             room = tool.capability.rsplit(":", 1)[0]
-            assert tool.also == read_of_room.get(room, f"{room}:read"), tool.name
+            of_room = read_of_room.get(room, f"{room}:read")
+            assert tool.also == read_of_row.get(tool.name, of_room), tool.name
 
 
 def _implied_class(tool: dict[str, Any]) -> str:
@@ -152,6 +156,18 @@ def test_the_actor_of_a_row_holds_a_scope_it_only_may_use_when_a_capability_open
         for scope in maybe & set(OPTIONAL_SCOPE_CAPABILITY):
             if OPTIONAL_SCOPE_CAPABILITY[scope] in held:
                 assert scope in scopes, (tool.name, scope)
+
+
+def test_todays_pace_opens_only_with_the_capability_that_reads_start() -> None:
+    reply_scope = WRITE_REPLY_READ_SCOPES["set_day_pace"]
+    assert reply_scope in START_READ.application_scopes
+    tool = DEVICE_TOOLS["set_day_pace"]
+
+    ready_only = _credential("companion:ready:read", "companion:ready:write")
+    with pytest.raises(CapabilityMissing):
+        device_tool_actor(ready_only, tool)
+    actor = device_tool_actor(_credential("companion:ready:write", START_READ.capability), tool)
+    assert actor.scopes == {"start:write", reply_scope}
 
 
 def test_a_scope_with_no_device_capability_is_never_given_as_an_optional_part() -> None:

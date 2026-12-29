@@ -611,3 +611,110 @@ def test_the_part_holds_titles_and_ids_and_nothing_a_matter_or_a_draft_says() ->
     }
     assert part.items[0].ref == f"matter:{matter.id}"
     assert "note" not in text and "body" not in text and "sender" not in text
+
+
+# --- today's pace ------------------------------------------------------------------------------
+
+LATER_TODAY = NOW + timedelta(hours=6)
+
+
+def _paced_ids(
+    pace: Any, tasks: list[TaskCandidate], matters: Sequence[MatterCandidate] = ()
+) -> list[UUID]:
+    selection = choose(tasks, list(matters), now=NOW, zone=ZONE, pace=pace)
+    return [choice.id for choice in selection.choices]
+
+
+def _ranked_today(*minutes: int | None) -> list[TaskCandidate]:
+    return [
+        _task(n, due_at=LATER_TODAY, estimated_minutes=value)
+        for n, value in enumerate(minutes, start=1)
+    ]
+
+
+def test_without_a_choice_the_order_is_the_one_without_a_pace() -> None:
+    tasks = [
+        *_ranked_today(90, 10, None, 30),
+        _task(5, tier="top", estimated_minutes=5),
+        _task(6, due_at=NOW - timedelta(days=30), estimated_minutes=480),
+    ]
+    matters = [_matter(1, follow_up_on=TODAY), _matter(2, draft=_draft(2))]
+
+    plain = choose(tasks, matters, now=NOW, zone=ZONE)
+
+    assert choose(tasks, matters, now=NOW, zone=ZONE, pace="usual") == plain
+
+
+def test_pace_orders_by_estimate_only_among_otherwise_equal_tasks() -> None:
+    tasks = _ranked_today(30, 10, 90)
+
+    assert _paced_ids("usual", tasks) == [_id(1), _id(2), _id(3)]
+    assert _paced_ids("calmer", tasks) == [_id(2), _id(1), _id(3)]
+    assert _paced_ids("extra", tasks) == [_id(3), _id(1), _id(2)]
+
+
+def test_a_task_without_an_estimate_keeps_its_place_and_is_never_the_smallest() -> None:
+    tasks = _ranked_today(30, None, 10, 90)
+
+    assert _paced_ids("calmer", tasks) == [_id(3), _id(2), _id(1)]
+    assert _paced_ids("extra", tasks) == [_id(4), _id(2), _id(1)]
+    assert _paced_ids("calmer", _ranked_today(None, None, None)) == [_id(1), _id(2), _id(3)]
+
+
+def test_pace_can_bring_a_later_task_into_the_three_cards() -> None:
+    tasks = _ranked_today(60, 60, 60, 15)
+
+    assert _id(4) not in _paced_ids("usual", tasks)
+    assert _paced_ids("calmer", tasks) == [_id(4), _id(1), _id(2)]
+
+
+def test_no_deadline_follow_up_or_tier_is_passed_on_any_pace() -> None:
+    tasks = [
+        _task(1, due_at=NOW - timedelta(hours=2), estimated_minutes=480),
+        _task(2, due_at=NOW - timedelta(hours=1), estimated_minutes=1),
+        _task(3, due_at=LATER_TODAY, estimated_minutes=480),
+        _task(4, due_at=NOW + timedelta(days=1), estimated_minutes=1),
+        _task(5, tier="top", estimated_minutes=480),
+        _task(6, tier="important", estimated_minutes=1),
+    ]
+    for pace in ("calmer", "extra"):
+        assert _paced_ids(pace, tasks[:4]) == [_id(1), _id(2), _id(3)], pace
+        assert _paced_ids(pace, tasks[3:]) == [_id(4), _id(5), _id(6)], pace
+
+
+def test_equal_tier_ranked_tasks_follow_the_pace_and_a_matter_keeps_its_place() -> None:
+    tasks = [
+        _task(1, tier="important", estimated_minutes=60),
+        _task(2, tier="important", estimated_minutes=15),
+    ]
+    matters = [_matter(1, draft=_draft(1), tier="important")]
+
+    assert _paced_ids("usual", tasks, matters) == [_id(1), _id(2), _id(1001)]
+    assert _paced_ids("calmer", tasks, matters) == [_id(2), _id(1), _id(1001)]
+
+
+def test_a_task_that_a_matter_of_its_group_names_keeps_its_place() -> None:
+    tasks = [
+        _task(n, tier="important", estimated_minutes=minutes)
+        for n, minutes in enumerate((60, 45, 15), start=1)
+    ]
+    matters = [_matter(1, draft=_draft(1), tier="important", task_id=_id(1))]
+
+    assert _paced_ids("usual", tasks, matters) == [_id(1), _id(2), _id(3)]
+    assert _paced_ids("calmer", tasks, matters) == [_id(1), _id(3), _id(2)]
+
+
+def test_pace_uses_the_owners_day_at_the_date_boundary() -> None:
+    late = datetime(2026, 12, 16, 23, 30, tzinfo=ZONE)
+    # Both are due today in Stockholm; in UTC the second would already be another day's.
+    tasks = [
+        _task(1, due_at=datetime(2026, 12, 16, 23, 59, tzinfo=ZONE), estimated_minutes=60),
+        _task(2, due_at=datetime(2026, 12, 16, 23, 59, tzinfo=ZONE), estimated_minutes=5),
+    ]
+
+    selection = choose(tasks, [], now=late.astimezone(UTC), zone=ZONE, pace="calmer")
+
+    assert [(choice.id, choice.reason) for choice in selection.choices] == [
+        (_id(2), "due_today"),
+        (_id(1), "due_today"),
+    ]

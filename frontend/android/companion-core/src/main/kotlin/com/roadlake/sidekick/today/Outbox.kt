@@ -6,11 +6,12 @@ import org.json.JSONObject
 import java.io.IOException
 
 /**
- * What a queued write does. A kind that is [aTap] is one press on a Task outside the app (a notification, the widget, the
- * watch): it has no form to go back to, so a final refusal or an expiry is told and the entry leaves the queue, where any
- * other write stays as failed for the user to retry or remove. The wire name is what the file stores (and what the page calls it; the record writes are named
- * after the tool the room called); an entry without one is a [TASK_COMPLETION]. A [keyed] kind has no row yet, so one
- * write is told from another by its key. A kind that [sendsPayload] sends the request body the page built, as it is.
+ * What a queued write does. A kind that is [aTap] is one press outside the app (a notification, the widget, the
+ * watch): it has no form to go back to, so a final refusal or an expiry ends it and the entry leaves the queue, where any
+ * other write stays as failed for the user to retry or remove. A tap that is [onTask] changes a Task (it is in Today's
+ * rows, and one that is lost is counted and told); a snooze changes only a reminder. The wire name is what the file
+ * stores (and what the page calls it; the record writes are named after the tool the room called); an entry without one
+ * is a [TASK_COMPLETION]. A [keyed] kind has no row yet, so one write is told from another by its key. A kind that [sendsPayload] sends the request body the page built, as it is.
  * A kind that [mergesEdits] may take a second edit of the same row into the one still waiting to be sent.
  */
 enum class OutboxKind(
@@ -19,15 +20,16 @@ enum class OutboxKind(
     val sendsPayload: Boolean = false,
     val mergesEdits: Boolean = false,
     val aTap: Boolean = false,
+    val onTask: Boolean = false,
 ) {
     /** The widget's (and the app's) tick of a Task: `POST /companion/v1/tasks/{id}/complete`. */
-    TASK_COMPLETION("task", aTap = true),
+    TASK_COMPLETION("task", aTap = true, onTask = true),
 
     /**
      * A Task moved to a day: `POST /companion/v1/tasks/{id}/reschedule`. The day is in the body as a date, decided at the
      * tap: "tomorrow" would be another day when a request that waited for a network arrives after midnight.
      */
-    TASK_RESCHEDULE("reschedule_task", sendsPayload = true, mergesEdits = true, aTap = true),
+    TASK_RESCHEDULE("reschedule_task", sendsPayload = true, mergesEdits = true, aTap = true, onTask = true),
 
     /** A shopping item bought or put back in a shop without coverage: `POST /companion/v1/shopping/items/{id}/purchased`. */
     SHOPPING_PURCHASE("purchase"),
@@ -55,6 +57,13 @@ enum class OutboxKind(
      * as much about them as what they write, so it too is held only in the encrypted queue.
      */
     LIBRARY_CAPTURE("capture_to_library", keyed = true, sendsPayload = true),
+
+    /**
+     * A due reminder asked to come back in a while: `POST /companion/v1/reminders/{id}/snooze`. The row is the reminder.
+     * The body names the showing that was snoozed and when it was pressed, so a press that waited offline still counts
+     * from the press and one delivered twice is one snooze.
+     */
+    REMINDER_SNOOZE("snooze_reminder", sendsPayload = true, aTap = true),
     ;
 
     /** Whether the write holds what the user wrote in the journal or saved to read: held only in the encrypted queue, never in the outbox. */
@@ -137,6 +146,7 @@ class OutboxEntry(
             OutboxKind.JOURNAL_CREATE -> "/companion/v1/journal/entries"
             OutboxKind.JOURNAL_EDIT -> "/companion/v1/journal/entries/$subjectId/update"
             OutboxKind.LIBRARY_CAPTURE -> "/companion/v1/library/captures"
+            OutboxKind.REMINDER_SNOOZE -> "/companion/v1/reminders/$subjectId/snooze"
         }
 
     /** The JSON body of the request: the version, and for a purchase the asked state. */
@@ -220,6 +230,16 @@ class Outbox(
     fun enqueueReschedule(taskId: String, version: Int, day: String, idempotencyKey: String, holdMillis: Long = 0L): OutboxEntry? {
         val body = JSONObject().put("version", version).put("day", day).toString()
         return add(OutboxKind.TASK_RESCHEDULE, taskId, version, idempotencyKey, purchased = false, payload = body, holdMillis = holdMillis)
+    }
+
+    /**
+     * Adds the snooze of a reminder: [showing] is the `scheduled_for` of the notification that was pressed, [pressedAt] the
+     * time of the press. The same press again keeps the first; a press on a later showing replaces one still waiting. Null
+     * when it is not safely kept.
+     */
+    fun enqueueSnooze(reminderId: String, showing: String, pressedAt: String, idempotencyKey: String): OutboxEntry? {
+        val body = JSONObject().put("scheduled_for", showing).put("pressed_at", pressedAt).toString()
+        return add(OutboxKind.REMINDER_SNOOZE, reminderId, 0, idempotencyKey, purchased = false, payload = body)
     }
 
     /**
@@ -357,6 +377,11 @@ class Outbox(
                 },
             )
         }
+        if (kind == OutboxKind.REMINDER_SNOOZE) {
+            current = current.copy(
+                entries = current.entries.filterNot { it.kind == kind && sameTask(it) && it.idempotencyKey != idempotencyKey },
+            )
+        }
         // A row has one pending write per kind; a write with no row yet is told by its key.
         val same: (OutboxEntry) -> Boolean =
             if (kind.keyed) {
@@ -437,7 +462,7 @@ class Outbox(
         val aged: (OutboxEntry) -> Boolean = {
             it.failure == null && (clock() - it.createdAtMillis > MAX_AGE_MILLIS || !it.keyStillSafe(clock()))
         }
-        val droppedTasks = all.entries.count { aged(it) && it.kind.aTap }
+        val droppedTasks = all.entries.count { aged(it) && it.kind.onTask }
         val rest = failStrandedUndos(
             all.entries.filterNot { aged(it) && it.kind.aTap }
                 .map { if (aged(it)) it.copy(failure = OutboxFailure.EXPIRED) else it },
@@ -589,7 +614,8 @@ class Outbox(
     fun dropRefusedTap(subjectId: String, idempotencyKey: String) {
         val all = read() ?: return
         val rest = all.entries.filterNot { it.matches(subjectId, idempotencyKey) }
-        if (rest.size != all.entries.size) write(all.copy(entries = rest, lostTaps = all.lostTaps + 1))
+        val lost = all.entries.count { it.matches(subjectId, idempotencyKey) && it.kind.onTask }
+        if (rest.size != all.entries.size) write(all.copy(entries = rest, lostTaps = all.lostTaps + lost))
     }
 
     /** The owner has been told of [seen] lost taps: they are no longer counted. False when it could not be saved. */

@@ -16,6 +16,7 @@ Everything is described in the comments of `compose.yaml`. The guides are in `do
 - [Update](../../docs/operate/update.md)
 - [Backup and restore](../../docs/operate/backup-and-restore.md)
 - [Empty the trash](../../docs/operate/empty-trash.md)
+- [Get told when the server is down](../../docs/operate/watchdog.md)
 - [Home machine with Tailscale Funnel](../../docs/start/self-hosted-server.md#first-start): `docker compose --env-file selfhost.env --profile tailscale up -d` publishes the API at your `ts.net` name; no router or firewall change.
 - [Compose profiles and files](../../docs/reference/selfhost-profiles.md): what each profile starts and what each file in this directory is for.
 

@@ -4,7 +4,8 @@
  *
  * A round is the cards the page had when the round began, at most three, in the server's order. It is never filled up:
  * a card that leaves (skipped here, or done somewhere else) is not replaced, and what the server recommends meanwhile
- * waits for the next round. Skipping is a note in the round and changes no record.
+ * waits for the next round. Skipping is a note in the round and changes no record. A new pace for the day is the one
+ * thing that re-orders a round: what was skipped or ticked keeps its place among the three, the rest follow the new order.
  */
 import { copyTime } from "../../mcp-apps/app-timezone";
 import { ROOT_VIEW } from "../../mcp-apps/nav-state";
@@ -26,19 +27,31 @@ export type NextStepSource = NextStep["skipped_sources"][number];
 /** What get_communication_item answers: the matter with its drafts, read when the owner opens a card's draft. */
 export type MatterRead = ToolResults["get_communication_item"];
 
+/** The owner's pace for today, as get_start sends it; `usual` when none was chosen. */
+export type DayPace = NonNullable<ToolResults["get_start"]["pace"]>;
+export const DAY_PACES: readonly DayPace[] = ["calmer", "usual", "extra"];
 /** Cards in one round, whatever the server sends. */
 export const ROUND_MAX = 3;
 
-/** One round: the day it belongs to, its cards by `ref` in the server's order, and those skipped here. */
+/**
+ * One round: the day it belongs to, the pace its order follows, its cards by `ref` in the server's order, and those
+ * skipped here.
+ */
 export type Round = {
   day: string;
+  pace: DayPace;
   refs: readonly string[];
   skipped: readonly string[];
 };
 
-export function newRound(day: string, items: readonly NextStepItem[]): Round {
+export function newRound(
+  day: string,
+  items: readonly NextStepItem[],
+  pace: DayPace = "usual",
+): Round {
   return {
     day,
+    pace,
     refs: items.slice(0, ROUND_MAX).map((item) => item.ref),
     skipped: [],
   };
@@ -46,15 +59,29 @@ export function newRound(day: string, items: readonly NextStepItem[]): Round {
 
 /**
  * The round the page is in: the held one while it is of this day, else a new one from the cards the server sent, or
- * none when it sent no card. A held round is returned as it is, so its cards are not replaced by a later answer.
+ * none when it sent no card. A held round of the same pace is returned as it is, so its cards are not replaced by a
+ * later answer. After a change of pace the cards skipped here or ticked done (`goneTasks`) stay in the round and the
+ * others come from the server's new order, never more than three in all.
  */
 export function roundFor(
   held: Round | undefined,
   day: string,
   items: readonly NextStepItem[],
+  pace: DayPace = "usual",
+  goneTasks: ReadonlySet<string> = new Set(),
 ): Round | undefined {
-  if (held && held.day === day) return held;
-  return items.length > 0 ? newRound(day, items) : undefined;
+  if (!held || held.day !== day)
+    return items.length > 0 ? newRound(day, items, pace) : undefined;
+  if (held.pace === pace) return held;
+  const passed = held.refs.filter(
+    (ref) =>
+      held.skipped.includes(ref) ||
+      (ref.startsWith("task:") && goneTasks.has(ref.slice("task:".length))),
+  );
+  const rest = items
+    .map((item) => item.ref)
+    .filter((ref) => !passed.includes(ref));
+  return { ...held, pace, refs: [...passed, ...rest].slice(0, ROUND_MAX) };
 }
 
 export function withSkipped(round: Round, ref: string): Round {

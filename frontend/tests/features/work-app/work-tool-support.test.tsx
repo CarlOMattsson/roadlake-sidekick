@@ -160,21 +160,29 @@ async function renderDetail(
       labels={workEn}
     />,
   );
+  // The Steps, the Contacts and the links are each read on their own.
   await screen.findByText(step.title);
   await screen.findByText(contact.display_name);
+  await screen.findByText("Offertmejlet");
+}
+
+/**
+ * The done control once it counts the open Step. The Steps list tells the Task its count after the list is drawn, so
+ * the Step being on screen does not yet mean that the button says so.
+ */
+function findDoneWithStep(): Promise<HTMLElement> {
+  return screen.findByRole("button", { name: workEn.markDoneWithSteps(1) });
 }
 
 describe("the Task detail where the host writes only the tick", () => {
   it("keeps every control when the host names no tools (Claude)", async () => {
     await renderDetail({});
+    expect(await findDoneWithStep()).toBeVisible();
     expect(screen.getByRole("button", { name: /^Change date/ })).toBeVisible();
     expect(
       screen.getByRole("button", {
         name: new RegExp(`^${hierarchyDetailLabelsEn.changeStatus}`),
       }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: workEn.markDoneWithSteps(1) }),
     ).toBeVisible();
     expect(
       screen.getByRole("button", { name: workEn.moreActions }),
@@ -196,9 +204,7 @@ describe("the Task detail where the host writes only the tick", () => {
 
   it("keeps only 'Mark as done' and the Step tick of the writes, and shows contacts and links read-only", async () => {
     await renderDetail(APP);
-    expect(
-      screen.getByRole("button", { name: workEn.markDoneWithSteps(1) }),
-    ).toBeVisible();
+    expect(await findDoneWithStep()).toBeVisible();
     // The read-only parts stay.
     expect(screen.getByText(step.title)).toBeVisible();
     expect(screen.getByText(contact.display_name)).toBeVisible();
@@ -290,6 +296,9 @@ describe("the Task detail where the host writes only the tick", () => {
     // update_task is refused whatever the change, but the step and contact tools are there.
     expect(screen.queryByRole("button", { name: /^Change date/ })).toBeNull();
     expect(screen.queryByRole("button", { name: workEn.markDone })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: workEn.markDoneWithSteps(1) }),
+    ).toBeNull();
     expect(screen.getByRole("button", { name: workEn.addStep })).toBeVisible();
     expect(screen.getByRole("checkbox")).toBeVisible();
     // The Task's ⋯ is there for "Ta bort uppgift" (the trash tools are answered) but holds no Redigera, which

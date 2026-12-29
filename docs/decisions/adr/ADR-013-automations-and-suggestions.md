@@ -205,3 +205,9 @@ quality measure and no longer a gate for enabling automations.
 
 Planned. The implementation lands in stages after this record (registry, runs and suggestions, then the checker, then the server
 pipeline); the section is completed with the paths when they exist.
+
+## Addendum 2026-12-28: what is built, and the sub-cap
+
+The default sub-cap for automations is 15 USD per month (`SIDEKICK_AI_AUTOMATION_MONTHLY_CAP_USD`), not the 10 USD
+written above. Of the server pipeline (stage C) only the check runs on the server; extract and propose are not built,
+and a client cannot start a server run.

@@ -7,6 +7,7 @@ import asyncio
 import logging
 import threading
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -22,6 +23,7 @@ from sidekick.api.companion import (
     PAIR_FAILURES_PER_CLIENT_PER_MINUTE,
     PAIR_FAILURES_PER_MINUTE,
     PAIR_RESERVE_PER_MINUTE,
+    create_companion_router,
 )
 from sidekick.companion.persistence import CompanionDeviceStore
 from sidekick.companion.service import CompanionDeviceService
@@ -52,6 +54,17 @@ from tests.support.settings import make_settings
 
 # What one client address can fail before it is refused: its own budget plus the shared reserve.
 SAME_CLIENT_BUDGET = PAIR_FAILURES_PER_CLIENT_PER_MINUTE + PAIR_RESERVE_PER_MINUTE
+
+
+@pytest.fixture
+def frozen_pairing_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stop the pairing budgets from refilling in an app built after this fixture, so that how long
+    the requests of a test take never changes which of them are refused."""
+
+    monkeypatch.setattr(
+        "sidekick.api.app.create_companion_router",
+        partial(create_companion_router, clock=lambda: 0.0),
+    )
 
 
 @pytest.mark.integration
@@ -258,6 +271,7 @@ def test_concurrent_exchanges_of_one_secret_create_exactly_one_device() -> None:
 
 
 @pytest.mark.integration
+@pytest.mark.usefixtures("frozen_pairing_clock")
 def test_failed_pairings_are_rate_limited_and_a_spent_budget_refuses_before_any_work(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -296,6 +310,7 @@ def test_failed_pairings_are_rate_limited_and_a_spent_budget_refuses_before_any_
 
 
 @pytest.mark.integration
+@pytest.mark.usefixtures("frozen_pairing_clock")
 def test_concurrent_bad_pairings_cannot_overshoot_the_failure_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -352,6 +367,7 @@ def test_concurrent_bad_pairings_cannot_overshoot_the_failure_budget(
 
 
 @pytest.mark.integration
+@pytest.mark.usefixtures("frozen_pairing_clock")
 def test_strangers_spending_the_global_pairing_budget_do_not_refuse_the_owners_valid_code() -> None:
     app = companion_app()
     user_id = owner(app)
@@ -370,6 +386,7 @@ def test_strangers_spending_the_global_pairing_budget_do_not_refuse_the_owners_v
 
 
 @pytest.mark.integration
+@pytest.mark.usefixtures("frozen_pairing_clock")
 def test_a_valid_code_from_the_attackers_shared_address_uses_the_reserve_once() -> None:
     app = companion_app()
     user_id = owner(app)
@@ -393,6 +410,7 @@ def test_a_valid_code_from_the_attackers_shared_address_uses_the_reserve_once() 
 
 
 @pytest.mark.integration
+@pytest.mark.usefixtures("frozen_pairing_clock")
 def test_successful_pairings_do_not_consume_the_failure_budget() -> None:
     app = companion_app()
     user_id = owner(app)

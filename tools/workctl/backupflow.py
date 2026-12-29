@@ -1,4 +1,5 @@
-"""The backup of ``work.sh backup``, ``update`` and ``restore``: the database (pg_dump) and Hindsight's memory.
+"""The backup of ``work.sh backup``, ``update`` and ``restore``: the database (pg_dump), Hindsight's memory and the
+journal photo files (``photos``).
 
 Hindsight keeps its data in an embedded Postgres in the volume ``hindsight_pg0`` (deploy/selfhost/compose.yaml); a copy
 of live database files is not consistent, so Hindsight is stopped for the few seconds the volume is archived (tar, run
@@ -10,6 +11,13 @@ The files are encrypted with the key of ``backupkey`` (the mechanism of the encr
 deploy/selfhost/update.sh, run in a one-off api container). No plain dump or archive is written to disk: pg_dump and tar
 are piped straight into the encryption. A backup counts only after it was decrypted and checked again.
 
+The photo files are copied into ``media/`` beside the sets, once each, and never pruned. A file never changes, so
+``backup`` and ``update`` copy them when the services are up again; ``restore`` copies them before it replaces the
+database, whose rows say which files there are. The copy has a time limit and leaves some disk free. A failure keeps the
+database and memory files and is reported; ``backup`` then ends with status 1, while ``update`` and ``restore`` go on,
+since neither removes a photo. When the image cannot copy or return photos at all, it is a failure only if the database
+lists some.
+
 ``Backup`` leaves the cleanup to the command that uses it: whatever way that command ends, it calls ``abort`` unless it
 finished, and ``abort`` starts everything again and removes half-made files.
 """
@@ -20,7 +28,7 @@ import contextlib
 import re
 from pathlib import Path
 
-from . import backupfiles, backupkey, worklock
+from . import backupfiles, backupkey, photos, worklock
 from .stack import START_TIMEOUT, Stack, Stage, Stop
 
 WRITERS = ("api", "memory-worker", "automation-worker")
@@ -64,6 +72,7 @@ class Backup:
         self.stamp = ""
         self.db: Path | None = None
         self.mem: Path | None = None
+        self.photos_ok = True  # False when a photo file the database lists is not in the backup
 
     # -- the checks before anything is changed ---------------------------------------------------------------
 
@@ -214,6 +223,7 @@ class Backup:
                     "sidekick",
                     "--no-owner",
                     "--exclude-table-data=sidekick.communication_source_context",
+                    "--exclude-table-data=sidekick.day_pace",
                 ]
             ),
             stack.compose_env(),
@@ -286,11 +296,29 @@ class Backup:
         stack.sayf("bk_mem_ok", out)
         return True
 
+    def photo_files(self) -> None:
+        """Copy the new photo files beside the sets. Never fails the backup: it says what is not in it."""
+        stack = self.stack
+        try:
+            counts = photos.copy_out(stack, stack.backups)
+        except photos.ImageTooOld:
+            self.photos_ok = photos.none_listed(stack)
+            stack.errf("bk_photos_old_image")
+            return
+        self.photos_ok = counts is not None and not counts["missing"]
+        if counts is None:
+            stack.errf("bk_photos_fail", stack.log)
+            return
+        stack.sayf("bk_photos_ok", counts["listed"], counts["new"], photos.media_folder(stack.backups))
+        if counts["missing"]:
+            stack.errf("bk_photos_missing", counts["missing"])
+
     # -- the whole backup -------------------------------------------------------------------------------------
 
     def take(self) -> None:
-        """Pause the writers, dump the database, archive Hindsight (paused inside) and leave the writers paused. The
-        set is in ``stamp``, ``db`` and ``mem``. Any failure ends the command with status 1."""
+        """Pause the writers, dump the database, archive Hindsight (paused inside) and leave the writers paused. The set
+        is in ``stamp``, ``db`` and ``mem``. A failure ends the command with status 1. The caller copies the photo files
+        (``photo_files``)."""
         stack = self.stack
         self.preflight()
         if not stack.container_id("postgres") and not stack.compose("up", "-d", "--wait", "postgres"):
@@ -348,6 +376,8 @@ def _backup(stack: Stack) -> int:
             finished = True
             backup.prune()
             stack.sayf("bk_keep", backup.keep, stack.backups)
+            backup.photo_files()
+            code = 0 if backup.photos_ok else 1
         except Stop as stop:
             code = stop.code
         finally:

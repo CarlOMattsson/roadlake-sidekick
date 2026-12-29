@@ -59,6 +59,7 @@ COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("POST", re.compile(r"/companion/v1/push/test")),
     ("GET", re.compile(r"/companion/v1/reminders/pending")),
     ("POST", re.compile(r"/companion/v1/reminders/ack")),
+    ("POST", re.compile(rf"/companion/v1/reminders/{_UUID}/snooze")),
     ("GET", re.compile(r"/companion/v1/work/agenda")),
     ("GET", re.compile(r"/companion/v1/work/today")),
     ("GET", re.compile(rf"/companion/v1/tasks/{_UUID}")),

@@ -15,9 +15,11 @@ import type { HomeLabels } from "./labels";
 import { homeHeading, type StartHome } from "./model";
 import { useReady } from "./ready";
 import { useTaskDone } from "./use-task-done";
+import { PaceRow } from "./pace-row";
 import type { HomeTransport } from "./transport";
 import { useHome } from "./use-home";
 import { useNextStep } from "./use-next-step";
+import { usePace } from "./use-pace";
 import "../suggestions/suggestions.css";
 import "./home.css";
 
@@ -144,6 +146,13 @@ export function StartHomeView({
     receipt,
     goneTasks: done.hidden,
   });
+  const pace = usePace({
+    start: read.phase === "ready" ? read.start : undefined,
+    api,
+    t,
+    receipt,
+    reload: home.reload,
+  });
 
   const day =
     read.phase === "ready" ? read.start.day : ownerDayPlus(new Date(), 0);
@@ -173,6 +182,11 @@ export function StartHomeView({
         ready={ready}
         done={done}
         next={next}
+        pace={
+          pace ? (
+            <PaceRow value={pace.value} t={t} onChoose={pace.choose} />
+          ) : null
+        }
         sendMessage={sendMessage}
         onNavigate={onNavigate}
         onRetry={home.reload}

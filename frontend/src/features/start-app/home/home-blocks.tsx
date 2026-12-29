@@ -52,6 +52,7 @@ export function HomeBlocks({
   ready,
   done,
   next,
+  pace,
   sendMessage,
   onNavigate,
   onRetry,
@@ -67,6 +68,8 @@ export function HomeBlocks({
   ready: ReadyState;
   done: TaskDoneState;
   next: NextStepState;
+  /** Today's pace (pace-row.tsx), drawn with the next step it orders. */
+  pace?: ReactNode;
   sendMessage?: (text: string) => Promise<boolean>;
   onNavigate?: (target: RoomTarget) => void;
   onRetry: () => void;
@@ -179,6 +182,12 @@ export function HomeBlocks({
         onNavigate={onNavigate}
         onRetry={onRetry}
         failed={notice("next_step")}
+        pace={
+          <>
+            {notice("pace")}
+            {pace}
+          </>
+        }
         ring={cardRing}
       />
       {/* With the next step on the page its own line says that nothing waits. */}

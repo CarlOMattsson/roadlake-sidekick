@@ -28,9 +28,34 @@ fails (the writers and Hindsight are started again).
 `backup` prints "Memory is off; only the database is backed up." and writes only `sidekick-<time>.sql.enc`, and only the `api` and
 the `automation-worker` are paused meanwhile. `restore` then needs just that file: it does not look for or touch a memory archive
 and the plan marks the memory as off (a set that also holds a memory file is restored without it). If you switch the memory on later
-(`bash tools/work.sh setup`, or `SIDEKICK_WORK_MEMORY=on` plus the model server settings in `work.env`, then `start`), it **starts empty**:
-nothing is built up from the time it was off, and a database backup from that time holds no memory. A `work.env` from before the
+(`bash tools/work.sh setup`, or `SIDEKICK_WORK_MEMORY=on` plus the model server settings in `work.env`, then `start`), its volume is new and
+empty, but the worker then goes through your existing records, also those made while memory was off, and sends the ones
+that qualify (the sources you switched on, minus what you excluded) to the model server, within the daily limits. A
+database backup from that time holds no memory. A `work.env` from before the
 setting existed has no such line and keeps the memory on.
+
+## Journal photos
+
+Photos are files in the Docker volume `media`, not rows in the database, so the dump does not hold them. `backup` (and
+`update` and `restore --apply`, which take one) therefore also copies them to `deploy/work/backups/media/`: one file per
+photo, encrypted with [the backup key](#the-backup-key). A photo is copied once; later backups add only new ones.
+**Nothing in that folder is ever pruned**, because any set you still keep may refer to a file in it, so it grows with your
+photos, also after a photo is deleted.
+
+A photo file never changes, so `backup` copies them when the services are running again and `update` when the new version
+is up; `restore --apply` copies them for the safety set before it replaces the database. One copy may take 30 minutes and
+leaves at least 3 GB of disk free. `SIDEKICK_BACKUP_PHOTO_TIMEOUT` (seconds) and `SIDEKICK_BACKUP_PHOTO_FLOOR_GB`, set in
+the shell that runs `tools/work.sh`, change that. Files that were copied stay, and the next backup goes on from there.
+
+If the photos cannot be copied, the database and memory files are kept and a warning says so: `backup` ends with status 1,
+while `update` and `restore` go on, since neither removes a photo. It also warns how many photos the database lists
+but the volume no longer has. An image built before photos were included cannot copy them: you get a warning, and
+status 1 if the database lists photos. Run `bash tools/work.sh start --build`, then `backup` again.
+
+`restore --apply` puts back the photos that the restored database lists and the volume lacks, from the `media/` folder
+beside the set, and never writes over a file. A set without that folder, for example one taken before photos were
+included, restores as before, and the restore tells you how many photos are missing. Keep or copy `media/` together with
+the sets and the key.
 
 ## The backup key
 
@@ -160,4 +185,4 @@ the space with the command the restore prints:
 On a new machine: `setup` or `init` and `start` first (they create the roles, a new `jobb` user and the memory volume),
 copy the set **and the backup key** there (put the key at `deploy/work/secrets/backup.key`), then
 `restore <path to the set's .sql.enc file> --apply`. Claude Desktop's configuration is rewritten for
-the restored `jobb` user; merge it again as in step 4 of [Steps](../../start/work-laptop.md#steps).
+the restored `jobb` user; copy the journal photos as described above; merge it again as in step 4 of [Steps](../../start/work-laptop.md#steps).

@@ -15,6 +15,7 @@ from sidekick.owner_export.catalogue import (
     EXPORT_FORMAT_VERSION,
     EXPORT_SOURCES,
     FORMAT_WITHOUT_ATTACHMENTS,
+    FORMAT_WITHOUT_AUTOMATION_PRIORITIES,
     FORMAT_WITHOUT_DELIVERIES,
     FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PRIORITIES,
@@ -190,8 +191,16 @@ def test_a_priority_row_has_no_link_columns_and_carries_the_interpretation() -> 
 
 
 def test_the_head_and_the_heads_each_format_keeps() -> None:
-    assert SCHEMA_HEAD == "137_communication_attachments"
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {SCHEMA_HEAD}
+    assert SCHEMA_HEAD == "139_day_pace"
+    # Migration 139 adds today's pace, which is never exported: the format stays.
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
+        "138_automation_reads_priorities",
+        SCHEMA_HEAD,
+    }
+    # Migration 138 adds the priorities choice of an automation, an exported column.
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_AUTOMATION_PRIORITIES] == {
+        "137_communication_attachments"
+    }
     # Migrations 134, 135 and 136 add columns that are never exported, so format 18 is read at
     # 133, 134, 135 and 136.
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_ATTACHMENTS] == {

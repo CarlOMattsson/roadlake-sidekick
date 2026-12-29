@@ -1,9 +1,11 @@
+import { useId, useState } from "react";
+import { Fold } from "../mcp-apps/ui/fold";
 import { ChevronRightIcon } from "../mcp-apps/ui/icons";
 import { ownerToday } from "../mcp-apps/app-timezone";
 import { TagChips } from "../mcp-apps/ui/tags";
 import type { TagOption } from "../mcp-apps/ui/tag-vocabulary";
 import { formatShortDateWithYear, formatTime } from "./dates";
-import { linkName, summaryRest } from "./entry-card";
+import { linkName, summaryPreview } from "./entry-card";
 import { MemoryChip } from "./entry-memory";
 import type { JournalLabels } from "./labels";
 import type { JournalEntry } from "./transport";
@@ -27,6 +29,7 @@ export type EntryRowData = Pick<
       | "tags"
       | "journal_date"
       | "memory_excluded"
+      | "summary_by"
     >
   >;
 
@@ -48,18 +51,15 @@ const ROW_LINK_LIMIT = 2;
 /** The tags a row names before it counts the rest: two on a phone, four where the frame is wide. */
 const ROW_TAGS_NARROW = 2;
 const ROW_TAGS_WIDE = 4;
-/**
- * A title longer than this takes about three lines on a 320 px phone (≈ 27 characters a line): there the excerpt under
- * it keeps one line (journal.css), and the whole text is a tap away. A count, not a measure, so no row
- * re-renders on a resize.
- */
-const longTitleChars = 50;
 
 /**
  * One Journal entry in a day's timeline (designsystem §3, Anteckningsrad): a row with no frame, no surface and no
  * hairlines. The title comes first, then the muted meta "12:30 · Anna Andersson · 1 uppgift" and a two-line
- * excerpt; the entry's tags close the meta line. The chevron sits in the right column on the title's line. The whole row opens the entry;
- * the original text is read in the entry view.
+ * excerpt; the entry's tags close the meta line. The chevron sits in the right column on the title's line. The whole
+ * row opens the entry; the original text is read in the entry view.
+ *
+ * Under a long title the summary is folded: a button of its own after the row's, so one press reads the summary in
+ * place, word for word, and the focus stays on the fold.
  */
 export function EntryRow({
   entry,
@@ -90,7 +90,9 @@ export function EntryRow({
     ) : undefined;
   const meta = metaLine(entry, t);
   const tags = entry.tags ?? [];
-  const summary = summaryRest(entry.title, entry.summary);
+  const { shown, folded } = summaryPreview(entry.title, entry.summary);
+  const [unfolded, setUnfolded] = useState(false);
+  const summaryId = useId();
   // Title first, then the meta line and the excerpt (designsystem §3, one row system). The chevron follows the
   // title in the markup, so the grid puts it in the right column on the title's line.
   const body = (
@@ -123,15 +125,12 @@ export function EntryRow({
           />
         </span>
       ) : null}
-      {summary ? (
-        <span className="journal-entry-excerpt">{summary}</span>
-      ) : null}
+      {shown ? <span className="journal-entry-excerpt">{shown}</span> : null}
     </>
   );
   return (
     <li
       className="journal-entry-row"
-      data-long-title={entry.title.length > longTitleChars ? "true" : undefined}
       data-navigates={onOpen ? "true" : undefined}
       data-sk-row={onOpen ? "" : undefined}
       {...recordRow}
@@ -143,6 +142,25 @@ export function EntryRow({
       ) : (
         <div className="journal-entry-card">{body}</div>
       )}
+      {folded ? (
+        <>
+          <Fold
+            className="journal-entry-fold"
+            text={
+              entry.summary_by === "you" ? t.entryTextLabel : t.summaryLabel
+            }
+            of={entry.title}
+            open={unfolded}
+            onToggle={() => setUnfolded((value) => !value)}
+            controls={unfolded ? summaryId : undefined}
+          />
+          {unfolded ? (
+            <p id={summaryId} className="journal-entry-excerpt">
+              {folded}
+            </p>
+          ) : null}
+        </>
+      ) : null}
     </li>
   );
 }

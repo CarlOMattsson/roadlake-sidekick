@@ -24,6 +24,7 @@ from sidekick.companion.push_reminders import (
     TESTS_PER_HOUR,
     ReminderScheduler,
     ReminderService,
+    reminder_policy,
 )
 from sidekick.shared.persistence.models import (
     DomainRow,
@@ -47,6 +48,7 @@ from tests.support.settings import make_settings
 
 SECRET = "Hemlig påminnelsetitel 7Q"
 NOON = datetime(2026, 11, 9, 7, 0, tzinfo=UTC)  # 08:00 in Stockholm (UTC+1)
+POLICY = reminder_policy(make_settings())
 
 
 class Clock:
@@ -103,7 +105,10 @@ def setup(
     # past. The test's clock replaces the service the routes read.
     container = app.state.container
     container.reminders = ReminderService(
-        SqlReminderStore(factory_of(app)), clock=clock, locale=container.settings.mcp_app_locale
+        SqlReminderStore(factory_of(app)),
+        POLICY,
+        clock=clock,
+        locale=container.settings.mcp_app_locale,
     )
     return app, client, user_id, token, device, clock
 
@@ -430,10 +435,18 @@ def test_pending_lists_the_summary_and_the_items_without_a_description() -> None
         assert set(body["summary"]) == {"id", "today", "overdue"}
         assert (body["summary"]["today"], body["summary"]["overdue"]) == (1, 1)
         [item] = body["items"]
-        assert set(item) == {"id", "kind", "title", "task_id", "due_at", "version"}
+        assert set(item) == {
+            "id",
+            "kind",
+            "title",
+            "task_id",
+            "due_at",
+            "version",
+            "scheduled_for",
+        }
         # The version as it is now: an action on the notification is written against it.
         assert item["version"] == 1
-        assert body["actions"] == ["complete", "reschedule"]
+        assert body["actions"] == ["complete", "reschedule", "snooze"]
         assert item["kind"] == "due" and item["title"] == "med beskrivning"
         assert item["due_at"] == datetime(2026, 11, 9, 13, 0, tzinfo=UTC).isoformat()
         assert "Hemlig beskrivning" not in response.text
@@ -445,7 +458,8 @@ def test_pending_offers_no_action_the_device_lacks_the_capability_for() -> None:
     with client:
         push_only = paired_token(client, app, user_id, scopes={"companion:push"})
         body = client.get("/companion/v1/reminders/pending", headers=bearer(push_only)).json()
-    assert body["actions"] == []
+    # Snoozing changes only the reminder, which this device may already fetch and acknowledge.
+    assert body["actions"] == ["snooze"]
 
 
 @pytest.mark.integration
@@ -454,12 +468,12 @@ def test_pending_is_empty_without_reminders_and_caps_at_twenty_items_newest_kept
     with client:
         assert client.get("/companion/v1/reminders/pending", headers=bearer(token)).json() == {
             "timezone": "Europe/Stockholm",
-            "actions": ["complete", "reschedule"],
+            "actions": ["complete", "reschedule", "snooze"],
             "items": [],
             "summary": None,
         }
         factory = factory_of(app)
-        service = ReminderService(SqlReminderStore(factory), clock=clock)
+        service = ReminderService(SqlReminderStore(factory), POLICY, clock=clock)
         with factory.begin() as session:
             for index in range(25):
                 session.add(
@@ -484,7 +498,7 @@ def test_a_reminder_nobody_fetched_for_a_day_is_stale() -> None:
     with client:
         task_due(app, user_id, datetime(2026, 11, 7, 10, 0, tzinfo=UTC))
         scheduler(app, clock).run_once()
-        service = ReminderService(SqlReminderStore(factory_of(app)), clock=clock)
+        service = ReminderService(SqlReminderStore(factory_of(app)), POLICY, clock=clock)
         clock.now = NOON + timedelta(hours=23)
         assert service.pending(user_id).summary is not None
         clock.now = NOON + timedelta(hours=25)
@@ -498,7 +512,7 @@ def test_ack_hides_the_reminders_is_idempotent_and_touches_only_the_owners_own()
         seeded_pending(app, client, user_id, clock)
         other = owner(app, "someone-else")
         other_token = paired_token(client, app, other)
-        stranger = ReminderService(SqlReminderStore(factory_of(app)), clock=clock)
+        stranger = ReminderService(SqlReminderStore(factory_of(app)), POLICY, clock=clock)
         with factory_of(app).begin() as session:
             foreign = uuid4()
             session.add(
@@ -673,7 +687,7 @@ def test_the_test_route_allows_five_an_hour_per_device() -> None:
 def test_the_test_budget_frees_up_after_an_hour() -> None:
     app, client, user_id, _token, device, clock = setup()
     with client:
-        service = ReminderService(SqlReminderStore(factory_of(app)), clock=clock)
+        service = ReminderService(SqlReminderStore(factory_of(app)), POLICY, clock=clock)
         for _ in range(TESTS_PER_HOUR):
             service.queue_test(user_id, device)
         with pytest.raises(PushTestRateLimited):
@@ -821,3 +835,254 @@ def test_a_queued_due_reminder_drops_out_of_pending_while_its_parent_is_trashed(
         assert pending_items() == []
         set_trashed(app, row_type, parent_id, None)
         assert [item["task_id"] for item in pending_items()] == [str(task_id)]
+
+
+# --- Snoozing a due reminder ------------------------------------------------------------------
+
+DUE = datetime(2026, 11, 9, 13, 0, tzinfo=UTC)
+PRESSED = datetime(2026, 11, 9, 12, 56, tzinfo=UTC)
+
+
+def shown_due(
+    app: FastAPI, client: TestClient, user_id: UUID, token: str, clock: Clock, due: datetime = DUE
+) -> tuple[UUID, dict[str, Any]]:
+    """A due reminder the phone has fetched and acknowledged, and whose push was sent."""
+
+    task_id = task_due(app, user_id, due, "ring")
+    clock.now = due - timedelta(minutes=5)
+    scheduler(app, clock).run_once()
+    [item] = [
+        item
+        for item in client.get("/companion/v1/reminders/pending", headers=bearer(token)).json()[
+            "items"
+        ]
+        if item["task_id"] == str(task_id)
+    ]
+    client.post("/companion/v1/reminders/ack", json={"ids": [item["id"]]}, headers=bearer(token))
+    with factory_of(app).begin() as session:
+        session.execute(
+            update(PushOutboxRow)
+            .where(PushOutboxRow.dedup_key == item["id"])
+            .values(delivered_at=clock.now, next_attempt_at=None, attempts=1)
+        )
+    return task_id, item
+
+
+def snooze(
+    client: TestClient,
+    token: str,
+    item: dict[str, Any],
+    pressed_at: datetime,
+) -> Any:
+    return client.post(
+        f"/companion/v1/reminders/{item['id']}/snooze",
+        json={"scheduled_for": item["scheduled_for"], "pressed_at": pressed_at.isoformat()},
+        headers=bearer(token),
+    )
+
+
+def pending_items(client: TestClient, token: str) -> list[dict[str, Any]]:
+    body = client.get("/companion/v1/reminders/pending", headers=bearer(token)).json()
+    items: list[dict[str, Any]] = body["items"]
+    return items
+
+
+def task_row(app: FastAPI, task_id: UUID) -> tuple[Any, ...]:
+    with factory_of(app)() as session:
+        row = session.get_one(TaskRow, task_id)
+        return (row.due_at, row.not_before, row.version, row.status, row.updated_at)
+
+
+@pytest.mark.integration
+def test_a_snooze_moves_only_the_reminder_and_pushes_it_again_then() -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        task_id, item = shown_due(app, client, user_id, token, clock)
+        before = task_row(app, task_id)
+        clock.now = PRESSED
+
+        response = snooze(client, token, item, PRESSED)
+
+        until = PRESSED + timedelta(minutes=15)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        assert response.json() == {"until": until.isoformat()}
+        assert task_row(app, task_id) == before
+        [push] = reminder_pushes(app)
+        assert (push.next_attempt_at, push.delivered_at, push.attempts) == (until, None, 0)
+        assert pending_items(client, token) == []
+        # An acknowledgement still waiting from the first showing does not swallow the next one.
+        client.post(
+            "/companion/v1/reminders/ack", json={"ids": [item["id"]]}, headers=bearer(token)
+        )
+        clock.now = until
+        [again] = pending_items(client, token)
+        assert (again["id"], again["scheduled_for"]) == (item["id"], until.isoformat())
+        assert again["due_at"] == item["due_at"]
+
+
+@pytest.mark.integration
+def test_repeated_presses_on_one_showing_are_one_snooze() -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        subscribed(client, app, user_id, OTHER_ENDPOINT)
+        _task, item = shown_due(app, client, user_id, token, clock)
+        clock.now = PRESSED
+        first = snooze(client, token, item, PRESSED).json()
+        clock.now = PRESSED + timedelta(minutes=3)
+        second = snooze(client, token, item, clock.now).json()
+
+        assert first == second
+        assert len(reminders(app)) == 1
+        assert len(reminder_pushes(app)) == 2  # one for each subscribed device
+        # Once it has come back, the old showing is over; the new one can be snoozed in turn.
+        until = PRESSED + timedelta(minutes=15)
+        clock.now = until + timedelta(minutes=1)
+        assert snooze(client, token, item, clock.now).json() == {"until": until.isoformat()}
+        assert reminders(app)[0].scheduled_for == until
+        [again] = pending_items(client, token)
+        assert snooze(client, token, again, clock.now).json() == {
+            "until": (clock.now + timedelta(minutes=15)).isoformat()
+        }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"status": "completed", "completed_at": PRESSED},
+        {"trashed_at": PRESSED},
+        {"archived_at": PRESSED},
+        {"due_at": DUE + timedelta(days=1)},
+    ],
+)
+@pytest.mark.parametrize("when", ["before the press reaches the server", "while snoozed"])
+def test_a_resolved_reminder_never_comes_back(change: dict[str, Any], when: str) -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        task_id, item = shown_due(app, client, user_id, token, clock)
+        clock.now = PRESSED
+        if when == "while snoozed":
+            assert snooze(client, token, item, PRESSED).json()["until"] is not None
+            set_task(app, task_id, **change)
+        else:
+            set_task(app, task_id, **change)
+            assert snooze(client, token, item, PRESSED).json() == {"until": None}
+        clock.now = PRESSED + timedelta(minutes=15)
+        assert pending_items(client, token) == []
+
+
+@pytest.mark.integration
+def test_a_snooze_past_the_first_day_is_refused_and_changes_nothing() -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        _task, item = shown_due(app, client, user_id, token, clock)
+        [row] = reminders(app)
+        clock.now = row.created_at + timedelta(hours=23, minutes=50)
+
+        response = snooze(client, token, item, clock.now)
+
+        assert response.status_code == 409
+        assert response.json()["code"] == "conflict"
+        assert reminders(app)[0].scheduled_for == row.scheduled_for
+        assert reminder_pushes(app)[0].delivered_at is not None
+
+
+@pytest.mark.integration
+def test_a_resend_after_a_snooze_succeeds_also_past_the_first_day() -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        _task, item = shown_due(app, client, user_id, token, clock)
+        [row] = reminders(app)
+        clock.now = row.created_at + timedelta(hours=23, minutes=40)
+        pressed = clock.now
+        first = snooze(client, token, item, pressed)
+        clock.now = row.created_at + timedelta(hours=30)
+
+        again = snooze(client, token, item, pressed)
+
+        assert first.status_code == again.status_code == 200
+        assert again.json() == first.json()
+
+
+@pytest.mark.integration
+def test_a_showing_that_is_still_to_come_is_never_moved() -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        _task, item = shown_due(app, client, user_id, token, clock)
+        clock.now = PRESSED
+        until = snooze(client, token, item, PRESSED).json()["until"]
+        clock.now = PRESSED + timedelta(minutes=5)
+
+        response = snooze(client, token, {**item, "scheduled_for": until}, clock.now)
+
+        assert response.json() == {"until": until}
+        assert reminders(app)[0].scheduled_for.isoformat() == until
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("extreme", ["0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-14:00"])
+def test_extreme_times_in_a_snooze_are_no_server_error(extreme: str) -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        _task, item = shown_due(app, client, user_id, token, clock)
+        clock.now = PRESSED
+
+        response = client.post(
+            f"/companion/v1/reminders/{item['id']}/snooze",
+            json={"scheduled_for": extreme, "pressed_at": extreme},
+            headers=bearer(token),
+        )
+
+        assert response.status_code == 200
+
+
+@pytest.mark.integration
+def test_a_snooze_into_the_quiet_hours_waits_for_their_end() -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        # Due 21:00 in Stockholm, so the reminder is shown at 20:45; quiet hours start at 21:00.
+        _task, item = shown_due(
+            app, client, user_id, token, clock, due=datetime(2026, 11, 9, 20, 0, tzinfo=UTC)
+        )
+        clock.now = datetime(2026, 11, 9, 19, 56, tzinfo=UTC)
+
+        answer = snooze(client, token, item, clock.now).json()
+
+        morning = datetime(2026, 11, 10, 6, 0, tzinfo=UTC)
+        assert datetime.fromisoformat(answer["until"]) == morning
+        clock.now = morning - timedelta(minutes=1)
+        assert pending_items(client, token) == []
+        clock.now = morning
+        assert [again["id"] for again in pending_items(client, token)] == [item["id"]]
+
+
+@pytest.mark.integration
+def test_a_press_that_arrives_after_its_time_brings_the_reminder_back_at_once() -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        _task, item = shown_due(app, client, user_id, token, clock)
+        clock.now = PRESSED + timedelta(hours=1)
+
+        assert snooze(client, token, item, PRESSED).json() == {"until": clock.now.isoformat()}
+        assert [again["id"] for again in pending_items(client, token)] == [item["id"]]
+
+
+@pytest.mark.integration
+def test_only_the_owner_with_the_push_capability_can_snooze() -> None:
+    app, client, user_id, token, _device, clock = setup()
+    with client:
+        _task, item = shown_due(app, client, user_id, token, clock)
+        clock.now = PRESSED
+        stranger = paired_token(client, app, owner(app, "someone-else"))
+        reader = paired_token(client, app, user_id, scopes={"companion:tasks:read"})
+
+        assert snooze(client, stranger, item, PRESSED).status_code == 404
+        assert snooze(client, reader, item, PRESSED).status_code == 403
+        naive = client.post(
+            f"/companion/v1/reminders/{item['id']}/snooze",
+            json={"scheduled_for": "2026-11-09T12:45:00", "pressed_at": PRESSED.isoformat()},
+            headers=bearer(token),
+        )
+        assert naive.status_code in (400, 422)
+        assert reminder_pushes(app)[0].delivered_at is not None

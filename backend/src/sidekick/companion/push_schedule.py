@@ -17,6 +17,8 @@ counts "today" in.
   at 10:30 with `due_at` 09:00 gets none); one that quiet hours moved to 07:00 is created only for
   a Task that existed by then (`created_at <= 07:00`), since a Task created after 07:00 with a
   `due_at` during the night is already overdue and shows in the morning summary.
+- A snoozed due reminder comes back `SNOOZE_DELAY` after the press, or at once when the press
+  reaches the server later than that, and never inside the quiet hours: it is moved to their end.
 - A repetition reminder is due from the owner's `push_local_time` to the end of their day, never
   inside the quiet hours; the dedup key keeps it to one a day.
 """
@@ -30,6 +32,7 @@ from sidekick.tasks.domain.planning import has_clock_time
 
 SUMMARY_WINDOW = timedelta(hours=2)
 DUE_WINDOW = timedelta(hours=6)
+SNOOZE_DELAY = timedelta(minutes=15)
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +85,22 @@ class ReminderPolicy:
 
         if not self.has_clock_time(due_at):
             return None
-        moment = due_at - self.due_lead
+        return self.after_quiet_hours(due_at - self.due_lead)
+
+    def snooze_time(self, fired_at: datetime, pressed_at: datetime, now: datetime) -> datetime:
+        """When a reminder shown at `fired_at` and snoozed at `pressed_at` comes back. The
+        press time is the device's, so it is held between the showing and `now`."""
+
+        # Both times come from the request, so they are also held within a day of `now`: an
+        # extreme one would overflow the date arithmetic below.
+        pressed = min(max(pressed_at, fired_at, now - timedelta(days=1)), now)
+        # In UTC: timedelta arithmetic on an aware datetime in a DST zone is wall-clock
+        # arithmetic and is an hour off across a clock change.
+        return self.after_quiet_hours(max(pressed.astimezone(UTC) + SNOOZE_DELAY, now))
+
+    def after_quiet_hours(self, moment: datetime) -> datetime:
+        """`moment`, or the end of the quiet hours when it falls inside them."""
+
         if not self.in_quiet_hours(moment):
             return moment
         local = moment.astimezone(self.zone)

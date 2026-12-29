@@ -2,14 +2,14 @@
 
 [Svenska](first-day.sv.md)
 
-<!-- description: An eight-step tour of all four rooms, from today's overview to the trash, once Claude is connected to your server. -->
+<!-- description: An eight-step tour of the four record rooms, from today's overview to the trash, once Claude is connected to your server. -->
 
-Once the connector is connected you can try all four rooms in a single conversation. A connector is the link between Claude and your server. Follow the steps in order, since they build on each other.
+Once the connector is connected you can try Work, Contacts, Journal and Shopping in a single conversation. A connector is the link between Claude and your server. Follow the steps in order, since they build on each other.
 
 The questions below are suggestions. Use your own words. Claude picks tools from what you ask for, and the answers will not look the same every time.
 
 :::note[Before you start: give Claude the right permissions]
-A scope is a permission that the server checks on every call. The example configuration gives Claude read access only, to projects, tasks, contacts and shopping. To follow the whole guide the session also needs `tasks:write`, `contacts:write`, `shopping:write`, `journal:read` and `journal:write`. [Read how to change what the session may do](../operate/connect-claude.md).
+A scope is a permission that the server checks on every call. Unless you have set `SIDEKICK_MCP_OAUTH_SCOPES`, the session already has what this guide needs. If you have set a list, it needs `projects:read`, `tasks:read`, `tasks:write`, `contacts:read`, `contacts:write`, `shopping:read`, `shopping:write`, `journal:read` and `journal:write`. [Read what the session may do](../operate/connect-claude.md).
 :::
 
 ## 1. Ask how today looks

@@ -73,12 +73,13 @@ MCP_SCOPE_DESCRIPTIONS: dict[str, str] = {
         "Claude Code. It cannot read, change or approve an automation."
     ),
     "start:read": (
-        "Read the Start view's own ready conversations (the owner's schedules and their days). "
+        "Read the Start view's own ready conversations (the owner's schedules and their days) "
+        "and today's pace. "
         "Each part of the Start view that shows another room's data needs that room's read scope."
     ),
     "start:write": (
-        "Draft, change, pause and archive ready conversations, start one for the day, and skip "
-        "a day."
+        "Draft, change, pause and archive ready conversations, start one for the day, skip a "
+        "day, and set today's pace."
     ),
     "communications:read": (
         "Read the Communications room: the matters the owner follows and their reply drafts. "
@@ -95,7 +96,8 @@ MCP_SCOPE_DESCRIPTIONS: dict[str, str] = {
     ),
     "priorities:read": (
         "Read the owner's priority board: the three tiers of three, and what mattered before. "
-        "An automation runner does not get it."
+        "An automation runner does not get it; a run of an automation approved to read the "
+        "priorities is given the compact block in its brief."
     ),
     "priorities:write": (
         "Change the owner's priority board: add, reword, reorder, move and remove at most three "
@@ -435,7 +437,10 @@ def _companion_rows() -> list[str]:
     rows: list[str] = []
     for scope in sorted(COMPANION_SCOPES):
         preset = [f"`{name}`" for name, scopes in presets.items() if scope in scopes]
-        default = "off until named" + (f"; in preset {', '.join(preset)}" if preset else "")
+        if "app" in presets and scope in presets["app"]:
+            default = f"in preset {', '.join(preset)} (`app` is the default)"
+        else:
+            default = "off until named" + (f"; in preset {', '.join(preset)}" if preset else "")
         description = _escape(SCOPE_DESCRIPTIONS[scope]["en"])
         rows.append(f"| `{scope}` | {description} | {_companion_routes(scope)} | {default} |")
     return rows
@@ -464,9 +469,12 @@ def render_scopes() -> str:
         "",
         "- **Room**: the scopes of a room that `SIDEKICK_ENABLED_ROOMS` switches off are taken "
         "off the session, so the tools that look across rooms leave that room out.",
-        "- **Default**: no scope is implied. *Ordinary* scopes are granted when the token or "
-        "policy names them; *opt-in* scopes (`OPT_IN_SCOPES`) are never part of an ordinary "
-        "grant and must be named one by one.",
+        "- **Default**: a token is given no scope it does not name. *Ordinary* scopes are granted "
+        "when the token or policy names them; *opt-in* scopes (`OPT_IN_SCOPES`) are never part of "
+        "an ordinary grant and must be named one by one. This column is about personal tokens. An "
+        "OAuth connector with `SIDEKICK_MCP_OAUTH_SCOPES` blank has a different default: every "
+        "scope except `ai:run`, `automation:run` and `license:write`, for the rooms that are on "
+        "([Connect Claude](../operate/connect-claude.md)).",
         "",
         "| Scope | What it gives | Room | Default | Tools |",
         "| --- | --- | --- | --- | --- |",

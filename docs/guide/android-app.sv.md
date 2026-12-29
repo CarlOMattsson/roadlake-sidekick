@@ -4,27 +4,24 @@
 
 <!-- description: Android-appen visar rummen ur samma server som Claude. Det här gör appen, det här gör den inte, och så kommer du igång. -->
 
-Android-appen är en andra yta mot samma Sidekick-server, bredvid Claude. Den visar samma poster ur samma databas. Från och med första releasen har varje release på GitHub Releases en signerad APK, `sidekick-X.Y.Z.apk`, som du installerar direkt. Du kan också bygga appen själv ur källkoden.
-
-:::note[Första versionen]
-Appen används dagligen på en riktig telefon mot en riktig server. Den byggs och testas också automatiskt, bland annat i en emulator.
-:::
+Android-appen är en andra yta mot samma Sidekick-server, bredvid Claude. Den visar samma poster ur samma databas. Varje release på GitHub Releases har en signerad APK, `sidekick-X.Y.Z.apk`, som du installerar direkt. Du kan också bygga appen själv ur källkoden.
 
 :::note[Före releasen]
-Den här sidan beskriver appen som den är på `main`. APK:n för 0.3.0 har ännu inte detta: rummen under Mer, Bibliotek i delningsarket, Avbrott och räkningen på skärmen "Byta telefon".
+Den här sidan beskriver appen som den är på `main`. APK:n för 0.3.0 har ännu inte detta: rummen under Mer, Bibliotek i delningsarket, Avbrott, räkningen på skärmen "Byta telefon" och knappen Om 15 min på påminnelser.
 :::
 
 ## Det här gör appen
 
-- **Start:** dagens uppgifter, det som väntar, redo samtal och antal förslag, med förslagsinkorgen för förslag från automationer. Att godkänna, avvisa eller ångra ett förslag kräver rättigheten `companion:suggestions:decide`, som varje telefon har (nya parningar får `--preset app`, och en telefon som parades tidigare får den när servern startar).
+- **Start:** dagens uppgifter, det som väntar, redo samtal, antal förslag och [dagens tempo](README.sv.md#dagens-tempo), med förslagsinkorgen för förslag från automationer. Att godkänna, avvisa eller ångra ett förslag kräver rättigheten `companion:suggestions:decide`, som varje telefon har (nya parningar får `--preset app`, och en telefon som parades tidigare får den när servern startar).
 - **Arbete:** dagens agenda, projekt, uppgifter och steg. Du kan läsa dem, bocka av dem och öppna dem igen, lägga till en uppgift med + och ändra en uppgifts titel, anteckning, datum, plats och prioritet, samt ändra ett projekts titel, status, beskrivning och datum. Claude är fortfarande huvudvägen; formulären är till för när du inte kan prata.
 - **Inköp:** listor och varor. Du kan skapa listor, lägga till, ändra, bocka av och ångra.
 - **Dagbok:** läs dagar och inlägg, och skriv eller ändra inlägg för hand.
-- **Dela till Sidekick:** dela en länk eller en text från en annan app till Sidekick. Ett litet ark visar det du delade och en titel som du kan ändra. Du väljer Uppgift, Dagens dagbok eller, när servern har Biblioteket påslaget, Bibliotek. Inget skrivs förrän du trycker Spara. En delad länk börjar på Bibliotek när det erbjuds. Utan nät väntar sparandet på telefonen och skickas när nätet finns (en biblioteksskrivning och ett dagboksinlägg väntar i en krypterad fil som tas bort när servern har tagit emot dem), och ett sparande som servern nekar ligger kvar synligt med sin titel, så att du kan kopiera, försöka igen eller ta bort det. En telefon som kopplades före Biblioteket behöver en rättighet en gång: `python -m sidekick.companion.cli grant --device-id ID --scope companion:library:write`. Utan den säger arket det och behåller din text.
+- **Dela till Sidekick:** dela en länk eller en text från en annan app till Sidekick. Ett litet ark visar det du delade och en titel som du kan ändra. Du väljer Uppgift, Dagens dagbok eller, när servern har Biblioteket påslaget, Bibliotek. Inget skrivs förrän du trycker Spara. En delad länk börjar på Bibliotek när det erbjuds. Utan nät väntar sparandet på telefonen och skickas när nätet finns (en biblioteksskrivning och ett dagboksinlägg väntar i en krypterad fil som tas bort när servern har tagit emot dem), och ett sparande som servern nekar ligger kvar synligt med sin titel, så att du kan kopiera, försöka igen eller ta bort det.
 - **Mer:** den sista rutan i rumsraden öppnar Kontakter, Kontroll och, när servern har dem påslagna, Kommunikation och Bibliotek. I Kommunikation kan du godkänna ett svar; telefonen ber först om skärmlåset eller ett fingeravtryck, och den skickar aldrig något själv. Ett ärende kan flyttas till papperskorgen, ångras och återställas. I Bibliotek läser du dina källor och wikisidor; dagens repetitionskort finns på Start.
 - **Avbrott:** under Inställningar, en räkning av vilka appar och kanaler som skickar notiser och vilka av dem som låter eller vibrerar. Den är av tills du ger åtkomst till notiser, och kräver Android 10 eller nyare. Räkningen ligger krypterad i telefonen: ingen meddelandetext, titel eller avsändare sparas, och inget skickas till din server eller till Claude. [Läs vad som räknas](../operate/pair-android.sv.md#se-vad-som-avbryter).
 - **Papperskorgen:** du kan flytta en uppgift, ett dagboksinlägg eller en vara till papperskorgen och ångra direkt. Under Inställningar ser du vad som ligger där, och du kan återställa det. Där kan du också radera en uppgift för gott, efter bekräftelse, om telefonen har fått den separata rättigheten för det. En uppgift med steg eller länkar tar du bort i Claude först. Dagboksinlägg och varor kan aldrig raderas för gott, varken i appen eller i Claude. Radering för gott kräver nät.
 - **Idag-widgeten:** dagens uppgifter på hemskärmen. [Läs om widgeten och påminnelserna](today-widget.sv.md).
+- **Påminnelser:** en notis om en uppgift har knapparna Klar, Imorgon och Om 15 min, som också fungerar från en klocka som visar telefonens notiser. Om 15 min visar påminnelsen igen och lämnar uppgiften som den är. [Läs hur knapparna fungerar](today-widget.sv.md#så-kommer-påminnelserna-fram).
 - **Inställningar:** status för aviseringar, en testavisering, appens språk, vad rumsraden visar, telefonens anslutning, telefonbyte, valet att koppla från telefonen och licensnyckeln.
 
 ## Det här gör appen inte
@@ -33,7 +30,7 @@ Den här sidan beskriver appen som den är på `main`. APK:n för 0.3.0 har änn
 - En telefon som parades tidigare med appens förval får alla rättigheter när servern startar; ingen `grant` behövs. En enhet som parades med en egen, smalare lista behåller den tills du ger mer.
 - Den pratar inte med Claude och kör ingen AI själv. En AI-plan som du godkänner i appen körs på servern.
 - Den skickar inte svar i Kommunikation. Det gör Claude via sin egen koppling, efter ditt godkännande.
-- Den ändrar inte taggar och har inget taggfilter, och den visar inte åtgärderna på ett steg.
+- Den ändrar inte taggar på uppgifter eller dagboksinlägg och har inget taggfilter i dagboken.
 - Den har ingen QR-läsare och ber inte om kameran.
 - Den säkerhetskopierar inte sin anslutning och flyttar den inte till en ny telefon.
 

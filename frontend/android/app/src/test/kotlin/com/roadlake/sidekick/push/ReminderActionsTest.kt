@@ -6,6 +6,7 @@ import com.roadlake.sidekick.companion.IsoInstant
 import com.roadlake.sidekick.companion.Pairing
 import com.roadlake.sidekick.today.EnqueueResult
 import com.roadlake.sidekick.today.Harness
+import com.roadlake.sidekick.today.Outbox
 import com.roadlake.sidekick.today.SyncResult
 import com.roadlake.sidekick.today.TASK_A
 import com.roadlake.sidekick.today.TodayRepository
@@ -31,10 +32,17 @@ private object Words : ReminderTexts {
 }
 
 /** What the server says is due, and what it lets this device do. */
-private fun pendingBody(actions: String? = "[\"complete\"]", version: String? = "3", kind: String = "due", task: String? = TASK_A) =
-    """{${actions?.let { "\"actions\":$it," } ?: ""}"items":[{"id":"r1","kind":"$kind","title":"Hemlig titel","task_id":${
-        task?.let { "\"$it\"" }
-    },"due_at":null${version?.let { ",\"version\":$it" } ?: ""}}],"summary":null}"""
+private fun pendingBody(
+    actions: String? = "[\"complete\"]",
+    version: String? = "3",
+    kind: String = "due",
+    task: String? = TASK_A,
+    showing: String? = null,
+) = """{${actions?.let { "\"actions\":$it," } ?: ""}"items":[{"id":"r1","kind":"$kind","title":"Hemlig titel","task_id":${
+    task?.let { "\"$it\"" }
+},"due_at":null${version?.let { ",\"version\":$it" } ?: ""}${showing?.let { ",\"scheduled_for\":\"$it\"" } ?: ""}}],"summary":null}"""
+
+private const val SHOWING = "2026-11-09T12:45:00.123456+00:00"
 
 class ReminderButtonsTest {
     private fun buttons(body: String) =
@@ -68,6 +76,16 @@ class ReminderButtonsTest {
     }
 
     @Test
+    fun snoozeIsTheThirdButtonAndNeedsTheShowingTheServerNamed() {
+        val all = "[\"snooze\",\"reschedule\",\"complete\"]"
+        val shown = buttons(pendingBody(actions = all, showing = SHOWING))
+        assertEquals(listOf("complete", "reschedule", "snooze"), shown.map { it.label })
+        assertEquals(SHOWING, shown.last().command.showing)
+        assertEquals(listOf("complete", "reschedule"), buttons(pendingBody(actions = all)).map { it.label })
+        assertEquals(listOf("complete", "reschedule"), buttons(pendingBody(actions = all, showing = "soon")).map { it.label })
+    }
+
+    @Test
     fun theKeyIsTheSameForTheSamePressAndHoldsNoTitle() {
         val command = ReminderCommand(ReminderAction.COMPLETE, "r1", TASK_A, 3)
         assertEquals(command.idempotencyKey, command.copy().idempotencyKey)
@@ -90,10 +108,34 @@ class ReminderActionsTest {
         override fun showRefused(taskId: String) {
             refused += taskId
         }
+
+        val cancelledShowings = mutableListOf<Pair<String, String>>()
+
+        override fun cancelShowing(reminderId: String, showing: String) {
+            cancelledShowings += reminderId to showing
+        }
+
+        /** The reminders whose snooze is said to be on its way. */
+        val waiting = mutableSetOf<String>()
+        val snoozeRefused = mutableListOf<String>()
+
+        override fun showSnoozeWaiting(reminderId: String) {
+            waiting += reminderId
+        }
+
+        override fun endSnooze(reminderId: String) {
+            waiting -= reminderId
+        }
+
+        override fun showSnoozeRefused(reminderId: String) {
+            snoozeRefused += reminderId
+        }
     }
 
     private val screen = Screen()
     private var syncs = 0
+    private val snooze = ReminderCommand(ReminderAction.SNOOZE, "r1", TASK_A, 3, SHOWING)
+    private val snoozePath = "/companion/v1/reminders/r1/snooze"
     private val complete = ReminderCommand(ReminderAction.COMPLETE, "r1", TASK_A, 3)
     private val completePath = "/companion/v1/tasks/$TASK_A/complete"
 
@@ -107,6 +149,7 @@ class ReminderActionsTest {
             { h.now },
             generation = h.generation,
             onRefused = { actions.refused(it) },
+            onSent = { actions.sent(it) },
         )
         actions = ReminderActions(repo, screen) { syncs++ }
         sync = { repo.sync() }
@@ -225,5 +268,95 @@ class ReminderActionsTest {
         val longest = ReminderCommand(ReminderAction.TOMORROW, "0".repeat(64), TASK_A, Int.MAX_VALUE)
         val key = longest.idempotencyKey("2026-12-12")
         assertTrue(key.length <= 128 && Regex("[A-Za-z0-9._:-]{8,128}").matches(key))
+    }
+
+    @Test
+    fun aSnoozeSaysItHasNotReachedTheServerUntilItHas() {
+        val h = Harness()
+        h.now = IsoInstant.parse("2026-11-09T12:50:00Z")!!
+        var online = false
+        h.answer(snoozePath) { if (online) HttpResult(200, """{"until":"2026-11-09T13:05:00+00:00"}""") else CompanionException("network") }
+        val actions = actions(h)
+
+        assertEquals(EnqueueResult.QUEUED, actions.run(snooze))
+        assertTrue("the press itself waits for no network", h.http.calls.isEmpty())
+        assertTrue("the reminder stays until the server has the press", screen.cancelled.isEmpty())
+        assertEquals(setOf("r1"), screen.waiting)
+        h.now += 60L * 60 * 1000
+        assertEquals(SyncResult.RETRY, sync())
+        assertEquals(setOf("r1"), screen.waiting)
+        online = true
+        assertEquals(SyncResult.UPDATED, sync())
+
+        assertTrue(screen.waiting.isEmpty())
+        assertEquals(listOf("r1" to SHOWING), screen.cancelledShowings)
+        assertTrue(h.outbox.pending().isEmpty())
+        val body = JSONObject(String(h.http.posts().last().body!!))
+        assertEquals(setOf("scheduled_for", "pressed_at"), body.keys().asSequence().toSet())
+        assertEquals(SHOWING, body.getString("scheduled_for"))
+        assertEquals("the time of the press, not of the send", "2026-11-09T12:50:00Z", body.getString("pressed_at"))
+    }
+
+    @Test
+    fun repeatedPressesOfSnoozeAreOneQueuedRequest() {
+        val h = Harness()
+        val actions = actions(h)
+        actions.run(snooze)
+        h.now += 30_000
+        actions.run(snooze)
+        val entry = h.outbox.pending().single()
+        h.answer(snoozePath) { HttpResult(200, """{"until":null}""") }
+        sync()
+        assertEquals(1, h.http.posts().size)
+        assertEquals(entry.payload, String(h.http.posts().single().body!!))
+        assertTrue("a reminder that will not come back leaves nothing behind", screen.waiting.isEmpty())
+        assertTrue(screen.snoozeRefused.isEmpty())
+    }
+
+    @Test
+    fun aPressOnALaterShowingReplacesASnoozeStillWaiting() {
+        val h = Harness()
+        val actions = actions(h)
+        actions.run(snooze)
+        val later = "2026-11-09T13:05:00+00:00"
+        assertEquals(EnqueueResult.QUEUED, actions.run(snooze.copy(showing = later)))
+        assertEquals(later, JSONObject(h.outbox.pending().single().payload!!).getString("scheduled_for"))
+    }
+
+    @Test
+    fun aRefusedSnoozeIsToldKeepsTheReminderAndIsNotALostTaskChange() {
+        val h = Harness()
+        h.answer(snoozePath) { HttpResult(409, """{"code":"conflict"}""") }
+        actions(h).run(snooze)
+        sync()
+        assertEquals(listOf("r1"), screen.snoozeRefused)
+        assertTrue("the reminder is still there", screen.cancelled.isEmpty() && screen.cancelledShowings.isEmpty())
+        assertTrue(screen.waiting.isEmpty())
+        assertTrue(screen.refused.isEmpty())
+        assertTrue(h.outbox.pending().isEmpty())
+        assertTrue(h.outbox.failed().isEmpty())
+        assertEquals(0, h.outbox.tally()!!.lostTaps)
+    }
+
+    @Test
+    fun aSnoozeThatNeverGotThroughExpiresWithoutCountingAsALostTaskChange() {
+        val h = Harness()
+        actions(h).run(snooze)
+        h.now += Outbox.MAX_AGE_MILLIS + 1
+        assertTrue(h.outbox.pending().isEmpty())
+        assertEquals(0, h.outbox.expiredCount())
+        assertEquals(0, h.outbox.tally()!!.lostTaps)
+    }
+
+    @Test
+    fun aSnoozeThatCouldNotBeQueuedLeavesNoWordsAndKeepsTheReminderWhenItCan() {
+        val full = Harness()
+        full.outboxText.failWrites = true
+        assertEquals(EnqueueResult.STORAGE_FAILED, actions(full).run(snooze))
+        assertTrue(screen.cancelled.isEmpty())
+        assertTrue(screen.waiting.isEmpty())
+
+        assertEquals(EnqueueResult.NOT_PAIRED, actions(Harness(paired = false)).run(snooze))
+        assertTrue(screen.waiting.isEmpty())
     }
 }

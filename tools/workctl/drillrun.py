@@ -16,10 +16,13 @@ Safety, by construction:
   ``SIDEKICK_RESERVED_PORTS``, comma-separated, adds more and never removes any);
 * the self-hosted stack runs with its ``memory`` profile, so the drill covers the Hindsight volume the way the guide
   archives and restores it;
-* the scenarios run the real ``update.sh`` and the real ``tools/work.sh`` (copied into the temp dir).
+* the scenarios run the real ``update.sh``, ``watchdog.py`` and the real ``tools/work.sh`` (copied into the temp dir);
+* the Docker daemon is restarted only with ``--restart-daemon``, which is refused outside a GitHub-hosted runner
+  (``drillrestart``).
 
 ``DRILL_FAKE_FAIL`` (dry run only) makes the fake docker misbehave to prove the drill notices: a comma list of
-``lose-marker``, ``no-schema-move``, ``wrong-key-accepted``, ``lose-hindsight``. ``DRILL_FAKE_LOG`` names the file the
+``lose-marker``, ``no-schema-move``, ``wrong-key-accepted``, ``lose-hindsight``, ``no-restart-policy``,
+``no-recovery``, ``not-restarted-by-daemon``, ``foreign-container``. ``DRILL_FAKE_LOG`` names the file the
 fake docker logs every call to (default: inside the temp dir, so gone after the run). ``DRILL_KEEP_TEMP=1`` keeps the
 temp dir (the compose projects are still removed).
 
@@ -45,7 +48,7 @@ from pathlib import Path
 from types import FrameType
 from typing import Protocol
 
-from . import drillimages, drillpolicy, drilltimings
+from . import drillimages, drillpolicy, drillrestart, drilltimings
 from .drillhost import Host
 from .drillpolicy import Refused
 from .drillselfhost import Selfhost
@@ -64,7 +67,8 @@ Disposable-container drill: install -> update -> backup -> destroy -> restore, f
 and Hindsight backups with their own key), each in its own throw-away compose project.
 
   bash tools/drill.sh selfhost|work|all [--from-image REF] [--to-image REF] [--cert-identity ID]
-                                         [--local-images] [--allow-same-schema] [--log FILE] [--dry-run]
+                                         [--local-images] [--allow-same-schema] [--restart-daemon]
+                                         [--log FILE] [--dry-run]
 
   --from-image REF   the previously released api image to install first (env DRILL_FROM_IMAGE)
   --to-image REF     the image to update to (env DRILL_TO_IMAGE); both must be REGISTRY/REPO@sha256:<64 hex>
@@ -77,6 +81,8 @@ and Hindsight backups with their own key), each in its own throw-away compose pr
                      docker, python3 and the registry image (pulled when missing). Not combinable with --dry-run
                      or with --from-image/--to-image.
   --allow-same-schema  accept an update that does not move the schema version (a patch release without migrations)
+  --restart-daemon   also restart the Docker daemon and check that the stack comes back by itself. It restarts every
+                     container on the machine, so it is refused outside a GitHub-hosted runner (selfhost or all only)
   --log FILE         where the step log goes (default: a new file in $TMPDIR; its path is printed at the end)
   --dry-run          a fake docker and cosign in a temp bin dir; nothing real is started (same as DRILL_FAKE_DOCKER=1)
   --project NAME     base name of the compose projects; MUST start with sk-drill- (anything else: exit 2, nothing runs)
@@ -93,11 +99,14 @@ UNSET = (
     "COMPOSE_FILE",
     "COMPOSE_PROJECT_NAME",
     "COMPOSE_PROFILES",
+    "SIDEKICK_OFFSITE_TARGET",
 )
 FAKE_ENV = {
     "SIDEKICK_UPDATE_POLL_SECONDS": "0.1",
     "SIDEKICK_UPDATE_HEALTH_TIMEOUT": "60",
     "SIDEKICK_WORK_READY_POLL": "0.1",
+    "DRILL_POLL_SECONDS": "0.1",
+    "DRILL_RECOVERY_SECONDS": "2",
 }
 
 
@@ -116,6 +125,7 @@ class Options:
     local_images: bool
     base_project: str
     log: Path | None
+    restart_daemon: bool = False
 
 
 class Scenario(Protocol):
@@ -135,7 +145,7 @@ def parse_options(argv: Sequence[str], environ: Mapping[str, str]) -> Options:
     dry = environ.get("DRILL_FAKE_DOCKER") == "1"
     from_image, to_image = environ.get("DRILL_FROM_IMAGE", ""), environ.get("DRILL_TO_IMAGE", "")
     identity = environ.get("DRILL_CERT_IDENTITY", "")
-    allow_same_schema = local_images = False
+    allow_same_schema = local_images = restart_daemon = False
     given: dict[str, str] = {}
     while args:
         option = args.pop(0)
@@ -145,6 +155,8 @@ def parse_options(argv: Sequence[str], environ: Mapping[str, str]) -> Options:
             allow_same_schema = True
         elif option == "--local-images":
             local_images = True
+        elif option == "--restart-daemon":
+            restart_daemon = True
         elif option in VALUE_OPTIONS and args:
             given[option] = args.pop(0)
         else:
@@ -153,6 +165,10 @@ def parse_options(argv: Sequence[str], environ: Mapping[str, str]) -> Options:
     to_image = given.get("--to-image", to_image)
     identity = given.get("--cert-identity", identity)
     log = Path(given["--log"]) if given.get("--log") else None
+    if restart_daemon:
+        if scenario == "work":
+            raise Refused("drill: --restart-daemon belongs to the selfhost scenario")
+        drillrestart.require_disposable_runner(environ)
     base_project = drillpolicy.require_project(given.get("--project") or f"{drillpolicy.PROJECT_PREFIX}{rand_hex8()}")
     for suffix in ("sh", "wk", "reg"):
         drillpolicy.require_project(f"{base_project}-{suffix}")
@@ -175,7 +191,18 @@ def parse_options(argv: Sequence[str], environ: Mapping[str, str]) -> Options:
         raise Refused(
             "drill: selfhost needs --cert-identity (or DRILL_CERT_IDENTITY): update.sh verifies the real signature"
         )
-    return Options(scenario, dry, from_image, to_image, identity, allow_same_schema, local_images, base_project, log)
+    return Options(
+        scenario,
+        dry,
+        from_image,
+        to_image,
+        identity,
+        allow_same_schema,
+        local_images,
+        base_project,
+        log,
+        restart_daemon,
+    )
 
 
 class Drill:
@@ -242,6 +269,9 @@ class Drill:
             self.options.to_image,
             self.options.identity,
             self.options.allow_same_schema,
+            projects=self.projects,
+            restart_daemon=self.options.restart_daemon,
+            daemon_restart=drillrestart.DAEMON_RESTART,
         )
         try:
             with self.caught_signals():
@@ -331,6 +361,11 @@ class Drill:
         fake_docker = self.repo / "tools" / "drill_fake_docker.py"
         self.put_in_front("docker", f'#!/bin/sh\nexec {shlex.quote(python)} -I {shlex.quote(str(fake_docker))} "$@"\n')
         self.put_in_front("cosign", "#!/bin/sh\nexit 0\n")
+        # The fake daemon restart is named by its path, never looked up: the real sudo is out of reach of a dry run.
+        self.put_in_front(
+            "sudo", f'#!/bin/sh\nexec {shlex.quote(python)} -I {shlex.quote(str(fake_docker))} __sudo "$@"\n'
+        )
+        self.shared.daemon_restart = (str(self.tmp / "bin" / "sudo"), *drillrestart.DAEMON_RESTART[1:])
 
     def preflight(self) -> None:
         path = self.shared.env.get("PATH")

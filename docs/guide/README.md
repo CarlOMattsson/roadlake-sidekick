@@ -20,6 +20,7 @@ The most effective way to use Sidekick is a conversation with Claude in voice mo
 - Claude asks follow-up questions: who is involved, when it has to happen, what belongs together. Then it creates the tasks, journal entries and contacts in Sidekick and links them.
 - With other connectors in Claude, it can also go through Slack, email and your calendar to add tasks you missed and book meetings.
 - Only talk when it is safe, for example hands-free in the car.
+- To have mail read every day without asking, see [A daily routine with automations](../operate/daily-routine.md): Claude runs a routine you approved and leaves suggestions for you to decide on.
 
 ## The rooms show and let you tap
 
@@ -39,13 +40,13 @@ When you tap in a room, the change goes straight to the server. You do not need 
 
 The server checks every change, whether it comes from Claude or from a room. The same rules apply to both.
 
+## The pace for today
+
+Above the next step on Start you can choose Calmer, As usual or Extra energy. You can also tell Claude. The choice lasts for today. Among tasks that are otherwise equal (same due time, same priority), a calmer day puts the ones with a smaller time estimate first and extra energy the ones with a larger. A task without an estimate keeps its place, deadlines still come first, and nothing is rescheduled. Sidekick keeps only today's choice: no history, nothing in the export or in a database dump. This is on `main` and not in a release yet.
+
 ## What is stored
 
 What is stored is your records: tasks, entries, contacts and items. The text of the conversation is not stored in Sidekick automatically. If you want to keep something from the conversation, ask Claude to write it in the journal.
-
-:::note[First release]
-The rooms are in daily use in Claude. This is the first version, so small rough edges can remain.
-:::
 
 ## Language in the rooms
 
@@ -66,10 +67,13 @@ The Android app has its own language setting. [Read more about language in the r
 
 ## The rooms one at a time
 
+- [Start](start.md)
 - [Work](work.md)
 - [Journal](journal.md)
 - [Contacts](contacts.md)
 - [Shopping](shopping.md)
+- [Communications](communications.md)
+- [Library](library.md)
 - [Control and memory](control-and-memory.md)
 - [The Android app](android-app.md)
 - [The Today widget and reminders](today-widget.md)

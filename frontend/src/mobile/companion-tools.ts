@@ -4,6 +4,7 @@
  * exactly as it does in Claude; this planner sends them as the JSON body of `POST /companion/v1/tools/<name>` and the
  * answer is the tool's own structured content, so the room cannot tell the difference.
  *
+ *   set_day_pace    -> POST /companion/v1/tools/set_day_pace    ({ pace } + Idempotency-Key)
  *   get_priorities  -> POST /companion/v1/tools/get_priorities  ({} or { include_history, limit })
  *   set_priorities  -> POST /companion/v1/tools/set_priorities  ({ expected_version, changes } + Idempotency-Key)
  *   list/save/skip/start_ready_conversation -> POST /companion/v1/tools/<name>  (the ready conversations of Start)
@@ -200,6 +201,7 @@ export const GATEWAY_TOOLS = [
   "get_priorities",
   "list_ready_conversations",
   "save_ready_conversation",
+  "set_day_pace",
   "set_priorities",
   "skip_ready_conversation",
   "start_ready_conversation",
@@ -239,6 +241,7 @@ const GATEWAY_WRITES: ReadonlySet<string> = new Set([
   "approve_automation",
   "save_automation",
   "save_ready_conversation",
+  "set_day_pace",
   "set_priorities",
   "skip_ready_conversation",
   "start_ready_conversation",

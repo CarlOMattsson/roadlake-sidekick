@@ -23,13 +23,11 @@ defined by `version` in `backend/pyproject.toml`; `tools/check-version-sync.py` 
 `backend/src/sidekick/__init__.py`, `frontend/package.json`, `frontend/package-lock.json`, the Android
 `versionName`/`versionCode` or `CHANGELOG.md` disagree. See [Versions](#versions).
 
-## First release and what is verified
+## Releases and what is verified
 
-Version 0.1.0 is the first version. Until it is published there is no tag, container image or APK to download, so you
-build both from the repository (the first server start builds the image from your checkout; see the
-[Quickstart](../../QUICKSTART.md) and [android.md](../operate/pair-android.md)). From the first release on, every GitHub
-release carries the signed APK `sidekick-X.Y.Z.apk` and the image is published on `ghcr.io` (see
-[What a release produces](#what-a-release-produces)); building them yourself still works.
+The first public release was 0.1.1; the [latest release](https://github.com/CarlOMattsson/roadlake-sidekick/releases/latest)
+is on GitHub. Every release carries the signed APK `sidekick-X.Y.Z.apk` and publishes the container image on `ghcr.io`
+(see [What a release produces](#what-a-release-produces)); building them yourself still works.
 
 - **Drilled on Linux containers:** install, update, backup and restore of the self-hosted stack and of the work-laptop
   package (`tools/drill.sh`, also a release gate).
@@ -42,7 +40,7 @@ release carries the signed APK `sidekick-X.Y.Z.apk` and the image is published o
   phone and the server on Linux.
 - **Not tried yet:** macOS.
 
-Expect rough edges and breaking changes until a release is published.
+Before version 1.0, expect rough edges and breaking changes.
 
 ## What a release produces
 

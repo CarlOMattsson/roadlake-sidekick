@@ -26,6 +26,7 @@ export type ApproveArguments = {
   spec_digest: string;
   idempotency_key: string;
   auto_apply_confirmed?: true;
+  shows_priorities?: true;
 };
 
 /**
@@ -255,6 +256,12 @@ export function factsOf(record: AutomationRecord, t: AutomationLabels): Fact[] {
       label: t.facts.sources,
       value: sourcesText(record.sources, t),
     },
+    {
+      key: "priorities",
+      label: t.facts.priorities,
+      value: record.reads_priorities ? t.prioritiesRead : t.prioritiesNotRead,
+      note: record.reads_priorities ? t.prioritiesReadNote : undefined,
+    },
     { key: "effects", label: t.facts.effects, value: effects },
     handling,
     {
@@ -330,9 +337,14 @@ export function approvalNeed(record: AutomationRecord): ApprovalNeed {
  * approve_automation's arguments for the record as it was shown: its id and its digest, unchanged. A spec that
  * applies without a click is sent only with the owner's confirmation, and then with `auto_apply_confirmed: true`;
  * without it there is nothing to send (undefined). A spec that only proposes never carries the confirmation.
+ * A spec that reads the priorities carries `shows_priorities: true`: the detail that holds the approval lists that
+ * choice (factsOf), and the server refuses the approval from an app that does not say so.
  */
 export function approveArguments(
-  record: Pick<AutomationRecord, "id" | "spec_digest" | "apply_mode">,
+  record: Pick<
+    AutomationRecord,
+    "id" | "spec_digest" | "apply_mode" | "reads_priorities"
+  >,
   confirmed: boolean,
   idempotencyKey: string,
 ): ApproveArguments | undefined {
@@ -343,6 +355,7 @@ export function approveArguments(
     spec_digest: record.spec_digest,
     idempotency_key: idempotencyKey,
     ...(auto ? { auto_apply_confirmed: true as const } : {}),
+    ...(record.reads_priorities ? { shows_priorities: true as const } : {}),
   };
 }
 

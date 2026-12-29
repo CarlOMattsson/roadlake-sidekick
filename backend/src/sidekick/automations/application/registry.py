@@ -69,6 +69,14 @@ class AutomationRegistryStore(TransactionalStore, IdempotentStore, AuditingStore
     ) -> None: ...
 
 
+class ApprovalPriorities(Protocol):
+    @property
+    def read_scope(self) -> str:
+        """The scope that reads the owner's priority board, which the approval of an automation
+        whose runs are given the board needs."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class AutomationView:
     """An automation as the registry reads it, with what is waiting on it."""
@@ -85,7 +93,9 @@ class AutomationRegistryService:
         cursor_codec: CursorCodec,
         *,
         run_budget_cap_microusd: int,
+        priorities: ApprovalPriorities,
     ) -> None:
+        self.priorities = priorities
         self.store = store
         self.clock = clock
         self.cursor_codec = cursor_codec
@@ -98,6 +108,7 @@ class AutomationRegistryService:
         clock: Clock,
         cursor_codec: CursorCodec,
         settings: Settings,
+        priorities: ApprovalPriorities,
     ) -> "AutomationRegistryService":
         return cls(
             store,
@@ -106,6 +117,7 @@ class AutomationRegistryService:
             run_budget_cap_microusd=round(
                 settings.ai_automation_monthly_cap_usd * MICROUSD_PER_USD
             ),
+            priorities=priorities,
         )
 
     def _view(self, session: TxSession, owner_id: UUID, automation_id: UUID) -> AutomationView:
@@ -204,13 +216,21 @@ class AutomationRegistryService:
         spec_digest: str,
         idempotency_key: str,
         auto_apply_confirmed: bool = False,
+        shows_priorities: bool = False,
         correlation_id: str | None = None,
     ) -> AutomationView:
         """Approve the automation whose spec has this digest.
 
-        The actor also needs the write scope of every effect the automation may propose. The
-        digest is what the owner saw: a spec that changed since is refused. A spec that applies
+        The actor also needs the write scope of every effect the automation may propose, and
+        `priorities:read` when its runs are given the owner's priorities: nobody lets a run read
+        a board they may not read themselves. The digest is what the owner saw: a spec that
+        changed since is refused. A spec that applies
         suggestions without a click is approved only with `auto_apply_confirmed`.
+
+        A spec with `reads_priorities` is approved only from a client that says it shows that
+        choice (`shows_priorities`): one built before the choice would have the owner approve
+        something it does not show. The statement is the client's own: it guards against an
+        outdated app, not a dishonest one.
         """
 
         actor.require(WRITE_SCOPE)
@@ -219,6 +239,8 @@ class AutomationRegistryService:
             current = self.store.get_automation(session, actor.user_id, automation_id)
             for scope in sorted(required_write_scopes(current.spec)):
                 actor.require(scope)
+            if current.spec.reads_priorities:
+                actor.require(self.priorities.read_scope)
             approved = approve_current(
                 current,
                 spec_digest,
@@ -226,6 +248,11 @@ class AutomationRegistryService:
                 now=self.clock.now(),
                 auto_apply_confirmed=auto_apply_confirmed,
             )
+            # After the digest is checked: a changed spec is answered as changed.
+            if current.spec.reads_priorities and not shows_priorities:
+                raise ConflictError(
+                    "this app cannot show all of the automation", reason="client_update_required"
+                )
             self._persist(session, actor, approved, current.version, correlation_id)
             return id_result(automation_id)
 

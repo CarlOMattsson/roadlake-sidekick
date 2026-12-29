@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import date
 from typing import TYPE_CHECKING
 
 from sidekick.shared.observability import log_failure
@@ -37,6 +38,7 @@ from sidekick.start.application.start import (
     StartWaiting,
     compose_start,
 )
+from sidekick.start.domain.pace import DayPace
 from sidekick.start.sources import (
     CommunicationsCountsSource,
     NextStepMattersSource,
@@ -47,6 +49,7 @@ from sidekick.start.sources import (
     WaitingTasksSource,
     WorkAgendaSource,
 )
+from sidekick.structured.base import Output
 from sidekick.structured.owner_day import OwnerDayOutput, owner_day_fields
 
 if TYPE_CHECKING:
@@ -69,7 +72,15 @@ class StartOutput(OwnerDayOutput):
     priorities: StartPriorities | None = None
     review: StartReview | None = None
     next_step: StartNextStep | None = None
+    pace: DayPace | None = None
     unavailable: list[PartUnavailable] | None = None
+
+
+class DayPaceOutput(Output):
+    """Today's pace after a choice."""
+
+    day: date
+    pace: DayPace
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +111,7 @@ def start_structured(container: Container, actor: Actor, *, correlation_id: str)
             matters=NextStepMattersSource(container.communications),
             tiers=priorities,
         ),
+        pace=container.day_pace,
     )
 
     def note_failure(part: PartName, error: Exception) -> None:

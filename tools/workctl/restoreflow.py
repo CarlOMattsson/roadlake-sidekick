@@ -1,5 +1,7 @@
 """``work.sh restore``: the database and Hindsight's memory from ONE backup set (the same time stamp), never one without
 the other, because Sidekick's database records which sources were sent to Hindsight and Hindsight holds the memories.
+The journal photo files that the restored database lists and the volume lacks are put back from ``media/`` beside the
+set; nothing in the volume is overwritten, and a set without photo files restores as before.
 
 Without ``--apply`` it checks the set and the target and prints the plan; it reads only. With ``--apply``, after the
 project name is typed: a backup of what is there now (the way back; the writers stay paused), the database ``sidekick``
@@ -15,7 +17,7 @@ import contextlib
 import sys
 from pathlib import Path
 
-from . import desktopsetup, messages, owner, prompts, restore, stackstate, worklock
+from . import desktopsetup, messages, owner, photos, prompts, restore, stackstate, worklock
 from .backupflow import Backup, keep_setting
 from .readiness import wait_ready
 from .stack import Stack, Stage, Stop
@@ -54,6 +56,7 @@ class Restore:
         self.committed = False  # the restored data is final: from then on the cleanup only starts services again
         self.safety_db: Path | None = None
         self.safety_mem: Path | None = None
+        self.photos_ok = True
 
     # -- the set -----------------------------------------------------------------------------------------------
 
@@ -198,6 +201,22 @@ class Restore:
 
     # -- the steps ---------------------------------------------------------------------------------------------
 
+    def put_photos_back(self, backups: Path) -> None:
+        """After the commit point, with the writers still paused. Only adds files, so nothing is rolled back for it."""
+        stack = self.stack
+        stack.say("rs_photos")
+        counts = photos.put_back(stack, backups)
+        if counts is None and photos.none_listed(stack):  # an image without the program answers nothing
+            stack.sayf("rs_photos_ok", 0, 0, 0)
+            return
+        self.photos_ok = counts is not None and not counts["missing"]
+        if counts is None:
+            stack.errf("rs_photos_fail", stack.log, photos.media_folder(backups))
+            return
+        stack.sayf("rs_photos_ok", counts["listed"], counts["present"], counts["restored"])
+        if counts["missing"]:
+            stack.errf("rs_photos_missing", counts["missing"], photos.media_folder(backups))
+
     def _failed(self, step: str) -> Stop:
         self.stack.errf("rs_fail", messages.text(self.stack.lang, step), self.stack.log)
         return Stop(1)
@@ -208,6 +227,7 @@ class Restore:
         stack.mark(f"restore {stamp}")
         # 1-2. The way back, taken while the writers are paused; they stay paused.
         backup.take()
+        backup.photo_files()  # now, while the database still lists the photos of the safety copy
         self.safety_db, self.safety_mem = backup.db, backup.mem
         self.old_name = stackstate.old_database_name(backup.stamp)
         if stack.memory and not _nonempty(self.safety_mem):
@@ -234,6 +254,7 @@ class Restore:
             raise self._failed("rs_step_migrate")
         # 6. Commit point: the restored data is final; the cleanup now only starts the services again.
         self.committed = True
+        self.put_photos_back(db.parent)
         if not backup.resume_hindsight() or not backup.resume_writers():
             stack.errf("rs_start_fail", stack.log, self.old_name, self.safety_db or "", self.safety_mem or "")
             raise Stop(1)
@@ -290,6 +311,8 @@ def _restore(stack: Stack, reference: str, apply: bool) -> int:
                 stack.project,
                 stack.backups,
             )
+            photo_files = len(photos.stored(photos.media_folder(db.parent)))
+            stack.sayf("rs_photos_plan", photo_files, photos.media_folder(db.parent))
             if not apply:
                 stack.say("rs_dry")
                 finished = True
@@ -304,6 +327,8 @@ def _restore(stack: Stack, reference: str, apply: bool) -> int:
             job.sync_owner()
             desktopsetup.desktop_setup(stack)
             stack.sayf("rs_done", ref.timestamp, job.old_name, stack.project, job.old_name)
+            if not (job.photos_ok and job.backup.photos_ok):
+                code = 1
         except Stop as stop:
             code = stop.code
         finally:

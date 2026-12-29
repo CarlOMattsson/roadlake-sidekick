@@ -28,9 +28,34 @@ kontrollen tas bort och kommandot misslyckas (skrivarna och Hindsight startas ig
 `backup` skriver "Minnet är av; bara databasen säkerhetskopieras." och sparar bara `sidekick-<tid>.sql.enc`, och under tiden pausas bara `api`
 och `automation-worker`. `restore` behöver då bara den filen: det letar inte efter eller rör något minnesarkiv och planen markerar minnet
 som av (en säkerhetskopia som också har en minnesfil återställs utan den). Slår du på minnet senare
-(`bash tools/work.sh setup`, eller `SIDEKICK_WORK_MEMORY=on` plus modellserverns inställningar i `work.env`, sedan `start`) **börjar det tomt**:
-inget byggs upp i efterhand från tiden det var av, och en databaskopia från den tiden innehåller inget minne. En `work.env` från före
+(`bash tools/work.sh setup`, eller `SIDEKICK_WORK_MEMORY=on` plus modellserverns inställningar i `work.env`, sedan `start`) är volymen ny och tom, men workern går sedan igenom de poster som redan finns,
+också de som skapats medan minnet var av, och skickar dem som kvalificerar sig (de källor du slagit på, utom det du har
+undantagit) till modellservern, inom dagsgränserna. En databasbackup från den tiden innehåller inget minne. En `work.env` från före
 inställningen saknar raden och behåller minnet på.
+
+## Dagbokens bilder
+
+Bilderna är filer i Docker-volymen `media`, inte rader i databasen, så dumpen innehåller dem inte. `backup` (och `update`
+och `restore --apply`, som tar en) kopierar dem därför också till `deploy/work/backups/media/`: en fil per bild, krypterad
+med [säkerhetskopians nyckel](#säkerhetskopians-nyckel). En bild kopieras en gång; senare säkerhetskopior lägger bara till
+nya. **Ingenting i den mappen gallras någonsin**, eftersom vilken kvarvarande uppsättning som helst kan hänvisa till en
+fil där, så den växer med dina bilder, även när en bild har tagits bort.
+
+En bildfil ändras aldrig, så `backup` kopierar dem när tjänsterna kör igen och `update` när den nya versionen är uppe;
+`restore --apply` kopierar dem för säkerhetsuppsättningen innan databasen byts ut. En kopiering får ta 30 minuter och
+lämnar minst 3 GB ledigt på disken. `SIDEKICK_BACKUP_PHOTO_TIMEOUT` (sekunder) och `SIDEKICK_BACKUP_PHOTO_FLOOR_GB`,
+satta i skalet som kör `tools/work.sh`, ändrar det. Filer som hann kopieras behålls, och nästa säkerhetskopia fortsätter
+därifrån.
+
+Går bilderna inte att kopiera behålls databas- och minnesfilerna och en varning säger det: `backup` slutar med status 1,
+medan `update` och `restore` fortsätter, eftersom ingen av dem tar bort en bild. Du får också veta hur många bilder som
+databasen listar men som inte längre finns i volymen. En avbild som byggdes innan bilderna kom med kan inte kopiera dem:
+du får en varning, och status 1 om databasen listar bilder. Kör `bash tools/work.sh start --build` och sedan `backup` igen.
+
+`restore --apply` lägger tillbaka de bilder som den återställda databasen listar och volymen saknar, från mappen `media/`
+bredvid uppsättningen, och skriver aldrig över en fil. En uppsättning utan den mappen, till exempel en som togs innan
+bilderna kom med, återställs som förut, och återställningen säger hur många bilder som saknas. Spara eller kopiera
+`media/` tillsammans med uppsättningarna och nyckeln.
 
 ## Säkerhetskopians nyckel
 
@@ -162,4 +187,4 @@ kommandot som återställningen skriver ut:
 På en ny dator: kör först `setup` eller `init` och `start` (de skapar rollerna, en ny `jobb`-användare och
 minnesvolymen), kopiera dit säkerhetskopian **och säkerhetskopians nyckel** (lägg nyckeln i `deploy/work/secrets/backup.key`) och kör
 `restore <sökväg till kopians .sql.enc-fil> --apply`. Claude
-Desktop-inställningen skrivs om för den återställda `jobb`-användaren; lägg in den igen som i steg 4 under [Steg](../../start/work-laptop.sv.md#steg).
+Desktop-inställningen skrivs om för den återställda `jobb`-användaren; kopiera dagboksfotona enligt ovan; lägg in den igen som i steg 4 under [Steg](../../start/work-laptop.sv.md#steg).

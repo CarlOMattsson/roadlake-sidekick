@@ -31,7 +31,7 @@ from sidekick.shared.types import Actor, new_uuid7
 from tests.db import database_factory
 from tests.support.automation_rows import Sql, insert_datapoint, insert_run
 from tests.support.automations import suggestion
-from tests.support.older_export_formats import as_format_8
+from tests.support.older_export_formats import as_format_8, as_format_19
 from tests.support.settings import make_settings
 
 NOW = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -65,6 +65,7 @@ class Source:
                 "instruction": CANARY,
                 "sources": ["mail"],
                 "allowed_effects": ["create_task"],
+                "reads_priorities": True,
             }
         )
         return Automation(
@@ -262,6 +263,20 @@ def test_what_a_restore_wrote_exports_again_with_the_same_counts_and_restores_in
     with factory() as session:
         assert len(AutomationStore.list_automations(session, third)) == 1
         assert len(AutomationStore.list_suggestions(session, third)) == 1
+
+
+@pytest.mark.integration
+def test_a_format_19_export_restores_automations_that_are_not_given_the_priorities(
+    env: tuple[sessionmaker[Session], Container, Source, UUID],
+) -> None:
+    factory, _, source, target = env
+    older = as_format_19(_export(factory, source.owner))
+
+    _restore(factory, older, target)
+
+    with factory() as session:
+        automation = AutomationStore.list_automations(session, target)[0]
+    assert automation.spec.reads_priorities is False
 
 
 @pytest.mark.integration

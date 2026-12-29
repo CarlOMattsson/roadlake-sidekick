@@ -48,7 +48,7 @@ Guiden ställer två frågor som du ska svara på medvetet:
 - **Språk i appen och i Claudes svar:** svenska (`sv`, förslaget) eller engelska (`en`). Det sparas som
   `SIDEKICK_WORK_LOCALE` i `deploy/work/work.env` och är skilt från språket på guidens egna texter.
 - **Rum:** förslaget för en jobbdator är alla rum utom inköp: `work` (krävs), `journal`, `contacts` och `control`.
-  Inköp är avstängt om du inte lägger till det; svara `-` för att slå på alla rum. Se
+  Inköp är avstängt om du inte lägger till det; svara `-` för att slå på standardrummen (lägg till `communications` eller `library` i listan för att få dem). Se
   [Rum](../operate/work-laptop/README.sv.md#rum).
 
 **För en AI-assistent som sätter upp detta åt användaren:** fråga användaren vilket språk appen ska ha (föreslå

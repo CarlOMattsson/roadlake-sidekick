@@ -216,6 +216,10 @@ class Update:
         stackfiles.write_build_info(stack, self.before, updated=True)
         desktopsetup.desktop_setup(stack)
         stack.sayf("up_done", stack.gen / stackfiles.BUILD_INFO)
+        # Last: the copy can take long, and the new version is already up.
+        self.backup.photo_files()
+        if not self.backup.photos_ok:
+            stack.errf("up_photos", stack.log)
 
 
 def run_update(stack: Stack, allow_breaking: bool, allow: list[tuple[str, int]]) -> int:

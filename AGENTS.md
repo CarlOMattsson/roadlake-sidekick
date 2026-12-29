@@ -26,7 +26,8 @@ If you run the local setup (`bash tools/work.sh setup`) on behalf of a person, a
 ## Repository layout
 
 - `backend/src/sidekick/`: one package per context (`work`, `tasks`, `projects`, `journal`, `contacts`, `shopping`,
-  `memory`, `activity`, `search`, `lifecycle`, `license`, `references`, `companion`, `backup`, `owner_export`), the
+  `memory`, `activity`, `search`, `lifecycle`, `license`, `references`, `companion`, `backup`, `owner_export`,
+  `automations`, `communications`, `library`, `priorities`, `review`, `start`, `webhooks`, `connections`), the
   shared read records (`structured/`), the two interfaces (`mcp/`, and `api/` with the companion routes), the operator
   CLI (`admin/`), the composition root (`composition.py`) and `shared/`. Layering is enforced by
   `backend/tests/policy/test_interface_layering.py` and
@@ -50,8 +51,8 @@ If you run the local setup (`bash tools/work.sh setup`) on behalf of a person, a
   weaken a meaningful test to get green.
 - MCP tools are curated public contracts: narrow schemas, stable names, structured outputs, bounded reads,
   durable idempotency for writes. They are direct commands: the server checks owner, scope and observed
-  version on each call, and there is no generic proposal or approval step. The one review flow is the
-  journal draft, which the owner finalizes. "Ask first" wording in a tool description (for example
+  version on each call, and there is no generic proposal or approval step. The owner decides journal
+  drafts, AI plans and results, suggestions, the approval of a reply and proposed facts. "Ask first" wording in a tool description (for example
   `move_to_trash`) is an instruction to the host model, not a server check: never rely on it for safety.
 - Runtime processes use the least-privilege `sidekick_app` role; only the migrator runs DDL.
 

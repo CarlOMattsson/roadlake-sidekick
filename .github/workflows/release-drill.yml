@@ -20,6 +20,8 @@ name: release-drill
 #     both from a throw-away registry on the runner (real digests) and drills with them. The signature is not
 #     verified in this mode, and both images carry the same schema, which the log says.
 # Both modes start with a check of the drill script itself against a fake docker.
+# The self-hosted job also restarts the Docker daemon (--restart-daemon) to prove that the stack comes back by itself;
+# the drill refuses that option anywhere but on a GitHub-hosted runner.
 # Everything the drill starts is a compose project named sk-drill-*, removed at the end of the run.
 #
 # There is no schedule: the release workflow calls this one as a gate of every release
@@ -77,6 +79,7 @@ jobs:
       DRILL_TO_IMAGE: ${{ inputs.to_image || vars.DRILL_TO_IMAGE }}
       DRILL_CERT_IDENTITY: ${{ inputs.cert_identity || vars.DRILL_CERT_IDENTITY }}
       PACKAGE: ${{ matrix.package }}
+      RESTART_DAEMON: ${{ matrix.package == 'selfhost' && '--restart-daemon' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -110,11 +113,11 @@ jobs:
 
       - name: Drill with released images (install, update, backup, restore)
         if: steps.mode.outputs.released == 'true'
-        run: bash tools/drill.sh "$PACKAGE" --log "$RUNNER_TEMP/drill.log"
+        run: bash tools/drill.sh "$PACKAGE" ${RESTART_DAEMON:+"$RESTART_DAEMON"} --log "$RUNNER_TEMP/drill.log"
 
       - name: Drill with images built from this checkout (install, update, backup, restore)
         if: steps.mode.outputs.released != 'true'
-        run: env -u DRILL_FROM_IMAGE -u DRILL_TO_IMAGE -u DRILL_CERT_IDENTITY bash tools/drill.sh "$PACKAGE" --local-images --log "$RUNNER_TEMP/drill.log"
+        run: env -u DRILL_FROM_IMAGE -u DRILL_TO_IMAGE -u DRILL_CERT_IDENTITY bash tools/drill.sh "$PACKAGE" --local-images ${RESTART_DAEMON:+"$RESTART_DAEMON"} --log "$RUNNER_TEMP/drill.log"
 
       # Only sk-drill-* projects are ever created; this lists what is left, if anything, so a leak shows in the log.
       - name: Leftovers

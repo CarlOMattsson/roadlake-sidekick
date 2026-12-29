@@ -16,6 +16,7 @@ import os
 import signal
 import subprocess
 import sys
+import tarfile
 from collections.abc import Callable, Generator, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
@@ -250,6 +251,44 @@ class Stack:
         """Compose with its output written to ``out`` and its errors to the log."""
         with self.log.open("ab") as log:
             return self._run(self.compose_argv(args), self.compose_env(), out, log, stdin).returncode == 0
+
+    def compose_exchange(
+        self,
+        args: Sequence[str],
+        send: Callable[[IO[bytes]], None],
+        receive: Callable[[IO[bytes]], None],
+        extra_env: Mapping[str, str],
+    ) -> bool:
+        """Compose with its input written by ``send`` and then its output read by ``receive`` (the program must read
+        all of its input before it writes much); errors go to the log. True only when both and the program succeeded."""
+        with self.log.open("ab") as log:
+            try:
+                process = subprocess.Popen(  # noqa: S603
+                    self.compose_argv(args),
+                    env={**self.compose_env(), **extra_env},
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=log,
+                )
+            except OSError:
+                return False
+            assert process.stdin is not None and process.stdout is not None  # noqa: S101 - both are pipes
+            ok = True
+            try:
+                try:
+                    send(process.stdin)
+                finally:
+                    process.stdin.close()
+                receive(process.stdout)
+                while process.stdout.read(65536):
+                    pass
+            except (OSError, ValueError, EOFError, tarfile.TarError):
+                ok = False
+            finally:
+                process.stdout.close()
+                code = process.wait()
+        self.signals.check()
+        return ok and code == 0
 
     def compose_read(self, *args: str, quiet: bool = False) -> str | None:
         """Compose's output (its errors go to the log, or nowhere when ``quiet``); None when it failed."""

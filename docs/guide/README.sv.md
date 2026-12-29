@@ -19,7 +19,7 @@ Det effektivaste sättet att använda Sidekick är att prata med Claude i röstl
 - Börja till exempel med: "Fråga mig hur dagen har varit och hjälp mig få ordning på allt jag behöver göra."
 - Claude ställer följdfrågor om vem det gäller, när något ska vara klart och vad som hänger ihop. Sedan skapar Claude uppgifter, dagboksanteckningar och kontakter i Sidekick och kopplar ihop dem.
 - Med andra connectors i Claude kan Claude dessutom gå igenom Slack, e-post och kalender för att lägga till uppgifter du missat och boka möten.
-- Prata bara när det är säkert, till exempel handsfree i bilen.
+- Vill du att mejlen läses varje dag utan att du ber om det, se [En daglig rutin med automationer](../operate/daily-routine.sv.md): Claude kör en rutin du har godkänt och lämnar förslag som du tar ställning till.
 
 ## Rummen visar och låter dig klicka
 
@@ -39,13 +39,13 @@ När du trycker i ett rum går ändringen direkt till servern. Du behöver inte 
 
 Servern kontrollerar varje ändring, oavsett om den kommer från Claude eller från ett rum. Samma regler gäller för båda.
 
+## Dagens tempo
+
+Ovanför nästa steg på Start kan du välja Lugnare, Som vanligt eller Extra energi. Du kan också säga det till Claude. Valet gäller i dag. Bland uppgifter som annars är lika (samma förfallotid, samma prioritet) sätter en lugnare dag dem med mindre tidsuppskattning först och extra energi dem med större. En uppgift utan uppskattning står kvar där den stod, förfallodagar går fortfarande först och inget planeras om. Sidekick sparar bara dagens val: ingen historik, inget i exporten eller i en databasdump. Detta finns på `main` men inte i någon utgåva än.
+
 ## Vad som sparas
 
 Det som sparas är dina poster: uppgifter, inlägg, kontakter och varor. Samtalets text sparas inte automatiskt i Sidekick. Vill du ha kvar något ur samtalet ber du Claude skriva det i dagboken.
-
-:::note[Första versionen]
-Rummen används dagligen i Claude. Det här är den första versionen, så små skavanker kan finnas kvar.
-:::
 
 ## Språk i rummen
 
@@ -66,10 +66,13 @@ Android-appen har en egen språkinställning. [Läs mer om språk i rummen, appe
 
 ## Rummen ett i taget
 
+- [Start](start.sv.md)
 - [Arbete](work.sv.md)
 - [Dagbok](journal.sv.md)
 - [Kontakter](contacts.sv.md)
 - [Inköp](shopping.sv.md)
+- [Kommunikation](communications.sv.md)
+- [Bibliotek](library.sv.md)
 - [Kontroll och minnet](control-and-memory.sv.md)
 - [Android-appen](android-app.sv.md)
 - [Idag-widgeten och påminnelserna](today-widget.sv.md)

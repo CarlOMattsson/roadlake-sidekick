@@ -26,6 +26,23 @@ båda från ett tillfälligt register på runnern för att få riktiga digests o
 **inte** (cosign är en ersättning) och båda avbildningarna har samma schema, så kontrollen att schemat flyttats hoppas
 över.
 
+## Omstarter
+
+Efter uppdateringen dödar den självhostade övningen hela sitt projekt på en gång och startar containrarna igen en i
+taget utan Compose, med databasen sist (steget `restart-recovery`). Det misslyckas om en långlivad container saknar
+omstartsregel, om en tjänst inte blir hälsosam igen inom sju minuter, om data som skrevs tidigare är borta, eller om den
+riktiga [`watchdog.py`](../operate/watchdog.sv.md) inte rapporterar stacken som nere och sedan som tillbaka. Det visar
+att tjänsterna återhämtar sig efter ett strömavbrott i vilken startordning som helst, och att den regel Docker läser
+efter en omstart är satt. Det visar inte att Docker startar dem: inget utanför övningens eget projekt rörs.
+
+`--restart-daemon` lägger till steget `restart-daemon`, som startar om Docker-demonen, inte startar något och kräver att
+varje container har startats igen och är hälsosam. Releaseflödet kör det för det självhostade paketet. En omstart av
+demonen startar om alla containrar på maskinen, så flaggan avvisas utanför en runner som GitHub tillhandahåller, och
+steget stannar före omstarten om något körs som inte hör till övningen. Inget av stegen startar om maskinen, så inget av
+dem visar att Docker-tjänsten startar vid uppstart.
+
+De profiler som körs är grundstacken och `memory`. Workrarna för `backup`, `push` och `ai` startas inte.
+
 För att köra den själv, från repositoryts rot (kräver Docker Compose v2.24.4 eller nyare och `cosign`):
 
 ```bash

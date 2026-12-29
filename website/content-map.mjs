@@ -51,7 +51,7 @@ export const rootFiles = [
 export const order = {
   docs: ['index', 'faq'],
   'docs/start': ['index', 'self-hosted-server', 'work-laptop', 'first-day', 'first-contribution'],
-  'docs/guide': ['index', 'work', 'journal', 'contacts', 'shopping', 'control-and-memory', 'android-app', 'today-widget'],
+  'docs/guide': ['index', 'start', 'work', 'journal', 'contacts', 'shopping', 'communications', 'library', 'control-and-memory', 'android-app', 'today-widget'],
   'docs/operate': [
     'index',
     'connect-claude',
@@ -59,6 +59,8 @@ export const order = {
     'pair-watch',
     'push-reminders',
     'memory',
+    'ai-steps',
+    'daily-routine',
     'update',
     'backup-and-restore',
     'empty-trash',

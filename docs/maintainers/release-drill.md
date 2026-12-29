@@ -24,6 +24,23 @@ them the workflow builds the api image twice from the checkout (`--local-images`
 registry on the runner to get real digests, and drills with those; the signature is then **not** verified (cosign is a
 stand-in) and both images carry the same schema, so the check that the schema moved is waived.
 
+## Restarts
+
+After the update the self-hosted drill kills its whole project at once and starts the containers again one by one
+without Compose, the database last (step `restart-recovery`). It fails if a long-running container has no restart
+policy, if a service does not become healthy again within seven minutes, if the data written before is gone, or if the
+real [`watchdog.py`](../operate/watchdog.md) does not report the stack as down and then as back. This shows that the
+services recover from a power cut in any start order, and that the policy Docker reads after a reboot is set. It does
+not show that Docker starts them: nothing outside the drill's own project is touched.
+
+`--restart-daemon` adds the step `restart-daemon`, which restarts the Docker daemon, starts nothing and requires every
+container to have been started again and to be healthy. The release workflow runs it for the self-hosted package.
+Restarting the daemon restarts every container on the machine, so the option is refused outside a GitHub-hosted runner,
+and the step stops before it if anything runs that does not belong to the drill. Neither step reboots the machine, so
+neither shows that the Docker service starts at boot.
+
+The profiles that run are the base stack and `memory`. The `backup`, `push` and `ai` workers are not started.
+
 To run it yourself, from the repository root (needs Docker Compose v2.24.4 or newer and `cosign`):
 
 ```bash
