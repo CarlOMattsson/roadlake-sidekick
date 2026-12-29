@@ -145,6 +145,37 @@ describe("update_task edits over the companion route", () => {
     ]);
   });
 
+  it("sends the open steps a tick names as the completion's query, and not with an edit", async () => {
+    const native = fakeNative(() => ok(TASK));
+    const transport = new CompanionRoomTransport(native);
+    const base = { task_id: TASK_ID, version: 1, open_steps: 2 };
+
+    await transport.call("update_task", {
+      ...base,
+      idempotency_key: KEY,
+      changes: { status: "completed" },
+    });
+    await transport.call("update_task", {
+      ...base,
+      idempotency_key: `${KEY}-edit`,
+      changes: { title: "Nytt namn" },
+    });
+
+    await transport.call("complete_task", {
+      ...base,
+      open_steps: null,
+      idempotency_key: `${KEY}-unknown`,
+    });
+
+    expect(
+      native.requests.map((request) => [request.body, request.query]),
+    ).toEqual([
+      [{ version: 1 }, { open_steps: "2" }],
+      [{ version: 1, title: "Nytt namn" }, undefined],
+      [{ version: 1 }, undefined],
+    ]);
+  });
+
   it("still sends the tick and its undo to their own routes", async () => {
     const native = fakeNative(() => ok(TASK));
     const transport = new CompanionRoomTransport(native);

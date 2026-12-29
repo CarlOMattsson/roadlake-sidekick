@@ -81,6 +81,7 @@ describe("a Task's done control beside its list", () => {
       1,
       { status: "completed" },
       expect.stringMatching(KEY),
+      0,
     );
   });
 

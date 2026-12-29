@@ -21,18 +21,25 @@ counts "today" in.
   reaches the server later than that, and never inside the quiet hours: it is moved to their end.
 - A repetition reminder is due from the owner's `push_local_time` to the end of their day, never
   inside the quiet hours; the dedup key keeps it to one a day.
+- On an owner day with the calmer pace, the `OPTIONAL_KINDS` are held back: none is created while
+  that choice holds, and none is made up for later. Every other kind is delivered as usual. A
+  changed choice counts from then on, within the windows above.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from typing import Final
 
 from sidekick.tasks.domain.planning import has_clock_time
 
 SUMMARY_WINDOW = timedelta(hours=2)
 DUE_WINDOW = timedelta(hours=6)
 SNOOZE_DELAY = timedelta(minutes=15)
+# The reminder kinds nobody is waiting for at a set time. A closed list, so a new kind is delivered
+# unless named here: a due reminder (also a snoozed one) is a deadline, and a test is asked for.
+OPTIONAL_KINDS: Final = frozenset({"summary", "review"})
 
 
 @dataclass(frozen=True, slots=True)

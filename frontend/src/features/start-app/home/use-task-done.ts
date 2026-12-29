@@ -96,7 +96,7 @@ export function useTaskDone({
     void write(
       row.id,
       `${row.id}:complete:${row.version}`,
-      (key) => completeTask(row.id, row.version, key),
+      (key) => completeTask(row.id, row.version, key, row.open_steps),
       (reply) => {
         const { task } = reply;
         setHidden((now) => withId(now, row.id));

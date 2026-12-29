@@ -43,6 +43,8 @@ Servern kontrollerar varje ändring, oavsett om den kommer från Claude eller fr
 
 Ovanför nästa steg på Start kan du välja Lugnare, Som vanligt eller Extra energi. Du kan också säga det till Claude. Valet gäller i dag. Bland uppgifter som annars är lika (samma förfallotid, samma prioritet) sätter en lugnare dag dem med mindre tidsuppskattning först och extra energi dem med större. En uppgift utan uppskattning står kvar där den stod, förfallodagar går fortfarande först och inget planeras om. Sidekick sparar bara dagens val: ingen historik, inget i exporten eller i en databasdump. Detta finns på `main` men inte i någon utgåva än.
 
+En lugnare dag får telefonen heller ingen morgonsammanfattning och ingen repetitionspåminnelse. Påminnelser om en uppgifts förfallotid, även dem du har skjutit upp, och testnotisen kommer som vanligt. Inget går förlorat eller skickas i efterhand: uppgifterna och korten finns i appen som förut, och nästa dag är vanlig igen. En påminnelse som skickades innan du valde ligger kvar. Byter du tempo samma dag kommer påminnelserna igen från och med då, men en morgonsammanfattning skickas bara inom två timmar efter sin inställda tid.
+
 ## Vad som sparas
 
 Det som sparas är dina poster: uppgifter, inlägg, kontakter och varor. Samtalets text sparas inte automatiskt i Sidekick. Vill du ha kvar något ur samtalet ber du Claude skriva det i dagboken.

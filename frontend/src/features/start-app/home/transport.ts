@@ -29,7 +29,12 @@ export type HomeTransport = {
   offered: boolean;
   read: () => Promise<StartHome>;
   skip?: (id: string, undo: boolean, key: string) => Promise<unknown>;
-  complete?: (id: string, version: number, key: string) => Promise<TaskReply>;
+  complete?: (
+    id: string,
+    version: number,
+    key: string,
+    openSteps?: number | null,
+  ) => Promise<TaskReply>;
   reopen?: (id: string, version: number, key: string) => Promise<unknown>;
   matter?: (id: string) => Promise<MatterRead>;
   /** Chooses today's pace (set_day_pace); offered only where the host answers that tool. */
@@ -72,11 +77,16 @@ export function createHomeTransport(transport: RoomTransport): HomeTransport {
       changes: { status: "completed" },
     })
       ? {
-          complete: (id: string, version: number, key: string) =>
-            call<TaskReply>(
-              "update_task",
-              statusChange(id, version, key, "completed"),
-            ),
+          complete: (
+            id: string,
+            version: number,
+            key: string,
+            openSteps?: number | null,
+          ) =>
+            call<TaskReply>("update_task", {
+              ...statusChange(id, version, key, "completed"),
+              open_steps: openSteps,
+            }),
         }
       : {}),
     ...(toolOffered(transport, "update_task", {

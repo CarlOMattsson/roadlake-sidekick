@@ -332,6 +332,7 @@ export function PhoneSwitch({
               rows={[
                 [labels.drafts.journal, value.journalDrafts],
                 [labels.drafts.plan, value.planDrafts],
+                [labels.drafts.photos, value.journalPhotos],
               ]}
               text={labels.drafts.text}
             />

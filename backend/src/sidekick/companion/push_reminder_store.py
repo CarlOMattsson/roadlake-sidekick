@@ -5,12 +5,14 @@ rules (which reminders are due, how many tests an hour) are decided there and pa
 module reads and writes, and queues the matching `r` pushes in the same transaction. Titles are
 stored and returned, never logged. The repetition reminder reads the owner's review settings, due
 cards and answers of the day through the review store's own queries; it stores a count only.
+Whether the owner's day is a calmer one is read through the pace store's own query; nothing about it
+is stored here.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
@@ -42,6 +44,7 @@ from sidekick.shared.persistence.models import (
 )
 from sidekick.shared.persistence.stores.task_parents import task_parents_live
 from sidekick.shared.types import new_uuid7
+from sidekick.start.persistence import SqlDayPaceStore
 from sidekick.tasks.domain import TaskStatus
 
 # The most cards one day can have due: the upper bound of the owner's daily review limit.
@@ -112,6 +115,12 @@ class SqlReminderStore:
             DueTask(task_id, title, cast(datetime, due_at), created_at)
             for task_id, title, due_at, created_at in rows
         ]
+
+    def calmer_day(self, user_id: UUID, day: date) -> bool:
+        """Whether the owner chose the calmer pace for `day`."""
+
+        with self._session_factory.begin() as session:
+            return SqlDayPaceStore.read_pace(session, user_id, day) == "calmer"
 
     def review_settings(self, user_id: UUID) -> ReviewSettings | None:
         """The owner's repetition settings; None when they never changed any (repetition is off)."""

@@ -415,12 +415,17 @@ class TaskService:
         command: UpdateTaskCommand,
         correlation_id: str | None = None,
         only_if_status: TaskStatus | None = None,
+        open_steps: int | None = None,
     ) -> TaskUpdate:
         """Update one Task under optimistic concurrency and an idempotency key.
 
         `only_if_status` is a guard on the Task's current status, checked on the row locked in the
         same transaction as the write (a reopen is only for a completed Task). It runs only when
         the key is not a replay, so a replay still answers with the stored result.
+
+        `open_steps` is how many open Steps the caller saw: a completion that would close more is
+        a stale write, since adding a Step does not raise the Task's version. It guards the write
+        and is no part of the request's identity: a replay answers with the stored result.
 
         Also reports the Steps a completion closed or a reopening opened again, for the caller's
         undo. A replay is not re-run and reports none.
@@ -452,6 +457,7 @@ class TaskService:
                 command,
                 correlation_id,
                 only_if_status=only_if_status,
+                open_steps=open_steps,
             )
             ran.append(moved)
             return task
@@ -529,6 +535,7 @@ class TaskService:
         correlation_id: str | None,
         actor_type: str = "user",
         only_if_status: TaskStatus | None = None,
+        open_steps: int | None = None,
     ) -> tuple[Task, Moved | None]:
         guarded = only_if_status is not None
         task = self.store.get_task(session, actor.user_id, task_id, for_update=guarded)
@@ -587,6 +594,7 @@ class TaskService:
             self.store.save_task(session, updated, expected_version=version)
         self._record_status_transition(session, actor, task, updated, now, source="updated")
         moved = self._move_steps_with_status(session, actor, task, updated, now, correlation_id)
+        self._require_seen_steps(task, moved, open_steps)
         if tags_changed:
             tags = command.tags
             if isinstance(tags, UnsetType):
@@ -731,7 +739,10 @@ class TaskService:
         version: int,
         idempotency_key: str,
         correlation_id: str | None = None,
+        open_steps: int | None = None,
     ) -> Task:
+        """Complete one Task; `open_steps` as in `update_with_steps`."""
+
         actor.require("tasks:write")
         payload = {"task_id": str(task_id), "version": version}
 
@@ -742,7 +753,9 @@ class TaskService:
                 "complete_task",
                 idempotency_key,
                 payload,
-                lambda: self._complete(session, actor, task_id, version, correlation_id),
+                lambda: self._complete(
+                    session, actor, task_id, version, correlation_id, open_steps=open_steps
+                ),
             )
         )
 
@@ -779,6 +792,8 @@ class TaskService:
         version: int,
         correlation_id: str | None,
         actor_type: str = "user",
+        *,
+        open_steps: int | None = None,
     ) -> Task:
         task = self.store.get_task(session, actor.user_id, task_id)
         # Checked before the already-completed shortcut: a stale caller must learn that the
@@ -793,6 +808,7 @@ class TaskService:
             moved = self._move_steps_with_status(
                 session, actor, task, completed, now, correlation_id
             )
+            self._require_seen_steps(task, moved, open_steps)
             self.store.append_audit(
                 session,
                 actor_id=actor.user_id,
@@ -816,6 +832,14 @@ class TaskService:
                     evidence=moved_evidence(moved),
                 )
         return completed
+
+    def _require_seen_steps(self, task: Task, moved: Moved | None, open_steps: int | None) -> None:
+        """Refuse, and roll back, a completion that closed more Steps than the caller saw."""
+
+        if open_steps is None or moved is None or moved.verb != "closed":
+            return
+        if moved.moved.steps > open_steps:
+            raise self._stale(task)
 
     @staticmethod
     def _stale(task: Task) -> ConflictError:

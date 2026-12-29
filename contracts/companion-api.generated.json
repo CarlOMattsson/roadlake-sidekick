@@ -45144,6 +45144,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "open_steps",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Open Steps"
+            }
+          },
+          {
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,

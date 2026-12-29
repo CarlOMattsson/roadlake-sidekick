@@ -28,8 +28,13 @@ class Overview(val supported: Boolean, val status: Status, val report: Report?)
 class Attention private constructor(private val context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
+    private val directory = File(context.noBackupFilesDir, "attention")
+
+    /** The owner's rules. They are only tried on the counts: nothing acts on a notification. */
+    val rules = RuleBook(directory, KeystoreAttentionCipher("rules"), { System.currentTimeMillis() }, AttentionLog::event)
+
     internal val controller = AttentionController(
-        store = AttentionStore(File(context.noBackupFilesDir, "attention"), KeystoreAttentionCipher()),
+        store = AttentionStore(directory, KeystoreAttentionCipher("counts")),
         settings = object : AttentionSettings {
             override var paused: Boolean
                 get() = preferences.getBoolean(PAUSED, false)
@@ -106,7 +111,10 @@ class Attention private constructor(private val context: Context) {
         if (bound == null) NotificationListenerService.requestRebind(component) else bound.resync()
     }
 
-    /** Everything that is kept, and its key. False when something could not be removed. */
+    /** What [rule] would have done to the last week. Null when the counts or the rules cannot be read. */
+    fun preview(rule: Rule): Preview? = rules.current()?.let { controller.preview(rule, it.rules) }
+
+    /** The counts and their key; the rules stay. False when something could not be removed. */
     fun deleteAll(): Boolean {
         val deleted = controller.deleteAll()
         // Count from now on: what is on screen is remembered, so that it is not counted as new.

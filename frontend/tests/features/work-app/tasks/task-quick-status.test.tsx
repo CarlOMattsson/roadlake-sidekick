@@ -256,6 +256,7 @@ describe("TaskFrame Markera klar", () => {
         1,
         { status: "completed" },
         expect.any(String),
+        0,
       ),
     );
     // The control shows its new state at once and keeps focus; Ångra is only in the receipt bar.

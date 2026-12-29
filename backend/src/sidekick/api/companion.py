@@ -12,7 +12,7 @@ app's React rooms read exactly the structured content they read in Claude:
 - `GET  /companion/v1/tasks/{task_id}/external-references` = `list_task_external_references`
   (`limit`, `cursor`)
 - `POST /companion/v1/tasks/{task_id}/complete` = `complete_task` (`{"version"}` +
-  `Idempotency-Key`)
+  `Idempotency-Key`, optional query `open_steps`)
 - `POST /companion/v1/tasks/{task_id}/reopen`   = `update_task` with `changes={"status": "todo"}`,
   only for a completed Task (the undo of a completion; `{"version"}` + `Idempotency-Key`)
 - `POST /companion/v1/tasks/{task_id}/reschedule` = `reschedule_tasks` with this one Task

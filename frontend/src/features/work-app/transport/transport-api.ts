@@ -90,6 +90,8 @@ export type WorkTransport = ToolSupport & {
     version: number,
     changes: WorkTaskChanges,
     idempotencyKey: string,
+    /** The open Steps the owner saw: a completion that would close more is refused as stale. */
+    openSteps?: number,
   ) => Promise<WorkTaskUpdate>;
   /**
    * Moves 1 to 20 Tasks to a new due date in one call (`reschedule_tasks`). `when` is "tomorrow", "next_week",

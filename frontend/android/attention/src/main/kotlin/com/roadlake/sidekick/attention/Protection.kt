@@ -17,7 +17,7 @@ class Protection(private val dialerPackage: () -> String?, private val nanoTime:
     fun check(notification: Observed): Check = try {
         when {
             saidByAndroid(notification) -> Check.Protected(ProtectedBy.ANDROID)
-            ProtectedSenders.matches(notification.packageName, dialerPackage()) -> Check.Protected(ProtectedBy.SENDER)
+            sender(notification.packageName) -> Check.Protected(ProtectedBy.SENDER)
             else -> checkText(notification)
         }
     } catch (_: Exception) {
@@ -26,6 +26,15 @@ class Protection(private val dialerPackage: () -> String?, private val nanoTime:
         // The regular expression engine's way of giving up on a text.
         Check.Protected(ProtectedBy.FAILURE)
     }
+
+    /** Signal 2 alone: the app is protected whatever it sends. A failure protects. */
+    fun protectsApp(packageName: String): Boolean = try {
+        sender(packageName)
+    } catch (_: Exception) {
+        true
+    }
+
+    private fun sender(packageName: String): Boolean = ProtectedSenders.matches(packageName, dialerPackage())
 
     private fun saidByAndroid(n: Observed): Boolean = n.category in PROTECTED_CATEGORIES || n.ongoing || n.noClear ||
         n.foregroundService || n.insistent || !n.clearable || n.fullScreen || n.callStyle || n.secret

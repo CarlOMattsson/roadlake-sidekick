@@ -29,7 +29,11 @@ import {
   unsentLine,
   type NextStepItem,
 } from "./next-step-model";
-import type { NextStepState, OpenDraft } from "./use-next-step";
+import {
+  NEXT_RECORD,
+  type NextStepState,
+  type OpenDraft,
+} from "./use-next-step";
 import "./next-step.css";
 
 /**
@@ -346,7 +350,11 @@ export function NextStepBlock({
             onRetry={next.retryDraft}
           />
         ) : null}
-        {actions ? <div className="start-next__actions">{actions}</div> : null}
+        {actions ? (
+          <div className="start-next__actions" data-sk-record={NEXT_RECORD}>
+            {actions}
+          </div>
+        ) : null}
       </div>
     </section>
   );

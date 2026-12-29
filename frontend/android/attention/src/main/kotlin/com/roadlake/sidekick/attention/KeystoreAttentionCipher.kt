@@ -16,11 +16,14 @@ import javax.crypto.spec.GCMParameterSpec
  * listener can write after the first unlock. The module has its own copy of this because it may not depend on
  * :companion-core (ADR-017 section 1).
  */
-internal class KeystoreAttentionCipher : AttentionCipher {
+internal class KeystoreAttentionCipher(name: String) : AttentionCipher {
+    private val alias = "sidekick_attention_${name}_v1"
+    private val aad = "sidekick.attention.$name.v1".toByteArray(Charsets.UTF_8)
+
     override fun seal(plain: ByteArray): ByteArray = keyStoreCall {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key() ?: create())
-        cipher.updateAAD(AAD)
+        cipher.updateAAD(aad)
         cipher.iv + cipher.doFinal(plain)
     }
 
@@ -29,7 +32,7 @@ internal class KeystoreAttentionCipher : AttentionCipher {
         if (key == null || sealed.size <= IV_BYTES + TAG_BYTES) return@keyStoreCall null
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BYTES * 8, sealed, 0, IV_BYTES))
-        cipher.updateAAD(AAD)
+        cipher.updateAAD(aad)
         try {
             cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
         } catch (_: AEADBadTagException) {
@@ -39,8 +42,8 @@ internal class KeystoreAttentionCipher : AttentionCipher {
 
     override fun erase() = keyStoreCall {
         val store = keyStore()
-        if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS)
-        if (store.containsAlias(ALIAS)) throw IOException("key still present") // proven, not assumed
+        if (store.containsAlias(alias)) store.deleteEntry(alias)
+        if (store.containsAlias(alias)) throw IOException("key still present") // proven, not assumed
     }
 
     private fun <T> keyStoreCall(call: () -> T): T = try {
@@ -51,12 +54,12 @@ internal class KeystoreAttentionCipher : AttentionCipher {
         throw IOException("key store unavailable", e)
     }
 
-    private fun key(): SecretKey? = keyStore().getKey(ALIAS, null) as? SecretKey
+    private fun key(): SecretKey? = keyStore().getKey(alias, null) as? SecretKey
 
     private fun create(): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
-            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
@@ -69,10 +72,8 @@ internal class KeystoreAttentionCipher : AttentionCipher {
 
     private companion object {
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val ALIAS = "sidekick_attention_counts_v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
         const val TAG_BYTES = 16
-        val AAD = "sidekick.attention.counts.v1".toByteArray(Charsets.UTF_8)
     }
 }

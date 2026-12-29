@@ -48,6 +48,9 @@ export type NextStepState = {
   restart: () => void;
 };
 
+/** The card's actions as a record: an Ångra of a skip puts the focus on the first of them (ui/reveal.ts). */
+export const NEXT_RECORD = "next-step";
+
 /**
  * "Nästa steg" on the home view: the round, the card shown, and the draft opened on it. Skipping a card is kept in the
  * round in the app's memory (next-step-session.ts) and writes nothing; the receipt offers Ångra. Opening a draft is one
@@ -115,6 +118,7 @@ export function useNextStep({
       message: t.nextStep.skipped,
       undo: {
         label: t.undo,
+        record: NEXT_RECORD,
         onUndo: () => {
           // The round as it is now: another card may have been skipped since.
           const now = heldRound();

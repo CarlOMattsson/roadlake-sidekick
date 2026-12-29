@@ -6,14 +6,21 @@ import {
   type ChangeEvent,
   type ReactNode,
 } from "react";
-import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
+import { keyFor } from "../mcp-apps/idempotency";
 import { onEnterKey, preventSubmit } from "../mcp-apps/ui/enter-key";
 import { PhotoIcon } from "../mcp-apps/ui/icons";
 import { PhotoGrid, type Photo } from "../mcp-apps/ui/photos";
 import { PhotoViewer } from "../mcp-apps/ui/photo-viewer";
 import type { JournalLabels } from "./labels";
 import { shrinkPhoto, type ShrunkPhoto } from "./photo-shrink";
-import type { JournalPhotoRecord, PhotoTransport } from "./photo-transport";
+import {
+  dropPhoto,
+  sendPhoto,
+  sentPhotos,
+  watchUploads,
+  type JournalPhotoRecord,
+  type PhotoTransport,
+} from "./photo-transport";
 import "./journal.css";
 import "./day-photos.css";
 
@@ -84,11 +91,10 @@ function useThumbnails(transport: PhotoTransport, ids: readonly string[]) {
   return { tiles, failed, retry: () => setAttempt((n) => n + 1) };
 }
 
-type Adding =
+/** What the add row holds before the photo is sent; a sent one is kept in photo-transport.ts. */
+type Choice =
   | { phase: "preparing" }
   | { phase: "ready"; photo: ShrunkPhoto }
-  | { phase: "saving"; photo: ShrunkPhoto }
-  | { phase: "failed"; photo: ShrunkPhoto }
   | { phase: "unreadable" };
 
 /** The add row: choose a file, see it prepared, give it a caption, add it. Absent without the host's photo tools. */
@@ -103,13 +109,25 @@ function AddPhoto({
   journalDate: string;
   onAdded: () => void;
 }) {
-  const [adding, setAdding] = useState<Adding>();
-  const [caption, setCaption] = useState("");
-  const pending = useRef<PendingKey>(undefined);
+  const [choice, setChoice] = useState<Choice>();
+  const [typed, setCaption] = useState<string>();
+  const [, redraw] = useState<object>();
+  const held = sentPhotos.get(journalDate);
+  const adding = held ?? choice;
+  const caption = typed ?? held?.caption ?? "";
   const chooser = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const captionId = useId();
   const hintId = useId();
+  // Drawn again at every upload change; the day is read again when its photo arrives, also one sent before it was left.
+  useEffect(
+    () =>
+      watchUploads((addedDate) => {
+        redraw({});
+        if (addedDate === journalDate) onAdded();
+      }),
+    [journalDate, onAdded],
+  );
   const add = transport.addDayPhoto;
   if (!add) return null;
 
@@ -118,18 +136,18 @@ function AddPhoto({
     // The same file can be chosen again afterwards.
     event.target.value = "";
     if (!file) return;
-    setAdding({ phase: "preparing" });
-    setCaption("");
-    pending.current = undefined;
+    setChoice({ phase: "preparing" });
+    setCaption(undefined);
     shrinkPhoto(file, transport.maxPhotoBytes?.()).then(
-      (photo) => setAdding({ phase: "ready", photo }),
+      (photo) => setChoice({ phase: "ready", photo }),
       // A file that is no picture, or too large to shrink, is told so; the cause is never kept.
-      () => setAdding({ phase: "unreadable" }),
+      () => setChoice({ phase: "unreadable" }),
     );
   }
 
   function close() {
-    setAdding(undefined);
+    setChoice(undefined);
+    dropPhoto(journalDate);
     // The focus returns to where the choice began.
     requestAnimationFrame(() => addButton.current?.focus());
   }
@@ -144,24 +162,18 @@ function AddPhoto({
       photo.photo.slice(0, 48),
       photo.photo.slice(-48),
     ].join("|");
-    pending.current = keyFor(pending.current, signature);
-    setAdding({ phase: "saving", photo });
-    add(
-      {
-        journalDate,
-        photo: photo.photo,
-        thumbnail: photo.thumbnail,
-        altText,
-      },
-      pending.current.key,
-    ).then(
-      () => {
-        setAdding(undefined);
-        setCaption("");
-        pending.current = undefined;
-        onAdded();
-      },
-      () => setAdding({ phase: "failed", photo }),
+    const key = keyFor(held?.key, signature);
+    setChoice(undefined);
+    sendPhoto(journalDate, { phase: "saving", photo, caption, key }, (id) =>
+      add(
+        {
+          journalDate,
+          photo: photo.photo,
+          thumbnail: photo.thumbnail,
+          altText,
+        },
+        id,
+      ),
     );
   }
 
@@ -336,6 +348,8 @@ export function useDayPhotos({
         </p>
       )}
       <AddPhoto
+        // What was chosen for one day is never offered on another.
+        key={journalDate}
         transport={transport}
         labels={t}
         journalDate={journalDate}

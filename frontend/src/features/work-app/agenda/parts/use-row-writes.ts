@@ -14,7 +14,11 @@ import {
   type WorkTaskUpdate,
   type WorkTransport,
 } from "../../transport/transport";
-import { stepsClosedBy, stepsReopenedBy } from "../../../mcp-apps/step-moves";
+import {
+  seenSteps,
+  stepsClosedBy,
+  stepsReopenedBy,
+} from "../../../mcp-apps/step-moves";
 import { cardKey } from "../../shared/work-items";
 import { sameDue } from "./agenda-helpers";
 import type { AgendaSession } from "./use-agenda-session";
@@ -132,7 +136,13 @@ export function useRowWrites({
         };
         replay = async () =>
           done(
-            await transport.updateTask(item.id, version, wanted, attempt.key),
+            await transport.updateTask(
+              item.id,
+              version,
+              wanted,
+              attempt.key,
+              ...seenSteps(wanted.status, item.open_steps),
+            ),
           );
         await replay();
       } catch (error) {

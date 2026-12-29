@@ -199,6 +199,8 @@ async def task_complete(
     task_id: UUID,
     credential: Credential,
     idempotency_key: IdempotencyKey,
+    # In the query: an older server ignores it there, but its closed body would refuse the field.
+    open_steps: Annotated[int | None, Query(ge=0)] = None,
 ) -> JSONResponse:
     actor = operation_actor(credential, TASK_COMPLETE)
     body = await task_body(request)
@@ -214,6 +216,7 @@ async def task_complete(
                 version=body.version,
                 idempotency_key=idempotency_key,
                 correlation_id=request.scope.get("sidekick.correlation_id"),
+                open_steps=open_steps,
             ).model_dump(mode="json")
 
     structured = await run_in_threadpool(complete)

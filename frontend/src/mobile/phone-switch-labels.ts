@@ -26,7 +26,13 @@ export type SwitchLabels = {
   kinds: Record<LeftKind, string> & { other: string };
   waiting: { heading: string; text: string };
   failed: { heading: string; text: string; show: string };
-  drafts: { heading: string; text: string; journal: string; plan: string };
+  drafts: {
+    heading: string;
+    text: string;
+    journal: string;
+    plan: string;
+    photos: string;
+  };
   unanswered: {
     heading: string;
     text: string;
@@ -89,6 +95,7 @@ export const switchLabelsSv: SwitchLabels = {
     text: "Utkast skickas aldrig automatiskt. Spara eller ta bort dem.",
     journal: "Utkast i Dagbok",
     plan: "Utkast till AI-plan",
+    photos: "Foton som inte skickats",
   },
   unanswered: {
     heading: "Fick inget svar",
@@ -164,6 +171,7 @@ export const switchLabelsEn: SwitchLabels = {
     text: "Drafts are never sent automatically. Save or delete them.",
     journal: "Drafts in Journal",
     plan: "AI plan drafts",
+    photos: "Photos not sent",
   },
   unanswered: {
     heading: "Got no answer",

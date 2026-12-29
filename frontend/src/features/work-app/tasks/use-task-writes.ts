@@ -10,7 +10,7 @@ import {
   type WorkTaskUpdate,
   type WorkTransport,
 } from "../transport/transport";
-import { stepsClosedBy } from "../../mcp-apps/step-moves";
+import { seenSteps, stepsClosedBy } from "../../mcp-apps/step-moves";
 import { detailDate } from "../view/parts/detail-date";
 import type { DetailFrame } from "../view/parts/use-detail-frame";
 import type { DoneReceipt } from "./task-cycle";
@@ -144,7 +144,14 @@ export function useTaskWrites({
     frame.sendWrite(
       JSON.stringify([task.id, task.version, changes]),
       "save",
-      (key) => transport.updateTask(task.id, task.version, changes, key),
+      (key) =>
+        transport.updateTask(
+          task.id,
+          task.version,
+          changes,
+          key,
+          ...seenSteps(changes.status, openSteps),
+        ),
       (result) => {
         retryWrite.current = undefined;
         setTask(withCarried(task, result.task));

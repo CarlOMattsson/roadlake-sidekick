@@ -51,6 +51,9 @@ from sidekick.work.domain.planning import MAX_TAGS_PER_RECORD
 
 # Parameter types shared by several tools; the JSON schema each produces is pinned by the contract.
 _Version = Annotated[int, Field(ge=1)]
+# How many open Steps the caller saw (the use case's `open_steps`). No description, as the
+# model-visible tool context is at its budget; the name matches the field of the Work records.
+_OpenSteps = Annotated[int | None, Field(ge=0)]
 
 
 def _task_reply(
@@ -177,6 +180,7 @@ def _register_update_task(mcp: FastMCP, ctx: ToolContext) -> None:
         idempotency_key: IdempotencyKey,
         changes: TaskChanges,
         clear: Annotated[list[TaskClear], CLEAR_FIELDS] | None = None,
+        open_steps: _OpenSteps = None,
     ) -> ToolResult:
         changes.resolve(clear or ())
         structured = update_task_with_steps_structured(
@@ -187,6 +191,7 @@ def _register_update_task(mcp: FastMCP, ctx: ToolContext) -> None:
             idempotency_key=idempotency_key,
             changes=changes,
             correlation_id=request_correlation_id_or_new(),
+            open_steps=open_steps,
         )
         return _task_reply(
             updated(UpdatedTaskOutput, structured, changes),
@@ -212,6 +217,7 @@ def _register_complete_task(mcp: FastMCP, ctx: ToolContext) -> None:
         task_id: UUID,
         version: _Version,
         idempotency_key: IdempotencyKey,
+        open_steps: _OpenSteps = None,
     ) -> ToolResult:
         structured = complete_task_structured(
             ctx.container,
@@ -220,6 +226,7 @@ def _register_complete_task(mcp: FastMCP, ctx: ToolContext) -> None:
             version=version,
             idempotency_key=idempotency_key,
             correlation_id=request_correlation_id_or_new(),
+            open_steps=open_steps,
         )
         return _task_reply(structured, "Completed", ctx.container.settings.owner_zone)
 

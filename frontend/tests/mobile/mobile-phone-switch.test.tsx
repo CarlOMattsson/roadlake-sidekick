@@ -9,6 +9,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  forgetPhotoUploads,
+  sendPhoto,
+  type SentPhoto,
+} from "@/features/journal-app/photo-transport";
 import { resetKeptTextsForTest } from "@/features/mcp-apps/kept-text";
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
@@ -297,6 +302,11 @@ describe("switching phones: what is still on this one", () => {
       "plan-drafts",
       JSON.stringify({ "task-1": { base: "x", rows: [] } }),
     );
+    sendPhoto(
+      "2026-12-15",
+      { key: { signature: "a", key: "photo-key-1" } } as SentPhoto,
+      () => new Promise(() => undefined),
+    );
     await openSwitch(native);
 
     const drafts = await group("Finns bara på telefonen");
@@ -304,10 +314,15 @@ describe("switching phones: what is still on this one", () => {
       within(drafts)
         .getAllByRole("listitem")
         .map((row) => row.textContent),
-    ).toEqual(["Utkast i Dagbok1", "Utkast till AI-plan1"]);
+    ).toEqual([
+      "Utkast i Dagbok1",
+      "Utkast till AI-plan1",
+      "Foton som inte skickats1",
+    ]);
     expect(screen.queryByText(/Hemligt utkast/)).toBeNull();
     await waitFor(() => expect(native.sendWaiting).toHaveBeenCalled());
     expect(screen.queryByText(RECEIPT)).toBeNull();
+    forgetPhotoUploads();
   });
 
   it("does not confirm while a write is without an answer, but a copied instruction is no such write", async () => {

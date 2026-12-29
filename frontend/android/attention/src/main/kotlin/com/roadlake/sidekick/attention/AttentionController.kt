@@ -19,6 +19,10 @@ object Bounds {
     const val GAPS = 100
     const val PERSONAL_CHANNELS = 2_000
     const val REPORTED_SOURCES = 40
+    const val RULES = 500
+
+    /** The changes of the rules that can be undone. */
+    const val RULE_CHANGES = 100
 }
 
 data class SourceRef(val packageName: String, val channelId: String?)
@@ -154,6 +158,11 @@ class AttentionController(
             ?.let { SourceRef(it.packageName, it.channelId) }
     }
 
+    /** What [rule] would have done to the last week, beside the other [rules]. Null when the counts cannot be read. */
+    @Synchronized
+    fun preview(rule: Rule, rules: List<Rule>): Preview? =
+        ledger()?.preview(rule, rules, protection.protectsApp(rule.selector.packageName), clock(), zone())
+
     private fun noteAccess(granted: Boolean) {
         if (granted) return
         val state = ledger()?.state ?: return
@@ -185,13 +194,13 @@ class AttentionController(
     private fun ledger(): Ledger? {
         loaded?.let { return it }
         val state = when (val result = store.load()) {
-            is AttentionStore.Loaded.Found -> result.state
+            is SealedFile.Loaded.Found -> result.value
 
-            AttentionStore.Loaded.Empty -> freshState()
+            SealedFile.Loaded.Empty -> freshState()
 
-            AttentionStore.Loaded.Lost -> freshState().also { log(AttentionEvent.STORE_LOST) }
+            SealedFile.Loaded.Lost -> freshState().also { log(AttentionEvent.STORE_LOST) }
 
-            AttentionStore.Loaded.Unavailable -> {
+            SealedFile.Loaded.Unavailable -> {
                 log(AttentionEvent.STORE_READ_FAILED)
                 return null
             }

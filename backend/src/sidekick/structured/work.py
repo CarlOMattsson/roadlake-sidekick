@@ -304,6 +304,7 @@ def complete_task_structured(
     version: int,
     idempotency_key: str,
     correlation_id: str | None = None,
+    open_steps: int | None = None,
 ) -> TaskOutput:
     """Complete one Task through `TaskService.complete`; the structured content of
     `complete_task`. Version check, transaction, audit, recurrence and durable idempotency are
@@ -317,6 +318,7 @@ def complete_task_structured(
         version=version,
         idempotency_key=idempotency_key,
         correlation_id=correlation_id,
+        open_steps=open_steps,
     )
     slugs = [tag.slug for tag in container.work_tags.for_record(actor, "task", task_id)]
     return TaskOutput(task=task_record(task, slugs))
@@ -385,6 +387,7 @@ def update_task_with_steps_structured(
     idempotency_key: str,
     changes: TaskChanges,
     correlation_id: str | None = None,
+    open_steps: int | None = None,
 ) -> UpdatedTaskOutput:
     """The structured content of `update_task`: the Task and the Steps its status change moved."""
 
@@ -396,6 +399,7 @@ def update_task_with_steps_structured(
         idempotency_key=idempotency_key,
         changes=changes,
         correlation_id=correlation_id,
+        open_steps=open_steps,
     )
     return UpdatedTaskOutput(
         task=output.task,
@@ -414,6 +418,7 @@ def _updated_task(
     changes: TaskChanges,
     correlation_id: str | None,
     only_if_status: TaskStatus | None = None,
+    open_steps: int | None = None,
 ) -> tuple[TaskOutput, TaskUpdate]:
     # The reply lists the record's tags (projects:read); refuse before anything is written.
     container.work_tags.require_record_tags_readable(actor, "task")
@@ -432,6 +437,7 @@ def _updated_task(
         command=UpdateTaskCommand(**patch),
         correlation_id=correlation_id,
         only_if_status=only_if_status,
+        open_steps=open_steps,
     )
     slugs = [tag.slug for tag in container.work_tags.for_record(actor, "task", task_id)]
     return TaskOutput(task=task_record(update.task, slugs)), update

@@ -1940,6 +1940,7 @@ export type ToolInputs = {
   };
   complete_task: {
     idempotency_key: string;
+    open_steps?: number | null;
     task_id: string;
     version: number;
   };
@@ -3550,6 +3551,7 @@ export type ToolInputs = {
       | "last_completed_at"
     > | null;
     idempotency_key: string;
+    open_steps?: number | null;
     task_id: string;
     version: number;
   };

@@ -423,7 +423,7 @@ describe("the Start room's home view", () => {
     const { transport, call } = transportOf({
       get_start: () => {
         reads += 1;
-        return reads === 1 ? fullStart : { ...fullStart, ready: undefined };
+        return reads === 2 ? { ...fullStart, ready: undefined } : fullStart;
       },
       skip_ready_conversation: () => skipped,
     });
@@ -450,7 +450,10 @@ describe("the Start room's home view", () => {
       screen.getByRole("heading", { level: 2, name: "Måndag 23 november" }),
     ).toBe(document.activeElement);
 
-    fireEvent.click(screen.getByRole("button", { name: "Ångra" }));
+    // A keyboard press: the button holds the focus.
+    const undoButton = screen.getByRole("button", { name: "Ångra" });
+    undoButton.focus();
+    fireEvent.click(undoButton);
     await waitFor(() =>
       expect(
         call.mock.calls.filter(([name]) => name === "skip_ready_conversation"),
@@ -463,6 +466,12 @@ describe("the Start room's home view", () => {
       conversation_id: homeIds.evening,
       undo: true,
     });
+    // The Ångra left with its bar: the focus goes into the card that came back.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Inte idag" }).closest("article"),
+      ).toContainElement(document.activeElement as HTMLElement),
+    );
   });
 
   it("says a skip that failed under the card and keeps it", async () => {
@@ -771,7 +780,7 @@ describe("the Start room's home view", () => {
   });
 
   it("names the steps the tick closed with the task, by the answer's list", async () => {
-    const { transport } = transportOf({
+    const { transport, call } = transportOf({
       get_start: () => withOpenSteps(2),
       update_task: () => ({
         ...taskReply(homeIds.overdueOld, "completed", 3),
@@ -787,6 +796,11 @@ describe("the Start room's home view", () => {
         "Klar: Boka tid hos tandläkaren · 3 steg markerades samtidigt som klara",
       ),
     ).toBeTruthy();
+    // The row's count goes with the tick, so the server refuses to close a step added since.
+    expect(call).toHaveBeenCalledWith(
+      "update_task",
+      expect.objectContaining({ open_steps: 2 }),
+    );
   });
 
   it("falls back to the row's open steps when the answer lists none, as on a replay", async () => {

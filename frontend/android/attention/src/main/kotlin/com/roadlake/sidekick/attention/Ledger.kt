@@ -249,11 +249,9 @@ internal class Ledger(val state: LedgerState, private val protection: Protection
     private companion object {
         const val HMAC = "HmacSHA256"
         const val HASH_BYTES = 16
-        const val OWN_PACKAGE = "com.roadlake.sidekick"
         const val CATEGORY_MESSAGE = "msg"
         const val MIN_GAP = 60_000L
         const val SAME_ALERT = 2_000L
-        const val MAX_CHANNEL_ID = 200
         const val MAX_CHANNEL_NAME = 80
         val TIME_BOUND = setOf("event", "reminder")
     }

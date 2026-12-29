@@ -16,6 +16,10 @@ row per active subscription in `push_outbox`, written in one transaction, so the
 `{"k":"r"}` after the commit. The outbox and the push never carry the content; the phone fetches it
 with `ReminderService.pending` and acknowledges what it showed with `ack`.
 
+On a day the owner marked as calmer, the scheduler creates no summary and no review reminder
+(`push_schedule.OPTIONAL_KINDS`). A held reminder leaves no row, outbox entry or log record, and
+when the day's choice cannot be read the reminder is delivered.
+
 A due reminder can be snoozed (`ReminderService.snooze`): the same row is scheduled again, and
 pushed again then. The Task is not touched.
 
@@ -27,7 +31,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
@@ -36,7 +40,7 @@ from sidekick.companion.push_reminder_models import (
     NewReminder,
     PendingReminders,
 )
-from sidekick.companion.push_schedule import ReminderPolicy
+from sidekick.companion.push_schedule import OPTIONAL_KINDS, ReminderPolicy
 from sidekick.review.domain.cards import ReviewSettings
 from sidekick.review.domain.scheduling import SchedulableCard, select_day
 from sidekick.shared.config import Settings
@@ -72,6 +76,8 @@ class ReminderStore(Protocol):
     def due_tasks(
         self, user_id: UUID, now: datetime, *, lookback: timedelta, lead: timedelta
     ) -> Sequence[DueTask]: ...
+
+    def calmer_day(self, user_id: UUID, day: date) -> bool: ...
 
     def review_settings(self, user_id: UUID) -> ReviewSettings | None: ...
 
@@ -256,9 +262,20 @@ class ReminderScheduler:
         )
 
     def _insert(self, user_id: UUID, reminder: NewReminder, now: datetime) -> int:
-        """Create the reminder unless its dedup key exists, and queue its `r` pushes."""
+        """Create the reminder unless its dedup key exists, and queue its `r` pushes. An
+        optional kind is not created on a calmer day."""
 
+        if reminder.kind in OPTIONAL_KINDS and self._calmer_day(user_id, now):
+            return 0
         return int(self._store.create_reminder(user_id, reminder, now))
+
+    def _calmer_day(self, user_id: UUID, now: datetime) -> bool:
+        try:
+            return self._store.calmer_day(user_id, now.astimezone(self._policy.zone).date())
+        except Exception as error:
+            # A reminder too many is better than one lost to a failed read.
+            log_failure(LOGGER, "push reminder day read failed", error)
+            return False
 
 
 class ReminderService:

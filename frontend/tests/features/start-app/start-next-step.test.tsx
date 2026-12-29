@@ -427,6 +427,12 @@ describe("Nästa steg on the Start home view", () => {
       expect(cardTitle(section)).toBe("Svara Lena om överlämningen"),
     );
     expect(live(section).textContent).toContain("Förslag 1 av 3.");
+    // The Ångra left with its bar: the focus goes to the main action of the card that came back.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        section.querySelector(".start-next__actions button"),
+      ),
+    );
 
     for (let skipped = 0; skipped < 3; skipped += 1)
       fireEvent.click(skipButton());

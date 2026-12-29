@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { journalDraftCount } from "@/features/journal-app/draft-store";
+import { unsentPhotoCount } from "@/features/journal-app/photo-transport";
 import type { KeptSlot } from "@/features/mcp-apps/kept-text";
 import { useRead, type Read } from "@/features/mcp-apps/ui/use-read";
 import { openWriteCount } from "@/features/mcp-apps/uncertain-writes";
@@ -19,6 +20,7 @@ export type LeftNative = Pick<
 
 export type LeftHere = LeftOnPhone & {
   journalDrafts: number;
+  journalPhotos: number;
   planDrafts: number;
   /** Writes that were sent and got no answer, so the server may have them or not: new entries, and decisions on replies. */
   openEntries: number;
@@ -31,7 +33,11 @@ const sum = (counts: Partial<Record<string, number>>) =>
 /** How many changes are lost if the phone is cleared now: what waits, what was not sent and the drafts. */
 export function unsentCount(left: LeftHere): number {
   return (
-    sum(left.waiting) + sum(left.failed) + left.journalDrafts + left.planDrafts
+    sum(left.waiting) +
+    sum(left.failed) +
+    left.journalDrafts +
+    left.journalPhotos +
+    left.planDrafts
   );
 }
 
@@ -44,6 +50,7 @@ export function unansweredCount(left: LeftHere): number {
 export function countsByKind(left: LeftHere): Record<string, number> {
   const counts: Record<string, number> = {
     journalDrafts: left.journalDrafts,
+    journalPhotos: left.journalPhotos,
     planDrafts: left.planDrafts,
     openEntries: left.openEntries,
     openDecisions: left.openDecisions,
@@ -77,6 +84,7 @@ export async function readLeft(native: LeftNative): Promise<LeftHere> {
   return {
     ...queues,
     journalDrafts: journalDraftCount(journal),
+    journalPhotos: unsentPhotoCount(),
     planDrafts: planDraftCount(plans),
     openEntries: openWriteCount("write_journal_entry", writes),
     openDecisions: openWriteCount("decide_communication_draft", writes),

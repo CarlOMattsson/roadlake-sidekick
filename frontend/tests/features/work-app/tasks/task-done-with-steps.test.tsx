@@ -105,6 +105,8 @@ describe.each([
         1,
         { status: "completed" },
         expect.stringMatching(KEY),
+        // The count the button named: the server refuses to close a Step added since.
+        2,
       );
       await user.click(
         within(

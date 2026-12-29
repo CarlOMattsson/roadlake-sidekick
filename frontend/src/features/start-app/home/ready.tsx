@@ -65,7 +65,7 @@ export function useReady({
     undo: boolean,
     done: () => void,
     fail: () => void,
-  ) => {
+  ): Promise<void> | undefined => {
     const skip = api.skip;
     if (!skip || running.current.has(row.id)) return;
     const signature = `${row.id}:${undo ? "undo" : "skip"}:${row.version}`;
@@ -73,7 +73,7 @@ export function useReady({
     keys.current.set(signature, pending);
     running.current.add(row.id);
     setBusy((now) => withId(now, row.id));
-    skip(row.id, undo, pending.key).then(
+    return skip(row.id, undo, pending.key).then(
       () => {
         running.current.delete(row.id);
         keys.current.delete(signature);
@@ -102,7 +102,7 @@ export function useReady({
 
   const skip = (row: StartReadyRow) => {
     setFailed((now) => withoutId(now, row.id));
-    write(
+    void write(
       row,
       false,
       () => {
@@ -111,7 +111,11 @@ export function useReady({
         titleRef.current?.focus();
         receipt.show({
           message: t.skipped(row.title),
-          undo: { label: t.undo, onUndo: () => unskip(row) },
+          undo: {
+            label: t.undo,
+            onUndo: () => unskip(row),
+            record: READY + row.id,
+          },
         });
         reload();
       },
@@ -226,6 +230,7 @@ export function ReadyCard({
       <article
         className={compact ? "start-ready" : "sk-card start-ready"}
         data-compact={compact || undefined}
+        data-sk-record={READY + row.id}
         aria-labelledby={titleId}
       >
         <div className="start-ready__head">

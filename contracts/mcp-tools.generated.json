@@ -44498,6 +44498,18 @@
           "minLength": 8,
           "type": "string"
         },
+        "open_steps": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "task_id": {
           "format": "uuid",
           "type": "string"
@@ -44957,6 +44969,18 @@
           "maxLength": 128,
           "minLength": 8,
           "type": "string"
+        },
+        "open_steps": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "task_id": {
           "format": "uuid",

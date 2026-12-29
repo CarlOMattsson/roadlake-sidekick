@@ -13,9 +13,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 
 from sidekick.mcp.server import create_mcp_server
-from sidekick.shared.errors import PermissionDeniedError
+from sidekick.shared.errors import ConflictError, PermissionDeniedError
 from sidekick.shared.types import Actor, new_uuid7
 from sidekick.structured.work import step_record
 from sidekick.tasks.application.models import UpdateTaskCommand
@@ -627,6 +628,27 @@ async def test_the_mcp_tools_complete_and_reopen_the_steps_too() -> None:
     checklist.assert_reopened()
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["complete_task", "update_task"])
+async def test_the_mcp_tools_refuse_to_close_a_step_the_caller_did_not_see(tool: str) -> None:
+    world = World()
+    task = world.task()
+    world.step(task, "Added after the caller's read")
+    arguments: dict[str, Any] = {
+        "task_id": str(task.id),
+        "version": task.version,
+        "idempotency_key": "mcp-unseen-0001",
+        "open_steps": 0,
+    }
+    if tool == "update_task":
+        arguments["changes"] = {"status": "completed"}
+    async with mcp_client(world) as client:
+        with pytest.raises(ToolError):
+            await client.call_tool(tool, arguments)
+
+    assert world.container.tasks.get(world.actor, task.id).status is TaskStatus.TODO
+
+
 def test_the_companion_routes_complete_and_reopen_the_steps_too() -> None:
     world = World()
     checklist = Checklist(world)
@@ -654,6 +676,27 @@ def test_the_companion_routes_complete_and_reopen_the_steps_too() -> None:
     assert replay.json() == done.json()
     assert reopened.status_code == 200, reopened.text
     checklist.assert_reopened()
+
+
+def test_the_companion_completion_refuses_to_close_a_step_the_device_did_not_see() -> None:
+    world = World()
+    task = world.task()
+    world.step(task, "Unseen")
+
+    with TestClient(world.app) as client:
+        token = paired_token(client, world.app, world.user_id)
+        headers = bearer(token) | {"Idempotency-Key": "companion-unseen-0001"}
+        path = f"/companion/v1/tasks/{task.id}/complete"
+        body = {"version": task.version}
+
+        refused = client.post(path, params={"open_steps": 0}, headers=headers, json=body)
+        assert refused.status_code == 409
+        assert refused.json()["reason"] == "stale_version"
+        assert world.container.tasks.get(world.actor, task.id).status is TaskStatus.TODO
+
+        done = client.post(path, params={"open_steps": 1}, headers=headers, json=body)
+        assert done.status_code == 200
+        assert done.json()["task"]["status"] == "completed"
 
 
 def test_a_device_cannot_complete_another_owners_task_or_its_steps() -> None:
@@ -695,3 +738,40 @@ def test_a_failed_cascade_leaves_the_task_open(monkeypatch: pytest.MonkeyPatch) 
 
     assert world.container.tasks.get(world.actor, task.id).status is TaskStatus.TODO
     assert world.container.steps.get_step(world.actor, step.id).status is TaskStatus.TODO
+
+
+@pytest.mark.parametrize("via", ["complete", "update"])
+def test_a_completion_that_would_close_an_unseen_step_is_stale(via: str) -> None:
+    world = World()
+    task = world.task()
+    world.step(task, "Seen")
+    version = world.container.tasks.get(world.actor, task.id).version
+    world.step(task, "Added later")
+
+    def tick(open_steps: int) -> Task:
+        if via == "complete":
+            return world.container.tasks.complete(
+                world.actor,
+                task.id,
+                version=version,
+                idempotency_key="confirmed-steps",
+                open_steps=open_steps,
+            )
+        return world.container.tasks.update_with_steps(
+            world.actor,
+            task.id,
+            version=version,
+            idempotency_key="confirmed-steps",
+            command=UpdateTaskCommand(status=TaskStatus.COMPLETED),
+            open_steps=open_steps,
+        ).task
+
+    with pytest.raises(ConflictError) as refused:
+        tick(1)
+    assert refused.value.reason == "stale_version"
+    assert world.container.tasks.get(world.actor, task.id).status is TaskStatus.TODO
+    assert {step.status for step in world.steps(task).values()} == {TaskStatus.TODO}
+
+    # Read again, the same key confirms what is there now.
+    assert tick(2).status is TaskStatus.COMPLETED
+    assert {step.status for step in world.steps(task).values()} == {TaskStatus.COMPLETED}

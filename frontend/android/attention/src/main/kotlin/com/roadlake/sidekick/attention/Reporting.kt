@@ -1,8 +1,9 @@
 package com.roadlake.sidekick.attention
 
+import java.util.NavigableMap
 import java.util.TimeZone
 
-private const val WEEK_DAYS = 7
+internal const val WEEK_DAYS = 7
 private const val WEEK_MILLIS = WEEK_DAYS * 86_400_000L
 
 /** An app that interrupts this often in a week is worth a suggestion. */
@@ -11,10 +12,16 @@ private const val OFTEN = 3
 /** Opening at least one in this many is using them. */
 private const val OPENED_ONE_IN = 4
 
+/** Today and the six days before it. */
+internal fun LedgerState.week(today: Long): NavigableMap<Long, Day> = days.subMap(today - WEEK_DAYS + 1, true, today, true)
+
+/** The time of the last week that was not covered, the present gap included. */
+internal fun LedgerState.gapsInWeek(now: Long): List<Gap> = gaps.filter { (it.to ?: now) >= now - WEEK_MILLIS } + listOfNotNull(openGap)
+
 /** Today and the six days before it, with the sources where a change would help most first. */
 internal fun Ledger.report(now: Long, zone: TimeZone, smsPackage: String?): Report {
     val today = epochDay(now, zone)
-    val week = state.days.subMap(today - WEEK_DAYS + 1, true, today, true)
+    val week = state.week(today)
     val sources = week.values.flatMap { it.rows.keys }.distinct().map { key ->
         val info = state.sources[key] ?: SourceInfo()
         val todays = week[today]?.rows?.get(key)
@@ -41,7 +48,6 @@ internal fun Ledger.report(now: Long, zone: TimeZone, smsPackage: String?): Repo
             },
         )
     }
-    val gaps = state.gaps.filter { (it.to ?: now) >= now - WEEK_MILLIS } + listOfNotNull(state.openGap)
     return Report(
         since = state.since,
         today = totals(listOfNotNull(week[today])),
@@ -51,7 +57,7 @@ internal fun Ledger.report(now: Long, zone: TimeZone, smsPackage: String?): Repo
                 .thenByDescending { it.week.interruptions }
                 .thenByDescending { it.week.received },
         ).take(Bounds.REPORTED_SOURCES),
-        gaps = gaps,
+        gaps = state.gapsInWeek(now),
         full = state.full,
     )
 }

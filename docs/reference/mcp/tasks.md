@@ -132,6 +132,7 @@ Returns: `UpdatedTaskOutput` with `task` (TaskRecord), `ignored_nulls` (array of
 | `task_id` | uuid | yes | - |
 | `version` | integer | yes | at least 1 |
 | `clear` | array of string | no | unique; items: `description`, `project_id`, `domain_id`, `process_id`, `due_at`, `not_before`, `estimated_minutes`, `waiting_since`, `follow_up_at`, `waiting_on_contact_id`, `recurrence`, `last_completed_at`; may be null |
+| `open_steps` | integer | no | at least 0; may be null |
 
 A nested field is listed under its parent as `parent.field`; `parent[].field` is a field of each item in the list. Required means required inside its parent.
 
@@ -150,6 +151,7 @@ Returns: `TaskOutput` with `task` (TaskRecord).
 | `idempotency_key` | string | yes | 8 to 128 characters |
 | `task_id` | uuid | yes | - |
 | `version` | integer | yes | at least 1 |
+| `open_steps` | integer | no | at least 0; may be null |
 
 ## `restore_task`
 

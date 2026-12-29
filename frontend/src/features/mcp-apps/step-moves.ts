@@ -29,3 +29,11 @@ export function stepsReopenedBy(
   const moved = answer.steps_reopened?.length ?? 0;
   return moved > 0 ? moved : undefined;
 }
+
+/** The `openSteps` argument of a write: only a completion with a known count of open Steps carries it. */
+export function seenSteps(
+  status: string | null | undefined,
+  open: number | undefined,
+): [openSteps?: number] {
+  return status === "completed" && open !== undefined ? [open] : [];
+}

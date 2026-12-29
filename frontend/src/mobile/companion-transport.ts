@@ -71,6 +71,7 @@ import {
   isReopeningChange,
   isTaskEdit,
   planWorkWrite,
+  tick,
 } from "./companion-work";
 import { TransportOutbox, type NativeForTransport } from "./companion-queue";
 import { queuedItems } from "./companion-queued-adds";
@@ -542,15 +543,16 @@ export class CompanionRoomTransport implements RoomTransport {
         if (!isReopeningChange(rawArgs.changes)) throw new NotInAppError();
         return this.completion(rawArgs, "reopen", "steps");
       case "complete_task":
-        onlyKeys(rawArgs, ["task_id", "version", "idempotency_key"]);
+        onlyKeys(rawArgs, tick.keys);
         return this.completion(rawArgs);
       case "update_task": {
-        onlyKeys(rawArgs, ["task_id", "version", "idempotency_key", "changes"]);
-        if (isCompletingChange(rawArgs.changes))
-          return this.completion(rawArgs);
-        if (isReopeningChange(rawArgs.changes))
-          return this.completion(rawArgs, "reopen");
-        const planned = planWorkWrite(name, rawArgs, this.helpers());
+        // Only the completion takes `open_steps`; the edit and reopen routes do not.
+        const sent = tick.without(rawArgs);
+        onlyKeys(sent, ["task_id", "version", "idempotency_key", "changes"]);
+        if (isCompletingChange(sent.changes)) return this.completion(rawArgs);
+        if (isReopeningChange(sent.changes))
+          return this.completion(sent, "reopen");
+        const planned = planWorkWrite(name, sent, this.helpers());
         if (!planned) throw new NotInAppError();
         return planned;
       }
@@ -612,6 +614,7 @@ export class CompanionRoomTransport implements RoomTransport {
         method: "POST",
         path: `/companion/v1/${collection}/${taskId}/${route}`,
         body: { version },
+        ...tick.query(args),
         idempotencyKey: this.keyOf(args.idempotency_key, signature),
       },
       signature,

@@ -60,6 +60,7 @@ import { useServerLicense, type ServerLicenseNative } from "./server-license";
 import { useServerRooms, type ServerRoomsNative } from "./server-rooms";
 import { SettingsPanel, type SettingsNative } from "./settings-panel";
 import { settingsLabelsFor } from "./settings-labels";
+import { useUnsentPhotoWarning } from "./unsent-photos-notice";
 
 /** The host features of the phone: rooms may call tools (the companion routes) and navigate; nothing else exists. */
 const MOBILE_FEATURES = {
@@ -329,6 +330,7 @@ export function MobileApp({
   useLayoutEffect(() => {
     shareShown.current = share ? onShareClosed : undefined;
   }, [share, onShareClosed]);
+  const [photoWarning, warnOfPhotos] = useUnsentPhotoWarning(locale);
   // Registered in a layout effect too: a Back pressed the moment the app is on screen must find a handler.
   useLayoutEffect(
     () =>
@@ -345,9 +347,9 @@ export function MobileApp({
           setSettingsOpen(false);
           return true;
         }
-        return shellBack.current?.() ?? false;
+        return (shellBack.current?.() ?? false) || warnOfPhotos();
       }),
-    [platform, closeOver],
+    [platform, closeOver, warnOfPhotos],
   );
 
   const host = useMemo<RoomHost>(
@@ -390,6 +392,7 @@ export function MobileApp({
           className="mobile-shell"
           hidden={settingsOpen || share !== undefined}
         >
+          {photoWarning}
           {gate?.linkNotice ? (
             <div role="status" className="mobile-link-notice" lang={locale}>
               <p className="mobile-link-notice__text">{gate.linkNotice.text}</p>

@@ -14,7 +14,7 @@ export const dayPhotoEn = {
   photosSaving: "Adding the photo…",
   photosAdded: "Photo added to the day.",
   photosUnreadable: "That file isn’t a picture that can be used.",
-  photosFailed: "Couldn’t add the photo. Try again.",
+  photosFailed: "Couldn’t add the photo. Don’t close the app.",
   photosLoadFailed: "Some photos couldn’t be loaded.",
   photosRetry: "Try again",
   /** The viewer's back row: "‹ The day". */
@@ -32,7 +32,7 @@ export const dayPhotoSv: typeof dayPhotoEn = {
   photosSaving: "Lägger till fotot…",
   photosAdded: "Fotot lades till på dagen.",
   photosUnreadable: "Filen är ingen bild som går att använda.",
-  photosFailed: "Det gick inte att lägga till fotot. Försök igen.",
+  photosFailed: "Det gick inte att lägga till fotot. Stäng inte appen.",
   photosLoadFailed: "Några foton kunde inte hämtas.",
   photosRetry: "Försök igen",
   photosBack: "Dagen",

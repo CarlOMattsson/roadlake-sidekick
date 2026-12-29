@@ -1,6 +1,12 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  forgetPhotoUploads,
+  sendPhoto,
+  unsentPhotoCount,
+  type SentPhoto,
+} from "@/features/journal-app/photo-transport";
 
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
@@ -398,6 +404,42 @@ describe("MobileApp", () => {
     expect(
       await screen.findByRole("heading", { name: "Boka målare" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("MobileApp Back with a photo not uploaded", () => {
+  afterEach(() => forgetPhotoUploads());
+
+  const hold = () =>
+    sendPhoto(
+      "2026-12-15",
+      { key: { signature: "a", key: "photo-key-1" } } as SentPhoto,
+      () => new Promise(() => undefined),
+    );
+
+  it("says so before it lets Back close the app, and closes at the next Back", async () => {
+    const platform = platformFor();
+    mount(fakeNative(answer), platform);
+    await screen.findByText("Skicka offert");
+    act(hold);
+
+    let taken = false;
+    act(() => {
+      taken = platform.pressBack();
+    });
+
+    expect(taken).toBe(true);
+    expect(screen.getByText(/1 foto har inte laddats upp/)).toBeInTheDocument();
+    expect(platform.pressBack()).toBe(false);
+  });
+
+  it("forgets the photo when the pairing ends", () => {
+    const transport = new CompanionRoomTransport(fakeNative(answer));
+    hold();
+
+    transport.offline?.pairingEnded?.();
+
+    expect(unsentPhotoCount()).toBe(0);
   });
 });
 

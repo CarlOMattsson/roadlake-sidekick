@@ -1,6 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  forgetPhotoUploads,
+  unsentPhotoCount,
+} from "@/features/journal-app/photo-transport";
 import { JournalRoom } from "@/features/journal-app/room";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import { HostToolError } from "@/features/mcp-apps/bridge";
@@ -47,6 +51,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   document.head.innerHTML = "";
+  forgetPhotoUploads();
 });
 
 function hostOf(options: {
@@ -181,18 +186,81 @@ describe("the day's photos", () => {
       await screen.findByRole("button", { name: "Add to the day" }),
     );
     expect(
-      await screen.findByText("Couldn’t add the photo. Try again."),
+      await screen.findByText("Couldn’t add the photo. Don’t close the app."),
     ).toBeVisible();
+    // The photo is only here: the phone counts it before it lets the pairing go.
+    expect(unsentPhotoCount()).toBe(1);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     await waitFor(() =>
       expect(photosOf(call, "add_journal_photo")).toHaveLength(2),
     );
+    await waitFor(() => expect(unsentPhotoCount()).toBe(0));
     const [first, second] = photosOf(call, "add_journal_photo").map(
       ([, args]) => (args as { idempotency_key: string }).idempotency_key,
     );
     expect(first).toBeTruthy();
     expect(second).toBe(first);
+  });
+
+  async function chooseAndSend(container: HTMLElement) {
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Add photo/ }),
+    );
+    fireEvent.change(
+      container.querySelector('input[type="file"]') as HTMLInputElement,
+      { target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] } },
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Add to the day" }),
+    );
+  }
+
+  it("keeps a failed upload while the view is left, and sends it again with the same key", async () => {
+    const add = vi
+      .fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new HostToolError("internal_error"))
+      .mockResolvedValue({ photo: record(null) });
+    const { call, transport } = hostOf({ add });
+    const first = renderDay(transport);
+    await chooseAndSend(first.container);
+    await screen.findByRole("alert");
+    first.unmount();
+    expect(unsentPhotoCount()).toBe(1);
+
+    renderDay(transport);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Try again" }),
+    );
+
+    expect(await screen.findByText("Photo added to the day")).toBeVisible();
+    expect(unsentPhotoCount()).toBe(0);
+    const keys = photosOf(call, "add_journal_photo").map(
+      ([, args]) => (args as { idempotency_key: string }).idempotency_key,
+    );
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it("shows a running upload again after the view was left, and its arrival", async () => {
+    let arrive: (value: unknown) => void = () => undefined;
+    const { call, transport } = hostOf({
+      add: () => new Promise((resolve) => (arrive = resolve)),
+    });
+    const first = renderDay(transport);
+    await chooseAndSend(first.container);
+    first.unmount();
+    expect(unsentPhotoCount()).toBe(1);
+
+    renderDay(transport);
+    expect(await screen.findByText("Adding the photo…")).toBeVisible();
+    arrive({ photo: record(null) });
+
+    expect(await screen.findByText("Photo added to the day")).toBeVisible();
+    await waitFor(() =>
+      expect(photosOf(call, "get_journal_day")).toHaveLength(3),
+    );
+    expect(screen.queryByText("Adding the photo…")).toBeNull();
   });
 
   it("tells the owner when the file is no picture, and offers nothing without the photo tools", async () => {

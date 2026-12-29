@@ -75,6 +75,16 @@ function isEditOf(changes: unknown, allowed: readonly string[]): boolean {
   return keys.length > 0 && keys.every((key) => allowed.includes(key));
 }
 
+/** What a tick takes beside its id and version: the open Steps the owner saw. */
+export const tick = {
+  keys: ["task_id", "version", "idempotency_key", "open_steps"],
+  /** The other arguments, for the edit and reopen routes, which take no count. */
+  without: ({ open_steps: seen, ...rest }: Args): Args => (void seen, rest),
+  /** The count as the completion's query: an older server ignores it there. */
+  query: ({ open_steps: seen }: Args) =>
+    typeof seen === "number" ? { query: { open_steps: `${seen}` } } : {},
+};
+
 /** The one update_task the edit route answers besides the tick: only the fields of TASK_EDIT_KEYS. */
 export function isTaskEdit(changes: unknown): boolean {
   return isEditOf(changes, TASK_EDIT_KEYS);

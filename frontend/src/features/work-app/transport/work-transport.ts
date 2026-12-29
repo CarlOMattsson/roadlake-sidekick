@@ -71,12 +71,13 @@ export function createWorkTransport(
         })),
         idempotency_key: idempotencyKey,
       }),
-    updateTask: (taskId, version, changes, idempotencyKey) =>
+    updateTask: (taskId, version, changes, idempotencyKey, openSteps) =>
       call("update_task", {
         task_id: taskId,
         version,
         idempotency_key: idempotencyKey,
         changes,
+        open_steps: openSteps,
       }),
     reorderBoardColumn: (status, items, idempotencyKey) =>
       call("reorder_work_board_column", {

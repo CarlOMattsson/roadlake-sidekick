@@ -45,6 +45,8 @@ Everything in this section is on `main` and not in a release yet.
 - Pace for today on Start, in Claude and on the phone: Calmer, As usual or Extra energy. Among tasks that are otherwise
   equal the next step then prefers smaller or larger time estimates. Only today's choice is stored; it is left out of
   the export and of database dumps. New tool `set_day_pace` (`start:write`; on the phone `companion:ready:write`).
+- On a day you have marked as calmer, the phone gets no morning summary and no repetition reminder. Reminders for a
+  task's due time, also ones you have put off, arrive as usual, and nothing held back is sent later.
 - Library, off unless `library` is named in `SIDEKICK_ENABLED_ROOMS` and turned on in the room's settings: a place for
   articles, pages and texts you want to read or keep. Claude reads a page and saves the cleaned text, you mark how far
   you have read and what to read next, and Claude keeps wiki pages that link the sources by topic. The server never
@@ -149,6 +151,15 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Fixed
 
+- Journal: a photo whose upload failed or is still running is no longer lost when you leave the day or the Journal view;
+  it is there with "Try again" when you come back. It is still lost if the app is closed: the failed upload says so, and
+  on Android the first Back that would close the app says how many photos have not uploaded.
+- Android: the "Switch phones" screen and the disconnect question now count journal photos whose upload has not got
+  through.
+- Start: after Undo of "Not today" or "Skip" the keyboard focus moves to the card that came back.
+- Ticking a task done from an old view no longer completes a step that was added afterwards: you are told the task
+  changed and see it again. `complete_task` and `update_task` take an optional `open_steps` for this. The Android app
+  sends it too, for a tick made in the app; a tick from the widget or a notification is checked by version alone.
 - The example Caddyfile now forwards every route the Android app calls. The Start view, the suggestion inbox and reading a
   journal photo answered 404 behind it.
 - Communications: an approved reply is not handed out a second time after its matter was resolved, trashed or changed,

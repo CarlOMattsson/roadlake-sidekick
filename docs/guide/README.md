@@ -44,6 +44,8 @@ The server checks every change, whether it comes from Claude or from a room. The
 
 Above the next step on Start you can choose Calmer, As usual or Extra energy. You can also tell Claude. The choice lasts for today. Among tasks that are otherwise equal (same due time, same priority), a calmer day puts the ones with a smaller time estimate first and extra energy the ones with a larger. A task without an estimate keeps its place, deadlines still come first, and nothing is rescheduled. Sidekick keeps only today's choice: no history, nothing in the export or in a database dump. This is on `main` and not in a release yet.
 
+On a calmer day your phone also gets no morning summary and no repetition reminder. Reminders for a task's due time, also ones you have put off, and the test notification arrive as usual. Nothing is lost or sent later: the tasks and cards are in the app as before, and the next day is ordinary again. A reminder sent before you chose stays. If you change the pace the same day, reminders come again from then on, though a morning summary is only sent within two hours of its set time.
+
 ## What is stored
 
 What is stored is your records: tasks, entries, contacts and items. The text of the conversation is not stored in Sidekick automatically. If you want to keep something from the conversation, ask Claude to write it in the journal.

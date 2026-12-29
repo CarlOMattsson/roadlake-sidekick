@@ -109,6 +109,7 @@ describe.each([
       1,
       { status: "completed" },
       expect.stringMatching(KEY),
+      0,
     );
     expect(screen.queryByRole("button", { name: labels.markDone })).toBeNull();
     // The card stands in Klar, not in To do; its Ångra is in the board's receipt bar.
