@@ -6,7 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
@@ -51,6 +51,8 @@ const press = async (name: string | RegExp) =>
   fireEvent.click(await screen.findByRole("button", { name }));
 const named = (writes: [string, unknown?][], name: string) =>
   writes.filter(([method]) => method === name).map(([, options]) => options);
+
+afterEach(() => vi.useRealTimers());
 
 describe("turning on sleep and movement", () => {
   it("asks for reading, storing and Claude in turn, each with its own yes", async () => {
@@ -300,28 +302,44 @@ describe("whether there is health on the phone", () => {
     expect(result.current.offered).toBe(offered);
   });
 
-  it("opens the questions a notification asked, though the phone had not heard yet", async () => {
-    const made = createHealthPhone({ consents: allOn });
-    const native = fakeNative((request) =>
-      request.path === "/companion/v1/start"
-        ? ok(fullStart)
-        : { status: 404, body: { code: "not_found" } },
-    );
-    render(
-      <MobileApp
-        transport={new CompanionRoomTransport(native)}
-        platform={{
-          ...simulatedPlatform(),
-          launchSearch: () =>
-            "?view=checkin&instrument=evening&version=1&slot=evening&day=2026-11-23",
-        }}
-        locale="sv"
-        native={native}
-        health={{ plugin: made.plugin, native: made }}
-      />,
-    );
-    expect(await screen.findByText(/^Hur har du mått i dag/)).toBeTruthy();
-  });
+  // Both sides of the hour each question starts, by the owner's clock. Within its hours Start under the check-in asks
+  // the same thing: that view is mounted but hidden, and only what is shown counts.
+  it.each([
+    ["morning", "07:29", /^Hur sov du i natt/],
+    ["morning", "07:31", /^Hur sov du i natt/],
+    ["evening", "20:29", /^Hur har du mått i dag/],
+    ["evening", "20:31", /^Hur har du mått i dag/],
+  ])(
+    "opens the %s questions a notification asked, once, at %s, though the phone had not heard yet",
+    async (slot, clock, question) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(`2026-11-23T${clock}:00+01:00`));
+      const made = createHealthPhone({ consents: allOn });
+      const native = fakeNative((request) =>
+        request.path === "/companion/v1/start"
+          ? ok(fullStart)
+          : { status: 404, body: { code: "not_found" } },
+      );
+      render(
+        <MobileApp
+          transport={new CompanionRoomTransport(native)}
+          platform={{
+            ...simulatedPlatform(),
+            launchSearch: () =>
+              `?view=checkin&instrument=${slot}&version=1&slot=${slot}&day=2026-11-23`,
+          }}
+          locale="sv"
+          native={native}
+          health={{ plugin: made.plugin, native: made }}
+        />,
+      );
+      // A role query leaves hidden views out, and fails on a second shown one.
+      expect(await screen.findByRole("group", { name: question })).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { name: "Hur är läget?" }),
+      ).toBeTruthy();
+    },
+  );
 });
 
 describe("the phone's reads", () => {
