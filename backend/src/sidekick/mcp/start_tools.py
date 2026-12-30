@@ -127,7 +127,13 @@ def _pace_line(pace: DayPace, locale: AppLocale) -> str:
 
 
 def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
-    """Register the Start view and today's pace; neither opens an app card."""
+    """Register the Start view and today's pace.
+
+    `get_start` is also the one global entry point: Claude lists its view on the Artifacts page,
+    where the owner opens and pins it without a prompt
+    (claude.com/docs/connectors/building/mcp-apps/entry-points). It takes no input, its view is
+    the app's home, and Start is a room that is always on.
+    """
 
     @mcp.tool(
         name="get_start",
@@ -135,6 +141,7 @@ def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
         output_schema=output_schema(StartOutput),
         annotations=READ,
         app=AppConfig(resource_uri=SIDEKICK_APP_URI),
+        meta={"openai/ui": {"entrypoints": [{"type": "global"}]}},
     )
     @ctx.instrument("get_start")
     def get_start() -> ToolResult:

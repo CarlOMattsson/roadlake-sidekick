@@ -16737,6 +16737,13 @@
   },
   {
     "_meta": {
+      "openai/ui": {
+        "entrypoints": [
+          {
+            "type": "global"
+          }
+        ]
+      },
       "ui": {
         "resourceUri": "ui://sidekick/app-v1.html"
       }

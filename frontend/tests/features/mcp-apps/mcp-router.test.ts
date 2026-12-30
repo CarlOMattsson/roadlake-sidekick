@@ -115,6 +115,11 @@ const workItem = { kind: "task", id: "t1", title: "Ring", status: "todo" };
 
 const SHAPES: [string, unknown, { room: string; view: string }][] = [
   [
+    "start",
+    { day: "2026-11-23", weekday: "Monday", timezone: "Europe/Stockholm" },
+    { room: "start", view: "root" },
+  ],
+  [
     "work_changes card",
     { card: { kind: "work_changes", items: [], total: 0, truncated: false } },
     { room: "work", view: "changes" },

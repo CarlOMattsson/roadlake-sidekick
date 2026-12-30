@@ -33,6 +33,20 @@ approve it, then sign in with the GitHub account whose id you listed. You land b
 connected. A GitHub account that is not listed is refused after the sign-in. To check, ask Claude for something Sidekick
 holds, for example "What are my open tasks?".
 
+**Pin Sidekick in the sidebar.** Sidekick marks its Start view as an entry point, so Claude can list it on the
+[Artifacts page](https://claude.ai/artifacts). There you open Sidekick without writing a prompt, and you can pin it to the
+sidebar. It takes:
+
+- the remote custom connector above (a local stdio process is not listed), connected and not blocked;
+- the unified Claude experience, which combines chat and Cowork (if the message box still offers **Chat** or **Cowork**,
+  your account does not have it); on Team and Enterprise plans the organisation must allow it.
+
+After you update the server, the change can take up to about two hours to appear. To see it at once, open
+[your connectors](https://claude.ai/customize/connectors/yours), select Sidekick, open the three-dot menu and choose
+**Refresh tools list**. Claude may ask for your approval before the view opens. This follows
+[Anthropic's description of entry points](https://claude.com/docs/connectors/building/mcp-apps/entry-points) and has not
+been tried in a real Claude yet.
+
 **What the session may do.** A scope is a permission the server checks on every call. `SIDEKICK_MCP_OAUTH_SCOPES`
 decides which scopes the connector gets, whatever the client asks for and whatever GitHub says. This is the default and
 its limits, in one place:

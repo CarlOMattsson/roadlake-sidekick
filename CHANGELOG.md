@@ -36,6 +36,10 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Added
 
+- Sidekick can be opened from Claude's Artifacts page and pinned to the sidebar without a prompt: its Start view is
+  marked as a global entry point. It needs the remote connector and the unified Claude experience, and it can take up to
+  two hours to appear unless you refresh the connector's tools list. Not tried in a real Claude yet. See
+  [Connect Claude](docs/operate/connect-claude.md).
 - Android app: health data from Health Connect (sleep, steps, distance, active time, exercise, resting heart rate and
   heart rate variability) on Android 9 or newer, and up to two short questions about how you are in the morning and in
   the evening. You turn each on under Settings and Health. Start shows last night's sleep and today's movement on one

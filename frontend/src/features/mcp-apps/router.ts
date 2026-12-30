@@ -236,6 +236,14 @@ export function routeForShape(structured: unknown): Route | undefined {
       : typeof data.view === "string" && Array.isArray(data.topics))
   )
     return library("list");
+  // get_start: the owner's day with its weekday and zone, which every answer has, even on a quiet day. A view opened
+  // from a global entry point starts on this result, with no conversation and maybe no tool name.
+  if (
+    typeof data.day === "string" &&
+    typeof data.weekday === "string" &&
+    typeof data.timezone === "string"
+  )
+    return start(ROOT_VIEW);
   // get_review: how many cards are due; propose_review_facts: the facts that wait for the owner's choice.
   if (typeof data.due === "number" && typeof data.done_today === "number")
     return start("review");

@@ -26,6 +26,27 @@ APP_READ_SCOPES = (
 
 
 @pytest.mark.asyncio
+async def test_get_start_alone_is_the_entry_point_and_no_side_panel_is_asked() -> None:
+    reader = Actor(new_uuid7(), frozenset({"tasks:read", "journal:read", "shopping:read"}))
+    server = create_mcp_server(
+        create_container(make_settings()), actor_provider=lambda: reader, enable_auth=False
+    )
+    async with Client(server) as client:
+        tools = await client.list_tools()
+        resource = (await client.read_resource(SIDEKICK_APP_URI))[0]
+
+    marked = {tool.name: tool.meta for tool in tools if "openai/ui" in (tool.meta or {})}
+    assert list(marked) == ["get_start"]
+    meta = marked["get_start"]
+    assert meta is not None
+    assert meta["openai/ui"] == {"entrypoints": [{"type": "global"}]}
+    assert meta["ui"]["resourceUri"] == SIDEKICK_APP_URI
+    # Every card shares this one resource, so a preference for the side panel would move them all.
+    assert resource.meta is not None
+    assert "preferredDisplayMode" not in resource.meta["ui"]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("uri", ALL_APP_URIS)
 async def test_app_resource_meta_has_no_border_and_an_empty_csp(uri: str) -> None:
     reader = Actor(new_uuid7(), frozenset({"tasks:read", "journal:read", "shopping:read"}))

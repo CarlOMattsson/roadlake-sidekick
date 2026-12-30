@@ -56,6 +56,20 @@ def test_shopping_card_tools_open_the_sidekick_app_in_the_snapshot() -> None:
         assert "ui" not in tools[name].get("_meta", {}), name
 
 
+def test_get_start_is_the_one_global_entry_point_in_the_snapshot() -> None:
+    snapshot = json.loads((CONTRACTS / "mcp-tools.generated.json").read_text(encoding="utf-8"))
+    marked = [tool for tool in snapshot if "openai/ui" in tool.get("_meta", {})]
+
+    assert [tool["name"] for tool in marked] == ["get_start"]
+    (start,) = marked
+    assert start["_meta"]["openai/ui"] == {"entrypoints": [{"type": "global"}]}
+    # What Claude requires of a listed tool: its view, visible to the model, callable with `{}`.
+    assert start["_meta"]["ui"] == {"resourceUri": SIDEKICK_APP_URI}
+    assert not start["inputSchema"].get("properties")
+    assert not start["inputSchema"].get("required")
+    assert start["title"] and len(start["title"]) <= 60
+
+
 # The added-items and updated-item cards name their list, so both answers carry list_name as a
 # required string next to the existing fields, which must stay.
 SHOPPING_LIST_NAME_TOOLS = ("add_shopping_items", "update_shopping_item")

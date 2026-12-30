@@ -35,6 +35,20 @@ anslutningen. Godkänn den och logga sedan in med det GitHub-konto vars id du an
 med anslutningen på plats. Ett GitHub-konto som inte står i listan nekas efter inloggningen. Kontrollera
 genom att be Claude om något som Sidekick har, till exempel "Vilka uppgifter har jag öppna?".
 
+**Fäst Sidekick i sidofältet.** Sidekick märker sin startvy som en ingång, så att Claude kan visa den på
+[sidan Artifacts](https://claude.ai/artifacts). Därifrån öppnar du Sidekick utan att skriva någon prompt, och du kan
+fästa appen i sidofältet. Det kräver:
+
+- fjärranslutningen (custom connector) ovan, ansluten och inte blockerad (en lokal stdio-process visas inte);
+- den sammanslagna Claude-upplevelsen, där chatt och Cowork är ett (erbjuder meddelanderutan fortfarande valet **Chat**
+  eller **Cowork** har ditt konto den inte); i Team- och Enterprise-abonnemang måste organisationen tillåta det.
+
+Efter en uppdatering av servern kan det dröja upp till ungefär två timmar innan ändringen syns. Vill du se den direkt:
+öppna [dina anslutningar](https://claude.ai/customize/connectors/yours), välj Sidekick, öppna menyn med tre punkter och
+välj **Refresh tools list**. Claude kan be om ditt godkännande innan vyn öppnas. Detta följer
+[Anthropics beskrivning av ingångar](https://claude.com/docs/connectors/building/mcp-apps/entry-points) och är inte
+provat i riktiga Claude än.
+
 **Vad sessionen får göra.** En scope är en behörighet som servern kontrollerar vid varje anrop.
 `SIDEKICK_MCP_OAUTH_SCOPES` bestämmer vilka scopes connectorn får, oavsett vad klienten ber om och vad GitHub säger. Här
 står förvalet och dess gränser, på ett ställe:
