@@ -8,7 +8,14 @@ import { Fold } from "../mcp-apps/ui/fold";
 import { EmptyState, ErrorNotice, SkeletonRows } from "../mcp-apps/ui/states";
 import { CoverageLine } from "./coverage-line";
 import type { CommunicationsLabels } from "./labels";
-import { groupByTurn, sortForState, TURNS, type Turn } from "./queue-state";
+import {
+  groupByTurn,
+  matching,
+  shownOrder,
+  sortForState,
+  TURNS,
+  type Turn,
+} from "./queue-state";
 import { QueueRow } from "./queue-row";
 import { ReviewOffer } from "./review-offer";
 import { coverageOf } from "./sources";
@@ -17,7 +24,7 @@ import type { LiveQueue } from "./use-live-queue";
 import type { ReviewOffer as Offer } from "./use-review-offer";
 import "./queue.css";
 
-/** Rows per group in a narrow frame before "Show all" (design 1.5). */
+/** Rows per group in a narrow frame before "Show N more". */
 export const GROUP_ROWS = 5;
 
 /**
@@ -104,12 +111,10 @@ export type RowActions = {
 
 function Rows({
   rows,
-  turn,
   labels,
   actions,
 }: {
   rows: readonly ItemRow[];
-  turn?: Turn;
   labels: CommunicationsLabels;
   actions: RowActions;
 }) {
@@ -120,7 +125,6 @@ function Rows({
           key={row.id}
           row={row}
           labels={labels}
-          turn={turn}
           open={row.id === actions.openId}
           chevron={actions.narrow}
           choosing={actions.choosing}
@@ -152,7 +156,7 @@ export function QueuePane({
   labels,
   locale,
   live,
-  today,
+  search,
   actions,
   creating,
   onCloseCreate,
@@ -165,8 +169,8 @@ export function QueuePane({
   labels: CommunicationsLabels;
   locale: string;
   live: LiveQueue;
-  /** The owner's day (YYYY-MM-DD): whose move a matter is depends on whether its follow-up day has come. */
-  today: string;
+  /** The words searched for among the matters held; undefined while the search is closed. */
+  search: { query: string; onQuery: (query: string) => void } | undefined;
   actions: RowActions;
   creating: boolean;
   onCloseCreate: () => void;
@@ -199,9 +203,11 @@ export function QueuePane({
 
   const stateTab = queue.filter.states[0] ?? "open";
   const counts = queue.counts;
-  const rows = shownRows(queue.items, actions.held, stateTab);
+  const all = shownRows(queue.items, actions.held, stateTab);
+  const query = search?.query.trim() ?? "";
+  const rows = query ? matching(all, query) : all;
   const firstUse =
-    rows.length === 0 &&
+    all.length === 0 &&
     counts.open_total + counts.deferred + counts.resolved === 0;
 
   const create = creating ? (
@@ -240,18 +246,17 @@ export function QueuePane({
       ) : null}
     </>
   );
-  // What the room covers, over the open queue. Before the first matter the empty state says it.
-  const coverage =
-    stateTab === "open" && (!firstUse || queue.reviews.length > 0) ? (
+  // The end of the open queue: what the room covers, with the offer of a recurring review in it. The matters come first.
+  const foot =
+    stateTab === "open" && !query && (!firstUse || queue.reviews.length > 0) ? (
       <CoverageLine
         covered={coverageOf(queue.reviews, queue.items)}
         labels={labels}
-      />
-    ) : null;
-  // The end of the open queue: the review as an action row.
-  const foot =
-    stateTab === "open" && review && !actions.choosing ? (
-      <ReviewOffer labels={labels} offer={review} variant="row" />
+      >
+        {review && !firstUse && !actions.choosing ? (
+          <ReviewOffer labels={labels} offer={review} variant="row" />
+        ) : null}
+      </CoverageLine>
     ) : null;
   const loadMore = !queue.rest ? null : live.unread === "more" ? (
     <ErrorNotice
@@ -277,7 +282,23 @@ export function QueuePane({
   );
 
   let body: ReactNode;
-  if (firstUse)
+  if (query)
+    body =
+      rows.length === 0 ? (
+        <p className="comm-hint" role="status">
+          {labels.linkNoMatches(query)}
+        </p>
+      ) : (
+        <div className="comm-groups">
+          <Rows
+            rows={shownOrder(rows, stateTab)}
+            labels={labels}
+            actions={actions}
+          />
+          {loadMore}
+        </div>
+      );
+  else if (firstUse)
     body = (
       <EmptyState
         title={labels.firstUseTitle}
@@ -298,24 +319,21 @@ export function QueuePane({
   else if (rows.length === 0)
     body =
       stateTab === "open" ? (
-        <>
-          <EmptyState
-            title={labels.allDone}
-            hint={
-              counts.deferred > 0
-                ? nextReturn
-                  ? labels.returnsOn(
-                      counts.deferred,
-                      workDate(nextReturn, new Date(), labels.dateLocale, {
-                        inline: true,
-                      }),
-                    )
-                  : labels.returnsLater(counts.deferred)
-                : undefined
-            }
-          />
-          {foot}
-        </>
+        <EmptyState
+          title={labels.allDone}
+          hint={
+            counts.deferred > 0
+              ? nextReturn
+                ? labels.returnsOn(
+                    counts.deferred,
+                    workDate(nextReturn, new Date(), labels.dateLocale, {
+                      inline: true,
+                    }),
+                  )
+                : labels.returnsLater(counts.deferred)
+              : undefined
+          }
+        />
       ) : (
         <EmptyState title={labels.emptyOther} />
       );
@@ -336,7 +354,7 @@ export function QueuePane({
       </div>
     );
   else {
-    const groups = groupByTurn(rows, today);
+    const groups = groupByTurn(rows);
     const section = (turn: Turn, group: ItemRow[]) => {
       const whole = !actions.narrow || wholeGroups.has(turn);
       const shown = whole ? group : group.slice(0, GROUP_ROWS);
@@ -346,14 +364,14 @@ export function QueuePane({
           <h3 className="comm-group__head" id={headId}>
             <Counted text={`${labels.turns[turn]} (${group.length})`} />
           </h3>
-          <Rows rows={shown} turn={turn} labels={labels} actions={actions} />
+          <Rows rows={shown} labels={labels} actions={actions} />
           {group.length > shown.length ? (
             <button
               type="button"
               className="comm-show-all"
               onClick={() => setWholeGroups((prev) => new Set(prev).add(turn))}
             >
-              {labels.showAll(group.length)}
+              {labels.showMore(group.length - shown.length)}
             </button>
           ) : null}
         </section>
@@ -385,12 +403,11 @@ export function QueuePane({
               />
             </h3>
             {fyiShown ? (
-              <Rows rows={fyi} turn="fyi" labels={labels} actions={actions} />
+              <Rows rows={fyi} labels={labels} actions={actions} />
             ) : null}
           </section>
         ) : null}
         {loadMore}
-        {foot}
       </div>
     );
   }
@@ -398,9 +415,22 @@ export function QueuePane({
   return (
     <div className="comm-queue">
       {create}
-      {coverage}
+      {search ? (
+        <input
+          type="search"
+          className="comm-search"
+          aria-label={labels.search}
+          placeholder={labels.search}
+          // Opened by a press or by "/": the owner is about to type.
+          // eslint-disable-next-line jsx-a11y/no-autofocus
+          autoFocus
+          value={search.query}
+          onChange={(event) => search.onQuery(event.currentTarget.value)}
+        />
+      ) : null}
       {notices}
       {body}
+      {foot}
     </div>
   );
 }

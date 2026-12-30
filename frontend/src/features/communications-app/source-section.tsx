@@ -123,7 +123,7 @@ function SourceRow({
  * One excerpt or summary: whose words it is, the text as plain text, and when it was read. Its own end is said only when
  * the texts end at different times; otherwise the block's head says it for all.
  */
-function SourceQuote({
+export function SourceQuote({
   row,
   ownEnd,
   labels,

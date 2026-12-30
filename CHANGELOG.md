@@ -31,6 +31,11 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Added
 
+- Communications: a matter can be found with Search, made into a task with one press, and waited on until "They have
+  answered". The recipients and the subject of a reply can be changed where the draft stands, and so can what Claude
+  should change in it.
+- Android: "Ask Claude to send" hands the instruction to the Claude app, or to the share sheet when that app is not
+  installed. You send it there; copying is still possible.
 - Journal: in the large view of a photo, ⋯ edits its caption or removes it, with Undo, in Claude and in the Android
   app. A removed photo's file is erased when the trash is emptied on the server. A phone that may write in the journal
   may now do this too (the device tools `update_journal_photo`, `trash_journal_photo` and `restore_journal_photo`).
@@ -131,6 +136,14 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Changed
 
+- Communications: Sidekick now works out whose turn each matter is. A sent reply moves it to "Waiting on others" by
+  itself. What went wrong comes first under "Waiting on me", on a line of its own under the title, followed by a lapsed or
+  withdrawn approval and an approved reply that is not sent yet. The list, the card and Start count the same way, and the
+  priority level no longer orders the list. A delivery that fails or becomes unclear after you put a matter off brings it
+  back, and a draft whose approval lapsed says when, and that nothing was sent.
+- Communications: a reply to approve opens with what it answers over it, and the button stands at the foot of the
+  screen. It leads through the reply first and approves only when the recipients, the text and the files have all been
+  in view. When it is unclear whether a reply was sent, checking comes first and opening the draft again asks first.
 - Suggestions: when several are approved together, each row shows what that suggestion would save and the name of its
   project. A suggestion counts in the group only when all of it can be read there or you have opened it, and one with a
   field the app does not know is left for review.
@@ -170,6 +183,9 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Fixed
 
+- Communications: an approval that ran out says when, and that nothing was sent, also after the app was closed.
+- Communications: on a phone there is one Back row, the check of an unanswered approval is reachable from the matter, the
+  receipt with Undo stays on screen in a long list, and an address breaks at its dots instead of inside a word.
 - Journal: a photo whose upload failed or is still running is no longer lost when you leave the day or the Journal view;
   it is there with "Try again" when you come back. It is still lost if the app is closed: the failed upload says so, and
   on Android the first Back that would close the app says how many photos have not uploaded.

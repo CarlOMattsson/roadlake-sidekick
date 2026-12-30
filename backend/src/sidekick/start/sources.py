@@ -13,7 +13,6 @@ from uuid import UUID
 
 from sidekick.communications.application import CommunicationService
 from sidekick.communications.domain import ItemState
-from sidekick.communications.start_counts_store import CommunicationStartCounter
 from sidekick.contacts.application.service import ContactService
 from sidekick.journal.application.day import JournalDayService
 from sidekick.priorities.application import PriorityService, PriorityView
@@ -267,13 +266,14 @@ class NextStepMattersSource:
 class CommunicationsCountsSource:
     """The Communications room's two counts for the Start view; needs `communications:read`."""
 
-    def __init__(self, counter: CommunicationStartCounter) -> None:
-        self._counter = counter
+    def __init__(self, communications: CommunicationService) -> None:
+        self._communications = communications
 
     def communication_facts(
         self, actor: Actor, *, now: datetime, today: date
     ) -> CommunicationFacts:
-        counts = self._counter.counts(actor, now=now, today=today)
+        del today  # the room takes the owner's day from `now`, as its queue does
+        counts = self._communications.turn_counts(actor, now=now)
         return CommunicationFacts(
             waiting_on_me=counts.waiting_on_me, follow_up_due=counts.follow_up_due
         )

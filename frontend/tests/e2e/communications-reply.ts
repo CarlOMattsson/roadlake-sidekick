@@ -1,6 +1,8 @@
 // One reply to approve on the SIMULATED host, as the communications specs open it. Synthetic data only.
 import { expect, type FrameLocator, type Page } from "@playwright/test";
+import { turnFields } from "../helpers/communications-turn";
 import {
+  dayFrom,
   draftSummary,
   ids,
   itemRead,
@@ -124,18 +126,19 @@ export async function openReplyOf(
   const list = {
     ...queue,
     issued_at: from(0),
-    items: rows.map((row) =>
-      row.id === ids.a
-        ? {
-            ...row,
-            title,
-            draft:
-              one.draft.state === "sent"
-                ? null
-                : { ...draftSummary(), ...draftOf(one, locale) },
-          }
-        : row,
-    ),
+    items: rows.map((row) => {
+      if (row.id !== ids.a) return row;
+      const draft =
+        one.draft.state === "sent"
+          ? null
+          : { ...draftSummary(), ...draftOf(one, locale) };
+      return {
+        ...row,
+        title,
+        draft,
+        ...turnFields({ ...row, draft }, dayFrom(0)),
+      };
+    }),
   };
   const { app } = await openCommunications(page, {
     ...options,
@@ -160,6 +163,17 @@ export async function openReplyOf(
   }
   await settled(app);
   return app;
+}
+
+/** Reads the reply to its end by its own button, which then has become the approval, and lets that one come to rest. */
+export async function readThrough(app: FrameLocator) {
+  const on = app.getByRole("button", { name: /^(Läs vidare|Read on)$/ });
+  const main = app.locator(".comm-decide > button");
+  await expect(async () => {
+    if (await on.isVisible()) await on.click({ timeout: 3000 });
+    await expect(main).toHaveText(/^(Godkänn|Approve) /, { timeout: 200 });
+  }).toPass({ timeout: 25_000, intervals: [0] });
+  await settled(app);
 }
 
 /** Everything in the draft stays inside the frame's width. */

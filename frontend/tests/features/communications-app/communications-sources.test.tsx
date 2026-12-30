@@ -99,9 +99,9 @@ describe("the coverage", () => {
   ) => coverageSummary(coverageOf(reviews, rows, NOW), labels, NOW);
 
   it("names what is not checked, and never says that all is clear", () => {
-    expect(says([], [])).toBe("Ingen källa kontrollerad än");
+    expect(says([], [])).toBe("Ingen genomgång gjord än");
     expect(says([], [{ source_kind: "manual", account_label: null }])).toBe(
-      "Ingen källa kontrollerad än",
+      "Ingen genomgång gjord än",
     );
     expect(says([], [gmail])).toBe("Gmail inte kontrollerad");
     expect(says([review()], [gmail])).toMatch(/^Gmail kontrollerad idag /);
@@ -188,6 +188,9 @@ const counts = {
   resolved: 0,
 };
 const row = (over: Partial<ItemRow> = {}): ItemRow => ({
+  turn: "me",
+  turn_reason: "set",
+  waiting_since: null,
   id: itemId,
   title: "Svara föreningen",
   has_note: false,

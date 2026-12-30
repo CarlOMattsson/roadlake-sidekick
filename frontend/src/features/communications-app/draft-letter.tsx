@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 
 import { WebLink } from "../library-app/markdown-view";
 import { buttonClass } from "../mcp-apps/ui/button";
 import { ChevronDownIcon, LeaveIcon } from "../mcp-apps/ui/icons";
+import { breakable } from "./breakable";
 import { DraftFiles } from "./draft-files";
 import { draftForm, type DraftPart, type ServerDraft } from "./server-draft";
 import type { FileChange } from "./file-change";
@@ -150,6 +151,7 @@ function Fact({
   return (
     <div
       className="comm-letter__fact"
+      data-see=""
       data-wide={wide || undefined}
       data-changed={changed ? "" : undefined}
     >
@@ -181,24 +183,12 @@ function Recipient({
   const removed = mark?.tone === "removed";
   const shown = removed ? <del>{breakable(address)}</del> : breakable(address);
   return (
-    <span className="comm-letter__who" data-mark={mark?.tone}>
+    <span className="comm-letter__who" data-mark={mark?.tone} data-see="">
       {mark ? <span className="comm-letter__mark">{mark.word}</span> : null}
       {name ? <bdi className="comm-letter__name">{name}</bdi> : null}
       <bdi>{shown}</bdi>
     </span>
   );
-}
-
-/**
- * An address that may break after its @ only, so on a narrow phone the name and the domain each stay whole; a part wider
- * than the line by itself still wraps (overflow-wrap), and nothing is cut short.
- */
-function breakable(address: string): ReactNode[] {
-  return address
-    .split(/(?<=@)/)
-    .flatMap((part, index) =>
-      index > 0 ? [<wbr key={index} />, part] : [part],
-    );
 }
 
 /**
@@ -317,7 +307,7 @@ export function DraftLetter({
   changed,
   recipientsChanged,
   filesChanged,
-  onSkipFiles,
+  ref,
 }: {
   draft: ServerDraft;
   item?: ItemDetail;
@@ -327,11 +317,11 @@ export function DraftLetter({
   recipientsChanged?: RecipientChange | null;
   /** Which files a change added, removed and replaced, when known (`fileChange`). */
   filesChanged?: FileChange | null;
-  /** Past a long list of files, to the owner's buttons. */
-  onSkipFiles?: () => void;
+  ref?: Ref<HTMLDivElement>;
 }) {
   return (
     <div
+      ref={ref}
       className="comm-paper comm-letter"
       data-form={draft.state === "approved" ? "approved" : undefined}
     >
@@ -353,15 +343,22 @@ export function DraftLetter({
           aria-label={labels.body}
           tabIndex={-1}
         >
-          {draft.body.trim() ? draft.body : labels.draftNoText}
+          {draft.body.trim()
+            ? // Line by line, so that each is known to have been in view (use-read-through.ts); an empty one shows nothing.
+              draft.body.split(/(?<=\n)/).map((line, at) => (
+                <span key={at} data-see={line.trim() ? "" : undefined}>
+                  {line}
+                </span>
+              ))
+            : labels.draftNoText}
         </div>
       )}
       <DraftFiles
         files={draft.files}
         labels={labels}
+        whole={draftForm(draft.state) === "ready"}
         changed={filesChanged}
         marked={changed?.includes("files")}
-        onSkip={onSkipFiles}
       />
     </div>
   );

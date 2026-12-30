@@ -40,7 +40,8 @@ export function useEndReplyHandovers(
   useEffect(() => {
     if (!draft) return;
     if (form !== "approved") endHandover(handoverOf(draft));
-    if (form !== "drafted") endHandover(checkHandoverOf(draft));
+    if (form !== "drafted" && form !== "uncertain")
+      endHandover(checkHandoverOf(draft));
   }, [draft, form]);
   useEffect(() => {
     for (const one of held.current)
@@ -88,9 +89,11 @@ export function claudeHandover(
         ? { code: approved, note: t.approvedCodeNote }
         : undefined,
     }),
-    /** The check of a draft that waits at the service, to copy: the reply by `subject` and where the draft lies. */
+    /** The check of an attempt nobody reported on, or of a draft at the service, to copy: the reply by `subject`. */
     copyCheck: (subject: string): CopyText => ({
-      text: t.checkDraftedInstruction(
+      text: (server.state === "provider_draft"
+        ? t.checkDraftedInstruction
+        : words.checkInstruction)(
         subject,
         sendingAccount(server, labels) ?? via.service,
       ),

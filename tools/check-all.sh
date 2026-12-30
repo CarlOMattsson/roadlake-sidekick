@@ -83,17 +83,29 @@
 # A failure in any round fails the stage with the word "flaky": the test passed once and failed in a repeat. The backend
 # nodeids stay in pytest's cache, so --rerun-failed finds them. The full run before a push is unchanged.
 #
+# Rerun of failed test files: a test that passes alone can fail when the machine is busy. When the Vitest runs of the frontend
+# stage or the Playwright run of mcp-app fail, and nothing but test files failed (no lint or type error, no
+# error outside a test, at most 10 files per run), the stage goes on with its other commands and the failed files, whole and
+# once, run again at the end of the check, alone and with 2 workers. If they fail again the stage fails. If they pass, the
+# stage is reported as RERUN, not ok, and every test that failed first is listed by name: the ones that failed an assertion
+# apart from the ones that timed out, since an assertion that passes the second time may be a real race. The first run's
+# output stays above, and its Playwright traces stay in frontend/test-results. Backend tests, coverage and the flake guard are
+# never rerun, and --release reruns nothing: a failure in the release gate is a failure. The names of the tests that passed on
+# rerun are the last lines of the output, after the time table.
+#
 # Integration run (--integrate [BASE]): --changed BASE, with the chains of stages that do not share a resource at the same
 # time (--parallel; the groups are in PARALLEL_GROUPS below), without the second pass of the unit tests in the Los Angeles time
 # zone, with a smoke set of the browser specs instead of all of them (SMOKE in frontend/playwright.mcp-app.config.ts: one or two
 # specs per room, the approvals, the accessibility scan and the navigation, besides the specs that the change itself adds or
 # edits, and the specs of the rooms whose source it changes (ROOM_SPEC_PREFIXES in tools/select-checks.py; the run logs each one
 # with its reason, and PW_EXTRA_SPECS from the environment is merged in, each spec once), without the perf measurements, without
-# lint of the export in the published-tree stage, and with eight pytest workers
-# and six Vitest workers so that the groups fit the cores together; all of that is in the full run, which runs nightly. No flake
+# lint of the export in the published-tree stage, and with eight pytest workers,
+# six Vitest workers (two for the Preact sample) and Gradle held to four tenths of the cores, so that the groups fit the cores
+# together; all of that is in the full run, which runs nightly. No flake
 # guard (--flake-runs 0: their authors have run it; the repeat runs belong to the level "while working"). The output of each
-# group follows when all have finished; every group runs to the end, so one run shows every failure. --parallel cannot be
-# combined with --release or --rerun-failed. The run ends with the time per stage and the wall clock.
+# group follows when all have finished. A failed stage does not stop the others, in its group or elsewhere (--parallel runs
+# as --keep-going: no stage reads another's output, and the mobile bundle is built before the groups), so one run shows every
+# failure. --parallel cannot be combined with --release or --rerun-failed. The run ends with the time per stage and the wall clock.
 #
 # Options:
 #   --slot K              test database slot 1..20 for backend-tests (required unless that stage is skipped)
@@ -110,11 +122,11 @@
 #   --skip-backend-tests  --skip-backend-static  --skip-policy  --skip-frontend  --skip-mcp-app
 #   --skip-shellcheck     --skip-actionlint   --skip-gitleaks  --skip-published-tree   --skip-website   --skip-android
 #   --release             also run the release-gate stages above (contracts, coverage, mobile-audit, dependency-audit,
-#                         image-scan, drill); each has its own --skip-contracts, --skip-coverage,
+#                         image-scan, drill), and rerun no failed test file; each has its own --skip-contracts, --skip-coverage,
 #                         --skip-mobile-audit, --skip-audit, --skip-image-scan, --skip-drill
 #   --strict              a missing Docker, website/node_modules or other tool fails the run (default: that stage prints
 #                         a "SKIPPED: ..." line and is reported as SKIPPED, never as ok)
-#   --keep-going          run the remaining stages after a failure (default: stop at the first failure)
+#   --keep-going          run the remaining stages after a failure (default: stop at the first failure; always with --parallel)
 #   --dry-run             print the commands in order without running anything
 #   -h, --help            show this text
 #
@@ -405,6 +417,12 @@ need() {
 RC_TOOL_MISSING=77
 # Exit code of a stage whose added or edited test passed once and failed in a repeat run (the flake guard).
 RC_FLAKY=78
+# Exit code of a stage in which only test files failed: they run again at the end of the check, which decides the stage.
+RC_RERUN=79
+# The failure reports of this run, one directory per failed test command, "<stage>.<random>" (removed at the end).
+RERUN_DIR="$REPO_ROOT/.cache/check-all/run-$$"
+# Only when a test command failed is there anything to remove (and a PATH without rm still ends cleanly).
+trap '[ ! -d "$RERUN_DIR" ] || rm -rf -- "$RERUN_DIR"' EXIT
 
 # optional_tool TOOL INSTALL_HINT: ends the stage with RC_TOOL_MISSING when TOOL is not installed (not in --dry-run).
 optional_tool() {
@@ -432,6 +450,45 @@ run() {
     printf '  [%s s] %s\n' "$((SECONDS - began))" "${shown:0:90}"
     [ "$rc" -eq 0 ] || exit "$rc"
   fi
+}
+
+# run_tests TZ CMD...: a Vitest or Playwright command of a stage, in the time zone TZ ("" keeps the environment's). When
+# only test files failed, the stage goes on and remembers it (PENDING); any other failure, and every failure with
+# --release, ends the stage as `run` does.
+PENDING=0
+run_tests() {
+  local zone="$1" dir rc=0
+  shift
+  [ -z "$zone" ] || set -- env "TZ=$zone" "$@"
+  if [ "$DRY_RUN" -eq 1 ] || [ "$RELEASE" -eq 1 ]; then
+    run "$@"
+    return 0
+  fi
+  mkdir -p "$RERUN_DIR"
+  # So that the reports of an interrupted run are no change of the next --changed run.
+  echo '*' >"$RERUN_DIR/.gitignore"
+  dir="$(mktemp -d "$RERUN_DIR/$STAGE_NAME.XXXXXX")"
+  (
+    export CHECK_FAILURES_DIR="$dir"
+    run "$@"
+  ) || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    rm -rf -- "$dir"
+    return 0
+  fi
+  if ! python3 tools/failed_tests.py plan "$dir" >"$dir/plan"; then
+    rm -rf -- "$dir"
+    exit "$rc"
+  fi
+  # What the rerun needs of this command's environment.
+  printf '%s\n' "$zone" "${PW_SET:-}" "${PW_EXTRA_SPECS:-}" >"$dir/environment"
+  PENDING=1
+  echo "check-all: only test files failed; they run again at the end of the check"
+}
+
+# end_stage: the last command of a stage that uses run_tests.
+end_stage() {
+  [ "$PENDING" -eq 0 ] || exit "$RC_RERUN"
 }
 
 # flake_round LABEL ROUND CMD...: one repeat run of the flake guard. A failure ends the stage as flaky.
@@ -604,18 +661,19 @@ stage_frontend() {
   if [ "$(plan_state frontend)" = some ]; then
     # Only what the change touches: Vitest runs the tests related to the changed files (and those that read files by
     # path); lint, formatting and tsc -b still cover everything.
-    run env TZ=UTC npm --prefix frontend run check -- --related "${FRONTEND_RELATED[@]}"
+    run_tests UTC npm --prefix frontend run check -- --related "${FRONTEND_RELATED[@]}"
     if [ "$INTEGRATE" -eq 0 ]; then
-      run env TZ=America/Los_Angeles npm --prefix frontend exec -- vitest related --run --passWithNoTests \
-        "${FRONTEND_RELATED[@]}"
+      # Through a package script, which runs in frontend/: `npm exec` would stay here, find no tests and pass.
+      run_tests America/Los_Angeles npm --prefix frontend run test:related -- "${FRONTEND_RELATED[@]}"
     fi
   else
-    run env TZ=UTC npm --prefix frontend run check
+    run_tests UTC npm --prefix frontend run check
     if [ "$INTEGRATE" -eq 0 ]; then
-      run env TZ=America/Los_Angeles npm --prefix frontend test
+      run_tests America/Los_Angeles npm --prefix frontend test
     fi
   fi
   flake_guard_frontend
+  end_stage
 }
 
 # The changed Vitest files again: per round in UTC and in the local zone.
@@ -707,7 +765,8 @@ stage_mcp_app() {
   else
     export PW_WORKERS="${PW_WORKERS:-$((cores / 2 > 6 ? cores / 2 : 6))}"
   fi
-  run bash tools/playwright-docker.sh npx playwright test --config playwright.mcp-app.config.ts
+  run_tests "" bash tools/playwright-docker.sh npx playwright test --config playwright.mcp-app.config.ts
+  end_stage
 }
 
 # The mobile audit drives the checked-in MCP App resource in Chromium (the pinned Playwright image); CI writes its output
@@ -838,7 +897,15 @@ stage_android() {
   cd frontend || exit 1
   run npx cap sync android
   cd android || exit 1
-  run ./gradlew :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug :attention:ktlintCheck :attention:testDebugUnitTest :attention:lintDebug :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
+  # Gradle takes a worker per core by default; in the integration run it shares them with the other groups, as pytest
+  # and Playwright do (four tenths of the cores).
+  local -a limit=()
+  if [ "$INTEGRATE" -eq 1 ]; then
+    local cores
+    cores="$(nproc 2>/dev/null || echo 4)"
+    limit=("--max-workers=$((cores * 4 / 10 > 2 ? cores * 4 / 10 : 2))")
+  fi
+  run ./gradlew ${limit[@]+"${limit[@]}"} :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug :attention:ktlintCheck :attention:testDebugUnitTest :attention:lintDebug :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
 }
 
 RESULTS=()
@@ -882,6 +949,7 @@ run_stage() {
   echo
   echo "===== $name ====="
   local rc=0 began=$SECONDS
+  STAGE_NAME="$name"
   # The subshell keeps `eval` of the pool environment from leaking into the next stage.
   ("$func") || rc=$?
   record_time "$name" "$((SECONDS - began))"
@@ -892,12 +960,126 @@ run_stage() {
   elif [ "$rc" -eq "$RC_TOOL_MISSING" ]; then
     record "$name" "FAILED   $name (tool or network missing, --strict)"
     FAILED=1
+  elif [ "$rc" -eq "$RC_RERUN" ]; then
+    # Not FAILED yet: the stages after this one still run, and the rerun at the end decides.
+    record "$name" "PENDING  $name"
   elif [ "$rc" -eq "$RC_FLAKY" ]; then
     record "$name" "FAILED   $name (flaky: a test that passed once failed in a repeat run)"
     FAILED=1
   else
     record "$name" "FAILED   $name (exit $rc)"
     FAILED=1
+  fi
+}
+
+# The tests that failed first and passed in the rerun, "stage zone file > test", by how they failed.
+PASSED_AFTER_ASSERTION=()
+PASSED_AFTER_TIMEOUT=()
+
+# rerun_files DIR: the failed files of one command again, with few workers. Status 0 when every test that failed or never
+# ran has now passed. DIR is its report directory, as run_tests left it.
+rerun_files() {
+  local dir="$1" again="$1/rerun" rc=0 zone pw_set pw_extra kind config
+  local -a fields files projects runner env_args=()
+  { read -r zone; read -r pw_set; read -r pw_extra; } <"$dir/environment"
+  [ -z "$zone" ] || env_args+=("TZ=$zone")
+  [ -z "$pw_set" ] || env_args+=("PW_SET=$pw_set")
+  [ -z "$pw_extra" ] || env_args+=("PW_EXTRA_SPECS=$pw_extra")
+  while IFS=$'\t' read -r -a fields; do
+    kind="${fields[0]}" config="${fields[1]}"
+    files=("${fields[@]:2}")
+    case "$config" in
+      vite.config.ts) runner=(npm --prefix frontend test --) ;;
+      vitest.mcp-app-preact.config.ts) runner=(npm --prefix frontend run test:mcp-app:preact --) ;;
+      playwright.*)
+        # Its own output directory: the traces of the first run stay. Without dependencies: only what failed runs.
+        runner=(bash tools/playwright-docker.sh npx playwright test --config "$config" --no-deps)
+        ;;
+      *) echo "check-all: no rerun for $config"; return 1 ;;
+    esac
+    if [ "$kind" = project ]; then
+      # A project that never started because an earlier one failed: its first run, not a second one.
+      projects=("--project=${files[0]}")
+      files=()
+    else
+      projects=()
+    fi
+    if [[ "$config" = playwright.* ]]; then
+      files=("${projects[@]}" --output "test-results/rerun-$kind" "${files[@]}")
+    fi
+    (
+      export CHECK_FAILURES_DIR="$again" VITEST_MAX_WORKERS=2 PW_WORKERS=2
+      run env ${env_args[@]+"${env_args[@]}"} "${runner[@]}" "${files[@]}" </dev/null
+    ) || rc=1
+  done <"$dir/plan"
+  # Every configuration named in the plan.
+  while read -r config; do
+    python3 tools/failed_tests.py verify "$dir" "$again" "$config" || rc=1
+  done < <(cut -f2 "$dir/plan" | sort -u)
+  return "$rc"
+}
+
+# rerun_failed_tests: after every stage, alone. Rewrites the summary line of each stage that had failed test files.
+rerun_failed_tests() {
+  local index name line dir ok kind test zone began config
+  local timed_out asserted
+  for index in "${!RESULTS[@]}"; do
+    read -r _ name _ <<<"${RESULTS[index]}"
+    [ -d "$RERUN_DIR" ] && compgen -G "$RERUN_DIR/$name.*" >/dev/null || continue
+    echo
+    echo "===== rerun of the failed test files: $name ====="
+    ok=1 began=$SECONDS asserted=0 timed_out=0
+    for dir in "$RERUN_DIR/$name".*; do
+      if ! rerun_files "$dir"; then
+        ok=0
+        continue
+      fi
+      zone="$(head -n 1 "$dir/environment")"
+      while read -r config; do
+        while IFS=$'\t' read -r kind test; do
+          [ -n "$kind" ] || continue
+          line="$name${zone:+ TZ=$zone}: $test"
+          if [ "$kind" = timeout ]; then
+            PASSED_AFTER_TIMEOUT+=("$line")
+            timed_out=$((timed_out + 1))
+          else
+            PASSED_AFTER_ASSERTION+=("$line")
+            asserted=$((asserted + 1))
+          fi
+        done < <(python3 tools/failed_tests.py describe "$dir" "$config")
+      done < <(cut -f2 "$dir/plan" | sort -u)
+    done
+    TIMINGS+=("rerun-$name $((SECONDS - began))")
+    if [ "$ok" -eq 0 ]; then
+      # A stage that had already failed for another reason keeps that line.
+      [[ "${RESULTS[index]}" = FAILED* ]] || RESULTS[index]="FAILED   $name (test files failed again in the rerun)"
+      FAILED=1
+    elif [[ "${RESULTS[index]}" = PENDING* ]]; then
+      RESULTS[index]="RERUN    $name (passed on rerun: $asserted failed an assertion first, $timed_out timed out; listed at the end)"
+    fi
+  done
+  # A pending stage without reports cannot be shown to have passed.
+  for index in "${!RESULTS[@]}"; do
+    case "${RESULTS[index]}" in
+      PENDING*)
+        RESULTS[index]="FAILED  ${RESULTS[index]#PENDING} (the rerun did not happen)"
+        FAILED=1
+        ;;
+    esac
+  done
+}
+
+passed_on_rerun_list() {
+  [ $((${#PASSED_AFTER_ASSERTION[@]} + ${#PASSED_AFTER_TIMEOUT[@]})) -gt 0 ] || return 0
+  echo
+  echo "===== failed in the first run, passed on rerun (the first output is above) ====="
+  if [ "${#PASSED_AFTER_ASSERTION[@]}" -gt 0 ]; then
+    echo "failed an assertion first (a pass the second time does not rule out a race):"
+    printf '  %s\n' "${PASSED_AFTER_ASSERTION[@]}"
+  fi
+  if [ "${#PASSED_AFTER_TIMEOUT[@]}" -gt 0 ]; then
+    echo "timed out first:"
+    printf '  %s\n' "${PASSED_AFTER_TIMEOUT[@]}"
   fi
 }
 
@@ -957,6 +1139,8 @@ if [ "$PARALLEL" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
   for group in "${PARALLEL_GROUPS[@]}"; do
     group_index=$((group_index + 1))
     (
+      # A failed stage does not stop the rest of its group: none of them reads another's output.
+      KEEP_GOING=1
       for name in $group; do run_named "$name"; done
     ) >"$STAGE_DIR/group-$group_index.log" 2>&1 &
     group_pids+=($!)
@@ -994,9 +1178,11 @@ if [ "$PARALLEL" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
     FAILED=1
   fi
   rm -rf -- "$STAGE_DIR"
+  STAGE_DIR=""
 else
   for name in "${STAGE_ORDER[@]}"; do run_named "$name"; done
 fi
+rerun_failed_tests
 
 echo
 if [ "$DRY_RUN" -eq 1 ]; then
@@ -1018,4 +1204,6 @@ if [ "${#TIMINGS[@]}" -gt 0 ]; then
   fi
   printf '%5s s  wall clock\n' "$SECONDS"
 fi
+# Last: whoever reads only the end of the output sees which tests passed only on rerun.
+passed_on_rerun_list
 exit "$FAILED"

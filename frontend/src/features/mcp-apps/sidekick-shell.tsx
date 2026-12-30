@@ -57,6 +57,7 @@ import type {
   ShellRoomProps,
   SidekickShellProps,
 } from "./shell-parts/shell-types";
+import { useBackRow } from "./shell-parts/use-back-row";
 import { useLayerFreshness } from "./shell-parts/use-layer-freshness";
 import { usePressGuard } from "./press-guard";
 import { useBarMeasures, useFrame } from "./shell-parts/use-shell-measures";
@@ -166,8 +167,7 @@ export function SidekickShell({
     shellEl,
     { packed: headOn, more: roomStrip.moreNames },
   );
-  // The end of the Back row, where the view on top puts its own pen and ⋯ (BackHeaderActions).
-  const [backSlot, setBackSlot] = useState<HTMLSpanElement | null>(null);
+  const backRow = useBackRow();
   const [headSlot, setHeadSlot] = useState<HTMLDivElement | null>(null);
   // A press acts only on what it began on, in every room (press-guard.ts).
   usePressGuard();
@@ -500,7 +500,7 @@ export function SidekickShell({
                     ? {
                         label: backName(labels, nav),
                         onBack: requestBack,
-                        slotRef: setBackSlot,
+                        ...backRow.row,
                       }
                     : undefined
                 }
@@ -536,7 +536,7 @@ export function SidekickShell({
               roomProps={roomProps}
               unsaved={unsaved}
               strip={strip}
-              backSlot={showBack ? backSlot : null}
+              {...backRow.layer(showBack)}
               headSlot={headOn ? headSlot : null}
               split={{
                 ...splitPane.panes,

@@ -12,6 +12,7 @@
     "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:related": "vitest related --run --passWithNoTests",
     "test:coverage": "vitest run --coverage",
     "generate:tool-types": "node scripts/generate-tool-types.mjs",
     "check": "node scripts/check.mjs",

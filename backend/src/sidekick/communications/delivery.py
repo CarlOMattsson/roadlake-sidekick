@@ -180,16 +180,35 @@ class DraftView:
     state: DraftState
     approval_expires_at: datetime | None
     """When the approval ends; None unless it holds now."""
-    evidence: Evidence | None = None
-    """What the newest attempt to send the draft rests on, when the read looked for it."""
+    latest: Delivery | None = None
+    """The newest attempt to send the draft as it reads now, when the read looked for it."""
+    approval_lapsed_at: datetime | None = None
+    """When the owner's approval ran out; nothing was sent on it."""
+
+    @property
+    def evidence(self) -> Evidence | None:
+        """What the newest attempt rests on."""
+
+        return None if self.latest is None else self.latest.evidence
 
 
-def draft_view(draft: Draft, now: datetime, evidence: Evidence | None = None) -> DraftView:
+def draft_view(draft: Draft, now: datetime, latest: Delivery | None = None) -> DraftView:
     state = effective_draft_state(draft, now)
     ends = None
     if state is DraftState.APPROVED and draft.approved_at is not None:
         ends = draft.approved_at + APPROVAL_TTL
-    return DraftView(draft, state, ends, evidence)
+    seen = None if latest is None else delivery_as_of(latest, now)
+    return DraftView(draft, state, ends, seen, approval_lapsed_at(draft, now))
+
+
+def approval_lapsed_at(draft: Draft, now: datetime) -> datetime | None:
+    """When the stored approval ran out; None while it holds or without one. A draft that is still
+    stored as approved had no attempt taken on that approval."""
+
+    if draft.state is not DraftState.APPROVED or draft.approved_at is None:
+        return None
+    ended = draft.approved_at + APPROVAL_TTL
+    return ended if now > ended else None
 
 
 def can_be_approved(draft: Draft) -> bool:

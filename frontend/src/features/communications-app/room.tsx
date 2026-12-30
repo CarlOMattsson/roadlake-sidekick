@@ -12,7 +12,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { appLocale } from "../mcp-apps/app-locale";
-import { ownerToday } from "../mcp-apps/app-timezone";
 import type { RoomProps, RoomTarget } from "../mcp-apps/room-types";
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import { AppFrame } from "../mcp-apps/ui/layout";
@@ -31,7 +30,7 @@ import {
 } from "./open-matter";
 import { QueueFoot, QueueHead } from "./queue-head";
 import { QueuePane, shownRows } from "./queue-pane";
-import { shownOrder } from "./queue-state";
+import { opensReply, shownOrder } from "./queue-state";
 import {
   createCommunicationsTransport,
   type ItemChangeRow,
@@ -114,9 +113,25 @@ function Room(props: RoomProps) {
   const [openId, setOpenId] = useState<string | undefined>(() =>
     focusOf(props.initial),
   );
+  // The layer itself was opened on this matter: a link in another room, a card. Back leads there, not to the queue, for
+  // as long as the owner has not gone on to the queue or another matter.
+  const [entry, setEntry] = useState(openId);
+  const entered =
+    openId !== undefined && entry === openId && props.onBack !== undefined;
+  const backStep = useRef<(() => void) | undefined>(undefined);
+  const onStep = useCallback((step: (() => void) | undefined) => {
+    backStep.current = step;
+  }, []);
   // An App Tool asked for this matter's draft in view: how many times, so another ask shows it again.
-  const [draftAsk, setDraftAsk] = useState<{ id: string; n: number }>();
+  const [draftAsk, setDraftAsk] = useState<
+    { id: string; n: number } | undefined
+  >(() => {
+    const row = initial?.items.find((one) => one.id === openId);
+    return row && opensReply(row) ? { id: row.id, n: 1 } : undefined;
+  });
   const [creating, setCreating] = useState(false);
+  // The words the list is searched for; undefined while the search is closed. It stands while a matter is open.
+  const [search, setSearch] = useState<string>();
   const [facts, setFacts] = useState<OpenFacts | undefined>();
   const createKey = useRef<PendingKey | undefined>(undefined);
   const { ref, root, layout } = useRoomWidth();
@@ -124,8 +139,7 @@ function Room(props: RoomProps) {
   const stateTab = queue?.filter.states[0] ?? "open";
   // A receipt belongs to its tab: another tab ends it, and a row it held settles.
   const receipt = useReceipt(stateTab);
-  const today = ownerToday();
-  const actions = useQueueActions({ api, live, labels, receipt, today });
+  const actions = useQueueActions({ api, live, labels, receipt });
   const selected = actions.chosen;
   const nextReturn = useNextReturn(
     api,
@@ -170,13 +184,13 @@ function Room(props: RoomProps) {
           shown: shownOrder(
             shownRows(queue.items, actions.held, stateTab),
             stateTab,
-            today,
           ).map((row) => ({
             id: row.id,
             hasDraft: row.draft !== null && row.draft.state !== "cancelled",
           })),
           open: (id, focus) => {
             live.touch();
+            if (id !== openId) setEntry(undefined);
             setOpenId(id);
             setDraftAsk((prev) =>
               focus === "draft" ? { id, n: (prev?.n ?? 0) + 1 } : undefined,
@@ -202,7 +216,10 @@ function Room(props: RoomProps) {
 
   function openItem(id: string) {
     live.touch();
-    setDraftAsk(undefined);
+    // A matter that is about its reply opens on the reply, where the way on is.
+    const row = queue?.items.find((one) => one.id === id);
+    setDraftAsk(row && opensReply(row) ? { id, n: 1 } : undefined);
+    setEntry(undefined);
     setOpenId(id);
   }
 
@@ -210,6 +227,7 @@ function Room(props: RoomProps) {
   function closeItem() {
     if (openId) focusRecord(openId);
     setDraftAsk(undefined);
+    setEntry(undefined);
     setOpenId(undefined);
   }
 
@@ -266,8 +284,11 @@ function Room(props: RoomProps) {
       e: () =>
         root?.querySelector<HTMLTextAreaElement>("[data-draft-body]")?.focus(),
       Escape: () => {
-        if (layout === "one" && openId) closeItem();
+        // The step the Back row takes: inside the room, or out of it.
+        if (layout === "one" && openId)
+          (backStep.current ?? props.onBack ?? closeItem)();
         else if (actions.choosing) actions.endChoosing();
+        else setSearch(undefined);
       },
     },
     {
@@ -306,6 +327,8 @@ function Room(props: RoomProps) {
     const openFull = (itemId?: string) => {
       const target: RoomTarget = {
         room: "communications",
+        // A matter is another place than the queue the card stands for, so the queue lies under it.
+        ...(itemId ? { id: itemId } : {}),
         ...(queue || itemId
           ? { data: { ...(initial ?? {}), focus_item_id: itemId } }
           : {}),
@@ -350,6 +373,8 @@ function Room(props: RoomProps) {
             actions={actions}
             creating={creating}
             onCreate={() => setCreating(true)}
+            searching={search !== undefined}
+            onSearch={(open) => setSearch(open ? (search ?? "") : undefined)}
             hostSettings={props.hostSettings}
             onNavigate={props.onNavigate}
           />
@@ -361,7 +386,11 @@ function Room(props: RoomProps) {
                 labels={labels}
                 locale={locale}
                 live={live}
-                today={today}
+                search={
+                  search === undefined
+                    ? undefined
+                    : { query: search, onQuery: setSearch }
+                }
                 actions={{
                   openId,
                   narrow: one,
@@ -394,6 +423,8 @@ function Room(props: RoomProps) {
               onRows={live.applyRows}
               onWritten={live.kick}
               onClose={closeItem}
+              entered={entered}
+              onStep={onStep}
               onNavigate={props.onNavigate}
               onOpenLink={props.transport.openLink}
               sendMessage={props.sendMessage}

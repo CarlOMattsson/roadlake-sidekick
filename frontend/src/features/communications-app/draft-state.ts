@@ -79,10 +79,10 @@ export type DraftEditor = {
   confirmation: ConfirmationRefusal | null;
   /**
    * Why what the owner was about to review, or had approved, is no longer that, as only this screen saw it: another
-   * text or destination under a review (`changed`; `interrupted` when an approval ran into it), or 24 hours have passed
-   * (`lapsed`). An approval a change took is the server's to say (ServerDraft.withdrawn, see draftNotice).
+   * text or destination under a review (`changed`; `interrupted` when an approval ran into it). An approval a change took,
+   * and one that ran out, are the server's to say (ServerDraft.withdrawn, ServerDraft.lapsedAt; see draftNotice).
    */
-  notice: "changed" | "interrupted" | "lapsed" | null;
+  notice: "changed" | "interrupted" | null;
   /**
    * What the owner was shown to approve, or had approved, has had another draft, text or destination put in its place,
    * and they have not said that they saw it: nothing is approved until they have (`seen`), or have written in it.
@@ -112,8 +112,15 @@ export type DraftAction =
   | { type: "loaded"; draft: ServerDraft | null; sent?: ServerDraft | null }
   | { type: "typed"; body?: string; label?: string }
   | { type: "saveStarted" }
-  | { type: "saved"; summary: DraftSummary; sent: DraftText | undefined }
-  | { type: "saveFailed" }
+  /** `head`: the write changed who the reply goes to or its subject, which only a read brings back. */
+  | {
+      type: "saved";
+      summary: DraftSummary;
+      sent: DraftText | undefined;
+      head?: boolean;
+    }
+  /** `head`: the form for it says so itself, and keeps what was written. */
+  | { type: "saveFailed"; head?: boolean }
   /** The matter can be read again: a save that failed is tried again by itself. */
   | { type: "back" }
   | { type: "saveStale"; currentVersion?: number }
@@ -274,6 +281,8 @@ export function draftNotice(
   const form = draftForm(draft.state);
   if (draft.withdrawn && (form === "draft" || form === "ready"))
     return "withdrawn";
+  if (editor.notice === null && draft.lapsedAt && form === "ready")
+    return "lapsed";
   return editor.notice;
 }
 
@@ -339,7 +348,8 @@ export function draftReducer(
         draft.id === state.server.id &&
         draft.version === state.server.version
       )
-        return { ...state, stale: false };
+        // The same text, read whole: what a write of the recipients changed is only in a read.
+        return { ...state, server: draft, stale: false };
       return { ...state, conflict: draft, stale: false };
     }
     case "typed": {
@@ -385,8 +395,9 @@ export function draftReducer(
         server,
         saving: false,
         dirty: !sameText(state, server),
-        // Approving needs what only a read brings: the whole destination and the proof of the decision.
-        ...(server.state === "ready_for_review"
+        // Approving needs what only a read brings: the whole destination and the proof of the decision. After a write of
+        // the head the recipients held are the old ones under the new digest: nothing goes on from them.
+        ...(server.state === "ready_for_review" || action.head
           ? { stale: true, atLeast: server.version }
           : {}),
       };
@@ -450,9 +461,13 @@ export function draftReducer(
               ...state.server,
               state: stateAfter(state.server.state),
               approvalEndsAt: null,
+              lapsedAt:
+                state.server.state === "approved"
+                  ? state.server.approvalEndsAt
+                  : null,
               decisions: undefined,
             },
-            notice: state.server.state === "approved" ? "lapsed" : null,
+            notice: null,
             changes: [],
             stale: true,
           }
@@ -463,7 +478,7 @@ export function draftReducer(
         ? { ...state, unseen: false }
         : state;
     case "saveFailed":
-      return { ...state, saving: false, failed: true };
+      return { ...state, saving: false, failed: !action.head };
     case "back":
       return state.failed ? { ...state, failed: false } : state;
     case "saveStale":

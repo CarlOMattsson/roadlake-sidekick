@@ -258,7 +258,12 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # still unsent at its service: the service and when it was saved); measured 403 666.
 # 2026-12-28: raised to 404 000 for the output of `set_day_pace` (day and pace) and `pace` in
 # `get_start`'s output; measured 403 956.
-OUTPUT_SCHEMA_CHAR_CAP = 404_000
+# 2026-12-30: raised to 406_900 for whose turn a Communications matter is (`turn`, `turn_reason`,
+# `waiting_since` on every matter row, `waiting_on_me` and `waiting_on_them` in the counts and
+# `approval_lapsed_at` on a draft summary), with no new field descriptions but one; measured
+# 406 894, with the reason `approved_not_sent`. The token budget did not move: the descriptions
+# were shortened to fit.
+OUTPUT_SCHEMA_CHAR_CAP = 406_900
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

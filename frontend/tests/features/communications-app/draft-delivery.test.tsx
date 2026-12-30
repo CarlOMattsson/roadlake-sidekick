@@ -6,6 +6,7 @@ import {
   communicationsSv,
 } from "@/features/communications-app/labels";
 import type { Draft } from "@/features/communications-app/transport";
+import { letterInView } from "../../helpers/in-view";
 import { delivery, draftRecord } from "./draft-fixtures";
 import { button, item, MATTER, settle, show, user } from "./review-harness";
 
@@ -38,9 +39,11 @@ beforeEach(() => {
     shouldAdvanceTime: true,
     now: new Date("2026-12-11T09:30:00Z"),
   });
+  letterInView();
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -90,7 +93,7 @@ describe("the files that go with a reply", () => {
 
   it("shorten a long name in the middle, keep its ending, and give the whole name on a tap", async () => {
     const long = `Underlag ${"mycket ".repeat(25)}långt.pdf.exe`;
-    show({ attachments: [file(long)] });
+    show({ state: "editing", attachments: [file(long)] });
     const [row] = files();
     const summary = row!.querySelector("summary")!;
     expect(summary.textContent).toMatch(/^Underlag .*….*\.exe/);
@@ -101,10 +104,20 @@ describe("the files that go with a reply", () => {
     expect(row!.querySelector("[data-whole-name]")!.textContent).toBe(long);
   });
 
+  it("stand with their whole names while the owner decides, however long", () => {
+    const long = `Underlag ${"mycket ".repeat(25)}långt.pdf.exe`;
+    show({ attachments: [file(long)] });
+    expect(document.querySelectorAll("[data-file] details")).toHaveLength(0);
+    expect(files()[0]!.textContent).toContain(long);
+  });
+
   it("show two long names in full when shortening would make them look the same", () => {
     const name = (middle: string) =>
       `${"a".repeat(60)}${middle}${"b".repeat(60)}.pdf`;
-    show({ attachments: [file(name("1")), file(name("2"))] });
+    show({
+      state: "editing",
+      attachments: [file(name("1")), file(name("2"))],
+    });
     expect(document.querySelectorAll("[data-file] details")).toHaveLength(0);
     expect(files()[1]!.textContent).toContain(name("2"));
   });
@@ -122,17 +135,14 @@ describe("the files that go with a reply", () => {
     ]);
   });
 
-  it("offer a way straight to the decision when they are many", async () => {
-    const many = Array.from({ length: 10 }, (_, at) => file(`fil-${at}.pdf`));
-    show({ attachments: many });
+  it("are counted beside the button that approves them, however many they are", () => {
+    show({
+      attachments: Array.from({ length: 10 }, (_, at) => file(`fil-${at}.pdf`)),
+    });
     expect(files()).toHaveLength(10);
-    await user().click(button("Hoppa till godkännandet"));
     const decision = screen.getByRole("group", { name: "Ditt beslut" });
-    expect(document.activeElement).toBe(decision);
+    expect(decision.textContent).toContain("Till 2 mottagare · 10 bilagor");
     expect(decision.contains(approveButton())).toBe(true);
-    cleanup();
-    show({ attachments: many.slice(0, 2) });
-    expect(screen.queryByText("Hoppa till godkännandet")).toBeNull();
   });
 
   it("are named in the change notice and marked in the letter when a change took the approval", () => {
@@ -365,7 +375,7 @@ describe("a reply saved as a draft at the service", () => {
     ).toContain(MATTER);
     expect(box.textContent).not.toContain("hemlig");
     expect(box.querySelector("button")?.textContent).toBe(
-      "Kopiera instruktionen",
+      "Be Claude kontrollera",
     );
   });
 
@@ -407,7 +417,7 @@ describe("a reply saved as a draft at the service", () => {
     const { api } = show(discarded, { decisions: ["reopen"] });
     expect(screen.getByText("Utkastet i Gmail kastades")).toBeTruthy();
     await settle();
-    await user().click(button("Öppna igen"));
+    await user().click(button("Granska utkastet igen"));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith("reopen");
     cleanup();
 
@@ -416,7 +426,9 @@ describe("a reply saved as a draft at the service", () => {
       { ...discarded, body: "", body_erased_at: "2026-12-12T09:05:00Z" },
       { decisions: [] },
     );
-    expect(screen.queryByRole("button", { name: "Öppna igen" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Granska utkastet igen" }),
+    ).toBeNull();
     await settle();
     await user().click(button("Kasta utkastet"));
     await user().click(button("Kasta"));
@@ -595,7 +607,7 @@ describe("a reply that becomes a draft is never said to be sent once approved", 
       approveHint: words.approveHint(via),
       approveAgainHint: words.approveAgainHint(via),
       askHint: words.askHint(via),
-      askHintAbout: words.askHintAbout("x", via),
+      checkInstruction: words.checkInstruction("x", "Gmail"),
       instruction: words.instruction("x", { thread: true, via: "Gmail" }, 2),
       approvedCode: words.approvedCode(MATTER, "a".repeat(64)),
       askText: words.askText(via),

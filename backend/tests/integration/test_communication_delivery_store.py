@@ -297,20 +297,23 @@ def test_the_recipients_of_a_withdrawn_approval_are_stored_netted_and_cleared_by
 
 
 @pytest.mark.integration
-def test_the_newest_attempts_evidence_is_read_per_draft_and_never_across_owners(
+def test_the_newest_attempt_is_read_per_draft_and_never_across_owners(
     world: World,
 ) -> None:
     sent = world.begin(world.approved())
     world.report(sent, replace(SENT, evidence=Evidence.SOURCE_VERIFIED))
     waiting = world.begin(_second_draft(world))
     with world.factory.begin() as session:
-        found = CommunicationStore.latest_evidence(
+        found = CommunicationStore.latest_attempts(
             session, world.owner, [sent.draft_id, waiting.draft_id, uuid4()]
         )
-        hidden = CommunicationStore.latest_evidence(session, world.other, [sent.draft_id])
-        nothing = CommunicationStore.latest_evidence(session, world.owner, [])
+        hidden = CommunicationStore.latest_attempts(session, world.other, [sent.draft_id])
+        nothing = CommunicationStore.latest_attempts(session, world.owner, [])
 
-    assert found == {sent.draft_id: Evidence.SOURCE_VERIFIED}
+    assert {key: (attempt.id, attempt.evidence) for key, attempt in found.items()} == {
+        sent.draft_id: (sent.id, Evidence.SOURCE_VERIFIED),
+        waiting.draft_id: (waiting.id, None),
+    }
     assert hidden == {}
     assert nothing == {}
 

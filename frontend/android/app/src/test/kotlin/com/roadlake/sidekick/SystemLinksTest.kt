@@ -1,6 +1,8 @@
 package com.roadlake.sidekick
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SystemLinksTest {
@@ -16,6 +18,14 @@ class SystemLinksTest {
     @Test
     fun theInstalledWebViewProviderIsUpdatedWhenItsNameIsWellFormed() {
         assertEquals("com.android.chrome", SystemLinks.webViewPackage("com.android.chrome"))
+    }
+
+    @Test
+    fun onlyAnInstructionSizedTextIsHandedOn() {
+        assertTrue(SystemLinks.isShareable("Send the reply I approved. Code: abc"))
+        assertFalse(SystemLinks.isShareable(null))
+        assertFalse(SystemLinks.isShareable("  \n"))
+        assertFalse(SystemLinks.isShareable("a".repeat(SystemLinks.MAX_SHARED_TEXT + 1)))
     }
 
     @Test

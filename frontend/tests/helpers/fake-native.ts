@@ -37,6 +37,7 @@ type MockedMethod =
   | "setLocale"
   | "pushStatus"
   | "openNotificationSettings"
+  | "shareToClaude"
   | "requestNotificationPermission"
   | "openNtfyInstall"
   | "deviceStatus"
@@ -77,6 +78,9 @@ export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
   openNotificationSettings: ReturnType<typeof vi.fn<() => Promise<void>>>;
   requestNotificationPermission: ReturnType<typeof vi.fn<() => Promise<void>>>;
   openNtfyInstall: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  shareToClaude: ReturnType<
+    typeof vi.fn<() => Promise<{ opened: "claude" | "list" }>>
+  >;
   deviceStatus: ReturnType<typeof vi.fn<() => Promise<DeviceStatus>>>;
   sendTestPush: ReturnType<typeof vi.fn<() => Promise<TestPushResult>>>;
   /** Every request in order. */
@@ -269,6 +273,9 @@ export function fakeNative(
   const openNotificationSettings = vi.fn(() => Promise.resolve());
   const requestNotificationPermission = vi.fn(() => Promise.resolve());
   const openNtfyInstall = vi.fn(() => Promise.resolve());
+  const shareToClaude = vi.fn<() => Promise<{ opened: "claude" | "list" }>>(
+    () => Promise.resolve({ opened: "claude" }),
+  );
   const widgetRefresh = vi.fn(() => Promise.resolve());
   const setLocale = vi.fn<(options: { tag: NativeLocale }) => Promise<void>>(
     () => Promise.resolve(),
@@ -465,6 +472,7 @@ export function fakeNative(
     openNotificationSettings,
     requestNotificationPermission,
     openNtfyInstall,
+    shareToClaude,
     deviceStatus,
     sendTestPush,
     addListener: (event, listener) => {

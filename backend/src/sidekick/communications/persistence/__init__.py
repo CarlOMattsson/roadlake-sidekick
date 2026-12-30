@@ -58,6 +58,7 @@ from sidekick.communications.persistence.rows import (
     reply_target_of,
     select_drafts,
 )
+from sidekick.communications.turn_store import TurnStore
 from sidekick.priorities.domain import Tier
 from sidekick.priorities.persistence import PriorityTierLookup
 from sidekick.references.persistence import ExternalReferenceRow
@@ -140,10 +141,11 @@ def _draft_state_clause(
     return stored
 
 
-class CommunicationStore(ContextStore, DeliveryStore):
-    """Matters and drafts, with the source context and reviews of `ContextStore` and the attempts of
-    `DeliveryStore`. The operations are static and owner-filtered; `SqlCommunicationStore` adds the
-    transaction boundary, idempotency and audit of `StoreBase`."""
+class CommunicationStore(ContextStore, DeliveryStore, TurnStore):
+    """Matters and drafts, with the source context and reviews of `ContextStore`, the attempts of
+    `DeliveryStore` and the turn times of `TurnStore`. The operations are static and
+    owner-filtered; `SqlCommunicationStore` adds the transaction boundary, idempotency and audit of
+    `StoreBase`."""
 
     @staticmethod
     def get_item(
@@ -364,18 +366,27 @@ class CommunicationStore(ContextStore, DeliveryStore):
         draft_state: DraftState | None,
         after: tuple[datetime, UUID] | None,
         limit: int,
+        brought_back: Collection[UUID] = (),
     ) -> list[Item]:
         """Matters in the given states, newest change first, after the keyset position.
+
+        `brought_back` names matters stored as deferred that read as open.
 
         `draft_state` is the state a reader sees: an approval that no longer holds counts as ready
         for review. A matter has at most one open draft, so a state only a closed draft can have
         (sent, cancelled) finds the matters that have such a draft.
         """
 
+        in_states = _state_clause(states, now)
+        if brought_back and (ItemState.OPEN in states) != (ItemState.DEFERRED in states):
+            named = CommunicationItemRow.id.in_(brought_back)
+            in_states = (
+                or_(in_states, named) if ItemState.OPEN in states else and_(in_states, not_(named))
+            )
         statement = select(CommunicationItemRow).where(
             CommunicationItemRow.owner_id == owner_id,
             CommunicationItemRow.trashed_at.is_(None),
-            _state_clause(states, now),
+            in_states,
         )
         if attention is not None:
             statement = statement.where(CommunicationItemRow.attention == attention.value)

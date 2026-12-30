@@ -1,10 +1,12 @@
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { useArrival } from "../mcp-apps/ui/use-arrival";
+import { breakable } from "./breakable";
 import { decisionOf } from "./card-meta";
 import { changeFacts, noticeBody } from "./change-notice";
 import { draftNotice } from "./draft-state";
 import { draftForm, isHandedOver, type ServerDraft } from "./server-draft";
 import { hiddenIn } from "./hidden-text";
+import { momentText } from "./sources";
 import type { CommunicationsLabels } from "./labels";
 import type { ItemDetail } from "./transport";
 import type { DraftEditorApi } from "./use-draft-editor";
@@ -22,6 +24,51 @@ export type DraftSurroundings = {
   onOpenLink?: (url: string) => Promise<boolean>;
   sendMessage?: (text: string) => Promise<boolean>;
 };
+
+/**
+ * The answer to a decision was lost: until a check or a read tells, the way on is to look again, never to decide again.
+ * Surely not recorded, the same decision can be sent again. Shown over the reply, and in the matter it belongs to.
+ */
+export function LostDecision({
+  labels,
+  draft,
+}: {
+  labels: CommunicationsLabels;
+  draft: DraftEditorApi;
+}) {
+  const t = labels.approval;
+  const { uncertain } = draft;
+  if (!uncertain) return null;
+  const action = decisionOf(uncertain.action);
+  if (uncertain.state === "not_done")
+    return (
+      <MessageBox
+        severity="info"
+        title={t.notDone}
+        action={{ label: labels.retry, onClick: draft.retryDecision }}
+      >
+        {t.notRecorded}
+      </MessageBox>
+    );
+  return (
+    <MessageBox
+      severity="warning"
+      title={t.unchecked[action]}
+      action={{
+        label: t.checkStatus,
+        onClick: draft.checkDecision,
+        busy: uncertain.checking,
+        busyLabel: t.checkingStatus,
+      }}
+    >
+      {uncertain.checkFailed
+        ? t.checkFailed
+        : uncertain.state === "in_progress"
+          ? t.stillSaving
+          : t.uncheckedBody[action]}
+    </MessageBox>
+  );
+}
 
 /**
  * What the owner must know before the text is read: that the copy may be old, that it is not the one they were about to
@@ -56,46 +103,13 @@ export function DraftNotices({
   const form = draftForm(server.state);
   const decidable = ["draft", "ready", "approved"].includes(form);
   const settled = useSettled(`${server.id}/${server.digest}`);
-  // The answer to a decision was lost: until a check or a read tells, the way on is to look again, never to decide
-  // again. Surely not recorded, the same decision can be sent again.
-  if (uncertain) {
-    const action = decisionOf(uncertain.action);
-    if (uncertain.state === "not_done")
-      return (
-        <MessageBox
-          severity="info"
-          title={t.notDone}
-          action={{ label: labels.retry, onClick: draft.retryDecision }}
-        >
-          {t.notRecorded}
-        </MessageBox>
-      );
-    return (
-      <MessageBox
-        severity="warning"
-        title={t.unchecked[action]}
-        action={{
-          label: t.checkStatus,
-          onClick: draft.checkDecision,
-          busy: uncertain.checking,
-          busyLabel: t.checkingStatus,
-        }}
-      >
-        {uncertain.checkFailed
-          ? t.checkFailed
-          : uncertain.state === "in_progress"
-            ? t.stillSaving
-            : t.uncheckedBody[action]}
-      </MessageBox>
-    );
-  }
+  if (uncertain) return <LostDecision labels={labels} draft={draft} />;
   if (behind) {
     // What the owner approved may have been done meanwhile: the way on is to look, not to ask Claude for it again.
     const away = news !== undefined && isHandedOver(server.state);
     return (
       <MessageBox
         severity="warning"
-        className="comm-behind"
         title={t.behind}
         action={
           onReload && {
@@ -131,7 +145,13 @@ export function DraftNotices({
                 : undefined
             }
           >
-            {noticeBody(labels, notice, changeFacts(draft.editor, server))}
+            {notice === "lapsed"
+              ? t.lapsedBody(
+                  momentText(server.lapsedAt ?? "", labels.dateLocale),
+                )
+              : breakable(
+                  noticeBody(labels, notice, changeFacts(draft.editor, server)),
+                )}
           </MessageBox>
         ) : (
           // It has left, or is leaving: nothing to approve, only to read.

@@ -126,6 +126,10 @@ asks again. Every yes gets a random `consent_id`, held by the server and by the 
   ends that use at once and deletes nothing, because no result of it is stored.
 - **Revoked in Android** stops reading. The app says so and offers pause or withdrawal; it does not guess that a permission
   Android may have removed by itself means "delete".
+- **Deleted in the source app** removes that day from Sidekick only when the phone can tell a deletion from a gap: the
+  permissions the day was built on are still granted, the read was complete, and the same app still has other days. If all
+  of an app's data is gone, or the app is, the days stay in Sidekick until the owner deletes them there or the 365 days
+  have passed. A missing value alone is never taken as a wish to delete.
 - Only the owner's own tap grants a consent or deletes a category: on the phone, or in the MCP App through an app-only tool
   with a decision ticket. Claude cannot grant itself access.
 

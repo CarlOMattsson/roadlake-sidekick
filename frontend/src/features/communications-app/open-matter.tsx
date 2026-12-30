@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from "react";
 
 import type { RoomTarget } from "../mcp-apps/room-types";
 import { PlusIcon } from "../mcp-apps/ui/icons";
+import { useBackClaim } from "../mcp-apps/unsaved-guard";
 import { useEndReplyHandovers } from "./claude-handover";
 import { DraftCard } from "./draft-card";
+import { DraftContext } from "./draft-context";
+import { LostDecision } from "./draft-notices";
 import { DraftPane } from "./draft-pane";
 import { draftForm, sentDraft } from "./server-draft";
+import { LostHead } from "./head-edit";
 import { ItemPane } from "./item-pane";
 import type { CommunicationsLabels } from "./labels";
-import type { PollOutcome } from "./queue-state";
+import { turnOf, type PollOutcome } from "./queue-state";
 import type { CommunicationsTransport, ItemRow } from "./transport";
 import { useDraftEditor } from "./use-draft-editor";
 import { useOpenItem } from "./use-open-item";
@@ -16,9 +20,7 @@ import { useOpenItem } from "./use-open-item";
 export type Layout = "one" | "two" | "three";
 
 /** What the room tells the open matter after a poll, and what the matter tells the model-context line. */
-export type PollListener = (
-  outcome: Extract<PollOutcome, { resync: false }>,
-) => void;
+export type PollListener = (outcome: PollOutcome | "reread") => void;
 export type OpenFacts = {
   id: string;
   version: number;
@@ -45,6 +47,8 @@ export function OpenMatter({
   listen,
   onFacts,
   showDraft,
+  entered = false,
+  onStep,
   refreshKey,
 }: {
   api: CommunicationsTransport;
@@ -66,6 +70,10 @@ export function OpenMatter({
   onFacts: (facts: OpenFacts | undefined) => void;
   /** Counts the times an App Tool asked for this matter's draft in view (0: never); one column shows the draft layer. */
   showDraft?: number;
+  /** The layer was opened on this matter from outside the room, and the shell's own Back leads out there. */
+  entered?: boolean;
+  /** Hands the room the step Back takes inside it now (undefined: none, Back leads out). */
+  onStep: (step: (() => void) | undefined) => void;
   /** A new one: the app came back, or another room wrote. The matter is read again in place. */
   refreshKey?: number;
 }) {
@@ -82,6 +90,10 @@ export function OpenMatter({
     },
   });
   const [drafting, setDrafting] = useState((showDraft ?? 0) > 0);
+  // The view the matter was opened on, the reply or the matter itself: Back leads out from there when `entered`.
+  const [first] = useState(drafting);
+  // The reply was opened from the queue: Back leads there, and the matter is a tap on its title away.
+  const [direct, setDirect] = useState(drafting);
   // A poll said that the matter went to the trash, and none since that it came back.
   const [trashed, setTrashed] = useState(false);
   // Another ask for the draft (an App Tool's) shows it again, also after the owner went back to the matter.
@@ -100,6 +112,17 @@ export function OpenMatter({
   });
   useEffect(() => {
     listen((outcome) => {
+      // The queue's cursor went past what happened meanwhile, with no word of which matters it was about.
+      if (outcome === "reread") {
+        held.current.open.reload();
+        return;
+      }
+      // The same, and it may be long ago: as when the owner comes back to the app, what stands is not to be acted on
+      // until it has been read.
+      if (outcome.resync) {
+        held.current.open.refresh();
+        return;
+      }
       // The host answers again: what could not be read is read now.
       if (held.current.open.behind) {
         held.current.open.reload();
@@ -164,12 +187,58 @@ export function OpenMatter({
   const sent = server || !open.read ? null : sentDraft(open.read.drafts);
   const current = server ?? sent;
   useEndReplyHandovers(current, open.read?.drafts, gone);
-  const pane = (onBack?: () => void) => (
+  const leaveDraft = () => {
+    if (direct) onClose();
+    else setDrafting(false);
+  };
+  // One step back inside the room. A matter entered from outside has two views, so the other one leads to the entry.
+  const inDraft = drafting && !gone;
+  const step = !one
+    ? undefined
+    : entered
+      ? gone || drafting === first
+        ? undefined
+        : () => setDrafting(first)
+      : inDraft
+        ? leaveDraft
+        : onClose;
+  // Where that leads from the matter: the queue, or the reply it was entered on.
+  const stepTo = !entered
+    ? labels.back
+    : current && draftForm(current.state) === "sent"
+      ? labels.reply
+      : labels.draft;
+  // The phone's own Back takes the same step as the row at the top, and is the shell's where the row is.
+  useBackClaim(step);
+  useEffect(() => {
+    onStep(step);
+    return () => onStep(undefined);
+  });
+  const openMatter = () => {
+    setDirect(false);
+    setDrafting(false);
+  };
+  const pane = (layer: boolean) => (
     <DraftPane
       labels={labels}
       draft={draft}
       sent={sent}
-      onBack={onBack}
+      layer={layer}
+      onBack={layer ? step : undefined}
+      backLabel={direct && !entered ? labels.back : undefined}
+      context={
+        layer && item
+          ? (decided) => (
+              <DraftContext
+                item={item}
+                text={open.sourceText}
+                labels={labels}
+                brief={decided}
+                onOpen={openMatter}
+              />
+            )
+          : undefined
+      }
       item={item}
       behind={open.behind}
       news={open.news}
@@ -178,14 +247,15 @@ export function OpenMatter({
       sendMessage={sendMessage}
     />
   );
-  if (one && drafting && !gone)
+  if (one && inDraft)
     return (
       <div className="comm-pane comm-pane--draft" data-pane="draft">
-        {pane(() => setDrafting(false))}
+        {pane(true)}
       </div>
     );
 
-  // One column: the draft is a card between the note and the chips (design 2.5), or the row that starts one.
+  // One column: the draft is a card under what the matter is about, or the row that starts one. A decision whose answer
+  // was lost is settled from here too.
   const card =
     one && item ? (
       current ? (
@@ -196,6 +266,7 @@ export function OpenMatter({
           uncertain={server ? draft.uncertain : undefined}
           news={open.news}
           resolved={item.state === "resolved"}
+          unsaved={draft.head.dirty}
           onOpen={() => setDrafting(true)}
         />
       ) : (
@@ -205,7 +276,7 @@ export function OpenMatter({
           onClick={() => setDrafting(true)}
         >
           <PlusIcon />
-          {labels.writeDraft}
+          {turnOf(item) === "others" ? labels.writeReminder : labels.writeDraft}
         </button>
       )
     ) : null;
@@ -219,7 +290,7 @@ export function OpenMatter({
           id={id}
           open={open}
           api={api}
-          onBack={one ? onClose : undefined}
+          backRow={one ? { label: stepTo, onBack: step } : undefined}
           onClose={onClose}
           trashedElsewhere={trashed}
           onNavigate={onNavigate}
@@ -227,17 +298,24 @@ export function OpenMatter({
           sendMessage={sendMessage}
           narrow={one}
           onWritten={onWritten}
-          draft={card}
+          draft={
+            card && (
+              <>
+                {server ? <LostDecision labels={labels} draft={draft} /> : null}
+                <LostHead labels={labels} lost={draft.head.lost} />
+                {card}
+              </>
+            )
+          }
           unsavedReply={draft.editor.dirty ? draft.editor.body : undefined}
-          replySent={current !== null && draftForm(current.state) === "sent"}
           draftWaits={server !== null && draftForm(server.state) !== "draft"}
         >
-          {layout === "two" && !gone ? pane() : null}
+          {layout === "two" && !gone ? pane(false) : null}
         </ItemPane>
       </div>
       {layout === "three" ? (
         <div className="comm-pane comm-pane--draft" data-pane="draft">
-          {item && !gone ? pane() : null}
+          {item && !gone ? pane(false) : null}
         </div>
       ) : null}
     </>

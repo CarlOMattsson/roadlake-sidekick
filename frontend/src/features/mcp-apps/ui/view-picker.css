@@ -17,6 +17,15 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* A long name gives way before the ⌄ does, so the button never reaches past its row. */
+.sk-pick > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sk-pick > svg {
+  flex: none;
+}
 .sk-pick[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }

@@ -66,6 +66,7 @@ from sidekick.communications.sources import (
     Review,
     SourcePointer,
 )
+from sidekick.communications.turn import Turn, TurnReason, TurnSide
 from sidekick.communications.views import (
     Counts,
     DraftDetail,
@@ -165,6 +166,8 @@ class CountsRecord(Output):
     resolved: int
     follow_up_due: int
     drafts_ready: int = Field(description="Open drafts whose state is ready_for_review.")
+    waiting_on_me: int
+    waiting_on_them: int
 
 
 class ReplyTargetRecord(Output):
@@ -211,6 +214,9 @@ class DraftSummaryRecord(Output):
     destination: DestinationRecord
     approval_expires_at: datetime | None = Field(
         default=None, description="With state approved: when the owner's approval ends."
+    )
+    approval_lapsed_at: datetime | None = Field(
+        default=None, description="Approval ran out; not sent."
     )
     approval_withdrawn_at: datetime | None = Field(
         default=None,
@@ -261,6 +267,9 @@ class ItemRowRecord(Output):
     has_note: bool
     attention: Attention
     responsibility: Responsibility
+    turn: TurnSide
+    turn_reason: TurnReason
+    waiting_since: datetime | None = None
     state: ItemState = Field(
         description="What a reader sees: a deferred matter whose day has come is open."
     )
@@ -431,6 +440,7 @@ def draft_summary(view: DraftView) -> DraftSummaryRecord:
             delivery_mode=draft.delivery_mode,
         ),
         approval_expires_at=view.approval_expires_at,
+        approval_lapsed_at=view.approval_lapsed_at,
         approval_withdrawn_at=draft.approval_withdrawn_at,
         approval_withdrawn_fields=list(draft.approval_withdrawn_fields),
         evidence=view.evidence,
@@ -592,10 +602,18 @@ class _RowFields(TypedDict):
     resolution: Resolution | None
     context_count: int
     priority_tier: PriorityTierName | None
+    turn: TurnSide
+    turn_reason: TurnReason
+    waiting_since: datetime | None
 
 
 def _row_fields(
-    item: Item, state: ItemState, links: LinkTitles, context_count: int, tier: Tier | None
+    item: Item,
+    state: ItemState,
+    turn: Turn,
+    links: LinkTitles,
+    context_count: int,
+    tier: Tier | None,
 ) -> _RowFields:
     return {
         "id": item.id,
@@ -623,6 +641,9 @@ def _row_fields(
         "resolution": item.resolution,
         "context_count": context_count,
         "priority_tier": tier.value if tier is not None else None,
+        "turn": turn.side,
+        "turn_reason": turn.reason,
+        "waiting_since": turn.waiting_since,
     }
 
 
@@ -673,7 +694,14 @@ def review_write_output(write: ReviewWrite) -> SavedReviewOutput:
 
 def item_row(view: ItemView) -> ItemRowRecord:
     return ItemRowRecord(
-        **_row_fields(view.item, view.state, view.links, view.context_count, view.priority_tier),
+        **_row_fields(
+            view.item,
+            view.state,
+            view.turn,
+            view.links,
+            view.context_count,
+            view.priority_tier,
+        ),
         draft=None if view.draft is None else draft_summary(view.draft),
     )
 
@@ -684,7 +712,12 @@ def item_detail(detail: ItemDetail, shows_digest: str | None) -> CommunicationIt
     )
     item = ItemRecord(
         **_row_fields(
-            detail.item, detail.state, detail.links, len(detail.context), detail.priority_tier
+            detail.item,
+            detail.state,
+            detail.turn,
+            detail.links,
+            len(detail.context),
+            detail.priority_tier,
         ),
         note=detail.item.note,
         source_reference=None if detail.pointer is None else pointer_record(detail.pointer),
@@ -715,6 +748,8 @@ def counts_record(counts: Counts) -> CountsRecord:
         resolved=counts.resolved,
         follow_up_due=counts.follow_up_due,
         drafts_ready=counts.drafts_ready,
+        waiting_on_me=counts.waiting_on_me,
+        waiting_on_them=counts.waiting_on_them,
     )
 
 

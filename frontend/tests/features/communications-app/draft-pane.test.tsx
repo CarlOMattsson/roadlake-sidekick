@@ -53,6 +53,7 @@ function api(editor: DraftEditor): DraftEditorApi {
     editor,
     type: vi.fn(),
     save: vi.fn(),
+    head: { form: null, dirty: false, lost: null, open: vi.fn() },
     decide: vi.fn(),
     keepMine: vi.fn(),
     takeTheirs: vi.fn(),
@@ -240,7 +241,9 @@ describe("the draft editor", () => {
   it("discards from ⋯ only after the question, which opens on its safe answer", async () => {
     const user = userEvent.setup();
     const draft = api(editorFrom(server()));
-    render(<DraftPane labels={sv} draft={draft} onBack={() => undefined} />);
+    render(
+      <DraftPane labels={sv} draft={draft} layer onBack={() => undefined} />,
+    );
     const more = screen.getByRole("button", { name: "Fler val för utkastet" });
     await user.click(more);
     await user.click(screen.getByRole("button", { name: "Kasta utkastet" }));

@@ -10,6 +10,7 @@ import {
   openReplyOf,
   draftOf,
   type Case,
+  readThrough,
 } from "./communications-reply";
 import {
   effectiveTargetSizes,
@@ -152,6 +153,7 @@ const CASES = {
     },
     decisions: ["reopen"],
   },
+  written: { draft: { state: "editing", attachments: [file(LONG)] } },
   editing: {
     draft: { state: "editing", attachments: [file("Beställning höst.pdf")] },
   },
@@ -223,6 +225,7 @@ test("the room says what it shows, and approves a draft at the service as just t
     "get_communication_item",
     matter(CASES.approved, "sv"),
   );
+  await readThrough(app);
   await page.waitForTimeout(700);
   await app
     .getByRole("button", { name: "Godkänn att lägga som utkast", exact: true })
@@ -257,6 +260,7 @@ test("a refusal for an app that is too old takes the button away and does not sa
       },
     },
   });
+  await readThrough(app);
   await page.waitForTimeout(700);
   await approve(app).click();
   await expect(app.getByText("Appen behöver uppdateras.")).toBeVisible();
@@ -267,30 +271,41 @@ test("a refusal for an app that is too old takes the button away and does not sa
   );
 });
 
-test("ten files are read or passed with one tap, and the way past reaches the decision", async ({
+test("ten files are read on the way to the approval, with the decision in view all along", async ({
   page,
 }) => {
   const app = await openReplyOf(page, CASES.ten, { width: 390, height: 844 });
-  await app.getByRole("button", { name: "Hoppa till godkännandet" }).click();
-  await expect(app.getByRole("group", { name: "Ditt beslut" })).toBeFocused();
+  const decision = app.getByRole("group", { name: "Ditt beslut" });
+  await expect(decision).toContainText("10 bilagor");
+  // The decision is in view the whole way; it approves only once the last file has been.
+  const on = app.getByRole("button", { name: "Läs vidare", exact: true });
+  await expect(on).toBeInViewport();
+  await expect(approve(app)).toHaveCount(0);
+  await readThrough(app);
   await expect(approve(app)).toBeInViewport();
-  await page.keyboard.press("Tab");
-  await expect(
-    app.getByRole("button", { name: "Redigera", exact: true }),
-  ).toBeFocused();
+  await expect(app.locator(".comm-file").last()).toBeInViewport();
 });
 
 test("a long name keeps its ending in view and opens in full", async ({
   page,
 }) => {
-  const app = await openReplyOf(page, CASES.files, { width: 320, height: 844 });
-  const row = app.locator(".comm-file").nth(1);
+  // While the draft is written; under review every name stands whole (communications-read-mcp-app.spec.ts).
+  const app = await openReplyOf(page, CASES.written, {
+    width: 320,
+    height: 844,
+  });
+  const row = app.locator(".comm-file");
   await expect(row.locator("summary .comm-file__ending")).toHaveText(".pdf");
   await row.locator("summary").focus();
   await page.keyboard.press("Enter");
   await expect(row.locator("[data-whole-name]")).toHaveText(LONG);
   await fitsWidth(app);
-  // A name in letters that run from right to left still ends with its ending, at the right.
+});
+
+test("a name in letters that run from right to left still ends with its ending, at the right", async ({
+  page,
+}) => {
+  const app = await openReplyOf(page, CASES.files, { width: 320, height: 844 });
   const other = app.locator(".comm-file").nth(2);
   const stem = await other.locator("bdi").first().boundingBox();
   const ending = await other.locator("bdi").last().boundingBox();
@@ -311,7 +326,9 @@ test("a discarded reply whose text is erased can be put aside", async ({
     },
   });
   await expect(app.getByText("Utkastet i Gmail kastades")).toBeVisible();
-  await expect(app.getByRole("button", { name: "Öppna igen" })).toHaveCount(0);
+  await expect(
+    app.getByRole("button", { name: /^(Öppna|Granska) utkastet igen$/ }),
+  ).toHaveCount(0);
   await app.getByRole("button", { name: "Kasta utkastet" }).last().click();
   await app.getByRole("button", { name: "Kasta", exact: true }).click();
   await expect

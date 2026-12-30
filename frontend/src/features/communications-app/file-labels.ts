@@ -15,8 +15,6 @@ export const filesEn = {
   wholeName: "Show the whole name",
   /** While the draft is written: files are Claude's to change, not the room's. */
   changeThem: "Ask Claude to add, replace or remove an attachment.",
-  /** Past a long list, to the buttons. */
-  toDecision: "Skip to the approval",
   decision: "Your decision",
   marks: {
     added: "New attachment",
@@ -56,7 +54,6 @@ export const filesSv: FileWords = {
   noChecksum: "utan kontrollsumma",
   wholeName: "Visa hela namnet",
   changeThem: "Be Claude lägga till, byta ut eller ta bort en bilaga.",
-  toDecision: "Hoppa till godkännandet",
   decision: "Ditt beslut",
   marks: { added: "Ny bilaga", replaced: "Utbytt", removed: "Borttagen" },
   added: (names) => `Bilaga: ${names} lades till.`,

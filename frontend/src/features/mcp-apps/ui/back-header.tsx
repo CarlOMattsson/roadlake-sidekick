@@ -1,4 +1,4 @@
-import { useContext, type ReactNode, type Ref } from "react";
+import { useContext, useEffect, useRef, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 
 import { appLocale } from "../app-locale";
@@ -82,6 +82,41 @@ export function BackHeader({
 export function BackHeaderActions({ children }: { children: ReactNode }) {
   const { backActions } = useContext(RoomSurfaceContext);
   return backActions ? createPortal(children, backActions) : null;
+}
+
+/**
+ * The Back of a view inside a room (an open matter, its draft). Where the shell draws a Back row over the room, that row
+ * becomes this view's: its label, its way back and its actions, so two Back rows never stand under each other. Where it
+ * draws none, the view has a row of its own. Without `onBack` the view is where the layer was opened: the shell's own Back
+ * leads out of it and keeps its label, and only the actions are the view's. The system Back is told the same with
+ * `useBackClaim`.
+ */
+export function LayerBack(props: {
+  label: string;
+  onBack?: () => void;
+  title?: string;
+  actions?: ReactNode;
+}) {
+  const { label, onBack, title, actions } = props;
+  const { backActions, setBack } = useContext(RoomSurfaceContext);
+  const latest = useRef(onBack);
+  useEffect(() => {
+    latest.current = onBack;
+  });
+  const inShell = Boolean(backActions && setBack);
+  const own = inShell && onBack !== undefined;
+  useEffect(() => {
+    if (!own || !setBack) return undefined;
+    setBack({ label, onBack: () => latest.current?.() });
+    return () => setBack(undefined);
+  }, [own, setBack, label]);
+  if (!inShell) return <BackHeader {...props} />;
+  return (
+    <>
+      <BackHeaderActions>{actions}</BackHeaderActions>
+      {title ? <h2 className="sk-back-header__title">{title}</h2> : null}
+    </>
+  );
 }
 
 /** True when the shell's Back row has room for this view's actions (see BackHeaderActions). */

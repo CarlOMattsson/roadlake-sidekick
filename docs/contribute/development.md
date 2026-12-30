@@ -87,6 +87,17 @@ round runs the Vitest files in UTC and in your local time zone, and the MCP App 
 any round fails the stage and the summary says `flaky`; the failed backend tests are saved, so `--rerun-failed` finds
 them. The full run before a push does not repeat anything.
 
+A test can also pass alone and fail only because the machine is busy. When the Vitest or Playwright tests fail and
+nothing else did (no lint or type error, no error outside a test, at most 10 test files per run), the failed files run
+once more at the end of the check, alone and with 2 workers. If they fail again the stage fails. If they pass, the stage
+is reported as `RERUN`, not `ok`, and every test that failed first is listed by name, the failed assertions apart from
+the timeouts: an assertion that passes the second time may be a real race, so look at it. The output of the first run
+stays in the log. Backend tests, coverage and the repeat runs above are never rerun, and `--release` reruns nothing:
+there a failure is a failure. The tests that passed on rerun are named again in the last lines of the output.
+
+With `--integrate [BASE]` the independent groups of stages run at the same time, and a failed stage does not stop the
+others, so one run shows every failure.
+
 Docker is needed for shellcheck, actionlint, gitleaks and the Playwright tests: they run in the images pinned in
 `tools/ci-images.sh`, the same ones CI uses, so versions, browsers and fonts match. When Docker is missing the stage
 prints `SKIPPED: docker missing ...` and is reported as SKIPPED in the summary, never as ok; `--strict` turns that into

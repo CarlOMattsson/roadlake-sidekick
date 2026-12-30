@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { BackHeader } from "../mcp-apps/ui/back-header";
+import { LayerBack } from "../mcp-apps/ui/back-header";
 import { MoreIcon } from "../mcp-apps/ui/icons";
 import { Menu, MenuItem, menuButtonKeys } from "../mcp-apps/ui/menu";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { DraftDiff } from "./draft-diff";
+import { AskRewrite } from "./ask-rewrite";
 import { DraftFiles } from "./draft-files";
 import { LetterHead } from "./draft-letter";
 import { DraftNotices, type DraftSurroundings } from "./draft-notices";
@@ -13,6 +14,7 @@ import { noticeParts, saveLine } from "./draft-state";
 import { draftForm, isLocked, type ServerDraft } from "./server-draft";
 import { DraftStatus, writtenAt } from "./draft-status";
 import { fileChange } from "./file-change";
+import { HeadEdit, LostHead } from "./head-edit";
 import { hiddenIn, removalOf, withoutHidden } from "./hidden-text";
 import type { CommunicationsLabels } from "./labels";
 import type { DraftEditorApi } from "./use-draft-editor";
@@ -32,15 +34,23 @@ export function DraftPane({
   labels,
   draft,
   sent,
+  layer = false,
   onBack,
+  backLabel,
+  context,
   ...around
 }: {
   labels: CommunicationsLabels;
   draft: DraftEditorApi;
   /** The reply that was sent, shown while the matter has no open draft after it. */
   sent?: ServerDraft | null;
-  /** The phone's way back to the matter: the draft fills the screen, under a Back row. */
+  /** The phone's way back, to the matter or the queue it was opened from: the draft fills the screen. */
   onBack?: () => void;
+  /** One column: the draft fills the screen as a view of its own, under a Back row. */
+  layer?: boolean;
+  backLabel?: string;
+  /** What the reply answers, where the matter is not beside it; `decided`: the reply is past the owner's approval. */
+  context?: (decided: boolean) => ReactNode;
 } & DraftSurroundings) {
   const id = useId();
   const editor = draft.editor;
@@ -53,6 +63,23 @@ export function DraftPane({
   // The choice buttons leave with the conflict: the focus goes on to the text, not to nothing.
   const conflict = editor.conflict;
   const conflicted = conflict !== null;
+  const { head } = draft;
+  // "Review it again" on a reply that did not go: once that press has opened it again it is put straight to its review.
+  // A press that opened nothing leaves nothing behind: a draft opened later, by whatever way, is not put to review.
+  const reviewing = useRef<{ asked: boolean } | undefined>(undefined);
+  const state = editor.server?.state;
+  const { save } = draft;
+  useEffect(() => {
+    const press = reviewing.current;
+    if (!press) return;
+    if (editor.deciding) {
+      press.asked = true;
+      return;
+    }
+    if (!press.asked) return;
+    reviewing.current = undefined;
+    if (state === "editing" && !draft.uncertain) save("ready_for_review");
+  }, [editor.deciding, state, draft.uncertain, save]);
   const wasConflicted = useRef(false);
   useEffect(() => {
     if (wasConflicted.current && !conflicted) bodyField.current?.focus();
@@ -73,6 +100,7 @@ export function DraftPane({
     server !== null &&
     !conflicted &&
     !editor.dirty &&
+    !head.dirty &&
     draftForm(server.state) !== "draft"
       ? server
       : null;
@@ -133,12 +161,12 @@ export function DraftPane({
             inside.current = currentTarget.contains(document.activeElement);
         });
       }}
-      aria-labelledby={onBack ? undefined : `${id}-head`}
-      aria-label={onBack ? heading : undefined}
+      aria-labelledby={layer ? undefined : `${id}-head`}
+      aria-label={layer ? heading : undefined}
     >
-      {onBack ? (
-        <BackHeader
-          label={labels.draftBack}
+      {layer ? (
+        <LayerBack
+          label={backLabel ?? labels.draftBack}
           onBack={onBack}
           title={heading}
           actions={more}
@@ -168,6 +196,10 @@ export function DraftPane({
           />
         </p>
       ) : null}
+      {context?.(
+        server !== null &&
+          !["draft", "ready"].includes(draftForm(server.state)),
+      )}
       {menuOpen ? (
         <Menu
           id={`${id}-menu`}
@@ -214,6 +246,7 @@ export function DraftPane({
           </div>
         </div>
       ) : null}
+      <LostHead labels={labels} lost={head.lost} />
       {server && !conflict ? (
         <DraftNotices
           {...around}
@@ -234,6 +267,9 @@ export function DraftPane({
             else setStarted(true);
           }}
           onDiscard={() => setAsking(true)}
+          onReviewAgain={() => {
+            reviewing.current = { asked: false };
+          }}
         />
       ) : !has ? (
         <div className="comm-draft__none">
@@ -245,6 +281,12 @@ export function DraftPane({
           >
             {labels.writeDraft}
           </button>
+          <AskRewrite
+            first
+            labels={labels}
+            item={around.item}
+            sendMessage={around.sendMessage}
+          />
         </div>
       ) : (
         <>
@@ -265,14 +307,35 @@ export function DraftPane({
             </p>
           ) : null}
           {sameRecipient ? null : open?.provider ? (
-            // Once a service is named the reply goes to its recipients, not to a label: Claude changes them.
-            <LetterHead
-              draft={open}
-              item={around.item}
-              labels={labels}
-              onOpenLink={around.onOpenLink}
-              changed={noticeParts(editor, open)}
-            />
+            // Once a service is named the reply goes to its recipients, not to a label.
+            head.form && !conflict ? (
+              <HeadEdit
+                draft={open}
+                labels={labels}
+                form={head.form}
+                busy={editor.saving}
+                stale={editor.stale}
+              />
+            ) : (
+              <>
+                <LetterHead
+                  draft={open}
+                  item={around.item}
+                  labels={labels}
+                  onOpenLink={around.onOpenLink}
+                  changed={noticeParts(editor, open)}
+                />
+                {conflict ? null : (
+                  <button
+                    type="button"
+                    className="sk-btn sk-btn--quiet sk-btn--compact comm-draft__last"
+                    onClick={head.open}
+                  >
+                    {labels.approval.changeHead}
+                  </button>
+                )}
+              </>
+            )
           ) : (
             <label className="comm-field" htmlFor={`${id}-to`}>
               <span className="comm-field__label">{labels.destination}</span>
@@ -379,8 +442,11 @@ export function DraftPane({
               <button
                 type="button"
                 className="sk-btn sk-btn--quiet sk-btn--compact"
+                aria-describedby={head.dirty ? `${id}-first` : undefined}
                 disabled={
                   editor.saving ||
+                  editor.stale ||
+                  head.dirty ||
                   editor.body.trim() === "" ||
                   hidden.length > 0
                 }
@@ -388,6 +454,11 @@ export function DraftPane({
               >
                 {labels.markReady}
               </button>
+              {head.dirty ? (
+                <p className="comm-hint" id={`${id}-first`}>
+                  {labels.approval.headFirst}
+                </p>
+              ) : null}
             </div>
           )}
           {conflict ? (

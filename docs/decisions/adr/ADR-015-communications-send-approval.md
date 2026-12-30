@@ -293,6 +293,63 @@ provider is still the approved text.
 - **A provider draft without approval:** the approved text would leave Sidekick by a path without the owner's decision.
 - **Attachments first, delivery mode later:** both are part of the digest, so a split would need `v4` at once.
 
+## Amendment 2026-12-30: whose turn it is is derived
+
+A reply that had gone out stayed under "waiting on me", because `responsibility` is what the owner or Claude set and reporting an
+outcome does not touch it. The queue, the inline card and Start also counted by three different rules.
+
+### One derived rule
+
+Every matter read carries `turn` (`me` or `them`), `turn_reason` and, with `them`, `waiting_since`. They are computed at the read
+and never stored, so a corrected outcome corrects the turn. `responsibility` stays what was set. The first reason that applies
+holds, and this is also the order within "me":
+
+| Reason | Turn | When |
+| --- | --- | --- |
+| `delivery_unknown` | me | the last attempt at the open reply has an unknown outcome, also after it was opened again |
+| `delivery_failed` | me | the last attempt at the open reply failed, also after it was opened again; a newer approval (the next three) says more |
+| `approval_lapsed` | me | the owner's approval ran out before an attempt |
+| `approval_withdrawn` | me | a change took the approval away (same rank as lapsed) |
+| `approved_not_sent` | me | the approval holds and no attempt is taken: the owner has to ask for the send |
+| `follow_up_overdue` | me | the follow-up day has come and no later reply answered it |
+| `draft_to_review` | me | the open reply waits for review |
+| `draft_at_service` | me | the reply is a draft at the service; the owner sends it there |
+| `reply_sent` | them | a reply was reported or verified sent, and the matter was not given back after it |
+| `set` | by `responsibility` | nothing else applies (`other` is them, everything else me) |
+
+- A client treats a reason it does not know as `set`, so a reason can be added.
+- A reply's send time is that of its attempt; for one that was saved as a draft at the service, that of the report. A follow-up
+  day on or before the day of the send counts as answered; a later day asks again when it comes. An answered day is neither
+  counted as due nor offered by Start, whatever else the matter waits for.
+- The owner's own choice wins over a sent reply: saving `responsibility` as anything but `other` after it gives the matter back,
+  also when that value already stood. Claude does the same when the other side has answered. Saving it that way moves the
+  matter's `changed_at` and not its version.
+- The same holds ahead of the report: said while an attempt may still turn out to have been sent, the matter stays the owner's
+  when the report comes. For a reply saved as a draft at the service, what counts is what was said after it was saved.
+- Opening a resolved matter again gives it back too. So does undoing "resolve"; the set `responsibility` then applies.
+- A delivery that fails or becomes unknown after the matter was put off brings it back: it reads as `open` (its
+  `deferred_until` stays) and is counted. Putting it off again after that stands. Nothing is written by the return, so it
+  also holds on an instance without a worker.
+- What was said of a matter is kept as an audit event (`communication_item.given_me`, `.given_them`, `.deferred`) with ids
+  and no text, so no migration is needed. The owner export carries no audit events: after a restore a matter with a sent reply reads as
+  waiting on them until someone gives it back.
+- The server counts (`waiting_on_me`, `waiting_on_them`: open matters, not deferred) and orders the queue (the owner's turn
+  first, then the others', then for information, then deferred; newest change first between equals). A matter marked for
+  information whose reason is `set` or `reply_sent` is in neither count. Start's `waiting_on_me` is the same number, and its
+  follow-up count leaves out the answered ones.
+- A new day and an attempt timing out change turns without a write. The poll then answers `resync`: read the queue again.
+- A draft whose approval ran out says so: `approval_lapsed_at`, read from the stored approval. Its state reads
+  `ready_for_review`, and no attempt was taken on that approval.
+
+Approval, delivery and idempotency rules are unchanged, and Sidekick still neither fetches nor sends anything.
+
+### Alternatives rejected
+
+- **Writing `responsibility = other` when an outcome is reported:** a later correction would have to undo it, and it would
+  overwrite what was set.
+- **A column for when the responsibility was set:** a migration for two times that the append-only audit table already holds.
+- **Counting in the app:** the room and the card had drifted apart that way.
+
 ## Evidence
 
 Phase 1: `backend/src/sidekick/communications/` (`DIGEST_VERSION = "v1"`, the caps of 10 per call and 3 model state changes),

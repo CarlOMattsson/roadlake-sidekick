@@ -20,9 +20,6 @@ export const communicationsEn = {
   cardKicker: (day: string) => `Communications · ${day}`,
   cardWaiting: (n: number) => `${n} waiting on you`,
   cardNothingWaiting: "Nothing waits on you.",
-  /** Drafts to review that no row of the card shows; `more`: a row shows one already. */
-  cardDraftsToReview: (n: number, more: boolean) =>
-    `${n} ${more ? "more " : ""}${n === 1 ? "draft" : "drafts"} to review`,
   cardWaitingOnOthers: (n: number) => `${n} waiting on others`,
   open: "Open Communications",
   moreCount: (n: number) => `${n} more`,
@@ -46,28 +43,17 @@ export const communicationsEn = {
     shared: "Shared",
     unknown: "Not set",
   } satisfies Record<Responsibility, string>,
-  /** The row's meta line words. */
-  followUpOn: (day: string) => `follow up ${day}`,
   deferredUntil: (day: string) => `back ${day}`,
   resolvedOn: (day: string) => `resolved ${day}`,
-  /** A draft a change took the approval from, until it is approved again: said instead of "draft"/"draft to review". */
-  draftShortWithdrawn: "review again",
-  showAll: (n: number) => `Show all ${n}`,
   loadMore: "Show more",
   moreFailed: "Could not load more.",
   listFailed: "Could not load the list.",
-  emptyOpen: "Nothing waiting.",
   emptyOther: "Nothing here.",
-  emptyHint:
-    "Ask Claude to note what waits on you in mail or chat, or add a matter yourself.",
-  emptyExample: "Note what waits on me in my mail",
   newItem: "New matter",
   newItemPlaceholder: "Short title, in your own words",
   close: "Close",
   add: "Add",
   createFailed: "Couldn’t add the matter.",
-  /** Multi-select. */
-  resolve: "Resolve",
   reopen: "Open again",
   bulkFailed: "Couldn’t change all of them. Try again.",
   bulkDone: (n: number, state: ItemState) =>
@@ -80,27 +66,14 @@ export const communicationsEn = {
     }`,
   /** The item view. */
   back: "Communications",
-  matter: "Matter",
-  createdByClaude: "Added by Claude",
-  createdByOwner: "Added by you",
-  stateLine: {
-    open: "Open",
-    deferred: (day: string) => `Later, back ${day}`,
-    resolved: (day: string) => `Resolved ${day}`,
-  },
   markResolved: "Resolved",
-  defer: "Later",
   deferUntil: "Back on",
-  deferSave: "Move to later",
   cancel: "Cancel",
   undo: "Undo",
   needs: "Needs",
   whoActs: "Who acts",
-  followUp: "Follow up on",
-  clearFollowUp: "No follow-up",
   note: "Work note",
   noteHint: "In your own words. Don’t paste message text.",
-  noNote: "No note.",
   save: "Save",
   saving: "Saving…",
   saved: "Saved",
@@ -109,22 +82,17 @@ export const communicationsEn = {
   contact: "Contact",
   project: "Project",
   task: "Task",
-  /** The link controls: add, change, remove, and the search that finds the record. */
-  addLink: (kind: string) => `Link a ${kind.toLowerCase()}`,
-  changeLink: "Change",
-  changeLinkOf: (kind: string) => `Change the linked ${kind.toLowerCase()}`,
   removeLink: (title: string) => `Remove the link to ${title}`,
   linkSearch: (kind: string) => `Search for a ${kind.toLowerCase()}`,
   linkSearchHint: "Type at least two letters.",
   linkSearching: "Searching…",
   linkNoMatches: (query: string) => `Nothing matches “${query}”.`,
-  linkSearchFailed: "Couldn’t search.",
   closeLinkSearch: "Close the search",
   /** The matter view (design 2026-12-01 §2.3, §2.4): matter-labels.ts. */
   matterView: matterViewEn,
   /** The source, its temporary text and the coverage line: source-labels.ts. */
   source: sourceEn,
-  itemGone: "This matter is no longer here. It may be in the trash.",
+  itemGone: "The matter couldn’t be read",
   toList: "To the list",
   itemChanged: "Claude changed this matter",
   itemChangedBody:
@@ -139,7 +107,6 @@ export const communicationsEn = {
   draftWords: draftWordsEn,
   noDraft: "No draft.",
   writeDraft: "Write a draft",
-  editDraft: "Edit draft",
   destination: "To",
   destinationHint: "For example Anna, e-mail",
   body: "Text",
@@ -187,8 +154,6 @@ export const communicationsEn = {
   /** The recurring review (a ready conversation of Start). The instruction is what Claude is told when it starts. */
   reviewButton: "Create a recurring review",
   reviewCreating: "Creating…",
-  reviewHint:
-    "Appears in Start on weekdays from 08:30. Claude then goes through your mail and chat, adds matters and writes drafts. Nothing is sent.",
   reviewDone:
     "The review is created. You will find it in Start on weekdays from 08:30, and can change the time there.",
   reviewFailed: "Couldn’t create the review. Try again.",
@@ -213,7 +178,7 @@ export const communicationsEn = {
   /** The need, second on a row's meta line under Waiting on me. */
   rowNeed: {
     needs_reply: "Reply",
-    needs_decision: "Decision",
+    needs_decision: "Decide",
     needs_follow_up: "Follow up",
     fyi: "FYI",
     unknown: "Not sorted",
@@ -251,6 +216,35 @@ export const communicationsEn = {
   queueCoverage:
     "Only what you or Claude added is here. Sidekick reads no mail or chat.",
   dateLocale: "en-GB",
+  /** The row's status: what the matter asks of the owner, or where its reply stands (queue-row.tsx). */
+  rowStatus: {
+    send: {
+      failed: "Wasn’t sent",
+      unknown: "Unclear if it was sent",
+      approved: "Approved, not sent",
+      pending: "Being sent",
+    },
+    provider_draft: {
+      failed: "Wasn’t saved as a draft",
+      unknown: "Unclear if the draft was saved",
+      approved: "Approved, not saved as a draft",
+      pending: "Being saved as a draft",
+    },
+  },
+  rowLapsed: "Approve again: the time ran out",
+  rowWithdrawn: "Approve again: the draft changed",
+  rowLate: (due: string) => `Follow up · ${due.toLowerCase()}`,
+  rowToApprove: "Reply to approve",
+  rowAtService: (service: string) => `Send it yourself from ${service}`,
+  rowSent: "Reply sent",
+  rowReportedSent: "Reply sent, says Claude",
+  waitingSince: (day: string) => `since ${day}`,
+  showMore: (n: number) => `Show ${n} more`,
+  search: "Search matters",
+  /** Over the reply where the matter is not beside it. */
+  answersTo: "What you answer",
+  writeReminder: "Write a reminder",
+  itemGoneBody: "It may have been removed, or be in the trash.",
 };
 
 export type CommunicationsLabels = typeof communicationsEn;
@@ -262,8 +256,6 @@ export const communicationsSv: CommunicationsLabels = {
   cardKicker: (day) => `Kommunikation · ${day}`,
   cardWaiting: (n) => `${n} väntar på dig`,
   cardNothingWaiting: "Inget väntar på dig.",
-  cardDraftsToReview: (n, more) =>
-    `${n} utkast ${more ? "till " : ""}att granska`,
   cardWaitingOnOthers: (n) => `${n} väntar på andra`,
   open: "Öppna Kommunikation",
   moreCount: (n) => `${n} till`,
@@ -287,25 +279,17 @@ export const communicationsSv: CommunicationsLabels = {
     shared: "Delat",
     unknown: "Inte satt",
   },
-  followUpOn: (day) => `följ upp ${day}`,
   deferredUntil: (day) => `tillbaka ${day}`,
   resolvedOn: (day) => `löst ${day}`,
-  draftShortWithdrawn: "granska igen",
-  showAll: (n) => `Visa alla ${n}`,
   loadMore: "Visa fler",
   moreFailed: "Det gick inte att hämta fler.",
   listFailed: "Det gick inte att hämta listan.",
-  emptyOpen: "Inget väntar.",
   emptyOther: "Inget här.",
-  emptyHint:
-    "Be Claude notera vad som väntar på dig i e-post eller chatt, eller lägg in ett ärende själv.",
-  emptyExample: "Notera vad som väntar på mig i min e-post",
   newItem: "Nytt ärende",
   newItemPlaceholder: "Kort rubrik, med egna ord",
   close: "Stäng",
   add: "Lägg till",
   createFailed: "Ärendet kunde inte läggas till.",
-  resolve: "Lös",
   reopen: "Öppna igen",
   bulkFailed: "Alla kunde inte ändras. Försök igen.",
   bulkDone: (n, state) =>
@@ -317,27 +301,14 @@ export const communicationsSv: CommunicationsLabels = {
           : "flyttade till senare"
     }`,
   back: "Kommunikation",
-  matter: "Ärende",
-  createdByClaude: "Lagt in av Claude",
-  createdByOwner: "Lagt in av dig",
-  stateLine: {
-    open: "Öppet",
-    deferred: (day) => `Senare, tillbaka ${day}`,
-    resolved: (day) => `Löst ${day}`,
-  },
   markResolved: "Löst",
-  defer: "Senare",
   deferUntil: "Tillbaka",
-  deferSave: "Flytta till senare",
   cancel: "Avbryt",
   undo: "Ångra",
   needs: "Behöver",
   whoActs: "Vem agerar",
-  followUp: "Följ upp",
-  clearFollowUp: "Ingen uppföljning",
   note: "Arbetsanteckning",
   noteHint: "Med egna ord. Klistra inte in meddelandetext.",
-  noNote: "Ingen anteckning.",
   save: "Spara",
   saving: "Sparar…",
   saved: "Sparat",
@@ -346,19 +317,15 @@ export const communicationsSv: CommunicationsLabels = {
   contact: "Kontakt",
   project: "Projekt",
   task: "Uppgift",
-  addLink: (kind: string) => `Koppla ${kind.toLowerCase()}`,
-  changeLink: "Byt",
-  changeLinkOf: (kind: string) => `Byt kopplad ${kind.toLowerCase()}`,
   removeLink: (title: string) => `Ta bort kopplingen till ${title}`,
   linkSearch: (kind: string) => `Sök ${kind.toLowerCase()}`,
   linkSearchHint: "Skriv minst två tecken.",
   linkSearching: "Söker…",
   linkNoMatches: (query: string) => `Inget matchar “${query}”.`,
-  linkSearchFailed: "Det gick inte att söka.",
   closeLinkSearch: "Stäng sökningen",
   matterView: matterViewSv,
   source: sourceSv,
-  itemGone: "Ärendet finns inte längre här. Det kan ligga i papperskorgen.",
+  itemGone: "Ärendet kunde inte läsas",
   toList: "Till listan",
   itemChanged: "Claude har ändrat ärendet",
   itemChangedBody:
@@ -370,7 +337,6 @@ export const communicationsSv: CommunicationsLabels = {
   draftWords: draftWordsSv,
   noDraft: "Inget utkast.",
   writeDraft: "Skriv utkast",
-  editDraft: "Redigera utkast",
   destination: "Till",
   destinationHint: "Till exempel Anna, e-post",
   body: "Text",
@@ -413,8 +379,6 @@ export const communicationsSv: CommunicationsLabels = {
   paused: "Uppdateras inte. Försök igen.",
   reviewButton: "Skapa återkommande genomgång",
   reviewCreating: "Skapar…",
-  reviewHint:
-    "Dyker upp i Start varje vardag från 08.30. Claude går då igenom din e-post och chatt, lägger in ärenden och skriver utkast. Inget skickas.",
   reviewDone:
     "Genomgången är skapad. Du hittar den i Start varje vardag från 08.30 och kan ändra tiden där.",
   reviewFailed: "Genomgången kunde inte skapas. Försök igen.",
@@ -432,8 +396,8 @@ export const communicationsSv: CommunicationsLabels = {
     fyi: "För kännedom",
   },
   rowNeed: {
-    needs_reply: "Svar",
-    needs_decision: "Beslut",
+    needs_reply: "Svara",
+    needs_decision: "Besluta",
     needs_follow_up: "Följ upp",
     fyi: "För kännedom",
     unknown: "Osorterat",
@@ -469,6 +433,33 @@ export const communicationsSv: CommunicationsLabels = {
   queueCoverage:
     "Här finns bara det du eller Claude lagt in. Sidekick läser ingen e-post eller chatt.",
   dateLocale: "sv-SE",
+  rowStatus: {
+    send: {
+      failed: "Skickades inte",
+      unknown: "Oklart om det skickades",
+      approved: "Godkänt, inte skickat",
+      pending: "Skickas",
+    },
+    provider_draft: {
+      failed: "Lades inte som utkast",
+      unknown: "Oklart om utkastet sparades",
+      approved: "Godkänt, inte lagt som utkast",
+      pending: "Läggs som utkast",
+    },
+  },
+  rowLapsed: "Godkänn igen: tiden gick ut",
+  rowWithdrawn: "Godkänn igen: utkastet ändrades",
+  rowLate: (due) => `Följ upp · ${due.toLowerCase()}`,
+  rowToApprove: "Svar att godkänna",
+  rowAtService: (service) => `Skicka själv från ${service}`,
+  rowSent: "Svar skickat",
+  rowReportedSent: "Svar skickat enligt Claude",
+  waitingSince: (day) => `sedan ${day}`,
+  showMore: (n) => `Visa ${n} till`,
+  search: "Sök ärende",
+  answersTo: "Det du svarar på",
+  writeReminder: "Skriv en påminnelse",
+  itemGoneBody: "Det kan vara borttaget eller ligga i papperskorgen.",
 };
 
 export function communicationsLabels(locale: AppLocale): CommunicationsLabels {

@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeEach } from "vitest";
 
+import { forgetHeadForms } from "../src/features/communications-app/head-forms";
 import { resetDraftsForTest } from "../src/features/journal-app/draft-store";
 import { resetKeptTextsForTest } from "../src/features/mcp-apps/kept-text";
 import { resetUncertainWritesForTest } from "../src/features/mcp-apps/uncertain-writes";
@@ -62,6 +63,7 @@ afterEach(() => {
   // Writes whose answer never came and an AI plan's review live there too, with the phone stores they were handed.
   resetKeptTextsForTest();
   resetUncertainWritesForTest();
+  forgetHeadForms();
 });
 
 /**

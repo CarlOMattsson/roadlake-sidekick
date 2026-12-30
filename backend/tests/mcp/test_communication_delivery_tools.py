@@ -472,8 +472,9 @@ async def test_a_lapsed_approval_reads_as_ready_everywhere_and_is_given_anew(
         return state, page["items"][0]["draft"]["state"], page["counts"]["drafts_ready"], found
 
     assert await seen() == ("approved", "approved", 0, [0, 1])
-    # Past the poll's overlap: only the lapse itself can make the poll list the draft.
-    world.clock.offset = POLL_OVERLAP * 6
+    # Long past the poll's overlap, so only the lapse itself can make the poll list the draft; and
+    # shortly before it, since a poll over a new day asks for a new read instead.
+    world.clock.offset = APPROVAL_TTL - timedelta(minutes=1)
     cursor = (await world.ok("get_communications"))["poll_cursor"]
 
     world.clock.offset = APPROVAL_TTL + timedelta(minutes=1)

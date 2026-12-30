@@ -3,6 +3,7 @@
  * an approval of it allows and what became of it. Pure, no React. How the editor holds it is in draft-state.ts.
  */
 import type { Withdrawn, WithdrawnFacts } from "./recipient-change";
+import { sourceUrl } from "./sources";
 import type {
   Attachment,
   Decision,
@@ -48,6 +49,8 @@ export type ServerDraft = {
   approvalEndsAt: string | null;
   /** The approval a change took, as the server keeps it until the next approval; null when none was lost so. */
   withdrawn: Withdrawn | null;
+  /** When the owner's approval ran out with nothing sent, until the next approval or change; null when none did. */
+  lapsedAt: string | null;
   /** The text of a sent reply was erased after a day. */
   erased: boolean;
   /** What can be decided from here, as the read of this very copy said; absent until that read has come. */
@@ -201,6 +204,13 @@ function wholeDraft(draft: Draft): ServerDraft {
   };
 }
 
+/** The message or thread to look in: where the attempt says it went, else the one the reply answers. */
+export function threadUrl(draft: ServerDraft): string | null {
+  return (
+    sourceUrl(draft.deliveries[0]?.message ?? draft.replyTarget)?.href ?? null
+  );
+}
+
 /** The draft's delivery mode when this version has words for it; a server from before the modes only sends. */
 export function modeOf(summary: DraftSummary): DeliveryMode | undefined {
   const mode: string = summary.destination.delivery_mode ?? "send";
@@ -237,5 +247,6 @@ export function serverDraft(
     account: summary.destination.account_label,
     approvalEndsAt: summary.approval_expires_at,
     withdrawn: withdrawnOf(summary),
+    lapsedAt: summary.approval_lapsed_at ?? null,
   };
 }

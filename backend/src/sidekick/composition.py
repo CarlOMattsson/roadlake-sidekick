@@ -25,7 +25,6 @@ from sidekick.automations.report_store import SqlReportStore
 from sidekick.communications.application import CommunicationService
 from sidekick.communications.domain import SourceKind
 from sidekick.communications.persistence import SqlCommunicationStore
-from sidekick.communications.start_counts_store import CommunicationStartCounter
 from sidekick.companion.pairing_requests import PairingRequestService
 from sidekick.companion.persistence import CompanionDeviceStore
 from sidekick.companion.push import PushSubscriptionService
@@ -183,7 +182,6 @@ class Container:
     # The Communications room (opt-in): matters the owner follows and their reply drafts.
     communications: CommunicationService
     # The two counts the Start view shows about it (numbers only, never a title or a name).
-    communication_start_counter: CommunicationStartCounter
     # The owner's priority board: three tiers of three, with its history (phase 1 of issue #62).
     priorities: PriorityService
     library: LibraryServices
@@ -720,7 +718,6 @@ def create_container(
             priorities,
         ),
         communications=_create_communications(factory, settings, resolved_telemetry, cursor_codec),
-        communication_start_counter=CommunicationStartCounter(factory, resolved_telemetry),
         priorities=priorities,
         library=_create_library(factory, settings, resolved_telemetry, cursor_codec),
         review=_create_review(factory, settings, resolved_telemetry),

@@ -57,7 +57,7 @@ function Glyph({ width, children }: { width: number; children: ReactNode }) {
   );
 }
 
-const TICK = (
+export const TICK = (
   <Glyph width={1.75}>
     <path d="m3 8.5 3.25 3.25L13 5" />
   </Glyph>
@@ -69,6 +69,14 @@ export const WARNING = (
   </Glyph>
 );
 
+/** What did not go: a cross in a ring, so it is told from ⚠ by its shape too. */
+export const CROSS = (
+  <Glyph width={1.5}>
+    <circle cx="8" cy="8" r="5.75" />
+    <path d="m6 6 4 4M10 6l-4 4" />
+  </Glyph>
+);
+
 /** A page: what is written and not yet decided. */
 const PAGE = (
   <Glyph width={1.5}>
@@ -76,7 +84,7 @@ const PAGE = (
     <path d="M9.5 2.5v3h3M6.5 8.5h3.5M6.5 11h3.5" />
   </Glyph>
 );
-const CLOCK = (
+export const CLOCK = (
   <Glyph width={1.5}>
     <circle cx="8" cy="8" r="5.75" />
     <path d="M8 5v3.25l2 1.25" />
@@ -95,7 +103,7 @@ const FORM_GLYPH: Record<DraftForm, ReactNode> = {
   sending: null,
   drafted: PAGE,
   sent: TICK,
-  failed: WARNING,
+  failed: CROSS,
   uncertain: WARNING,
 };
 

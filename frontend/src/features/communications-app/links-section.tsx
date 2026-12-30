@@ -2,12 +2,19 @@ import type { ReactNode } from "react";
 
 import { roomEnabled } from "../mcp-apps/enabled-rooms";
 import type { RoomTarget } from "../mcp-apps/room-types";
-import { FolderIcon, PlusIcon } from "../mcp-apps/ui/icons";
+import { FolderIcon } from "../mcp-apps/ui/icons";
 import { initialsOf } from "../mcp-apps/ui/initials";
 import { Row } from "../mcp-apps/ui/row";
 import { StatusGlyph } from "../mcp-apps/ui/status-glyph";
 import type { CommunicationsLabels } from "./labels";
 import { LINK_KINDS, type ItemDetail, type LinkKind } from "./transport";
+
+/** The field of a matter that holds each kind of link. */
+export const LINK_FIELD = {
+  contact: "contact_id",
+  project: "project_id",
+  task: "task_id",
+} as const satisfies Record<LinkKind, string>;
 
 /** Where a link opens: the record's own room and view. */
 function targetOf(
@@ -73,35 +80,19 @@ export function LinkGlyph({
 /**
  * Who and what a matter is about (design 2026-12-01 §2.4): each link a row of the family's row form, the record's
  * glyph, its name and ›, and a tap opens the record in its room. A row has no Change and no ×: linking and removing a
- * link are in the matter's ⋯. Without any link, and where the host can search, one action row offers to link one.
+ * link are in the matter's ⋯.
  */
 export function LinksSection({
   item,
   labels,
-  busy,
   onNavigate,
-  onLink,
 }: {
   item: ItemDetail;
   labels: CommunicationsLabels;
-  busy: boolean;
   onNavigate?: (target: RoomTarget) => void;
-  /** Opens the link sheet; absent where the host cannot search. */
-  onLink?: () => void;
 }) {
   const links = linksOf(item, labels);
-  if (links.length === 0)
-    return onLink ? (
-      <button
-        type="button"
-        className="sk-action-row comm-action-row"
-        disabled={busy}
-        onClick={onLink}
-      >
-        <PlusIcon />
-        {labels.matterView.linkSomething}
-      </button>
-    ) : null;
+  if (links.length === 0) return null;
   return (
     <ul className="comm-links" aria-label={labels.links}>
       {links.map((link) => {

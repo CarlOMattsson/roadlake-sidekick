@@ -53,6 +53,8 @@ const SPECS = [
   "communications-sources-mcp-app.spec.ts",
   "communications-approval-mcp-app.spec.ts",
   "communications-attachments-mcp-app.spec.ts",
+  "communications-read-mcp-app.spec.ts",
+  "communications-entry-mcp-app.spec.ts",
   "library-mcp-app.spec.ts",
   "priorities-mcp-app.spec.ts",
   "one-screen-mcp-app.spec.ts",
@@ -115,6 +117,15 @@ export default defineConfig({
   workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 6,
   timeout: 30_000,
   expect: { timeout: 5_000 },
+  // tools/check-all.sh runs the failed files once more: the second reporter names them.
+  ...(process.env.CHECK_FAILURES_DIR
+    ? {
+        reporter: [
+          [process.env.CI ? "dot" : "list"],
+          ["./scripts/playwright-failures-reporter.mjs"],
+        ],
+      }
+    : {}),
   use: {
     headless: true,
     viewport: { width: 390, height: 844 },

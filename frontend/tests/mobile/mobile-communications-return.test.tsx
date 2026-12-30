@@ -11,6 +11,7 @@ import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
 import type { NativeRequest } from "@/mobile/sidekick-native";
 import { fakeNative, ok } from "@tests/helpers/fake-native";
+import { letterInView } from "@tests/helpers/in-view";
 import { simulatedPlatform } from "@tests/helpers/mobile-platform";
 import {
   draftSummary,
@@ -19,6 +20,8 @@ import {
   row,
 } from "../e2e/communications-fixtures";
 
+/** Said while the step is with Claude and no result is known. */
+const HANDED = /^Påbörjat \d\d:\d\d\. Inget besked från Claude än\.$/;
 const TOOLS = "/companion/v1/tools/";
 const MATTER = "Svara om offerten till föreningen";
 const DESTINATION = {
@@ -195,6 +198,7 @@ const stateLine = () =>
 let clockOffset = 0;
 beforeEach(() => {
   resetUncertainWritesForTest();
+  letterInView();
   clockOffset = 0;
   const real = performance.now.bind(performance);
   vi.spyOn(performance, "now").mockImplementation(() => real() + clockOffset);
@@ -210,9 +214,9 @@ describe("coming back from Claude to an open reply", () => {
     await openReply(phone.user);
     expect(stateLine()).toContain("Godkänt som utkast · Inte sparat än");
     await phone.user.click(
-      await screen.findByRole("button", { name: "Kopiera instruktionen" }),
+      await screen.findByRole("button", { name: "Be Claude lägga som utkast" }),
     );
-    await screen.findByRole("button", { name: "Fortsätt i Claude" });
+    await screen.findByText(HANDED);
 
     phone.now([{}, DRAFTED]);
     phone.comeBack(8);
@@ -221,9 +225,7 @@ describe("coming back from Claude to an open reply", () => {
       expect(stateLine()).toContain("Ligger som utkast i Gmail, inte skickat"),
     );
     expect(stateLine()).toContain("enligt Claude");
-    expect(screen.queryByRole("button", { name: "Fortsätt i Claude" })).toBe(
-      null,
-    );
+    expect(screen.queryByText(HANDED)).toBe(null);
     expect(document.body.textContent).not.toContain("Inget är sparat än");
   });
 
@@ -231,7 +233,7 @@ describe("coming back from Claude to an open reply", () => {
     const phone = await openMatter([{}, APPROVED]);
     await openReply(phone.user);
     await phone.user.click(
-      await screen.findByRole("button", { name: "Kopiera instruktionen" }),
+      await screen.findByRole("button", { name: "Be Claude lägga som utkast" }),
     );
 
     phone.now(undefined);
@@ -241,9 +243,7 @@ describe("coming back from Claude to an open reply", () => {
       expect(stateLine()).toContain("Oklart om utkastet sparades"),
     );
     expect(document.body.textContent).not.toContain("Inget är sparat än");
-    expect(screen.queryByRole("button", { name: "Fortsätt i Claude" })).toBe(
-      null,
-    );
+    expect(screen.queryByText(HANDED)).toBe(null);
 
     phone.now([{}, DRAFTED]);
     await phone.user.click(
@@ -322,9 +322,9 @@ describe("coming back from Claude to an open reply", () => {
     const phone = await openMatter([{}, APPROVED]);
     await openReply(phone.user);
     await phone.user.click(
-      await screen.findByRole("button", { name: "Kopiera instruktionen" }),
+      await screen.findByRole("button", { name: "Be Claude lägga som utkast" }),
     );
-    await screen.findByRole("button", { name: "Fortsätt i Claude" });
+    await screen.findByText(HANDED);
     const before = phone.reads();
 
     phone.comeBack(8);
@@ -340,9 +340,9 @@ describe("coming back from Claude to an open reply", () => {
     const phone = await openMatter([{}, APPROVED]);
     await openReply(phone.user);
     await phone.user.click(
-      await screen.findByRole("button", { name: "Kopiera instruktionen" }),
+      await screen.findByRole("button", { name: "Be Claude lägga som utkast" }),
     );
-    await screen.findByRole("button", { name: "Fortsätt i Claude" });
+    await screen.findByText(HANDED);
     await phone.user.click(
       screen.getByRole("button", { name: /tillbaka till ärendet/i }),
     );
@@ -620,9 +620,9 @@ describe("what was copied for Claude about a reply that is gone", () => {
     const phone = await openMatter([{}, APPROVED]);
     await openReply(phone.user);
     await phone.user.click(
-      await screen.findByRole("button", { name: "Kopiera instruktionen" }),
+      await screen.findByRole("button", { name: "Be Claude lägga som utkast" }),
     );
-    await screen.findByRole("button", { name: "Fortsätt i Claude" });
+    await screen.findByText(HANDED);
     expect(hasHandover()).toBe(true);
     return phone;
   };

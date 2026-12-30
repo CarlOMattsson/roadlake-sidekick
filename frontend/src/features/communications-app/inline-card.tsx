@@ -5,32 +5,12 @@ import { SkeletonRows } from "../mcp-apps/ui/states";
 import { cardKicker } from "./card-meta";
 import { coverageSummary } from "./coverage-line";
 import type { CommunicationsLabels } from "./labels";
-import { RowMeta, rowMetaParts, type MetaPart } from "./queue-row";
-import type { Queue } from "./queue-state";
+import { RowMeta, rowLines } from "./queue-row";
+import { groupByTurn, waitingCounts, type Queue } from "./queue-state";
 import { coverageOf } from "./sources";
-import type { ItemRow } from "./transport";
 
 /** Matters the card lists; the rest is behind its open link, so the card stays within one phone screen. */
 export const CARD_ROWS = 3;
-
-/**
- * The queue row's meta in the card's order: what the matter asks of the owner first and in full words ("Behöver
- * beslut": no group heading says it here), then the rest. Every part that decides stands whole, on a second line where
- * the card is narrow.
- */
-function cardParts(row: ItemRow, labels: CommunicationsLabels): MetaPart[] {
-  const parts = rowMetaParts(row, labels, "mine").map((part) =>
-    part.need ? { ...part, text: labels.attention[part.need] } : part,
-  );
-  const asks = (part: MetaPart) => part.ask === true || part.review === true;
-  const [first, ...rest] = [
-    ...parts.filter(asks),
-    ...parts.filter((part) => !asks(part)),
-  ];
-  if (!first) return [];
-  const text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
-  return [{ ...first, text }, ...rest];
-}
 
 /**
  * The inline card in the conversation (Fable's design, 2.7): the room and today, a headline that says where things
@@ -57,24 +37,14 @@ export function InlineCard({
       </Card>
     );
   const { counts } = queue;
-  const mine = counts.open_by_responsibility.me;
-  const shown = queue.items
-    .filter((row) => row.state === "open" && row.responsibility === "me")
-    .slice(0, CARD_ROWS);
+  // The same rule and order as the room's list, and the server's own numbers.
+  const { me: mine, them } = waitingCounts(counts);
+  const shown = (
+    groupByTurn(queue.items.filter((row) => row.state === "open")).get(
+      "mine",
+    ) ?? []
+  ).slice(0, CARD_ROWS);
   const more = Math.max(0, mine - shown.length);
-  // A draft that waits for review is said on its matter's row; the line counts only the ones no row shows.
-  const drafts = shown.filter(
-    (row) => row.draft?.state === "ready_for_review",
-  ).length;
-  const draftsElsewhere = Math.max(0, counts.drafts_ready - drafts);
-  const elsewhere = [
-    draftsElsewhere > 0
-      ? labels.cardDraftsToReview(draftsElsewhere, drafts > 0)
-      : "",
-    counts.open_by_responsibility.other > 0
-      ? labels.cardWaitingOnOthers(counts.open_by_responsibility.other)
-      : "",
-  ].filter(Boolean);
   const covered = coverageOf(queue.reviews, queue.items);
   return (
     <Card
@@ -89,15 +59,15 @@ export function InlineCard({
             <Row
               key={row.id}
               primary={row.title}
-              secondary={<RowMeta parts={cardParts(row, labels)} />}
+              secondary={<RowMeta {...rowLines(row, labels)} />}
               navigates={onOpen !== undefined}
               onOpen={onOpen ? () => onOpen(row.id) : undefined}
             />
           ))}
         </ul>
       ) : null}
-      {elsewhere.length > 0 ? (
-        <p className="sk-card__meta">{elsewhere.join(" · ")}</p>
+      {them > 0 ? (
+        <p className="sk-card__meta">{labels.cardWaitingOnOthers(them)}</p>
       ) : null}
       {mine === 0 ? (
         <p className="sk-card__meta">

@@ -2,6 +2,11 @@
    several as a mode, the action row of the review and the empty states. Family tokens only, so the host's light or
    dark theme decides; the row is the row template (row.css), the ring the family's StatusGlyph. */
 
+/* The search field stands under the head's line, clear of it. */
+.sidekick-communications .comm-search {
+  margin-top: var(--sk-s3);
+}
+
 /* ---- Groups ---- */
 .sidekick-communications .comm-queue {
   display: grid;
@@ -79,30 +84,31 @@
 .sidekick-communications .comm-row .sk-row-chevron {
   height: var(--sk-type-row-line);
 }
-/* Only the time of an overdue follow-up is red, never the whole line (design 2.6). */
-.sidekick-communications .comm-overdue {
+/* What the matter asks, or where its reply stands: the first words under the title, in the text's own colour. A pressing
+   one has a line to itself that wraps rather than being cut, with a glyph, so it is never told by colour alone. */
+.sidekick-communications .comm-status {
+  color: var(--sk-fg);
+  font-weight: var(--sk-weight-medium);
+}
+.sidekick-communications .comm-status[data-tone] {
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-communications
+  .comm-status:is([data-tone="failed"], [data-tone="late"]) {
   color: var(--sk-overdue-fg);
 }
-/* A draft whose approval a change took: ⚠ and the words in the warning's colour and weight, so the row is found
-   among the others without reading each meta line. */
-.sidekick-communications .comm-review-again {
+.sidekick-communications .comm-status[data-tone="warning"] {
   color: var(--sk-warning-fg);
-  font-weight: var(--sk-weight-semibold);
-  white-space: nowrap;
 }
-/* A decision whose answer was lost, and Check status: a line of its own over the meta line, wrapping where it must. */
-.sidekick-communications .comm-open-line {
+.sidekick-communications .comm-status-line {
   white-space: normal;
 }
-.sidekick-communications .comm-open-line > .comm-review-again {
-  white-space: normal;
-}
-.sidekick-communications .comm-review-again > svg {
+.sidekick-communications .comm-status > svg {
   display: inline-block;
-  width: 1em;
-  height: 1em;
-  margin-inline-end: 0.25em;
-  vertical-align: -0.125em;
+  width: 1.15em;
+  height: 1.15em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.2em;
 }
 /* Just resolved, while the receipt offers Undo: the filled ring (status-glyph.css, data-undo) and a muted title. */
 .sidekick-communications .comm-row[data-undo="on"] .sk-row-primary {
@@ -173,7 +179,7 @@
   margin-inline-end: calc(-1 * var(--sk-s4) + var(--sk-hairline));
 }
 
-/* ---- What the room covers: one muted line over the groups, unfolding to its sources ---- */
+/* ---- What the room covers: one muted line under the groups, unfolding to its sources ---- */
 .sidekick-communications .comm-coverage {
   font: var(--sk-type-meta);
   color: var(--sk-muted);
@@ -227,17 +233,8 @@
 .sidekick-communications .comm-covered__missed {
   color: var(--sk-fg);
 }
-/* The line brings its own air, so the first group stands close under it. */
-.sidekick-communications
-  .comm-coverage
-  ~ .comm-groups
-  > .comm-group:first-child
-  > .comm-group__head {
-  margin-top: 0;
-}
-
-/* ---- Show all, the review's action row ---- */
-/* "Show all 14" under a group, its text in the title column. */
+/* ---- Show more, the review's action row ---- */
+/* "Show 9 more" under a group, its text in the title column. */
 .sidekick-communications button.comm-show-all {
   display: flex;
   align-items: center;
@@ -298,7 +295,7 @@
 }
 /* Empty it has no height (the receipt's slot stays in the page as its live region). In the full view it floats over
    the foot of the window, above the host's reply field, as the receipt does alone (receipt.css). */
-.sidekick-communications .sk-frame[data-mode="full"] .comm-foot {
+.sk-frame[data-mode="full"] .comm-foot {
   position: sticky;
   bottom: calc(var(--sk-notice-bottom, 0px) + var(--sk-s2));
   z-index: 4;
@@ -309,6 +306,27 @@
 .sidekick-communications .comm-foot .sk-receipt-slot.sk-receipt-slot {
   position: static;
   margin: 0;
+}
+/* At large text a receipt is two lines of words beside its button, without its glyph, so rows still show over it. */
+@container sk-frame (max-width: 17.25rem) {
+  .sidekick-communications .comm-foot .sk-receipt {
+    flex-wrap: nowrap;
+  }
+  .sidekick-communications
+    .comm-foot
+    .sk-receipt__glyph:not(.sk-receipt__glyph--warning) {
+    display: none;
+  }
+  .sidekick-communications .comm-foot .sk-receipt__message {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    flex-basis: 0;
+    margin-block: var(--sk-s1);
+    font: var(--sk-type-meta);
+  }
 }
 /* The choice's actions: an elevated panel as the receipt's, the buttons at its end. */
 .sidekick-communications .comm-choosebar {

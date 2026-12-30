@@ -1,3 +1,4 @@
+import { draftNotice } from "@/features/communications-app/draft-state";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -474,14 +475,18 @@ describe("what ends by itself, on the server's time", () => {
       () => refusal("internal"),
     );
     await room.ready();
-    room.server.draft = draftRecord({ version: 4 });
+    room.server.draft = draftRecord({
+      version: 4,
+      approval_lapsed_at: after(5),
+    });
     room.server.now = after(5);
     await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
     expect(room.editor().server?.state).toBe("approved");
     await act(() => vi.advanceTimersByTimeAsync(61_000));
     await room.settled();
     expect(room.editor().server?.state).toBe("ready_for_review");
-    expect(room.editor().notice).toBe("lapsed");
+    expect(room.editor().server?.lapsedAt).toBe(after(5));
+    expect(draftNotice(room.editor(), room.editor().server!)).toBe("lapsed");
   });
 
   it("reads the matter again when an attempt has gone ten minutes without a report", async () => {

@@ -400,7 +400,7 @@ const coverages: [
     true,
     "2 källor kontrollerade det senaste dygnet, delvis",
   ],
-  ["none", [], false, "Ingen källa kontrollerad än"],
+  ["none", [], false, "Ingen genomgång gjord än"],
 ];
 for (const [name, reviews, slackRow, says] of coverages)
   test(`the coverage line: ${name}`, async ({ page }) => {
@@ -507,7 +507,7 @@ test("the inline card says the source, and what is covered when nothing waits", 
   // The card's row says what is needed (no draft yet), then the person, then the source, in that order.
   await expect(
     card.locator("li").first().locator(".sk-row-parts > span"),
-  ).toHaveText(["Behöver svar", "Anna Andersson", "Gmail"]);
+  ).toHaveText(["Svara", "Anna Andersson", "Gmail"]);
   await expect(card).not.toContainText("kontrollerad");
   await shot(page, busy.app, "card-source-375-light");
   for (const theme of ["light", "dark"] as const) {

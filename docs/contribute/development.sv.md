@@ -88,6 +88,18 @@ förut, i UTC. Varje omgång kör Vitest-filerna i UTC och i din lokala tidszon,
 fel i någon omgång fäller steget och sammanfattningen säger `flaky`; de fallerade backendtesterna sparas, så
 `--rerun-failed` hittar dem. Hela körningen före en push upprepar ingenting.
 
+Ett test kan också klara sig ensamt och falla bara för att datorn är upptagen. När Vitest- eller Playwright-testerna
+faller och inget annat gjorde det (inget lint- eller typfel, inget fel utanför ett test, högst 10 testfiler per körning)
+körs de fallerade filerna en gång till i slutet av kontrollen, ensamma och med 2 arbetare. Faller de igen fäller de
+steget. Går de igenom redovisas steget som `RERUN`, inte `ok`, och varje test som föll först listas med namn, de
+misslyckade påståendena skilda från tidsgränserna: ett påstående som går igenom andra gången kan vara en verklig
+kapplöpning, så titta på det. Utskriften från första körningen finns kvar i loggen. Backendtester, täckning och
+upprepningarna ovan körs aldrig om, och `--release` kör aldrig om något: där är ett fel ett fel. Testerna som gick igenom
+vid omkörningen namnges igen på utskriftens sista rader.
+
+Med `--integrate [BASE]` körs de oberoende stegkedjorna samtidigt, och ett steg som faller stoppar inte de andra, så en
+körning visar alla fel.
+
 Docker behövs för shellcheck, actionlint, gitleaks och Playwright-testerna: de körs i de avbilder som är fastnålade i
 `tools/ci-images.sh`, samma som CI använder, så versioner, webbläsare och typsnitt stämmer. Saknas Docker skriver steget
 `SKIPPED: docker missing ...` och redovisas som SKIPPED i sammanfattningen, aldrig som ok; `--strict` gör det till ett

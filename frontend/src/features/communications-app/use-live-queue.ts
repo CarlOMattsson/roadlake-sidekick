@@ -63,7 +63,9 @@ function documentShown(): boolean {
 
 /**
  * The queue of the room and its live refresh. `initial` is get_communications' answer that opened the room, if any;
- * without it the queue is read here. `onPoll` hears every applied poll, so the open matter can read itself again.
+ * without it the queue is read here. `onPoll` hears every poll, so the open matter can read itself again: one that says
+ * to read it all again too, and a queue that was read in place of another (`"reread"`), whose cursor is past what no poll
+ * told.
  * Polling runs while `active` and the document is shown, and only where the host offers the poll tool.
  */
 export function useLiveQueue({
@@ -75,7 +77,7 @@ export function useLiveQueue({
   api: CommunicationsTransport;
   initial: QueueRead | undefined;
   active: boolean;
-  onPoll?: (outcome: Extract<PollOutcome, { resync: false }>) => void;
+  onPoll?: (outcome: PollOutcome | "reread") => void;
 }): LiveQueue {
   const [state, setState] = useState<{
     phase: LiveQueue["phase"];
@@ -120,10 +122,10 @@ export function useLiveQueue({
   /**
    * Reads a whole queue; every state change happens in the answer, so an effect may call it. Read again, the same filter
    * is read as far as it is shown, and one page further where the owner had just asked for more: a refresh takes no
-   * rows away and swallows no tap.
+   * rows away and swallows no tap. Resolves false when it failed.
    */
   const fetchQueue = useCallback(
-    (filter: QueueFilter) => {
+    (filter: QueueFilter): Promise<boolean> => {
       const asked = ++generation.current;
       filterRef.current = filter;
       const sent = momentNow();
@@ -154,25 +156,33 @@ export function useLiveQueue({
         setBusy(false);
         setUnread(cut ? "more" : undefined);
         setClock(serverClock(answer.issued_at, sent));
+        const first = queueRef.current === undefined;
         show(queue);
+        if (!first && apiRef.current.poll) onPollRef.current?.("reread");
       };
-      run().catch((cause: unknown) => {
-        if (asked !== generation.current) return;
-        paging.current = false;
-        setBusy(false);
-        const held = queueRef.current;
-        if (!held) return setState({ phase: "failed", cause });
-        // The rows shown stay, and so does their filter; what could not be read is said over them.
-        filterRef.current = held.filter;
-        setUnread({ filter });
-      });
+      return run().then(
+        () => true,
+        (cause: unknown) => {
+          if (asked !== generation.current) return true;
+          paging.current = false;
+          setBusy(false);
+          const held = queueRef.current;
+          if (!held) setState({ phase: "failed", cause });
+          else {
+            // The rows shown stay, and so does their filter; what could not be read is said over them.
+            filterRef.current = held.filter;
+            setUnread({ filter });
+          }
+          return false;
+        },
+      );
     },
     [show],
   );
   const read = useCallback(
     (filter: QueueFilter) => {
       setBusy(true);
-      fetchQueue(filter);
+      return fetchQueue(filter);
     },
     [fetchQueue],
   );
@@ -180,7 +190,7 @@ export function useLiveQueue({
   // The first read, when no result opened the room.
   const [startRead] = useState(() => initial === undefined);
   useEffect(() => {
-    if (startRead) fetchQueue(DEFAULT_FILTER);
+    if (startRead) void fetchQueue(DEFAULT_FILTER);
   }, [startRead, fetchQueue]);
 
   // A poll carries matters and drafts, not reviews: when it says a matter was checked since the reviews held, they are
@@ -202,7 +212,7 @@ export function useLiveQueue({
     const held = queueRef.current;
     if (!held || !draftEnd) return;
     show(withEnded(held, draftEnd));
-    if (active) fetchQueue(filterRef.current);
+    if (active) void fetchQueue(filterRef.current);
   });
 
   const poller = useRef<Poller | null>(null);
@@ -219,14 +229,19 @@ export function useLiveQueue({
       throw error;
     }
     setFailures(0);
+    if (answer.resync) {
+      onPollRef.current?.({ resync: true });
+      // Waited for, so the next poll holds the new cursor: a read slower than the time between two polls would otherwise
+      // be begun again by each of them and never end. A failed one makes the polls more seldom, as a failed poll does.
+      if (asked === generation.current && !(await read(filterRef.current)))
+        throw new Error("The queue could not be read again");
+      return "news";
+    }
     if (asked !== generation.current) return "calm";
     // Applied to the queue as it is now: a write may have changed it while the poll was out.
     const current = queueRef.current ?? held;
     const outcome = applyPoll(current, answer);
-    if (outcome.resync) {
-      read(filterRef.current);
-      return "news";
-    }
+    if (outcome.resync) return "news";
     show(outcome.queue);
     onPollRef.current?.(outcome);
     if (checkedSince(outcome.queue.reviews, answer.items)) readReviews();
@@ -262,7 +277,7 @@ export function useLiveQueue({
   const setFilter = useCallback(
     (filter: QueueFilter) => {
       poller.current?.touch();
-      read(filter);
+      void read(filter);
     },
     [read],
   );
@@ -296,11 +311,11 @@ export function useLiveQueue({
   }, [show]);
   const retry = useCallback(() => {
     if (unread === "more") loadMore();
-    else if (unread) read(unread.filter);
+    else if (unread) void read(unread.filter);
   }, [loadMore, read, unread]);
   const reload = useCallback(() => {
     setFailures(0);
-    read(filterRef.current);
+    void read(filterRef.current);
   }, [read]);
   const applyRows = useCallback(
     (rows: readonly ItemRow[]) => {

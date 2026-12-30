@@ -52,3 +52,27 @@
   flex-wrap: wrap;
   gap: var(--sk-s2);
 }
+/* The step as one button of the text's width, and the exact text one tap away. */
+.sk-copy-instruction--step {
+  justify-items: stretch;
+}
+.sk-copy-instruction--step > .sk-copy-instruction__main {
+  min-height: 48px;
+  white-space: normal;
+}
+.sk-copy-instruction__more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s1);
+  min-height: 48px;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  cursor: pointer;
+  list-style: none;
+}
+.sk-copy-instruction__more > summary::-webkit-details-marker {
+  display: none;
+}
+.sk-copy-instruction__more[open] > summary > svg {
+  transform: rotate(180deg);
+}

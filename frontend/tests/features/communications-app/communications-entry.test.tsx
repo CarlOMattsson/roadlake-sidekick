@@ -1,0 +1,217 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { HostFeatures } from "@/features/mcp-apps/bridge";
+import { declareEnabledRooms } from "@/features/mcp-apps/enabled-rooms";
+import type { NavEntry } from "@/features/mcp-apps/nav-state";
+import { ROOM_IDS } from "@/features/mcp-apps/router";
+import {
+  RoomHostContext,
+  SIDEKICK_ROOMS,
+  type RoomHost,
+} from "@/features/mcp-apps/sidekick-rooms";
+import {
+  SidekickShell,
+  type RoomRegistry,
+  type ShellRoomProps,
+} from "@/features/mcp-apps/sidekick-shell";
+import { ids, itemRead, queue, rows } from "../../e2e/communications-fixtures";
+
+// Where Back leads from a matter or a reply that was opened from outside the Communications room, by the Back row and by
+// the system Back of the phone: the real room in the real shell, over a simulated host. Not a real Android run.
+
+const LOCAL: HostFeatures = {
+  serverTools: true,
+  message: true,
+  openLinks: true,
+};
+const MATTER = "Svara om offerten till föreningen";
+const REPLY = "Bekräfta tid för styrelsemötet";
+
+let journal: ShellRoomProps | undefined;
+const record = (props: ShellRoomProps) => {
+  journal = props;
+};
+function Elsewhere(props: ShellRoomProps) {
+  record(props);
+  return <h2>Dagens sida</h2>;
+}
+const rooms = {
+  ...(Object.fromEntries(
+    ROOM_IDS.map((room) => [room, Elsewhere]),
+  ) as RoomRegistry),
+  communications: SIDEKICK_ROOMS.communications,
+};
+const host: RoomHost = {
+  transport: {
+    call: vi.fn((name: string, args: { item_id?: string }) => {
+      if (name === "get_communications") return Promise.resolve(queue);
+      const row = rows.find((one) => one.id === args.item_id);
+      if (name === "get_communication_item" && row)
+        return Promise.resolve(
+          itemRead(
+            row,
+            // A service is named, so who it goes to can be changed.
+            row.draft && {
+              ...(row.draft as Record<string, unknown>),
+              destination: {
+                label: "Anna, e-post",
+                provider: "gmail",
+                account_label: "Privat",
+                delivery_mode: "send",
+              },
+            },
+          ),
+        );
+      return Promise.reject(new Error(`unexpected ${name}`));
+    }) as unknown as RoomHost["transport"]["call"],
+    requestDisplayMode: vi.fn().mockResolvedValue("fullscreen"),
+    updateModelContext: vi.fn().mockResolvedValue(undefined),
+  },
+  fullscreenAvailable: () => false,
+  onExpand: vi.fn(),
+};
+
+/** Opens `data` in Communications from the journal; `system` is the phone's own Back. */
+function enter(data: unknown) {
+  let system: (() => boolean) | undefined;
+  render(
+    <RoomHostContext.Provider value={host}>
+      <SidekickShell
+        locale="sv"
+        rooms={rooms}
+        start={{ room: "journal", view: "day", id: "2026-11-03" }}
+        full
+        features={LOCAL}
+        registerBack={(handler) => {
+          system = handler;
+        }}
+      />
+    </RoomHostContext.Provider>,
+  );
+  const target: NavEntry = { room: "communications", view: "queue", data };
+  act(() => journal?.navigate?.(target));
+  return () => {
+    let took: boolean | undefined;
+    act(() => {
+      took = system?.();
+    });
+    return took;
+  };
+}
+
+const user = () => userEvent.setup();
+/** The one Back there is, by the place it names. */
+const back = () => {
+  const all = screen.getAllByRole("button", { name: /^Tillbaka till / });
+  expect(all).toHaveLength(1);
+  return all[0]!;
+};
+const title = (name: string) => screen.findByRole("heading", { name });
+const draftCard = () => screen.findByRole("button", { name: /^Svarsutkast:/ });
+const home = () => {
+  expect(screen.getByRole("heading", { name: "Dagens sida" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Tillbaka till / })).toBeNull();
+};
+
+beforeEach(() => declareEnabledRooms(ROOM_IDS));
+afterEach(() => {
+  cleanup();
+  declareEnabledRooms(undefined);
+});
+
+for (const way of ["the Back row", "the system Back"] as const) {
+  const go = async (system: () => boolean | undefined) => {
+    if (way === "the Back row") await user().click(back());
+    else expect(system()).toBe(true);
+  };
+
+  describe(`from another room, by ${way}`, () => {
+    it("leads from a matter straight out to where the owner came from", async () => {
+      const system = enter({ focus_item_id: ids.a });
+      await title(MATTER);
+      expect(back()).toHaveAccessibleName("Tillbaka till Dagbok");
+      // The row that stands is the shell's, with the matter's ⋯ in it.
+      expect(
+        back().closest(".sk-back-header")?.querySelector(".sk-iconbtn"),
+      ).toBeTruthy();
+      await go(system);
+      home();
+    });
+
+    it("leads from the matter's draft to the matter and then out, with what was written kept", async () => {
+      const system = enter({ focus_item_id: ids.a });
+      await user().click(await draftCard());
+      expect(back()).toHaveAccessibleName("Tillbaka till Ärendet");
+      await user().click(
+        screen.getByRole("button", { name: "Ändra mottagare och ämne" }),
+      );
+      await user().type(
+        screen.getByLabelText("Till, en adress per rad"),
+        "kim@example.org",
+      );
+      await go(system);
+      await title(MATTER);
+      expect(
+        screen.getByText("Ändrade mottagare eller ämne är inte sparade"),
+      ).toBeVisible();
+      expect(back()).toHaveAccessibleName("Tillbaka till Dagbok");
+      await go(system);
+      home();
+      act(() =>
+        journal?.navigate?.({
+          room: "communications",
+          view: "queue",
+          data: { focus_item_id: ids.a },
+        }),
+      );
+      await user().click(await draftCard());
+      expect(screen.getByLabelText("Till, en adress per rad")).toHaveValue(
+        "kim@example.org",
+      );
+    });
+
+    it("leads from a reply straight out, and from its matter to the reply first", async () => {
+      const system = enter({ ...queue, focus_item_id: ids.b });
+      await user().click(await screen.findByRole("button", { name: REPLY }));
+      await title(REPLY);
+      expect(back()).toHaveAccessibleName("Tillbaka till Svarsutkast");
+      await go(system);
+      expect(
+        await screen.findByRole("region", { name: "Svarsutkast" }),
+      ).toBeVisible();
+      expect(back()).toHaveAccessibleName("Tillbaka till Dagbok");
+      await go(system);
+      home();
+    });
+  });
+}
+
+describe("from the room's own queue", () => {
+  it("still leads to the queue, and then out", async () => {
+    const system = enter(queue);
+    await user().click(
+      await screen.findByRole("button", { name: new RegExp(`^${MATTER}`) }),
+    );
+    await title(MATTER);
+    expect(back()).toHaveAccessibleName("Tillbaka till Kommunikation");
+    expect(system()).toBe(true);
+    expect(
+      await screen.findByRole("button", { name: new RegExp(`^${MATTER}`) }),
+    ).toBeVisible();
+    expect(back()).toHaveAccessibleName("Tillbaka till Dagbok");
+    expect(system()).toBe(true);
+    home();
+  });
+
+  it("takes the same step by Escape as by Back", async () => {
+    enter({ focus_item_id: ids.a });
+    await user().click(await draftCard());
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    await user().keyboard("{Escape}");
+    await title(MATTER);
+    await user().keyboard("{Escape}");
+    home();
+  });
+});

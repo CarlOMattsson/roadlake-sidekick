@@ -62,7 +62,7 @@ RECORD_DESCRIPTION = (
     "there (message: that draft). evidence is agent_reported, or source_verified only when you "
     "looked in the source. After unknown or drafted never send again: look in the source, then "
     "report sent or failed (from drafted: draft_discarded, only when neither draft nor sent "
-    "message is there). sent and failed are final."
+    "message is there). sent and failed are final; sent moves the turn to them by itself."
 )
 
 Digest = Annotated[

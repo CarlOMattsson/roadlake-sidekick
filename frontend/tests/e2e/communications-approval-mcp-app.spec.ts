@@ -20,6 +20,7 @@ import {
   THREAD,
   type Case,
   type ReplyView,
+  readThrough,
 } from "./communications-reply";
 import {
   effectiveTargetSize,
@@ -185,7 +186,8 @@ test("the owner approves the reply on screen with its ticket, and the room says 
       }),
     },
   });
-  // The last line of the text is above the button: what is approved has been scrolled past.
+  await readThrough(app);
+  // What is approved has been in view to its last line, and the decision stands clear of it.
   const approve = app.getByRole("button", {
     name: "Godkänn att skicka",
     exact: true,
@@ -230,6 +232,7 @@ test("an answer that decided nothing is not shown as an approval", async ({
       }),
     },
   });
+  await readThrough(app);
   await page.waitForTimeout(700);
   await app
     .getByRole("button", { name: "Godkänn att skicka", exact: true })
@@ -257,6 +260,7 @@ test("a text that changed before the tap is shown, and asks for a new one; offli
       },
     },
   });
+  await readThrough(app);
   await setHostReply(
     page,
     "get_communication_item",
@@ -285,7 +289,8 @@ test("a text that changed before the tap is shown, and asks for a new one; offli
     ),
   ).toBeVisible();
   await expect(app.locator(".comm-letter")).toContainText("Vi tackar nej");
-  // Another text stands where the reply was: it is not approved until the owner has said they saw it.
+  // Another text stands where the reply was: it is read anew, and not approved until the owner has said they saw it.
+  await readThrough(app);
   await expect(approve).toHaveAttribute("aria-disabled", "true");
   await settled(app);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/changed-390.png` });
@@ -386,8 +391,12 @@ for (const width of [320, 390])
     });
     await settled(app);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/text200-${width}.png` });
-    // At 320 the room strip's own name is wider than the frame at this size; that is the shell's, not the reply's.
-    await fitsWidth(app, width > 320);
+    await fitsWidth(app);
+    // The letter has the whole screen at this size: the decision stands under it, and still asks for all of it.
+    await expect(
+      app.getByRole("button", { name: "Läs vidare", exact: true }),
+    ).toBeVisible();
+    await readThrough(app);
     const approve = app.getByRole("button", {
       name: "Godkänn att skicka",
       exact: true,
@@ -403,10 +412,8 @@ for (const name of ["approved", "uncertain", "failed", "sent"] as const)
     page,
   }) => {
     const app = await openReply(page, name, { width: 390, height: 844 });
-    await app
-      .getByRole("button", { name: /^Tillbaka/ })
-      .first()
-      .click();
+    // What the reply answers names its matter, and leads there.
+    await app.locator("button.comm-context__matter").click();
     const card = app.locator("button.comm-draft-card");
     await expect(card).toHaveAttribute("data-form", name);
     await settled(app);

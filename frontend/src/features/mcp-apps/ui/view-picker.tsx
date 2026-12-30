@@ -111,7 +111,7 @@ export function useViewPicker<T extends string>({
       aria-controls={menuId}
       onClick={() => setOpen(!open)}
     >
-      {chosen?.label ?? placeholder ?? options[0]?.label}
+      <span>{chosen?.label ?? placeholder ?? options[0]?.label}</span>
       <ChevronDownIcon />
     </button>
   ) : null;

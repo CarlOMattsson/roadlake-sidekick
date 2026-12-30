@@ -1,5 +1,5 @@
 import { ownerToday } from "../mcp-apps/app-timezone";
-import { draftForm, modeOf, withdrawnOf } from "./server-draft";
+import { draftForm, modeOf } from "./server-draft";
 import type { CommunicationsLabels } from "./labels";
 import type { Decision, ItemRow } from "./transport";
 
@@ -33,25 +33,12 @@ export function draftStays(
     : t.resolvedDraftStays;
 }
 
-/** The server marks an approval a change took, and the draft waits for the next one. */
-export function lostApproval(draft: ItemRow["draft"]): boolean {
-  return (
-    !!draft &&
-    ["draft", "ready"].includes(draftForm(draft.state)) &&
-    withdrawnOf(draft) !== null
-  );
-}
-
-/**
- * The draft's part of a row's meta: its state (a sent reply as sent only when its evidence is `source_verified`), or "review again" while the server marks an approval a change took
- * (until the next approval); null without a draft.
- */
+/** The draft's part of a row's meta where the matter is not open: its state, a sent reply as sent only when verified. */
 export function draftMeta(
   draft: ItemRow["draft"],
   labels: CommunicationsLabels,
 ): string | null {
   if (!draft || draft.state === "cancelled") return null;
-  if (lostApproval(draft)) return labels.draftShortWithdrawn;
   // "Sent" only once the service has been checked; a sending only Claude reported stays "reported sent".
   if (draft.state === "sent" && draft.evidence === "source_verified")
     return labels.approval.rowSent;

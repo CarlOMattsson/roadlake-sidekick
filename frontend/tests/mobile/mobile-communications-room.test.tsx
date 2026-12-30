@@ -9,12 +9,13 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
 import type { NativeRequest } from "@/mobile/sidekick-native";
 import { fakeNative, ok, type FakeNative } from "@tests/helpers/fake-native";
+import { letterInView } from "@tests/helpers/in-view";
 import { simulatedPlatform } from "@tests/helpers/mobile-platform";
 import {
   draftSummary,
@@ -110,7 +111,11 @@ async function openMatterAndDraft(user: ReturnType<typeof userEvent.setup>) {
   await new Promise((done) => setTimeout(done, 800));
 }
 
-afterEach(() => cleanup());
+beforeEach(letterInView);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("the Communications room on the phone", () => {
   it("stands under Mer when the server names Communications", async () => {

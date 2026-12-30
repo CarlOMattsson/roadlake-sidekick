@@ -15245,6 +15245,20 @@
                 "description": "With state approved: when the owner's approval ends.",
                 "title": "Approval Expires At"
               },
+              "approval_lapsed_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Approval ran out; not sent.",
+                "title": "Approval Lapsed At"
+              },
               "approval_withdrawn_at": {
                 "anyOf": [
                   {
@@ -17619,6 +17633,20 @@
                   "description": "With state approved: when the owner's approval ends.",
                   "title": "Approval Expires At"
                 },
+                "approval_lapsed_at": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "Approval ran out; not sent.",
+                  "title": "Approval Lapsed At"
+                },
                 "approval_requires": {
                   "anyOf": [
                     {
@@ -18380,6 +18408,20 @@
                         "description": "With state approved: when the owner's approval ends.",
                         "title": "Approval Expires At"
                       },
+                      "approval_lapsed_at": {
+                        "anyOf": [
+                          {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "description": "Approval ran out; not sent.",
+                        "title": "Approval Lapsed At"
+                      },
                       "approval_withdrawn_at": {
                         "anyOf": [
                           {
@@ -18819,10 +18861,47 @@
                 "title": "Title",
                 "type": "string"
               },
+              "turn": {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "title": "TurnSide",
+                "type": "string"
+              },
+              "turn_reason": {
+                "enum": [
+                  "delivery_failed",
+                  "delivery_unknown",
+                  "approval_lapsed",
+                  "approval_withdrawn",
+                  "approved_not_sent",
+                  "follow_up_overdue",
+                  "draft_to_review",
+                  "draft_at_service",
+                  "reply_sent",
+                  "set"
+                ],
+                "title": "TurnReason",
+                "type": "string"
+              },
               "version": {
                 "description": "The matter's own version; its draft has another.",
                 "title": "Version",
                 "type": "integer"
+              },
+              "waiting_since": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Waiting Since"
               }
             },
             "required": [
@@ -18831,6 +18910,8 @@
               "has_note",
               "attention",
               "responsibility",
+              "turn",
+              "turn_reason",
               "state",
               "created_by",
               "version",
@@ -18949,6 +19030,14 @@
               "resolved": {
                 "title": "Resolved",
                 "type": "integer"
+              },
+              "waiting_on_me": {
+                "title": "Waiting On Me",
+                "type": "integer"
+              },
+              "waiting_on_them": {
+                "title": "Waiting On Them",
+                "type": "integer"
               }
             },
             "required": [
@@ -18958,7 +19047,9 @@
               "deferred",
               "resolved",
               "follow_up_due",
-              "drafts_ready"
+              "drafts_ready",
+              "waiting_on_me",
+              "waiting_on_them"
             ],
             "title": "CountsRecord",
             "type": "object"
@@ -19079,6 +19170,20 @@
                           "default": null,
                           "description": "With state approved: when the owner's approval ends.",
                           "title": "Approval Expires At"
+                        },
+                        "approval_lapsed_at": {
+                          "anyOf": [
+                            {
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "description": "Approval ran out; not sent.",
+                          "title": "Approval Lapsed At"
                         },
                         "approval_withdrawn_at": {
                           "anyOf": [
@@ -19460,10 +19565,47 @@
                   "title": "Title",
                   "type": "string"
                 },
+                "turn": {
+                  "enum": [
+                    "me",
+                    "them"
+                  ],
+                  "title": "TurnSide",
+                  "type": "string"
+                },
+                "turn_reason": {
+                  "enum": [
+                    "delivery_failed",
+                    "delivery_unknown",
+                    "approval_lapsed",
+                    "approval_withdrawn",
+                    "approved_not_sent",
+                    "follow_up_overdue",
+                    "draft_to_review",
+                    "draft_at_service",
+                    "reply_sent",
+                    "set"
+                  ],
+                  "title": "TurnReason",
+                  "type": "string"
+                },
                 "version": {
                   "description": "The matter's own version; its draft has another.",
                   "title": "Version",
                   "type": "integer"
+                },
+                "waiting_since": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Waiting Since"
                 }
               },
               "required": [
@@ -19472,6 +19614,8 @@
                 "has_note",
                 "attention",
                 "responsibility",
+                "turn",
+                "turn_reason",
                 "state",
                 "created_by",
                 "version",
@@ -33843,6 +33987,20 @@
                 "description": "With state approved: when the owner's approval ends.",
                 "title": "Approval Expires At"
               },
+              "approval_lapsed_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Approval ran out; not sent.",
+                "title": "Approval Lapsed At"
+              },
               "approval_withdrawn_at": {
                 "anyOf": [
                   {
@@ -34189,6 +34347,20 @@
                               "default": null,
                               "description": "With state approved: when the owner's approval ends.",
                               "title": "Approval Expires At"
+                            },
+                            "approval_lapsed_at": {
+                              "anyOf": [
+                                {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "Approval ran out; not sent.",
+                              "title": "Approval Lapsed At"
                             },
                             "approval_withdrawn_at": {
                               "anyOf": [
@@ -34570,10 +34742,47 @@
                       "title": "Title",
                       "type": "string"
                     },
+                    "turn": {
+                      "enum": [
+                        "me",
+                        "them"
+                      ],
+                      "title": "TurnSide",
+                      "type": "string"
+                    },
+                    "turn_reason": {
+                      "enum": [
+                        "delivery_failed",
+                        "delivery_unknown",
+                        "approval_lapsed",
+                        "approval_withdrawn",
+                        "approved_not_sent",
+                        "follow_up_overdue",
+                        "draft_to_review",
+                        "draft_at_service",
+                        "reply_sent",
+                        "set"
+                      ],
+                      "title": "TurnReason",
+                      "type": "string"
+                    },
                     "version": {
                       "description": "The matter's own version; its draft has another.",
                       "title": "Version",
                       "type": "integer"
+                    },
+                    "waiting_since": {
+                      "anyOf": [
+                        {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Waiting Since"
                     }
                   },
                   "required": [
@@ -34582,6 +34791,8 @@
                     "has_note",
                     "attention",
                     "responsibility",
+                    "turn",
+                    "turn_reason",
                     "state",
                     "created_by",
                     "version",

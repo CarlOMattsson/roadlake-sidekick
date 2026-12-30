@@ -157,6 +157,9 @@ export type ItemChangeRow = {
 /** The text of a draft the owner writes: its body and where it goes ("Anna, e-post"). */
 export type DraftText = { body: string; label: string };
 
+/** Where a reply goes, as the owner writes it over the text. */
+export type DraftHead = { recipients: string[]; subject?: string };
+
 /** A draft write: the matter's open draft (`itemId`) or a known draft at its version. */
 export type DraftWrite =
   | { itemId: string; text: DraftText; state?: DraftState }
@@ -164,6 +167,8 @@ export type DraftWrite =
       draftId: string;
       expectedVersion: number;
       text?: DraftText;
+      /** Who the reply goes to and, for an e-mail, its subject. */
+      head?: DraftHead;
       state?: DraftState;
     };
 
@@ -181,6 +186,9 @@ export type NewTask = {
   projectId?: string | null;
   contactId?: string | null;
 };
+
+/** A Task just made, at the version it was made with. */
+export type MadeTask = { id: string; version: number };
 
 /** What the recurring review is saved as: a ready conversation of Start, written in the owner's words for Claude. */
 export type ReviewPlan = { title: string; instruction: string };
@@ -223,8 +231,10 @@ export type CommunicationsTransport = {
     query: string,
     cursor?: string,
   ) => Promise<LinkPage>;
-  /** Makes a Task in Work (create_task) and answers its id; absent where the host cannot. */
-  createTask?: (task: NewTask, key: string) => Promise<{ id: string }>;
+  /** Makes a Task in Work (create_task) and answers it; absent where the host cannot. */
+  createTask?: (task: NewTask, key: string) => Promise<MadeTask>;
+  /** A Task just made to the trash, as deleting one in Work does; absent where the host cannot. */
+  trashTask?: (task: MadeTask, key: string) => Promise<void>;
   /** Erases the matter's temporary source text now (set_communication_context without a text). */
   eraseSourceText?: (id: string, key: string) => Promise<void>;
   /**
@@ -274,6 +284,7 @@ export function draftArgs(write: DraftWrite, key: string): object {
       ? { item_id: write.itemId }
       : { draft_id: write.draftId, expected_version: write.expectedVersion }),
     ...text,
+    ...("head" in write && write.head ? { destination: write.head } : {}),
     ...(write.state ? { state: write.state } : {}),
     idempotency_key: key,
   };
@@ -363,7 +374,19 @@ export function createCommunicationsTransport(
             call<ToolResults["create_task"]>(
               "create_task",
               newTaskArgs(task, key),
-            ).then((out) => ({ id: out.task.id })),
+            ).then(({ task: { id, version } }) => ({ id, version })),
+        }),
+    ...(supportsTool?.("move_to_trash") === false
+      ? {}
+      : {
+          trashTask: async ({ id, version }: MadeTask, key: string) => {
+            await call("move_to_trash", {
+              kind: "task",
+              record_id: id,
+              version,
+              idempotency_key: key,
+            });
+          },
         }),
     ...(supportsTool?.("set_communication_context") === false
       ? {}

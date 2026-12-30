@@ -112,8 +112,9 @@ export const approvalEn = {
   summaryRemoved: (count: number, names: string) =>
     `${count} removed: ${names}`,
   summaryUnknown: "changed since you approved",
-  lapsed: "The approval expired after 24 hours",
-  lapsedBody: "Read the text and approve again if it still holds.",
+  lapsed: "The approval ran out",
+  lapsedBody: (when: string) =>
+    `It held until ${when}. Nothing was sent. Read the reply and approve it again if it still holds.`,
   /** What a change touched, in a list after "Changed:". */
   partNames: {
     recipients: "the recipients",
@@ -142,7 +143,6 @@ export const approvalEn = {
     "Something may have happened while you were away. Check before you ask Claude again.",
   /** The state line while the owner has just come back and the matter is read again. */
   fetching: "Getting the latest …",
-  unsure: "It’s unclear whether your choice was saved",
   /**
    * The answer to a decision was lost: whether it was recorded is not known, so the state is checked, never tried again
    * blind. Said over the draft and on the matter's row in the queue.
@@ -246,14 +246,13 @@ export const approvalEn = {
     "No saved draft was reported first. If you didn’t send it yourself, it went beyond your approval.",
   discardedTitle: (service: string) =>
     `The draft in ${service} was thrown away`,
-  reopenHint: "Open the draft again to change it. Then approve it again.",
+  reopenHint: "Nothing goes again until you have read and approved it anew.",
   /** A file was too large: the reply holds another file only once Claude has put it there. */
   reopenSmaller:
-    "Open the draft again and ask Claude to switch to a smaller file. Then approve it again.",
+    "Review the draft again and ask Claude to switch to a smaller file. Then approve it anew.",
   /** What was thrown away or failed has no text left to open. */
   reopenErased:
     "The text is erased, so the draft can’t be opened again. Discard it to write a new one.",
-  reopen: "Open again",
   reopening: "Opening…",
   openSent: "Open the sent message",
   openFailed: "The link couldn’t be opened from here.",
@@ -283,6 +282,38 @@ export const approvalEn = {
     teams: "your Teams connection",
     other: "your connection",
   } satisfies Record<SourceKind, string>,
+  /** The one button while the letter has parts that have not been in view: it brings the next of them. */
+  readOn: "Read on",
+  reviewAgain: "Review the draft again",
+  openThread: (service: string) => `Look in the thread in ${service}`,
+  reopenAnyway: "Open the draft again",
+  reopenTwice:
+    "The reply may already have arrived. If it goes again, it can be sent twice. Nothing new can go until the first attempt has been checked.",
+  askChange: "Ask Claude to change it",
+  howChange: "What should change?",
+  changeInstruction: (title: string, how: string) =>
+    `Change the reply draft in the Sidekick matter “${title}”: ${how} Save it in Sidekick as ready for review. Send nothing.`,
+  askWrite: "Ask Claude to write it",
+  howWrite: "What should it say? (optional)",
+  writeInstruction: (title: string, how: string) =>
+    `Write a draft for the Sidekick matter “${title}”${how ? `: ${how}` : "."} Save it in Sidekick as ready for review. Send nothing.`,
+  changeHead: "Change recipients and subject",
+  toEach: "To, one address per line",
+  headFailed: "Couldn’t save. Check the addresses and try again.",
+  /** The draft moved on under the form, and its recipients and subject did not. */
+  headAgain: "The draft changed meanwhile. Save again.",
+  headConflict:
+    "Nothing is overwritten. Choose which recipients and subject count.",
+  headTheirs: (time: string) => `Claude’s recipients and subject · ${time}`,
+  /** On the draft's card in the matter, while a change of them waits in the form. */
+  headUnsaved: "Changed recipients or subject not saved",
+  /** The draft it was written for can no longer take the change. */
+  headLost: "Your change of recipients and subject wasn’t saved",
+  headLostBody:
+    "The draft was replaced or can no longer take the change. You wrote:",
+  headLostDismiss: "Dismiss",
+  /** Why "Mark as ready" waits. */
+  headFirst: "Save or cancel the change of recipients and subject first.",
 };
 
 export type ApprovalLabels = typeof approvalEn;
@@ -369,8 +400,9 @@ export const approvalSv: ApprovalLabels = {
   summaryRemoved: (count, names) =>
     `${count} ${count === 1 ? "borttagen" : "borttagna"}: ${names}`,
   summaryUnknown: "ändrade sedan du godkände",
-  lapsed: "Godkännandet gick ut efter 24 timmar",
-  lapsedBody: "Läs texten och godkänn igen om den fortfarande gäller.",
+  lapsed: "Godkännandet gick ut",
+  lapsedBody: (when) =>
+    `Det gällde till ${when}. Inget skickades. Läs svaret och godkänn det igen om det fortfarande stämmer.`,
   partNames: {
     recipients: "mottagarna",
     from: "avsändaren",
@@ -393,7 +425,6 @@ export const approvalSv: ApprovalLabels = {
   behindAway:
     "Det kan ha hänt något medan du var borta. Kontrollera innan du ber Claude igen.",
   fetching: "Hämtar det senaste …",
-  unsure: "Det är oklart om ditt val sparades",
   unchecked: {
     approve: "Oklart om godkännandet registrerades",
     revoke: "Oklart om återkallandet registrerades",
@@ -466,12 +497,10 @@ export const approvalSv: ApprovalLabels = {
     "Inget sparat utkast rapporterades först. Har du inte skickat det själv gick det utöver ditt godkännande.",
   discardedTitle: (service) => `Utkastet i ${service} kastades`,
   reopenSmaller:
-    "Öppna utkastet igen och be Claude byta till en mindre fil. Sedan godkänner du på nytt.",
+    "Granska utkastet igen och be Claude byta till en mindre fil. Sedan godkänner du på nytt.",
   reopenErased:
     "Texten är raderad, så utkastet går inte att öppna igen. Kasta det för att skriva ett nytt.",
-  reopenHint:
-    "Öppna utkastet igen för att ändra det. Sedan godkänner du på nytt.",
-  reopen: "Öppna igen",
+  reopenHint: "Inget går i väg igen förrän du har läst och godkänt på nytt.",
   reopening: "Öppnar…",
   openSent: "Öppna det skickade",
   openFailed: "Länken gick inte att öppna härifrån.",
@@ -498,4 +527,32 @@ export const approvalSv: ApprovalLabels = {
     teams: "din Teams-koppling",
     other: "din koppling",
   },
+  readOn: "Läs vidare",
+  reviewAgain: "Granska utkastet igen",
+  openThread: (service) => `Titta i tråden i ${service}`,
+  reopenAnyway: "Öppna utkastet igen",
+  reopenTwice:
+    "Svaret kan redan ha kommit fram. Går det i väg igen kan det skickas två gånger. Inget nytt kan skickas förrän det första försöket är kontrollerat.",
+  askChange: "Be Claude ändra",
+  howChange: "Vad ska ändras?",
+  changeInstruction: (title, how) =>
+    `Ändra svarsutkastet i Sidekick-ärendet ”${title}”: ${how} Spara det i Sidekick som klart att granska. Skicka inget.`,
+  askWrite: "Be Claude skriva",
+  howWrite: "Vad ska det stå? (valfritt)",
+  writeInstruction: (title, how) =>
+    `Skriv ett utkast till Sidekick-ärendet ”${title}”${how ? `: ${how}` : "."} Spara det i Sidekick som klart att granska. Skicka inget.`,
+  changeHead: "Ändra mottagare och ämne",
+  toEach: "Till, en adress per rad",
+  headFailed:
+    "Det gick inte att spara. Kontrollera adresserna och försök igen.",
+  headAgain: "Utkastet ändrades under tiden. Spara igen.",
+  headConflict:
+    "Inget är överskrivet. Välj vilka mottagare och vilket ämne som gäller.",
+  headTheirs: (time) => `Claudes mottagare och ämne · ${time}`,
+  headUnsaved: "Ändrade mottagare eller ämne är inte sparade",
+  headLost: "Din ändring av mottagare och ämne sparades inte",
+  headLostBody:
+    "Utkastet har bytts ut eller tar inte emot ändringen längre. Du skrev:",
+  headLostDismiss: "Ta bort",
+  headFirst: "Spara eller avbryt ändringen av mottagare och ämne först.",
 };

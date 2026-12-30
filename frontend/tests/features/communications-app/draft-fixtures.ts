@@ -23,6 +23,7 @@ export const NO_DESTINATION = {
   deliveries: [],
   approvalEndsAt: null,
   withdrawn: null,
+  lapsedAt: null,
   erased: false,
 } satisfies Partial<ServerDraft>;
 
@@ -79,6 +80,7 @@ export function draftRecord(overrides: Partial<Draft> = {}): Draft {
       delivery_mode: "send",
     },
     approval_expires_at: null,
+    approval_lapsed_at: null,
     approval_withdrawn_at: null,
     approval_withdrawn_fields: [],
     approval_withdrawn_recipients: null,
@@ -111,6 +113,7 @@ export function summaryOf(draft: Draft): DraftSummary {
     last_edited_by,
     destination,
     approval_expires_at,
+    approval_lapsed_at,
     approval_withdrawn_at,
     approval_withdrawn_fields,
     evidence,
@@ -128,6 +131,7 @@ export function summaryOf(draft: Draft): DraftSummary {
     last_edited_by,
     destination,
     approval_expires_at,
+    approval_lapsed_at,
     approval_withdrawn_at,
     approval_withdrawn_fields,
     evidence,

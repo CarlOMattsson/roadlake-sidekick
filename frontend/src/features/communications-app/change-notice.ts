@@ -95,11 +95,11 @@ function isolated(name: string): string {
  */
 export function noticeBody(
   labels: CommunicationsLabels,
-  notice: DraftNotice,
+  notice: Exclude<DraftNotice, "lapsed">,
   { parts: changes, recipients, files, recipientCount, mode }: ChangeFacts,
 ): string {
   const t = labels.approval;
-  if (notice === "lapsed" || changes.length === 0) return t[`${notice}Body`];
+  if (changes.length === 0) return t[`${notice}Body`];
   const list = wordsIn(labels);
   const lost = notice === "withdrawn";
   const known = named(recipients);

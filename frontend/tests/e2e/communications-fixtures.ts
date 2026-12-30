@@ -9,6 +9,7 @@ import {
   deliverToolResult,
   type AppLocale,
 } from "./mcp-host-fixture";
+import { turnFields } from "../helpers/communications-turn";
 
 export const ids = {
   a: "019f1000-0000-7000-8000-00000000c001",
@@ -58,6 +59,7 @@ export function draftSummary(overrides: Record<string, unknown> = {}) {
       delivery_mode: "send",
     },
     approval_expires_at: null,
+    approval_lapsed_at: null,
     approval_withdrawn_at: null,
     approval_withdrawn_fields: [],
     digest: digest(1),
@@ -70,7 +72,7 @@ export function draftSummary(overrides: Record<string, unknown> = {}) {
 }
 
 export function row(overrides: Record<string, unknown> = {}) {
-  return {
+  const made = {
     id: ids.a,
     title: "Svara om offerten till föreningen",
     has_note: true,
@@ -99,6 +101,7 @@ export function row(overrides: Record<string, unknown> = {}) {
     priority_tier: null,
     ...overrides,
   };
+  return { ...turnFields(made, dayFrom(0)), ...made };
 }
 
 export const counts = {
@@ -115,6 +118,8 @@ export const counts = {
   drafts_ready: 1,
   deferred: 1,
   resolved: 4,
+  waiting_on_me: 4,
+  waiting_on_them: 1,
 };
 
 export const rows = [
@@ -198,6 +203,8 @@ export const emptyQueue = {
     drafts_ready: 0,
     deferred: 0,
     resolved: 0,
+    waiting_on_me: 0,
+    waiting_on_them: 0,
   },
   items: [],
   next_cursor: null,

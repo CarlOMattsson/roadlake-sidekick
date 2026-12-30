@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { ChevronDownIcon } from "../mcp-apps/ui/icons";
 import { dayText } from "./days";
@@ -74,16 +74,19 @@ function Source({
 }
 
 /**
- * What the room covers, over the open queue (design 1.2, plan §2.4): one muted line that unfolds to each source, when
+ * What the room covers, last in the open queue: one muted line that unfolds to each source, when
  * it was checked, what was looked at and what could not be reached, and then that Sidekick reads nothing itself. The
  * notes are Claude's own words, drawn as plain text.
  */
 export function CoverageLine({
   covered,
   labels,
+  children,
 }: {
   covered: readonly Covered[];
   labels: CommunicationsLabels;
+  /** What can be done about it: the offer of a recurring review. */
+  children?: ReactNode;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -116,6 +119,7 @@ export function CoverageLine({
             </ul>
           ) : null}
           <p>{labels.queueCoverage}</p>
+          {children}
         </div>
       ) : null}
     </div>

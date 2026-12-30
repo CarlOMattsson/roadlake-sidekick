@@ -80,6 +80,7 @@
 .sk-rooms .sk-pick {
   position: relative;
   flex: 1 1 auto;
+  min-width: 0;
   /* 32 in px, as a cell: at 200 % text the line decides, and the rail stays one row. */
   min-height: var(--sk-s6);
   padding-inline: var(--sk-s3);

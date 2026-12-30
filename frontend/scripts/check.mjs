@@ -6,7 +6,9 @@
 //   npm run check -- --related FILE...   the unit tests only for the tests related to the files (`vitest related`:
 //                        tests whose imports lead to one of them); lint, tsc -b and the Preact sample still cover all
 import { spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const bail = process.argv.includes("--bail");
@@ -23,6 +25,9 @@ const frontendDir = fileURLToPath(new URL("../", import.meta.url));
 const vitestWorkers =
   process.env.VITEST_MAX_WORKERS ??
   String(Math.max(2, Math.floor(availableParallelism() / 4)));
+// The Preact sample is a handful of files that end long before the other steps: it needs no more than two workers, and
+// a second full set beside the first run would ask for more cores than there are.
+const sampleWorkers = vitestWorkers === "1" ? "1" : "2";
 
 // `vitest related` takes the changed files as arguments; a run with none of them finds no tests, which is not a failure.
 const relatedArgs = (extra) => [
@@ -42,6 +47,7 @@ const steps = [
   { name: "typecheck (tsc -b)", args: ["run", "typecheck"] },
   {
     name: "test (vitest run)",
+    vitestConfig: "vite.config.ts",
     args:
       related === null
         ? ["run", "test", ...(bail ? ["--", "--bail=5"] : [])]
@@ -50,9 +56,10 @@ const steps = [
   },
   {
     name: "test (MCP App views on Preact)",
+    vitestConfig: "vitest.mcp-app-preact.config.ts",
     // A sample of a few files (vitest.mcp-app-preact.config.ts): small enough to run whole next to a --related run.
     args: ["run", "test:mcp-app:preact", ...(bail ? ["--", "--bail=5"] : [])],
-    env: { VITEST_MAX_WORKERS: vitestWorkers },
+    env: { VITEST_MAX_WORKERS: sampleWorkers },
   },
 ];
 
@@ -86,7 +93,7 @@ function runStep(step) {
         `\n===== ${step.name}: ${ok ? "OK" : "FAILED"} (exit ${code}, ${seconds} s) =====\n`,
       );
       process.stdout.write(Buffer.concat(chunks));
-      resolve({ name: step.name, ok, seconds });
+      resolve({ ...step, ok, seconds });
     }
   });
 }
@@ -102,6 +109,22 @@ for (const result of results) {
   );
 }
 process.stdout.write(`total ${totalSeconds} s\n`);
+
+// Tells tools/check-all.sh which steps failed: only failed test files may run again (tools/failed_tests.py).
+if (process.env.CHECK_FAILURES_DIR) {
+  mkdirSync(process.env.CHECK_FAILURES_DIR, { recursive: true });
+  writeFileSync(
+    path.join(process.env.CHECK_FAILURES_DIR, "failed-steps"),
+    results
+      .filter((result) => !result.ok)
+      .map((result) =>
+        result.vitestConfig
+          ? `vitest:${result.vitestConfig}\n`
+          : `other:${result.name}\n`,
+      )
+      .join(""),
+  );
+}
 
 const allOk = results.every((result) => result.ok);
 process.exitCode = allOk ? 0 : 1;

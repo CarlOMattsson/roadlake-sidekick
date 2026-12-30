@@ -2,7 +2,7 @@ import { availableParallelism } from "node:os";
 import path from "node:path";
 
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 /*
  * Vitest's default is one worker per core but one. Most of this suite is jsdom rendering that is bound by CPU and
@@ -49,6 +49,15 @@ export default defineConfig({
      * old arrangement back for a run that needs a process of its own (`process.chdir` and the like do not work in a thread).
      */
     pool: "threads",
+    // tools/check-all.sh runs the failed files of a run once more: this reporter, beside the usual ones, names them.
+    ...(process.env.CHECK_FAILURES_DIR
+      ? {
+          reporters: [
+            ...configDefaults.reporters,
+            "./scripts/vitest-failures-reporter.mjs",
+          ],
+        }
+      : {}),
     testTimeout: 15_000,
     hookTimeout: 15_000,
     coverage: {

@@ -39,9 +39,9 @@
   gap: 0;
 }
 .sidekick-communications[data-layout="three"] .comm-panes {
-  grid-template-columns: minmax(16rem, 22.5rem) minmax(0, 1fr) minmax(
+  grid-template-columns: minmax(15rem, 17rem) minmax(16rem, 1fr) minmax(
       18rem,
-      1fr
+      1.6fr
     );
   gap: 0;
 }
@@ -71,7 +71,13 @@
   color: var(--sk-muted);
 }
 .sidekick-communications
-  :is(select, input[type="text"], input[type="date"], textarea) {
+  :is(
+    select,
+    input[type="text"],
+    input[type="date"],
+    input[type="search"],
+    textarea
+  ) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -89,8 +95,10 @@
 .sidekick-communications .comm-textarea {
   resize: vertical;
 }
+/* The text is written in all of its height: the field grows with it, and the page scrolls rather than the field. */
 .sidekick-communications .comm-draft__body {
-  min-height: 10rem;
+  field-sizing: content;
+  min-height: 16rem;
 }
 .sidekick-communications .comm-hint {
   margin: 0;
@@ -110,7 +118,6 @@
 }
 
 /* ---- Rows (the queue's own are in queue.css) ---- */
-.sidekick-communications .comm-row-secondary[data-due="true"],
 .sidekick-communications .sk-row-secondary[data-due="true"] {
   color: var(--sk-overdue-fg);
 }
@@ -148,18 +155,6 @@
   margin: 0;
   font: var(--sk-type-title);
 }
-/* Three panes (design 2.1, image 17): the matter's title in display and its note in reading type, as the split
-   layout sets a wide frame's detail pane. Two panes keep the title and body sizes (image 16). */
-.sidekick-communications[data-layout="three"] .comm-pane--item {
-  --sk-type-display: var(--sk-type-title-weight)
-    var(--sk-type-display-wide-size) / var(--sk-type-display-wide-line)
-    var(--sk-font);
-  --sk-type-read: var(--sk-type-body-weight) var(--sk-type-read-wide-size) /
-    var(--sk-type-read-wide-line) var(--sk-font);
-}
-.sidekick-communications[data-layout="three"] .comm-item__title {
-  font: var(--sk-type-display);
-}
 /* A tap on the title edits it, as in the Task: the button is the heading's text, no frame. */
 .sidekick-communications button.comm-item__title-btn {
   display: block;
@@ -186,7 +181,7 @@
   font: var(--sk-type-title);
 }
 .sidekick-communications .comm-item__meta {
-  margin: 0;
+  margin: calc(-1 * var(--sk-s2)) 0 0;
   font: var(--sk-type-meta);
   color: var(--sk-muted);
 }
@@ -194,11 +189,6 @@
   justify-self: start;
   width: auto;
   min-width: min(100%, 11rem);
-}
-.sidekick-communications .comm-section {
-  display: grid;
-  gap: var(--sk-s2);
-  margin-block-start: var(--sk-s3);
 }
 .sidekick-communications .comm-section__head {
   margin: 0;
@@ -217,7 +207,9 @@
 }
 /* The glyph on the content edge and the name on 56, as a contact row in Work. */
 .sidekick-communications .comm-links .sk-row-lead {
+  width: auto;
   min-width: 44px;
+  padding-inline-end: var(--sk-s1);
   justify-content: flex-start;
 }
 .sidekick-communications .comm-avatar {
@@ -268,9 +260,6 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.sidekick-communications[data-layout="three"] .comm-note__p {
-  font: var(--sk-type-read);
-}
 .sidekick-communications[data-layout="one"] .comm-note__p--clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -303,6 +292,12 @@
 .sidekick-communications .comm-source a.sk-row-open {
   color: inherit;
   text-decoration: none;
+}
+/* When the source was last read is never cut off at large text. */
+@container sk-frame (max-width: 17.25rem) {
+  .sidekick-communications .comm-source__meta {
+    white-space: normal;
+  }
 }
 .sidekick-communications .comm-source__meta::first-letter {
   text-transform: uppercase;
@@ -375,8 +370,8 @@
   margin-block-start: var(--sk-s2);
 }
 
-/* The property chips, 40 drawn with a 48 target, and the response row: Senare ⌄ left, Löst right. A chip's choices
-   unfold on a row of their own under them. */
+/* The answers, and in the fold the chips that sort the matter, 40 drawn with a 48 target. What a chip unfolds stands on a
+   row of its own under them. */
 .sidekick-communications .comm-chips,
 .sidekick-communications .comm-answers {
   display: flex;
@@ -418,27 +413,11 @@
   > svg {
   transform: rotate(180deg);
 }
-.sidekick-communications .comm-chip-follow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sk-s1);
-}
-.sidekick-communications .comm-chip-follow > svg {
-  width: 16px;
-  height: 16px;
-}
-.sidekick-communications .comm-chip-follow time[data-tone="overdue"] {
-  color: var(--sk-overdue-fg, var(--sk-danger-fg));
-}
 .sidekick-communications .comm-answers > button.comm-later {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.sidekick-communications .comm-answers > button.comm-resolve {
-  margin-inline-start: auto;
-}
-
 /* The matter after Flytta till papperskorgen: the line, Ångra, and where the trash is. */
 .sidekick-communications .comm-trashed {
   display: grid;
@@ -481,8 +460,7 @@
   display: grid;
   gap: var(--sk-s2);
 }
-.sidekick-communications .comm-draft__none > .sk-btn,
-.sidekick-communications .comm-draft-entry > .sk-btn {
+.sidekick-communications .comm-draft__none > .sk-btn {
   justify-self: start;
 }
 /* The heading and its ⋯ on one row; the ⋯'s 44 target hangs into the gutter so the glyph ends on the content edge. */
@@ -584,15 +562,135 @@
   width: 16px;
   height: 16px;
 }
-/* Its button is wide and its text is two sentences: on a phone the button stands under them, not beside a thin column. */
+/* A message with a button: on a phone the button stands under the text, so names and addresses keep the width. */
 @container (max-width: 30rem) {
-  .sidekick-communications .comm-behind {
+  .sidekick-communications .sk-message {
     grid-template-columns: var(--sk-icon, 24px) minmax(0, 1fr);
   }
-  .sidekick-communications .comm-behind > .sk-message__action {
+  .sidekick-communications .sk-message > .sk-message__action {
     grid-column: 2;
     justify-self: start;
   }
+}
+/* The way that is there and not the one to take first: quiet, at the text's edge. */
+.sidekick-communications button.comm-draft__last {
+  justify-self: start;
+  margin-inline-start: calc(-1 * var(--sk-s4));
+}
+/* On a phone the one primary answer takes the width, as the decision at the foot does. */
+.sidekick-communications[data-layout="one"]
+  .comm-draft__actions
+  > .sk-btn--primary {
+  order: -1;
+  flex: 1 1 100%;
+}
+/* ---- The decision: at the foot of the screen while the letter is read ---- */
+/* It says what an approval is about and holds the one button. Over the letter it stands on the page's own ground with a
+   hairline, so no line is read through it; at the letter's end it lies in its place. */
+.sidekick-communications .comm-decide {
+  display: grid;
+  gap: var(--sk-s2);
+  margin-inline: calc(-1 * var(--sk-s2));
+  padding: var(--sk-s2);
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+  background: var(--sk-bg);
+}
+.sidekick-communications .comm-decide {
+  scroll-margin-block-end: var(--sk-notice-bottom, 0px);
+}
+/* Only while the letter keeps enough height over it (read-room.ts); else it waits under the letter. */
+.sk-frame[data-mode="full"] .comm-decide:not([data-flow]) {
+  position: sticky;
+  bottom: var(--sk-notice-bottom, 0px);
+  z-index: 3;
+  /* The band under it, where the host's reply field lies: its own ground too, so no line shows below the button. */
+  box-shadow:
+    0 calc(var(--sk-notice-bottom, 0px) / 2) var(--sk-bg),
+    0 var(--sk-notice-bottom, 0px) var(--sk-bg);
+}
+.sidekick-communications .comm-decide__what {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sk-s2);
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-fg);
+}
+.sidekick-communications .comm-decide > .sk-btn {
+  min-height: 48px;
+  white-space: normal;
+}
+/* The place in the letter that "Read on" brings to the top (use-read-through.ts), clear of the bar over it. */
+.sidekick-communications .comm-letter__at {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  scroll-margin-block-start: calc(var(--sk-sticky-top, 0px) + var(--sk-s3));
+}
+
+/* ---- What the reply answers ---- */
+.sidekick-communications .comm-context {
+  display: grid;
+  gap: var(--sk-s2);
+  min-width: 0;
+  padding-inline-start: var(--sk-s3);
+  border-inline-start: 2px solid var(--sk-border);
+}
+.sidekick-communications button.comm-context__matter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-semibold);
+  text-align: start;
+  cursor: pointer;
+}
+.sidekick-communications .comm-context__matter > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--sk-muted);
+}
+.sidekick-communications .comm-context__note {
+  margin: 0;
+  font: var(--sk-type-body);
+  white-space: pre-line;
+}
+/* A small form that unfolds where the draft stands: what Claude should change, or who the reply goes to. */
+.sidekick-communications .comm-rewrite {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--sk-s2);
+  min-width: 0;
+}
+/* The two answers are equal, as in the text's conflict: in one column each takes the width. */
+.sidekick-communications[data-layout="one"] .comm-rewrite__mine > .sk-btn {
+  width: 100%;
+}
+/* Claude's recipients and subject against the owner's, one address per line as in the field. */
+.sidekick-communications .comm-rewrite__theirs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s1);
+  font: var(--sk-type-body);
+  overflow-wrap: anywhere;
+}
+/* Grows with its lines, so every recipient is in view; where field-sizing is missing it keeps its rows and scrolls. */
+.sidekick-communications .comm-rewrite .comm-textarea {
+  field-sizing: content;
+  min-height: calc(2lh + 2 * var(--sk-s3));
+}
+.sidekick-communications .comm-rewrite > .sk-btn {
+  justify-self: start;
 }
 /* Over the letter once it is approved: whose version it is. */
 .sidekick-communications .comm-draft__version {
@@ -756,6 +854,9 @@
 
 /* ---- The reply as it goes (ADR-015 §3): where it goes, a hairline, the whole text ---- */
 .sidekick-communications .comm-letter {
+  position: relative;
+  /* What the host lays over the foot of the frame, read by use-read-through.ts: nothing under it is in view. */
+  scroll-margin-block-end: var(--sk-notice-bottom, 0px);
   display: grid;
   gap: var(--sk-s3);
   min-width: 0;
@@ -822,7 +923,7 @@
 .sidekick-communications .comm-letter__fact:has(> dd > .comm-letter__more) {
   align-items: baseline;
 }
-/* An address breaks after its @ (draft-letter breakable), and past that only when one part is wider than the phone. */
+/* An address breaks after its @ and before a dot (draft-letter breakable), and past that only when one part is wider than the phone. */
 .sidekick-communications .comm-letter__who {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -912,11 +1013,6 @@
   margin: 0;
   font: var(--sk-type-row);
   font-weight: var(--sk-weight-semibold);
-}
-/* The way past a long list is a whole tap high, and its words line up with the column's edges on either line. */
-.sidekick-communications .comm-files__head > .sk-btn {
-  min-height: var(--sk-tap);
-  margin-inline: calc(var(--sk-s4) * -1);
 }
 .sidekick-communications .comm-files__list {
   display: grid;
@@ -1030,11 +1126,6 @@
 }
 
 /* ---- The inline card ---- */
-/* What a matter asks of the owner, first on the card's row. */
-.sidekick-communications .comm-card .comm-ask {
-  color: var(--sk-fg);
-  font-weight: var(--sk-weight-medium);
-}
 .sidekick-communications .comm-card .sk-card__meta {
   margin: 0;
 }

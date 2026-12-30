@@ -15,14 +15,19 @@ only in `get_item`, marked as data.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
-from typing import Any, Final, Protocol
+from typing import Any, Final, cast
 from uuid import UUID
 
-from sidekick.communications.delivery import DraftView, Evidence, delivery_as_of, draft_view
-from sidekick.communications.delivery_service import DeliveryService, DeliveryStoreProtocol
+from sidekick.communications.delivery import (
+    DraftView,
+    approval_lapsed_at,
+    delivery_as_of,
+    draft_view,
+)
+from sidekick.communications.delivery_service import DeliveryService
 from sidekick.communications.domain import (
     DETAIL_DRAFTS,
     MAX_CLOSED_DRAFTS,
@@ -38,9 +43,7 @@ from sidekick.communications.domain import (
     Item,
     ItemChange,
     ItemState,
-    LinkNames,
     LinkTitles,
-    ReplyTarget,
     Responsibility,
     SourceKind,
     apply_draft_change,
@@ -50,7 +53,6 @@ from sidekick.communications.domain import (
     create_item,
     draft_is_current,
     editor_of,
-    effective_state,
     link_titles_of,
     state_change_for_new,
 )
@@ -64,10 +66,11 @@ from sidekick.communications.payloads import (
 from sidekick.communications.source_service import SourceService
 from sidekick.communications.sources import (
     LATEST_REVIEWS,
-    ContextEntry,
-    Review,
     check_reference_fits,
 )
+from sidekick.communications.store_port import CommunicationStoreProtocol
+from sidekick.communications.turn import QueueKey, TurnReason
+from sidekick.communications.turn_board import TurnBoard, TurnReading
 from sidekick.communications.views import (
     Counts,
     DraftDetail,
@@ -80,7 +83,6 @@ from sidekick.communications.views import (
     QueuePage,
     SavedDraft,
     SavedItem,
-    counts_of,
 )
 from sidekick.priorities.domain import Tier
 from sidekick.references.domain import ExternalReferenceDetails
@@ -113,93 +115,10 @@ NEXT_STEP_LIMIT: Final = 100
 POLL_OVERLAP: Final = timedelta(seconds=10)
 """How far before the poll cursor a poll looks, so a write that committed late is not missed."""
 _LIST_QUERY: Final = "communications:list:v1"
+_TURN_QUERY: Final = "communications:queue:v2"
+_ALL_LIVE: Final = MAX_LIVE_ITEMS + 100
 _POLL_QUERY: Final = "communications:poll:v1"
 DEFAULT_STATES: Final = (ItemState.OPEN, ItemState.DEFERRED)
-
-
-class CommunicationStoreProtocol(DeliveryStoreProtocol, Protocol):
-    def drafted_times(
-        self, session: TxSession, owner_id: UUID, draft_ids: Iterable[UUID]
-    ) -> dict[UUID, datetime]: ...
-    def latest_evidence(
-        self, session: TxSession, owner_id: UUID, draft_ids: Iterable[UUID]
-    ) -> dict[UUID, Evidence]: ...
-    def count_live_items(self, session: TxSession, owner_id: UUID) -> int: ...
-    def ensure_links(
-        self,
-        session: TxSession,
-        owner_id: UUID,
-        contact_id: UUID | None,
-        project_id: UUID | None,
-        task_id: UUID | None,
-    ) -> None: ...
-    def link_names(
-        self,
-        session: TxSession,
-        owner_id: UUID,
-        contact_ids: Collection[UUID],
-        project_ids: Collection[UUID],
-        task_ids: Collection[UUID],
-    ) -> LinkNames: ...
-    def save_item(
-        self, session: TxSession, item: Item, expected_version: int | None = None
-    ) -> None: ...
-    def withdraw_approvals(
-        self, session: TxSession, owner_id: UUID, item_id: UUID, now: datetime
-    ) -> None: ...
-    def list_items(
-        self,
-        session: TxSession,
-        owner_id: UUID,
-        *,
-        states: Collection[ItemState],
-        now: datetime,
-        attention: Attention | None,
-        responsibility: Responsibility | None,
-        contact_id: UUID | None,
-        project_id: UUID | None,
-        source_kind: SourceKind | None,
-        draft_state: DraftState | None,
-        after: tuple[datetime, UUID] | None,
-        limit: int,
-    ) -> list[Item]: ...
-    def priority_tiers(
-        self, session: TxSession, owner_id: UUID, item_ids: Iterable[UUID]
-    ) -> dict[UUID, Tier]: ...
-    def context_counts(
-        self, session: TxSession, owner_id: UUID, item_ids: Collection[UUID], now: datetime
-    ) -> dict[UUID, int]: ...
-    def live_context(
-        self, session: TxSession, owner_id: UUID, item_id: UUID, now: datetime
-    ) -> list[ContextEntry]: ...
-    def reply_target(
-        self, session: TxSession, owner_id: UUID, reference_id: UUID
-    ) -> ReplyTarget: ...
-    def latest_reviews(self, session: TxSession, owner_id: UUID, limit: int) -> list[Review]: ...
-    def summary_rows(self, session: TxSession, owner_id: UUID) -> list[Item]: ...
-    def count_resolved(self, session: TxSession, owner_id: UUID) -> int: ...
-    def open_draft(
-        self, session: TxSession, owner_id: UUID, item_id: UUID, *, lock: bool = ...
-    ) -> Draft | None: ...
-    def open_drafts_of(
-        self, session: TxSession, owner_id: UUID, item_ids: Iterable[UUID]
-    ) -> list[Draft]: ...
-    def drafts_of(
-        self, session: TxSession, owner_id: UUID, item_id: UUID, limit: int
-    ) -> list[Draft]: ...
-    def prune_closed_drafts(
-        self, session: TxSession, owner_id: UUID, item_id: UUID, keep: int
-    ) -> None: ...
-    def changed_since(
-        self, session: TxSession, owner_id: UUID, since: datetime, limit: int
-    ) -> list[Item]: ...
-    def drafts_changed_since(
-        self, session: TxSession, owner_id: UUID, since: datetime, now: datetime, limit: int
-    ) -> list[Draft]: ...
-    def count_ready_drafts(self, session: TxSession, owner_id: UUID, now: datetime) -> int: ...
-    def next_step_items(
-        self, session: TxSession, owner_id: UUID, *, now: datetime, today: date, limit: int
-    ) -> tuple[list[Item], bool]: ...
 
 
 def _next_step_draft(item: Item, view: DraftView | None) -> NextStepDraft | None:
@@ -264,19 +183,11 @@ class CommunicationService:
         self.clock = clock
         self.zone = zone
         self.cursor_codec = cursor_codec
+        self.turns = TurnBoard(store, zone)
         self.sources = SourceService(store, _ServiceClock(self), temporary_sources)
         self.delivery = DeliveryService(store, _ServiceClock(self))
 
     # --- reads ----------------------------------------------------------------------------
-
-    def _counts(self, session: TxSession, owner_id: UUID, now: datetime) -> Counts:
-        return counts_of(
-            self.store.summary_rows(session, owner_id),
-            resolved=self.store.count_resolved(session, owner_id),
-            drafts_ready=self.store.count_ready_drafts(session, owner_id, now),
-            now=now,
-            today=now.astimezone(self.zone).date(),
-        )
 
     def _link_titles(
         self, session: TxSession, actor: Actor, items: Sequence[Item]
@@ -313,16 +224,9 @@ class CommunicationService:
             return {}
         return self.store.priority_tiers(session, actor.user_id, [item.id for item in items])
 
-    def _views(
-        self, session: TxSession, actor: Actor, items: Sequence[Item], now: datetime
-    ) -> list[ItemView]:
-        open_drafts = self.store.open_drafts_of(session, actor.user_id, [item.id for item in items])
-        evidence = self.store.latest_evidence(
-            session, actor.user_id, [draft.id for draft in open_drafts]
-        )
-        drafts = {
-            draft.item_id: draft_view(draft, now, evidence.get(draft.id)) for draft in open_drafts
-        }
+    def _views(self, actor: Actor, items: Sequence[Item], reading: TurnReading) -> list[ItemView]:
+        reading.cover(items)
+        session, now = reading.session, reading.now
         titles = self._link_titles(session, actor, items)
         context = self.store.context_counts(
             session, actor.user_id, [item.id for item in items], now
@@ -331,8 +235,9 @@ class CommunicationService:
         return [
             ItemView(
                 item,
-                effective_state(item, now),
-                drafts.get(item.id),
+                reading.turns[item.id].state,
+                reading.drafts.get(item.id),
+                reading.turns[item.id],
                 links,
                 context.get(item.id, 0),
                 tiers.get(item.id),
@@ -354,9 +259,11 @@ class CommunicationService:
         limit: int = MAX_PAGE,
         cursor: str | None = None,
     ) -> QueuePage:
-        """One page of the owner's matters, newest change first, with the queue's counts.
+        """One page of the owner's matters with the queue's counts.
 
-        `states` are the states a reader sees: a deferred matter whose day has come is open.
+        `states` are the states a reader sees: a deferred matter whose day has come is open. Live
+        matters come in the order of `queue_key` (the owner's move first); a list that includes
+        resolved ones comes newest change first.
         """
 
         actor.require(READ_SCOPE)
@@ -364,21 +271,25 @@ class CommunicationService:
         wanted = tuple(sorted(set(states), key=lambda state: state.value))
         if not wanted:
             raise InvalidInputError("states must not be empty")
+        by_turn = ItemState.RESOLVED not in wanted
         key = (
-            f"{_LIST_QUERY}:{','.join(state.value for state in wanted)}:"
+            f"{_TURN_QUERY if by_turn else _LIST_QUERY}:"
+            f"{','.join(state.value for state in wanted)}:"
             f"{attention.value if attention else '-'}:"
             f"{responsibility.value if responsibility else '-'}:{contact_id or '-'}:"
             f"{project_id or '-'}:{source_kind.value if source_kind else '-'}:"
             f"{draft_state.value if draft_state else '-'}"
         )
-        after = self.cursor_codec.decode_keyset(actor.user_id, cursor, key, kinds=(datetime, UUID))
-        position = None if after is None else (_moment(after[0]), _uuid(after[1]))
+        kinds = (int, int, int, int, UUID) if by_turn else (datetime, UUID)
+        after = self.cursor_codec.decode_keyset(actor.user_id, cursor, key, kinds=kinds)
+        position = None if after is None or by_turn else (_moment(after[0]), _uuid(after[1]))
         now = self.clock.now()
 
         def read(session: TxSession) -> QueuePage:
             # The marker is taken first: a change made while the page is read is then also
             # reported by the first poll, never lost between the two.
             marker = self._poll_cursor(actor.user_id, now)
+            reading = self.turns.read(session, actor.user_id, now)
             rows = self.store.list_items(
                 session,
                 actor.user_id,
@@ -391,18 +302,22 @@ class CommunicationService:
                 source_kind=source_kind,
                 draft_state=draft_state,
                 after=position,
-                limit=limit + 1,
+                limit=_ALL_LIVE if by_turn else limit + 1,
+                brought_back=reading.brought_back(),
             )
-            page, next_cursor = paginate(
-                rows,
-                limit,
-                lambda last: self.cursor_codec.encode_keyset(
-                    actor.user_id, (last.changed_at, last.id), key
-                ),
-            )
+            if by_turn:
+                page, next_cursor = self._turn_page(actor, reading, rows, after, key, limit)
+            else:
+                page, next_cursor = paginate(
+                    rows,
+                    limit,
+                    lambda last: self.cursor_codec.encode_keyset(
+                        actor.user_id, (last.changed_at, last.id), key
+                    ),
+                )
             return QueuePage(
-                items=self._views(session, actor, page, now),
-                counts=self._counts(session, actor.user_id, now),
+                items=self._views(actor, page, reading),
+                counts=reading.counts(),
                 next_cursor=next_cursor,
                 cursor=marker,
                 issued_at=now,
@@ -410,6 +325,33 @@ class CommunicationService:
             )
 
         return self.store.transaction(read)
+
+    def _turn_page(
+        self,
+        actor: Actor,
+        reading: TurnReading,
+        rows: Sequence[Item],
+        after: tuple[object, ...] | None,
+        key: str,
+        limit: int,
+    ) -> tuple[list[Item], str | None]:
+        """A page of the live matters in the queue's order, after the cursor's position."""
+
+        ranked = reading.ranked(rows)
+        if after is not None:
+            ranked = [pair for pair in ranked if pair[0] > cast("QueueKey", after)]
+        page, next_cursor = paginate(
+            ranked, limit, lambda last: self.cursor_codec.encode_keyset(actor.user_id, last[0], key)
+        )
+        return [item for _, item in page], next_cursor
+
+    def turn_counts(self, actor: Actor, *, now: datetime) -> Counts:
+        """The queue's counts alone, for Start: the same rule as the queue itself."""
+
+        actor.require(READ_SCOPE)
+        return self.store.transaction(
+            lambda session: self.turns.read(session, actor.user_id, now).counts()
+        )
 
     def next_step_matters(
         self, actor: Actor, *, now: datetime, today: date
@@ -426,15 +368,16 @@ class CommunicationService:
         actor.require(READ_SCOPE)
 
         def read(session: TxSession) -> tuple[list[NextStepMatter], bool]:
-            items, capped = self.store.next_step_items(
-                session, actor.user_id, now=now, today=today, limit=NEXT_STEP_LIMIT
+            found, _ = self.store.next_step_items(
+                session, actor.user_id, now=now, today=today, limit=_ALL_LIVE
             )
-            drafts = {
-                draft.item_id: draft_view(draft, now)
-                for draft in self.store.open_drafts_of(
-                    session, actor.user_id, [item.id for item in items]
-                )
-            }
+            reading = self.turns.read(session, actor.user_id, now)
+            reading.cover(found)
+            turns, drafts = reading.turns, reading.drafts
+            # A matter that a sent reply has answered is nobody's next step; those are left out
+            # before the cap, so they do not crowd out the others.
+            found = [item for item in found if turns[item.id].reason is not TurnReason.REPLY_SENT]
+            items, capped = found[:NEXT_STEP_LIMIT], len(found) > NEXT_STEP_LIMIT
             saved = self.store.drafted_times(
                 session,
                 actor.user_id,
@@ -446,8 +389,11 @@ class CommunicationService:
                     id=item.id,
                     title=item.title,
                     responsibility=item.responsibility,
-                    state=effective_state(item, now),
-                    follow_up_on=item.follow_up_on,
+                    state=turns[item.id].state,
+                    # A day that has come and was answered is no longer a follow-up.
+                    follow_up_on=item.follow_up_on
+                    if turns[item.id].follow_up_due or _is_ahead(item.follow_up_on, today)
+                    else None,
                     task_id=item.task_id,
                     last_checked_at=item.last_checked_at,
                     tier=tiers.get(item.id),
@@ -481,10 +427,14 @@ class CommunicationService:
             pointers = self.store.pointers(
                 session, actor.user_id, named | ({reference_id} if reference_id else set())
             )
+            reading = self.turns.read(session, actor.user_id, now)
+            reading.cover([item])
+            turn = reading.turns[item.id]
             return ItemDetail(
                 item,
-                effective_state(item, now),
+                turn.state,
                 details,
+                turn,
                 now,
                 links,
                 pointer=pointers.get(reference_id) if reference_id else None,
@@ -503,8 +453,8 @@ class CommunicationService:
             delivery_as_of(attempt, now)
             for attempt in self.store.attempts_of(session, actor.user_id, draft.id)
         )
-        evidence = attempts[0].evidence if attempts else None
-        return DraftDetail(draft_view(draft, now, evidence), attempts)
+        latest = attempts[0] if attempts else None
+        return DraftDetail(draft_view(draft, now, latest), attempts)
 
     def _poll_cursor(self, owner_id: UUID, now: datetime) -> str:
         return self.cursor_codec.encode_position(owner_id, now.isoformat(), _POLL_QUERY)
@@ -526,10 +476,14 @@ class CommunicationService:
         since = self._decode_poll_cursor(actor.user_id, cursor)
 
         def read(session: TxSession) -> PollResult:
-            counts = self._counts(session, actor.user_id, now)
+            reading = self.turns.read(session, actor.user_id, now)
+            counts = reading.counts()
             marker = self._poll_cursor(actor.user_id, now)
             if since is None:
                 return PollResult(cursor=marker, counts=counts)
+            # What time alone changes leaves no row to list: the room reads the queue again.
+            if reading.changed_by_time(since):
+                return PollResult(cursor=marker, counts=counts, resync=True)
             bound = since - POLL_OVERLAP
             changed = self.store.changed_since(session, actor.user_id, bound, POLL_LIMIT + 1)
             drafts = self.store.drafts_changed_since(
@@ -538,13 +492,22 @@ class CommunicationService:
             if len(changed) > POLL_LIMIT or len(drafts) > POLL_LIMIT:
                 return PollResult(cursor=marker, counts=counts, resync=True)
             live = [item for item in changed if item.trashed_at is None]
-            evidence = self.store.latest_evidence(
+            # A lapsed approval changes the turn without a write, so its matter is listed too.
+            listed = {item.id for item in changed}
+            live += [
+                self.store.get_item(session, actor.user_id, draft.item_id)
+                for draft in drafts
+                if draft.item_id not in listed and approval_lapsed_at(draft, now) is not None
+            ]
+            if len(live) > POLL_LIMIT:
+                return PollResult(cursor=marker, counts=counts, resync=True)
+            latest = self.store.latest_attempts(
                 session, actor.user_id, [draft.id for draft in drafts]
             )
             return PollResult(
                 cursor=marker,
-                items=self._views(session, actor, live, now),
-                drafts=[draft_view(draft, now, evidence.get(draft.id)) for draft in drafts],
+                items=self._views(actor, live, reading),
+                drafts=[draft_view(draft, now, latest.get(draft.id)) for draft in drafts],
                 removed=[item.id for item in changed if item.trashed_at is not None],
                 counts=counts,
             )
@@ -629,7 +592,7 @@ class CommunicationService:
                 self.store.get_item(session, actor.user_id, UUID(str(entry["id"])))
                 for entry in entries
             ]
-            views = self._views(session, actor, items, now)
+            views = self._views(actor, items, self.turns.read(session, actor.user_id, now))
             return [
                 SavedItem(view, bool(entry["created"]), bool(entry["changed"]))
                 for view, entry in zip(views, entries, strict=True)
@@ -889,6 +852,9 @@ class _SaveRun:
         self.created += 1
         self.store.save_item(self.session, item)
         self._audit(item, "created")
+        self.service.turns.note_created(
+            self.session, item, now=self.now, correlation_id=self.correlation_id
+        )
         self.results.append((item.id, True, True))
 
     def _change(self, item_id: UUID, row: ItemSave) -> None:
@@ -919,7 +885,15 @@ class _SaveRun:
                 self.store.withdraw_approvals(
                     self.session, self.actor.user_id, updated.id, self.now
                 )
-        self.results.append((item_id, False, updated is not current))
+        noted = self.service.turns.note_changed(
+            self.session,
+            current,
+            updated,
+            row.change,
+            now=self.now,
+            correlation_id=self.correlation_id,
+        )
+        self.results.append((item_id, False, updated is not current or noted))
 
     def _drop_context_when_left(self, before: Item, after: Item) -> None:
         """Source text does not outlive what it was kept for: it is erased outright (never through
@@ -959,6 +933,10 @@ class _SaveRun:
 
 def _resolves(before: Item, after: Item) -> bool:
     return after.state is ItemState.RESOLVED and before.state is not ItemState.RESOLVED
+
+
+def _is_ahead(day: date | None, today: date) -> bool:
+    return day is not None and day > today
 
 
 def _moment(value: object) -> datetime:

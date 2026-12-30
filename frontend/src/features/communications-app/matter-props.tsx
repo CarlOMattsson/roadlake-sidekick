@@ -1,11 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { buttonClass } from "../mcp-apps/ui/button";
 import { ChipChoices } from "../mcp-apps/ui/chip-choices";
-import { DueText } from "../mcp-apps/ui/due-text";
-import { ClockIcon } from "../mcp-apps/ui/icons";
-import { dayAfter, dayText, nextMonday, weekdaysAfter } from "./days";
+import { useUncertainWrite } from "../mcp-apps/uncertain-writes";
+import { dayAfter, dayText, isDue, nextMonday, weekdaysAfter } from "./days";
 import type { CommunicationsLabels } from "./labels";
+import { RowMeta, rowLines } from "./queue-row";
+import { turnOf } from "./queue-state";
 import {
   ATTENTIONS,
   RESPONSIBILITIES,
@@ -24,8 +25,6 @@ type Write = (
 /** The quick days of a date choice, as the owner's calendar days. */
 function quickDay(choice: string): string | undefined {
   switch (choice) {
-    case "today":
-      return dayAfter(0);
     case "tomorrow":
       return dayAfter(1);
     case "threeDays":
@@ -86,7 +85,7 @@ function DayField({
   );
 }
 
-/** Where a matter that is not open stands: when it comes back, or when it was resolved and that nothing is followed up. */
+/** Where the matter stands, in the words of its row in the queue: its links and its source are said further down. */
 export function MatterState({
   item,
   labels,
@@ -94,91 +93,63 @@ export function MatterState({
   item: ItemDetail;
   labels: CommunicationsLabels;
 }) {
-  const day = (value: string) => dayText(value, labels.dateLocale);
-  if (item.state === "open") return null;
+  const uncertain = useUncertainWrite("decide_communication_draft", item.id);
+  const { status, parts } = rowLines(
+    { ...item, contact_name: null },
+    labels,
+    undefined,
+    uncertain,
+  );
+  // In the queue the group's heading says that it waits on others; here the line does.
+  const standing =
+    status ??
+    (item.state === "open" && turnOf(item) === "others"
+      ? { text: labels.turns.others }
+      : null);
   return (
     <>
-      <p className="comm-item__meta">
-        {item.state === "deferred" && item.deferred_until
-          ? labels.stateLine.deferred(day(item.deferred_until))
-          : item.resolved_at
-            ? labels.stateLine.resolved(day(item.resolved_at))
-            : labels.states[item.state]}
-      </p>
+      <div className="comm-item__meta">
+        <RowMeta status={standing} parts={parts} context={[]} />
+      </div>
       {item.state === "resolved" && item.follow_up_on ? (
         <p className="comm-hint">
-          {labels.matterView.followUpEnded(day(item.follow_up_on))}
+          {labels.matterView.followUpEnded(
+            dayText(item.follow_up_on, labels.dateLocale),
+          )}
         </p>
       ) : null}
     </>
   );
 }
 
-/**
- * The matter's property chips (design 2026-12-01 §2.3.6, the design system's egenskapschip): what it needs, who acts
- * and when to follow up, each "{value} ⌄" unfolding its choices as chips with a tick on the current one (`ChipChoices`,
- * as in Work). They replace the two selects and the date field. Moving the turn to someone else without a follow-up
- * day proposes one three weekdays on (`onWho` says what was written, for the receipt).
- */
+/** What it needs and who acts, as chips that unfold their choices: how the matter is sorted, under "More about it". */
 export function MatterChips({
   item,
   labels,
   busy,
-  replySent = false,
   write,
-  onWho,
+  onWait,
 }: {
   item: ItemDetail;
   labels: CommunicationsLabels;
   busy: boolean;
-  /** The matter's reply has been sent: "Needs a reply" is then what it needed, and the chip asks what it needs now. */
-  replySent?: boolean;
   write: Write;
-  /** The turn moved; `followUp` is the day proposed with it, if one was. */
-  onWho: (from: Responsibility, followUp: string | undefined) => void;
+  /** The turn goes to someone else, as the button Waiting on others does. */
+  onWait: () => void;
 }) {
   const m = labels.matterView;
-  const [picking, setPicking] = useState(false);
-  const answered = replySent && item.attention === "needs_reply";
-  const needs = answered ? m.needsNow : labels.attention[item.attention];
-  const follow = item.follow_up_on;
-  const followText = follow ? dayText(follow, labels.dateLocale) : "";
-  const dayChoices = [
-    { value: "today", label: m.days.today },
-    { value: "tomorrow", label: m.days.tomorrow },
-    { value: "threeDays", label: m.days.threeDays },
-    { value: "nextWeek", label: m.days.nextWeek },
-    { value: "pick", label: m.days.pick },
-    ...(follow ? [{ value: "none", label: m.days.none }] : []),
-  ];
-  function chooseFollow(choice: string) {
-    if (choice === "pick") return setPicking(true);
-    setPicking(false);
-    if (choice === "none") return void write({}, ["follow_up_on"]);
-    const day = quickDay(choice);
-    if (day && day !== follow) void write({ follow_up_on: day });
-  }
-  async function chooseWho(next: string) {
-    const to = next as Responsibility;
-    const from = item.responsibility;
-    const proposed = to === "other" && !follow ? weekdaysAfter(3) : undefined;
-    const result = await write({
-      responsibility: to,
-      ...(proposed ? { follow_up_on: proposed } : {}),
-    });
-    if (result === "saved") onWho(from, proposed);
-  }
+  const needs = labels.attention[item.attention];
   return (
     <div className="comm-chips">
       <ChipChoices
-        name={answered ? needs : `${m.changeNeeds}: ${needs}`}
+        name={`${m.changeNeeds}: ${needs}`}
         text={needs}
         groupLabel={labels.needs}
         options={ATTENTIONS.map((value) => ({
           value,
           label: labels.attention[value],
         }))}
-        value={answered ? "" : item.attention}
+        value={item.attention}
         busy={busy}
         onChoose={(value) => void write({ attention: value as Attention })}
       />
@@ -192,50 +163,74 @@ export function MatterChips({
         }))}
         value={item.responsibility}
         busy={busy}
-        onChoose={(value) => void chooseWho(value)}
+        onChoose={(value) => {
+          if (value === "other") onWait();
+          else void write({ responsibility: value as Responsibility });
+        }}
       />
-      <ChipChoices
-        name={follow ? `${m.changeFollowUp}: ${followText}` : m.followUp}
-        text={
-          <span className="comm-chip-follow">
-            <ClockIcon />
-            {m.followUp}
-            {follow ? (
-              <>
-                {" "}
-                <DueText dueAt={follow} dateLocale={labels.dateLocale} />
-              </>
-            ) : null}
-          </span>
-        }
-        groupLabel={m.followUp}
-        options={dayChoices}
-        value=""
-        busy={busy}
-        onChoose={chooseFollow}
-      />
-      {picking ? (
-        <div className="comm-chips__day">
-          <DayField
-            label={m.followUp}
-            value={follow ?? dayAfter(1)}
-            busy={busy}
-            onDay={(day) => {
-              setPicking(false);
-              void write({ follow_up_on: day });
-            }}
-            onClose={() => setPicking(false)}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }
 
+/** What was written, for the receipt, and the write that takes it back. */
+export type Answered = {
+  message: string;
+  undo: { changes: ItemChanges; clear?: ItemChangeRow["clear"] };
+};
+
+/** The write that puts back what an answer changed, and nothing else. A reply that was sent had given the turn away. */
+function restoring(
+  item: ItemDetail,
+  changes: ItemChanges,
+  clear: ItemChangeRow["clear"] = [],
+): Answered["undo"] {
+  const touchesDay = "follow_up_on" in changes || clear.length > 0;
+  return {
+    changes: {
+      ...(changes.state
+        ? {
+            state: item.state,
+            ...(item.state === "deferred" && item.deferred_until
+              ? { deferred_until: item.deferred_until }
+              : {}),
+          }
+        : {}),
+      ...(changes.responsibility
+        ? {
+            responsibility:
+              turnOf(item) === "others" ? "other" : item.responsibility,
+          }
+        : {}),
+      ...(touchesDay && item.follow_up_on
+        ? { follow_up_on: item.follow_up_on }
+        : {}),
+    },
+    ...(touchesDay && !item.follow_up_on ? { clear: ["follow_up_on"] } : {}),
+  };
+}
+
+/** Puts the matter on someone else; with no day of its own it comes back in three weekdays. */
+export function waitingOn(
+  item: ItemDetail,
+  labels: CommunicationsLabels,
+): { changes: ItemChanges } & Answered {
+  const day =
+    item.follow_up_on && !isDue(item.follow_up_on)
+      ? item.follow_up_on
+      : weekdaysAfter(3);
+  const changes: ItemChanges = { responsibility: "other", follow_up_on: day };
+  return {
+    changes,
+    undo: restoring(item, changes),
+    message: labels.matterView.waiting(dayText(day, labels.dateLocale)),
+  };
+}
+
 /**
- * The response row of the decision card (design 2026-12-01 §2.3.7): "Senare ⌄" on the left (secondary: Imorgon,
- * Nästa vecka, Välj datum) and "Löst" on the right, the matter's one primary button. Under Later and Resolved the
- * answer is "Öppna igen". `onAnswered` says what was written, for the receipt.
+ * What the owner can answer with. A matter on the owner is resolved, handed to someone else or put aside; one that waits
+ * on someone is taken back when they have answered, or resolved. There is one date in both, the day it comes back: a
+ * matter on the owner leaves the list until then, one on others stands under them. Under Later and Resolved the answer
+ * is Open again.
  */
 export function MatterAnswers({
   item,
@@ -251,15 +246,22 @@ export function MatterAnswers({
   /** A reply waits for the owner or is on its way: its own answer is then the screen's one primary. */
   draftWaits?: boolean;
   write: Write;
-  onAnswered: (changes: ItemChanges) => void;
+  onAnswered: (answered: Answered) => void;
 }) {
   const m = labels.matterView;
-  const id = useId();
   const [picking, setPicking] = useState(false);
-  async function answer(changes: ItemChanges) {
+  const waits = item.responsibility === "other" || turnOf(item) === "others";
+  const follow = item.follow_up_on;
+  const text = (day: string) => dayText(day, labels.dateLocale);
+  async function answer(
+    message: string,
+    changes: ItemChanges,
+    clear?: ItemChangeRow["clear"],
+  ) {
     setPicking(false);
-    const result = await write(changes);
-    if (result === "saved") onAnswered(changes);
+    const undo = restoring(item, changes, clear);
+    const result = await write(changes, clear);
+    if (result === "saved") onAnswered({ message, undo });
   }
   if (item.state !== "open")
     return (
@@ -268,43 +270,90 @@ export function MatterAnswers({
           type="button"
           className="sk-btn sk-btn--secondary sk-btn--compact"
           disabled={busy}
-          onClick={() => void answer({ state: "open" })}
+          onClick={() => void answer(m.reopened, { state: "open" })}
         >
           {labels.reopen}
         </button>
       </div>
     );
+  function backOn(day: string) {
+    if (waits) void answer(m.back(text(day)), { follow_up_on: day });
+    else
+      void answer(
+        m.deferred(text(day)),
+        { state: "deferred", deferred_until: day },
+        follow ? ["follow_up_on"] : undefined,
+      );
+  }
+  const button = (
+    variant: "primary" | "secondary",
+    label: string,
+    onClick: () => void,
+  ) => (
+    <button
+      type="button"
+      className={buttonClass(variant, "sk-btn--compact")}
+      disabled={busy}
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  );
+  const main = draftWaits ? "secondary" : "primary";
+  const resolve = button(
+    waits ? "secondary" : main,
+    labels.markResolved,
+    () => void answer(m.resolved, { state: "resolved" }),
+  );
   return (
-    <div className="comm-answers" id={id}>
+    <div className="comm-answers">
+      {waits ? (
+        <>
+          {button(
+            main,
+            m.answered,
+            () =>
+              void answer(
+                m.backOnYou,
+                { responsibility: "me" },
+                follow ? ["follow_up_on"] : undefined,
+              ),
+          )}
+          {resolve}
+        </>
+      ) : (
+        <>
+          {resolve}
+          {button("secondary", labels.turns.others, () => {
+            const { changes, message } = waitingOn(item, labels);
+            void answer(message, changes);
+          })}
+        </>
+      )}
       <ChipChoices
         name={m.later}
-        text={m.later}
+        text={
+          waits && follow && !isDue(follow) ? m.back(text(follow)) : m.later
+        }
         groupLabel={m.laterGroup}
         chipClassName="sk-btn sk-btn--secondary sk-btn--compact comm-later"
         options={[
           { value: "tomorrow", label: m.days.tomorrow },
+          { value: "threeDays", label: m.days.threeDays },
           { value: "nextWeek", label: m.days.nextWeek },
           { value: "pick", label: m.days.pick },
+          ...(waits && follow ? [{ value: "none", label: m.days.none }] : []),
         ]}
         value=""
         busy={busy}
         onChoose={(choice) => {
           if (choice === "pick") return setPicking(true);
+          if (choice === "none")
+            return void answer(m.days.none, {}, ["follow_up_on"]);
           const day = quickDay(choice);
-          if (day) void answer({ state: "deferred", deferred_until: day });
+          if (day) backOn(day);
         }}
       />
-      <button
-        type="button"
-        className={buttonClass(
-          draftWaits ? "secondary" : "primary",
-          "sk-btn--compact comm-resolve",
-        )}
-        disabled={busy}
-        onClick={() => void answer({ state: "resolved" })}
-      >
-        {labels.markResolved}
-      </button>
       {picking ? (
         <div className="comm-chips__day">
           <DayField
@@ -312,9 +361,7 @@ export function MatterAnswers({
             min={dayAfter(1)}
             value={dayAfter(1)}
             busy={busy}
-            onDay={(day) =>
-              void answer({ state: "deferred", deferred_until: day })
-            }
+            onDay={backOn}
             onClose={() => setPicking(false)}
           />
         </div>

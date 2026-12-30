@@ -4,19 +4,26 @@ import { appLocale } from "../mcp-apps/app-locale";
 import { roomEnabled } from "../mcp-apps/enabled-rooms";
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import type { RoomTarget } from "../mcp-apps/room-types";
-import { BackHeader } from "../mcp-apps/ui/back-header";
+import { LayerBack } from "../mcp-apps/ui/back-header";
 import { controlEntry } from "../mcp-apps/ui/control-entry";
-import { MoreIcon } from "../mcp-apps/ui/icons";
-import { Menu, MenuItem, menuButtonKeys } from "../mcp-apps/ui/menu";
+import { Fold } from "../mcp-apps/ui/fold";
+import { MoreIcon, PlusIcon } from "../mcp-apps/ui/icons";
+import { menuButtonKeys } from "../mcp-apps/ui/menu";
 import { MessageBox } from "../mcp-apps/ui/message-box";
 import { ReceiptBar, useReceipt } from "../mcp-apps/ui/receipt";
 import { ErrorNotice, SkeletonRows } from "../mcp-apps/ui/states";
 import { endReplyHandovers } from "./claude-handover";
-import { dayText } from "./days";
 import type { CommunicationsLabels } from "./labels";
 import { LinkSheet } from "./link-picker";
-import { LinksSection, linksOf } from "./links-section";
-import { MatterAnswers, MatterChips, MatterState } from "./matter-props";
+import { LINK_FIELD, LinksSection, linksOf } from "./links-section";
+import {
+  MatterAnswers,
+  MatterChips,
+  MatterState,
+  waitingOn,
+  type Answered,
+} from "./matter-props";
+import { MatterMenu } from "./matter-menu";
 import { MatterNote, TitleEdit } from "./matter-note";
 import { SourceSection } from "./source-section";
 import {
@@ -25,6 +32,7 @@ import {
   TrashedLine,
   useFindTrashed,
 } from "./trashed-matter";
+import { undoOfMade, useMakeTask } from "./use-make-task";
 import { useMatterEdits } from "./use-matter-edits";
 import {
   isStale,
@@ -32,15 +40,9 @@ import {
   type ItemChangeRow,
   ItemChanges,
   LinkKind,
+  MadeTask,
 } from "./transport";
 import type { OpenItem } from "./use-open-item";
-
-/** The field of a matter that holds each kind of link. */
-const LINK_FIELD = {
-  contact: "contact_id",
-  project: "project_id",
-  task: "task_id",
-} as const satisfies Record<LinkKind, string>;
 
 type WriteOutcome = "saved" | "stale" | "failed" | undefined;
 
@@ -48,14 +50,13 @@ type WriteOutcome = "saved" | "stale" | "failed" | undefined;
 type Trashed = { id: string; version: number; busy: boolean; failed: boolean };
 
 /**
- * The matter (design 2026-12-01 §2.3): it reads like a letter and is decided like a decision card. The title (a tap
- * edits it), who and what it is about as rows that open the record, where it stands as read text, the source it lives
- * in with its temporary text (source-section.tsx), the reply draft as
- * its own card (`draft`, one column), the property chips, and the answers Later ⌄ and Resolved. Its ⋯ holds Edit,
- * Link …, one Remove link per link, Move to trash and Memory and control. Every write goes at the
- * version read; one someone else got in first reads the matter again and says so, and a note being written stays. A
- * matter thrown away elsewhere while something was being written shows as in the trash, with Ångra and that text.
- * Each change is confirmed in the receipt bar at the view's foot, with Ångra where it can be undone.
+ * The matter, in the order it is answered: the title (a tap edits it) and where it stands, what it is about (the note, the
+ * source it lives in and its temporary text), the reply as its own card (`draft`, one column) or the draft itself
+ * (`children`, two panes), then the owner's answers. The records it is linked to and "Make a task" follow, and how it is
+ * sorted waits in a fold. Its ⋯ holds Edit, Link …, one Remove link per link, Move to trash and Memory and control. Every
+ * write goes at the version read; one someone else got in first reads the matter again and says so, and a note being
+ * written stays. A matter thrown away elsewhere while something was being written shows as in the trash, with Undo and
+ * that text. Each change is confirmed in the receipt bar at the view's foot, with Undo where it can be undone.
  */
 export function ItemPane({
   labels,
@@ -63,7 +64,7 @@ export function ItemPane({
   id: matterId,
   open,
   api,
-  onBack,
+  backRow,
   onClose,
   trashedElsewhere,
   onNavigate,
@@ -73,7 +74,6 @@ export function ItemPane({
   onWritten,
   draft,
   draftWaits,
-  replySent,
   unsavedReply,
   children,
 }: {
@@ -85,10 +85,10 @@ export function ItemPane({
   /** What the matter reaches beyond itself: the link search, a new Task, the trash. Each absent where the host lacks it. */
   api: Pick<
     CommunicationsTransport,
-    "search" | "createTask" | "trash" | "eraseSourceText"
+    "search" | "createTask" | "trashTask" | "trash" | "eraseSourceText"
   >;
-  /** The phone's way back to the queue; absent beside the queue. */
-  onBack?: () => void;
+  /** One column: the Back row. No `onBack` where the matter was opened from outside the room: the shell's leads out. */
+  backRow?: { label: string; onBack?: () => void };
   /** Leaves the matter, at every width. */
   onClose: () => void;
   /** The queue has heard that the matter is in the trash: then a matter that cannot be read is there. */
@@ -100,12 +100,10 @@ export function ItemPane({
   /** One column (a phone): the source text starts folded, so the matter stays on one screen. */
   narrow: boolean;
   onWritten: () => void;
-  /** The draft's card (one column), between the note and the chips. */
+  /** The draft's card (one column), after what the matter is about. */
   draft?: ReactNode;
   /** A reply waits for the owner or is on its way. */
   draftWaits?: boolean;
-  /** The matter's latest reply has been sent. */
-  replySent?: boolean;
   /** The reply's text while it is not saved. */
   unsavedReply?: string;
   /** The draft under the matter (two panes). */
@@ -119,6 +117,7 @@ export function ItemPane({
   const [outcome, setOutcome] = useState<WriteOutcome>(undefined);
   const [menuOpen, setMenuOpen] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [details, setDetails] = useState(false);
   const [trashed, setTrashed] = useState<Trashed | undefined>(undefined);
   const [trashFailed, setTrashFailed] = useState(false);
   const [eraseFailed, setEraseFailed] = useState(false);
@@ -144,9 +143,7 @@ export function ItemPane({
     </button>
   ) : null;
   // On a phone the Back to the queue with ⋯; beside the queue ⋯ stands at the title's end.
-  const head = onBack ? (
-    <BackHeader label={labels.back} onBack={onBack} actions={more} />
-  ) : null;
+  const head = backRow ? <LayerBack {...backRow} actions={more} /> : null;
   async function write(
     changes: ItemChanges,
     clear?: ItemChangeRow["clear"],
@@ -180,11 +177,14 @@ export function ItemPane({
     setMenuOpen(false);
     edits.editTitle();
   };
-  /** Links `kind` to `to` (or removes it), with Ångra back to the link it had. */
+  /** Links `kind` to `to` (or removes it), with Ångra (`undo`) back to the link it had. */
   async function relink(
     kind: LinkKind,
     to: string | null,
     message: string,
+    undo: (unlink: () => Promise<unknown>) => (() => unknown) | undefined = (
+      unlink,
+    ) => unlink,
   ): Promise<"saved" | "stale" | "failed"> {
     if (!item) return "failed";
     const field = LINK_FIELD[kind];
@@ -192,15 +192,34 @@ export function ItemPane({
     const result = await (to ? write({ [field]: to }) : write({}, [field]));
     if (result !== "saved") return result;
     setLinking(false);
+    const onUndo = undo(() =>
+      before ? write({ [field]: before }) : write({}, [field]),
+    );
+    receipt.show({ message, undo: onUndo && { label: labels.undo, onUndo } });
+    return result;
+  }
+  const linkMade = (made: MadeTask, name: string) =>
+    relink("task", made.id, m.taskMade(name), (unlink) =>
+      undoOfMade(made, api.trashTask, {
+        unlink,
+        busy: setBusy,
+        kept: (again) =>
+          receipt.show({
+            message: m.taskKept(name),
+            tone: "warning",
+            ...(again ? { undo: { label: labels.undo, onUndo: again } } : {}),
+          }),
+      }),
+    );
+  const task = useMakeTask(item, api.createTask, linkMade);
+  function answered({ message, undo }: Answered) {
     receipt.show({
       message,
       undo: {
         label: labels.undo,
-        onUndo: () =>
-          before ? write({ [field]: before }) : write({}, [field]),
+        onUndo: () => write(undo.changes, undo.clear),
       },
     });
-    return result;
   }
   async function trash() {
     if (!item || !api.trash) return;
@@ -307,11 +326,17 @@ export function ItemPane({
         <MessageBox
           severity="info"
           title={trashedElsewhere ? m.trashed : labels.itemGone}
-          action={{ label: labels.toList, onClick: onClose }}
+          action={
+            trashedElsewhere
+              ? { label: labels.toList, onClick: onClose }
+              : { label: labels.retry, onClick: open.reload }
+          }
         >
-          {trashedElsewhere && roomEnabled("control")
-            ? m.trashedWhere(controlEntry(appLocale()).label)
-            : null}
+          {!trashedElsewhere
+            ? labels.itemGoneBody
+            : roomEnabled("control")
+              ? m.trashedWhere(controlEntry(appLocale()).label)
+              : null}
         </MessageBox>
         <KeptText unsaved={unsaved} labels={labels} />
       </div>
@@ -337,66 +362,32 @@ export function ItemPane({
     );
 
   const links = linksOf(item, labels);
-  const control =
-    onNavigate && roomEnabled("control") ? controlEntry(appLocale()) : null;
   const linkable = Boolean(api.search);
   return (
     <article className="comm-item" aria-labelledby={`${id}-title`}>
       {head}
       {menuOpen ? (
-        <Menu
+        <MatterMenu
           id={`${id}-menu`}
           anchor={moreButton}
+          labels={labels}
+          links={links}
+          busy={busy}
           onClose={() => setMenuOpen(false)}
-        >
-          <MenuItem label={m.edit} disabled={busy} onChoose={editTitle} />
-          {linkable ? (
-            <MenuItem
-              label={m.linkMenu}
-              disabled={busy}
-              onChoose={() => {
-                setMenuOpen(false);
-                setLinking(true);
-              }}
-            />
-          ) : null}
-          {links.map((link) => (
-            <MenuItem
-              key={link.kind}
-              label={labels.removeLink(link.name)}
-              disabled={busy}
-              onChoose={() => {
-                setMenuOpen(false);
-                moreButton.current?.focus();
-                void relink(link.kind, null, m.unlinked(link.name));
-              }}
-            />
-          ))}
-          {api.eraseSourceText && open.sourceText.rows.length > 0 ? (
-            <MenuItem
-              label={labels.source.clear}
-              disabled={busy}
-              onChoose={() => void eraseSourceText()}
-            />
-          ) : null}
-          {api.trash ? (
-            <MenuItem
-              label={m.trash}
-              disabled={busy}
-              danger
-              onChoose={() => void trash()}
-            />
-          ) : null}
-          {control ? (
-            <MenuItem
-              label={control.label}
-              onChoose={() => {
-                setMenuOpen(false);
-                onNavigate?.(control.target);
-              }}
-            />
-          ) : null}
-        </Menu>
+          onEdit={editTitle}
+          onLink={linkable ? () => setLinking(true) : undefined}
+          onUnlink={(link) => {
+            moreButton.current?.focus();
+            void relink(link.kind, null, m.unlinked(link.name));
+          }}
+          onErase={
+            api.eraseSourceText && open.sourceText.rows.length > 0
+              ? () => void eraseSourceText()
+              : undefined
+          }
+          onTrash={api.trash ? () => void trash() : undefined}
+          onNavigate={onNavigate}
+        />
       ) : null}
       {title !== undefined ? (
         <TitleEdit
@@ -422,7 +413,7 @@ export function ItemPane({
           <span className="comm-hidden" id={`${id}-title-edit`}>
             {m.edit}
           </span>
-          {onBack ? null : more}
+          {backRow ? null : more}
         </div>
       )}
       <MatterState item={item} labels={labels} />
@@ -431,13 +422,6 @@ export function ItemPane({
           {note !== undefined ? labels.itemChangedBody : null}
         </MessageBox>
       ) : null}
-      <LinksSection
-        item={item}
-        labels={labels}
-        busy={busy}
-        onNavigate={onNavigate}
-        onLink={linkable ? () => setLinking(true) : undefined}
-      />
       <MatterNote
         note={item.note ?? ""}
         labels={labels}
@@ -455,6 +439,7 @@ export function ItemPane({
         sendMessage={sendMessage}
       />
       {draft}
+      {children}
       {outcome === "failed" || trashFailed || eraseFailed ? (
         <p className="comm-row-error" role="alert">
           {trashFailed
@@ -464,54 +449,69 @@ export function ItemPane({
               : labels.saveFailed}
         </p>
       ) : null}
-      {/* A resolved matter needs nothing and is on nobody: what it was comes back with "Open again". */}
-      {item.state === "resolved" ? null : (
-        <MatterChips
-          item={item}
-          labels={labels}
-          busy={busy}
-          replySent={replySent}
-          write={write}
-          onWho={(from, followUp) => {
-            if (!followUp) return;
-            receipt.show({
-              message: m.waiting(dayText(followUp, labels.dateLocale)),
-              undo: {
-                label: labels.undo,
-                onUndo: () => write({ responsibility: from }, ["follow_up_on"]),
-              },
-            });
-          }}
-        />
-      )}
       <MatterAnswers
         item={item}
         labels={labels}
         busy={busy}
         draftWaits={draftWaits}
         write={write}
-        onAnswered={(changes) => {
-          const back = item.state;
-          receipt.show({
-            message:
-              changes.state === "resolved"
-                ? m.resolved
-                : changes.state === "deferred" && changes.deferred_until
-                  ? m.deferred(
-                      dayText(changes.deferred_until, labels.dateLocale),
-                    )
-                  : m.reopened,
-            undo: {
-              label: labels.undo,
-              onUndo: () =>
-                back === "deferred" && item.deferred_until
-                  ? write({ state: back, deferred_until: item.deferred_until })
-                  : write({ state: back }),
-            },
-          });
-        }}
+        onAnswered={answered}
       />
-      {children}
+      <LinksSection item={item} labels={labels} onNavigate={onNavigate} />
+      {api.createTask && !item.task_id && item.state !== "resolved" ? (
+        <button
+          type="button"
+          className="sk-action-row comm-action-row"
+          disabled={busy || task.creating}
+          aria-busy={task.creating || undefined}
+          onClick={() => void task.make(item.title)}
+        >
+          <PlusIcon />
+          {m.makeTask}
+        </button>
+      ) : null}
+      {task.failed ? (
+        <p className="comm-row-error" role="alert">
+          {m.newTaskFailed}
+        </p>
+      ) : null}
+      {/* A resolved matter needs nothing and is on nobody: what it was comes back with "Open again". */}
+      {item.state === "resolved" ? null : (
+        <div className="comm-details">
+          <Fold
+            text={m.details}
+            open={details}
+            onToggle={() => setDetails(!details)}
+          />
+          {details ? (
+            <>
+              <MatterChips
+                item={item}
+                labels={labels}
+                busy={busy}
+                write={write}
+                onWait={() => {
+                  const waiting = waitingOn(item, labels);
+                  void write(waiting.changes).then((result) => {
+                    if (result === "saved") answered(waiting);
+                  });
+                }}
+              />
+              {linkable ? (
+                <button
+                  type="button"
+                  className="sk-action-row comm-action-row"
+                  disabled={busy}
+                  onClick={() => setLinking(true)}
+                >
+                  <PlusIcon />
+                  {m.linkSomething}
+                </button>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      )}
       {linking && api.search ? (
         <LinkSheet
           item={item}
@@ -520,6 +520,7 @@ export function ItemPane({
           createTask={api.createTask}
           busy={busy}
           onLink={(kind, to, name) => relink(kind, to, m.linked(name))}
+          onMade={linkMade}
           onClose={() => setLinking(false)}
         />
       ) : null}

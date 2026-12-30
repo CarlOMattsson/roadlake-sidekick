@@ -9,9 +9,10 @@ import android.os.Build
 import android.provider.Settings
 
 /**
- * The few places the app sends the owner outside itself: the system's notification settings for Sidekick and an app
- * store page (the ntfy app, a newer WebView). The addresses are built here from fixed parts and a package name that is
- * checked first, so nothing from the page or the server reaches an intent.
+ * The few places the app sends the owner outside itself: the system's notification settings for Sidekick, an app store
+ * page (the ntfy app, a newer WebView) and an instruction the owner hands to Claude. The addresses are built here from
+ * fixed parts and a package name that is checked first; of what the page says only the plain text of an instruction
+ * reaches an intent, to an app the owner chooses or to Claude's.
  */
 internal object SystemLinks {
     /** The ntfy app (UnifiedPush distributor). F-Droid and Play use the same package name. */
@@ -20,6 +21,12 @@ internal object SystemLinks {
 
     /** The WebView when the system names none (a phone with Chrome as its WebView names Chrome instead). */
     const val DEFAULT_WEBVIEW_PACKAGE = "com.google.android.webview"
+
+    /** Claude's own app. */
+    const val CLAUDE_PACKAGE = "com.anthropic.claude"
+
+    /** An instruction is a few sentences and a code; anything longer is not one. */
+    const val MAX_SHARED_TEXT = 4_000
 
     private val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+""")
 
@@ -44,6 +51,27 @@ internal object SystemLinks {
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         }
         return start(context, intent)
+    }
+
+    /** What [shareToClaude] opened, by the name the page knows it by. */
+    enum class Opened(val wire: String) { CLAUDE("claude"), LIST("list") }
+
+    /** Whether [text] is something to hand on: words, and no longer than an instruction is. */
+    fun isShareable(text: String?): Boolean = !text.isNullOrBlank() && text.length <= MAX_SHARED_TEXT
+
+    /**
+     * Hands [text] to Claude's app, where it waits in a new message for the owner to send. Without that app (or when it
+     * takes no text) Android's own share sheet opens, and what the owner does in it is not known here. Null when neither
+     * could open.
+     */
+    fun shareToClaude(context: Context, text: String): Opened? {
+        require(isShareable(text)) { "bad text" }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        return when {
+            start(context, Intent(send).setPackage(CLAUDE_PACKAGE)) -> Opened.CLAUDE
+            start(context, Intent.createChooser(send, null)) -> Opened.LIST
+            else -> null
+        }
     }
 
     private fun view(uri: String): Intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))

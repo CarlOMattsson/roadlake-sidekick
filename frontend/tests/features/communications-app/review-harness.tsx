@@ -19,8 +19,11 @@ import {
 import type {
   Decision,
   Draft,
+  DraftHead,
   ItemDetail,
 } from "@/features/communications-app/transport";
+import type { HeadOutcome } from "@/features/communications-app/head-forms";
+import { useHeadForm } from "@/features/communications-app/use-head-form";
 import type { DraftEditorApi } from "@/features/communications-app/use-draft-editor";
 import type { UncertainWrite } from "@/features/mcp-apps/uncertain-writes";
 import { draftRecord, TARGET } from "./draft-fixtures";
@@ -75,7 +78,8 @@ export function show(
     [record],
     "decisions" in options ? options.decisions : ALL,
   );
-  const api: DraftEditorApi = {
+  const saveHead = vi.fn<(head: DraftHead) => Promise<HeadOutcome>>();
+  const api: Omit<DraftEditorApi, "head"> = {
     editor: { ...editorFrom(server), ...options.editor },
     type: vi.fn(),
     save: vi.fn(),
@@ -91,19 +95,25 @@ export function show(
   };
   const sendMessage = vi.fn(() => Promise.resolve(true));
   const labels = options.labels ?? communicationsSv;
-  const pane = (with_: DraftEditorApi) => (
-    <DraftPane
-      labels={labels}
-      draft={with_}
-      sent={server ? null : sentDraft([record])}
-      item={item()}
-      sendMessage={options.noChat ? undefined : sendMessage}
-      {...options.around}
-    />
-  );
+  function Pane({ with_ }: { with_: typeof api }) {
+    const { server: now, stale } = with_.editor;
+    const head = useHeadForm(MATTER, now, stale, saveHead);
+    return (
+      <DraftPane
+        labels={labels}
+        draft={{ ...with_, head }}
+        sent={server ? null : sentDraft([record])}
+        item={item()}
+        sendMessage={options.noChat ? undefined : sendMessage}
+        {...options.around}
+      />
+    );
+  }
+  const pane = (with_: typeof api) => <Pane with_={with_} />;
   const view = render(pane(api));
   return {
     api,
+    saveHead,
     sendMessage,
     labels,
     update: (editor: Partial<DraftEditor>) =>

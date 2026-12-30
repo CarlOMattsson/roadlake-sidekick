@@ -21,9 +21,9 @@ from sidekick.communications.domain import (
     LinkTitles,
     Responsibility,
     SourceKind,
-    effective_state,
 )
 from sidekick.communications.sources import ContextEntry, ContextPolicy, Review, SourcePointer
+from sidekick.communications.turn import Turn, TurnSide, needs_nothing
 from sidekick.priorities.domain import Tier
 
 
@@ -34,6 +34,7 @@ class ItemView:
     item: Item
     state: ItemState
     draft: DraftView | None
+    turn: Turn
     links: LinkTitles = NO_LINK_TITLES
     context_count: int = 0
     """Unexpired source context rows the matter holds; the text is only in `ItemDetail`."""
@@ -61,6 +62,7 @@ class ItemDetail:
     item: Item
     state: ItemState
     drafts: tuple[DraftDetail, ...]
+    turn: Turn
     server_now: datetime
     """The server clock of this read, the one that decided which context rows are live."""
     links: LinkTitles = NO_LINK_TITLES
@@ -83,6 +85,8 @@ class Counts:
     resolved: int
     follow_up_due: int
     drafts_ready: int
+    waiting_on_me: int
+    waiting_on_them: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,22 +164,29 @@ class PollResult:
 
 
 def counts_of(
-    rows: Iterable[Item], *, resolved: int, drafts_ready: int, now: datetime, today: date
+    rows: Iterable[Item],
+    turns: Mapping[UUID, Turn],
+    *,
+    resolved: int,
+    drafts_ready: int,
 ) -> Counts:
-    """The counts of the live, unresolved matters, read as of `now`."""
+    """The counts of the live, unresolved matters and their `turns`."""
 
     by_attention: Counter[Attention] = Counter()
     by_responsibility: Counter[Responsibility] = Counter()
+    by_turn: Counter[TurnSide] = Counter()
     open_total = deferred = due = 0
     for item in rows:
-        state = effective_state(item, now)
-        if state is ItemState.DEFERRED:
+        turn = turns[item.id]
+        if turn.state is ItemState.DEFERRED:
             deferred += 1
             continue
         open_total += 1
         by_attention[item.attention] += 1
         by_responsibility[item.responsibility] += 1
-        if item.follow_up_on is not None and item.follow_up_on <= today:
+        if not needs_nothing(item, turn):
+            by_turn[turn.side] += 1
+        if turn.follow_up_due:
             due += 1
     return Counts(
         open_total=open_total,
@@ -185,4 +196,6 @@ def counts_of(
         resolved=resolved,
         follow_up_due=due,
         drafts_ready=drafts_ready,
+        waiting_on_me=by_turn[TurnSide.ME],
+        waiting_on_them=by_turn[TurnSide.THEM],
     )

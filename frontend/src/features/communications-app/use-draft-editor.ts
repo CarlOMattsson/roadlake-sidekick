@@ -20,6 +20,8 @@ import { draftReducer, editorFrom, type DraftEditor } from "./draft-state";
 import { openDraft, sentDraft, type ServerDraft } from "./server-draft";
 import { saveWrite, shouldAutosave } from "./draft-save";
 import { stateEnd } from "./queue-state";
+import { holdForm, type HeadOutcome } from "./head-forms";
+import { headHolds, useHeadForm, type HeadEditing } from "./use-head-form";
 import { useServerAlarm, type ServerClock } from "./server-clock";
 import {
   currentVersionOf,
@@ -29,6 +31,7 @@ import {
   needsNewerApp,
   type CommunicationsTransport,
   type Decision,
+  type DraftHead,
   type DraftState,
   type DraftSummary,
   type ItemRead,
@@ -42,6 +45,8 @@ export type DraftEditorApi = {
   type: (change: { body?: string; label?: string }) => void;
   /** Saves now (a blur, or a state change: ready for review, back to writing, discarded). */
   save: (nextState?: DraftState) => void;
+  /** Who the reply goes to and its subject, as the owner is changing them; not saved, they hold review and approval. */
+  head: HeadEditing;
   keepMine: () => void;
   takeTheirs: () => void;
   /** The owner says they have seen what took the place of what they were shown (DraftEditor.unseen). */
@@ -203,6 +208,8 @@ export function useDraftEditor({
     const { api: transport, itemId: id } = deps.current;
     if (!id || current.saving || current.deciding || current.conflict) return;
     if (!nextState && !current.dirty) return;
+    if (nextState === "ready_for_review" && headHolds(id, current.server))
+      return;
     const write = saveWrite(current, id, nextState);
     const sent = "text" in write ? write.text : undefined;
     pending.current = keyFor(pending.current, JSON.stringify(write));
@@ -211,6 +218,8 @@ export function useDraftEditor({
       (answer) => {
         pending.current = undefined;
         dispatch({ type: "saved", summary: answer.draft, sent });
+        // Discarded by the owner: what was written for it goes with it.
+        if (nextState === "cancelled") holdForm(id, undefined);
         deps.current.onSaved();
       },
       (error: unknown) => {
@@ -229,6 +238,52 @@ export function useDraftEditor({
       },
     );
   }, []);
+
+  // Writes who the reply goes to and its subject; the matter is then read again, whatever the answer.
+  const saveHead = useCallback(
+    async (head: DraftHead): Promise<HeadOutcome> => {
+      const { server, saving, deciding: busy, conflict } = editorRef.current;
+      if (!server || saving || busy || conflict) return "failed";
+      if (editorRef.current.stale) return "stale";
+      const write = {
+        draftId: server.id,
+        expectedVersion: server.version,
+        head,
+      };
+      pending.current = keyFor(pending.current, JSON.stringify(write));
+      dispatch({ type: "saveStarted" });
+      try {
+        const { draft } = await deps.current.api.saveDraft(
+          write,
+          pending.current.key,
+        );
+        dispatch({
+          type: "saved",
+          summary: draft,
+          sent: undefined,
+          head: true,
+        });
+        deps.current.onSaved();
+        return "saved";
+      } catch (error) {
+        if (isStale(error)) {
+          const currentVersion = currentVersionOf(error);
+          dispatch({
+            type: "saveStale",
+            ...(currentVersion !== undefined ? { currentVersion } : {}),
+          });
+          return "stale";
+        }
+        dispatch({ type: "saveFailed", head: true });
+        // The answer may have been lost with the write made: only a read tells.
+        deps.current.reload();
+        return "failed";
+      } finally {
+        pending.current = undefined;
+      }
+    },
+    [],
+  );
 
   const deciding = useRef(false);
   const sentDecision = useRef<SentDecision | undefined>(undefined);
@@ -284,7 +339,11 @@ export function useDraftEditor({
       if (holdsWrites(uncertainWrite(DECIDE, deps.current.itemId))) return;
       if (current.saving || current.dirty || current.stale || current.conflict)
         return;
-      if (decision === "approve" && current.unseen) return;
+      if (
+        decision === "approve" &&
+        (current.unseen || headHolds(deps.current.itemId, seen))
+      )
+        return;
       // A key of its own for every tap: a used one decides nothing, and is refused when the draft has moved on. After a
       // lost answer or a refusal the matter says how it went.
       send({
@@ -364,10 +423,16 @@ export function useDraftEditor({
 
   useUnsavedGuard(editor.conflict !== null);
 
+  // Between a read and the editor taking it there is a draft that is not here yet: that is not the same as none.
+  const known =
+    editor.server ?? (read && !openDraft(read.drafts) ? null : undefined);
+  const head = useHeadForm(itemId, known, editor.stale, saveHead);
+
   return {
     editor,
     type: useCallback((change) => dispatch({ type: "typed", ...change }), []),
     save,
+    head,
     decide,
     uncertain,
     check: checkOf(uncertain),

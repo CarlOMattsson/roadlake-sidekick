@@ -237,6 +237,7 @@ export type ToolResults = {
   get_communication_item: {
     drafts: Array<{
       approval_expires_at: string | null;
+      approval_lapsed_at: string | null;
       approval_requires: "shows_v3" | null;
       approval_withdrawn_at: string | null;
       approval_withdrawn_attachments: {
@@ -337,7 +338,20 @@ export type ToolResults = {
       task_id: string | null;
       task_title: string | null;
       title: string;
+      turn: "me" | "them";
+      turn_reason:
+        | "delivery_failed"
+        | "delivery_unknown"
+        | "approval_lapsed"
+        | "approval_withdrawn"
+        | "approved_not_sent"
+        | "follow_up_overdue"
+        | "draft_to_review"
+        | "draft_at_service"
+        | "reply_sent"
+        | "set";
       version: number;
+      waiting_since: string | null;
     };
     server_now: string;
   };
@@ -3878,6 +3892,8 @@ export type CountsRecord = {
   open_by_responsibility: ResponsibilityCounts;
   open_total: number;
   resolved: number;
+  waiting_on_me: number;
+  waiting_on_them: number;
 };
 
 export type DecisionResult = {
@@ -3966,6 +3982,7 @@ export type DomainRecord = {
 
 export type DraftSummaryRecord = {
   approval_expires_at: string | null;
+  approval_lapsed_at: string | null;
   approval_withdrawn_at: string | null;
   approval_withdrawn_fields: Array<
     | "recipients"
@@ -4085,7 +4102,20 @@ export type ItemRowRecord = {
   task_id: string | null;
   task_title: string | null;
   title: string;
+  turn: "me" | "them";
+  turn_reason:
+    | "delivery_failed"
+    | "delivery_unknown"
+    | "approval_lapsed"
+    | "approval_withdrawn"
+    | "approved_not_sent"
+    | "follow_up_overdue"
+    | "draft_to_review"
+    | "draft_at_service"
+    | "reply_sent"
+    | "set";
   version: number;
+  waiting_since: string | null;
 };
 
 export type JournalDraftStatusRecord = {

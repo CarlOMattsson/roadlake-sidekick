@@ -12,11 +12,7 @@ export const matterViewEn = {
     unknown: "Who acts?",
   } satisfies Record<Responsibility, string>,
   changeNeeds: "Change what it needs",
-  /** The need of a matter whose reply has been sent, until someone says what comes next. */
-  needsNow: "What’s needed now?",
   changeWho: "Change who acts",
-  followUp: "Follow up",
-  changeFollowUp: "Change the follow-up",
   /** A resolved matter reminds of nothing (the queue, Start), though its day is kept. */
   followUpEnded: (day: string) =>
     `No follow-up ${day} while the matter is resolved. Open it again if you are waiting for something.`,
@@ -26,15 +22,14 @@ export const matterViewEn = {
     threeDays: "In three weekdays",
     nextWeek: "Next week",
     pick: "Choose a date",
-    none: "No follow-up",
+    none: "No day",
   },
-  pickDay: "Date",
   later: "Later",
   laterGroup: "Back on",
   resolved: "Resolved",
   deferred: (day: string) => `Later, back ${day}`,
   reopened: "Opened again",
-  waiting: (day: string) => `Waiting on others · follow up ${day}`,
+  waiting: (day: string) => `Waiting on others · back ${day}`,
   addNote: "Add a note",
   editNote: "Edit the note",
   showMore: "Show more",
@@ -73,6 +68,15 @@ export const matterViewEn = {
   keptTitle: "The title you wrote",
   keptNote: "The note you wrote",
   keptReply: "The reply you wrote",
+  /** The day a matter that waits on someone comes back to the owner. */
+  back: (day: string) => `Back ${day}`,
+  answered: "They have answered",
+  backOnYou: "Waiting on you again",
+  makeTask: "Make a task",
+  taskMade: (name: string) => `Task made: ${name}`,
+  /** Undo did not get the Task to the trash. */
+  taskKept: (name: string) => `The task is still in Work: ${name}`,
+  details: "Sorting and links",
 };
 
 export const matterViewSv: typeof matterViewEn = {
@@ -83,10 +87,7 @@ export const matterViewSv: typeof matterViewEn = {
     unknown: "Vem agerar?",
   },
   changeNeeds: "Ändra vad det behöver",
-  needsNow: "Vad behövs nu?",
   changeWho: "Ändra vem som agerar",
-  followUp: "Följ upp",
-  changeFollowUp: "Ändra uppföljningen",
   followUpEnded: (day: string) =>
     `Ingen uppföljning ${day} när ärendet är löst. Öppna det igen om du väntar på något.`,
   days: {
@@ -95,15 +96,14 @@ export const matterViewSv: typeof matterViewEn = {
     threeDays: "Om tre vardagar",
     nextWeek: "Nästa vecka",
     pick: "Välj datum",
-    none: "Ingen uppföljning",
+    none: "Ingen dag",
   },
-  pickDay: "Datum",
   later: "Senare",
   laterGroup: "Tillbaka",
   resolved: "Löst",
   deferred: (day: string) => `Senare, tillbaka ${day}`,
   reopened: "Öppnat igen",
-  waiting: (day: string) => `Väntar på andra · följ upp ${day}`,
+  waiting: (day: string) => `Väntar på andra · tillbaka ${day}`,
   addNote: "Lägg till anteckning",
   editNote: "Redigera anteckningen",
   showMore: "Visa mer",
@@ -142,4 +142,11 @@ export const matterViewSv: typeof matterViewEn = {
   keptTitle: "Titeln du skrev",
   keptNote: "Anteckningen du skrev",
   keptReply: "Svaret du skrev",
+  back: (day: string) => `Tillbaka ${day}`,
+  answered: "De har svarat",
+  backOnYou: "Väntar på dig igen",
+  makeTask: "Gör en uppgift",
+  taskMade: (name: string) => `Uppgift skapad: ${name}`,
+  taskKept: (name: string) => `Uppgiften finns kvar i Arbete: ${name}`,
+  details: "Sortering och kopplingar",
 };

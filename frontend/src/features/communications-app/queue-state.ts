@@ -91,13 +91,7 @@ export function withPage(queue: Queue, read: QueueRead): Queue {
 
 /** Newest change first; the id decides between two equal times, so the order never flickers. */
 export function sortRows(rows: readonly ItemRow[]): ItemRow[] {
-  return [...rows].sort((a, b) =>
-    a.changed_at === b.changed_at
-      ? a.id.localeCompare(b.id)
-      : a.changed_at < b.changed_at
-        ? 1
-        : -1,
-  );
+  return [...rows].sort(byChange);
 }
 
 /** Whether a row belongs to the filter as the server would read it. */
@@ -118,12 +112,17 @@ export function sameFilter(a: QueueFilter, b: QueueFilter): boolean {
   );
 }
 
-/** Whether `next` is news against `held`: another version or another change time. */
+/**
+ * Whether `next` is news against `held`: another version or change time, or another turn (an approval that ran out, or a
+ * new day, moves the turn and writes nothing).
+ */
 export function rowIsNews(held: ItemRow | undefined, next: ItemRow): boolean {
   return (
     held === undefined ||
     held.version !== next.version ||
-    held.changed_at !== next.changed_at
+    held.changed_at !== next.changed_at ||
+    held.turn !== next.turn ||
+    held.turn_reason !== next.turn_reason
   );
 }
 
@@ -158,14 +157,30 @@ export function withRows(queue: Queue, rows: readonly ItemRow[]): Queue {
   return touched ? { ...queue, items: sortRows([...byId.values()]) } : queue;
 }
 
+/**
+ * The row with another draft than the one its turn was read with. The turn follows what the reply now says; where that is
+ * nothing, a turn that was about the reply falls back to who the matter was set on. Its next read says the rest.
+ */
+function withTurnOf(row: ItemRow, draft: DraftSummary | null): ItemRow {
+  const next = { ...row, draft };
+  const reason = replyReason(draft);
+  if (!reason && !ABOUT_REPLY.includes(reasonOf(row))) return next;
+  const them = !reason && row.responsibility === "other";
+  return {
+    ...next,
+    turn: them ? "them" : "me",
+    turn_reason: reason ?? "set",
+  };
+}
+
 /** A draft summary on the row of its matter. A closed draft (cancelled) leaves the row without an open draft. */
 function withDraft(row: ItemRow, draft: DraftSummary): ItemRow {
   const held = row.draft;
   if (held && held.id === draft.id && !draftIsNews(held, draft)) return row;
   if (held && held.id === draft.id && held.version > draft.version) return row;
   if (draft.closed_at !== null || draft.state === "cancelled")
-    return held && held.id !== draft.id ? row : { ...row, draft: null };
-  return { ...row, draft };
+    return held && held.id !== draft.id ? row : withTurnOf(row, null);
+  return withTurnOf(row, draft);
 }
 
 /** How long an attempt may go without a report: its outcome is then unknown (the server's own limit, ADR-015 §4). */
@@ -216,10 +231,18 @@ export function withEnded(queue: Queue, end: string): Queue {
       return row.draft && ends && Date.parse(ends) <= Date.parse(end)
         ? {
             ...row,
+            turn: "me" as const,
+            turn_reason:
+              row.draft.state === "approved"
+                ? ("approval_lapsed" as const)
+                : ("delivery_unknown" as const),
             draft: {
               ...row.draft,
               state: stateAfter(row.draft.state),
               approval_expires_at: null,
+              ...(row.draft.state === "approved"
+                ? { approval_lapsed_at: ends }
+                : {}),
             },
           }
         : row;
@@ -271,25 +294,94 @@ export function pollHadNews(poll: PollRead): boolean {
   );
 }
 
-/**
- * Whose move a matter is (design 1.3), the queue's one division of the open matters:
- * - `mine`: it needs something (not for information only), and it is on the owner, shared or not set, or it is on
- *   someone else but its follow-up day has come (chasing them is the owner's move);
- * - `others`: on someone else, with a follow-up day ahead or none;
- * - `fyi`: for information only.
- */
+/** Where an open matter stands in the queue: on the owner, on someone else, or for information only. */
 export type Turn = "mine" | "others" | "fyi";
 export const TURNS: readonly Turn[] = ["mine", "others", "fyi"];
+/** The server's reasons. `approved_not_sent`: the reply is approved and nothing has gone. */
+export type TurnReason = ItemRow["turn_reason"] | "approved_not_sent";
 
-/** Whether the follow-up day has come. `today` is the owner's day as YYYY-MM-DD, so string order is day order. */
-function followUpCame(row: ItemRow, today: string): boolean {
-  return row.follow_up_on !== null && row.follow_up_on <= today;
+/** Why it is the owner's (or the others') turn, the most pressing first: the order of the matters that wait on the owner. */
+const REASONS: readonly TurnReason[] = [
+  "delivery_failed",
+  "delivery_unknown",
+  "approval_lapsed",
+  "approval_withdrawn",
+  "approved_not_sent",
+  "follow_up_overdue",
+  "draft_to_review",
+  "draft_at_service",
+  "reply_sent",
+  "set",
+];
+
+/** The reasons that are about the reply itself: the row then opens the reply, where the way on is. */
+const ABOUT_REPLY: readonly TurnReason[] = [
+  "delivery_failed",
+  "delivery_unknown",
+  "approval_lapsed",
+  "approval_withdrawn",
+  "approved_not_sent",
+  "draft_to_review",
+  "draft_at_service",
+];
+
+/** What the reply itself says of why it is the owner's turn, in the server's order; undefined when it says nothing. */
+function replyReason(draft: DraftSummary | null): TurnReason | undefined {
+  if (!draft) return undefined;
+  const { state, approval_lapsed_at: lapsed } = draft;
+  if (state === "ready_for_review" && lapsed) return "approval_lapsed";
+  if (
+    (state === "ready_for_review" || state === "editing") &&
+    draft.approval_withdrawn_at
+  )
+    return "approval_withdrawn";
+  return REASON_OF_STATE[state];
+}
+const REASON_OF_STATE: Partial<Record<DraftState, TurnReason>> = {
+  failed: "delivery_failed",
+  delivery_unknown: "delivery_unknown",
+  approved: "approved_not_sent",
+  ready_for_review: "draft_to_review",
+  provider_draft: "draft_at_service",
+};
+
+/**
+ * The server's reason. One this version has no words for reads as "set"; a server from before it gave any leaves it to
+ * the reply, else to who the matter was set on.
+ */
+export function reasonOf(row: ItemRow): TurnReason {
+  const given = row.turn_reason as TurnReason | undefined;
+  if (given === undefined) return replyReason(row.draft) ?? "set";
+  return REASONS.includes(given) ? given : "set";
 }
 
-export function turnOf(row: ItemRow, today: string): Turn {
-  if (row.attention === "fyi") return "fyi";
-  if (row.responsibility !== "other" || followUpCame(row, today)) return "mine";
-  return "others";
+export function turnOf(row: ItemRow): Turn {
+  const reason = reasonOf(row);
+  if (row.attention === "fyi" && (reason === "set" || reason === "reply_sent"))
+    return "fyi";
+  const turn = row.turn as ItemRow["turn"] | undefined;
+  const set =
+    row.responsibility === "other" && !ABOUT_REPLY.includes(reason)
+      ? "them"
+      : "me";
+  return (turn ?? set) === "them" ? "others" : "mine";
+}
+
+/** Whether the matter's reply is what it waits for. */
+export function opensReply(row: ItemRow): boolean {
+  return (
+    row.state === "open" &&
+    (row.draft?.state === "approved" || ABOUT_REPLY.includes(reasonOf(row)))
+  );
+}
+
+/** How many open matters wait on the owner and on others: the server's own numbers, never a count of the rows held. */
+export function waitingCounts(counts: Counts): { me: number; them: number } {
+  const held: Partial<Counts> = counts;
+  return {
+    me: held.waiting_on_me ?? counts.open_by_responsibility.me,
+    them: held.waiting_on_them ?? counts.open_by_responsibility.other,
+  };
 }
 
 /** sortRows' order (the newest change first, the id between equals) as a comparator. */
@@ -309,65 +401,53 @@ function byDay(a: string | null, b: string | null): number {
   return a < b ? -1 : 1;
 }
 
-/** The priority board's tier as a rank: top, important, no tier, not now. */
-function byTier(a: ItemRow, b: ItemRow): number {
-  const rank = (row: ItemRow): number =>
-    row.priority_tier === "top"
-      ? 0
-      : row.priority_tier === "important"
-        ? 1
-        : row.priority_tier === "not_now"
-          ? 3
-          : 2;
-  return rank(a) - rank(b);
-}
-
 /**
- * The order within a group (design 1.3). Mine: a follow-up whose day has come first (the oldest first), then a draft to
- * review, then the tier (top, important, none, not now), then the newest change. Others: the nearest follow-up first, none last. For information: the newest change.
+ * The order within a group. On the owner: by the reason's rank, a late follow-up by its day, then the newest change (the
+ * server's order, kept when a poll puts a row in between). On others: the nearest follow-up first, none last.
  */
-function turnOrder(turn: Turn, today: string) {
+function turnOrder(turn: Turn) {
   return (a: ItemRow, b: ItemRow): number => {
-    if (turn === "mine") {
-      const cameA = followUpCame(a, today);
-      const cameB = followUpCame(b, today);
-      if (cameA !== cameB) return cameA ? -1 : 1;
-      if (cameA) {
-        const day = byDay(a.follow_up_on, b.follow_up_on);
-        if (day !== 0) return day;
-      }
-      const readyA = a.draft?.state === "ready_for_review";
-      const readyB = b.draft?.state === "ready_for_review";
-      if (readyA !== readyB) return readyA ? -1 : 1;
-      const tier = byTier(a, b);
-      if (tier !== 0) return tier;
-    }
-    if (turn === "others") {
-      const day = byDay(a.follow_up_on, b.follow_up_on);
-      if (day !== 0) return day;
-    }
-    return byChange(a, b);
+    const reason = reasonOf(a);
+    const ranked =
+      turn === "mine"
+        ? REASONS.indexOf(reason) - REASONS.indexOf(reasonOf(b))
+        : 0;
+    if (ranked !== 0) return ranked;
+    const day =
+      turn === "others" || reason === "follow_up_overdue"
+        ? byDay(a.follow_up_on, b.follow_up_on)
+        : 0;
+    return day || byChange(a, b);
   };
 }
 
 /** The open matters by whose move they are, in TURNS' order, each group in its own order; an empty group is absent. */
-export function groupByTurn(
-  rows: readonly ItemRow[],
-  today: string,
-): Map<Turn, ItemRow[]> {
-  const found = new Map<Turn, ItemRow[]>();
-  for (const row of rows) {
-    const turn = turnOf(row, today);
-    const group = found.get(turn);
-    if (group) group.push(row);
-    else found.set(turn, [row]);
-  }
+export function groupByTurn(rows: readonly ItemRow[]): Map<Turn, ItemRow[]> {
   const groups = new Map<Turn, ItemRow[]>();
   for (const turn of TURNS) {
-    const group = found.get(turn);
-    if (group) groups.set(turn, group.sort(turnOrder(turn, today)));
+    const group = rows.filter((row) => turnOf(row) === turn);
+    if (group.length > 0) groups.set(turn, group.sort(turnOrder(turn)));
   }
   return groups;
+}
+
+/** The matters whose title, person, project or task holds every typed word. */
+export function matching(
+  rows: readonly ItemRow[],
+  query: string,
+): readonly ItemRow[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.filter((row) => {
+    const text = [
+      row.title,
+      row.contact_name,
+      row.project_title,
+      row.task_title,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
 }
 
 /**
@@ -393,9 +473,8 @@ export function sortForState(
 export function shownOrder(
   rows: readonly ItemRow[],
   state: ItemRow["state"],
-  today: string,
 ): ItemRow[] {
   return state === "open"
-    ? [...groupByTurn(rows, today).values()].flat()
+    ? [...groupByTurn(rows).values()].flat()
     : sortForState(rows, state);
 }

@@ -78,7 +78,8 @@ async def _start(container: Container, actor: Actor) -> tuple[dict[str, Any], st
 
 
 async def _seed(container: Container, owner: UUID) -> list[dict[str, Any]]:
-    """Five matters: four on the owner (one deferred to the 3rd), one on someone else."""
+    """Five matters: four set on the owner (one deferred to the 3rd) and one on someone else,
+    whose follow-up day has passed, so chasing it is the owner's move."""
 
     actor = Actor(owner, WRITER)
     return await _save(
@@ -120,10 +121,11 @@ async def test_the_part_counts_what_waits_on_the_owner_and_what_is_due() -> None
 
     data, spoken = await _start(container, Actor(owner, READER))
 
-    # Open and on the owner: two (the deferred one is not open until the 3rd, the resolved one is
-    # done). Follow-up due today or earlier among the open ones: the first and the overdue one.
-    assert data["communications"] == {"waiting_on_me": 2, "follow_up_due": 2}
-    assert "2 ärenden väntar på dig" in spoken
+    # The owner's move: three, the overdue one included (the deferred one is not open until the
+    # 3rd, the resolved one is done). Follow-up due today or earlier: the first and the overdue
+    # one.
+    assert data["communications"] == {"waiting_on_me": 3, "follow_up_due": 2}
+    assert "3 ärenden väntar på dig" in spoken
 
 
 @pytest.mark.asyncio
@@ -138,8 +140,8 @@ async def test_a_deferred_matter_counts_again_when_its_day_has_come() -> None:
     container.work_lists.clock = clock
     after, _ = await _start(container, actor)
 
-    assert before["communications"] == {"waiting_on_me": 3, "follow_up_due": 2}
-    assert after["communications"] == {"waiting_on_me": 4, "follow_up_due": 3}
+    assert before["communications"] == {"waiting_on_me": 4, "follow_up_due": 2}
+    assert after["communications"] == {"waiting_on_me": 5, "follow_up_due": 3}
 
 
 @pytest.mark.asyncio

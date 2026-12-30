@@ -4,13 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { weekdayDay } from "@/features/communications-app/card-meta";
 import { InlineCard } from "@/features/communications-app/inline-card";
-import { rowMeta, rowMetaParts } from "@/features/communications-app/queue-row";
+import { rowLines, rowMeta } from "@/features/communications-app/queue-row";
 import {
   communicationsEn,
   communicationsSv,
 } from "@/features/communications-app/labels";
 import type { Queue } from "@/features/communications-app/queue-state";
 import type { ItemRow } from "@/features/communications-app/transport";
+import { turnFields } from "../../helpers/communications-turn";
 
 // The inline card (Fable's design 2.7): kicker, headline, up to three matters waiting on the owner, one line for the
 // rest, and the open link. The coverage sentence appears only when nothing is open.
@@ -18,7 +19,7 @@ import type { ItemRow } from "@/features/communications-app/transport";
 const NOW = new Date("2026-12-01T10:00:00Z");
 
 function row(over: Partial<ItemRow> = {}): ItemRow {
-  return {
+  const made = {
     id: "m1",
     title: "Svara om offerten",
     account_label: null,
@@ -46,11 +47,12 @@ function row(over: Partial<ItemRow> = {}): ItemRow {
     created_at: "2026-12-01T08:00:00Z",
     draft: null,
     ...over,
-  };
+  } as ItemRow;
+  return { ...turnFields(made, "2026-12-01"), ...made };
 }
 
 function queue(items: ItemRow[], over: Partial<Queue["counts"]> = {}): Queue {
-  const mine = items.filter((item) => item.responsibility === "me").length;
+  const mine = items.filter((item) => item.turn === "me").length;
   return {
     items,
     counts: {
@@ -72,6 +74,8 @@ function queue(items: ItemRow[], over: Partial<Queue["counts"]> = {}): Queue {
       drafts_ready: 0,
       deferred: 0,
       resolved: 0,
+      waiting_on_me: mine,
+      waiting_on_them: items.length - mine,
       ...over,
     },
     reviews: [],
@@ -108,14 +112,12 @@ describe("InlineCard", () => {
     const list = within(card).getByRole("list", { name: "Ärenden" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows.map((item) => item.textContent)).toEqual([
-      "FörstaBehöver svarAnna Andersson",
-      "AndraBehöver svarHöstens upphandling",
-      "TredjeBehöver svar",
+      "FörstaSvaraAnna Andersson",
+      "AndraSvaraHöstens upphandling",
+      "TredjeSvara",
     ]);
     // The rest, in one line; no coverage sentence while something is open.
-    expect(
-      within(card).getByText("1 utkast att granska · 1 väntar på andra"),
-    ).toBeInTheDocument();
+    expect(within(card).getByText("1 väntar på andra")).toBeInTheDocument();
     expect(within(card).queryByText(/Sidekick läser ingen/)).toBeNull();
     expect(
       within(card).getByRole("button", { name: /Öppna Kommunikation/ }),
@@ -144,7 +146,7 @@ describe("InlineCard", () => {
     expect(
       screen.getByRole("heading", { name: "1 waiting on you" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Needs a decision")).toBeInTheDocument();
+    expect(screen.getByText("Decide")).toBeInTheDocument();
   });
 
   it("shows a skeleton before the queue is read", () => {
@@ -188,23 +190,53 @@ describe("card row meta", () => {
         1,
       ),
     ).toEqual([
-      "Utkast att granska",
-      expect.stringMatching(/^följ upp /),
+      "Svar att godkänna",
       "Anna Andersson",
+      expect.stringMatching(/^tillbaka /),
       "Höstens upphandling",
     ]);
-    // The row says it: the line under the rows does not count the same draft again.
-    expect(screen.queryByText(/1 utkast/)).toBeNull();
   });
 
-  it("counts only the drafts no row shows", () => {
-    partsOf([row({ draft: toReview })], communicationsSv, 3);
-    expect(screen.getByText("2 utkast till att granska")).toBeInTheDocument();
+  it("takes the server's order and words for what went wrong, and counts by the server's numbers", () => {
+    const failed = {
+      state: "failed",
+      destination: {},
+    } as unknown as ItemRow["draft"];
+    render(
+      <InlineCard
+        labels={communicationsSv}
+        queue={queue(
+          [
+            row({ id: "a", title: "Vanlig" }),
+            row({ id: "b", title: "Trasig", draft: failed }),
+          ],
+          { waiting_on_me: 14, waiting_on_them: 6 },
+        )}
+        onOpen={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "14 väntar på dig" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(
+      /^TrasigSkickades inte/,
+    );
+    expect(screen.getByText("6 väntar på andra")).toBeInTheDocument();
   });
 
   it.each([
-    [communicationsSv, "granska igen", "Granska igen", "godkänt att skicka"],
-    [communicationsEn, "review again", "Review again", "approved for sending"],
+    [
+      communicationsSv,
+      "Svar att",
+      "Godkänn igen: utkastet ändrades",
+      "Godkänt, inte skickat",
+    ],
+    [
+      communicationsEn,
+      "Reply to",
+      "Approve again: the draft changed",
+      "Approved, not sent",
+    ],
   ] as const)(
     "says a draft a change took the approval from is to be reviewed again, first on the queue's row (%#)",
     (labels, withdrawn, review, approved) => {
@@ -220,11 +252,10 @@ describe("card row meta", () => {
         } as ItemRow["draft"],
         contact_name: "Anna",
       });
-      const [first, second] = rowMetaParts(lost, labels, "mine", NOW);
-      expect(first).toEqual({ text: review, review: true });
-      // The person before the need, which the group and the title mostly say already.
-      expect(second?.text).toBe("Anna");
-      expect(rowMeta(lost, labels, "mine", NOW)).not.toContain(withdrawn);
+      const { status, parts } = rowLines(lost, labels, NOW);
+      expect(status).toMatchObject({ text: review, tone: "warning" });
+      expect(parts).toEqual(["Anna"]);
+      expect(rowMeta(lost, labels, NOW)).not.toContain(withdrawn);
       // Approved again, the server's mark is gone; one left on an approved row would not be said.
       const again = row({
         draft: {
@@ -233,7 +264,7 @@ describe("card row meta", () => {
           ...marked,
         } as ItemRow["draft"],
       });
-      expect(rowMeta(again, labels, "mine", NOW)).toContain(approved);
+      expect(rowMeta(again, labels, NOW)).toContain(approved);
     },
   );
 

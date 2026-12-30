@@ -62,6 +62,7 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
     closed_at: null,
     created_at: AT,
     approval_expires_at: null,
+    approval_lapsed_at: null,
     approval_withdrawn_at: null,
     approval_withdrawn_fields: [],
     evidence: null,

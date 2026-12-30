@@ -114,7 +114,7 @@ const more = () => screen.queryByRole("button", { name: "Visa fler" });
 
 /** A group on a phone draws its first five rows until all are asked for. */
 async function wholeGroup(user: ReturnType<typeof userEvent.setup>) {
-  const all = screen.queryByRole("button", { name: /^Visa alla/ });
+  const all = screen.queryByRole("button", { name: /^Visa \d+ till$/ });
   if (all) await user.click(all);
 }
 
@@ -281,10 +281,10 @@ describe("a matter that goes to the trash while its approved draft is open", () 
       },
     });
     await user.click(screen.getByRole("button", { name: /^Ärende 1/ }));
-    await user.click(
-      await screen.findByRole("button", { name: /^Svarsutkast:/ }),
+    // A matter that is about its reply opens on the reply.
+    await waitFor(() =>
+      expect(document.querySelector(".comm-draft")).not.toBeNull(),
     );
-    expect(document.querySelector(".comm-draft")).not.toBeNull();
     trashed = true;
     act(() => {
       window.dispatchEvent(new Event("focus"));

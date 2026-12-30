@@ -12,7 +12,9 @@ import {
   communicationsSv,
   type CommunicationsLabels,
 } from "@/features/communications-app/labels";
+import { recipientsIn } from "@/features/communications-app/use-head-form";
 import type { Draft } from "@/features/communications-app/transport";
+import { layLetter, letterInView } from "../../helpers/in-view";
 import { delivery, draftRecord, TARGET } from "./draft-fixtures";
 import {
   ALL,
@@ -35,9 +37,12 @@ beforeEach(() => {
     shouldAdvanceTime: true,
     now: new Date("2026-12-11T09:30:00Z"),
   });
+  letterInView();
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -175,7 +180,9 @@ describe("the reply before it is approved", () => {
     const onReload = vi.fn();
     const { api } = show({}, { around: { behind: true, onReload } });
     await settle();
-    await user().click(button("Godkänn att skicka"));
+    // Nothing of an old copy is taken as read, so there is nothing to approve either.
+    expect(button("Läs vidare")).toHaveAttribute("aria-disabled", "true");
+    await user().click(button("Läs vidare"));
     expect(api.decide).not.toHaveBeenCalled();
     await user().click(button("Försök igen"));
     expect(onReload).toHaveBeenCalledOnce();
@@ -493,7 +500,9 @@ describe("the reply before it is approved", () => {
 
   it("gives no summary line while no approval has been taken", () => {
     show({ recipients: ["anna@example.org", "kim@example.org"] });
-    expect(screen.queryByText(/^Till 2 mottagare/)).toBeNull();
+    expect(
+      document.querySelector(".comm-draft__foot")?.textContent,
+    ).not.toMatch(/Till 2 mottagare/);
   });
 
   it("says when the text is another than the one last seen", () => {
@@ -577,13 +586,11 @@ describe("the reply before it is approved", () => {
   });
 
   it("says the approval ran out with a clock, not a tick, and asks for it again", () => {
-    show({}, { editor: { notice: "lapsed" } });
+    show({ approval_lapsed_at: "2026-12-11T08:20:00Z" });
     const meta = document.querySelector(".comm-draft__meta");
     expect(meta?.textContent).toBe("Behöver godkännas igen");
     expect(
-      screen.getByText(
-        "Läs texten och godkänn igen om den fortfarande gäller.",
-      ),
+      screen.getByText(/^Det gällde till .*09:20\. Inget skickades\./),
     ).toBeTruthy();
   });
 
@@ -636,6 +643,156 @@ describe("the reply before it is approved", () => {
   });
 });
 
+describe("what the owner has had in view", () => {
+  const decide = () =>
+    document.querySelector<HTMLButtonElement>(".comm-decide > button")!;
+  const LINES = "Ett\nTvå\nTre\nFyra\nFem\nSex";
+
+  it("leads on through the letter until every recipient, line and file has been in view, and only then approves", async () => {
+    const { scrollTo, into } = layLetter();
+    const { api } = show({ body: LINES });
+    const parts = document.querySelectorAll("[data-see]").length;
+    expect(parts).toBeGreaterThan(8);
+    await settle();
+    expect(decide().textContent).toBe("Läs vidare");
+    await user().click(decide());
+    expect(into).toHaveBeenCalledOnce();
+    expect(api.decide).not.toHaveBeenCalled();
+    scrollTo(0);
+
+    // Straight to the end: what lies between has not been seen.
+    scrollTo((parts - 1) * 100);
+    expect(decide().textContent).toBe("Läs vidare");
+    for (let by = 0; by <= parts * 100; by += 300) scrollTo(by);
+    expect(decide().textContent).toBe("Godkänn att skicka");
+    // The second tap of a double tap on "Read on" is not an approval.
+    await user().click(decide());
+    expect(api.decide).not.toHaveBeenCalled();
+    await settle();
+    await user().click(decide());
+    expect(api.decide).toHaveBeenCalledExactlyOnceWith("approve");
+  });
+
+  it("leads on inside a paragraph taller than the screen, a screen at a time, to its end", async () => {
+    const long = "En lång rad. ".repeat(200);
+    layLetter((part) => (part.textContent?.startsWith("En lång") ? 2400 : 20));
+    show({ body: `${long}\nHälsningar` });
+    await settle();
+    let presses = 0;
+    while (decide().textContent === "Läs vidare" && presses < 12) {
+      await user().click(decide());
+      presses += 1;
+    }
+    expect(decide().textContent).toBe("Godkänn att skicka");
+    expect(presses).toBeGreaterThan(4);
+  });
+
+  it("does not take the first and the last line of a tall paragraph for all of it", () => {
+    const { scrollTo } = layLetter((part) =>
+      part.textContent?.startsWith("En lång") ? 2400 : 20,
+    );
+    show({ body: "En lång rad" });
+    const line = 100 * (document.querySelectorAll("[data-see]").length - 1);
+    for (let by = 0; by <= line; by += 300) scrollTo(by);
+    scrollTo(line + 2000);
+    expect(decide().textContent).toBe("Läs vidare");
+  });
+
+  it("does not count what is not drawn as seen", async () => {
+    const { scrollTo } = layLetter(() => 0);
+    show();
+    await settle();
+    for (let by = 0; by <= 2000; by += 300) scrollTo(by);
+    expect(decide().textContent).toBe("Läs vidare");
+  });
+
+  it("starts over when the reply is another version", () => {
+    const { scrollTo } = layLetter();
+    const { update } = show({ body: LINES });
+    for (let by = 0; by <= 2000; by += 300) scrollTo(by);
+    expect(decide().textContent).toBe("Godkänn att skicka");
+    scrollTo(0);
+    update({
+      server: openDraft(
+        [draftRecord({ body: `${LINES}\nSju`, digest: "b".repeat(64) })],
+        ALL,
+      ),
+    });
+    expect(decide().textContent).toBe("Läs vidare");
+  });
+
+  it("starts over for other recipients under the same digest, and measures nothing while the copy is old", () => {
+    const { scrollTo } = layLetter();
+    const readAll = () => {
+      for (let by = 0; by <= 2000; by += 300) scrollTo(by);
+    };
+    // The answer to a write has brought the new digest; the recipients it stands for come with the read.
+    const { update } = show({ body: LINES }, { editor: { stale: true } });
+    readAll();
+    expect(decide().textContent).toBe("Läs vidare");
+    update({ stale: false });
+    readAll();
+    expect(decide().textContent).toBe("Godkänn att skicka");
+    scrollTo(0);
+    update({
+      stale: false,
+      server: openDraft(
+        [draftRecord({ body: LINES, recipients: ["kim@example.org"] })],
+        ALL,
+      ),
+    });
+    expect(decide().textContent).toBe("Läs vidare");
+  });
+});
+
+describe("a change where the draft stands", () => {
+  it("saves who the reply goes to and its subject, one address per line", async () => {
+    const { saveHead } = show({ state: "editing" });
+    saveHead.mockResolvedValue("saved");
+    await user().click(button("Ändra mottagare och ämne"));
+    const to = screen.getByLabelText("Till, en adress per rad");
+    expect(to).toHaveProperty(
+      "value",
+      "Anna Andersson <anna@example.org>\nstyrelsen@example.org",
+    );
+    await user().clear(to);
+    await user().type(to, "kim@example.org{Enter} bo@example.org ");
+    await user().click(button("Spara"));
+    expect(saveHead).toHaveBeenCalledExactlyOnceWith({
+      recipients: ["kim@example.org", "bo@example.org"],
+      subject: "Offerten",
+    });
+    expect(
+      recipientsIn('"Berg, Anna" <anna@example.org>, kim@example.org;'),
+    ).toEqual(['"Berg, Anna" <anna@example.org>', "kim@example.org"]);
+    expect(
+      recipientsIn("Berg, Anna <anna@example.org>\nkim@example.org"),
+    ).toEqual(["Berg, Anna <anna@example.org>", "kim@example.org"]);
+  });
+
+  it("asks Claude to change the reply in the owner's words, with the matter's code", async () => {
+    const { sendMessage, api } = show(
+      {},
+      {
+        around: {
+          item: item({ id: MATTER, title: "Svara föreningen" }),
+        },
+      },
+    );
+    await user().click(button("Be Claude ändra"));
+    expect(button("Be Claude ändra")).toHaveProperty("disabled", true);
+    await user().type(screen.getByLabelText("Vad ska ändras?"), "Kortare.");
+    await user().click(button("Be Claude ändra"));
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(
+        /^Ändra svarsutkastet i Sidekick-ärendet ”Svara föreningen”: Kortare\. .*Skicka inget\./,
+      ),
+    );
+    expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining(MATTER));
+    expect(api.save).not.toHaveBeenCalled();
+  });
+});
+
 describe("the reply after it was approved", () => {
   const approved = {
     state: "approved",
@@ -647,11 +804,6 @@ describe("the reply after it was approved", () => {
     expect(document.querySelector(".comm-draft__meta")?.textContent).toMatch(
       /^Godkänt att skicka · Inte skickat än · gäller till .*10:20$/,
     );
-    expect(
-      screen.getByText(
-        /^Du har godkänt att Claude skickar svaret\. Inget är skickat än\./,
-      ),
-    ).toBeTruthy();
     await settle();
     await user().click(button("Återkalla godkännandet"));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith("revoke");
@@ -679,37 +831,34 @@ describe("the reply after it was approved", () => {
   it.each([
     [
       communicationsSv,
-      "Be Claude skicka ditt godkända svar om ”Offerten” via din Gmail-koppling medan godkännandet gäller.",
       "Hämta mitt godkända svar om ”Offerten” i Sidekick och skicka det i samma tråd via Gmail · Privat.",
       `(Sidekick-ärende ${MATTER}, utkastets digest börjar aaaaaaaaaaaa. Skicka inget om inte just den versionen fortfarande är godkänd.)`,
       "Kopieras med kod för exakt denna version",
-      "Kopiera instruktionen",
+      "Be Claude skicka",
       "Kopierad. Klistra in i Claude.",
     ],
     [
       communicationsEn,
-      "Ask Claude to send your approved reply about “Offerten” through your Gmail connection while the approval holds.",
       "Get my approved reply about “Offerten” in Sidekick and send it in the same thread through Gmail · Privat.",
       `(Sidekick matter ${MATTER}, draft digest starting aaaaaaaaaaaa. Send nothing unless that version is still approved.)`,
       "Copies with a code for this exact version",
-      "Copy the instruction",
+      "Ask Claude to send",
       "Copied. Paste it in Claude.",
     ],
   ] as const)(
     "offers the instruction to copy with the matter and version it is about, and copying decides nothing (%#)",
-    async (labels, hint, instruction, code, note, copy, copied) => {
+    async (labels, instruction, code, note, copy, copied) => {
       const owner = user();
       const { api } = show(
         { ...approved, subject: "Offerten" },
         { labels, noChat: true, around: { item: item({ id: MATTER }) } },
       );
       await settle();
-      expect(screen.getByText(hint, { exact: false })).toBeTruthy();
       expect(screen.getByText(instruction)).toBeTruthy();
       expect(screen.getByText(note)).toBeTruthy();
       // Every character copied is shown: the code stands under the sentence.
       expect(screen.getByText(code)).toBeTruthy();
-      expect(screen.queryByText(labels.mode.send.ask)).toBeNull();
+      expect(document.querySelectorAll(".sk-btn--primary")).toHaveLength(1);
       await owner.click(button(copy));
       expect(await screen.findByText(copied)).toBeTruthy();
       expect(await navigator.clipboard.readText()).toBe(
@@ -740,8 +889,7 @@ describe("the reply after it was approved", () => {
     const instruction =
       "Hämta mitt godkända svar om ”Offerten” i Sidekick och skicka det via Gmail.";
     expect(screen.getByText(instruction)).toBeTruthy();
-    expect(screen.getByText("Kopieras")).toBeTruthy();
-    await owner.click(button("Kopiera instruktionen"));
+    await owner.click(button("Be Claude skicka"));
     expect(await navigator.clipboard.readText()).toBe(instruction);
   });
 
@@ -763,7 +911,7 @@ describe("the reply after it was approved", () => {
     expect(screen.queryAllByRole("button")).toEqual([]);
   });
 
-  it("says to look in the service first when the outcome is unknown, beside Open again", async () => {
+  it("says to look in the service first when the outcome is unknown, and opens it again only after a question", async () => {
     const { api } = show({
       state: "delivery_unknown",
       deliveries: [delivery({ outcome: "unknown", error_code: "timeout" })],
@@ -771,9 +919,87 @@ describe("the reply after it was approved", () => {
     expect(screen.getByText(/^Titta i Gmail om det kom fram/)).toBeTruthy();
     expect(button("Be Claude kontrollera")).toBeTruthy();
     await settle();
-    await user().click(button("Öppna igen"));
+    const thread = screen.getByRole("link", { name: /Titta i tråden i Gmail/ });
+    expect(thread.getAttribute("href")).toBe(TARGET.url);
+    await user().click(button("Öppna utkastet igen"));
+    expect(api.decide).not.toHaveBeenCalled();
+    expect(screen.getByText(/^Svaret kan redan ha kommit fram/)).toBeTruthy();
+    await user().click(button("Öppna utkastet igen"));
     expect(api.decide).toHaveBeenCalledExactlyOnceWith("reopen");
   });
+
+  it("gives the phone the same check to hand to Claude when the outcome is unknown", () => {
+    show(
+      {
+        state: "delivery_unknown",
+        deliveries: [delivery({ outcome: "unknown" })],
+      },
+      { noChat: true, around: { item: item({ id: MATTER }) } },
+    );
+    expect(button("Be Claude kontrollera").className).toContain(
+      "sk-btn--primary",
+    );
+    expect(
+      screen.getByText(/^Kontrollera i källan om mitt svar om ”Offerten”/),
+    ).toBeTruthy();
+  });
+
+  it("puts a reply that failed straight to its review once it is open again, and approves nothing", async () => {
+    const failed = [delivery({ outcome: "failed", error_code: "timeout" })];
+    const { api, update } = show({ state: "failed", deliveries: failed });
+    await settle();
+    await user().click(button("Granska utkastet igen"));
+    expect(api.decide).toHaveBeenCalledExactlyOnceWith("reopen");
+    expect(api.save).not.toHaveBeenCalled();
+    update({ deciding: "reopen" });
+    update({
+      server: openDraft(
+        [draftRecord({ state: "editing", deliveries: failed })],
+        ALL,
+      ),
+    });
+    expect(api.save).toHaveBeenCalledExactlyOnceWith("ready_for_review");
+  });
+
+  it("does not put a draft to review that was opened by something else after a press that opened nothing", async () => {
+    const failed = [delivery({ outcome: "failed", error_code: "timeout" })];
+    const { api, update } = show({ state: "failed", deliveries: failed });
+    await settle();
+    await user().click(button("Granska utkastet igen"));
+    update({ deciding: "reopen" });
+    update({ deciding: null, refused: "reopen" });
+    update({
+      server: openDraft(
+        [draftRecord({ state: "editing", deliveries: failed })],
+        ALL,
+      ),
+    });
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["on its way", { editor: { deciding: "revoke" as const } }],
+    ["without an answer", { uncertain: openApproval() }],
+  ])(
+    "asks Claude to send nothing while a withdrawal is %s",
+    async (_, options) => {
+      const { sendMessage } = show(approved, options);
+      await settle();
+      expect(button("Be Claude skicka")).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await user().click(button("Be Claude skicka"));
+      expect(sendMessage).not.toHaveBeenCalled();
+      cleanup();
+      show(approved, { ...options, noChat: true });
+      await settle();
+      expect(button("Be Claude skicka")).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    },
+  );
 
   it.each([
     ["connector_unavailable", "alert"],
@@ -877,7 +1103,7 @@ describe("the order of what is said and the letter", () => {
       { decisions: [], noChat: true },
     );
     const link = screen.getByRole("link", { name: /Öppna utkastet i Gmail/ });
-    expect(before(link, button("Kopiera instruktionen"))).toBe(true);
+    expect(before(link, button("Be Claude kontrollera"))).toBe(true);
     expect(before(link, letter())).toBe(true);
     cleanup();
     show({
@@ -955,8 +1181,8 @@ it("says every state in English too", () => {
     ["ready_for_review", "To review", "Approve for sending"],
     ["approved", "Approved", "Withdraw approval"],
     ["delivery_pending", "Being sent", null],
-    ["delivery_unknown", "Unclear if it was sent", "Open again"],
-    ["failed", "Not sent", "Open again"],
+    ["delivery_unknown", "Unclear if it was sent", "Open the draft again"],
+    ["failed", "Not sent", "Review the draft again"],
   ] as const;
   for (const [state, word, choice] of states) {
     show(

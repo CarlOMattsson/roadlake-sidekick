@@ -103,7 +103,7 @@ def start_structured(container: Container, actor: Actor, *, correlation_id: str)
         automations=container.automation_activity,
         contacts=container.contacts,
         ready=ReadyNowSource(container.ready_conversations),
-        communications=CommunicationsCountsSource(container.communication_start_counter),
+        communications=CommunicationsCountsSource(container.communications),
         priorities=priorities,
         review=ReviewCountsSource(container.review),
         next_step=NextStepSources(

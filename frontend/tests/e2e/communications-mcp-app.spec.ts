@@ -184,12 +184,10 @@ for (const theme of ["light", "dark"] as const) {
       await expect(card.locator("li")).toHaveCount(3);
       await expect(card.locator("li").nth(0)).toContainText("2 dagar försenad");
       await expect(card.locator("li").nth(1)).toContainText(
-        "Utkast att granska",
+        "Svar att godkänna",
       );
       await expect(card.locator("li").nth(1)).toContainText("Anna Andersson");
-      // The draft to review stands on its matter's row, so the line under the rows does not count it again.
       await expect(card).toContainText("1 väntar på andra");
-      await expect(card).not.toContainText("1 utkast");
       // The coverage sentence is for the empty card only.
       await expect(card).not.toContainText("Sidekick läser ingen");
       await expect(
@@ -243,7 +241,7 @@ test("an empty inline card says what the room covers, and nothing else", async (
 test("the English room has the same parts", async ({ page }) => {
   const { app } = await openCommunications(page, { width: 412, locale: "en" });
   await expect(app.getByText("Waiting on me")).toBeVisible();
-  await app.getByRole("button", { name: "No source checked yet" }).click();
+  await app.getByRole("button", { name: "No review made yet" }).click();
   await expect(
     app.getByText("Only what you or Claude added", { exact: false }),
   ).toBeVisible();
@@ -303,9 +301,7 @@ test("with nothing on the owner it says so, and when the later matter comes back
   await expect(app.getByText("Inget väntar på dig.")).toBeVisible();
   await expect(app.getByText(/1 ärende kommer tillbaka /)).toBeVisible();
   // Nothing open is not the same as all checked: the coverage line stands over it.
-  await app
-    .getByRole("button", { name: "Ingen källa kontrollerad än" })
-    .click();
+  await app.getByRole("button", { name: "Ingen genomgång gjord än" }).click();
   await expect(
     app.getByText("Här finns bara det du eller Claude lagt in.", {
       exact: false,
@@ -551,21 +547,26 @@ test("the queue groups by whose move it is, and the first matter stands high on 
   // The overdue follow-up on someone else is the owner's move, first, and only its time is red.
   const first = app.locator(".comm-list li").first();
   await expect(first).toContainText("Påminn om underlaget till budgeten");
-  await expect(first.locator(".comm-overdue")).toHaveText("2 dagar försenad");
+  // What presses has a line of its own under the title, with a glyph; the person and the project stand under it.
+  await expect(first.locator(".comm-status-line")).toHaveText(
+    "Följ upp · 2 dagar försenad",
+  );
+  await expect(first.locator(".comm-status-line svg")).toHaveCount(1);
   // The meta line is parts, each its own element (`sk-row-parts`); the " · " between them is drawn by CSS.
   const parts = first.locator(".sk-row-parts > span");
-  await expect(parts).toHaveCount(3);
-  await expect(parts.nth(0)).toHaveText("2 dagar försenad");
-  await expect(parts.nth(1)).toHaveText("Bo Berg");
-  await expect(parts.nth(2)).toHaveText("Budget 2027");
-  // A draft says that a reply is needed, so the need ("Svar") is left out beside it.
+  await expect(parts).toHaveCount(2);
+  await expect(parts.nth(0)).toHaveText("Bo Berg");
+  await expect(parts.nth(1)).toContainText("Budget 2027");
+  const second = app.locator(".comm-list li").nth(1);
+  await expect(second).toContainText("Svar att godkänna");
   const draftRow = app.locator(
     `li[data-item="${ids.a}"] .sk-row-secondary.sk-row-parts`,
   );
-  await expect(draftRow.locator("> span")).toHaveCount(3);
-  await expect(draftRow.locator("> span").nth(0)).toHaveText("Anna Andersson");
-  await expect(draftRow.locator("> span").nth(1)).toHaveText("utkast");
-  await expect(draftRow.locator("> .sk-row-parts__more")).toHaveText(
+  await expect(draftRow.locator("> span")).toHaveCount(4);
+  await expect(draftRow.locator("> span").nth(0)).toHaveText("Svara");
+  await expect(draftRow.locator("> span").nth(1)).toHaveText("Anna Andersson");
+  await expect(draftRow.locator("> span").nth(2)).toHaveText("utkast");
+  await expect(draftRow.locator("> .sk-row-parts__more")).toContainText(
     "Höstens upphandling",
   );
   // For your information is folded; no boxes, no number tiles, no filter fields at rest.
@@ -629,7 +630,7 @@ test("the ring resolves a matter in place, and the receipt's Undo opens it again
   );
   await bar.getByRole("button", { name: "Ångra" }).click();
   await expect(resolved).not.toHaveAttribute("data-undo", "on");
-  await expect(resolved.locator(".sk-row-secondary")).toContainText("Svar");
+  await expect(resolved.locator(".sk-row-secondary")).toContainText("Svara");
   state = await simulatedHostState(page);
   expect(
     state.calls
@@ -755,7 +756,7 @@ for (const theme of ["light", "dark"] as const) {
       );
       await app.getByRole("button", { name: /^Svara om offerten/ }).click();
       const item = app.locator(".comm-item");
-      await expect(item.locator(".comm-chips")).toBeVisible();
+      await expect(item.locator(".comm-answers")).toBeVisible();
       // Who and what as rows that open the record; no Change and no × on them.
       const links = item.locator(".comm-links > li");
       await expect(links).toHaveCount(2);
@@ -764,10 +765,27 @@ for (const theme of ["light", "dark"] as const) {
       await expect(
         item.getByRole("button", { name: /^Byt|^Ta bort/ }),
       ).toHaveCount(0);
-      // Chips instead of selects and a date field; one primary button, Löst.
+      // What it asks stands under the title, in the words of its row; how it is sorted is folded.
+      await expect(item.locator(".comm-item__meta")).toHaveText("Svarautkast");
+      await expect(item.locator(".comm-chips")).toHaveCount(0);
       await expect(
         item.locator("select, input[type=date], textarea"),
       ).toHaveCount(0);
+      // One Back row, one primary button, and one date: the day it comes back.
+      await expect(app.getByRole("button", { name: /^Tillbaka/ })).toHaveCount(
+        1,
+      );
+      await expect(item.locator(".sk-btn--primary")).toHaveText("Löst");
+      for (const name of ["Väntar på andra", "Senare", "Gör en uppgift"])
+        await expect(item.getByRole("button", { name })).toBeVisible();
+      await expect(item.getByRole("button", { name: "Följ upp" })).toHaveCount(
+        0,
+      );
+      // How it is sorted: chips instead of selects and a date field.
+      const fold = item.getByRole("button", {
+        name: "Sortering och kopplingar",
+      });
+      await fold.click();
       await expect(
         item.getByRole("button", {
           name: "Ändra vad det behöver: Behöver svar",
@@ -776,10 +794,6 @@ for (const theme of ["light", "dark"] as const) {
       await expect(
         item.getByRole("button", { name: "Ändra vem som agerar: På mig" }),
       ).toBeVisible();
-      await expect(
-        item.getByRole("button", { name: "Följ upp" }),
-      ).toBeVisible();
-      await expect(item.locator(".sk-btn--primary")).toHaveText("Löst");
       for (const chip of await item.locator(".comm-chips > .sk-chip").all()) {
         const box = await chip.boundingBox();
         expect(box!.height).toBe(40);
@@ -787,6 +801,7 @@ for (const theme of ["light", "dark"] as const) {
           (await effectiveTargetSize(chip))!.height,
         ).toBeGreaterThanOrEqual(44);
       }
+      await fold.click();
       // The whole matter, from its Back to the answers, on one phone screen (the design's 573 at 375).
       const height = await item.evaluate((element) => {
         const answers = element.querySelector(".comm-answers")!;
@@ -906,7 +921,7 @@ test("the matter goes to the trash from its ⋯ and Ångra takes it back", async
   ).toMatchObject({ kind: "communication_item", record_id: ids.a, version: 3 });
 });
 
-test("Ny uppgift makes a Task of the matter in Work and links it here", async ({
+test("Gör en uppgift makes a Task of the matter in Work and links it here, with one press", async ({
   page,
 }) => {
   const { app } = await openCommunications(page, {
@@ -923,11 +938,7 @@ test("Ny uppgift makes a Task of the matter in Work and links it here", async ({
     },
   });
   await app.getByRole("button", { name: /^Svara om offerten/ }).click();
-  await app.getByRole("button", { name: "Fler val för ärendet" }).click();
-  await app.getByRole("button", { name: "Koppla …" }).click();
-  await app.getByRole("button", { name: "Uppgift" }).click();
-  await app.getByRole("button", { name: /^Ny uppgift:/ }).click();
-  await expect(app.locator(".sk-search-sheet")).toHaveCount(0);
+  await app.getByRole("button", { name: "Gör en uppgift" }).click();
   await expect(app.locator(".comm-links > li")).toHaveCount(3);
   const { calls } = await simulatedHostState(page);
   expect(
@@ -945,6 +956,6 @@ test("Ny uppgift makes a Task of the matter in Work and links it here", async ({
     ],
   });
   await expect(
-    app.locator(".sk-receipt-slot").getByText(/^Kopplad till /),
+    app.locator(".sk-receipt-slot").getByText(/^Uppgift skapad: /),
   ).toBeVisible();
 });

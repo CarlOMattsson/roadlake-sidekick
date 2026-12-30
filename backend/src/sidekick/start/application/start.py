@@ -147,7 +147,7 @@ class StartCommunications(ClosedRecord):
     """Counts only: no title, name or text."""
 
     waiting_on_me: int
-    """Open matters the owner has to act on."""
+    """Open matters where the next move is the owner's, as the Communications queue counts."""
     follow_up_due: int
     """Open matters whose follow-up day is today or earlier."""
 

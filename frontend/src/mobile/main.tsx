@@ -13,6 +13,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
+import { offerShare } from "@/features/mcp-apps/ui/clipboard";
 import {
   RenderErrorBoundary,
   StartupError,
@@ -92,6 +93,14 @@ function LocalizedApp({ platform }: { platform: MobilePlatform }) {
 
 // One transport for the app's life, so a change of language keeps what it holds.
 const transport = new CompanionRoomTransport(SidekickNative);
+// On the phone an instruction goes straight to Claude's app; a browser keeps Copy.
+if (Capacitor.isNativePlatform())
+  offerShare((text) =>
+    SidekickNative.shareToClaude({ text }).then(
+      ({ opened }) => opened,
+      () => "none" as const,
+    ),
+  );
 
 /** Loads the platform and draws the app; a failure shows a short translated card with `retry`, never the error. */
 function start() {

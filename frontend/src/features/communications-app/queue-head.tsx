@@ -25,6 +25,8 @@ export function QueueHead({
   actions,
   creating,
   onCreate,
+  searching,
+  onSearch,
   hostSettings,
   onNavigate,
 }: {
@@ -34,6 +36,8 @@ export function QueueHead({
   actions: QueueActions;
   creating: boolean;
   onCreate: () => void;
+  searching: boolean;
+  onSearch: (open: boolean) => void;
   hostSettings?: HostSettingsEntry;
   onNavigate?: (target: RoomTarget) => void;
 }) {
@@ -92,6 +96,12 @@ export function QueueHead({
       scope="sidekick-communications"
       keysTitle={labels.title}
       tabs={<StateTabs labels={labels} live={live} />}
+      search={{
+        label: labels.search,
+        onPress: () => onSearch(!searching),
+        onKey: () => onSearch(true),
+        expanded: searching,
+      }}
       add={{
         label: labels.newItem,
         onPress: onCreate,

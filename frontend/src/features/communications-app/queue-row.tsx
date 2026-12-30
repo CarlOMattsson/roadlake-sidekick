@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { relativeDue, workDate } from "../mcp-apps/ui/due";
 import { StatusGlyph } from "../mcp-apps/ui/status-glyph";
 import {
@@ -5,158 +7,177 @@ import {
   useUncertainWrite,
   type UncertainWrite,
 } from "../mcp-apps/uncertain-writes";
-import {
-  decisionOf,
-  draftMeta,
-  lostApproval,
-  draftStays,
-  waitingDraft,
-} from "./card-meta";
-import { WARNING } from "./draft-status";
+import { decisionOf, draftMeta, draftStays, waitingDraft } from "./card-meta";
+import { CLOCK, CROSS, TICK, WARNING } from "./draft-status";
 import type { CommunicationsLabels } from "./labels";
-import type { Turn } from "./queue-state";
+import { reasonOf, turnOf, type Turn } from "./queue-state";
+import { modeOf } from "./server-draft";
+import { momentText } from "./sources";
 import type { ItemRow } from "./transport";
 
 /**
- * One part of a row's meta line; `overdue` draws it (and only it) in the overdue colour, `review` with ⚠ in the
- * warning's colour. `open` parts (a decision whose answer was lost, and Check status) stand on a line of their own
- * over the rest, which may wrap: the first in the warning's colour with ⚠. `context` parts (the source, the project)
- * are the ones a narrow line gives way: the others decide what the owner does and stand whole.
+ * What a matter asks of the owner, or where it stands. The pressing ones (`tone`, `alone`) have a line of their own
+ * under the title, with a glyph and words, so none is told by colour alone and none is cut; the others lead the meta line.
  */
-export type MetaPart = {
+export type RowStatus = {
   text: string;
-  overdue?: boolean;
-  review?: boolean;
-  open?: boolean;
-  context?: boolean;
-  /** What the matter asks of the owner: the draft to review, or the need itself (`need`). */
-  ask?: boolean;
-  need?: ItemRow["attention"];
+  tone?: "failed" | "warning" | "late";
+  glyph?: ReactNode;
+  alone?: boolean;
 };
 
-/**
- * The row's meta line (design 2.2): the time (how late a follow-up is, when to follow up, when a later matter comes
- * back, when it was resolved), "Review again" when a change took the draft's approval, the person, the need (only under
- * Waiting on me, where the group does not say it), the draft, then the source and the project. The time, the state, the
- * person, the need and the draft decide what the owner does: on a narrow phone or at large text they wrap to a second
- * line rather than be cut, and only the source and the project give way. A draft already says that a reply is needed,
- * so "Reply" is left out beside one. No part repeats the group's name.
- *
- * A decision about the reply whose answer was lost (`uncertain`) comes first, with its next step, Check status, in the
- * draft's place: the draft's state as last read may no longer hold.
- */
-export function rowMetaParts(
+/** The row's lines under the title. `parts` stand whole; `context` (the source, the project) gives way on a narrow line. */
+export type RowLines = {
+  status: RowStatus | null;
+  parts: string[];
+  context: string[];
+};
+
+/** The status of an open matter, from the server's reason for whose turn it is. */
+function openStatus(
   row: ItemRow,
+  turn: Turn,
   labels: CommunicationsLabels,
-  turn?: Turn,
-  now: Date = new Date(),
-  uncertain?: UncertainWrite,
-): MetaPart[] {
-  const parts: MetaPart[] = [];
-  const open = holdsWrites(uncertain);
-  if (open)
-    parts.push(
-      {
-        text: labels.approval.awaitingRow[decisionOf(uncertain?.action)],
-        open: true,
-      },
-      { text: labels.approval.checkStatus, open: true },
-    );
-  const day = (value: string) =>
-    workDate(value, now, labels.dateLocale, { inline: true });
-  if (row.state === "deferred" && row.deferred_until)
-    parts.push({ text: labels.deferredUntil(day(row.deferred_until)) });
-  else if (row.state === "resolved" && row.resolved_at)
-    parts.push({ text: labels.resolvedOn(day(row.resolved_at)) });
-  else if (row.state === "open" && row.follow_up_on) {
-    const due = relativeDue(
-      row.follow_up_on,
-      now,
-      labels.dateLocale.startsWith("sv") ? "sv" : "en",
-    );
-    parts.push(
-      due.tone === "overdue"
-        ? { text: due.text, overdue: true }
-        : { text: labels.followUpOn(day(row.follow_up_on)) },
-    );
+  now: Date,
+): RowStatus | null {
+  const { draft } = row;
+  const words = labels.rowStatus[(draft && modeOf(draft)) ?? "send"];
+  const provider = draft?.destination.provider ?? "other";
+  switch (reasonOf(row)) {
+    case "delivery_failed":
+      return { text: words.failed, tone: "failed", glyph: CROSS };
+    case "delivery_unknown":
+      return { text: words.unknown, tone: "warning", glyph: WARNING };
+    case "approval_lapsed":
+      return { text: labels.rowLapsed, tone: "warning", glyph: CLOCK };
+    case "approval_withdrawn":
+      return { text: labels.rowWithdrawn, tone: "warning", glyph: WARNING };
+    case "approved_not_sent":
+      return { text: words.approved, glyph: TICK, alone: true };
+    case "follow_up_overdue": {
+      const due = relativeDue(
+        row.follow_up_on ?? "",
+        now,
+        labels.dateLocale.startsWith("sv") ? "sv" : "en",
+      );
+      return { text: labels.rowLate(due.text), tone: "late", glyph: CLOCK };
+    }
+    case "draft_to_review":
+      return { text: labels.rowToApprove };
+    case "draft_at_service":
+      return {
+        text: labels.rowAtService(labels.approval.services[provider]),
+        glyph: TICK,
+        alone: true,
+      };
+    case "reply_sent":
+      return {
+        text:
+          draft?.evidence === "source_verified"
+            ? labels.rowSent
+            : labels.rowReportedSent,
+      };
+    case "set":
+      if (draft?.state === "approved")
+        return { text: words.approved, glyph: TICK, alone: true };
+      if (draft?.state === "delivery_pending") return { text: words.pending };
+      return turn === "mine" ? { text: labels.rowNeed[row.attention] } : null;
   }
-  const review = lostApproval(row.draft);
-  if (review)
-    parts.push({ text: labels.approval.stateWithdrawn, review: true });
-  if (row.contact_name) parts.push({ text: row.contact_name });
-  const draft = review || open ? null : draftMeta(row.draft, labels);
-  // A follow-up with its day already says "follow up", and a draft says "reply": the need would say it twice.
-  if (
-    turn === "mine" &&
-    !(row.attention === "needs_follow_up" && row.follow_up_on) &&
-    !(row.attention === "needs_reply" && draft)
-  )
-    parts.push({
-      text: labels.rowNeed[row.attention],
-      ask: true,
-      need: row.attention,
-    });
-  if (draft) parts.push({ text: draft, ask: true });
-  const source = labels.source.names[row.source_kind];
-  if (source) parts.push({ text: source, context: true });
-  if (row.project_title) parts.push({ text: row.project_title, context: true });
-  return parts;
 }
 
-/** The meta line as one text. */
+/**
+ * What a row says under its title: what it asks of the owner first, then the person and the day, then the source and the
+ * project. A decision about the reply whose answer was lost (`uncertain`) comes before everything, with its next step,
+ * since the state as last read may no longer hold.
+ */
+export function rowLines(
+  row: ItemRow,
+  labels: CommunicationsLabels,
+  now: Date = new Date(),
+  uncertain?: UncertainWrite,
+): RowLines {
+  const turn = turnOf(row);
+  const day = (value: string) =>
+    workDate(value, now, labels.dateLocale, { inline: true });
+  const parts: string[] = [];
+  let status: RowStatus | null;
+  if (holdsWrites(uncertain))
+    status = {
+      text: `${labels.approval.awaitingRow[decisionOf(uncertain?.action)]} · ${labels.approval.checkStatus}`,
+      tone: "warning",
+      glyph: WARNING,
+    };
+  else if (row.state === "open") status = openStatus(row, turn, labels, now);
+  else {
+    const when =
+      row.state === "deferred"
+        ? row.deferred_until && labels.deferredUntil(day(row.deferred_until))
+        : row.resolved_at && labels.resolvedOn(day(row.resolved_at));
+    status = when ? { text: when[0]!.toUpperCase() + when.slice(1) } : null;
+    const draft = draftMeta(row.draft, labels);
+    if (draft) parts.push(draft);
+  }
+  // How long the approval holds, for the owner to know by when Claude must be asked.
+  const until =
+    row.state === "open" && row.draft?.state === "approved"
+      ? row.draft.approval_expires_at
+      : null;
+  if (until) {
+    const holds = labels.approval.until(momentText(until, labels.dateLocale));
+    parts.push(holds[0]!.toUpperCase() + holds.slice(1));
+  }
+  if (row.contact_name) parts.push(row.contact_name);
+  if (row.state === "open" && turn === "others" && row.waiting_since)
+    parts.push(labels.waitingSince(day(row.waiting_since)));
+  if (
+    row.state === "open" &&
+    row.follow_up_on &&
+    reasonOf(row) !== "follow_up_overdue"
+  )
+    parts.push(labels.deferredUntil(day(row.follow_up_on)));
+  if (row.state === "open" && row.draft?.state === "editing")
+    parts.push(labels.draftForms.draft.toLowerCase());
+  return {
+    status,
+    parts,
+    context: [labels.source.names[row.source_kind], row.project_title].filter(
+      (one): one is string => Boolean(one),
+    ),
+  };
+}
+
+/** The lines as one text. */
 export function rowMeta(
   row: ItemRow,
   labels: CommunicationsLabels,
-  turn?: Turn,
   now: Date = new Date(),
 ): string {
-  return rowMetaParts(row, labels, turn, now)
-    .map((part) => part.text)
-    .join(" · ");
+  const { status, parts, context } = rowLines(row, labels, now);
+  return [status?.text, ...parts, ...context].filter(Boolean).join(" · ");
 }
 
-/** The meta line in parts (row.css `sk-row-parts`): each part that decides whole, the context last in one part that gives way. */
-export function RowMeta({ parts }: { parts: readonly MetaPart[] }) {
-  const [what, ...next] = parts.filter((part) => part.open);
-  const rest = parts.filter((part) => !part.open && !part.context);
-  const context = parts.filter((part) => part.context);
+export function RowMeta({ status, parts, context }: RowLines) {
+  const alone = status && (status.tone || status.alone);
+  const lead = status ? (
+    <span className="comm-status" data-tone={status.tone}>
+      {status.glyph}
+      {status.text}
+    </span>
+  ) : null;
   return (
     <>
-      {what ? (
-        <span className="sk-row-secondary comm-open-line">
-          <span className="comm-review-again">
-            {WARNING}
-            {what.text}
-          </span>
-          {next.map((part) => ` · ${part.text}`).join("")}
-        </span>
+      {alone ? (
+        <span className="sk-row-secondary comm-status-line">{lead}</span>
       ) : null}
-      {rest.length + context.length > 0 ? (
+      {(lead && !alone) || parts.length + context.length > 0 ? (
         <span className="sk-row-secondary sk-row-parts">
-          {rest.map((part, index) =>
-            part.review ? (
-              <span key={index} className="comm-review-again">
-                {WARNING}
-                {part.text}
-              </span>
-            ) : (
-              <span
-                key={index}
-                className={
-                  part.overdue
-                    ? "comm-overdue"
-                    : part.ask
-                      ? "comm-ask"
-                      : undefined
-                }
-              >
-                {part.text}
-              </span>
-            ),
-          )}
+          {alone ? null : lead}
+          {parts.map((part) => (
+            <span key={part}>{part}</span>
+          ))}
           {context.length > 0 ? (
             <span className="sk-row-parts__more">
-              <span>{context.map((part) => part.text).join(" · ")}</span>
+              <span>{context.join(" · ")}</span>
             </span>
           ) : null}
         </span>
@@ -197,7 +218,6 @@ function Chevron() {
 export function QueueRow({
   row,
   labels,
-  turn,
   open,
   chevron,
   choosing,
@@ -210,8 +230,6 @@ export function QueueRow({
 }: {
   row: ItemRow;
   labels: CommunicationsLabels;
-  /** The group the row stands in; absent in Later and Resolved. */
-  turn?: Turn;
   open: boolean;
   chevron: boolean;
   choosing: boolean;
@@ -223,13 +241,13 @@ export function QueueRow({
   onRing: () => void;
 }) {
   const uncertain = useUncertainWrite("decide_communication_draft", row.id);
-  const parts = settled
-    ? [{ text: labels.rowResolved }]
-    : rowMetaParts(row, labels, turn, undefined, uncertain);
+  const lines = settled
+    ? { status: { text: labels.rowResolved }, parts: [], context: [] }
+    : rowLines(row, labels, undefined, uncertain);
   const text = (
     <span className="sk-row-text">
       <span className="sk-row-primary">{row.title}</span>
-      <RowMeta parts={parts} />
+      <RowMeta {...lines} />
     </span>
   );
   if (choosing)

@@ -59,6 +59,9 @@ export class SidekickNativeWeb implements SidekickNativePlugin {
   openNtfyInstall(): Promise<void> {
     return unavailable();
   }
+  shareToClaude(): Promise<never> {
+    return unavailable();
+  }
   deviceStatus(): Promise<DeviceStatus> {
     return Promise.resolve({ paired: false });
   }

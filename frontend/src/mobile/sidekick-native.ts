@@ -331,6 +331,14 @@ export interface SidekickNativePlugin {
   requestNotificationPermission(): Promise<void>;
   /** Opens the ntfy app's page in the app store (a browser page when no store app answers). Rejects when nothing could open. */
   openNtfyInstall(): Promise<void>;
+  /**
+   * Hands an instruction to Claude's app, or to Android's share sheet where that app is not there. The owner sends it
+   * from there; nothing is sent by this call. `opened` says which of the two came up: what the owner did in the share
+   * sheet is not known. Rejects when nothing could open.
+   */
+  shareToClaude(options: {
+    text: string;
+  }): Promise<{ opened: "claude" | "list" }>;
   /** Reads this phone's pairing for the settings: its name, when it was paired and until when the credential holds. */
   deviceStatus(): Promise<DeviceStatus>;
   /**

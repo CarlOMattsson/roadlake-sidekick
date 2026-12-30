@@ -599,6 +599,23 @@ class SidekickNativePlugin : Plugin() {
     }
 
     /**
+     * Hands `text` (an instruction the owner pressed for) to Claude's app, else to the share sheet; nothing is sent by it.
+     * `{ opened }` says which of the two came up: `claude | list`.
+     */
+    @PluginMethod
+    fun shareToClaude(call: PluginCall) {
+        val text = call.getString("text")
+        if (text == null || !SystemLinks.isShareable(text)) {
+            call.reject("bad_request", "bad_request")
+            return
+        }
+        bridge.executeOnMainThread {
+            val opened = SystemLinks.shareToClaude(activity ?: context, text)
+            if (opened == null) call.reject("unavailable", "unavailable") else call.resolve(JSObject().put("opened", opened.wire))
+        }
+    }
+
+    /**
      * The device as the phone knows it: `{ paired, name?, pairedAt?, expiresAt?, enabledRooms?, ownerTimeZone?, pushEnabled? }` (ISO 8601). Read locally and refreshed
      * from `GET /device` when the server answers; without a network the stored values are returned.
      */

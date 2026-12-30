@@ -1,14 +1,16 @@
 import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   beginHandover,
   copiedAt,
+  endHandover,
   useEndUnlisted,
   useHandover,
 } from "@/features/mcp-apps/handover";
 import { resetKeptTextsForTest } from "@/features/mcp-apps/kept-text";
+import { offerShare } from "@/features/mcp-apps/ui/clipboard";
 import { CopyInstruction } from "@/features/mcp-apps/ui/copy-instruction";
 import {
   resetUncertainWritesForTest,
@@ -122,5 +124,69 @@ describe("handover to Claude", () => {
     expect(copiedAt(now - 3 * 86_400_000, "sv-SE")).toMatch(
       /^\d{1,2} [a-zé]+\.? \d\d:\d\d$/,
     );
+  });
+});
+
+describe("the step to Claude as one button", () => {
+  const step = () =>
+    render(
+      <CopyInstruction
+        text={TEXT}
+        reference={{ code: "(code 1)", note: "Copies with a code" }}
+        locale="en-GB"
+        handover={OBJECT}
+        action="Ask Claude to send"
+      />,
+    );
+  afterEach(() => {
+    offerShare(undefined);
+    endHandover(OBJECT);
+  });
+
+  it("hands the text and its code to Claude's app on the phone, and says that it is sent there", async () => {
+    const share = vi.fn(() => Promise.resolve("claude" as const));
+    offerShare(share);
+    step();
+    await userEvent.setup().click(button("Ask Claude to send"));
+    expect(share).toHaveBeenCalledExactlyOnceWith(`${TEXT} (code 1)`);
+    expect(
+      await screen.findByText("Opened in Claude. Send it there."),
+    ).toBeTruthy();
+    expect(uncertainWrite("claude_handover", OBJECT)).toBeDefined();
+  });
+
+  it("says nothing of a handover when Android's list of apps came up: it may have been closed again", async () => {
+    offerShare(() => Promise.resolve("list"));
+    step();
+    await userEvent.setup().click(button("Ask Claude to send"));
+    expect(
+      await screen.findByText("Choose Claude in the list and send it there."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/No word from Claude yet/)).toBeNull();
+    expect(uncertainWrite("claude_handover", OBJECT)).toBeUndefined();
+  });
+
+  it("begins nothing when no app took it, and points at copying", async () => {
+    offerShare(() => Promise.resolve("none"));
+    step();
+    const owner = userEvent.setup();
+    await owner.click(button("Ask Claude to send"));
+    expect(
+      await screen.findByText(/Copy the instruction instead/),
+    ).toBeTruthy();
+    expect(uncertainWrite("claude_handover", OBJECT)).toBeUndefined();
+    await owner.click(button("Copy instead"));
+    expect(await navigator.clipboard.readText()).toBe(`${TEXT} (code 1)`);
+  });
+
+  it("copies where there is no app to hand it to, with the exact text behind a fold", async () => {
+    step();
+    expect(screen.getByText(TEXT).closest("details")).toHaveProperty(
+      "open",
+      false,
+    );
+    expect(screen.queryByRole("button", { name: "Copy instead" })).toBeNull();
+    await userEvent.setup().click(button("Ask Claude to send"));
+    expect(await screen.findByText("Copied. Paste it in Claude.")).toBeTruthy();
   });
 });

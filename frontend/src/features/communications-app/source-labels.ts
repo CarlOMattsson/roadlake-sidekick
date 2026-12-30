@@ -44,7 +44,7 @@ export const sourceEn = {
   clearFailed: "Couldn’t erase the source text. Try again.",
   /** The coverage line over the queue. */
   coverage: {
-    none: "No source checked yet",
+    none: "No review made yet",
     fresh: (name: string, when: string) => `${name} checked ${when}`,
     old: (name: string, when: string) => `${name} last checked ${when}`,
     never: (name: string) => `${name} not checked`,
@@ -98,7 +98,7 @@ export const sourceSv: SourceLabels = {
   clear: "Rensa källtexten nu",
   clearFailed: "Källtexten kunde inte rensas. Försök igen.",
   coverage: {
-    none: "Ingen källa kontrollerad än",
+    none: "Ingen genomgång gjord än",
     fresh: (name, when) => `${name} kontrollerad ${when}`,
     old: (name, when) => `${name} senast kontrollerad ${when}`,
     never: (name) => `${name} inte kontrollerad`,

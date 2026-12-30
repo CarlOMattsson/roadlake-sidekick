@@ -1,5 +1,8 @@
 import { createContext } from "react";
 
+/** The parent that a view one step into a room leads the Back row to. */
+export type OwnBack = { label: string; onBack: () => void };
+
 /**
  * What a room knows about where it is drawn, set by the Sidekick shell adapters.
  *
@@ -16,6 +19,8 @@ import { createContext } from "react";
  * - `backActions` is the end of the shell's Back row ("‹ Tavla … ✎ ⋯") while this layer is on top and
  *   the shell draws a Back; null otherwise. A view puts its pen and ⋯ there with `BackHeaderActions`
  *   (back-header.tsx) instead of on its title row.
+ * - `setBack` lets a view one step into the room (an open matter) make the shell's Back row its own while this layer is on
+ *   top: the row then leads to the view's parent, and no second Back stands under it (`LayerBack`, back-header.tsx).
  * - `headSlot` is the shell's one-row head in a wide frame (≥ 64rem) while this layer is on top; null otherwise. The
  *   room's `RoomHead` (room-head.tsx) draws its tabs and tools there, after the room strip, instead of in its own row.
  *   In a split pane the list holds it, not the record beside it.
@@ -34,6 +39,7 @@ export type RoomSurface = {
   view?: string;
   heading?: string;
   backActions?: HTMLElement | null;
+  setBack?: (back: OwnBack | undefined) => void;
   headSlot?: HTMLElement | null;
   pane?: "single" | "list" | "detail" | "drawer";
   beside?: string;

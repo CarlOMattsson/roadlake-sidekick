@@ -3,18 +3,22 @@ import {
   communicationsEn,
   communicationsSv,
 } from "@/features/communications-app/labels";
-import { rowMeta, rowMetaParts } from "@/features/communications-app/queue-row";
+import { rowLines, rowMeta } from "@/features/communications-app/queue-row";
 import {
   applyPoll,
   groupByTurn,
   inFilter,
+  matching,
   nextStateEnd,
+  opensReply,
   pollHadNews,
   queueOf,
+  reasonOf,
   shownOrder,
   sortForState,
   sortRows,
   turnOf,
+  waitingCounts,
   withEnded,
   withPage,
   withRows,
@@ -29,6 +33,7 @@ import type {
   QueueFilter,
   QueueRead,
 } from "@/features/communications-app/transport";
+import { turnFields } from "../../helpers/communications-turn";
 
 // Fixtures: UUID-like ids and fixed ISO times. No personal data.
 function uuid(n: number): string {
@@ -40,7 +45,7 @@ function at(minute: number): string {
 }
 
 function row(overrides: Partial<ItemRow> = {}): ItemRow {
-  return {
+  const made = {
     id: uuid(1),
     title: "Offer for Anna",
     account_label: null,
@@ -68,7 +73,8 @@ function row(overrides: Partial<ItemRow> = {}): ItemRow {
     task_title: null,
     version: 1,
     ...overrides,
-  };
+  } as ItemRow;
+  return { ...turnFields(made, "2026-12-01"), ...made };
 }
 
 function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
@@ -79,6 +85,7 @@ function summary(overrides: Partial<DraftSummary> = {}): DraftSummary {
     closed_at: null,
     created_at: at(0),
     approval_expires_at: null,
+    approval_lapsed_at: null,
     approval_withdrawn_at: null,
     approval_withdrawn_fields: [],
     evidence: null,
@@ -112,6 +119,8 @@ function counts(openTotal: number): Counts {
     open_by_responsibility: { me: openTotal, other: 0, shared: 0, unknown: 0 },
     open_total: openTotal,
     resolved: 0,
+    waiting_on_me: openTotal,
+    waiting_on_them: 0,
   };
 }
 
@@ -468,108 +477,152 @@ describe("groupByTurn", () => {
   const ids = (rows: readonly ItemRow[] | undefined) =>
     (rows ?? []).map((one) => one.id);
 
-  it("puts a matter in the group of whose move it is", () => {
-    expect(turnOf(row(), today)).toBe("mine");
-    expect(turnOf(row({ responsibility: "shared" }), today)).toBe("mine");
-    expect(turnOf(row({ responsibility: "unknown" }), today)).toBe("mine");
-    expect(turnOf(row({ responsibility: "other" }), today)).toBe("others");
-    expect(
-      turnOf(
-        row({ responsibility: "other", follow_up_on: "2026-12-03" }),
-        today,
-      ),
-    ).toBe("others");
-    // Chasing someone whose follow-up day has come is the owner's move.
-    expect(
-      turnOf(row({ responsibility: "other", follow_up_on: today }), today),
-    ).toBe("mine");
-    expect(
-      turnOf(row({ attention: "fyi", responsibility: "other" }), today),
-    ).toBe("fyi");
-    expect(turnOf(row({ attention: "fyi", follow_up_on: today }), today)).toBe(
+  it("puts a matter where the server says the turn is, and what is only for information by itself", () => {
+    expect(turnOf(row())).toBe("mine");
+    expect(turnOf(row({ responsibility: "shared" }))).toBe("mine");
+    expect(turnOf(row({ responsibility: "other" }))).toBe("others");
+    // A reply that went gives the turn away, whoever the matter was set to; a late follow-up takes it back.
+    expect(turnOf(row({ draft: summary({ state: "sent" }) }))).toBe("others");
+    expect(turnOf(row({ responsibility: "other", follow_up_on: today }))).toBe(
+      "mine",
+    );
+    expect(turnOf(row({ attention: "fyi", responsibility: "other" }))).toBe(
       "fyi",
     );
+    expect(
+      turnOf(row({ attention: "fyi", draft: summary({ state: "failed" }) })),
+    ).toBe("mine");
   });
 
-  it("orders mine: a follow-up that has come (oldest first), a draft to review, then the newest change", () => {
-    const groups = groupByTurn(
-      [
-        row({ id: uuid(1), changed_at: at(9) }),
-        row({
-          id: uuid(2),
-          changed_at: at(1),
-          draft: summary({ state: "ready_for_review" }),
-        }),
-        row({
-          id: uuid(3),
-          responsibility: "other",
-          follow_up_on: today,
-          changed_at: at(8),
-        }),
-        row({ id: uuid(4), follow_up_on: "2026-11-28", changed_at: at(2) }),
-        row({ id: uuid(5), attention: "fyi", changed_at: at(7) }),
-      ],
-      today,
+  it("reads a server that does not say the turn by who the matter is on", () => {
+    const older = (now: ItemRow) =>
+      ({
+        ...now,
+        turn: undefined,
+        turn_reason: undefined,
+      }) as unknown as ItemRow;
+    expect(turnOf(older(row()))).toBe("mine");
+    expect(turnOf(older(row({ responsibility: "other" })))).toBe("others");
+    const before = {
+      ...counts(3),
+      waiting_on_me: undefined,
+      waiting_on_them: undefined,
+    } as unknown as Counts;
+    expect(waitingCounts(before)).toEqual({ me: 3, them: 0 });
+    expect(waitingCounts({ ...counts(3), waiting_on_them: 2 })).toEqual({
+      me: 3,
+      them: 2,
+    });
+  });
+
+  it.each([
+    ["failed", "delivery_failed"],
+    ["delivery_unknown", "delivery_unknown"],
+    ["ready_for_review", "draft_to_review"],
+    ["approved", "approved_not_sent"],
+    ["provider_draft", "draft_at_service"],
+    ["editing", "set"],
+  ] as const)(
+    "without a reason from the server, a reply that is %s says it",
+    (state, reason) => {
+      const older = {
+        ...row({ responsibility: "other", draft: summary({ state }) }),
+        turn: undefined,
+        turn_reason: undefined,
+      } as unknown as ItemRow;
+      expect(reasonOf(older)).toBe(reason);
+      expect(turnOf(older)).toBe(reason === "set" ? "others" : "mine");
+      expect(opensReply(older)).toBe(reason !== "set");
+    },
+  );
+
+  it("reads a reason this version does not know as one that was set", () => {
+    const newer = {
+      ...row(),
+      turn: "me",
+      turn_reason: "something_new",
+    } as unknown as ItemRow;
+    expect(reasonOf(newer)).toBe("set");
+    expect(turnOf(newer)).toBe("mine");
+    expect(rowMeta(newer, communicationsSv)).toBe(
+      rowMeta(row(), communicationsSv),
     );
+  });
+
+  it("puts a reply that is approved and not sent after a lost approval and before a late follow-up, whoever the matter is set on", () => {
+    const rows = [
+      row({ id: uuid(1), responsibility: "other", follow_up_on: today }),
+      row({
+        id: uuid(2),
+        responsibility: "other",
+        draft: summary({
+          state: "approved",
+          approval_expires_at: "2026-12-01T13:05:00Z",
+        }),
+      }),
+      row({
+        id: uuid(3),
+        draft: summary({
+          state: "ready_for_review",
+          approval_withdrawn_at: at(1),
+        }),
+      }),
+    ];
+    expect(ids(groupByTurn(rows).get("mine"))).toEqual([
+      uuid(3),
+      uuid(2),
+      uuid(1),
+    ]);
+    const now = new Date("2026-12-01T10:30:00Z");
+    const { status, parts } = rowLines(rows[1]!, communicationsSv, now);
+    expect(status).toMatchObject({
+      text: "Godkänt, inte skickat",
+      alone: true,
+    });
+    expect(status?.tone).toBeUndefined();
+    expect(parts[0]).toMatch(/^Gäller till .*14:05$/);
+    expect(opensReply(rows[1]!)).toBe(true);
+  });
+
+  it("moves the turn with a draft that came by itself, and takes a row whose turn alone is new", () => {
+    const waiting = row({
+      responsibility: "other",
+      draft: summary({ state: "ready_for_review" }),
+    });
+    const approved = summary({ state: "approved", version: 9 });
+    const after = applied(queue([waiting]), poll({ drafts: [approved] })).queue;
+    expect(reasonOf(after.items[0]!)).toBe("approved_not_sent");
+    const lapsed = { ...after.items[0]!, turn_reason: "approval_lapsed" };
+    const next = applied(after, poll({ items: [lapsed as ItemRow] })).queue;
+    expect(reasonOf(next.items[0]!)).toBe("approval_lapsed");
+  });
+
+  it("orders mine by what presses most, a late follow-up by its day, then the newest change", () => {
+    const draft = (over: Partial<DraftSummary>) => ({ draft: summary(over) });
+    const groups = groupByTurn([
+      row({ id: uuid(1), changed_at: at(9) }),
+      row({ id: uuid(2), ...draft({ state: "ready_for_review" }) }),
+      row({ id: uuid(3), follow_up_on: "2026-11-30" }),
+      row({ id: uuid(4), follow_up_on: "2026-11-28" }),
+      row({
+        id: uuid(5),
+        ...draft({ state: "ready_for_review", approval_lapsed_at: at(1) }),
+      }),
+      row({ id: uuid(6), ...draft({ state: "delivery_unknown" }) }),
+      row({ id: uuid(7), ...draft({ state: "failed" }) }),
+      row({ id: uuid(8), changed_at: at(3), attention: "fyi" }),
+      row({ id: uuid(9), changed_at: at(8) }),
+    ]);
     expect([...groups.keys()]).toEqual(["mine", "fyi"]);
-    expect(ids(groups.get("mine"))).toEqual([
-      uuid(4),
-      uuid(3),
-      uuid(2),
-      uuid(1),
-    ]);
-  });
-
-  it("breaks ties in mine by the tier: top, important, none, not now, then the newest change", () => {
-    const groups = groupByTurn(
-      [
-        row({ id: uuid(1), changed_at: at(9) }),
-        row({ id: uuid(2), changed_at: at(1), priority_tier: "not_now" }),
-        row({ id: uuid(3), changed_at: at(2), priority_tier: "important" }),
-        row({ id: uuid(4), changed_at: at(3), priority_tier: "top" }),
-        row({ id: uuid(5), changed_at: at(8) }),
-        row({
-          id: uuid(6),
-          changed_at: at(0),
-          draft: summary({ state: "ready_for_review" }),
-          priority_tier: "not_now",
-        }),
-        row({
-          id: uuid(7),
-          follow_up_on: "2026-11-28",
-          priority_tier: "not_now",
-        }),
-      ],
-      today,
-    );
-    expect(ids(groups.get("mine"))).toEqual([
-      uuid(7),
-      uuid(6),
-      uuid(4),
-      uuid(3),
-      uuid(1),
-      uuid(5),
-      uuid(2),
-    ]);
+    expect(ids(groups.get("mine"))).toEqual([7, 6, 5, 4, 3, 2, 1, 9].map(uuid));
   });
 
   it("orders others by the nearest follow-up, those without one last", () => {
-    const groups = groupByTurn(
-      [
-        row({ id: uuid(1), responsibility: "other", changed_at: at(9) }),
-        row({
-          id: uuid(2),
-          responsibility: "other",
-          follow_up_on: "2026-12-07",
-        }),
-        row({
-          id: uuid(3),
-          responsibility: "other",
-          follow_up_on: "2026-12-03",
-        }),
-      ],
-      today,
-    );
+    const groups = groupByTurn([
+      row({ id: uuid(1), responsibility: "other", changed_at: at(9) }),
+      row({ id: uuid(2), responsibility: "other", follow_up_on: "2026-12-07" }),
+      row({ id: uuid(3), responsibility: "other", follow_up_on: "2026-12-03" }),
+    ]);
     expect(ids(groups.get("others"))).toEqual([uuid(3), uuid(2), uuid(1)]);
   });
 
@@ -593,169 +646,160 @@ describe("groupByTurn", () => {
             row({ id: uuid(2), resolved_at: at(5) }),
           ],
           "resolved",
-          today,
         ),
       ),
     ).toEqual([uuid(2), uuid(1)]);
   });
+
+  it("finds a matter by every typed word in its title, person, project or task", () => {
+    const rows = [
+      row({ id: uuid(1), title: "Offer", contact_name: "Anna Berg" }),
+      row({ id: uuid(2), title: "Rent", project_title: "Autumn offer" }),
+    ];
+    expect(ids(matching(rows, "offer"))).toEqual([uuid(1), uuid(2)]);
+    expect(ids(matching(rows, "offer BERG"))).toEqual([uuid(1)]);
+    expect(ids(matching(rows, "nothing"))).toEqual([]);
+    expect(matching(rows, "  ")).toHaveLength(2);
+  });
+
+  it("opens on the reply only what waits for the reply", () => {
+    const of = (over: Partial<DraftSummary>) =>
+      opensReply(row({ draft: summary(over) }));
+    expect(of({ state: "ready_for_review" })).toBe(true);
+    expect(of({ state: "approved" })).toBe(true);
+    expect(of({ state: "failed" })).toBe(true);
+    expect(of({ state: "editing" })).toBe(false);
+    expect(of({ state: "sent" })).toBe(false);
+    expect(opensReply(row())).toBe(false);
+    expect(
+      opensReply(
+        row({
+          state: "resolved",
+          draft: summary({ state: "ready_for_review" }),
+        }),
+      ),
+    ).toBe(false);
+  });
 });
 
-describe("rowMetaParts", () => {
+describe("rowLines", () => {
   const now = new Date("2026-12-01T10:00:00Z");
-  const texts = (parts: { text: string }[]) => parts.map((part) => part.text);
+  const sv = communicationsSv;
 
-  it("says a sent reply as sent only when the service confirmed it, else as reported", () => {
-    const meta = (
-      evidence: DraftSummary["evidence"],
-      labels = communicationsEn,
-    ) =>
-      texts(
-        rowMetaParts(
-          row({ draft: summary({ state: "sent", evidence }) }),
-          labels,
-          "mine",
-          now,
-        ),
-      ).join(" · ");
-    expect(meta("source_verified")).toContain("reply sent");
-    expect(meta("source_verified")).not.toContain("reported");
-    expect(meta("agent_reported")).toContain("reply reported sent");
-    expect(meta(null)).toContain("reply reported sent");
-    expect(meta("source_verified", communicationsSv)).toContain("svar skickat");
-    expect(meta("agent_reported", communicationsSv)).toContain(
-      "svar rapporterat skickat",
-    );
+  it("says a sent reply as sent only when the service confirmed it, else as Claude says", () => {
+    const meta = (evidence: DraftSummary["evidence"], labels = sv) =>
+      rowMeta(
+        row({ draft: summary({ state: "sent", evidence }) }),
+        labels,
+        now,
+      );
+    expect(meta("source_verified")).toMatch(/^Svar skickat · /);
+    expect(meta("agent_reported")).toMatch(/^Svar skickat enligt Claude · /);
+    expect(meta(null, communicationsEn)).toMatch(/^Reply sent, says Claude · /);
   });
 
-  it("reads time · person · need · draft · project, the need only under Waiting on me", () => {
-    const full = row({
-      draft: summary({ state: "ready_for_review" }),
-      contact_name: "Anna",
-      project_title: "Autumn",
-    });
-    // A draft says that a reply is needed, so "Svar" is left out beside it; a decision keeps its need.
-    expect(texts(rowMetaParts(full, communicationsSv, "mine", now))).toEqual([
-      "Anna",
-      "utkast att granska",
-      "Autumn",
+  it("gives what went wrong and what is late a line of its own, with a glyph and words", () => {
+    const alone = (over: Partial<ItemRow>) => {
+      const { status } = rowLines(row(over), sv, now);
+      return [status?.text, status?.tone, Boolean(status?.glyph)];
+    };
+    const draft = (over: Partial<DraftSummary>) => ({ draft: summary(over) });
+    expect(alone(draft({ state: "failed" }))).toEqual([
+      "Skickades inte",
+      "failed",
+      true,
+    ]);
+    expect(alone(draft({ state: "delivery_unknown" }))).toEqual([
+      "Oklart om det skickades",
+      "warning",
+      true,
     ]);
     expect(
-      texts(
-        rowMetaParts(
-          { ...full, attention: "needs_decision" },
-          communicationsSv,
-          "mine",
-          now,
-        ),
-      ),
-    ).toEqual(["Anna", "Beslut", "utkast att granska", "Autumn"]);
-    expect(texts(rowMetaParts(full, communicationsSv, "others", now))).toEqual([
-      "Anna",
-      "utkast att granska",
-      "Autumn",
-    ]);
+      alone(draft({ state: "ready_for_review", approval_lapsed_at: at(1) })),
+    ).toEqual(["Godkänn igen: tiden gick ut", "warning", true]);
     expect(
-      texts(
-        rowMetaParts(
-          row({ attention: "unknown" }),
-          communicationsEn,
-          "mine",
-          now,
-        ),
-      ),
-    ).toEqual(["Not sorted"]);
+      alone(draft({ state: "ready_for_review", approval_withdrawn_at: at(1) })),
+    ).toEqual(["Godkänn igen: utkastet ändrades", "warning", true]);
+    expect(alone({ follow_up_on: "2026-11-29" })).toEqual([
+      "Följ upp · 2 dagar försenad",
+      "late",
+      true,
+    ]);
   });
 
-  it("gives way only with the source and the project: the time, the person and the draft stand whole", () => {
-    const parts = rowMetaParts(
+  it("puts what is asked first, then the person; only the source and the project give way", () => {
+    const lines = rowLines(
       row({
-        follow_up_on: "2026-11-29",
         draft: summary({ state: "ready_for_review" }),
         contact_name: "Lena Holm",
         project_title: "Budget 2027",
+        source_kind: "gmail",
       }),
-      communicationsSv,
-      "mine",
+      sv,
       now,
     );
-    expect(
-      parts.filter((part) => !part.context).map((part) => part.text),
-    ).toEqual(["2 dagar försenad", "Lena Holm", "utkast att granska"]);
-    expect(parts.at(-1)).toEqual({ text: "Budget 2027", context: true });
+    expect(lines.status?.text).toBe("Svar att godkänna");
+    expect(lines.parts).toEqual(["Lena Holm"]);
+    expect(lines.context).toEqual(["Gmail", "Budget 2027"]);
+    expect(rowLines(row({ attention: "unknown" }), sv, now).status?.text).toBe(
+      "Osorterat",
+    );
   });
 
-  it("leads with a decision whose answer was lost and its Check status, in the draft's place", () => {
-    const full = row({
-      draft: summary({ state: "ready_for_review" }),
-      contact_name: "Anna",
-    });
+  it("says since when a matter waits on others and when it comes back", () => {
+    const { status, parts } = rowLines(
+      row({
+        responsibility: "other",
+        contact_name: "Anna",
+        follow_up_on: "2026-12-03",
+        waiting_since: "2026-11-28T09:00:00Z",
+      }),
+      sv,
+      now,
+    );
+    expect(status).toBeNull();
+    expect(parts).toEqual(["Anna", "sedan lör 28 nov", "tillbaka tors 3 dec"]);
+  });
+
+  it("leads with a decision whose answer was lost and its Check status", () => {
     const open = (state: "unknown" | "not_done") =>
-      rowMetaParts(full, communicationsSv, "others", now, {
-        operation: "decide_communication_draft",
-        key: "k-1",
-        at: 0,
-        object: full.id,
-        action: "approve",
-        state,
-        checking: false,
-        checkFailed: false,
-      });
-    expect(texts(open("unknown"))).toEqual([
-      "Inväntar besked om godkännandet",
-      "Kontrollera status",
-      "Anna",
-    ]);
-    expect(open("unknown")[0]?.open).toBe(true);
+      rowLines(
+        row({ draft: summary({ state: "ready_for_review" }) }),
+        sv,
+        now,
+        {
+          operation: "decide_communication_draft",
+          key: "k-1",
+          at: 0,
+          object: uuid(1),
+          action: "approve",
+          state,
+          checking: false,
+          checkFailed: false,
+        },
+      ).status;
+    expect(open("unknown")).toMatchObject({
+      text: "Inväntar besked om godkännandet · Kontrollera status",
+      tone: "warning",
+    });
     // Surely not recorded: the row reads as the draft it is.
-    expect(texts(open("not_done"))).toEqual(["Anna", "utkast att granska"]);
-  });
-
-  it("marks only an overdue follow-up, and says when to follow up otherwise", () => {
-    const late = rowMetaParts(
-      row({ attention: "needs_follow_up", follow_up_on: "2026-11-29" }),
-      communicationsSv,
-      "mine",
-      now,
-    );
-    expect(late).toEqual([{ text: "2 dagar försenad", overdue: true }]);
-    expect(
-      texts(
-        rowMetaParts(
-          row({ follow_up_on: "2026-12-01" }),
-          communicationsSv,
-          "others",
-          now,
-        ),
-      ),
-    ).toEqual(["följ upp idag"]);
-    expect(
-      texts(
-        rowMetaParts(
-          row({ follow_up_on: "2026-12-03" }),
-          communicationsSv,
-          "others",
-          now,
-        ),
-      ),
-    ).toEqual(["följ upp tors 3 dec"]);
+    expect(open("not_done")?.text).toBe("Svar att godkänna");
   });
 
   it("says when a later matter comes back and when a resolved one was resolved", () => {
     expect(
       rowMeta(
         row({ state: "deferred", deferred_until: "2026-12-07" }),
-        communicationsSv,
-        undefined,
+        sv,
         now,
       ),
-    ).toBe("tillbaka mån 7 dec");
+    ).toMatch(/^Tillbaka mån 7 dec/);
     expect(
       rowMeta(
         row({ state: "resolved", resolved_at: "2026-12-01T09:00:00Z" }),
         communicationsEn,
-        undefined,
         now,
       ),
-    ).toBe("resolved today");
+    ).toMatch(/^Resolved today/);
   });
 });

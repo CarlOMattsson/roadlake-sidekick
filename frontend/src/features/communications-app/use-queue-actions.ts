@@ -43,13 +43,11 @@ export function useQueueActions({
   live,
   labels,
   receipt,
-  today,
 }: {
   api: CommunicationsTransport;
   live: LiveQueue;
   labels: CommunicationsLabels;
   receipt: ReceiptState;
-  today: string;
 }) {
   const [held, setHeld] = useState<ReadonlyMap<string, ItemRow>>(
     () => new Map(),
@@ -219,7 +217,6 @@ export function useQueueActions({
     ? shownOrder(
         queue.items.filter((row) => chosen.has(row.id)),
         queue.filter.states[0] ?? "open",
-        today,
       )
     : [];
   const batch = ordered.slice(0, MAX_PER_CONFIRMATION);

@@ -18,6 +18,7 @@ import { RenderErrorBoundary } from "@/features/mcp-apps/ui/error-boundary";
 import { ChevronRightIcon } from "@/features/mcp-apps/ui/icons";
 import {
   RoomSurfaceContext,
+  type OwnBack,
   type RoomSurface,
 } from "@/features/mcp-apps/ui/room-context";
 import {
@@ -87,6 +88,8 @@ export function ShellPanes({
   unsaved,
   strip,
   backSlot,
+  setBack,
+  ownBack,
   headSlot,
   split,
 }: {
@@ -107,6 +110,10 @@ export function ShellPanes({
   strip: boolean;
   /** Where the layer on top puts its own pen and ⋯ in the Back row; null when there is no Back row. */
   backSlot: HTMLSpanElement | null;
+  /** Makes the Back row the view's own (LayerBack); given to the layer on top only. */
+  setBack: (back: OwnBack | undefined) => void;
+  /** What that view made it: the head of a record beside a list leads there before one step back in its stack. */
+  ownBack: OwnBack | undefined;
   /** Where the layer on top draws its room head in a wide frame (the bar's row); null when it draws it in place. */
   headSlot: HTMLDivElement | null;
   split: ShellSplit;
@@ -183,9 +190,10 @@ export function ShellPanes({
                       labels.rooms[layer.entry.room]
                     }
                     back={
-                      ownStack
+                      ownBack ??
+                      (ownStack
                         ? { label: split.backLabel, onBack: split.onBack }
-                        : undefined
+                        : undefined)
                     }
                     close={{
                       label:
@@ -221,6 +229,7 @@ export function ShellPanes({
                         : backSlot && active && layer.top
                           ? backSlot
                           : null,
+                      setBack: active && layer.top ? setBack : undefined,
                       headSlot:
                         headSlot && active && holdsHead ? headSlot : null,
                       pane,

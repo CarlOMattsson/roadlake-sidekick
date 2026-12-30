@@ -4,9 +4,6 @@ import { fileKind, fileSize, nameParts, shortName } from "./file-text";
 import type { CommunicationsLabels } from "./labels";
 import type { Attachment } from "./transport";
 
-/** With more files than this the list says how to get past it, straight to the buttons. */
-const MANY = 4;
-
 type Mark = "added" | "replaced" | "removed";
 
 /**
@@ -27,7 +24,7 @@ function Name({ name }: { name: string }) {
   );
 }
 
-/** One file: its name (a long one shortened, the whole one a tap away), then what it says it is and its size. */
+/** One file: its name (one that is shown shortened has the whole a tap away), then what it says it is and its size. */
 function FileRow({
   name,
   shown,
@@ -43,7 +40,7 @@ function FileRow({
 }) {
   const t = labels.files;
   return (
-    <li className="comm-file" data-file="" data-mark={mark}>
+    <li className="comm-file" data-file="" data-mark={mark} data-see="">
       {mark ? <span className="comm-letter__mark">{t.marks[mark]}</span> : null}
       {mark === "removed" ? (
         <del>
@@ -77,18 +74,18 @@ function FileRow({
 export function DraftFiles({
   files,
   labels,
+  whole = false,
   changed = null,
   marked = false,
-  onSkip,
 }: {
   files: readonly Attachment[];
   labels: CommunicationsLabels;
+  /** Every name in full, however long: while the owner decides, nothing they approve waits behind a tap. */
+  whole?: boolean;
   /** What a change did to them, when known (`fileChange`). */
   changed?: FileChange | null;
   /** The files changed since the owner looked: the heading says so, as the letter's rows do. */
   marked?: boolean;
-  /** Goes past the list to the owner's buttons. */
-  onSkip?: () => void;
 }) {
   const t = labels.files;
   const removed = changed?.removed ?? [];
@@ -97,7 +94,7 @@ export function DraftFiles({
   const short = files.map((file) => shortName(file.file_name));
   // Two names that would read the same once shortened are both shown whole.
   const shown = files.map((file, at) =>
-    short.filter((one) => one === short[at]).length > 1
+    whole || short.filter((one) => one === short[at]).length > 1
       ? file.file_name
       : (short[at] ?? file.file_name),
   );
@@ -118,15 +115,6 @@ export function DraftFiles({
             </span>
           ) : null}
         </h4>
-        {onSkip && files.length > MANY ? (
-          <button
-            type="button"
-            className="sk-btn sk-btn--quiet sk-btn--compact"
-            onClick={onSkip}
-          >
-            {t.toDecision}
-          </button>
-        ) : null}
       </div>
       <ul className="comm-files__list" aria-label={t.heading(files.length)}>
         {files.map((file, at) => (
@@ -149,7 +137,7 @@ export function DraftFiles({
           <FileRow
             key={`removed-${at}`}
             name={name}
-            shown={shortName(name)}
+            shown={whole ? name : shortName(name)}
             mark="removed"
             labels={labels}
           />

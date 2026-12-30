@@ -22,6 +22,7 @@ export function DraftCard({
   uncertain,
   news,
   resolved = false,
+  unsaved = false,
   onOpen,
 }: {
   labels: CommunicationsLabels;
@@ -34,6 +35,8 @@ export function DraftCard({
   news?: News;
   /** A resolved matter is nobody's move. */
   resolved?: boolean;
+  /** Changed recipients or subject wait in the draft's form: what stands here is not what the owner wrote last. */
+  unsaved?: boolean;
   onOpen: () => void;
 }) {
   const form = draftForm(draft.state);
@@ -55,7 +58,7 @@ export function DraftCard({
             )
           : labels.mode[draft.mode].turn;
   const [first, ...others] = draft.recipients;
-  const ready = form === "ready" && !holdsWrites(uncertain);
+  const ready = form === "ready" && !holdsWrites(uncertain) && !unsaved;
   // The name is enough on the card: the address stands in full where the reply is approved.
   const name = first?.replace(/(?<=\S)\s*<[^<>]*>$/, "");
   const recipient = name
@@ -115,6 +118,9 @@ export function DraftCard({
         {ready ? null : <ChevronRightIcon />}
       </span>
       {next ? <span className="comm-paper__next">{next}</span> : null}
+      {unsaved ? (
+        <span className="comm-paper__next">{labels.approval.headUnsaved}</span>
+      ) : null}
       {/* A reply waiting for the owner is the matter's main business: the card says what a tap does. */}
       {ready ? (
         <span className="comm-paper__cta">

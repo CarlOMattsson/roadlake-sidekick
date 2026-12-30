@@ -44,11 +44,12 @@ const CASES = [
       follow_up_on: dayFrom(-12),
       draft: draftOf(ids.a, withdrawn),
     }),
-    sv: ["12 dagar försenad", "Granska igen", CONTACT],
-    en: ["12 days overdue", "Review again", CONTACT],
+    // The approval taken back is what the owner has to answer; the day stands with the person.
+    sv: ["Godkänn igen: utkastet ändrades", CONTACT, /^tillbaka /],
+    en: ["Approve again: the draft changed", CONTACT, /^back /],
   },
   {
-    name: "overdue, draft to review",
+    name: "overdue, with a draft to review",
     tab: "open",
     item: row({
       ...long,
@@ -57,8 +58,8 @@ const CASES = [
       follow_up_on: dayFrom(-2),
       draft: draftOf(ids.b, { state: "ready_for_review" }),
     }),
-    sv: ["2 dagar försenad", CONTACT, "utkast att granska"],
-    en: ["2 days overdue", CONTACT, "draft to review"],
+    sv: ["Följ upp · 2 dagar försenad", CONTACT],
+    en: ["Follow up · 2 days overdue", CONTACT],
   },
   {
     name: "cancelled draft",
@@ -69,9 +70,9 @@ const CASES = [
       title: "Välj leverantör för hösten",
       draft: draftOf(ids.c, { state: "cancelled" }),
     }),
-    // A discarded draft is no longer a reply: the need is said again.
-    sv: [CONTACT, "Svar"],
-    en: [CONTACT, "Reply"],
+    // A discarded draft is no longer a reply: the need is what the row says.
+    sv: ["Svara", CONTACT],
+    en: ["Reply", CONTACT],
   },
   {
     name: "deferred",
@@ -84,8 +85,8 @@ const CASES = [
       deferred_until: dayFrom(9),
       draft: draftOf(ids.d, {}),
     }),
-    sv: [/^tillbaka /, CONTACT, "utkast"],
-    en: [/^back /, CONTACT, "draft"],
+    sv: [/^Tillbaka /, "utkast", CONTACT],
+    en: [/^Back /, "draft", CONTACT],
   },
   {
     name: "resolved, sent",
@@ -98,8 +99,8 @@ const CASES = [
       resolved_at: "2026-11-12T09:00:00Z",
       draft: draftOf(ids.e, { state: "sent" }),
     }),
-    sv: [/^löst /, CONTACT, /skickat/],
-    en: [/^resolved /, CONTACT, /sent/],
+    sv: [/^Löst /, /skickat/, CONTACT],
+    en: [/^Resolved /, /sent/, CONTACT],
   },
   {
     name: "resolved, cancelled draft",
@@ -112,8 +113,8 @@ const CASES = [
       resolved_at: "2026-11-11T09:00:00Z",
       draft: draftOf(ids.f, { state: "cancelled" }),
     }),
-    sv: [/^löst /, CONTACT],
-    en: [/^resolved /, CONTACT],
+    sv: [/^Löst /, CONTACT],
+    en: [/^Resolved /, CONTACT],
   },
 ] as const;
 
@@ -135,6 +136,14 @@ async function flaws(app: FrameLocator): Promise<string[]> {
   return app.locator(".comm-row").evaluateAll((rows) =>
     rows.flatMap((li) => {
       const found: string[] = [];
+      // What presses has a line of its own, and may wrap but never be cut.
+      const alone = li.querySelector<HTMLElement>(".comm-status-line");
+      if (
+        alone &&
+        (alone.scrollWidth > alone.clientWidth + 1 ||
+          alone.scrollHeight > alone.clientHeight + 2)
+      )
+        found.push(`state cut: ${alone.textContent}`);
       const line = li.querySelector<HTMLElement>(".sk-row-parts");
       if (!line) return [`no meta line: ${li.textContent}`];
       const box = line.getBoundingClientRect();
@@ -226,7 +235,7 @@ for (const locale of ["sv", "en"] as const) {
       for (const one of cases) {
         const line = app.locator(`li[data-item="${one.item.id}"]`);
         const parts = line.locator(
-          ".sk-row-parts > span:not(.sk-row-parts__more)",
+          ".comm-status-line, .sk-row-parts > span:not(.sk-row-parts__more)",
         );
         await expect(parts, one.name).toHaveText([...one[locale]]);
         // The project may be cut on screen; its whole name is still in the row's accessible name.
@@ -278,7 +287,7 @@ test("the chosen row beside its matter is marked, and says its state in words", 
   await expect(chosen).toHaveAttribute("aria-current", "true");
   await expect(app.locator('.comm-row[aria-current="true"]')).toHaveCount(1);
   await expect(chosen.locator(".sk-row-open")).toHaveAccessibleName(
-    /12 dagar försenad.*Granska igen/,
+    /Godkänn igen: utkastet ändrades/,
   );
   await settled(app);
   expect(await flaws(app)).toEqual([]);

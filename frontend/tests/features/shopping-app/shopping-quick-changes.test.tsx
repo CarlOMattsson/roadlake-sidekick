@@ -1,7 +1,15 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ShoppingView } from "@/features/shopping-app/shopping-view";
+import { QUANTITY_DELAY_MS } from "@/features/shopping-app/shopping-view-parts/use-quick-changes";
 import { shoppingEn, shoppingSv } from "@/features/shopping-app/labels";
 import type { ShoppingLabels } from "@/features/shopping-app/labels";
 import type {
@@ -157,20 +165,25 @@ describe("the amount steps", () => {
   });
 
   it("fast repeated taps are one write of the final amount", async () => {
-    const user = userEvent.setup();
     const transport = await open();
-    await user.click(plus("Milk"));
-    await user.click(plus("Milk"));
-    await user.click(plus("Milk"));
-    await user.click(minus("Milk"));
-    expect(amountOf(rowOf("Milk"))).toBe("4 l");
-    await waitFor(() => expect(transport.update).toHaveBeenCalledTimes(1));
+    // A frozen clock: the taps are inside one delay however slow the run is (see the move test below).
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      for (const tap of [plus, plus, plus, minus]) {
+        fireEvent.click(tap("Milk"));
+        await act(() => vi.advanceTimersByTimeAsync(QUANTITY_DELAY_MS - 1));
+      }
+      expect(amountOf(rowOf("Milk"))).toBe("4 l");
+      expect(transport.update).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(QUANTITY_DELAY_MS * 2));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(transport.update).toHaveBeenCalledTimes(1);
     expect(vi.mocked(transport.update).mock.calls[0]![1]).toEqual({
       name: "Milk",
       quantity: "4",
     });
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(transport.update).toHaveBeenCalledTimes(1);
   });
 
   it("a later change is written against the version the earlier reply gave", async () => {
@@ -477,18 +490,29 @@ describe("move to another list", () => {
   });
 
   it("an amount that was still settling goes with the move in one write", async () => {
-    const user = userEvent.setup();
     const transport = await open();
-    await user.click(plus("Milk"));
-    await chooseMove(user);
-    await waitFor(() => expect(transport.update).toHaveBeenCalledTimes(1));
+    // The clock is frozen, so the tap cannot settle by itself however slow the run is; only the test moves it on.
+    // `fireEvent` and not userEvent: Testing Library waits on a real timer after each userEvent step.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(plus("Milk"));
+      await act(() => vi.advanceTimersByTimeAsync(QUANTITY_DELAY_MS - 1));
+      expect(transport.update).not.toHaveBeenCalled();
+      fireEvent.click(more("Milk"));
+      fireEvent.click(
+        screen.getByRole("button", { name: shoppingEn.moveToList("Weekend") }),
+      );
+      // Past the delay of the tap: its own write would have come now.
+      await act(() => vi.advanceTimersByTimeAsync(QUANTITY_DELAY_MS * 2));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(transport.update).toHaveBeenCalledTimes(1);
     expect(vi.mocked(transport.update).mock.calls[0]![1]).toEqual({
       name: "Milk",
       quantity: "3",
       list_id: weekend.id,
     });
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(transport.update).toHaveBeenCalledTimes(1);
   });
 
   it("a refused move brings the row back where it stood and says so", async () => {
