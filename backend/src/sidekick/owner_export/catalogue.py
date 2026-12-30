@@ -331,6 +331,8 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     ("140_health_data", False),
     # Adds an index on the audit events, which are never exported. No exported column changes.
     ("141_audit_communication_turn_index", True),
+    # Adds the triage tables, which are never exported. No exported column changes.
+    ("142_triage_runs", True),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -374,7 +376,7 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # (the attempts to send a reply came with it), a format 18 export at migration 133, 134, 135 or
 # 136 (the replaced answers came with it), a format 19 export at migration 137 (the attachments of
 # replies came with it), a format 20 export at migration 138 or 139 and a format 21 export at
-# migration 140 or 141 (the heads from the last format-changing migration on).
+# migration 140, 141 or 142 (the heads from the last format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
     FORMAT_WITHOUT_HEALTH: frozenset({"138_automation_reads_priorities", "139_day_pace"}),
@@ -565,6 +567,12 @@ EXCLUDED_COLLECTIONS: tuple[str, ...] = (
     "health_guard",
     "health_deletions",
     "health_holds",
+    # Triage: an AI's proposals about Tasks and the review of them, kept while the run is looked
+    # at. Their text is erased 30 days after the run ends, and what the owner decided is on the
+    # Tasks themselves, which are exported.
+    "triage_runs",
+    "triage_items",
+    "triage_decisions",
 )
 # The names added to the exclusion catalogue after the first release, by the migration that added
 # them. A document lists the names added at or before its own head.
@@ -574,6 +582,7 @@ EXCLUDED_ADDED_AT_HEAD: dict[str, frozenset[str]] = {
     "129_library": frozenset({"library_vault_files"}),
     "139_day_pace": frozenset({"day_pace"}),
     "140_health_data": frozenset({"health_guard", "health_deletions", "health_holds"}),
+    "142_triage_runs": frozenset({"triage_runs", "triage_items", "triage_decisions"}),
 }
 
 

@@ -19,8 +19,9 @@ import {
 } from "./contract";
 import { FactsSection } from "./facts-section";
 import type { LibraryLabels } from "./labels";
-import { webAddress } from "./markdown-inline";
-import { Markdown, WebLink } from "./markdown-view";
+import { WebLink } from "../mcp-apps/ui/web-link";
+import { webAddress } from "../mcp-apps/web-address";
+import { Markdown } from "./markdown-view";
 import { dayText, originOf, pageTarget, titleOf } from "./model";
 import { AskClaude, LibraryOff, Section, type Ways } from "./parts";
 import { isLibraryOff, type LibraryTransport } from "./transport";

@@ -12,7 +12,7 @@ from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, or_, select, text, update
+from sqlalchemy import ColumnElement, and_, any_, func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -126,12 +126,12 @@ def _apply_automation(row: AutomationRow, automation: Automation) -> None:
 
 
 def _apply_suggestion(row: AutomationSuggestionRow, suggestion: Suggestion, now: datetime) -> None:
-    """Copies every changeable field. A purged payload is never written back."""
+    """Copies every changeable field. Purged text is never written back."""
 
     if row.payload_purged_at is None:
         row.payload = dict(suggestion.payload)
         row.proposed_payload = dict(suggestion.proposed_payload)
-    row.rationale = suggestion.rationale or None
+        row.rationale = suggestion.rationale or None
     row.datapoint_ids = list(suggestion.datapoint_ids)
     row.state = suggestion.state.value
     row.screening_flags = [flag.value for flag in suggestion.screening_flags]
@@ -737,6 +737,82 @@ class AutomationStore(SuggestionQueries):
                 "automation_datapoints_pkey",
                 "datapoint not found",
             )
+
+    @staticmethod
+    def purge_datapoints(session: Session, now: datetime, limit: int) -> int:
+        """Empty the fields and label of up to `limit` datapoints past `purge_after`, oldest first,
+        for every owner: the timed retention, not a read. A datapoint that a suggestion rests on is
+        left until the suggestion's time is over, so no open decision loses its evidence. The ids
+        are read first, because an update over a limited, locking subquery may re-run that
+        subquery and change more rows than the limit."""
+
+        rested_on = (
+            select(AutomationSuggestionRow.id)
+            .where(
+                AutomationSuggestionRow.owner_id == AutomationDatapointRow.owner_id,
+                AutomationSuggestionRow.run_id == AutomationDatapointRow.run_id,
+                AutomationSuggestionRow.expires_at > now,
+                AutomationDatapointRow.id == any_(AutomationSuggestionRow.datapoint_ids),
+            )
+            .exists()
+        )
+        due = (
+            select(AutomationDatapointRow.id)
+            .where(
+                AutomationDatapointRow.purged_at.is_(None),
+                AutomationDatapointRow.purge_after <= now,
+                ~rested_on,
+            )
+            .order_by(AutomationDatapointRow.purge_after, AutomationDatapointRow.id)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        ids = list(session.scalars(due))
+        if not ids:
+            return 0
+        emptied = session.scalars(
+            update(AutomationDatapointRow)
+            .where(AutomationDatapointRow.id.in_(ids))
+            .values(fields=None, source_label=None, purged_at=now)
+            .returning(AutomationDatapointRow.id),
+            execution_options={"synchronize_session": False},
+        )
+        return len(emptied.all())
+
+    @staticmethod
+    def purge_suggestion_texts(
+        session: Session, *, ended_before: datetime, now: datetime, limit: int
+    ) -> int:
+        """Erase the payloads and rationale of up to `limit` suggestions, of every owner, that
+        were decided (or had the decision taken back) before `ended_before`, or that ran out
+        before it without one. The version is left: nothing is left to decide, and an undo the
+        owner saw before the purge must still be accepted."""
+
+        row = AutomationSuggestionRow
+        due = (
+            select(row.id)
+            .where(
+                row.payload_purged_at.is_(None),
+                or_(
+                    func.greatest(row.decided_at, row.undone_at) <= ended_before,
+                    and_(row.decided_at.is_(None), row.expires_at <= ended_before),
+                ),
+            )
+            .order_by(row.created_at, row.id)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        ids = list(session.scalars(due))
+        if not ids:
+            return 0
+        erased = session.scalars(
+            update(row)
+            .where(row.id.in_(ids))
+            .values(payload=None, proposed_payload=None, rationale=None, payload_purged_at=now)
+            .returning(row.id),
+            execution_options={"synchronize_session": False},
+        )
+        return len(erased.all())
 
     # --- what a proposal may refer to ---------------------------------------------------------
 

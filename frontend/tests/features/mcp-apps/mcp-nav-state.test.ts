@@ -50,6 +50,17 @@ it("createNavState makes the start entry the active room's root", () => {
   expect(state.visited).toEqual(["journal"]);
 });
 
+it("createNavState puts the task review a step above Work's overview", () => {
+  const start: NavEntry = { room: "work", view: "triage", id: "r1" };
+  const state = createNavState(start);
+  expect(state.roots.work).toEqual({ room: "work", view: ROOT_VIEW });
+  expect(state.stacks.work).toEqual([start]);
+  expect(topOf(goBack(state), "work")).toEqual({
+    room: "work",
+    view: ROOT_VIEW,
+  });
+});
+
 // Rule 2: switching changes the active room, visits are recorded once, other stacks stay.
 it("switchRoom changes the active room and records each visit once", () => {
   let state = journalDay();

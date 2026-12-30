@@ -522,8 +522,8 @@ def test_the_head_is_the_newest_migration_and_each_format_keeps_its_heads() -> N
     format 18 is written at 133 to 136 (migration 133 adds the answer that a changed answer
     replaces), format 19 at 137 (the attachments and delivery mode of a reply) and format 20 at 138
     (whether an automation's runs are given the priorities). Format 20 is also written at 139
-    (today's pace is never exported), and format 21 at 140 (the health data) and at 141, which only
-    indexes the audit events.
+    (today's pace is never exported), and format 21 at 140 (the health data), at 141, which only
+    indexes the audit events, and at 142, whose triage tables are never exported.
     Format 7 was written at 110 (no release stopped at 109) or at 111, which adds a credential
     table that is never exported; migration 108 left the export alone, so format 6 was written at
     107 or 108."""
@@ -531,10 +531,11 @@ def test_the_head_is_the_newest_migration_and_each_format_keeps_its_heads() -> N
     photo_details = "124_journal_attachment_details"
     # Migration 126 widens a provider list and leaves every exported table alone, so format 13
     # is read at 125 and at 126.
-    assert SCHEMA_HEAD == "141_audit_communication_turn_index"
+    assert SCHEMA_HEAD == "142_triage_runs"
     # Migration 140 adds the health collections; 139 added today's pace, which is never exported.
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
         "140_health_data",
+        "141_audit_communication_turn_index",
         SCHEMA_HEAD,
     }
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_HEALTH] == {

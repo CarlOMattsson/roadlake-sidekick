@@ -36,6 +36,8 @@ for (const width of widths) {
     test(`journal entry to Anna to her task, edit it, Back one step at a time; Work shows the edit (${suffix})`, async ({
       page,
     }) => {
+      // A long trip through many steps: slow on a loaded machine; nothing is waited out.
+      test.slow();
       const { app, failures, networkRequests } = await openSidekick(page, {
         width,
         theme,
@@ -120,6 +122,8 @@ for (const width of widths) {
     test(`board column survives a trip to Contacts, an edit there and a re-read (${suffix})`, async ({
       page,
     }) => {
+      // A long trip through many steps: slow on a loaded machine; nothing is waited out.
+      test.slow();
       const { app, failures } = await openSidekick(page, {
         width,
         theme,

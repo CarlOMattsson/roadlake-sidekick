@@ -64,6 +64,12 @@ WRITE_REPLY_READ_SCOPES: Final[Mapping[str, str]] = {
             "restore_task",
             "reschedule_tasks",  # the spoken line names the moved Tasks by title
             "review_tasks",  # the spoken line names the reviewed Tasks by title
+            # Triage runs: the reply carries Tasks' titles or the state of the run over them.
+            "start_triage_run",
+            "submit_triage_verdicts",
+            "decide_triage_item",
+            "undo_triage_decision",
+            "finish_triage_run",
             "link_external_reference_to_task",
             # The reply carries the plan, or the brief with the task's own text.
             "set_ai_plan",

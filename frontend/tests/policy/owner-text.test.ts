@@ -15,6 +15,11 @@ const wordFile = /(?:labels|-text)\.tsx?$/;
 /** The code names a text may hold, because it is read by Claude and never by the owner. */
 const readByClaude = [
   {
+    file: "features/work-app/triage/triage-view-tools.ts",
+    names: ["item_id"],
+    why: "The descriptions and answers of the app's own tools, whose arguments Claude fills in.",
+  },
+  {
     file: "features/communications-app/view-tools.ts",
     names: ["item_id", "item_ids"],
     why: "The descriptions and answers of the app's own tools, whose arguments Claude fills in.",

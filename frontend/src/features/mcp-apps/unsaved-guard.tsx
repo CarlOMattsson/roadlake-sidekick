@@ -124,6 +124,7 @@ export function UnsavedAsk({
 }) {
   return (
     <Notice
+      layer
       tone="warning"
       action={
         <span className="sk-unsaved__actions">

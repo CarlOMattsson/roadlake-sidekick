@@ -1,4 +1,9 @@
-import { textResult, type AppTool } from "../mcp-apps/app-tools";
+import {
+  quoted,
+  textResult,
+  VIEW_ONLY,
+  type AppTool,
+} from "../mcp-apps/app-tools";
 import type { RoomView } from "./current-matter-tool";
 import type { ItemState } from "./transport";
 
@@ -39,18 +44,6 @@ export type RoomControl = {
 };
 
 const NOT_OPEN = "The Communications room is not open.";
-
-/** An id from the host as a short, quotable piece of text. */
-function quoted(value: unknown): string {
-  const text = typeof value === "string" ? value : String(value);
-  return `"${Array.from(text).slice(0, 40).join("")}"`;
-}
-
-const VIEW_ONLY = {
-  readOnlyHint: false,
-  destructiveHint: false,
-  openWorldHint: false,
-} as const;
 
 export function viewTools(read: () => RoomControl | undefined): AppTool[] {
   return [

@@ -7,7 +7,7 @@
  */
 import { ownerDateFormat } from "../mcp-apps/app-timezone";
 import { workDate } from "../mcp-apps/ui/due";
-import { webAddress } from "../library-app/markdown-inline";
+import { webAddress } from "../mcp-apps/web-address";
 import type { ItemRow, Review, SourceKind } from "./transport";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

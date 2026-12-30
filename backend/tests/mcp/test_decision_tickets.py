@@ -662,6 +662,9 @@ async def test_every_tool_with_a_ticket_binding_takes_the_ticket_and_is_an_app_o
         "revoke_connection",
         "decide_communication_draft",
         "set_health_sharing",
+        "decide_triage_item",
+        "undo_triage_decision",
+        "finish_triage_run",
     }
     for name, tool in bound.items():
         assert TICKET_ARGUMENT in tool.parameters["properties"], name
@@ -672,9 +675,16 @@ async def test_every_tool_with_a_ticket_binding_takes_the_ticket_and_is_an_app_o
         for argument in binding.values():
             assert argument in tool.parameters["properties"], (name, argument)
     # A reply that was sent cannot be taken back, so its approval takes nothing but a ticket; nor
-    # does Claude's access to health data, which only the switch the owner was shown may move.
+    # does Claude's access to health data, which only the switch the owner was shown may move,
+    # nor a decision on a triage run, which holds for exactly the row the owner was shown.
     only_a_ticket = {name for name, tool in bound.items() if ticket_required(tool.meta)}
-    assert only_a_ticket == {"decide_communication_draft", "set_health_sharing"}
+    assert only_a_ticket == {
+        "decide_communication_draft",
+        "set_health_sharing",
+        "decide_triage_item",
+        "undo_triage_decision",
+        "finish_triage_run",
+    }
 
 
 @pytest.mark.asyncio

@@ -37,6 +37,19 @@ You can also open the task and tap the date or the status under the title.
 
 When the agenda has overdue tasks, the row "Flytta alla N till imorgon" (Move all N to tomorrow), or "Flytta 1 försenad till imorgon" when there is one, sits after the last overdue task. Tap it and the tasks move to tomorrow at once, without a question; a line "N uppgifter flyttades till imorgon." (N tasks were moved to tomorrow.) with "Ångra" (Undo) stays for a short while, so you can put them back on their own dates.
 
+## Review what Claude proposes for many tasks
+
+Say "Gå igenom mina öppna uppgifter och föreslå vilka som kan avslutas" (Go through my open tasks and suggest which can be closed) to Claude. Claude looks for what has happened with each task and proposes what to do with it. No task changes until you decide.
+
+While something is left to decide, the row "Granska Claudes förslag (N)" (Review Claude's suggestions) stands above the agenda. The review has one chapter per reason, and "Kontrollera själv" (Check yourself) comes first: open those rows and read them before you decide.
+
+- Each row has the task's title, what Claude proposes and why. Open it for the reasoning, the sources and your own text.
+- Approve, reject, or tap "Ändra" (Change) to choose something else: done, drop (it is not needed), let go (you choose not to do it), merge, keep, waiting or another day. Drop and let go both archive the task. If you reject, the task stays as it is.
+- Merging archives only the duplicate. Its description and steps are not moved.
+- "Ångra" (Undo) on a decided row puts the task back as it was, unless you have changed it since.
+
+With a keyboard: J and K or the arrow keys move between rows, Space opens one, O opens the row and then its source, A approves, R rejects, E shows the choices for a change and 1 to 7 pick one of them, U undoes, and [ and ] or the left and right arrow keys change chapter. ? shows them all. A key pressed right after a row comes up decides nothing, so a double press never approves a row you have not seen.
+
 ## Split a task into steps
 
 1. Open the task.

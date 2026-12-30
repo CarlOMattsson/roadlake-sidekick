@@ -1276,6 +1276,79 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
         await call("trash_review_fact", {"idempotency_key": key + "libtrash", "fact_id": kept})
 
         await call("set_day_pace", {"idempotency_key": key + "daypace", "pace": "calmer"})
+        # A triage run: started, one verdict, ended early by the owner, an approval and its undo,
+        # then closed.
+        triage = (await call("start_triage_run", {"idempotency_key": key + "trstart"}))["run"]
+        batch = await client.call_tool("get_triage_batch", {"run_id": triage["id"]})
+        row = (batch.structured_content or {})["rows"][0]
+        await call(
+            "submit_triage_verdicts",
+            {
+                "run_id": triage["id"],
+                "pass_number": 1,
+                "verdicts": [
+                    {
+                        "item_id": row["item_id"],
+                        "seen": row["seen"],
+                        "verdict": "keep",
+                        "short": "Still wanted",
+                        "evidence": "Nothing says otherwise.",
+                        "still_open": True,
+                        "doubts": [],
+                    }
+                ],
+                "idempotency_key": key + "trsubmit",
+            },
+        )
+
+        async def finish_triage(to: str, key_suffix: str) -> None:
+            overview = await client.call_tool("get_triage_run", {"run_id": triage["id"]})
+            await call(
+                "finish_triage_run",
+                {
+                    "run_id": triage["id"],
+                    "to": to,
+                    "expected_version": (overview.structured_content or {})["run"]["version"],
+                    "decision_ticket": (overview.meta or {})[DECISION_TICKETS_META][
+                        f"finish_triage_run.{to}:{triage['id']}"
+                    ],
+                    "idempotency_key": key + key_suffix,
+                },
+            )
+
+        await finish_triage("ready", "trready")
+
+        async def shown_row() -> tuple[dict[str, Any], dict[str, str]]:
+            shown = await client.call_tool("get_triage_item", {"item_id": row["item_id"]})
+            return (shown.structured_content or {})["row"], (shown.meta or {})[
+                DECISION_TICKETS_META
+            ]
+
+        proposed, tickets = await shown_row()
+        decision = (
+            await call(
+                "decide_triage_item",
+                {
+                    "item_id": row["item_id"],
+                    "item_digest": proposed["digest"],
+                    "decision": "approve",
+                    "decision_ticket": tickets[f"decide_triage_item:{row['item_id']}"],
+                    "idempotency_key": key + "trdecide",
+                },
+            )
+        )["decision"]
+        _, tickets = await shown_row()
+        await call(
+            "undo_triage_decision",
+            {
+                "decision_id": decision["id"],
+                "expected_version": decision["version"],
+                "decision_ticket": tickets[f"undo_triage_decision:{decision['id']}"],
+                "idempotency_key": key + "trundo",
+            },
+        )
+        await finish_triage("closed", "trclose")
+
         # The webhook token made before the scenario started is revoked once the owner confirms.
         await call(
             "revoke_connection",
@@ -1378,6 +1451,8 @@ def test_the_board_reorder_replayed_with_the_same_key_records_the_event_once(
         "Garden animals",
         "When do hedgehogs sleep?",
         "Under the lawn.",
+        "Still wanted",
+        "Nothing says otherwise.",
     ],
 )
 def test_audit_events_are_content_free(content: str, scenario: Scenario) -> None:

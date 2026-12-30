@@ -37,6 +37,8 @@ MCP_SCOPES: tuple[str, ...] = (
     "projects:write",
     "tasks:read",
     "tasks:write",
+    # Investigate Tasks and hold verdicts for the owner (ADR-007): it changes no Task.
+    "tasks:propose",
     "contacts:read",
     "contacts:write",
     "journal:read",

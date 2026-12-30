@@ -24,10 +24,10 @@ import {
   type ServerDraft,
 } from "./server-draft";
 import { hiddenIn } from "./hidden-text";
-import { useSettled } from "./use-settled";
+import { useSettled } from "../mcp-apps/ui/use-settled";
 import type { CommunicationsLabels } from "./labels";
 import type { Decision } from "./transport";
-import { useAskClaude } from "./use-ask-claude";
+import { useAskClaude } from "../mcp-apps/use-ask-claude";
 import type { DraftEditorApi } from "./use-draft-editor";
 
 /** Where the owner can go from the review besides deciding. */
@@ -317,7 +317,12 @@ export function ReviewFoot({
       actions = [ask("primary", t.askCheck, told.askCheck)];
       if (can("reopen"))
         last = reopening ? (
-          <div className="comm-ask" role="group" aria-label={t.reopenAnyway}>
+          <div
+            className="comm-ask"
+            role="group"
+            data-key-layer=""
+            aria-label={t.reopenAnyway}
+          >
             <p className="comm-hint" data-lead="">
               {t.reopenTwice}
             </p>

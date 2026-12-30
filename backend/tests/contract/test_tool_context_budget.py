@@ -133,7 +133,12 @@ CHARS_PER_TOKEN = 3.5
 # `get_start`'s description; measured 39 625, rounded up.
 # 2026-12-30: raised to 40 200 for the health tools (`get_health` and `record_check_in`, about
 # 510 tokens with the rules on describing without judging); measured 40 180.
-TOKEN_BUDGET = 40_200
+# 2026-12-30: raised to 41 350 for the four model tools of a triage run (`start_triage_run`,
+# `get_triage_batch`, `submit_triage_verdicts`, `get_triage_run`), mostly the verdict rows of the
+# submit schema; the guide is in the start result and costs nothing here. Measured 41 347.
+# 2026-12-30: raised to 41 400 for `seen` on a submitted verdict and the two sentences that say to
+# send it back and when finish applies; measured 41 379.
+TOKEN_BUDGET = 41_400
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -269,7 +274,11 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # values, the latest against the owner's average, check-ins, their questions and whether a new one
 # would be recorded; the receipt of `record_check_in`) and `health` in `get_start`; measured
 # 414 295.
-OUTPUT_SCHEMA_CHAR_CAP = 414_300
+# 2026-12-30: raised to 424 450 for the outputs of the four model tools of a triage run (the run,
+# its chapter counts, the rows to investigate and the answer per submitted row); measured 424 431.
+# 2026-12-30: raised to 424 700 for `seen` on a batch row, `more_open_tasks` on a start and why a
+# finish was refused on a submit; measured 424 689.
+OUTPUT_SCHEMA_CHAR_CAP = 424_700
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

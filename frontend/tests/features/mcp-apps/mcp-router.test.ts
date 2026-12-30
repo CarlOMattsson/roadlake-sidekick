@@ -318,6 +318,13 @@ it("reads the shapes of the suggestion results, before the shapes that share ite
   ).toBeUndefined();
 });
 
+it("opens a triage run in Work's review, by its tool and by its shape", () => {
+  const review = { room: "work", view: "triage" };
+  const run = { run: null, chapters: [] };
+  expect(routeForTool("get_triage_run")).toEqual(review);
+  expect(routeForShape(run)).toEqual(review);
+});
+
 it("does not mistake a work item list for pending journal or activity", () => {
   const workList = {
     items: [{ ...{ kind: "task", id: "t", title: "x", status: "todo" } }],

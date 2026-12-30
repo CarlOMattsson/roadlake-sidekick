@@ -36,6 +36,16 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
         "Only an open task that does not repeat can be kept as an ambition; "
         "choose another decision for the others."
     ),
+    "repeating_not_reversible": (
+        "Done on a repeating task cannot be undone exactly. Complete it with complete_task "
+        "if the user wants that."
+    ),
+    "ai_run_active": (
+        "An AI step of this task is still running. Cancel the run or wait for it to report."
+    ),
+    "changed_since_decision": (
+        "The task changed after the decision, so nothing was undone. Read it again."
+    ),
     "nul_character": "Remove the NUL (\\u0000) character from the text and retry.",
     "plan_changed": "The plan changed. Read it again with get_ai_plan and use its current digest.",
     "plan_not_approved": (
@@ -151,6 +161,15 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
     ),
     "ai_budget_reached": (
         "The spending cap of the task or of the month is reached, so the step was not run."
+    ),
+    "triage_not_open": (
+        "The triage run or the row is not waiting for this. Read get_triage_run again."
+    ),
+    "triage_task_changed": ("The task changed after it was investigated, so nothing was written."),
+    "triage_row_changed": "The row changed. Read the chapter again and decide on what it shows.",
+    "triage_question": "The row is a question: the owner answers it by choosing what to do.",
+    "triage_merge_unavailable": (
+        "The task to merge into is closed, gone or itself being merged, so nothing was written."
     ),
     "own_device": (
         "A device does not revoke itself. Revoke it from another device or from Claude, "

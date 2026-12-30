@@ -2,11 +2,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { parseMarkdown } from "@/features/library-app/markdown";
-import {
-  parseInline,
-  webAddress,
-} from "@/features/library-app/markdown-inline";
-import { Markdown, WebLink } from "@/features/library-app/markdown-view";
+import { parseInline } from "@/features/library-app/markdown-inline";
+import { Markdown } from "@/features/library-app/markdown-view";
+import { WebLink } from "@/features/mcp-apps/ui/web-link";
+import { webAddress } from "@/features/mcp-apps/web-address";
 
 // The text of a saved page is written by other people: the renderer is an allowlist, and everything else stays text.
 

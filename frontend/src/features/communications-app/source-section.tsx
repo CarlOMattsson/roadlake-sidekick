@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { WebLink } from "../library-app/markdown-view";
+import { WebLink } from "../mcp-apps/ui/web-link";
 import { Fold } from "../mcp-apps/ui/fold";
 import {
   BubblesIcon,
@@ -13,7 +13,7 @@ import type { CommunicationsLabels } from "./labels";
 import { sourceName } from "./source-labels";
 import { momentText, sourceUrl } from "./sources";
 import type { ContextRow, ItemDetail, SourceKind } from "./transport";
-import { useAskClaude } from "./use-ask-claude";
+import { useAskClaude } from "../mcp-apps/use-ask-claude";
 import { useClipped } from "./use-clipped";
 import type { SourceText } from "./use-source-text";
 

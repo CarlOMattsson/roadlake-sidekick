@@ -1,0 +1,31 @@
+{
+  "about": "A run just started: nothing to review yet.",
+  "get_triage_run": {
+    "run": {
+      "id": "018f0001-0000-7000-8000-000000000002",
+      "state": "investigating",
+      "scope": "all_open",
+      "project_id": null,
+      "domain_id": null,
+      "version": 1,
+      "task_total": 37,
+      "not_investigated": 37,
+      "proposed": 0,
+      "approved": 0,
+      "changed": 0,
+      "rejected": 0,
+      "created_at": "2026-07-21T06:00:00Z",
+      "ready_at": null,
+      "closed_at": null,
+      "expires_at": "2026-08-20T09:00:00Z",
+      "text_erased": false
+    },
+    "chapters": []
+  },
+  "get_triage_chapter": [],
+  "get_triage_item": null,
+  "tickets": {
+    "finish_triage_run.ready:018f0001-0000-7000-8000-000000000002": "synthetic-ticket-ready",
+    "finish_triage_run.cancelled:018f0001-0000-7000-8000-000000000002": "synthetic-ticket-cancelled"
+  }
+}

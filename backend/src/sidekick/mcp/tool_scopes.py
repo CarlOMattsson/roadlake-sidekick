@@ -145,6 +145,44 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         "approve_suggestion_group",
         "undo_suggestion",
     ),
+    # Triage runs: the assistant proposes (`tasks:propose` changes no Task), the owner decides in
+    # the app. Names of Projects, Contacts and the priority flag need the read scope of their room.
+    **_tools(
+        ToolScopes(("tasks:propose", "tasks:read")), "start_triage_run", "submit_triage_verdicts"
+    ),
+    "get_triage_batch": ToolScopes(
+        ("tasks:propose", "tasks:read"), optional=("contacts:read", "projects:read")
+    ),
+    "get_triage_run": ToolScopes(("tasks:read",), optional=("priorities:read", "tasks:write")),
+    **_tools(
+        ToolScopes(
+            ("tasks:read",),
+            optional=("contacts:read", "priorities:read", "projects:read", "tasks:write"),
+        ),
+        "get_triage_chapter",
+        "get_triage_item",
+    ),
+    **_tools(
+        ToolScopes(
+            ("tasks:read", "tasks:write"),
+            optional=("contacts:read", "priorities:read", "projects:read"),
+        ),
+        "decide_triage_item",
+        "undo_triage_decision",
+        "finish_triage_run",
+    ),
+    "poll_changes": ToolScopes(
+        optional=(
+            "communications:read",
+            "contacts:read",
+            "journal:read",
+            "library:read",
+            "priorities:read",
+            "projects:read",
+            "shopping:read",
+            "tasks:read",
+        )
+    ),
     # The instance's license key (D-081: offline signed license keys) is an administrative change
     # with a scope of its own.
     "set_license_key": ToolScopes(("license:write",)),

@@ -43,6 +43,7 @@ const RECORD_ARGUMENT: Readonly<Record<string, string>> = {
   get_contact_context: "contact_id",
   get_library_item: "item_id",
   get_library_page: "page_id",
+  get_triage_run: "run_id",
 };
 
 /**

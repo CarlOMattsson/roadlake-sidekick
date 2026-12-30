@@ -24,6 +24,7 @@ READ_TOOLS_WITHOUT_READ_PREFIX = {
     "export_library_vault",
     "poll_communications",
     "search_library",
+    "poll_changes",
 }
 
 EXPECTED_TOOLS = {
@@ -201,6 +202,16 @@ EXPECTED_TOOLS = {
     "export_library_vault",
     "update_review_settings",
     "suspend_review_card",
+    "start_triage_run",
+    "get_triage_batch",
+    "submit_triage_verdicts",
+    "get_triage_run",
+    "get_triage_chapter",
+    "get_triage_item",
+    "decide_triage_item",
+    "undo_triage_decision",
+    "finish_triage_run",
+    "poll_changes",
 }
 
 # D-057: owner commands and app-side writes that an open app calls through tools/call. They carry
@@ -266,6 +277,14 @@ APP_ONLY_TOOLS = {
     "get_review_card",
     "answer_review",
     "export_library_vault",
+    # The owner's review of a triage run: reading rows with their tickets, deciding, undoing and
+    # ending the run, and the app asking what changed. The model investigates and proposes only.
+    "get_triage_chapter",
+    "get_triage_item",
+    "decide_triage_item",
+    "undo_triage_decision",
+    "finish_triage_run",
+    "poll_changes",
 }
 
 
@@ -297,6 +316,7 @@ async def test_discovery_has_exact_names_schemas_and_annotations() -> None:
                 "revoke_connection",
                 # It spends the owner's approval and hands out a reply that cannot be unsent.
                 "begin_communication_delivery",
+                "undo_triage_decision",
             }
         )
         assert tool.annotations.idempotentHint is True
@@ -506,7 +526,7 @@ async def test_automation_reads_open_the_sidekick_app_and_the_approval_stays_app
 async def test_app_only_tools_are_pinned_and_no_other_tool_is_app_only() -> None:
     server = create_mcp_server(create_container(make_settings()), enable_auth=False)
     tools = {tool.name: tool for tool in await server.list_tools()}
-    assert len(APP_ONLY_TOOLS) == 48
+    assert len(APP_ONLY_TOOLS) == 54
     assert set(EXPECTED_TOOLS) >= APP_ONLY_TOOLS
     assert app_only_tool_names() == APP_ONLY_TOOLS
     for name in APP_ONLY_TOOLS:

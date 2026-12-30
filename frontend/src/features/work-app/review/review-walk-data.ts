@@ -100,28 +100,28 @@ export type ReviewUndo =
 /**
  * Ångra after a saved review decision: the opposite ordinary write from `previous`. Done writes the earlier status
  * back; a recurring Task stays open after Done with its next due date, so its due date and last completion go back
- * instead. Move writes the earlier due date. Keep changed nothing but the review mark, so it has nothing to write.
+ * too. Move writes the earlier due date. Keep changed nothing but the review mark, so it has nothing to write.
  */
 export function undoOfReview(reviewed: ReviewedTask): ReviewUndo {
   const { previous } = reviewed;
   switch (reviewed.decision) {
-    case "done":
-      if (reviewed.status !== previous.status)
-        return isTaskStatus(previous.status)
+    case "done": {
+      const changes: WorkTaskChanges = {
+        ...(reviewed.status !== previous.status && isTaskStatus(previous.status)
+          ? { status: previous.status }
+          : {}),
+        // Still open after Done: a recurring Task that moved on to its next run.
+        ...(reviewed.status !== "completed"
           ? {
-              kind: "update",
-              version: reviewed.version,
-              changes: { status: previous.status },
+              due_at: previous.due_at,
+              last_completed_at: previous.last_completed_at,
             }
-          : { kind: "none" };
-      return {
-        kind: "update",
-        version: reviewed.version,
-        changes: {
-          due_at: previous.due_at,
-          last_completed_at: previous.last_completed_at,
-        },
+          : {}),
       };
+      return Object.keys(changes).length > 0
+        ? { kind: "update", version: reviewed.version, changes }
+        : { kind: "none" };
+    }
     case "move":
       return {
         kind: "update",

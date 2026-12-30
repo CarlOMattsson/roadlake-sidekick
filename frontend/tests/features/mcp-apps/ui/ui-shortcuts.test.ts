@@ -56,6 +56,30 @@ describe("useShortcuts single keys", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it("hands the action the event, so a held key can be told from a new press", () => {
+    const presses: boolean[] = [];
+    mount({ a: (event) => presses.push(event.repeat) });
+
+    press("a");
+    press("a", { repeat: true });
+
+    expect(presses).toEqual([false, true]);
+  });
+
+  it("binds the space bar as Space and leaves it to a focused button", () => {
+    const space = vi.fn();
+    mount({ Space: space });
+    const row = document.createElement("div");
+    const button = document.createElement("button");
+    document.body.append(row, button);
+
+    expect(press(" ", {}, row).defaultPrevented).toBe(true);
+    expect(space).toHaveBeenCalledTimes(1);
+
+    expect(press(" ", {}, button).defaultPrevented).toBe(false);
+    expect(space).toHaveBeenCalledTimes(1);
+  });
+
   it("fires named keys such as arrows and Enter", () => {
     const down = vi.fn();
     const enter = vi.fn();
@@ -314,8 +338,12 @@ describe("useShortcuts capture, layers and the single-character switch", () => {
 
     press("j", {}, item);
     press("j", {}, inDialog);
+    // Nor from beside them, while they are open.
+    press("j", {}, document.body);
     expect(j).not.toHaveBeenCalled();
 
+    menu.hidden = true;
+    dialog.remove();
     press("j", {}, document.body);
     expect(j).toHaveBeenCalledTimes(1);
   });

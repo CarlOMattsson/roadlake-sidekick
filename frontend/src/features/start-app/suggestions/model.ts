@@ -106,11 +106,15 @@ export function suggestionTitle(
   return summary;
 }
 
-/** The payload's value alone ("Ring Karin"), for a receipt. */
+/**
+ * The payload's value alone ("Ring Karin"), for a receipt. Empty when the server's line names only the effect,
+ * as it does once a decided card's text has been erased.
+ */
 export function suggestionValue(
   effect: SuggestionItem["effect"],
   summary: string,
 ): string {
+  if (summary === SERVER_PREFIX[effect]) return "";
   const prefix = `${SERVER_PREFIX[effect]}: `;
   return summary.startsWith(prefix) ? summary.slice(prefix.length) : summary;
 }
@@ -406,5 +410,6 @@ export function addedLine(
   t: SuggestionLabels,
 ): string {
   const value = suggestionValue(effect, summary);
+  if (value === "") return t.states.applied ?? "";
   return effect === "create_task" ? t.addedTask(value) : t.addedContact(value);
 }

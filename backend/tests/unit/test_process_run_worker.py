@@ -9,11 +9,13 @@ from types import SimpleNamespace
 
 import pytest
 
+from sidekick.automations.retention import RetentionCounts
 from sidekick.communications.retention import PurgeCounts
 from sidekick.library.vault.records import VaultRefusal
 from sidekick.shared.cli_errors import EXIT_FAILED
 from sidekick.shared.config import Settings
 from sidekick.shared.db_timeouts import DatabaseTimeouts
+from sidekick.triage.retention import TriageCounts
 from sidekick.work import worker as process_run_worker
 
 BUILD_VAULT_PASS = process_run_worker.build_vault_pass
@@ -78,6 +80,12 @@ def _process_runs(monkeypatch: pytest.MonkeyPatch) -> FakeProcessRuns:
         process_run_worker, "purge_communications", lambda _store: PurgeCounts(0, 0)
     )
     monkeypatch.setattr(process_run_worker, "settle_silent_attempts", lambda *_args: 0)
+    monkeypatch.setattr(process_run_worker, "SqlTriageStore", lambda _factory: object())
+    monkeypatch.setattr(process_run_worker, "purge_triage", lambda _store: TriageCounts(0, 0, 0))
+    monkeypatch.setattr(process_run_worker, "SqlAutomationStore", lambda _factory: object())
+    monkeypatch.setattr(
+        process_run_worker, "purge_automations", lambda _store: RetentionCounts(0, 0)
+    )
     monkeypatch.setattr(process_run_worker, "purge_sent_texts", lambda *_args: 0)
     monkeypatch.setattr(process_run_worker, "build_vault_pass", lambda _container: None)
     monkeypatch.setattr(process_run_worker, "WorkerHeartbeat", FakeHeartbeat)

@@ -191,10 +191,11 @@ def test_a_priority_row_has_no_link_columns_and_carries_the_interpretation() -> 
 
 
 def test_the_head_and_the_heads_each_format_keeps() -> None:
-    assert SCHEMA_HEAD == "141_audit_communication_turn_index"
+    assert SCHEMA_HEAD == "142_triage_runs"
     # Migration 140 adds the health collections, which format 21 exports.
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
         "140_health_data",
+        "141_audit_communication_turn_index",
         SCHEMA_HEAD,
     }
     # Migration 138 adds the priorities choice of an automation, an exported column.

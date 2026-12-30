@@ -29,6 +29,7 @@ from sidekick.shared.persistence.models import PushReminderRow
 from sidekick.shared.types import Actor, utc_now
 from tests.support import photo_files
 from tests.support.app_origin import origin_for
+from tests.support.cross_owner_triage import seed_triage
 from tests.support.journal_drafts import seed_entry_draft
 
 JOURNAL_DATE = "2026-07-21"
@@ -56,6 +57,10 @@ NAME_KIND: dict[str, str] = {
     "add_contact_ids": "contact",
     "remove_contact_ids": "contact",
     "waiting_on_contact_id": "contact",
+    "waiting_contact_id": "contact",
+    "merge_into_task_id": "task",
+    # A triage run's decision; the run and its rows share their argument names with other records.
+    "decision_id": "triage_decision",
     "recipient_contact_id": "contact",
     "entry_id": "entry",
     "photo_id": "photo",
@@ -108,6 +113,15 @@ TOOL_PARAM_KIND: dict[tuple[str, str], str] = {
     ("set_communication_context", "item_id"): "matter",
     ("set_communication_context", "context_id"): "context",
     ("record_communication_review", "item_ids"): "gmail_matter",
+    # A triage run and its rows are not an AI run or a shopping item.
+    ("get_triage_run", "run_id"): "triage_run",
+    ("get_triage_batch", "run_id"): "triage_run",
+    ("get_triage_chapter", "run_id"): "triage_run",
+    ("submit_triage_verdicts", "run_id"): "triage_run",
+    ("finish_triage_run", "run_id"): "triage_run",
+    ("submit_triage_verdicts", "item_id"): "triage_item",
+    ("get_triage_item", "item_id"): "triage_item",
+    ("decide_triage_item", "item_id"): "triage_item",
     # The Library's sources are not shopping items.
     ("get_library_item", "item_id"): "library_item",
     ("process_library_capture", "item_id"): "library_item",
@@ -141,7 +155,26 @@ CHANGE_FOR_SLOT: dict[tuple[str, str], Callable[[OwnerSeed], dict[str, Any]]] = 
         "op": "verify_link",
         "id": caller.records["priority"].id,
     },
+    # A verdict is well formed and formed on the caller's own row, so that only the slot tried can
+    # be why it is refused.
+    ("submit_triage_verdicts", "verdicts.0.item_id"): lambda caller: _verdict_on(caller),
+    ("submit_triage_verdicts", "verdicts.0.contact_id"): lambda caller: _verdict_on(caller),
+    ("submit_triage_verdicts", "verdicts.0.merge_into_task_id"): lambda caller: _verdict_on(
+        caller, verdict="merge", reason="replaced"
+    ),
+    ("submit_triage_verdicts", "verdicts.0.waiting_contact_id"): lambda caller: _verdict_on(
+        caller, verdict="waiting", reason=None
+    ),
 }
+
+
+def _verdict_on(
+    caller: OwnerSeed, *, verdict: str = "done", reason: str | None = "already_answered"
+) -> dict[str, Any]:
+    fields = {"seen": caller.values["triage_seen"], "verdict": verdict, "reason": reason}
+    return {name: value for name, value in fields.items() if value is not None}
+
+
 # Not references: free text or opaque keys that merely end in `_id`.
 NOT_A_REFERENCE = frozenset(
     {
@@ -183,6 +216,8 @@ VERSIONED = frozenset(
         "library_item",
         "library_page",
         "library_fact",
+        "triage_run",
+        "triage_decision",
     }
 )
 # The parameters that carry the version of the record the call changes.
@@ -215,6 +250,11 @@ class OwnerSeed:
     marker: str
     user_id: UUID
     records: dict[str, Record] = field(default_factory=dict)
+    values: dict[str, str] = field(default_factory=dict)
+    """What goes beside a record in a call, such as the digest of the row as it was shown."""
+
+    def name_record(self, kind: str, record_id: UUID, version: int | None = None) -> None:
+        self.records[kind] = Record(str(record_id), version)
 
     @property
     def actor(self) -> Actor:
@@ -700,6 +740,8 @@ async def seed_owner(container: Container, name: str, marker: str) -> OwnerSeed:
     container.auth.create_personal_token(user_id, f"{marker} connection", frozenset({"tasks:read"}))
     [token] = container.auth.list_personal_tokens(user_id)
     seed.records["connection"] = Record(str(token.id), None)
+    # Last, so the run covers the Tasks made above.
+    seed_triage(container, seed)
     return seed
 
 

@@ -203,9 +203,14 @@ class InMemoryStore:
             raise NotFoundError("task not found")
         return task
 
-    def lock_tasks(self, session: Any, owner_id: UUID, task_ids: Iterable[UUID]) -> None:
+    def lock_tasks(self, session: Any, owner_id: UUID, task_ids: Iterable[UUID]) -> set[UUID]:
         """In memory there is nothing to lock."""
-        del session, owner_id, task_ids
+        del session
+        return {
+            task_id
+            for task_id in task_ids
+            if task_id in self.tasks and self.tasks[task_id].owner_id == owner_id
+        }
 
     def save_task(self, session: Any, task: Task, expected_version: int | None = None) -> None:
         del session

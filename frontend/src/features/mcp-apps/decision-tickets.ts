@@ -58,6 +58,17 @@ const DECISION_TOOLS: Readonly<Record<string, DecisionTool>> = {
     objectArg: "draft_id",
     decisionArg: "decision",
   },
+  decide_triage_item: {
+    objectArg: "item_id",
+    refresh: { tool: "get_triage_item", args: (id) => ({ item_id: id }) },
+  },
+  finish_triage_run: {
+    objectArg: "run_id",
+    decisionArg: "to",
+    refresh: { tool: "get_triage_run", args: (id) => ({ run_id: id }) },
+  },
+  // The ticket is bound to the decision, and no read is keyed by it: the room reads the row again and asks once more.
+  undo_triage_decision: { objectArg: "decision_id" },
 };
 
 /** What the bridge must know of `name` when it is an owner-decision tool; undefined for every other tool. */

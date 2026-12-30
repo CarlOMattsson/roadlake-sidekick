@@ -185,6 +185,21 @@ describe("the queue page", () => {
       kind: "none",
     });
   });
+
+  it.each(["in_progress", "blocked"])(
+    "undoes a recurring Done on a Task that was %s with its status, date and last completion",
+    (previous) => {
+      expect(undoOfReview(reviewedOf("t1", "done", "todo", previous))).toEqual({
+        kind: "update",
+        version: 4,
+        changes: {
+          status: previous,
+          due_at: "2026-10-28T22:59:00Z",
+          last_completed_at: null,
+        },
+      });
+    },
+  );
 });
 
 function renderCard(

@@ -15,6 +15,11 @@ type KeyScopeProps<T extends KeyScopeTag> = Omit<
    * while the scope is closed, and Escape passes through.
    */
   onEscape?: () => void;
+  /**
+   * The scope lies open over the room, whose shortcuts then rest (`LAYERS` in shortcuts.ts). It does when Escape closes it;
+   * say `false` for a part of the view itself that Escape also leaves, and `true` where Escape is off for a while.
+   */
+  layer?: boolean;
   /** The scope holds a row of buttons: the arrow keys, Home and End move focus between them (`useRovingFocus`). */
   roving?: boolean;
   /** Runs first for every key that bubbles up, for keys this component does not handle itself. */
@@ -51,6 +56,7 @@ export function onEscapeKey(
 export function KeyScope<T extends KeyScopeTag = "div">({
   as,
   onEscape,
+  layer = onEscape !== undefined,
   roving = false,
   onKeyDown,
   ...rest
@@ -69,6 +75,7 @@ export function KeyScope<T extends KeyScopeTag = "div">({
   return (
     <Tag
       {...(rest as ComponentPropsWithRef<"div">)}
+      data-key-layer={layer ? "" : undefined}
       onKeyDown={handleKeyDown}
     />
   );

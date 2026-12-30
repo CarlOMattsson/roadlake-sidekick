@@ -10,6 +10,8 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import NamedTuple
 
+from sidekick.shared.errors import ValidationError
+
 from .task import Task, TaskStatus
 
 REVIEW_INTERVAL = timedelta(days=7)
@@ -55,6 +57,22 @@ class ReviewDecision(StrEnum):
     """No longer relevant: archived, hidden but never deleted."""
     AMBITION = "ambition"
     """Keep it in view as an ambition: undated, never reviewed or reminded of again."""
+
+
+CLOSING_DECISIONS = frozenset({ReviewDecision.DONE, ReviewDecision.ARCHIVE})
+"""The decisions that take a Task out of the open ones."""
+
+
+def require_reversible(task: Task, decision: ReviewDecision) -> None:
+    """Refuse a decision that could not be undone exactly.
+
+    Done on a repeating Task starts its Steps and Actions over, and what they were is not kept.
+    """
+
+    if decision is ReviewDecision.DONE and task.recurrence is not None:
+        raise ValidationError(
+            "done on a repeating task cannot be undone", reason="repeating_not_reversible"
+        )
 
 
 class ReviewCandidate(NamedTuple):

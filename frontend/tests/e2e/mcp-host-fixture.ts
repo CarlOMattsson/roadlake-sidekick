@@ -290,7 +290,7 @@ const SETTLE_CAP_MS = 5000;
 /**
  * Waits until the app in the frame has finished drawing, instead of sleeping for a fixed time. It
  * waits for: one yield so render work queued by the last message can run, no aria-busy or skeleton
- * left, fonts loaded, all finite running CSS animations finished (infinite ones such as the skeleton
+ * left in a layer that is shown, fonts loaded, all finite running CSS animations finished (infinite ones such as the skeleton
  * pulse and the 15 s Ångra time line are skipped), and two painted frames. Gives up after SETTLE_CAP_MS. Written as one
  * self-contained function, because Playwright serialises its source into the iframe.
  */
@@ -301,7 +301,9 @@ export async function settled(frame: FrameLocator): Promise<void> {
       const nextFrame = () =>
         new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       const busy = () =>
-        document.querySelector('[aria-busy="true"], .sk-skeleton') !== null;
+        document.querySelector(
+          ':is([aria-busy="true"], .sk-skeleton):not([hidden] *)',
+        ) !== null;
       const finiteRunning = () =>
         document.getAnimations().filter((animation) => {
           const effect = animation.effect as KeyframeEffect | null;

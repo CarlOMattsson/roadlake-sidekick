@@ -28,6 +28,7 @@ from sidekick.tasks.domain import TaskStatus
 from sidekick.work.application import ai_runs_service
 from sidekick.work.application.ai_plans import PlanItem
 from sidekick.work.application.ai_store import AiPlanView, StartedAiStep
+from sidekick.work.domain import Action
 from sidekick.work.domain.ai_plan import AiStepStatus, PlanState
 from sidekick.work.domain.ai_runs import (
     AiRunResult,
@@ -876,3 +877,77 @@ def test_every_write_leaves_one_content_free_audit_event_with_its_correlation_id
     )
     assert not [s for s in secrets if s in every_row]
     assert container.ai_plans.get_plan(actor, task.id).state is PlanState.DRAFT
+
+
+# The Step is locked before its Actions
+
+
+def _wait_until_done_or_blocked(other: Future[object]) -> None:
+    """Return once the other session has finished, or waits on a lock held here."""
+
+    deadline = time.monotonic() + WAIT_SECONDS
+    while not other.done():
+        waiting = admin_rows(
+            "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+            "AND datname = current_database()"
+        )
+        if waiting != [(0,)]:
+            return
+        assert time.monotonic() < deadline, "the other session neither finished nor waited"
+        time.sleep(0.01)
+
+
+def test_accepting_while_the_steps_actions_are_reordered_does_not_deadlock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    container = container_with()
+    actor = owner_actor(container)
+    drafted = plan(container, actor, [ai_item("Look it up")])
+    step_id = drafted.steps[0].step.id
+    first, second = [
+        container.steps.create_action(actor, step_id, title=title, idempotency_key=key())
+        for title in ("First", "Second")
+    ]
+    approve(container, actor, container.ai_plans.get_plan(actor, drafted.task.id))
+    started = start(container, actor, step_id)
+    reported = report(
+        container,
+        actor,
+        started.run,
+        result=finding(checklist=(ChecklistItem(first.id, True),)),
+    )
+    store = container.ai_runs.store
+    save_action = store.save_action
+    reorders: list[Future[object]] = []
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+
+        def save_then_let_a_reorder_start(
+            session: TxSession, action: Action, expected_version: int | None = None
+        ) -> None:
+            """The first write is accept's tick: start the reorder while its row is locked."""
+
+            save_action(session, action, expected_version)
+            if not reorders:
+                reorders.append(
+                    pool.submit(
+                        container.steps.reorder_actions,
+                        actor,
+                        step_id,
+                        items=[(second.id, second.version), (first.id, first.version)],
+                        idempotency_key=key(),
+                    )
+                )
+                _wait_until_done_or_blocked(reorders[0])
+
+        monkeypatch.setattr(store, "save_action", save_then_let_a_reorder_start)
+        accepted = review(container, actor, reported, "accept")
+        with pytest.raises(ConflictError):  # the reorder saw the Action before it was ticked
+            reorders[0].result(timeout=WAIT_SECONDS)
+
+    assert accepted.state is AiRunState.ACCEPTED
+    actions = container.steps.list_actions(actor, step_id).items
+    assert [(item.title, item.status.value) for item in actions] == [
+        ("First", "completed"),
+        ("Second", "open"),
+    ]

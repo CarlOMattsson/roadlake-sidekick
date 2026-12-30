@@ -218,7 +218,12 @@ export function DraftPane({
         </Menu>
       ) : null}
       {asking ? (
-        <div className="comm-ask" role="group" aria-label={labels.discard}>
+        <div
+          className="comm-ask"
+          role="group"
+          data-key-layer=""
+          aria-label={labels.discard}
+        >
           <p className="comm-hint">{labels.discardAsk}</p>
           <div className="comm-actions">
             <button

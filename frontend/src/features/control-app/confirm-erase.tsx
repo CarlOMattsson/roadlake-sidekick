@@ -96,6 +96,7 @@ export function ConfirmErase({
       aria-label={subject ? `${question} ${subject}` : question}
       aria-describedby={described || undefined}
       className="control-confirm"
+      data-key-layer=""
     >
       <p className="control-confirm-title">{question}</p>
       {subject ? <p className="control-confirm-subject">{subject}</p> : null}

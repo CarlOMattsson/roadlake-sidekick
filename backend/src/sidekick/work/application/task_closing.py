@@ -6,19 +6,22 @@ Steps and the audit trail commit or fail together, and a retried command repeats
 
 from collections.abc import Iterable
 from datetime import datetime
+from hashlib import sha256
 from typing import Protocol
 from uuid import UUID
 
 from sidekick.shared.types import TxSession
-from sidekick.tasks.domain import StepsMoved, Task
+from sidekick.tasks.domain import OpenStep, StepsCheckpoint, StepsMoved, Task
 from sidekick.work.application.steps_service import StepsStore
 from sidekick.work.domain import Action, Performer, Step
 from sidekick.work.domain.ai_runs import AiStepRun
 from sidekick.work.domain.task_closing import (
     StepsChanged,
     close_with_task,
+    open_with_actions,
     reopen_with_task,
     reset_for_next_run,
+    restore_closed,
 )
 
 STEP_BATCH = 1000
@@ -139,6 +142,74 @@ class TaskStepClosing:
         )
         self._cancel_active_runs(session, actor_id, steps, now, correlation_id)
         return _moved(changed)
+
+    def lock(self, session: TxSession, /, *, task: Task) -> None:
+        """Keep every Step and Action of the Task as it is until the commit; the Task is locked."""
+
+        self.store.lock_step_tree(session, task.owner_id, task.id)
+
+    def checkpoint(self, session: TxSession, /, *, task: Task) -> StepsCheckpoint:
+        """The live Steps and Actions as they are now; archived and trashed ones are left out."""
+
+        steps, actions = self._load(session, task)
+        open_steps, open_actions = open_with_actions(steps, actions)
+        versions = sorted(
+            [f"step:{step.id}:{step.version}" for step in steps]
+            + [
+                f"action:{action.id}:{action.version}"
+                for of_step in actions.values()
+                for action in of_step
+            ]
+        )
+        return StepsCheckpoint(
+            tuple(
+                OpenStep(
+                    step.id,
+                    step.status,
+                    step.completed_at,
+                    step.status_before_completion,
+                    step.attention_requested,
+                )
+                for step in open_steps
+            ),
+            tuple(action.id for action in open_actions),
+            sha256("\n".join(versions).encode()).hexdigest(),
+        )
+
+    def restore(
+        self,
+        session: TxSession,
+        /,
+        *,
+        actor_id: UUID,
+        task: Task,
+        open_steps: tuple[OpenStep, ...],
+        open_action_ids: tuple[UUID, ...],
+        now: datetime,
+        correlation_id: str | None = None,
+    ) -> StepsMoved:
+        """Give the Steps and Actions a completion closed exactly their earlier state."""
+
+        steps, actions = self._load(session, task)
+        changed = restore_closed(
+            steps, actions, open_steps=open_steps, open_action_ids=open_action_ids, now=now
+        )
+        self._save(
+            session,
+            actor_id,
+            changed,
+            correlation_id,
+            step_event="step.updated",
+            action_event="action.reopened",
+        )
+        return _moved(changed)
+
+    def has_active_run(self, session: TxSession, /, *, task: Task) -> bool:
+        """Whether a live AI Step has a queued or running run, whatever its lease."""
+
+        steps, _ = self._load(session, task)
+        ai_step_ids = tuple(step.id for step in steps if step.performer is Performer.AI)
+        return bool(self.store.list_active_ai_runs(session, task.owner_id, ai_step_ids))
 
     def _load(self, session: TxSession, task: Task) -> tuple[list[Step], dict[UUID, list[Action]]]:
         steps: list[Step] = []

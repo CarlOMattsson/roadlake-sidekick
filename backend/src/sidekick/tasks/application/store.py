@@ -51,11 +51,20 @@ class TaskStore(TransactionalStore, IdempotentStore, AuditingStore, Protocol):
         for_update: bool = False,
         include_hidden: bool = False,
     ) -> Task: ...
+    def list_tasks_by_ids(
+        self, session: TxSession, owner_id: UUID, task_ids: tuple[UUID, ...]
+    ) -> list[Task]:
+        """Those of the Tasks that are not trashed, archived ones included."""
+        ...
+
     def save_task(
         self, session: TxSession, task: Task, expected_version: int | None = None
     ) -> None: ...
-    def lock_tasks(self, session: TxSession, owner_id: UUID, task_ids: Iterable[UUID]) -> None:
-        """Row-lock the owner's Tasks among `task_ids`, in id order, until the commit."""
+    def lock_tasks(self, session: TxSession, owner_id: UUID, task_ids: Iterable[UUID]) -> set[UUID]:
+        """Row-lock the owner's Tasks among `task_ids`, in id order, until the commit.
+
+        Returns the ids locked, trashed Tasks included.
+        """
         ...
 
     def save_step(self, session: TxSession, step: Step) -> None: ...
@@ -69,6 +78,10 @@ class TaskStore(TransactionalStore, IdempotentStore, AuditingStore, Protocol):
     def get_domain(self, session: TxSession, owner_id: UUID, domain_id: UUID) -> Domain: ...
     def get_process(self, session: TxSession, owner_id: UUID, process_id: UUID) -> Process: ...
     def get_contact(self, session: TxSession, owner_id: UUID, contact_id: UUID) -> Contact: ...
+    def contact_exists(self, session: TxSession, owner_id: UUID, contact_id: UUID) -> bool:
+        """Whether the owner's Contact is still stored, archived and trashed ones included."""
+        ...
+
     def link_task_contact(
         self, session: TxSession, owner_id: UUID, task_id: UUID, contact_id: UUID
     ) -> datetime | None: ...
@@ -121,6 +134,14 @@ class TaskStore(TransactionalStore, IdempotentStore, AuditingStore, Protocol):
     def priority_tiers(
         self, session: TxSession, owner_id: UUID, task_ids: Iterable[UUID]
     ) -> dict[UUID, Tier]: ...
+    def list_steps_for_tasks(
+        self,
+        session: TxSession,
+        owner_id: UUID,
+        task_ids: tuple[UUID, ...],
+        per_task_limit: int = 1000,
+        include_archived: bool = False,
+    ) -> dict[UUID, list[Step]]: ...
     def task_step_counts(
         self, session: TxSession, owner_id: UUID, *, task_id: UUID
     ) -> dict[str, int]: ...

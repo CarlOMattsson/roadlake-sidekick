@@ -1,0 +1,525 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import { TriageServer } from "../../../fixtures/triage-server";
+import { openTriage, transportOver } from "../../../helpers/triage-room";
+
+// The review in jsdom (one column) over a made-up server that remembers decisions. Not a real host.
+
+afterEach(cleanup);
+
+// Every look at the clock is a second later: these presses all come when the row has stood long enough
+// (triage-press.test.tsx has the ones that do not).
+let clock = 0;
+beforeAll(() => {
+  vi.spyOn(performance, "now").mockImplementation(() => (clock += 1_000));
+});
+afterAll(() => vi.restoreAllMocks());
+
+const key = (name: string, init: KeyboardEventInit = {}) =>
+  fireEvent.keyDown(document.activeElement ?? document.body, {
+    key: name,
+    ...init,
+  });
+const toggles = () => [
+  ...document.querySelectorAll<HTMLElement>("[data-triage-toggle]"),
+];
+const shown = async () =>
+  waitFor(() => {
+    expect(toggles().length).toBeGreaterThan(0);
+    return toggles();
+  });
+const sent = (server: TriageServer, name = "decide_triage_item") =>
+  server.calls.filter((call) => call.name === name).map((call) => call.args);
+const openRow = () =>
+  document.querySelector<HTMLElement>("[data-triage-row][data-open]");
+
+async function open(
+  kind: ConstructorParameters<typeof TriageServer>[0],
+  props?: Parameters<typeof openTriage>[1],
+) {
+  const opened = await openTriage(new TriageServer(kind), props);
+  if (kind === "ready" || kind === "mixed") {
+    const [first] = await shown();
+    first!.focus();
+  }
+  return opened;
+}
+/** A row to check is decided once its text is there. */
+const textRead = () =>
+  waitFor(() =>
+    expect(openRow()?.textContent).toContain("Claudes bedömningar"),
+  );
+/** Asks for the choices of "change" on the row the review stands on. */
+const choices = async () => {
+  key("e");
+  return screen.findByRole("group", { name: "Ändra till" });
+};
+const chapter = async (name: RegExp) => {
+  key("]");
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { level: 3, name })).toBeTruthy(),
+  );
+  await waitFor(() => expect(document.activeElement).toBe(toggles()[0]));
+};
+
+describe("the keys of the review", () => {
+  it("walk the rows with j, k and the arrows, and open with Space", async () => {
+    await open("ready");
+    const list = toggles();
+    key("j");
+    await waitFor(() => expect(document.activeElement).toBe(list[1]));
+    key("ArrowDown");
+    await waitFor(() => expect(document.activeElement).toBe(list[2]));
+    key("k");
+    await waitFor(() => expect(document.activeElement).toBe(list[1]));
+    act(() => document.body.focus());
+    key("j");
+    expect(openRow()).toBeNull();
+  });
+
+  it("open a row to check before it can be approved", async () => {
+    const { server } = await open("ready");
+    key("a");
+    await textRead();
+    expect(sent(server)).toEqual([]);
+    key("a");
+    await waitFor(() => expect(sent(server)).toHaveLength(1));
+    expect(sent(server)[0]).toMatchObject({ decision: "approve" });
+  });
+
+  it("decide, go to the next row and take back", async () => {
+    const { server } = await open("ready");
+    await chapter(/Redan besvarade/);
+    const [first, second] = toggles();
+    key("a");
+    await waitFor(() => expect(document.activeElement).toBe(second));
+    expect(first!.closest("li")!.textContent).toContain("Klar");
+    await choices();
+    key("2");
+    await waitFor(() => expect(sent(server)).toHaveLength(2));
+    expect(sent(server)[1]).toMatchObject({
+      decision: "change",
+      final_verdict: "drop",
+    });
+    await waitFor(() => expect(document.activeElement).toBe(toggles()[2]));
+    key("u");
+    await waitFor(() => expect(document.activeElement).toBe(toggles()[1]));
+    expect(server.run).toMatchObject({ approved: 1, changed: 0 });
+  });
+
+  it("send one decision for a held key, and none while one is on its way", async () => {
+    const { server } = await open("ready");
+    await chapter(/Redan besvarade/);
+    key("a");
+    key("a", { repeat: true });
+    key("r");
+    await waitFor(() => expect(sent(server)).toHaveLength(1));
+    await waitFor(() => expect(document.activeElement).toBe(toggles()[1]));
+    expect(server.run!.rejected).toBe(0);
+  });
+
+  it("have the arrows beside the brackets for a chapter", async () => {
+    await open("ready");
+    key("ArrowRight");
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 3 }).textContent).toMatch(
+        /Redan besvarade/,
+      ),
+    );
+    key("ArrowLeft");
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 3 }).textContent).toBe(
+        "Kontrollera själv",
+      ),
+    );
+  });
+
+  it("do nothing while a field has the focus", async () => {
+    const { server } = await open("ready");
+    key(" ");
+    fireEvent.click(toggles()[0]!);
+    await textRead();
+    await choices();
+    key("7");
+    const day = await screen.findByLabelText("Annan dag");
+    act(() => day.focus());
+    key("r");
+    key("a");
+    key("1");
+    expect(sent(server)).toEqual([]);
+    expect(day.isConnected).toBe(true);
+  });
+});
+
+describe("a habit from the Agenda", () => {
+  it("decides nothing: x is not a key here, nor a digit before the choices are out", async () => {
+    const { server } = await open("ready");
+    await chapter(/Redan besvarade/);
+    const standing = toggles()[0];
+    const before = document.querySelector(".triage")!.textContent;
+    const press = () => {
+      for (const pressed of ["x", "1", "2", "3", "4", "7"]) key(pressed);
+    };
+    press();
+    // Nor on an opened row, while "Ändra" is folded.
+    fireEvent.click(standing!);
+    await waitFor(() => expect(openRow()).toBeTruthy());
+    press();
+    expect(screen.queryByRole("group", { name: "Ändra till" })).toBeNull();
+    fireEvent.click(standing!);
+    await waitFor(() => expect(openRow()).toBeNull());
+    expect(sent(server)).toEqual([]);
+    expect(document.activeElement).toBe(standing);
+    expect(document.querySelector(".triage")!.textContent).toBe(before);
+  });
+
+  it("finds the digits once e has the choices out, and e folds them again", async () => {
+    const { server } = await open("ready");
+    await chapter(/Redan besvarade/);
+    await choices();
+    key("e");
+    await waitFor(() =>
+      expect(screen.queryByRole("group", { name: "Ändra till" })).toBeNull(),
+    );
+    key("5");
+    expect(sent(server)).toEqual([]);
+    await choices();
+    key("5");
+    await waitFor(() => expect(sent(server)).toHaveLength(1));
+    expect(sent(server)[0]).toMatchObject({ final_verdict: "keep" });
+  });
+});
+
+it.each([
+  ["2", "drop", false],
+  ["5", "keep", true],
+])(
+  "offers the Task's page after choice %s (%s): %s",
+  async (digit, verdict, offered) => {
+    const { server } = await open("ready", { onNavigate: vi.fn() });
+    await chapter(/Redan besvarade/);
+    const id =
+      toggles()[0]!.closest<HTMLElement>("[data-triage-row]")!.dataset
+        .triageRow!;
+    const row = () =>
+      document.querySelector<HTMLElement>(`[data-triage-row="${id}"]`)!;
+    await choices();
+    expect(
+      screen.getByRole("button", { name: "Öppna uppgiften" }),
+    ).toBeTruthy();
+    key(digit);
+    await waitFor(() => expect(sent(server)).toHaveLength(1));
+    expect(sent(server)[0]).toMatchObject({ final_verdict: verdict });
+    // The review went on to the next row; go back to this one.
+    await waitFor(() => expect(row().hasAttribute("data-open")).toBe(false));
+    fireEvent.click(row().querySelector("[data-triage-toggle]")!);
+    await waitFor(() => expect(row().textContent).toContain("Din uppgift"));
+    expect(row().textContent.includes("Öppna uppgiften")).toBe(offered);
+  },
+);
+
+describe("a choice that needs more", () => {
+  it("saves waiting with the person and the day chosen", async () => {
+    const { server } = await open("ready");
+    await chapter(/Redan besvarade/);
+    await choices();
+    key("6");
+    fireEvent.click(await screen.findByRole("button", { name: "Välj" }));
+    fireEvent.change(await screen.findByRole("searchbox"), {
+      target: { value: "Robin" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Robin/ }));
+    fireEvent.change(await screen.findByLabelText("Följ upp"), {
+      target: { value: "2027-01-15" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sätt som väntar" }));
+    await waitFor(() => expect(sent(server)).toHaveLength(1));
+    expect(sent(server)[0]).toMatchObject({
+      decision: "change",
+      final_verdict: "waiting",
+      waiting_contact_id: "contact-robin",
+      follow_up_on: "2027-01-15",
+    });
+  });
+
+  it("saves a move to the day chosen, and to none before that", async () => {
+    const { server } = await open("ready");
+    await chapter(/Redan besvarade/);
+    await choices();
+    key("7");
+    const move = await screen.findByRole("button", { name: "Flytta" });
+    expect(move).toHaveProperty("disabled", true);
+    fireEvent.change(screen.getByLabelText("Annan dag"), {
+      target: { value: "2027-01-15" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Flytta" }));
+    await waitFor(() => expect(sent(server)).toHaveLength(1));
+    expect(sent(server)[0]).toMatchObject({
+      decision: "change",
+      final_verdict: "move",
+      when: "2027-01-15",
+    });
+  });
+});
+
+describe("a merge", () => {
+  it("chooses nothing for the owner, and cannot be sent empty", async () => {
+    const { server } = await open("ready");
+    fireEvent.click(toggles()[0]!);
+    await textRead();
+    await choices();
+    key("4");
+    const merge = await screen.findByRole("button", { name: "Slå ihop" });
+    expect(merge).toHaveProperty("disabled", true);
+    expect(screen.getByText("Ingen uppgift vald")).toBeTruthy();
+    expect(screen.getByText(/arkiveras\. Inget flyttas över/)).toBeTruthy();
+    fireEvent.click(merge);
+    expect(sent(server)).toEqual([]);
+  });
+
+  it("starts on the Task Claude proposed, for the owner to confirm", async () => {
+    const { server } = await open("ready");
+    const at = server.rows.findIndex((row) => row.proposal?.merge_into);
+    const row = server.rows[at]!;
+    fireEvent.click(toggles()[at]!);
+    await textRead();
+    await choices();
+    key("4");
+    fireEvent.click(await screen.findByRole("button", { name: "Slå ihop" }));
+    await waitFor(() => expect(sent(server)).toHaveLength(1));
+    expect(sent(server)[0]).toMatchObject({
+      final_verdict: "merge",
+      merge_into_task_id: row.proposal!.merge_into!.task_id,
+    });
+  });
+});
+
+describe("a row that cannot be decided", () => {
+  it("says why and sends nothing", async () => {
+    const { server } = await open("mixed");
+    fireEvent.click(toggles()[2]!);
+    expect(
+      await screen.findByText(/har ändrats sedan Claude läste den/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Avslå/ })).toBeNull();
+    key("r");
+    key("e");
+    key("1");
+    expect(sent(server)).toEqual([]);
+  });
+
+  it("offers the choices on a question, not an approval", async () => {
+    await open("mixed");
+    fireEvent.click(toggles()[1]!);
+    const choices = await screen.findByRole("group", { name: "Ändra till" });
+    expect(within(choices).getAllByRole("button")).toHaveLength(7);
+    expect(screen.queryByRole("button", { name: /Godkänn/ })).toBeNull();
+  });
+});
+
+describe("when the contact is lost", () => {
+  it("shows it, refuses decisions and says whether the last one got through", async () => {
+    const { server } = await open("ready");
+    await chapter(/Redan besvarade/);
+    server.loseNextAnswer = true;
+    key("a");
+    expect(await screen.findByText("Ingen kontakt med Sidekick")).toBeTruthy();
+    expect(toggles()[0]!.closest("li")!.dataset.state).toBe("proposed");
+    key("r");
+    expect(sent(server)).toHaveLength(1);
+    server.offline = false;
+    fireEvent.click(screen.getByRole("button", { name: "Försök igen" }));
+    await waitFor(() =>
+      expect(screen.queryByText("Ingen kontakt med Sidekick")).toBeNull(),
+    );
+    expect(toggles()[0]!.closest("li")!.dataset.state).toBe("approved");
+  });
+});
+
+describe("a conflict", () => {
+  it("reads the row again and says it, without deciding", async () => {
+    const { server } = await open("ready");
+    await chapter(/Redan besvarade/);
+    const row = server.chapters[1]!.rows[0]!;
+    row.digest = "f".repeat(64);
+    row.version += 1;
+    key("a");
+    await waitFor(() =>
+      expect(sent(server, "get_triage_item").at(-1)).toEqual({
+        item_id: row.item_id,
+      }),
+    );
+    expect(server.run!.approved).toBe(0);
+    await waitFor(() => key("a"));
+    await waitFor(() => expect(server.run!.approved).toBe(1));
+  });
+});
+
+describe("the states of a run", () => {
+  it("tell what to say to Claude when there is none", async () => {
+    const sendMessage = vi.fn().mockResolvedValue(true);
+    await openTriage(new TriageServer("none"), { sendMessage });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Gå igenom mina öppna uppgifter/ }),
+    );
+    expect(sendMessage).toHaveBeenCalledOnce();
+  });
+
+  it("show how far an investigation has come", async () => {
+    await open("investigating");
+    expect(screen.getByText("Claude går igenom dina uppgifter")).toBeTruthy();
+    expect(screen.getByText(/av 37 genomgångna/)).toBeTruthy();
+  });
+
+  it("let the owner alone end an investigation early, told what is left out", async () => {
+    const server = new TriageServer("investigating");
+    server.run!.not_investigated = 12;
+    await openTriage(server);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Börja granska nu (12 inte genomgångna)",
+      }),
+    );
+    await shown();
+    expect(sent(server, "finish_triage_run")).toHaveLength(1);
+    expect(sent(server, "finish_triage_run")[0]).toMatchObject({ to: "ready" });
+    expect(screen.getByText(/12 uppgifter hann inte bedömas/)).toBeTruthy();
+  });
+
+  it("offer no early end before anything is investigated", async () => {
+    await open("investigating");
+    expect(screen.queryByRole("button", { name: /Börja granska/ })).toBeNull();
+  });
+
+  it.each([
+    ["closed", "Granskningen är avslutad"],
+    ["cancelled", "Granskningen avbröts"],
+    ["expired", "Granskningen har gått ut"],
+  ] as const)("tell of a run that is %s", async (state, text) => {
+    const server = new TriageServer("ready");
+    server.run!.state = state;
+    await openTriage(server);
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(toggles()).toHaveLength(0);
+  });
+
+  it("tell when the text is erased", async () => {
+    const server = new TriageServer("ready");
+    Object.assign(server.run!, { state: "closed", text_erased: true });
+    await openTriage(server);
+    expect(screen.getByText(/Texten är raderad/)).toBeTruthy();
+  });
+
+  it("offer nothing to decide where the host has no tickets", async () => {
+    const server = new TriageServer();
+    const transport = {
+      ...transportOver(server).transport,
+      holdsDecision: undefined,
+    };
+    await openTriage(server, { transport });
+    const [first] = await shown();
+    fireEvent.click(first!);
+    expect(screen.queryByRole("button", { name: /Avslå/ })).toBeNull();
+  });
+});
+
+describe("the App Tools", () => {
+  it("read and move the view, and decide nothing", async () => {
+    const { server, registry } = await open("ready");
+    const names = registry.list().map((tool) => tool.name);
+    expect(names).toEqual([
+      "current_triage_row",
+      "open_triage_row",
+      "go_to_triage_chapter",
+      "open_next_triage_check",
+    ]);
+    const call = (name: string, args = {}) =>
+      act(() => registry.call(name, args));
+    expect((await call("open_next_triage_check")).structuredContent).toEqual({
+      opened: server.rows[0]!.item_id,
+    });
+    await call("open_triage_row", { item_id: server.rows[3]!.item_id });
+    const now = await call("current_triage_row");
+    expect(now.structuredContent).toMatchObject({
+      item_id: server.rows[3]!.item_id,
+      open: true,
+      left: 120,
+    });
+    await call("go_to_triage_chapter", { chapter: "stays" });
+    expect((await call("current_triage_row")).structuredContent).toMatchObject({
+      chapter: "stays:1",
+    });
+    await call("open_triage_row", { item_id: "made-up" });
+    expect(
+      server.calls.every((one) => !/decide|undo|finish/.test(one.name)),
+    ).toBe(true);
+    const told = JSON.stringify(now);
+    for (const row of server.rows) expect(told).not.toContain(row.task.title);
+  });
+});
+
+it("draws a row whose risk it has no words for, without a gap", async () => {
+  const server = new TriageServer("ready");
+  const [row] = server.rows;
+  // A newer server may send a flag this app has never heard of.
+  const newer = "from_a_newer_server" as "judged_once";
+  row!.signals = [
+    { flag: "judged_once", points: 3 },
+    { flag: newer, points: 3 },
+  ];
+  await openTriage(server);
+  const [first] = await shown();
+  expect(first!.textContent).toContain("Claude har bara bedömt den en gång");
+  expect(first!.textContent).not.toMatch(/undefined|·\s*$|from_a_newer/);
+  fireEvent.click(first!);
+  await waitFor(() => expect(openRow()).toBeTruthy());
+  expect(openRow()!.textContent).not.toMatch(/undefined|from_a_newer/);
+});
+
+it("draws Claude's words as text, under Claude's name", async () => {
+  const server = new TriageServer("ready");
+  const [row] = server.rows;
+  row!.proposal!.evidence = '<img src=x onerror="alert(1)"> **bold**';
+  await openTriage(server);
+  const [first] = await shown();
+  fireEvent.click(first!);
+  const text = await screen.findByText(/onerror/);
+  expect(text.querySelector("img")).toBeNull();
+  expect(text.closest(".triage-claude")!.textContent).toContain("Claude");
+});
+
+it("keeps the open row and the focus when Claude's work is read again", async () => {
+  const { server, rerender } = await open("ready");
+  fireEvent.click(toggles()[0]!);
+  act(() => toggles()[0]!.focus());
+  const row = server.rows[0]!;
+  row.digest = "f".repeat(64);
+  row.proposal!.short = "A newer reason";
+  rerender({ refreshKey: 1 });
+  expect(await screen.findByText(/Raden har ändrats/)).toBeTruthy();
+  expect(document.activeElement).toBe(toggles()[0]);
+  expect(openRow()).toBeTruthy();
+  expect(screen.queryByText(/A newer reason/)).toBeNull();
+  key("a");
+  expect(sent(server)).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Visa det nya" }));
+  expect((await screen.findAllByText(/A newer reason/)).length).toBeGreaterThan(
+    0,
+  );
+});

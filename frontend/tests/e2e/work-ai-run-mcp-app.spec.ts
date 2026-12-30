@@ -230,7 +230,12 @@ for (const locale of ["sv", "en"] as const)
           runButton,
         );
 
-        // Once queued, the server lists the Step as running.
+        // Once queued, the server lists the Step as running, also to the background read of the plan that follows.
+        await setHostReply(
+          page,
+          "get_ai_plan",
+          ok(plan("running", run("queued"))),
+        );
         await setHostReply(page, "list_task_steps", ok(steps("running")));
         await runButton.click();
         await expect(app.getByText(w.queued)).toBeVisible();

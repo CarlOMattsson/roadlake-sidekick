@@ -7,7 +7,7 @@ import {
   POLL_MS,
   type Poller,
   type PollTick,
-} from "@/features/communications-app/poller";
+} from "@/features/mcp-apps/poller";
 
 type Answer = "news" | "calm";
 type Pending = {
@@ -112,6 +112,11 @@ describe("createPoller: starting and pacing", () => {
     expect(h.made).toBe(1);
     h.fire();
     expect(h.made).toBe(2);
+  });
+
+  it("keeps the pace a room gives, and the same backoff", () => {
+    expect(nextDelay(0, 0, 3_000)).toBe(3_000);
+    expect(nextDelay(1, 0, 3_000)).toBe(BACKOFF_MS[0]);
   });
 
   it("never has two ticks in flight: a kick during a tick runs exactly one more after it settles", async () => {

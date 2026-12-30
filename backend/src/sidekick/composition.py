@@ -105,6 +105,16 @@ from sidekick.tasks.application import (
     TaskService,
 )
 from sidekick.tasks.persistence import ProjectTaskStore, SqlTaskStore
+from sidekick.triage.application import (
+    TriageChangesService,
+    TriageDecisionService,
+    TriageInvestigationService,
+    TriageReviewService,
+    TriageServices,
+)
+from sidekick.triage.domain.basis import TriageKeys
+from sidekick.triage.persistence import SqlTriageStore
+from sidekick.triage.task_adapter import TriageTaskAdapter
 from sidekick.webhooks.store import WebhookTokenStore
 from sidekick.webhooks.tokens import WebhookTokenService
 from sidekick.work.application.ai_plans import AiPlanService
@@ -182,6 +192,8 @@ class Container:
     day_pace: DayPaceService
     # Health data (ADR-018): consents, the guard against revival by restore, and retention.
     health: HealthServices
+    # Triage runs: an assistant proposes, the owner approves, and only that changes a Task.
+    triage: TriageServices
     # The Communications room (opt-in): matters the owner follows and their reply drafts.
     communications: CommunicationService
     # The two counts the Start view shows about it (numbers only, never a title or a name).
@@ -442,6 +454,28 @@ def _create_priorities(factory: SessionFactory, telemetry: TelemetryPort) -> Pri
     """The owner's priority board: three tiers of three, with its history."""
 
     return PriorityService(SqlPriorityStore(factory, telemetry), SystemClock(), telemetry)
+
+
+def _create_triage(
+    settings: Settings,
+    stores: ContextStores,
+    factory: SessionFactory,
+    telemetry: TelemetryPort,
+    tasks: TaskService,
+    cursor_codec: CursorCodec,
+) -> TriageServices:
+    """The triage use cases; every Task they write goes through the Task use cases."""
+
+    store = SqlTriageStore(factory, telemetry)
+    clock = SystemClock()
+    keys = TriageKeys.from_secret(settings.token_pepper)
+    shared = (store, TriageTaskAdapter(tasks, stores.contacts), clock, keys)
+    return TriageServices(
+        investigation=TriageInvestigationService(*shared),
+        review=TriageReviewService(*shared),
+        decisions=TriageDecisionService(*shared),
+        changes=TriageChangesService(store, clock, cursor_codec),
+    )
 
 
 class _AutomationServices(NamedTuple):
@@ -711,6 +745,7 @@ def create_container(
         automation_activity=automations.activity,
         automation_report=automations.report,
         health=create_health(factory, settings, resolved_telemetry),
+        triage=_create_triage(settings, stores, factory, resolved_telemetry, tasks, cursor_codec),
         day_pace=DayPaceService(
             SqlDayPaceStore(factory, resolved_telemetry), SystemClock(), settings.owner_zone
         ),

@@ -93,6 +93,19 @@ export function textResult(
   };
 }
 
+/** An id from the host as a short, quotable piece of text. */
+export function quoted(value: unknown): string {
+  const text = typeof value === "string" ? value : String(value);
+  return `"${Array.from(text).slice(0, 40).join("")}"`;
+}
+
+/** The annotations of a tool that changes only what the view shows. */
+export const VIEW_ONLY = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: false,
+} as const;
+
 /** A request the bridge answers with a JSON-RPC error. */
 export class AppToolRequestError extends Error {
   readonly code: number;

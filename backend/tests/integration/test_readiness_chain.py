@@ -61,7 +61,7 @@ def test_a_database_that_has_the_newest_number_but_misses_an_earlier_migration_i
             newest = session.scalar(
                 text(
                     "SELECT EXISTS (SELECT 1 FROM public._yoyo_migration "
-                    "WHERE migration_id = '141_audit_communication_turn_index')"
+                    "WHERE migration_id = '142_triage_runs')"
                 )
             )
         assert newest is True

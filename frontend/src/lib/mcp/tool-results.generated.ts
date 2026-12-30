@@ -159,6 +159,7 @@ export type ToolResults = {
   decide_communication_draft: SavedCommunicationDraftOutput;
   decide_review_facts: FactsOutput;
   decide_suggestions: DecisionsOutput;
+  decide_triage_item: TriageDecisionOutput;
   exclude_from_memory: {
     changed: boolean;
     excluded: boolean;
@@ -181,6 +182,7 @@ export type ToolResults = {
     entry: JournalEntryRecord;
     updated_task_ids: Array<string>;
   };
+  finish_triage_run: TriageRunOutput;
   get_ai_plan: AiPlanOutput;
   get_ai_step_run: AiRunOutput;
   get_ai_usage: {
@@ -1077,6 +1079,89 @@ export type ToolResults = {
     timezone: string;
     weekday: string;
   };
+  get_triage_batch: {
+    pass_number: number;
+    remaining: number;
+    rows: Array<{
+      contacts: Array<{
+        id: string;
+        name: string;
+      }>;
+      created_at: string;
+      domain_name: string | null;
+      due_at: string | null;
+      follow_up_at: string | null;
+      item_id: string;
+      not_before: string | null;
+      note: string | null;
+      passes: number;
+      priority: string;
+      project_title: string | null;
+      repeats: boolean;
+      seen: string;
+      status: string;
+      steps: Array<{
+        done: boolean;
+        title: string;
+      }>;
+      steps_total: number;
+      task_id: string;
+      title: string;
+      updated_at: string;
+      waiting_since: string | null;
+    }>;
+    run_id: string;
+    run_state: "investigating" | "ready" | "closed" | "cancelled" | "expired";
+  };
+  get_triage_chapter: {
+    chapter:
+      | "check_yourself"
+      | "already_answered"
+      | "replaced"
+      | "moment_passed"
+      | "quiet"
+      | "someone_else"
+      | "no_longer_relevant"
+      | "stays";
+    part: number;
+    parts: number;
+    rows: Array<TriageRowRecord>;
+    run: TriageRunRecord;
+    surface: "desktop" | "other";
+  };
+  get_triage_item: {
+    note: string | null;
+    passes: Array<{
+      at: string;
+      doubts: Array<
+        | "no_direct_evidence"
+        | "conflicting_evidence"
+        | "inferred_from_silence"
+        | "old_evidence"
+        | "identity_unclear"
+        | "other"
+      >;
+      number: number;
+      reason:
+        | "already_answered"
+        | "replaced"
+        | "moment_passed"
+        | "quiet"
+        | "someone_else"
+        | "no_longer_relevant"
+        | null;
+      still_open: boolean;
+      verdict:
+        "done" | "drop" | "let_go" | "merge" | "keep" | "waiting" | "question";
+    }>;
+    row: TriageRowRecord;
+    run: TriageRunRecord;
+    steps: Array<{
+      status: string;
+      title: string;
+    }>;
+  };
+  get_triage_run: TriageRunOutput;
   get_work_agenda: {
     filters: {
       [key: string]: string | Array<string>;
@@ -1470,6 +1555,12 @@ export type ToolResults = {
     version: number;
   };
   move_to_trash: TrashItemRecord;
+  poll_changes: {
+    cursor: string;
+    ids: Array<string>;
+    kinds: Array<string>;
+    resync: boolean;
+  };
   poll_communications: {
     counts: CountsRecord;
     cursor: string;
@@ -1818,6 +1909,46 @@ export type ToolResults = {
       | "shopping_open"
     > | null;
   };
+  start_triage_run: {
+    created: boolean;
+    more_open_tasks: boolean;
+    run: TriageRunRecord | null;
+  };
+  submit_triage_verdicts: {
+    closing_unchecked: number;
+    finish_refused: "not_investigated" | "rows_refused" | null;
+    finish_waiting: number;
+    results: Array<{
+      item_id: string;
+      recorded: boolean;
+      refusal:
+        | "unknown_item"
+        | "wrong_pass"
+        | "unknown_contact"
+        | "task_changed"
+        | "unknown_verdict"
+        | "unknown_reason"
+        | "reason_required"
+        | "reason_not_allowed"
+        | "unknown_doubt"
+        | "text_missing"
+        | "text_too_long"
+        | "too_many_sources"
+        | "bad_source"
+        | "merge_target_required"
+        | "merge_target_not_allowed"
+        | "merge_into_self"
+        | "merge_target_unavailable"
+        | "merge_target_merging"
+        | "merge_source_is_target"
+        | "waiting_fields_not_allowed"
+        | "previously_rejected"
+        | "too_many_passes"
+        | "wrong_item_state"
+        | null;
+    }>;
+    run: TriageRunRecord;
+  };
   suspend_review_card: {
     card_id: string;
     suspended: boolean;
@@ -1841,6 +1972,7 @@ export type ToolResults = {
     trashed: AppliedRecordRef | null;
     version: number;
   };
+  undo_triage_decision: TriageDecisionOutput;
   unlink_contact_from_project: ProjectContactResult;
   unlink_contact_from_task: TaskContactResult;
   unlink_external_reference_from_task: {
@@ -2216,6 +2348,19 @@ export type ToolInputs = {
       suggestion_id: string;
     }>;
   };
+  decide_triage_item: {
+    decision: "approve" | "change" | "reject";
+    decision_ticket?: string | null;
+    final_verdict?:
+      "done" | "drop" | "let_go" | "merge" | "keep" | "waiting" | "move" | null;
+    follow_up_on?: string | null;
+    idempotency_key: string;
+    item_digest: string;
+    item_id: string;
+    merge_into_task_id?: string | null;
+    waiting_contact_id?: string | null;
+    when?: "tomorrow" | "next_week" | "clear" | string | null;
+  };
   exclude_from_memory: {
     excluded?: boolean;
     id: string;
@@ -2274,6 +2419,13 @@ export type ToolInputs = {
         }
     >;
     title: string;
+  };
+  finish_triage_run: {
+    decision_ticket?: string | null;
+    expected_version: number;
+    idempotency_key: string;
+    run_id: string;
+    to: "ready" | "closed" | "cancelled";
   };
   get_ai_plan: {
     task_id: string;
@@ -2413,6 +2565,31 @@ export type ToolInputs = {
     task_id: string;
   };
   get_today_brief: Record<string, unknown>;
+  get_triage_batch: {
+    limit?: number;
+    pass_number?: number;
+    run_id: string;
+  };
+  get_triage_chapter: {
+    chapter:
+      | "check_yourself"
+      | "already_answered"
+      | "replaced"
+      | "moment_passed"
+      | "quiet"
+      | "someone_else"
+      | "no_longer_relevant"
+      | "stays";
+    part?: number;
+    run_id: string;
+    surface?: "desktop" | "other";
+  };
+  get_triage_item: {
+    item_id: string;
+  };
+  get_triage_run: {
+    run_id?: string | null;
+  };
   get_work_agenda: {
     actionable?: "all" | "now" | "later";
     archive?: "active" | "archived" | "all";
@@ -2662,6 +2839,9 @@ export type ToolInputs = {
       | "library_page";
     record_id: string;
     version: number;
+  };
+  poll_changes: {
+    cursor?: string | null;
   };
   poll_communications: {
     cursor?: string | null;
@@ -3283,6 +3463,56 @@ export type ToolInputs = {
     conversation_id: string;
     idempotency_key: string;
   };
+  start_triage_run: {
+    domain_id?: string | null;
+    idempotency_key: string;
+    project_id?: string | null;
+    scope?: "due" | "all_open";
+  };
+  submit_triage_verdicts: {
+    finish?: boolean;
+    idempotency_key: string;
+    pass_number: number;
+    run_id: string;
+    verdicts: Array<{
+      contact_id?: string | null;
+      doubts: Array<
+        | "no_direct_evidence"
+        | "conflicting_evidence"
+        | "inferred_from_silence"
+        | "old_evidence"
+        | "identity_unclear"
+        | "other"
+      >;
+      evidence: string;
+      evidence_on?: string | null;
+      follow_up_on?: string | null;
+      item_id: string;
+      merge_into_task_id?: string | null;
+      next_step?: string | null;
+      person_label?: string | null;
+      reason?:
+        | "already_answered"
+        | "replaced"
+        | "moment_passed"
+        | "quiet"
+        | "someone_else"
+        | "no_longer_relevant"
+        | null;
+      seen: string;
+      short: string;
+      sources?: Array<{
+        kind:
+          "mail" | "calendar" | "chat" | "web" | "api" | "share" | "sidekick";
+        title: string;
+        url: string;
+      }> | null;
+      still_open: boolean;
+      verdict:
+        "done" | "drop" | "let_go" | "merge" | "keep" | "waiting" | "question";
+      waiting_contact_id?: string | null;
+    }>;
+  };
   suspend_review_card: {
     card_id: string;
     idempotency_key: string;
@@ -3303,6 +3533,12 @@ export type ToolInputs = {
     expected_version: number;
     idempotency_key: string;
     suggestion_id: string;
+  };
+  undo_triage_decision: {
+    decision_id: string;
+    decision_ticket?: string | null;
+    expected_version: number;
+    idempotency_key: string;
   };
   unlink_contact_from_project: {
     contact_id: string;
@@ -4859,6 +5095,186 @@ export type TrashItemRecord = {
   trashed_at: string | null;
   untrusted_label: boolean;
   version: number;
+};
+
+export type TriageChapterCountRecord = {
+  approved: number;
+  changed: number;
+  chapter:
+    | "check_yourself"
+    | "already_answered"
+    | "replaced"
+    | "moment_passed"
+    | "quiet"
+    | "someone_else"
+    | "no_longer_relevant"
+    | "stays";
+  part: number;
+  proposed: number;
+  rejected: number;
+  stale: number;
+  total: number;
+};
+
+export type TriageDecisionOutput = {
+  decision: TriageDecisionRecord;
+  rows: Array<TriageRowRecord>;
+  run: TriageRunRecord;
+};
+
+export type TriageDecisionRecord = {
+  id: string;
+  item_count: number;
+  kind: "single" | "group";
+  undone: boolean;
+  version: number;
+};
+
+export type TriageMergeTargetRecord = {
+  available: boolean;
+  task_id: string;
+  title: string | null;
+};
+
+export type TriageOutcomeRecord = {
+  decided_at: string;
+  decision_id: string;
+  decision_version: number;
+  final_verdict:
+    "done" | "drop" | "let_go" | "merge" | "keep" | "waiting" | "move" | null;
+  merge_into: TriageMergeTargetRecord | null;
+};
+
+export type TriageProposalRecord = {
+  contact_id: string | null;
+  contact_name: string | null;
+  doubts: Array<
+    | "no_direct_evidence"
+    | "conflicting_evidence"
+    | "inferred_from_silence"
+    | "old_evidence"
+    | "identity_unclear"
+    | "other"
+  >;
+  evidence: string | null;
+  evidence_on: string | null;
+  follow_up_on: string | null;
+  merge_into: TriageMergeTargetRecord | null;
+  next_step: string | null;
+  passes: number;
+  person_label: string | null;
+  reason:
+    | "already_answered"
+    | "replaced"
+    | "moment_passed"
+    | "quiet"
+    | "someone_else"
+    | "no_longer_relevant"
+    | null;
+  short: string | null;
+  sources: Array<TriageSourceRecord>;
+  still_open: boolean;
+  verdict:
+    "done" | "drop" | "let_go" | "merge" | "keep" | "waiting" | "question";
+  waiting_contact_id: string | null;
+  waiting_contact_name: string | null;
+};
+
+export type TriageRiskSignalRecord = {
+  flag:
+    | "let_go"
+    | "reversed_to_close"
+    | "merge_target_closing"
+    | "says_still_open"
+    | "instruction_like_text"
+    | "verdict_changed"
+    | "no_source"
+    | "judged_once"
+    | "high_priority"
+    | "on_priority_board"
+    | "future_date"
+    | "doubt"
+    | "earlier_open";
+  points: number;
+};
+
+export type TriageRowRecord = {
+  blocked:
+    | "run_not_ready"
+    | "stale"
+    | "unavailable"
+    | "question"
+    | "repeating"
+    | "merge_unavailable"
+    | null;
+  chapter:
+    | "check_yourself"
+    | "already_answered"
+    | "replaced"
+    | "moment_passed"
+    | "quiet"
+    | "someone_else"
+    | "no_longer_relevant"
+    | "stays"
+    | null;
+  digest: string;
+  example: "strongest" | "typical" | "weakest" | null;
+  item_id: string;
+  outcome: TriageOutcomeRecord | null;
+  part: number | null;
+  position: number | null;
+  proposal: TriageProposalRecord | null;
+  score: number;
+  signals: Array<TriageRiskSignalRecord>;
+  stale: boolean;
+  state: "open" | "proposed" | "approved" | "changed" | "rejected";
+  task: TriageTaskRecord;
+  version: number;
+};
+
+export type TriageRunOutput = {
+  chapters: Array<TriageChapterCountRecord>;
+  run: TriageRunRecord | null;
+};
+
+export type TriageRunRecord = {
+  approved: number;
+  changed: number;
+  closed_at: string | null;
+  created_at: string;
+  domain_id: string | null;
+  expires_at: string;
+  id: string;
+  not_investigated: number;
+  project_id: string | null;
+  proposed: number;
+  ready_at: string | null;
+  rejected: number;
+  scope: "due" | "all_open";
+  state: "investigating" | "ready" | "closed" | "cancelled" | "expired";
+  task_total: number;
+  text_erased: boolean;
+  version: number;
+};
+
+export type TriageSourceRecord = {
+  kind: "mail" | "calendar" | "chat" | "web" | "api" | "share" | "sidekick";
+  title: string;
+  url: string;
+};
+
+export type TriageTaskRecord = {
+  available: boolean;
+  domain_name: string | null;
+  due_at: string | null;
+  follow_up_at: string | null;
+  id: string;
+  not_before: string | null;
+  priority: string | null;
+  project_title: string | null;
+  repeats: boolean;
+  status: string | null;
+  title: string | null;
 };
 
 export type WorkItemRecord = {

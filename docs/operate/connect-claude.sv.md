@@ -77,6 +77,13 @@ alla.
   egen bekräftelse före sändning och ge aldrig detta scope till en rutin eller en kodagent. Beviset för att du tryckte i
   appen skiljer på OAuth, personliga token och stdio, men inte på två personliga token, så räkna varje token med
   `communications:write` som en som kan handla i ditt namn.
+- `tasks:propose` låter Claude, tillsammans med `tasks:read`, utreda dina öppna uppgifter i en granskningskörning och
+  föreslå ett utslag för var och en. Ingen uppgift ändras: godkänna, ändra och avvisa gör du i appen och det kräver
+  `tasks:write`. En tom inställning omfattar den, också för en connector som du redan har lagt till, så snart API:et
+  har startats om; du behöver inte göra något. En egen lista omfattar den inte: lägg till `tasks:propose` i listan och
+  skapa om API:et. En personlig token får
+  aldrig nya scopes: vill du använda detta med en sådan får du skapa en ny. Den får bara de scopes du anger, så ge den
+  både `--scope tasks:read` och `--scope tasks:propose`, och alla andra scopes som den gamla hade.
 - En lokal stdio-process (Claude Desktop) begränsas inte av inställningen: den har alla scopes för de rum som är på.
 
 Skapa om API:et efter en ändring (`docker compose --env-file selfhost.env up -d --force-recreate api`). Om Claude inte

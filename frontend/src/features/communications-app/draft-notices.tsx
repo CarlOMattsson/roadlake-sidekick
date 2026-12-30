@@ -11,7 +11,7 @@ import type { CommunicationsLabels } from "./labels";
 import type { ItemDetail } from "./transport";
 import type { DraftEditorApi } from "./use-draft-editor";
 import type { News } from "./use-open-item";
-import { useSettled } from "./use-settled";
+import { useSettled } from "../mcp-apps/ui/use-settled";
 
 /** What the draft needs of the view around it. */
 export type DraftSurroundings = {

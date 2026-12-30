@@ -11,16 +11,18 @@ import "./family.css";
  *
  * `tone` tints it: `success` for a confirmation, `warning` for a caution, none for plain information.
  * `sticky` rests it at the foot of the view while a list scrolls (`--sk-notice-bottom` lifts it clear
- * of the host's reply field in fullscreen).
+ * of the host's reply field in fullscreen). `layer`: it asks something, and the room's keys rest until it is answered.
  */
 export function Notice({
   tone,
+  layer = false,
   sticky = false,
   className,
   children,
   action,
 }: {
   tone?: "success" | "warning";
+  layer?: boolean;
   sticky?: boolean;
   className?: string;
   children: ReactNode;
@@ -35,7 +37,11 @@ export function Notice({
     .filter(Boolean)
     .join(" ");
   return (
-    <div role="status" className={classes}>
+    <div
+      role="status"
+      className={classes}
+      data-key-layer={layer ? "" : undefined}
+    >
       <span className="sk-notice__message">{children}</span>
       {action}
     </div>

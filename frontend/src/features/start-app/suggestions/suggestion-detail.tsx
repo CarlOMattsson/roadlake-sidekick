@@ -126,7 +126,7 @@ function DetailCard({
     decision.decided?.target ??
     appliedTarget(
       detail.applied,
-      suggestionValue(detail.effect, detail.summary),
+      suggestionValue(detail.effect, detail.summary) || undefined,
     );
   const settled =
     decision.decided ??

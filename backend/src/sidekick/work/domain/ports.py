@@ -31,3 +31,11 @@ class TaskStepStore(Protocol):
     def list_live_steps_by_ids(
         self, session: TxSession, owner_id: UUID, step_ids: tuple[UUID, ...]
     ) -> dict[UUID, Step]: ...
+    def list_steps_for_tasks(
+        self,
+        session: TxSession,
+        owner_id: UUID,
+        task_ids: tuple[UUID, ...],
+        per_task_limit: int = 1000,
+        include_archived: bool = False,
+    ) -> dict[UUID, list[Step]]: ...

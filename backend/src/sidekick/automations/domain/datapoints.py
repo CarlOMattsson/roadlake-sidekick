@@ -33,7 +33,8 @@ MAX_SOURCE_REF_CHARS = 300
 MAX_SOURCE_LABEL_CHARS = 160
 MAX_REF_KEY_CHARS = 40
 DATAPOINT_RETENTION = timedelta(days=30)
-"""How long the fields and the label of a datapoint are kept; a purge then empties both."""
+"""How long the fields and the label of a datapoint are kept; a purge then empties both. A point a
+suggestion rests on is kept until the suggestion's time is over, if that is later."""
 
 
 class DatapointKind(StrEnum):

@@ -9,14 +9,16 @@ import { ShortcutRegistryContext } from "./shortcut-registry-context";
  *
  * A map binds a key string to an action. A key string is either one combo (`"j"`, `"?"`,
  * `"ArrowDown"`, `"Shift+ArrowRight"`, `"Ctrl+Enter"`, `"Mod+Enter"`) or a sequence of combos
- * separated by spaces (`"g a"`). `Mod` matches Ctrl or Cmd. Modifiers must match exactly: a plain
+ * separated by spaces (`"g a"`). The space bar is written `"Space"`. `Mod` matches Ctrl or Cmd. Modifiers must match exactly: a plain
  * key ignores Ctrl, Alt and Meta combinations, so those only fire when listed. A printable
  * character (`"?"`, `"j"`) ignores Shift because the produced character already carries it; write
  * shifted letters as the character itself (`"J"`). A sequence must complete within one second of
  * its previous key. A single-key binding wins over a sequence that starts with the same key.
  *
- * Keys typed into a field (input, textarea, select, contenteditable), keys inside an open menu
- * (`[data-menu]`) or a dialog, and IME composition are ignored. Single-character bindings (every
+ * Keys typed into a field (input, textarea, select, contenteditable) and IME composition are ignored. So is every key
+ * while a layer is open over the room (a menu, a dialog, a sheet, a form or a question, see `LAYERS`), wherever the focus
+ * is: a key aimed at the layer must not act on the row under it. Only Escape still reaches the room, from outside the layer. A plain Space or Enter on a focused control presses that
+ * control, so a binding for one of them does not run there. Single-character bindings (every
  * step a printable character without Ctrl, Alt or Meta, such as `j`, `?` or `g 1`) can be switched
  * off through the shortcut registry's `charKeys` (WCAG 2.1.4); `ArrowDown`, `Enter`, `Escape` and
  * combos with a modifier stay. A handled key calls `preventDefault`, so Space does not scroll and Backspace does not
@@ -24,7 +26,11 @@ import { ShortcutRegistryContext } from "./shortcut-registry-context";
  * memoise the map.
  */
 
-export type ShortcutAction = () => void;
+/**
+ * What a binding does. It is given the key event, for an action that must tell a new press from a held key
+ * (`event.repeat`).
+ */
+export type ShortcutAction = (event: KeyboardEvent) => void;
 export type ShortcutMap = Readonly<Record<string, ShortcutAction>>;
 export type ShortcutOptions = {
   /** When false no listener is attached and any partial sequence is dropped. Defaults to true. */
@@ -34,6 +40,11 @@ export type ShortcutOptions = {
    * reach a room's own `1`: two listeners, and the one that calls `preventDefault` first wins. Defaults to false.
    */
   capture?: boolean;
+  /**
+   * The keys also work while a layer is open, except from inside a menu or a dialog: the shell's own keys, and those of a
+   * viewer that is the layer on top. Never for a key that decides or changes something in a room. Defaults to false.
+   */
+  overLayers?: boolean;
 };
 
 export const SEQUENCE_TIMEOUT_MS = 1000;
@@ -115,7 +126,7 @@ function compileShortcuts(map: ShortcutMap): Binding[] {
 }
 
 function matchesCombo(combo: Combo, event: KeyboardEvent): boolean {
-  if (combo.key !== event.key) return false;
+  if (combo.key !== (event.key === " " ? "Space" : event.key)) return false;
   if (combo.alt !== event.altKey) return false;
   if (combo.mod) {
     if (!event.ctrlKey && !event.metaKey) return false;
@@ -134,11 +145,35 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return target.matches("input, textarea, select");
 }
 
-/** A key inside an open menu or a dialog belongs to that layer, which handles its own keys. */
-function isInsideLayer(target: EventTarget | null): boolean {
+const MENUS = "[data-menu], dialog, [role='dialog']";
+/**
+ * What lies open over a room. `data-key-layer` marks everything that is not a menu or a dialog: `KeyScope` sets it when
+ * Escape closes the scope, other elements say it themselves (tests/policy/key-layers.test.ts finds one that does not).
+ */
+const LAYERS = `[data-key-layer], ${MENUS}`;
+
+const isInside = (target: EventTarget | null, layers: string): boolean =>
+  target instanceof Element && target.closest(layers) !== null;
+
+/** Whether a layer is open in what is shown; one in a room that is hidden stays there and is none. */
+export const layerIsOpen = (): boolean =>
+  [...document.querySelectorAll(LAYERS)].some(
+    (layer) => !layer.closest("[hidden], dialog:not([open])"),
+  );
+
+/** Whether the key belongs to a layer and not to the room; a layer handles its own keys. */
+function isForLayer(event: KeyboardEvent, overLayers: boolean): boolean {
+  if (isInside(event.target, overLayers ? MENUS : LAYERS)) return true;
+  return !overLayers && event.key !== "Escape" && layerIsOpen();
+}
+
+/** A plain Space or Enter on a button, link or summary is that control's own press. */
+function pressesControl(event: KeyboardEvent): boolean {
+  if (event.key !== " " && event.key !== "Enter") return false;
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
   return (
-    target instanceof Element &&
-    target.closest("[data-menu], dialog, [role='dialog']") !== null
+    event.target instanceof Element &&
+    event.target.closest("button, a[href], summary, [role='button']") !== null
   );
 }
 
@@ -153,6 +188,7 @@ export function useShortcuts(
   const { active } = useContext(RoomSurfaceContext);
   const enabled = (options.enabled ?? true) && active;
   const capture = options.capture ?? false;
+  const overLayers = options.overLayers ?? false;
   const mapRef = useRef(map);
   const registry = useContext(ShortcutRegistryContext);
   const registryRef = useRef(registry);
@@ -172,7 +208,7 @@ export function useShortcuts(
 
     const run = (binding: Binding, event: KeyboardEvent) => {
       event.preventDefault();
-      binding.action();
+      binding.action(event);
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -182,10 +218,11 @@ export function useShortcuts(
         event.key === "Process"
       )
         return;
-      if (isEditableTarget(event.target) || isInsideLayer(event.target)) {
+      if (isEditableTarget(event.target) || isForLayer(event, overLayers)) {
         pending = null;
         return;
       }
+      if (pressesControl(event)) return;
       // Read at each key: the switch can change while the room stays mounted.
       const charKeys = registryRef.current?.charKeys() ?? true;
 
@@ -239,7 +276,7 @@ export function useShortcuts(
     return () => {
       window.removeEventListener("keydown", onKeyDown, capture);
     };
-  }, [enabled, capture]);
+  }, [enabled, capture, overLayers]);
 }
 
 /**

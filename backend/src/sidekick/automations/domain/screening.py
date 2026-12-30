@@ -296,7 +296,9 @@ def _is_hidden_or_encoded(raw: str) -> bool:
     return any(_decode_base64_text(token) is not None for token in _BASE64_TOKEN.findall(raw))
 
 
-def _is_instruction_like(raw_texts: Sequence[str]) -> bool:
+def is_instruction_like(raw_texts: Sequence[str]) -> bool:
+    """Whether any text, as it arrived, reads as an instruction to a model or hides itself."""
+
     for raw in raw_texts:
         if _is_hidden_or_encoded(raw):
             return True
@@ -364,7 +366,7 @@ def _text_flags(
         (ScreeningFlag.CONTAINS_LINK, _has_link(texts)),
         (ScreeningFlag.PAYMENT_RELATED, _is_payment_related(texts)),
         (ScreeningFlag.HOMOGLYPH_DOMAIN, _has_mixed_script_domain(texts, emails)),
-        (ScreeningFlag.INSTRUCTION_LIKE_TEXT, _is_instruction_like(raw_texts)),
+        (ScreeningFlag.INSTRUCTION_LIKE_TEXT, is_instruction_like(raw_texts)),
     )
     return frozenset(flag for flag, found in checks if found)
 

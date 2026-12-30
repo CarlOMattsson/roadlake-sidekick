@@ -128,6 +128,7 @@ function FactRow({
       {trash && asking ? (
         <div
           className="lib-fact__ask"
+          data-key-layer=""
           role="group"
           aria-label={t.removeFactAsk}
         >

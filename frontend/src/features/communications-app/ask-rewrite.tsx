@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CopyInstruction } from "../mcp-apps/ui/copy-instruction";
 import type { CommunicationsLabels } from "./labels";
 import type { ItemDetail } from "./transport";
-import { useAskClaude } from "./use-ask-claude";
+import { useAskClaude } from "../mcp-apps/use-ask-claude";
 
 /**
  * Asks Claude to change the reply, or to write one, from where the draft stands: the owner says how in a field, and the

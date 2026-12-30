@@ -1,8 +1,9 @@
 import { useMemo, type ElementType, type ReactNode } from "react";
 
+import { WebLink } from "../mcp-apps/ui/web-link";
 import type { TopicRef } from "./contract";
 import { parseMarkdown, type Block } from "./markdown";
-import { webAddress, wordsOf, type Inline } from "./markdown-inline";
+import { wordsOf, type Inline } from "./markdown-inline";
 
 /**
  * A saved source's or a wiki page's text, drawn from the tree markdown.ts reads: every part is a React element of a
@@ -175,7 +176,12 @@ function drawInline(parts: readonly Inline[], draw: Draw): ReactNode[] {
         return <del key={index}>{drawInline(part.children, draw)}</del>;
       case "link":
         return (
-          <WebLink key={index} href={part.href} onOpenLink={draw.onOpenLink}>
+          <WebLink
+            key={index}
+            className="lib-link"
+            href={part.href}
+            onOpenLink={draw.onOpenLink}
+          >
             {drawInline(part.children, draw)}
           </WebLink>
         );
@@ -197,38 +203,4 @@ function drawInline(parts: readonly Inline[], draw: Draw): ReactNode[] {
       }
     }
   });
-}
-
-/**
- * A link out of the app: the host opens it, and the frame stays where it is. It checks the address itself, whoever
- * gives it: anything but an absolute http(s) one leaves the words and no anchor.
- */
-export function WebLink({
-  href,
-  onOpenLink,
-  className = "lib-link",
-  children,
-}: {
-  href: string;
-  onOpenLink?: (url: string) => void;
-  className?: string;
-  children: ReactNode;
-}) {
-  const address = webAddress(href);
-  if (address === undefined) return <>{children}</>;
-  return (
-    <a
-      className={className}
-      href={address}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-      onClick={(event) => {
-        if (!onOpenLink) return;
-        event.preventDefault();
-        onOpenLink(address);
-      }}
-    >
-      {children}
-    </a>
-  );
 }

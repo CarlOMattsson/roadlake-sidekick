@@ -102,7 +102,7 @@ export function PlanDraftNotice({
         </div>
       )}
       {asking ? (
-        <>
+        <div data-key-layer="">
           <p className="work-ai-consequence">{a.discardDraftQuestion}</p>
           <div className="work-ai-actions">
             <button
@@ -121,7 +121,7 @@ export function PlanDraftNotice({
               {a.discardDraft}
             </button>
           </div>
-        </>
+        </div>
       ) : (
         <div className="work-ai-actions">
           <button

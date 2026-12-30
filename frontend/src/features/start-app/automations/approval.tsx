@@ -140,7 +140,12 @@ export function ApprovalCard({
           </button>
         </div>
       ) : (
-        <div className="start-confirm" role="group" aria-labelledby={confirmId}>
+        <div
+          className="start-confirm"
+          role="group"
+          data-key-layer=""
+          aria-labelledby={confirmId}
+        >
           <h4
             ref={confirmHeading}
             className="start-confirm-title"

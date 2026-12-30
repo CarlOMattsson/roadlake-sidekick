@@ -361,7 +361,7 @@ export function DiscardAsk({
     keep.current?.scrollIntoView?.({ block: "nearest" });
   }, []);
   return (
-    <div className="journal-undo" role="group">
+    <div className="journal-undo" role="group" data-key-layer="">
       <p role="status">{ask}</p>
       <div className="journal-actions">
         <button type="button" className="sk-btn--danger" onClick={onDiscard}>

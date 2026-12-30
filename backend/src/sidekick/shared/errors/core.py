@@ -13,6 +13,9 @@ SidekickErrorReason = Literal[
     "not_completed",
     "nul_character",
     "not_an_ambition",
+    "repeating_not_reversible",
+    "ai_run_active",
+    "changed_since_decision",
     "plan_changed",
     "plan_not_approved",
     "step_not_ready",
@@ -53,6 +56,11 @@ SidekickErrorReason = Literal[
     "not_shared",
     "held",
     "run_session",
+    "triage_not_open",
+    "triage_task_changed",
+    "triage_row_changed",
+    "triage_question",
+    "triage_merge_unavailable",
 ]
 
 

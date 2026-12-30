@@ -501,6 +501,15 @@ never a card's text. The view has one card (`FlipCard`), "3 kvar" with a thin ba
   `--host-safe-*`. The frame keeps a foot reserve of 6 rem or the host's bottom inset, whichever is larger.
 - **Motion.** The skeleton pulse, the Undo timeline and the collapse of a finished row stop or become instant under `prefers-reduced-motion: reduce`.
 - **Keyboard and touch.** Every action has a keyboard path (Enter/Space, arrow keys on the day strip, Shift+F10 for row menus, Esc to close and return focus). A long press never moves focus.
+- **Lists that are worked through.** In the triage review J/K and ↑/↓ move between rows, Space opens one, and `[`/`]` go to the group before
+  and after as they go to the day in the Journal. ←/→ do the same, since a bracket takes AltGr on a Nordic keyboard. X and the digits act on a Task in the Agenda, so here
+  X is not bound (R rejects) and a digit acts only while the choices it names are shown (E, "Ändra", shows them). A held key sends one
+  decision, and a press while one is being saved is refused aloud. The focus moves on a decision, a key or an App Tool, never on a re-read.
+- **A press is about what has been seen.** What decides something acts only when the text it is about has stood unchanged for a
+  moment (`useSettled`: 600 ms, 350 ms in a list that is worked through). An earlier press is the second half of a double press, or was
+  aimed at what stood there before: it is dropped without a word and not kept for later.
+- **Layers and keys.** While a menu, a sheet, a form or a question is open over a room, the room's shortcuts rest, wherever
+  the focus is. `KeyScope` with `onEscape` marks itself as such a layer; another element says `data-key-layer`.
 - **Verification.** Build with `npm run build:mcp-app`, run the Vitest view tests and the layout tests on the sandboxed host
   (`frontend/playwright.mcp-app.config.ts`), and measure with `getBoundingClientRect` in light and dark mode at 320 and 412 px and at 100, 150 and 200 % text.
   A simulated host is not a test in a real Claude or Android host.

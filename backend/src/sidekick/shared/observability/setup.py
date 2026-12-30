@@ -139,6 +139,11 @@ SAFE_LOG_FIELDS = frozenset(
         "communications_reviews_purged",
         "communications_attempts_settled",
         "communications_sent_texts_purged",
+        "triage_runs_expired",
+        "triage_runs_purged",
+        "triage_items_purged",
+        "automation_datapoints_purged",
+        "automation_suggestions_purged",
         # Encrypted local backup worker: counts and a random per-run id (uuid4 hex), never a path,
         # a key or an owner.
         "backup_run_id",

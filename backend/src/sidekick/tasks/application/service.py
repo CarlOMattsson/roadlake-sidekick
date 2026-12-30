@@ -592,7 +592,7 @@ class TaskService:
             updated = replace(task, version=task.version + 1, updated_at=now)
         if changes or tags_changed:
             self.store.save_task(session, updated, expected_version=version)
-        self._record_status_transition(session, actor, task, updated, now, source="updated")
+        self.record_status_transition(session, actor, task, updated, now, source="updated")
         moved = self._move_steps_with_status(session, actor, task, updated, now, correlation_id)
         self._require_seen_steps(task, moved, open_steps)
         if tags_changed:
@@ -687,7 +687,7 @@ class TaskService:
             return Moved("reopened", moved) if moved else None
         return None
 
-    def _record_status_transition(
+    def record_status_transition(
         self,
         session: TxSession,
         actor: Actor,
@@ -799,12 +799,12 @@ class TaskService:
         # Checked before the already-completed shortcut: a stale caller must learn that the
         # Task changed since it read it, not receive a silent success.
         if task.version != version:
-            raise self._stale(task)
+            raise self.stale_error(task)
         now = self.clock.now()
         completed = task.complete(now=now, zone=self.owner_timezone)
         if completed is not task:
             self.store.save_task(session, completed, expected_version=version)
-            self._record_status_transition(session, actor, task, completed, now, source="completed")
+            self.record_status_transition(session, actor, task, completed, now, source="completed")
             moved = self._move_steps_with_status(
                 session, actor, task, completed, now, correlation_id
             )
@@ -839,10 +839,10 @@ class TaskService:
         if open_steps is None or moved is None or moved.verb != "closed":
             return
         if moved.moved.steps > open_steps:
-            raise self._stale(task)
+            raise self.stale_error(task)
 
     @staticmethod
-    def _stale(task: Task) -> ConflictError:
+    def stale_error(task: Task) -> ConflictError:
         return ConflictError(
             "stale task version",
             reason="stale_version",
@@ -866,7 +866,7 @@ class TaskService:
 
         task = self.store.get_task(session, actor.user_id, task_id)
         if task.version != version:
-            raise self._stale(task)
+            raise self.stale_error(task)
         reviewed = task.mark_reviewed(now=self.clock.now())
         self.store.save_task(session, reviewed, expected_version=version)
         self.store.append_audit(
@@ -899,7 +899,7 @@ class TaskService:
 
         task = self.store.get_task(session, actor.user_id, task_id, include_archived=True)
         if task.version != version:
-            raise self._stale(task)
+            raise self.stale_error(task)
         now = self.clock.now()
         archived = task.archive(now=now, reviewed=reviewed)
         if archived is not task:
@@ -942,7 +942,7 @@ class TaskService:
 
         task = self.store.get_task(session, actor.user_id, task_id, include_archived=True)
         if task.version != version:
-            raise self._stale(task)
+            raise self.stale_error(task)
         now = self.clock.now()
         restored = task.restore(now=now)
         if restored is not task:

@@ -1,4 +1,5 @@
 import type { ToolResults } from "../../../lib/mcp/tool-results.generated";
+import { isOpenRecord } from "../../mcp-apps/open-record";
 import type { RoomTransport } from "../../mcp-apps/room-types";
 import { toolOffered } from "../../mcp-apps/tool-support";
 import type { SearchPage } from "../../mcp-apps/ui/search-sheet";
@@ -24,14 +25,6 @@ export type LinkSearch = (
 export const LINK_HITS = 6;
 /** The Areas and Processes read once to match names on (an owner has few of either). */
 const NAMED_PAGE = 100;
-/** Records that are finished or put away: a link to one reads as unverified, so they are not offered. */
-const CLOSED: ReadonlySet<string> = new Set([
-  "completed",
-  "archived",
-  "done",
-  "cancelled",
-]);
-
 type Named = { id: string; name: string; status: string };
 
 const hitOf = (kind: PriorityLinkKind, id: string, title: string): LinkHit => ({
@@ -51,8 +44,7 @@ function matching(
   return records
     .filter(
       (record) =>
-        !CLOSED.has(record.status) &&
-        record.name.toLocaleLowerCase().includes(words),
+        isOpenRecord(record) && record.name.toLocaleLowerCase().includes(words),
     )
     .map((record) => hitOf(kind, record.id, record.name));
 }
@@ -95,7 +87,6 @@ export function createLinkSearch(
         }).then((read) => read.processes),
       )
     : none;
-  const open = (hit: { status: string }) => !CLOSED.has(hit.status);
   return (query, { withContacts }) =>
     Promise.all([
       // An Area or Process list that cannot be read leaves those kinds out; the search itself still answers.
@@ -113,12 +104,12 @@ export function createLinkSearch(
       const items = [
         ...matching("domain", areas, query),
         ...(read.projects?.hits ?? [])
-          .filter(open)
+          .filter(isOpenRecord)
           .map((hit) => hitOf("project", hit.id, hit.title)),
         ...matching("process", procs, query),
         ...contacts.map((hit) => hitOf("contact", hit.id, hit.display_name)),
         ...(read.tasks?.hits ?? [])
-          .filter(open)
+          .filter(isOpenRecord)
           .map((hit) => hitOf("task", hit.id, hit.title)),
       ];
       return { items: items.slice(0, LINK_HITS), next_cursor: null };

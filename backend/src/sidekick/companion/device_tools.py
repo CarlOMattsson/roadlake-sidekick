@@ -479,6 +479,19 @@ _UNREVIEWED_COMMUNICATIONS: Final = (
     "poll_communications",
 )
 
+_UNREVIEWED_TRIAGE: Final = (
+    "start_triage_run",
+    "get_triage_batch",
+    "submit_triage_verdicts",
+    "get_triage_run",
+    "get_triage_chapter",
+    "get_triage_item",
+    "decide_triage_item",
+    "undo_triage_decision",
+    "finish_triage_run",
+    "poll_changes",
+)
+
 NOT_ON_DEVICES: Final[Mapping[str, str]] = {
     **dict.fromkeys(_DENIED_SCOPE_TOOLS, DENIED_SCOPE),
     **dict.fromkeys(_PHOTO_FILE_TOOLS, PHOTO_BYTES),
@@ -495,6 +508,7 @@ NOT_ON_DEVICES: Final[Mapping[str, str]] = {
             *_UNREVIEWED_WORK,
             *_UNREVIEWED_START,
             *_UNREVIEWED_COMMUNICATIONS,
+            *_UNREVIEWED_TRIAGE,
         ),
         UNREVIEWED,
     ),

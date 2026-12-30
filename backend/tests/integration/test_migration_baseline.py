@@ -63,6 +63,7 @@ from tests.support.migration_baseline import (
     TAG_LINKS,
     TASK_AMBITION,
     TASK_REVIEW,
+    TRIAGE_RUNS,
     WEBHOOK_TOKENS,
     _admin_url,
     _applied_ids,
@@ -217,6 +218,9 @@ APP_PRIVILEGES = {
     "task_status_history": "SIUD",
     "task_tags": "SIUD",
     "tasks": "SIUD",
+    "triage_decisions": "SIU",
+    "triage_items": "SIU",
+    "triage_runs": "SIU",
     "users": "SIUD",
     "webhook_tokens": "SIU",
     "work_tags": "SIUD",
@@ -273,6 +277,7 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         DAY_PACE,
         HEALTH_DATA,
         AUDIT_TURN_INDEX,
+        TRIAGE_RUNS,
     }
     engine = create_engine(_admin_url())
     try:
@@ -499,6 +504,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "DROP FUNCTION sidekick.guard_communication_delivery(); "
         "DROP TABLE sidekick.journal_attachments; "
         "DROP TABLE sidekick.day_pace; "
+        "DROP TABLE sidekick.triage_items, sidekick.triage_decisions, sidekick.triage_runs; "
         "DROP INDEX sidekick.ix_audit_events_communication_turn; "
         "DROP TABLE sidekick.health_consents, sidekick.health_daily_summaries, "
         "sidekick.health_checkin_answers, sidekick.health_deletions, sidekick.health_guard, "
@@ -570,6 +576,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         DAY_PACE,
         HEALTH_DATA,
         AUDIT_TURN_INDEX,
+        TRIAGE_RUNS,
     }
     engine = create_engine(_admin_url())
     try:
@@ -619,6 +626,7 @@ def _stamp(ids: list[str]) -> None:
         DAY_PACE,
         HEALTH_DATA,
         AUDIT_TURN_INDEX,
+        TRIAGE_RUNS,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

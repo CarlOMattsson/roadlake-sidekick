@@ -49,6 +49,10 @@ MCP_SCOPE_DESCRIPTIONS: dict[str, str] = {
     "projects:write": "Create and change Domains, Processes, Projects and saved views.",
     "tasks:read": "Read tasks, steps, actions, external references, boards and the agenda.",
     "tasks:write": "Create and change tasks, steps and actions.",
+    "tasks:propose": (
+        "Investigate open tasks in a triage run and record verdicts for the owner to decide, "
+        "together with `tasks:read`. It changes no task."
+    ),
     "contacts:read": "Read contacts and the context around a contact.",
     "contacts:write": "Create and change contacts and link them to projects and tasks.",
     "journal:read": "Read journal entries, days, summaries and drafts.",

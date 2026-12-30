@@ -295,6 +295,7 @@ export function RecallResults({
                         role="group"
                         aria-label={labels.forgetTitle(domain, title)}
                         className="control-confirm"
+                        data-key-layer=""
                       >
                         <p className="control-confirm-title">
                           {labels.forgetTitle(domain, title)}

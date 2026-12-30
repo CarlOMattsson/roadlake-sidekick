@@ -37,6 +37,19 @@ Du kan också öppna uppgiften och trycka på datumet eller statusen under titel
 
 När agendan har försenade uppgifter finns raden "Flytta alla N till imorgon", eller "Flytta 1 försenad till imorgon" när det är en, efter den sista försenade uppgiften. Tryck på den så flyttas uppgifterna till imorgon direkt, utan fråga. En rad "N uppgifter flyttades till imorgon." med "Ångra" ligger kvar en kort stund, så att du kan lägga tillbaka dem på sina gamla datum.
 
+## Granska vad Claude föreslår för många uppgifter
+
+Säg "Gå igenom mina öppna uppgifter och föreslå vilka som kan avslutas" till Claude. Claude letar efter vad som har hänt med varje uppgift och föreslår vad du ska göra med den. Ingen uppgift ändras förrän du bestämmer.
+
+Så länge något är kvar att avgöra står raden "Granska Claudes förslag (N)" över agendan. Granskningen har ett kapitel per skäl, och "Kontrollera själv" kommer först: öppna de raderna och läs dem innan du bestämmer.
+
+- Varje rad har uppgiftens titel, vad Claude föreslår och varför. Öppna den för resonemanget, källorna och din egen text.
+- Godkänn, avslå, eller tryck på "Ändra" för att välja något annat: klar, stryk (den behövs inte), släpp (du väljer bort den), slå ihop, behåll, väntar eller en annan dag. Stryk och släpp arkiverar båda uppgiften. Avslår du lämnas uppgiften som den är.
+- En sammanslagning arkiverar bara dubbletten. Dess beskrivning och steg flyttas inte.
+- "Ångra" på en avgjord rad lägger tillbaka uppgiften som den var, om du inte har ändrat den sedan dess.
+
+Med tangentbord: J och K eller piltangenterna går mellan raderna, mellanslag öppnar en rad, O öppnar raden och sedan dess källa, A godkänner, R avslår, E visar valen för en ändring och 1 till 7 väljer ett av dem, U ångrar, och [ och ] eller vänster- och högerpil byter kapitel. ? visar alla. En tangent som trycks just när en rad kommer fram avgör inget, så ett dubbeltryck godkänner aldrig en rad du inte har sett.
+
 ## Dela upp en uppgift i steg
 
 1. Öppna uppgiften.

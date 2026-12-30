@@ -124,3 +124,11 @@ Communications scopes. What an OAuth session holds by default is described in
 [ADR-018](ADR-018-health-data-boundary.md) adds the scopes `health:read` and `health:write` and the device capabilities `companion:health:read`,
 `companion:health:write` and `companion:health:erase`. A scope is not the owner's consent: without the consent the health
 tools answer that nothing is shared. They are not in the code yet.
+
+## Addendum 2026-12-30: proposing without writing
+
+The scope `tasks:propose` lets a session investigate open tasks in a triage run and record a proposed verdict for each,
+together with `tasks:read`. It never changes a task: a decision needs `tasks:write` and a decision ticket bound to the
+row the owner was shown, and is refused from a model call. A key with read and propose only can therefore investigate
+and cannot act. It is an ordinary scope: a blank `SIDEKICK_MCP_OAUTH_SCOPES` includes it for every OAuth session, also
+one that was connected before; an explicit list has to name it; an existing personal token does not gain it.

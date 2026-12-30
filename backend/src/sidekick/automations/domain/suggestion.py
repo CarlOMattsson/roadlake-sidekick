@@ -20,7 +20,7 @@ import hashlib
 import hmac
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
@@ -38,6 +38,10 @@ from sidekick.shared.errors import ConflictError, ValidationError
 from sidekick.shared.errors.core import SidekickErrorReason
 
 MIN_FINGERPRINT_KEY_BYTES = 16
+
+
+SUGGESTION_TEXT_RETENTION = timedelta(days=30)
+"""How long the payloads and rationale of a suggestion are kept after it was decided or ran out."""
 
 
 class SuggestionState(StrEnum):

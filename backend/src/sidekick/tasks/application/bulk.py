@@ -7,13 +7,18 @@ so validation, versions, status history and audit are the same as for a single w
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, tzinfo
-from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
+from datetime import datetime
+from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 from uuid import UUID
 
 from sidekick.shared.errors import ValidationError
 from sidekick.shared.replay import IdRecord, items_replay_record
 from sidekick.shared.types import Actor, TxSession, new_uuid7
+from sidekick.tasks.application.decisions import (
+    apply_decision,
+    record_kept,
+    require_keepable_ambitions,
+)
 from sidekick.tasks.application.models import (
     MAX_BATCH_CREATE_TASKS,
     MAX_BATCH_STEPS_PER_TASK,
@@ -31,7 +36,6 @@ from sidekick.tasks.application.models import (
 )
 from sidekick.tasks.domain import Task, TaskStatus
 from sidekick.tasks.domain.planning import due_on_day
-from sidekick.tasks.domain.review import ReviewDecision
 from sidekick.work.domain import Step
 
 if TYPE_CHECKING:
@@ -124,54 +128,6 @@ def _stored_previous(task: Task) -> _StoredPrevious:
 
 def _review_previous(stored: _StoredPrevious) -> ReviewPrevious:
     return {**stored, "status": _STATUS_BY_CODE[stored["status"]].value}
-
-
-def _review_changes(
-    item: ReviewDecisionItem, before: Task, now: datetime, zone: tzinfo
-) -> dict[str, Any]:
-    """The Task fields a decision sets, less those that already have that value.
-
-    `keep` sets none; neither does a decision that would change nothing (waiting on a Task that
-    is already waiting, flagging a flagged one), which is then recorded as kept.
-    """
-
-    wanted: dict[str, Any] = {}
-    if item.decision is ReviewDecision.DONE:
-        wanted["status"] = TaskStatus.COMPLETED
-    elif item.decision is ReviewDecision.MOVE:
-        wanted["due_at"] = (
-            due_on_day(before.due_at, item.due_day, zone) if item.due_day is not None else None
-        )
-    elif item.decision is ReviewDecision.WAITING:
-        wanted["waiting_since"] = before.waiting_since or now
-        if item.follow_up_at is not None:
-            wanted["follow_up_at"] = item.follow_up_at
-    elif item.decision is ReviewDecision.FLAG:
-        wanted["attention_requested"] = True
-    elif item.decision is ReviewDecision.AMBITION:
-        return {} if before.ambition_since is not None else {"ambition": True}
-    return {field: value for field, value in wanted.items() if getattr(before, field) != value}
-
-
-def _require_keepable_ambitions(
-    items: Sequence[ReviewDecisionItem], befores: Sequence[Task], now: datetime
-) -> None:
-    """Refuse the whole call, before anything is written, if an `ambition` decision cannot apply.
-
-    A completed or repeating Task cannot be kept as an ambition. The error names the decision's
-    position and Task id, never the title.
-    """
-
-    for index, (item, before) in enumerate(zip(items, befores, strict=True)):
-        if item.decision is not ReviewDecision.AMBITION:
-            continue
-        try:
-            before.ambition_change(True, now=now)
-        except ValidationError as error:
-            raise ValidationError(
-                f"review item {index} (task {item.task_id}) cannot be kept as an ambition",
-                reason="not_an_ambition",
-            ) from error
 
 
 def _own_fields(item: NewTaskItem) -> dict[str, str]:
@@ -317,6 +273,12 @@ class TaskBulkService:
                     "decision": item.decision.value,
                     "due_day": item.due_day.isoformat() if item.due_day else None,
                     "follow_up_at": _iso(item.follow_up_at),
+                    # Absent when unset, so a retry of an older key still matches.
+                    **(
+                        {"waiting_on_contact_id": str(item.waiting_on_contact_id)}
+                        if item.waiting_on_contact_id is not None
+                        else {}
+                    ),
                 }
                 for item in items
             ]
@@ -357,44 +319,17 @@ class TaskBulkService:
     ) -> list[_ReviewEntry]:
         now = self.tasks.clock.now()
         befores = [self.store.get_task(session, actor.user_id, item.task_id) for item in items]
-        _require_keepable_ambitions(items, befores, now)
+        require_keepable_ambitions(items, befores, now)
         entries: list[_ReviewEntry] = []
         unchanged: list[Task] = []
         for item, before in zip(items, befores, strict=True):
-            if item.decision is ReviewDecision.ARCHIVE:
-                self.tasks.archive_in_session(
-                    session,
-                    actor,
-                    item.task_id,
-                    item.expected_version,
-                    correlation_id,
-                    reviewed=True,
-                )
-            elif changes := _review_changes(item, before, now, self.tasks.owner_timezone):
-                self.tasks.update_in_session(
-                    session,
-                    actor,
-                    item.task_id,
-                    item.expected_version,
-                    UpdateTaskCommand(**changes, last_reviewed_at=now),
-                    correlation_id,
-                )
-            else:
-                unchanged.append(
-                    self.tasks.mark_reviewed_in_session(
-                        session, actor, item.task_id, item.expected_version, correlation_id
-                    )
-                )
-            entries.append({"id": str(item.task_id), "previous": _stored_previous(before)})
-        if unchanged and self.tasks.activity_ledger is not None:
-            self.tasks.activity_ledger.record_unchanged_review(
-                session,
-                tasks=unchanged,
-                actor_id=actor.user_id,
-                actor_type="user",
-                occurred_at=now,
-                correlation_id=correlation_id,
+            task, kept = apply_decision(
+                self.tasks, session, actor, item, before, now, correlation_id
             )
+            if kept:
+                unchanged.append(task)
+            entries.append({"id": str(item.task_id), "previous": _stored_previous(before)})
+        record_kept(self.tasks, session, actor, unchanged, now, correlation_id)
         return entries
 
     def create_batch(

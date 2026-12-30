@@ -1,3 +1,5 @@
+import { MAX_ADDRESS, webAddress } from "../mcp-apps/web-address";
+
 /**
  * The words of the library's Markdown: emphasis, code, links and `[[Title]]` in one run of text (markdown.ts reads the
  * blocks around them). What is not one of these parts stays the text it was.
@@ -26,7 +28,6 @@ export const wordsOf = (parts: readonly Inline[]): string =>
 
 export const MAX_DEPTH = 10;
 const MAX_LABEL = 1000;
-const MAX_ADDRESS = 2048;
 const MAX_LINK_TITLE = 300;
 const MAX_TITLE = 400;
 
@@ -36,21 +37,6 @@ export type MarkdownOptions = {
   /** Every line break is one the writer meant (a text the owner pasted), not only one after two spaces. */
   breaks?: boolean;
 };
-
-/** The address when it is an absolute http(s) one, as the browser reads it; anything else is undefined. */
-export function webAddress(value: string): string | undefined {
-  const trimmed = value.trim();
-  if (trimmed.length > MAX_ADDRESS || !/^https?:\/\//i.test(trimmed))
-    return undefined;
-  try {
-    const url = new URL(trimmed);
-    return url.protocol === "https:" || url.protocol === "http:"
-      ? url.href
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 const ESCAPABLE = /[!-/:-@[-`{-~]/;
 const ENTITY = /^&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));/;

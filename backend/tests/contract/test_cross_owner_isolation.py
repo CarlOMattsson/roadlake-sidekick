@@ -65,6 +65,7 @@ from tests.support.cross_owner_support import (
     seed_owner,
     whole_digest,
 )
+from tests.support.cross_owner_triage import TRIAGE_STATE, triage_in
 from tests.support.decision_tickets import with_ticket
 from tests.support.mcp_scope_gate import PHOTO_ARGUMENTS
 from tests.support.settings import make_settings
@@ -110,6 +111,7 @@ NO_REFERENCE_TOOLS: dict[str, str] = {
     "list_projects": "pages the caller's own Projects",
     "list_ready_conversations": "lists the caller's own conversations, filtered by a state",
     "poll_communications": "reads the caller's own matters since a cursor bound to the caller",
+    "poll_changes": "reads the caller's own changes since a cursor bound to the caller",
     "list_recent_changes": "reads the caller's own change feed",
     "list_saved_work_views": "lists the caller's own views",
     "list_shopping_lists": "pages the caller's own lists",
@@ -151,6 +153,29 @@ EXTRA_FROM_CALLER: dict[tuple[str, str], Callable[[OwnerSeed], dict[str, Any]]] 
     ("decide_review_facts", "proposal_id"): lambda caller: {
         "accepted_ids": [caller.records["proposed_fact"].id]
     },
+    # A row is decided as it was shown, and a merge or a waiting is the owner's change.
+    ("decide_triage_item", "item_id"): lambda caller: {
+        "item_digest": caller.values["triage_digest"]
+    },
+    ("decide_triage_item", "merge_into_task_id"): lambda caller: {
+        "item_digest": caller.values["triage_digest"],
+        "decision": "change",
+        "final_verdict": "merge",
+    },
+    ("decide_triage_item", "waiting_contact_id"): lambda caller: {
+        "item_digest": caller.values["triage_digest"],
+        "decision": "change",
+        "final_verdict": "waiting",
+    },
+}
+
+# `submit_triage_verdicts` answers row by row: a record that is not the caller's is refused in its
+# row, with the reason a record that does not exist gets, and no row of a run is written.
+REFUSED_IN_ITS_ROW: dict[str, str] = {
+    "verdicts.0.item_id": "unknown_item",
+    "verdicts.0.contact_id": "unknown_contact",
+    "verdicts.0.waiting_contact_id": "unknown_contact",
+    "verdicts.0.merge_into_task_id": "merge_target_unavailable",
 }
 
 # Removing a link that is not there is a defined no-op ("No link changed"): it reads nothing of the
@@ -227,7 +252,7 @@ def _complete_change(
     if foreign is not None and (
         beside := CHANGE_FOR_SLOT.get((tool, ".".join(map(str, foreign.path))))
     ):
-        arguments["changes"][0].update(beside(caller))
+        arguments[str(foreign.path[0])][0].update(beside(caller))
 
 
 @pytest.mark.slowest
@@ -279,6 +304,10 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
         caller: OwnerSeed,
         other: OwnerSeed,
     ) -> CallToolResult | None:
+        if state := TRIAGE_STATE.get(tool):
+            for seed in (owner_a, owner_b):
+                triage_in(container, seed, state)
+
         def reference(slot: Slot) -> tuple[str, int | None]:
             owner = other if slot == foreign else caller
             key = ("trashed_" if tool in TRASHED_TOOLS else "") + slot.kind
@@ -310,7 +339,16 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
             accepted = {"not_found"}
             if tool in REFUSES_WITH_VALIDATION:
                 accepted.add("validation_error")
-            if foreign is not None:
+            row = ".".join(map(str, foreign.path)) if foreign else ""
+            if tool == "submit_triage_verdicts" and row in REFUSED_IN_ITS_ROW:
+                answered = (result.structured_content or {}).get("results")
+                expected = REFUSED_IN_ITS_ROW[row]
+                if [(e["recorded"], e["refusal"]) for e in answered or []] != [(False, expected)]:
+                    violations.append(f"{label}: expected {expected}, answered {_detail(result)}")
+                written = set(_changed_tables(before_all, whole_digest(admin)))
+                if written & {"triage_runs", "triage_items", "triage_decisions", "audit_events"}:
+                    violations.append(f"{label}: a refused row changed {sorted(written)}")
+            elif foreign is not None:
                 if read_only:
                     if result.is_error and _code(result) not in accepted:
                         violations.append(f"{label}: read refused with {_code(result)}")

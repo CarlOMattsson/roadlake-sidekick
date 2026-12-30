@@ -43,7 +43,11 @@ export function useShellKeys({
     globalKeys[`g ${index + 1}`] = () => choose(room);
   });
   if (openMore) globalKeys["g 5"] = openMore;
-  useShortcuts(globalKeys, { enabled: on && !helpOpen, capture: true });
+  useShortcuts(globalKeys, {
+    enabled: on && !helpOpen,
+    capture: true,
+    overLayers: true,
+  });
   const roomNames = roomKeys.map((room) => labels.rooms[room]).join("|");
   const moreKey = openMore !== undefined;
   useEffect(() => {

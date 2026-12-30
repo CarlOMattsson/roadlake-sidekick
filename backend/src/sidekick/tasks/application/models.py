@@ -129,8 +129,8 @@ class ReviewDecisionItem:
     """One review decision at the version the caller read.
 
     `due_day` is the owner's calendar day `move` goes to (None clears the due date); `follow_up_at`
-    the optional follow-up of `waiting`. Both are ignored by the other decisions, which the
-    transports refuse to send.
+    the optional follow-up of `waiting`, and `waiting_on_contact_id` the Contact it waits for.
+    All three are ignored by the other decisions, which the transports refuse to send.
     """
 
     task_id: UUID
@@ -138,6 +138,7 @@ class ReviewDecisionItem:
     decision: ReviewDecision
     due_day: date | None = None
     follow_up_at: datetime | None = None
+    waiting_on_contact_id: UUID | None = None
 
 
 class ReviewPrevious(TypedDict):

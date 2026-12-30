@@ -1,14 +1,14 @@
 """Task domain entity and lifecycle invariants."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime, tzinfo
 from enum import StrEnum
 from typing import cast
 from uuid import UUID
 
 from sidekick.shared.cadence import Cadence
-from sidekick.shared.errors import ValidationError
+from sidekick.shared.errors import ConflictError, ValidationError
 from sidekick.shared.types import UNSET, UnsetType
 
 from .planning import (
@@ -58,6 +58,28 @@ SCHEDULING_FIELDS = frozenset(
     }
 )
 """What dates, flags or reminds about a Task. An ambition has none of them set."""
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewSnapshot:
+    """Every field of a Task that a review decision can change, as it was before one.
+
+    Each field is named as on `Task`; `review_snapshot` and `undo_review` copy them by name.
+    """
+
+    status: TaskStatus
+    completed_at: datetime | None
+    due_at: datetime | None
+    not_before: datetime | None
+    waiting_since: datetime | None
+    follow_up_at: datetime | None
+    waiting_on_contact_id: UUID | None
+    attention_requested: bool
+    ambition_since: datetime | None
+    blocked_reminder_cadence: Cadence | None
+    blocked_reminder_snoozed_until: datetime | None
+    last_reviewed_at: datetime | None
+    archived_at: datetime | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -404,6 +426,45 @@ class Task:
         """
 
         return replace(self, last_reviewed_at=now, version=self.version + 1)
+
+    def review_snapshot(self) -> ReviewSnapshot:
+        """The fields a review decision can change, as they are now."""
+
+        return ReviewSnapshot(
+            **{field.name: getattr(self, field.name) for field in fields(ReviewSnapshot)}
+        )
+
+    def require_unchanged_since(self, applied_version: int) -> None:
+        """Refuse an undo when the Task is no longer at the version the decision left it."""
+
+        if self.version != applied_version:
+            raise ConflictError(
+                "task changed after the review decision", reason="changed_since_decision"
+            )
+
+    def undo_review(
+        self, previous: ReviewSnapshot, *, applied_version: int, now: datetime
+    ) -> "Task":
+        """Give the Task back the content it had before a review decision.
+
+        Only for a Task still at `applied_version`, the one the decision left. The version moves
+        forward, and so does `updated_at`, unless the review time is all that goes back (the undo
+        of keep), which changes no content, as `mark_reviewed` changed none.
+        """
+
+        self.require_unchanged_since(applied_version)
+        values = {field.name: getattr(previous, field.name) for field in fields(ReviewSnapshot)}
+        content_changed = any(
+            getattr(self, name) != value
+            for name, value in values.items()
+            if name != "last_reviewed_at"
+        )
+        return replace(
+            self,
+            **values,
+            updated_at=now if content_changed else self.updated_at,
+            version=self.version + 1,
+        )
 
     def archive(self, *, now: datetime, reviewed: bool = False) -> "Task":
         """Archive the Task; `reviewed` records that a review decision archived it."""

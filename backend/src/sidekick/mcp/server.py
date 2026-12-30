@@ -59,6 +59,7 @@ from sidekick.mcp.start_tools import register_start_tools
 from sidekick.mcp.suggestion_tools import register_suggestion_tools
 from sidekick.mcp.titles import LocalizeToolTitles, MirrorToolTitles
 from sidekick.mcp.tool_context import ToolContext
+from sidekick.mcp.triage_tools import register_triage_tools
 from sidekick.mcp.validation_errors import install_validation_error_redaction
 from sidekick.mcp.work_cards import register_work_card_tools
 from sidekick.mcp.work_tools import register_work_tools
@@ -185,6 +186,7 @@ def _register_tools(
     register_automation_report_tools(mcp, ctx)
     register_automation_run_tools(mcp, ctx)
     register_suggestion_tools(mcp, ctx)
+    register_triage_tools(mcp, ctx)
     # A work installation offers no health tool (ADR-018, section 7).
     if container.settings.health_enabled:
         register_health_tools(mcp, ctx, health_access)

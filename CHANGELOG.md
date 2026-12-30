@@ -36,6 +36,15 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Added
 
+- Triage runs: Claude can investigate many open tasks, also across several conversations, and propose a verdict for
+  each without changing any of them. You approve, change or reject each one in the app, which alone changes a task, and
+  a decision can be undone exactly. A merge archives the duplicate and leaves the other task as it is. What Claude wrote
+  about a run is erased 30 days after the run ends. It needs the new scope `tasks:propose`: a blank
+  `SIDEKICK_MCP_OAUTH_SCOPES` includes it, also for a connector added earlier; add it to a list of your own. See
+  [Connect Claude](docs/operate/connect-claude.md).
+- The review of a triage run in Work: chapters by reason, each row with Claude's proposal and why, the sources and your
+  own text beside it. It can be worked through with the keyboard alone, follows the width it is given from a side panel
+  to a large window, and keeps the row you are reading as it is while Claude works on. A row above the agenda leads to it.
 - Sidekick can be opened from Claude's Artifacts page and pinned to the sidebar without a prompt: its Start view is
   marked as a global entry point. It needs the remote connector and the unified Claude experience, and it can take up to
   two hours to appear unless you refresh the connector's tools list. Not tried in a real Claude yet. See
@@ -208,6 +217,9 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Fixed
 
+- Accepting an AI step's result while that step's actions are being reordered no longer fails with a database deadlock.
+- Review card: "Undo" after "Done" on a repeating task that was in progress or blocked now also gives back its due
+  date and last completion, not only its status. Its steps stay reset for the next run.
 - Communications: an approval that ran out says when, and that nothing was sent, also after the app was closed.
 - Communications: on a phone there is one Back row, the check of an unanswered approval is reachable from the matter, the
   receipt with Undo stays on screen in a long list, and an address breaks at its dots instead of inside a word.
@@ -236,6 +248,11 @@ Everything in this section is on `main` and not in a release yet.
 - The backups of `tools/work.sh` (`backup`, `update`, `restore`) now include the journal photos, which a database dump
   does not hold. They are copied once, encrypted with the backup key, to `deploy/work/backups/media/`, which is never
   pruned, and `restore` puts back the missing ones. Sets taken before this have no photo files: take a new backup.
+- Automations: the facts a run read and their source labels are now emptied 30 days after they were noted, as intended.
+  Until now they were kept for good. A suggestion that can still be decided keeps them until it runs out. After the
+  update the automation worker works through the older rows, 500 every five minutes.
+- Automations: what a suggestion proposed, and why, is now erased 30 days after you decided on it or after it ran out.
+  Undo of what it created still works; an old suggestion is then listed by its kind alone.
 
 ## [0.3.0] - 2026-12-02
 

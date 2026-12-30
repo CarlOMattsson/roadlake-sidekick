@@ -28,6 +28,9 @@ import type { WorkTab } from "./shell/work-shell";
 import { ReviewWalkCard } from "./review/review-walk-card";
 import { reviewWalkLabelsFor } from "./review/review-walk-labels";
 import { createReviewTransport } from "./review/review-walk-transport";
+import { triageLabelsFor } from "./triage/triage-labels";
+import { TriageRoom } from "./triage/triage-room";
+import type { TriageOverview } from "./triage/triage-transport";
 
 /**
  * What the room holds. `seen*` say which result this state was derived from: a changed resultId,
@@ -169,6 +172,19 @@ export function WorkRoom(props: RoomProps) {
     [transport, call],
   );
   const locale = appLocale();
+  // Work's row to a task review: only where the host can answer for a run and show the view.
+  const { availableViews } = props;
+  const triage = useMemo(
+    () =>
+      toolOffered({ supportsTool }, "get_triage_run") &&
+      (availableViews === undefined || availableViews.includes("triage"))
+        ? {
+            read: () => call<TriageOverview>("get_triage_run", {}),
+            labels: triageLabelsFor(locale),
+          }
+        : undefined,
+    [call, supportsTool, availableViews, locale],
+  );
   const labels = locale.startsWith("sv") ? workSv : workEn;
   const cardLabels = cardLabelsFor(locale);
   const inlineLabels = locale.startsWith("sv")
@@ -318,6 +334,21 @@ export function WorkRoom(props: RoomProps) {
     );
   }
 
+  // A triage run: a step on the shell's stack in full, a card of its own in the conversation.
+  if (props.view === "triage")
+    return (
+      <TriageRoom
+        room={props}
+        work={transport}
+        workLabels={labels}
+        onOpen={() =>
+          props.fullscreenAvailable === true
+            ? requestFullscreen()
+            : expandInline()
+        }
+      />
+    );
+
   // The review queue is one card in every mode: it walks the queue itself, a Task at a time. An error result of the
   // queue opens the same card on its error, and Försök igen reads the queue.
   if (
@@ -367,6 +398,7 @@ export function WorkRoom(props: RoomProps) {
           onOpenJournalEntry={onOpenJournalEntry}
           onRoute={onRoute}
           supportsTool={props.transport.supportsTool}
+          triage={triage}
           hostSettings={props.hostSettings}
           refreshKey={props.refreshKey}
           active={props.active ?? true}

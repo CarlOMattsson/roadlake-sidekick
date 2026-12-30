@@ -1,0 +1,497 @@
+/* The triage review (triage-review.tsx): what Claude proposes about many Tasks, decided row by row. A reading surface: the
+   owner's title and Claude's short reason carry the row, everything else is quiet. It measures itself and writes
+   data-layout on its root (one column, or the chapters beside the rows), so these rules never read the window. Claude's
+   words always stand after Claude's name; the violet is only an addition to it. */
+.sidekick-work.triage {
+  --triage-claude: var(--sk-accent-violet-line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--sk-s4);
+  overflow-wrap: anywhere;
+}
+.sidekick-work.triage[data-layout="wide"] {
+  --sk-room-max: 72rem;
+}
+/* The shell's Back row is drawn outside the room: while the wide review is the layer shown it starts at the same edge. */
+.sk-frame[data-mode="full"]
+  > .sk-frame__body:has(.triage[data-layout="wide"]:not([hidden] .triage)) {
+  --sk-room-max: 72rem;
+}
+.triage :is(h2, h3, h4, p, ul, ol) {
+  margin: 0;
+}
+.triage :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+.sidekick-work.triage h3 {
+  padding: 0;
+  border: 0;
+  font: var(--sk-type-section);
+}
+.triage h4 {
+  font: var(--sk-type-label);
+  color: var(--sk-muted);
+}
+.triage-quiet {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+
+/* ---- The head ---- */
+.triage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sk-s1) var(--sk-s4);
+}
+.triage-head h2 {
+  font: var(--sk-type-title);
+}
+/* Seen wherever the owner is in the list: nothing is saved while it stands. */
+.triage-lost {
+  position: sticky;
+  top: calc(var(--sk-sticky-top) + var(--sk-s2));
+  z-index: 2;
+}
+
+/* Beside the decision of the row under way, which stands to the left of the owner's text, not over it. */
+.triage[data-layout="wide"] > .sk-receipt-slot {
+  justify-self: end;
+  width: 100%;
+}
+
+/* ---- The chapters ---- */
+.triage-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s4);
+}
+.triage[data-layout="wide"] .triage-panes {
+  grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
+  gap: var(--sk-s5);
+}
+.triage-rail {
+  align-self: start;
+  position: sticky;
+  top: calc(var(--sk-sticky-top) + var(--sk-s2));
+}
+.triage-rail__list {
+  display: grid;
+}
+.sidekick-work .triage-rail__item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--sk-tap);
+  margin: 0;
+  padding: var(--sk-s2) var(--sk-s3);
+  border: 0;
+  border-radius: var(--sk-radius);
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-label);
+  text-align: start;
+  cursor: pointer;
+}
+.sidekick-work .triage-rail__item[aria-current] {
+  background: var(--sk-row-selected);
+  font-weight: var(--sk-weight-semibold);
+}
+.triage-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+.triage-pick > .sk-pick-menu {
+  justify-self: stretch;
+}
+/* The name and what is left of a chapter break over two lines at large text rather than losing their end. */
+.triage-pick > .triage-picker.sk-pick {
+  max-width: 100%;
+  text-align: start;
+  white-space: normal;
+}
+.triage-chapter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--sk-s3);
+  min-width: 0;
+}
+.triage-chapter__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--sk-s2) var(--sk-s4);
+}
+
+/* ---- A row ---- */
+.triage-row {
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+  scroll-margin-block: calc(var(--sk-sticky-top) + var(--sk-s4))
+    calc(var(--sk-notice-bottom) + var(--sk-tap-lg) + var(--sk-s5));
+}
+.triage-row:last-child {
+  border-block-end: var(--sk-hairline) solid var(--sk-line);
+}
+.triage-row__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  margin-inline: calc(-1 * var(--sk-s2));
+  border-radius: var(--sk-radius);
+}
+.triage[data-layout="wide"] .triage-row__head {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.triage-row[data-current] > .triage-row__head {
+  background: var(--sk-row-selected);
+}
+.sidekick-work .triage-row__toggle {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--sk-tap-lg);
+  margin: 0;
+  padding: var(--sk-s3) var(--sk-s2);
+  border: 0;
+  border-radius: var(--sk-radius);
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+.triage-row__title {
+  font-weight: var(--sk-weight-medium);
+}
+.triage-row__claude {
+  font: var(--sk-type-meta);
+  color: var(--sk-fg-2);
+}
+.triage-row__claude strong {
+  color: var(--sk-fg);
+  font-weight: var(--sk-weight-semibold);
+}
+.triage-row__meta {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+/* Whose words follow. The name is the mark, the colour an addition. */
+.triage-by {
+  color: var(--triage-claude);
+  font-weight: var(--sk-weight-semibold);
+}
+.triage-row:not([data-state="proposed"]) :is(.triage-row__title, strong) {
+  color: var(--sk-muted);
+  font-weight: var(--sk-weight-normal);
+}
+
+/* The place beside the row is held on every row, so nothing moves when the decisions come up. */
+.triage-row__side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s1) var(--sk-s2);
+  padding: 0 var(--sk-s2) var(--sk-s2);
+}
+.triage[data-layout="wide"] .triage-row__side {
+  justify-content: flex-end;
+  padding-block: var(--sk-s2);
+}
+.triage-row__side--quick {
+  visibility: hidden;
+}
+.triage-row[data-current] .triage-row__side--quick {
+  visibility: visible;
+}
+.triage-row__outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s1);
+  font: var(--sk-type-label);
+}
+.triage-row__outcome svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.triage-row__notice {
+  padding-block-end: var(--sk-s3);
+  font: var(--sk-type-meta);
+}
+
+/* ---- The opened row ---- */
+.triage-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s3);
+  padding-block: var(--sk-s2) var(--sk-s5);
+}
+.triage-arrival {
+  border-radius: var(--sk-radius-card);
+  scroll-margin-block: calc(var(--sk-sticky-top) + var(--sk-s4));
+}
+.triage-open__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s5);
+}
+/* The owner's own text stands beside Claude's where both get a readable line, else under it. */
+.triage[data-layout="wide"] .triage-open__columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.triage-open__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--sk-s4);
+}
+.triage-claude,
+.triage-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--sk-s2);
+  font: var(--sk-type-body);
+}
+.triage-claude {
+  padding-inline-start: var(--sk-s3);
+  border-inline-start: 3px solid var(--triage-claude);
+}
+.triage-claude__evidence,
+.triage-note {
+  max-width: var(--sk-read-measure);
+  white-space: pre-wrap;
+}
+.triage-claude h4 {
+  margin-block-start: var(--sk-s1);
+}
+.triage-source {
+  display: grid;
+  align-content: center;
+  min-height: var(--sk-tap);
+  color: var(--sk-fg);
+  text-decoration: none;
+}
+.triage-source .triage-source__title {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.triage-cautions {
+  display: grid;
+  gap: var(--sk-s1);
+}
+.triage-cautions li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sk-s2);
+}
+.triage-cautions li::before {
+  content: "!" / "";
+  color: var(--sk-warning-line);
+  font-weight: var(--sk-weight-semibold);
+}
+.triage-steps,
+.triage-passes {
+  display: grid;
+  gap: var(--sk-s1);
+}
+.triage-steps li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sk-s2);
+}
+.triage-steps li[data-done] {
+  color: var(--sk-muted);
+}
+.triage-steps svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: var(--sk-border);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.triage-passes li {
+  display: grid;
+}
+/* A button without a frame: its words, not its padding, stand on the column's edge. */
+.sidekick-work .triage-task > .triage-task__open {
+  justify-self: start;
+  padding-inline: 0;
+}
+.triage-task .sk-fold-text {
+  font: var(--sk-type-label);
+}
+.triage-wait {
+  display: grid;
+  gap: var(--sk-s2);
+}
+.triage-wait span {
+  display: block;
+  inline-size: 80%;
+  block-size: var(--sk-type-meta-line);
+}
+.triage-wait span + span {
+  inline-size: 55%;
+}
+
+/* ---- The decision ---- */
+.triage-decide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s3);
+}
+.triage-decide__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s2);
+}
+.triage-decide__change {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sk-s1);
+}
+.triage-key {
+  margin-inline-start: var(--sk-s2);
+  font: var(--sk-type-caption);
+  opacity: 0.75;
+}
+.triage-change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s3);
+  padding: var(--sk-s3);
+  border-radius: var(--sk-radius-card);
+  background: var(--sk-surface);
+}
+.triage-change > .sk-btn {
+  justify-self: start;
+}
+.sidekick-work .triage-change > .triage-change__back {
+  padding-inline: 0;
+}
+/* The choices come up over the receipt bar, not behind it. */
+.triage-change {
+  scroll-margin-block: calc(var(--sk-sticky-top) + var(--sk-s4))
+    calc(var(--sk-notice-bottom) + var(--sk-s4));
+}
+.triage-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+  gap: var(--sk-s2);
+}
+.triage-choices__reject {
+  grid-column: 1 / -1;
+}
+.sidekick-work .triage-choice {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: var(--sk-tap);
+  margin: 0;
+  padding: var(--sk-s2) var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+  font: var(--sk-type-label);
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+.triage-choice__name {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sk-s2);
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-work .triage-choice[aria-disabled] {
+  border-style: dashed;
+  color: var(--sk-muted);
+  cursor: default;
+}
+.triage-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2) var(--sk-s4);
+}
+.triage-chosen > div {
+  display: grid;
+  min-width: 0;
+}
+.triage-chosen__value {
+  font: var(--sk-type-row);
+}
+.triage-chosen__value[data-empty] {
+  color: var(--sk-muted);
+}
+.triage-day {
+  display: grid;
+  justify-items: start;
+  gap: var(--sk-s1);
+}
+
+.sidekick-work .triage-day input {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--sk-tap);
+  padding: var(--sk-s1) var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+  font: var(--sk-type-body);
+}
+
+/* ---- The foot and the run's other states ---- */
+.triage-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s3) var(--sk-s4);
+  padding-block: var(--sk-s3) var(--sk-s5);
+  font: var(--sk-type-body);
+}
+.triage-foot p {
+  display: grid;
+}
+.triage-investigating {
+  display: grid;
+  gap: var(--sk-s4);
+}
+.triage-investigating__early {
+  display: grid;
+  justify-items: start;
+  gap: var(--sk-s1);
+}
+
+@media (hover: hover) {
+  .sidekick-work :is(.triage-rail__item, .triage-row__toggle):hover {
+    background: var(--sk-hover);
+  }
+  .sidekick-work .triage-row[data-current] .triage-row__toggle:hover {
+    background: none;
+  }
+  .sidekick-work .triage-choice:not([aria-disabled]):hover {
+    background: var(--sk-surface);
+  }
+  .triage-row:hover .triage-row__side--quick {
+    visibility: visible;
+  }
+}

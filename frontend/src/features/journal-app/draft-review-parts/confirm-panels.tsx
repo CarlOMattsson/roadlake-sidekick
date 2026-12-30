@@ -40,6 +40,7 @@ export function FinalizeConfirm({
   return (
     <div
       className="journal-confirm sk-card"
+      data-key-layer=""
       role="group"
       aria-label={t.finalize}
     >
@@ -125,7 +126,12 @@ export function RejectConfirm({
   labels: JournalLabels;
 }) {
   return (
-    <div className="journal-confirm sk-card" role="group" aria-label={t.reject}>
+    <div
+      className="journal-confirm sk-card"
+      role="group"
+      data-key-layer=""
+      aria-label={t.reject}
+    >
       <p>{t.rejectConfirm}</p>
       <div className="journal-actions">
         <button

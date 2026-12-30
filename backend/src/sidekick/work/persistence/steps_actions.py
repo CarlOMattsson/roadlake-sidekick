@@ -212,6 +212,32 @@ class StepActionStore:
             raise NotFoundError("task not found")
 
     @staticmethod
+    def lock_step_tree(session: Session, owner_id: UUID, task_id: UUID) -> None:
+        """Row-lock every Step of the Task, then every Action of those, each in id order.
+
+        Archived and trashed ones too, so none can come back before the commit. Call with the
+        Task's row locked, which keeps new Steps out; a locked Step keeps new Actions out.
+        """
+
+        step_ids = session.scalars(
+            select(StepRow.id)
+            .where(StepRow.owner_id == owner_id, StepRow.task_id == task_id)
+            .order_by(StepRow.id)
+            .with_for_update()
+        ).all()
+        if step_ids:
+            session.execute(
+                select(ActionRow.id)
+                .where(
+                    ActionRow.owner_id == owner_id,
+                    ActionRow.step_id
+                    == any_(bindparam("step_ids", list(step_ids), type_=_UUID_ARRAY)),
+                )
+                .order_by(ActionRow.id)
+                .with_for_update()
+            )
+
+    @staticmethod
     def next_step_position(session: Session, owner_id: UUID, task_id: UUID) -> int:
         """One past the highest position of any Step of the Task, archived and trashed included.
 

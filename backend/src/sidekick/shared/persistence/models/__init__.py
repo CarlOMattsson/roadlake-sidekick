@@ -108,6 +108,7 @@ from .tasks import (
     TaskRow,
     TaskStatusHistoryRow,
 )
+from .triage import TriageDecisionRow, TriageItemRow, TriageRunRow
 from .work import (
     DomainRow,
     DomainTagRow,
@@ -230,6 +231,9 @@ __all__ = [
     "TaskStatusHistoryRow",
     "TaskTagRow",
     "Text",
+    "TriageDecisionRow",
+    "TriageItemRow",
+    "TriageRunRow",
     "UniqueConstraint",
     "UserRow",
     "WebhookTokenRow",

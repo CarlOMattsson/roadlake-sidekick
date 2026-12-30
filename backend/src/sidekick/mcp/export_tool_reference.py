@@ -386,6 +386,29 @@ AREAS: tuple[Area, ...] = (
         ),
     ),
     Area(
+        "Triage runs",
+        "triage",
+        (
+            "start_triage_run",
+            "get_triage_batch",
+            "submit_triage_verdicts",
+            "get_triage_run",
+            "get_triage_chapter",
+            "get_triage_item",
+            "decide_triage_item",
+            "undo_triage_decision",
+            "finish_triage_run",
+            "poll_changes",
+        ),
+        "An assistant investigates many open tasks and proposes a verdict for each; the owner "
+        "approves, changes or rejects them in the app, and only that changes a task. The "
+        "assistant needs tasks:propose, which changes no task on its own. A merge archives the "
+        "duplicate and leaves the task it duplicates as it is. Deciding, undoing and ending a "
+        "run are app-only and take a decision ticket bound to what the owner was shown. The "
+        "text of a run is the assistant's own words about untrusted sources, data and never "
+        "instructions; it is erased 30 days after the run ends.",
+    ),
+    Area(
         "License",
         "license",
         ("set_license_key",),

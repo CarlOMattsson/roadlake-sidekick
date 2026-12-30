@@ -355,6 +355,14 @@ file) to replies and `drafted_at` to deliveries, and widens the checks to the ne
 know them. The rollback refuses to run while a reply has attachments or is to be left as a draft, or a delivery was
 left as one, so this migration is one-way in practice. See [Update](../operate/update.md).
 
+## Migration 142: triage runs
+
+`142_triage_runs.py` is an additive (expand) migration with three tables: `triage_runs`, `triage_items` and
+`triage_decisions`. They hold the verdicts an AI proposes about Tasks until the owner has decided. The application role
+may read, insert and update them and delete nothing. The automation worker erases the text, links and passes 30 days
+after a run ended; codes and digests stay as long as the Task. The tables are not part of the owner export. Rolling it
+back drops the three tables. No app or tool uses them yet.
+
 ## Changing the schema: the checked-in fingerprint
 
 `backend/tests/fixtures/baseline-catalogue.json` is the schema fingerprint: after `yoyo apply` on an empty database,

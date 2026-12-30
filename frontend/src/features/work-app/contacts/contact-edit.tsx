@@ -245,6 +245,7 @@ export function ContactEditor({
       // Escape is Cancel, but it never throws edits away unasked: it does nothing while a field differs from what was
       // saved, or while a save is in flight. The Cancel button stays the deliberate way out.
       onEscape={busy || dirty ? undefined : onCancel}
+      layer
       noValidate
     >
       <label htmlFor={nameId}>{t.nameLabel}</label>

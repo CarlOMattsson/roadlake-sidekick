@@ -268,6 +268,7 @@ export function PhotoViewer({
     {
       enabled: keys && !menuOpen && !editor && Boolean(photo),
       capture: true,
+      overLayers: true,
     },
   );
 

@@ -85,17 +85,25 @@ export function isRecordEntry(entry: NavEntry): boolean {
  */
 export const CONTROL_PARENT: RoomId = "work";
 
+/** The views that are a step above the room's overview without showing one record: opened by a result, Back leads there. */
+const STEP_VIEWS: Readonly<Record<string, readonly string[]>> = {
+  work: ["triage"],
+};
+
 /**
  * The card opened on `start`: that room is active and is the only one mounted. A list or overview
  * (agenda, board, day, shopping list) is the room's root. A card that opened straight on one record
  * (a Task, a post, a Contact) makes the room's overview the root and the record its first step, so
- * Back and a press on the room always reach the overview.
+ * Back and a press on the room always reach the overview. A view in STEP_VIEWS opens the same way.
  * Control is never a root: it is a step above Work's overview, so the strip marks no room and Back
  * reads the Back row to the room.
  */
 export function createNavState(start: NavEntry): NavState {
   const home = start.room === "control" ? CONTROL_PARENT : start.room;
-  const step = home !== start.room || isRecordEntry(start);
+  const step =
+    home !== start.room ||
+    isRecordEntry(start) ||
+    STEP_VIEWS[start.room]?.includes(start.view) === true;
   return {
     active: home,
     roots: perRoom((room) =>

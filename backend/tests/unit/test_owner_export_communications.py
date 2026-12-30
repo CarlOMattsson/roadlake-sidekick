@@ -507,6 +507,9 @@ _ADDED_LATER = {
     "health_guard",
     "health_deletions",
     "health_holds",
+    "triage_runs",
+    "triage_items",
+    "triage_decisions",
 }
 
 

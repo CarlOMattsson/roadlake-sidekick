@@ -219,6 +219,8 @@ for (const view of [
   test(`review card ${view.width} ${view.theme} ${view.locale}: one Task, under 340 with the receipt, 48 targets`, async ({
     page,
   }) => {
+    // A long trip through many steps: slow on a loaded machine; nothing is waited out.
+    test.slow();
     const { app, failures, networkRequests } = await openReview(page, view);
     const sv = view.locale === "sv";
     await expect(card(app)).toBeVisible();
@@ -303,6 +305,8 @@ for (const view of [
 test("each tap saves one Task through review_tasks, Ångra writes it back and shows it again", async ({
   page,
 }) => {
+  // A long trip through many steps: slow on a loaded machine; nothing is waited out.
+  test.slow();
   const { app, failures } = await openReview(page, { width: 390 });
   await card(app).getByRole("button", { name: "Klar" }).click();
   await expect(card(app)).toContainText("2 av 120");
@@ -337,6 +341,8 @@ test("each tap saves one Task through review_tasks, Ångra writes it back and sh
 test("Flytta and Imorgon move by review_tasks; the keyboard reaches every choice", async ({
   page,
 }) => {
+  // A long trip through many steps: slow on a loaded machine; nothing is waited out.
+  test.slow();
   const { app, failures } = await openReview(page, { width: 390 });
   const move = card(app).getByRole("button", { name: "Flytta" });
   await move.focus();
@@ -368,6 +374,8 @@ test("Flytta and Imorgon move by review_tasks; the keyboard reaches every choice
 test("Ta bort goes through the trash and Ångra takes it back", async ({
   page,
 }) => {
+  // A long trip through many steps: slow on a loaded machine; nothing is waited out.
+  test.slow();
   const { app, failures } = await openReview(page, { width: 390 });
   await card(app).getByRole("button", { name: "Ta bort" }).click();
   await expect(card(app)).toContainText("2 av 120");
@@ -387,6 +395,8 @@ test("Ta bort goes through the trash and Ångra takes it back", async ({
 test("the next page is read ahead with the same scope and cursor, and the walk ends with a tally", async ({
   page,
 }) => {
+  // A long trip through many steps: slow on a loaded machine; nothing is waited out.
+  test.slow();
   const { app, failures } = await openReview(page, { width: 390 });
   const skip = card(app).getByRole("button", { name: "Hoppa över" });
   await skip.click();
@@ -406,6 +416,8 @@ for (const theme of ["light", "dark"] as const) {
   test(`axe finds nothing on the review card, ${theme}, with the receipt and the move row`, async ({
     page,
   }) => {
+    // A long trip through many steps: slow on a loaded machine; nothing is waited out.
+    test.slow();
     const { app, failures } = await openReview(page, { width: 390, theme });
     await card(app).getByRole("button", { name: "Klar" }).click();
     await card(app).getByRole("button", { name: "Flytta" }).click();

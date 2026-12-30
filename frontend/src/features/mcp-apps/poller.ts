@@ -1,10 +1,10 @@
 /**
- * The live refresh of the Communications room (plan §5): poll_communications every 4 seconds while the room is seen,
- * one call at a time. After a failure it waits 8, 15, then 30 seconds; after 2 minutes without news and without the
+ * The live refresh of a room: one cheap poll at a time, every few seconds while the room is seen (4, or the pace the
+ * room gives). After a failure it waits 8, 15, then 30 seconds; after 2 minutes without news and without the
  * owner's input it slows down the same way. A focus, the room shown again, or the owner's own write polls at once.
  * Hidden (the document, or the room behind another), it stops.
  *
- * No React here: the hook in use-live-queue.ts drives it, and the tests drive it with fake timers.
+ * No React here: the hook in use-shown-poller.ts drives it, and the tests drive it with fake timers.
  */
 
 export const POLL_MS = 4_000;
@@ -20,7 +20,7 @@ export type Poller = {
   stop: () => void;
   /** Polls now: at once when idle, right after the call in flight otherwise. Counts as the owner's activity. */
   kick: () => void;
-  /** The owner typed or chose something: the pace goes back to every 4 seconds. */
+  /** The owner typed or chose something: the pace goes back to the base. */
   touch: () => void;
   /** Whether a call is in flight (for tests). */
   busy: () => boolean;
@@ -28,20 +28,27 @@ export type Poller = {
 
 export type PollerOptions = {
   tick: PollTick;
+  /** The base pace; POLL_MS without it. */
+  paceMs?: number;
   now?: () => number;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (timer: unknown) => void;
 };
 
 /** The wait before the next poll: the base pace, or the backoff after failures or a long calm. */
-export function nextDelay(failures: number, calmSteps: number): number {
+export function nextDelay(
+  failures: number,
+  calmSteps: number,
+  paceMs: number = POLL_MS,
+): number {
   const step = failures > 0 ? failures : calmSteps;
-  if (step <= 0) return POLL_MS;
-  return BACKOFF_MS[Math.min(step, BACKOFF_MS.length) - 1] ?? POLL_MS;
+  if (step <= 0) return paceMs;
+  return BACKOFF_MS[Math.min(step, BACKOFF_MS.length) - 1] ?? paceMs;
 }
 
 export function createPoller({
   tick,
+  paceMs = POLL_MS,
   now = () => Date.now(),
   setTimer = (run, ms) => setTimeout(run, ms),
   clearTimer = (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
@@ -62,7 +69,7 @@ export function createPoller({
   const schedule = () => {
     clear();
     if (!running) return;
-    timer = setTimer(run, nextDelay(failures, calmSteps));
+    timer = setTimer(run, nextDelay(failures, calmSteps, paceMs));
   };
 
   const run = () => {

@@ -41,6 +41,10 @@ Minnet är valfritt och avstängt tills du slår på det. När det är på skick
 
 På jobbdatorn når containrarna (minnets anrop inräknade) bara företagets egen modellserver. Claude Desktop är ändå en extern tjänst: det som visas eller skrivs i samtalet, och namn, argument och resultat för de Sidekick-verktyg Claude anropar (uppgiftstitlar, kontaktnamn, datum), delas med Claude.
 
+## Det automationer läser
+
+När en automation läser din e-post eller andra sidor sparas fakta den antecknade, och etiketten som säger var de kom ifrån, som obetrodd text på din server. Sidekick tömmer dem 30 dagar efter att de antecknades; ett förslag som fortfarande går att besluta behåller det som det vilar på tills förslagets 14 dagar har gått. Vad ett förslag föreslog, och varför, raderas 30 dagar efter att du har beslutat om det, eller efter att det har gått ut; det som förslaget skapade finns kvar och kan fortfarande ångras. Körningens sammanfattning raderas inte av detta. Backuper som togs tidigare har kvar texten tills de tas bort.
+
 ## Ingen telemetri
 
 Sidekick skickar ingen telemetri och ingen statistik. Servern kontaktar bara de tjänster du själv ställer in: GitHub för inloggningen, en ntfy-server för påminnelser, en modellleverantör för minnet och, om du har slagit på dem, Anthropic för AI-steg du kör på servern och leverantören av kontrollmodellen. Ett steg körs bara när du trycker på Kör på en godkänd plan. Kontrollen fungerar annorlunda: när du väl har satt `SIDEKICK_AI_CHECK_PROVIDER` kontrollerar `ai-worker` det automationer föreslår utan att du trycker.

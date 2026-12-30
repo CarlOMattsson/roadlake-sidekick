@@ -6,12 +6,12 @@ closed (done at the Task's completion time) from what was done before it.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID
 
 from sidekick.shared.types import UNSET
-from sidekick.tasks.domain import TaskStatus
+from sidekick.tasks.domain import OpenStep, TaskStatus
 from sidekick.work.domain.ai_spec import Performer
 from sidekick.work.domain.steps import Action, ActionStatus, Step
 
@@ -24,6 +24,21 @@ class StepsChanged:
     actions: tuple[Action, ...] = ()
 
 
+def open_with_actions(
+    steps: Sequence[Step], actions_by_step: Mapping[UUID, Sequence[Action]]
+) -> tuple[tuple[Step, ...], tuple[Action, ...]]:
+    """What completing the Task closes: the open Steps, and the open Actions of those Steps."""
+
+    open_steps = tuple(step for step in steps if step.status is not TaskStatus.COMPLETED)
+    open_actions = tuple(
+        action
+        for step in open_steps
+        for action in actions_by_step.get(step.id, ())
+        if action.status is ActionStatus.OPEN
+    )
+    return open_steps, open_actions
+
+
 def close_with_task(
     steps: Sequence[Step], actions_by_step: Mapping[UUID, Sequence[Action]], *, now: datetime
 ) -> StepsChanged:
@@ -33,24 +48,18 @@ def close_with_task(
     for the owner's attention, since the Task it belongs to is done.
     """
 
-    closed_steps: list[Step] = []
-    closed_actions: list[Action] = []
-    for step in steps:
-        if step.status is TaskStatus.COMPLETED:
-            continue
-        closed_steps.append(
+    open_steps, open_actions = open_with_actions(steps, actions_by_step)
+    return StepsChanged(
+        tuple(
             step.update(
                 now=now,
                 status=TaskStatus.COMPLETED,
                 attention_requested=False if step.performer is Performer.AI else UNSET,
             )
-        )
-        closed_actions.extend(
-            action.complete(now=now)
-            for action in actions_by_step.get(step.id, ())
-            if action.status is ActionStatus.OPEN
-        )
-    return StepsChanged(tuple(closed_steps), tuple(closed_actions))
+            for step in open_steps
+        ),
+        tuple(action.complete(now=now) for action in open_actions),
+    )
 
 
 def reopen_with_task(
@@ -105,3 +114,41 @@ def reset_for_next_run(
             if action.status is ActionStatus.COMPLETED
         )
     return StepsChanged(tuple(reset_steps), tuple(reset_actions))
+
+
+def restore_closed(
+    steps: Sequence[Step],
+    actions_by_step: Mapping[UUID, Sequence[Action]],
+    *,
+    open_steps: Sequence[OpenStep],
+    open_action_ids: Sequence[UUID],
+    now: datetime,
+) -> StepsChanged:
+    """The Steps and Actions a completion closed, with exactly the state they had before.
+
+    Unlike `reopen_with_task` this works from what was recorded, so an AI Step also gets back
+    that it waited for the owner's attention.
+    """
+
+    recorded = {state.id: state for state in open_steps}
+    action_ids = set(open_action_ids)
+    restored_steps = tuple(
+        replace(
+            step,
+            status=state.status,
+            completed_at=state.completed_at,
+            status_before_completion=state.status_before_completion,
+            attention_requested=state.attention_requested,
+            updated_at=now,
+            version=step.version + 1,
+        )
+        for step in steps
+        if (state := recorded.get(step.id)) is not None
+    )
+    restored_actions = tuple(
+        action.update(now=now, status=ActionStatus.OPEN)
+        for step in steps
+        for action in actions_by_step.get(step.id, ())
+        if action.id in action_ids
+    )
+    return StepsChanged(restored_steps, restored_actions)

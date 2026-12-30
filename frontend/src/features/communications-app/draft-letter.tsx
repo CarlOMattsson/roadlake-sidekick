@@ -1,6 +1,6 @@
 import { useState, type ReactNode, type Ref } from "react";
 
-import { WebLink } from "../library-app/markdown-view";
+import { WebLink } from "../mcp-apps/ui/web-link";
 import { buttonClass } from "../mcp-apps/ui/button";
 import { ChevronDownIcon, LeaveIcon } from "../mcp-apps/ui/icons";
 import { breakable } from "./breakable";

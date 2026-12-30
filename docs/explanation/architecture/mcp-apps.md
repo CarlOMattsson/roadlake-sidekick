@@ -84,6 +84,10 @@ does not support them never calls them, and the room works the same. Claude's ho
 approval per call, name and schema limits) are in Anthropic's
 [app tools guide](https://claude.com/docs/connectors/building/mcp-apps/app-tools).
 
+The review of a triage run is the strictest case, since its decisions change Tasks. Its four tools
+(`current_triage_row`, `open_triage_row`, `go_to_triage_chapter`, `open_next_triage_check`) say where the owner is and
+move the view, with ids and counts only. None of them approves, changes or rejects a row.
+
 ## Review, privacy and sensitive workflows
 
 User-operated controls are kept separate from model-generated text. MCP tools are direct commands that the server

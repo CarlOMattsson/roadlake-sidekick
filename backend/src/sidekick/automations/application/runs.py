@@ -787,7 +787,8 @@ class AutomationRunService:
             run_open=run.open,
             max_suggestions=automation.spec.max_suggestions_per_run,
             already_recorded=run.suggestion_count,
-            datapoint_sources=source_infos(points),
+            # An emptied datapoint can carry no new proposal: there is no evidence left to show.
+            datapoint_sources=source_infos([p for p in points if p.purged_at is None]),
             usable_project_ids=self.store.usable_project_ids(session, owner_id, project_ids),
             existing_contact_email_keys=self.store.existing_contact_email_keys(
                 session, owner_id, emails

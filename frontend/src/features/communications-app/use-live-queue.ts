@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { createPoller, type Poller } from "./poller";
+import { useShownPoller } from "../mcp-apps/use-shown-poller";
 import { momentNow, serverClock, useServerAlarm } from "./server-clock";
 import { checkedSince } from "./sources";
 import {
@@ -53,13 +53,6 @@ export type LiveQueue = {
 
 /** The read that failed: a further page, or the list of a filter. */
 type Unread = "more" | { filter: QueueFilter };
-
-/** Whether a document is shown (not a background tab). */
-function documentShown(): boolean {
-  return (
-    typeof document === "undefined" || document.visibilityState !== "hidden"
-  );
-}
 
 /**
  * The queue of the room and its live refresh. `initial` is get_communications' answer that opened the room, if any;
@@ -215,7 +208,6 @@ export function useLiveQueue({
     if (active) void fetchQueue(filterRef.current);
   });
 
-  const poller = useRef<Poller | null>(null);
   const tick = useCallback(async (): Promise<"news" | "calm"> => {
     const poll = apiRef.current.poll;
     const held = queueRef.current;
@@ -248,38 +240,18 @@ export function useLiveQueue({
     return pollHadNews(answer) ? "news" : "calm";
   }, [read, readReviews, show]);
 
-  const [shown, setShown] = useState(documentShown);
-  useEffect(() => {
-    const onVisibility = () => setShown(documentShown());
-    const onFocus = () => poller.current?.kick();
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", onFocus);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", onFocus);
-    };
-  }, []);
-
   const ready = state.phase === "ready";
-  const live = active && shown && ready && api.poll !== undefined;
-  // The poller lives while the room is live; a new one starts at the base pace.
-  useEffect(() => {
-    if (!live) return undefined;
-    const running = createPoller({ tick });
-    poller.current = running;
-    running.start();
-    return () => {
-      running.stop();
-      poller.current = null;
-    };
-  }, [live, tick]);
+  const { kick, touch } = useShownPoller(
+    active && ready && api.poll !== undefined,
+    tick,
+  );
 
   const setFilter = useCallback(
     (filter: QueueFilter) => {
-      poller.current?.touch();
+      touch();
       void read(filter);
     },
-    [read],
+    [read, touch],
   );
   const loadMore = useCallback(() => {
     const first = queueRef.current;
@@ -324,8 +296,6 @@ export function useLiveQueue({
     },
     [show],
   );
-  const kick = useCallback(() => poller.current?.kick(), []);
-  const touch = useCallback(() => poller.current?.touch(), []);
 
   return {
     phase: state.phase,

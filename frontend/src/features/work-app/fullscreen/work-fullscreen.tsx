@@ -34,6 +34,7 @@ import {
   type WorkShellTab,
   type WorkTab,
 } from "../shell/work-shell";
+import { TriageEntryRow, type TriageEntry } from "../triage/triage-entry-row";
 import { UnsortedOpenRow, UnsortedView } from "../unsorted/unsorted-view";
 import { WorkView } from "../view/work-view";
 import { isOpenOver } from "./parts/tools-reducer";
@@ -96,6 +97,8 @@ export type WorkFullscreenProps = {
    * the host lacks is not offered: Sparade vyer (with its archived views) needs list_saved_work_views, Control list_trash.
    */
   supportsTool?: (name: string) => boolean;
+  /** The review of a triage run, when the host can show it: a quiet row over the Agenda while one waits. */
+  triage?: TriageEntry;
   /** The host's own settings: the ⋯ menu's last entry in Control's place (the phone's settings). */
   hostSettings?: HostSettingsEntry;
   /** A new value reads the shown lists again in place (tab, filters, scroll and typed text stay). */
@@ -128,6 +131,7 @@ export function WorkFullscreen({
   onOpenJournalEntry,
   onRoute,
   supportsTool,
+  triage,
   hostSettings,
   refreshKey,
   active = true,
@@ -486,6 +490,15 @@ export function WorkFullscreen({
               {search("agenda", agendaOpen)}
               {newTaskRow("agenda", agendaOpen)}
               {agendaOpen ? null : severalNote("agenda")}
+              {triage && onRoute ? (
+                <TriageEntryRow
+                  entry={triage}
+                  active={active && activeTab === "agenda"}
+                  refreshKey={refreshKey}
+                  hidden={agendaOpen}
+                  onRoute={onRoute}
+                />
+              ) : null}
               <RecentTasks
                 tasks={created}
                 labels={newTaskLabels}

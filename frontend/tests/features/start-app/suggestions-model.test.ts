@@ -19,6 +19,8 @@ import {
   sourceQuotes,
   suggestionIdOf,
   suggestionTitle,
+  suggestionValue,
+  addedLine,
   suggestionTrust,
   waitingCount,
   wholeGroup,
@@ -83,6 +85,17 @@ describe("a suggestion's title", () => {
   it("shows a line without the known prefix as it is", () => {
     expect(suggestionTitle("create_task", "Något annat", sv)).toBe(
       "Något annat",
+    );
+  });
+});
+
+describe("a decided card whose text has been erased", () => {
+  it("shows the state, not the server's English name of the effect", () => {
+    expect(suggestionValue("create_task", "Create task")).toBe("");
+    expect(addedLine("create_task", "Create task", sv)).toBe("Godkänt");
+    expect(addedLine("create_contact", "Create contact", en)).toBe("Approved");
+    expect(addedLine("create_task", "Create task: Ring Karin", sv)).toBe(
+      "Tillagd: Ring Karin",
     );
   });
 });

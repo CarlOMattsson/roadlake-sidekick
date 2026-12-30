@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo } from "react";
 
+import { appLocale } from "../app-locale";
 import { RoomSurfaceContext } from "./room-context";
 import {
   ShortcutRegistryContext,
@@ -94,6 +95,8 @@ export function shortcutKeyParts(binding: string, mac = isMac()): string[] {
     .flatMap((step) =>
       step.split("+").map((part) => {
         if (part === "Mod") return mac ? "⌘" : "Ctrl";
+        if (part === "Space")
+          return appLocale().startsWith("sv") ? "Mellanslag" : "Space";
         return keyNames[part] ?? part;
       }),
     );

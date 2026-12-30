@@ -74,6 +74,12 @@ should read and change); the [Scope reference](../reference/scopes.md) lists the
   send confirmation on, and never give the scope to a routine or a coding agent. The proof of your tap in the app tells
   OAuth, personal tokens and stdio apart, but not one personal token from another, so treat every token with
   `communications:write` as able to act in your name.
+- `tasks:propose`, together with `tasks:read`, lets Claude investigate your open tasks in a triage run and propose a
+  verdict for each. It changes no task: approving, changing and rejecting happen in the app and need `tasks:write`.
+  A blank setting includes it, also for a connector you added earlier, once the API has been restarted; nothing you
+  have to do again. A list of your own does not: add `tasks:propose` to it and recreate the API. A personal token never
+  gains a scope: to use this with one, make a new token. It holds only the scopes you name, so give it both
+  `--scope tasks:read` and `--scope tasks:propose`, and every other scope the old one had.
 - A local stdio process (Claude Desktop) is not limited by this setting: it holds every scope of the rooms that are on.
 
 After a change, recreate the API (`docker compose --env-file selfhost.env up -d --force-recreate api`). If Claude does

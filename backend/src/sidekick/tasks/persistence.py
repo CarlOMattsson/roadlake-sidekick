@@ -21,6 +21,7 @@ from sidekick.shared.errors import (
 )
 from sidekick.shared.observability import TelemetryPort
 from sidekick.shared.persistence.models import (
+    ContactRow,
     DomainRow,
     ProcessRow,
     ProjectRow,
@@ -224,6 +225,24 @@ class ProjectTaskStore:
         if row is None:
             raise NotFoundError("task not found")
         return task_from_row(row)
+
+    @staticmethod
+    def list_tasks_by_ids(
+        session: Session, owner_id: UUID, task_ids: tuple[UUID, ...]
+    ) -> list[Task]:
+        """Those of the Tasks that are not trashed (nor in a trashed parent), in no set order."""
+
+        if not task_ids:
+            return []
+        rows = session.scalars(
+            select(TaskRow).where(
+                TaskRow.owner_id == owner_id,
+                TaskRow.id.in_(task_ids),
+                TaskRow.trashed_at.is_(None),
+                task_parents_live(),
+            )
+        )
+        return [task_from_row(row) for row in rows]
 
     @staticmethod
     def list_tasks(
@@ -605,7 +624,18 @@ class ProjectTaskStore:
         return {row[0]: row[1] for row in rows}
 
     @staticmethod
-    def lock_tasks(session: Session, owner_id: UUID, task_ids: Iterable[UUID]) -> None:
+    def contact_exists(session: Session, owner_id: UUID, contact_id: UUID) -> bool:
+        """Whether the owner's Contact is still stored, archived and trashed ones included."""
+
+        found = session.scalar(
+            select(ContactRow.id).where(
+                ContactRow.id == contact_id, ContactRow.owner_id == owner_id
+            )
+        )
+        return found is not None
+
+    @staticmethod
+    def lock_tasks(session: Session, owner_id: UUID, task_ids: Iterable[UUID]) -> set[UUID]:
         """Row-lock the owner's Tasks among `task_ids` in id order, until the commit.
 
         A multi-Task write takes its locks here first, so two of them over the same Tasks lock in
@@ -614,13 +644,15 @@ class ProjectTaskStore:
         """
 
         ids = sorted(set(task_ids))
-        if ids:
-            session.execute(
-                select(TaskRow.id)
-                .where(TaskRow.owner_id == owner_id, TaskRow.id.in_(ids))
-                .order_by(TaskRow.id)
-                .with_for_update()
-            )
+        if not ids:
+            return set()
+        locked = session.scalars(
+            select(TaskRow.id)
+            .where(TaskRow.owner_id == owner_id, TaskRow.id.in_(ids))
+            .order_by(TaskRow.id)
+            .with_for_update()
+        )
+        return set(locked)
 
     @staticmethod
     def list_board_column_tasks(
@@ -808,3 +840,15 @@ class SqlTaskStore(ProjectTaskStore, RecordTagRelay, StoreBase):
         self, session: TxSession, owner_id: UUID, step_ids: tuple[UUID, ...]
     ) -> dict[UUID, Step]:
         return self._steps.list_live_steps_by_ids(session, owner_id, step_ids)
+
+    def list_steps_for_tasks(
+        self,
+        session: TxSession,
+        owner_id: UUID,
+        task_ids: tuple[UUID, ...],
+        per_task_limit: int = 1000,
+        include_archived: bool = False,
+    ) -> dict[UUID, list[Step]]:
+        return self._steps.list_steps_for_tasks(
+            session, owner_id, task_ids, per_task_limit, include_archived
+        )

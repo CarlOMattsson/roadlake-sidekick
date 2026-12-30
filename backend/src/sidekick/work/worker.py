@@ -13,6 +13,9 @@ from collections.abc import Callable
 from functools import partial
 from uuid import uuid4
 
+from sidekick.automations.persistence import SqlAutomationStore
+from sidekick.automations.retention import RetentionCounts
+from sidekick.automations.retention import purge as purge_automation_texts
 from sidekick.communications.persistence import SqlCommunicationStore
 from sidekick.communications.retention import (
     PURGE_SECONDS,
@@ -31,6 +34,9 @@ from sidekick.shared.persistence import create_session_factory
 from sidekick.shared.persistence.stores.base import IDEMPOTENCY_RETENTION, StoreBase
 from sidekick.shared.types import utc_now
 from sidekick.shared.worker_health import WorkerHeartbeat
+from sidekick.triage.persistence import SqlTriageStore
+from sidekick.triage.retention import TriageCounts
+from sidekick.triage.retention import purge as purge_triage_runs
 
 LOGGER = logging.getLogger("sidekick.work.worker")
 POLL_SECONDS = 30
@@ -41,6 +47,47 @@ def purge_communications(store: SqlCommunicationStore) -> PurgeCounts:
     """Erase expired Communications source context and old reviews; returns the counts."""
 
     return purge(store, utc_now)
+
+
+def purge_triage(store: SqlTriageStore) -> TriageCounts:
+    """Expire triage runs left open and erase the text of ended ones; returns the counts."""
+
+    return purge_triage_runs(store, utc_now)
+
+
+def tend_triage(store: SqlTriageStore) -> None:
+    """The timed step of triage (`triage.retention`). Logs counts only."""
+
+    counts = purge_triage(store)
+    if counts.runs_expired or counts.runs_purged:
+        LOGGER.info(
+            "triage runs tended",
+            extra={
+                "triage_runs_expired": counts.runs_expired,
+                "triage_runs_purged": counts.runs_purged,
+                "triage_items_purged": counts.items_purged,
+            },
+        )
+
+
+def purge_automations(store: SqlAutomationStore) -> RetentionCounts:
+    """Empty the text of old datapoints and suggestions; returns the counts."""
+
+    return purge_automation_texts(store, utc_now)
+
+
+def tend_automations(store: SqlAutomationStore) -> None:
+    """The timed step of automations (`automations.retention`). Logs counts only."""
+
+    counts = purge_automations(store)
+    if counts.datapoints or counts.suggestions:
+        LOGGER.info(
+            "automation texts purged",
+            extra={
+                "automation_datapoints_purged": counts.datapoints,
+                "automation_suggestions_purged": counts.suggestions,
+            },
+        )
 
 
 def prune_idempotency_records(store: StoreBase) -> int:
@@ -139,6 +186,12 @@ async def run_worker(*, once: bool = False) -> bool:
     communications_store = SqlCommunicationStore(
         create_session_factory(settings.database_url, timeouts=settings.database_timeouts)
     )
+    triage_store = SqlTriageStore(
+        create_session_factory(settings.database_url, timeouts=settings.database_timeouts)
+    )
+    automation_store = SqlAutomationStore(
+        create_session_factory(settings.database_url, timeouts=settings.database_timeouts)
+    )
     heartbeat = WorkerHeartbeat("automation")
     vault = build_vault_pass(container)
     if vault is not None:
@@ -168,6 +221,12 @@ async def run_worker(*, once: bool = False) -> bool:
         if time.monotonic() >= next_purge:
             next_purge = time.monotonic() + PURGE_SECONDS
             succeeded &= tend_communications(container, communications_store)
+            triage_step = partial(tend_triage, triage_store)
+            succeeded &= _succeeds("triage_retention", "triage retention failed", triage_step)
+            automation_step = partial(tend_automations, automation_store)
+            succeeded &= _succeeds(
+                "automation_retention", "automation retention failed", automation_step
+            )
         succeeded &= _succeeds("iteration", "automation worker iteration failed", run_processes)
         if vault is not None:
             run_vault = partial(vault.run, partial(heartbeat.beat, POLL_SECONDS))

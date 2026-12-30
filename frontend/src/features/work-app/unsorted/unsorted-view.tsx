@@ -30,7 +30,7 @@ import { taskPlaceLabelsFor } from "../tasks/task-place-labels";
 import { useToolSupport } from "../../mcp-apps/tool-support";
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import "./unsorted.css";
-import { ChevronRightIcon } from "../../mcp-apps/ui/icons";
+import { WorkOpenRow } from "../shared/open-row";
 import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
 import { rowReceipt, useUndoReceipts } from "../shared/use-undo-receipts";
 import {
@@ -525,11 +525,9 @@ export function UnsortedOpenRow({
   onOpen: () => void;
 }) {
   return (
-    <div className="work-unsorted-open-row">
-      <button type="button" className="work-unsorted-open" onClick={onOpen}>
-        {t.unsortedOpen(more ? `${count}+` : String(count))}
-        <ChevronRightIcon />
-      </button>
-    </div>
+    <WorkOpenRow
+      label={t.unsortedOpen(more ? `${count}+` : String(count))}
+      onOpen={onOpen}
+    />
   );
 }

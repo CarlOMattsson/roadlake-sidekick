@@ -59,7 +59,8 @@ export const ROOT_VIEW = "root";
  * start: root (the home view, get_start), suggestions (the suggestion inbox), suggestion (one suggestion, a record), decided (the receipt card of a decision or an undo, inline only),
  *   automations (the automations), automation (one automation with its approval, a record), priorities (the owner's
  *   priorities board), review (the day's review, one card at a time), facts (fact cards Claude proposes, the owner chooses).
- * work: agenda, board, hierarchy, task, project, process, changes (confirmation card), review (the review queue's card).
+ * work: agenda, board, hierarchy, task, project, process, changes (confirmation card), review (the review queue's card),
+ *   triage (a triage run: what Claude found about the open tasks, decided row by row).
  * journal: day, entry, card (one entry as a compact card), draft, pending.
  * contacts: list, contact (with context), compact (one contact record).
  * shopping: list, lists, batch (items just added or updated).
@@ -105,6 +106,7 @@ export const TOOL_ROUTES: Readonly<Record<string, Route>> = {
   get_process: work("process"),
   show_work_changes: work("changes"),
   get_review_queue: work("review"),
+  get_triage_run: work("triage"),
   // Contacts
   list_contacts: contacts("list"),
   get_contact_context: contacts("contact"),
@@ -266,6 +268,8 @@ export function routeForShape(structured: unknown): Route | undefined {
     isObj(data.bucket_counts)
   )
     return work("review");
+  // get_triage_run: the run is null when there is none, so the keys decide.
+  if ("run" in data && Array.isArray(data.chapters)) return work("triage");
   if (hasString(data.task, "id")) return work("task");
   const contact = data.contact;
   if (hasString(contact, "id")) {

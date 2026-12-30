@@ -462,6 +462,9 @@ class AiRunService:
         """Accepting completes the step and ticks the Actions the result reported as done."""
 
         now = self.clock.now()
+        if decision == "accept":
+            # Steps before Actions, as every writer of both; `_require_current_plan` holds the Task.
+            self.store.lock_step_tree(session, actor.user_id, run.task_id)
         step = self.store.get_step(session, actor.user_id, run.step_id)
         if decision == "accept" and run.result is not None:
             done = {item.action_id for item in run.result.checklist if item.done}

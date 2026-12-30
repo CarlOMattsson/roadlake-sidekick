@@ -1,5 +1,4 @@
-import { useLayoutEffect, useState } from "react";
-
+import { useWidthLayout } from "../mcp-apps/ui/use-width-layout";
 import type { Layout } from "./open-matter";
 
 /** From this width the queue has the matter beside it, and from the next the draft too (plan §6). */
@@ -12,25 +11,7 @@ export function layoutFor(width: number): Layout {
   return "one";
 }
 
-/**
- * The room's layout from its own width (the host reports a side panel as fullscreen, so the width decides, not the
- * mode). The panes are other markup, not only other CSS, so it is measured: a ResizeObserver on the room's root. One
- * column where nothing can be measured (a test without layout).
- */
+/** The room's layout from its own width; one column until it is measured. */
 export function useRoomWidth() {
-  // A callback ref: the root exists only in the full view, which an inline card may turn into.
-  const [root, ref] = useState<HTMLElement | null>(null);
-  const [layout, setLayout] = useState<Layout>("one");
-  useLayoutEffect(() => {
-    const element = root;
-    if (!element) return undefined;
-    const measure = () =>
-      setLayout(layoutFor(element.getBoundingClientRect().width));
-    measure();
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [root]);
-  return { ref, root, layout };
+  return useWidthLayout<Layout>(layoutFor, "one");
 }

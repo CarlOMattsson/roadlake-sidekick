@@ -394,7 +394,7 @@ export function SidekickShell({
   // Esc, so the host may leave fullscreen with it. While the unsaved question is open, Esc keeps editing.
   useShortcuts(
     { Escape: () => (ask ? keepEditing() : requestBack()) },
-    { enabled: keysOn && besideOpen && !helpOpen },
+    { enabled: keysOn && besideOpen && !helpOpen, overLayers: true },
   );
 
   const activeEntry = topOf(nav, nav.active);

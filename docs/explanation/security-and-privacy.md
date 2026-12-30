@@ -41,6 +41,10 @@ Memory is optional and off until you turn it on. When it is on, the Hindsight se
 
 On a work laptop, the containers (including memory's calls) reach only your company's own model server. Claude Desktop is still an external service: what is shown or typed in the conversation, and the names, arguments and results of the Sidekick tools Claude calls (task titles, contact names, dates), are shared with Claude.
 
+## What automations read
+
+When an automation reads your mail or pages, the facts it noted, and the label that says where they came from, are stored on your server as untrusted text. Sidekick empties them 30 days after they were noted; a suggestion that can still be decided keeps what it rests on until its 14 days are over. What a suggestion proposed, and why, is erased 30 days after you decided on it, or after it ran out; what it created stays, and can still be undone. This does not erase a run's summary. Backups taken earlier still hold the text until they are removed.
+
 ## No telemetry
 
 Sidekick sends no telemetry and no analytics. The server only contacts the services you set up yourself: GitHub for sign-in, an ntfy server for reminders, a model provider for memory and, if you turned them on, Anthropic for AI steps you run on the server and the provider of the check model. A step is run only when you press Run on an approved plan. The check is different: once you set `SIDEKICK_AI_CHECK_PROVIDER`, the `ai-worker` checks what automations propose without a press.

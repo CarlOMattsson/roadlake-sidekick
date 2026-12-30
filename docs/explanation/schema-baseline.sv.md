@@ -361,6 +361,14 @@ och utfallet. Den är märkt `contract` eftersom den byter ut villkor. Kör inte
 används: den känner inte till dem. Återrullningen vägrar köra så länge ett svar har bilagor eller ska lämnas som utkast,
 eller en leverans har lämnats som utkast, så migreringen är enkelriktad i praktiken. Se [Uppdatera](../operate/update.sv.md).
 
+## Migrering 142: granskningskörningar
+
+`142_triage_runs.py` är en additiv (expand) migrering med tre tabeller: `triage_runs`, `triage_items` och
+`triage_decisions`. De håller de avgöranden en AI föreslår om uppgifter tills ägaren har beslutat. Applikationsrollen
+får läsa, lägga till och uppdatera men inte radera. Automationsarbetaren tömmer text, länkar och pass 30 dagar efter att
+en körning avslutats; koder och digester finns kvar så länge uppgiften finns. Tabellerna ingår inte i ägarexporten. En
+återrullning tar bort de tre tabellerna. Ingen app och inget verktyg använder dem ännu.
+
 ## Ändra schemat: det incheckade fingeravtrycket
 
 `backend/tests/fixtures/baseline-catalogue.json` är schemats fingeravtryck: efter `yoyo apply` på en tom databas de
