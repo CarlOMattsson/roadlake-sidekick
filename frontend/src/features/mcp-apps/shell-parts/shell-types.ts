@@ -94,6 +94,11 @@ export type SidekickShellProps = {
    */
   registerBack?: (handler: (() => boolean) | undefined) => void;
   /**
+   * Told the room of the layer on top, at mount and at every change, for a host that opens a screen of its own over
+   * the rooms and names its Back after the one under it. The MCP entry does not pass it.
+   */
+  onRoom?: (room: RoomId) => void;
+  /**
    * A host that was away for a while (the Android app came back to the foreground) raises this number. Every layer then
    * counts as hidden for more than a minute: the one shown reads again in place at once, the others when they are shown.
    * The value at mount is not a request. The MCP entry does not pass it.

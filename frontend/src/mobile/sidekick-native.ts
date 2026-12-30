@@ -273,6 +273,12 @@ export type TestPushResult = {
 export type SharedText = { title: string; text: string; link?: string };
 
 /**
+ * Pictures another app shared to Sidekick: how many can be read with `readSharedPicture` (at most ten) and how many
+ * more were shared and left out. `id` names this share.
+ */
+export type SharedPictures = { id: number; count: number; left: number };
+
+/**
  * A photo added to a day from the phone. `photo` and `thumbnail` are base64 of the JPEG files the page already shrank
  * (photo-shrink.ts: at most 4 MiB and 128 KiB); the native side builds the multipart form of
  * `POST /companion/v1/journal/photos` from them, so the page needs no multipart of its own. `altText` is the caption.
@@ -410,10 +416,19 @@ export interface SidekickNativePlugin {
   /** Removes a failed write for good. `removed: false`: it was not there. */
   removeQueuedWrite(options: { key: string }): Promise<{ removed: boolean }>;
   /**
-   * The text another app shared to Sidekick, once: it is cleared as it is taken. `{}` when there is none. The page
-   * takes it when it can ask the owner what to make of it, so a share that arrives before pairing waits.
+   * The text or the pictures another app shared to Sidekick, once: it is cleared as it is taken. `{}` when there is
+   * none. The page takes it when it can ask the owner what to make of it, so a share that arrives before pairing waits.
    */
-  takeShare(): Promise<{ share?: SharedText }>;
+  takeShare(): Promise<{ share?: SharedText; pictures?: SharedPictures }>;
+  /**
+   * The base64 of one picture of a taken share. Rejects with `too_large` for more than 120 megapixels, and when the
+   * file cannot be read or is larger than 20 MiB. The bytes are the sender's own file: shrink before anything leaves
+   * the phone.
+   */
+  readSharedPicture(options: {
+    id: number;
+    index: number;
+  }): Promise<{ data: string }>;
   /**
    * Asks the owner for their fingerprint, or the screen lock as the fallback, before a decision the phone guards
    * (decision-confirm.ts). A check on this phone only: the server's checks (capability, ticket) are unchanged. Resolves
@@ -422,7 +437,7 @@ export interface SidekickNativePlugin {
   confirmDecision(options: { reason: ConfirmReason }): Promise<ConfirmResult>;
   /**
    * `pairingLost`: the server refused the credential (401); it is already removed. `queueChanged`: a run of the
-   * outbox ended (it may have sent queued purchases), so a room reads again. `shareReceived`: text was shared to the
+   * outbox ended (it may have sent queued purchases), so a room reads again. `shareReceived`: something was shared to the
    * running app; `takeShare` reads it.
    */
   addListener(

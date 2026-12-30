@@ -19,9 +19,11 @@ import { DayMoreButton, DayMorePanel, useDayMore } from "./day-more";
 import { weekRange } from "./day-strip";
 import type { FrameProps } from "./frame-props";
 import type { JournalLabels } from "./labels";
+import { usePhotoLayer } from "./photo-layer";
 import type { JournalFrame } from "./transport";
 import { useQueuedRecords } from "./use-queued-records";
 import { useStuck } from "./use-stuck";
+import { useThumbnails } from "./use-thumbnails";
 import { useWeekDays } from "./use-week-days";
 import { JournalViewSwitch } from "./view-switch";
 import { RoomHead } from "../mcp-apps/ui/room-head";
@@ -31,6 +33,7 @@ import { JournalAside } from "./day-read";
 import { dayStripLabelsEn, dayStripLabelsSv } from "./day-strip-labels";
 import { MonthRail } from "./month-rail";
 import { WeekDay, WeekGap } from "./week-day";
+import { WeekPhotos } from "./week-photos";
 import { weekGapText, weekSegments } from "./week-gaps";
 import "./week.css";
 
@@ -82,6 +85,8 @@ type WeekFrameProps = FrameProps & {
   onFilterTags?: (tags: string[]) => void;
   /** Present where the shell can open the Communications room: a matter in «Kommunikation» opens it. Absent: plain text. */
   onOpenMatter?: (id: string) => void;
+  /** A photo of `date` was removed or taken back: the day view's copy of that day is read again. */
+  onPhotosChanged: (date: string) => void;
 };
 
 /**
@@ -104,6 +109,7 @@ export function WeekFrame({
   control,
   onFilterTags,
   onOpenMatter,
+  onPhotosChanged,
 }: WeekFrameProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -125,6 +131,19 @@ export function WeekFrame({
   const title = weekTitle(start, t, today);
   const atThisWeek = start >= thisWeek;
   const rail = useSplitList();
+  const thumbnails = useThumbnails(transport.readPhoto);
+  const photos = usePhotoLayer({
+    transport,
+    labels: t,
+    thumbnails,
+    idsOf: (date) =>
+      (read.phase === "ready"
+        ? read.days.find((day) => day.journal_date === date)?.day_attachments
+            ?.ids
+        : undefined) ?? [],
+    fullscreen: true,
+    onChanged: onPhotosChanged,
+  });
   useEffect(() => {
     if (moves > 0) heading.current?.focus();
   }, [moves]);
@@ -154,7 +173,8 @@ export function WeekFrame({
         t: keys.thisWeek,
       },
     },
-    { enabled: true },
+    // An open photo is a layer over the week: the week does not step under it.
+    { enabled: !photos.viewer },
   );
 
   // The room head (Dag | Vecka with the tools, + where the owner can write).
@@ -253,6 +273,16 @@ export function WeekFrame({
                 tagVocabulary={vocabulary.suggestions}
                 onOpen={(id) => onOpen({ kind: "entry", id })}
                 onOpenMatter={onOpenMatter}
+                photos={
+                  transport.readPhoto && (
+                    <WeekPhotos
+                      date={segment.day.journal_date}
+                      layer={photos}
+                      thumbnails={thumbnails}
+                      labels={t}
+                    />
+                  )
+                }
               />
             );
           const wholeWeek = segments.length === 1;
@@ -271,6 +301,9 @@ export function WeekFrame({
         })}
     </>
   );
+
+  // A photo opened from the week takes the week's place; closing it returns to the week.
+  if (photos.viewer) return <article>{photos.viewer}</article>;
 
   // In a wide frame the list pane holds the calendar (the week filled) and the tag filter, and the week is read beside it.
   if (rail)

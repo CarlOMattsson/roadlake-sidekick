@@ -8,9 +8,9 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 /**
- * Reads which apps and channels interrupt, in shadow mode (#93): it calls nothing that removes, snoozes or changes a
- * notification, so Android delivers each one as if Sidekick were not installed (ADR-017). Every callback is guarded: a
- * failure here counts nothing and is otherwise without effect.
+ * Reads which apps and channels interrupt and, when the owner keeps a history, what they said, in shadow mode (#93): it
+ * calls nothing that removes, snoozes or changes a notification, so Android delivers each one as if Sidekick were not
+ * installed (ADR-017). Every callback is guarded: a failure here stores nothing and is otherwise without effect.
  */
 class AttentionListenerService : NotificationListenerService() {
     private val attention by lazy { Attention.get(this) }
@@ -27,7 +27,10 @@ class AttentionListenerService : NotificationListenerService() {
 
     private val flush = Runnable {
         writeScheduled = false
-        guard { attention.controller.flush() }
+        guard {
+            attention.controller.flush()
+            attention.history.flush()
+        }
     }
 
     override fun onListenerConnected() = guard {
@@ -47,13 +50,19 @@ class AttentionListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) = guard {
         if (!attention.supported) return@guard
         val notification = observe(sbn, rankingMap)
-        later { attention.controller.posted(notification) }
+        later {
+            attention.controller.posted(notification)
+            attention.history.posted(notification)
+        }
     }
 
     @SuppressLint("InlinedApi") // a constant; an older Android never sends this reason
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) = guard {
         val key = sbn.key
-        later { attention.controller.removed(key, reason == REASON_CLICK) }
+        later {
+            attention.controller.removed(key, reason == REASON_CLICK)
+            attention.history.removed(key, Removal.of(reason))
+        }
     }
 
     override fun onNotificationRankingUpdate(rankingMap: RankingMap) = guard {
@@ -69,7 +78,12 @@ class AttentionListenerService : NotificationListenerService() {
         attention.listener = null
         attention.worker.removeCallbacks(heartbeat)
         val granted = attention.accessGranted()
-        attention.worker.post { guard { attention.controller.disconnected(granted) } }
+        attention.worker.post {
+            guard {
+                attention.controller.disconnected(granted)
+                attention.history.disconnected(granted)
+            }
+        }
         // Android let go on its own (memory, an update): ask to be bound again.
         if (granted && !attention.controller.paused) attention.reconnect()
     }
@@ -94,6 +108,7 @@ class AttentionListenerService : NotificationListenerService() {
                     runCatching { observe(sbn, rankingMap) }.getOrNull()
                 }
                 attention.controller.connected(active)
+                attention.history.connected(active)
             }
         }
     }
@@ -106,6 +121,8 @@ class AttentionListenerService : NotificationListenerService() {
         var channelName: String? = null
         var parentChannelId: String? = null
         var conversationChannel = false
+        var conversationId: String? = null
+        var important = false
         if (ranked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = ranking.channel
             channelId = channel?.id
@@ -113,6 +130,9 @@ class AttentionListenerService : NotificationListenerService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 parentChannelId = channel?.parentChannelId
                 conversationChannel = channel?.conversationId != null
+                conversationId = channel?.conversationId ?: notification.shortcutId
+                    ?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ranking.isConversation }
+                important = channel?.isImportantConversation == true
             }
         }
         val extras = notification.extras
@@ -126,6 +146,8 @@ class AttentionListenerService : NotificationListenerService() {
             channelId = channelId,
             channelName = channelName,
             conversation = conversationChannel || (ranked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ranking.isConversation),
+            conversationId = conversationId,
+            important = important,
             parentChannelId = parentChannelId,
             postedChannelId = if (modern) notification.channelId else null,
             // containsKey reads no message.

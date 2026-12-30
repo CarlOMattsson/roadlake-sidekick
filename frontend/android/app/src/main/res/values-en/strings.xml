@@ -74,4 +74,12 @@
     <string name="attention_test_title">Test notification</string>
     <string name="attention_test_text">Does it reach your watch?</string>
     <string name="attention_unknown_app">Unknown app</string>
+
+    <!-- The digest of other apps' notifications (ADR-017): a count and nothing else. -->
+    <string name="channel_digest">Digest</string>
+    <plurals name="digest_title">
+        <item quantity="one">%d notification collected</item>
+        <item quantity="other">%d notifications collected</item>
+    </plurals>
+    <string name="digest_snooze">In 15 min</string>
 </resources>

@@ -124,6 +124,7 @@ function Harness({
       onShowDay={onShowDay}
       onAdd={onAdd}
       onOpen={vi.fn()}
+      onPhotosChanged={vi.fn()}
       transport={transport}
       labels={labels}
       moves={0}

@@ -520,7 +520,8 @@ def test_the_photo_operations_hold_the_scopes_of_their_tools() -> None:
     read = by_name["journal.photo_read"]
     assert read.application_scopes == frozenset(JOURNAL_PHOTO_TOOL_SCOPES["get_journal_photo"])
     assert read.capability == "companion:journal:read" and read.also is None
-    # The phone adds a photo and reads one back; it neither changes nor trashes one yet.
+    # The phone adds a photo and reads one back over its own routes; changing and removing one carry
+    # no file and are device tools.
     assert sorted(name for name in by_name if "photo" in name) == [
         "journal.photo_add",
         "journal.photo_read",
@@ -528,7 +529,7 @@ def test_the_photo_operations_hold_the_scopes_of_their_tools() -> None:
     specs = {
         item.operation: (item.method, item.path)
         for item in create_companion_router().specs
-        if "photo" in item.operation
+        if item.operation.startswith("journal.photo")
     }
     assert specs == {
         "journal.photo_add": ("POST", "/journal/photos"),

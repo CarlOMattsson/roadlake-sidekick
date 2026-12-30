@@ -37,7 +37,7 @@ class OverviewJsonTest {
 
     @Test
     fun `the page gets labels, numbers and closed words, and no package or channel id`() {
-        val json = overviewJson(Overview(true, Status.ACCESS_REVOKED, report), "Unknown app") { "Example Shop" }
+        val json = overviewJson(Overview(true, Status.ACCESS_REVOKED, report), AppNames({ "Unknown app" }) { "Example Shop" })
         assertEquals("access_revoked", json.getString("status"))
         assertEquals(4, json.getJSONObject("today").getInt("protected"))
         val row = json.getJSONArray("sources").getJSONObject(0)
@@ -54,7 +54,7 @@ class OverviewJsonTest {
 
     @Test
     fun `a phone that is too old says only that`() {
-        val json = overviewJson(Overview(false, Status.ACCESS_MISSING, null), "Unknown app") { it }
+        val json = overviewJson(Overview(false, Status.ACCESS_MISSING, null), AppNames({ "Unknown app" }) { it })
         assertFalse(json.getBoolean("supported"))
         assertEquals(0, json.getJSONArray("sources").length())
     }
@@ -62,8 +62,26 @@ class OverviewJsonTest {
     @Test
     fun `a channel without a name is left out rather than shown empty`() {
         val nameless = report.copy(sources = listOf(source.copy(channelName = null)))
-        val row = overviewJson(Overview(true, Status.COLLECTING, nameless), "Unknown app") { "x" }.getJSONArray("sources").getJSONObject(0)
+        val row = overviewJson(
+            Overview(true, Status.COLLECTING, nameless),
+            AppNames({
+                "Unknown app"
+            }) { "x" },
+        ).getJSONArray("sources").getJSONObject(0)
         assertTrue(!row.has("channel"))
+    }
+
+    @Test
+    fun `two apps with the same name have ids of their own, that do not say which they are`() {
+        val twin = report.copy(
+            sources = listOf(source, source.copy(id = "3c4d", packageName = "com.example.shop.two"), source.copy(id = "5e6f")),
+        )
+        val names = AppNames({ "Unknown app" }) { "Example Shop" }
+        val rows = overviewJson(Overview(true, Status.COLLECTING, twin), names).getJSONArray("sources")
+        val ids = (0 until 3).map { rows.getJSONObject(it).getString("appId") }
+        assertEquals(ids[0], ids[2])
+        assertTrue(ids[0] != ids[1])
+        assertFalse(rows.toString(), "com.example" in rows.toString())
     }
 
     @Test
@@ -71,7 +89,7 @@ class OverviewJsonTest {
         val overview = Overview(true, Status.COLLECTING, report)
         // Not visible to Sidekick, no label (Android then answers with the package name), and an empty one.
         for (found in listOf(null, "com.example.shop", " ")) {
-            val json = overviewJson(overview, "Unknown app") { found }
+            val json = overviewJson(overview, AppNames({ "Unknown app" }) { found })
             assertEquals("Unknown app", json.getJSONArray("sources").getJSONObject(0).getString("app"))
             assertFalse(json.toString(), "com.example.shop" in json.toString())
         }

@@ -219,7 +219,9 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
         # (D-076: by hand, no AI). A write answers with the text it wrote, so it needs the read
         # capability as well, and a text that cannot be sent is kept encrypted on the phone. Putting
         # a draft aside or finishing it is a one-way change (destructive), so it is an erase.
-        # The photo tools stay off devices: they go through the multipart photo routes.
+        # Adding and reading a photo stay off the gateway: they carry the files, over the multipart
+        # photo routes. Changing a caption and moving a photo to the trash or back carry none, so
+        # they are rows, under the Journal's write capability like trashing an entry.
         DeviceTool("list_journal_entries", "companion:journal:read"),
         DeviceTool("get_journal_entry", "companion:journal:read"),
         DeviceTool("get_journal_day", "companion:journal:read"),
@@ -268,6 +270,13 @@ DEVICE_TOOLS: Final[Mapping[str, DeviceTool]] = {
         ),
         DeviceTool(
             "finalize_journal_draft", "companion:journal:erase", also="companion:journal:read"
+        ),
+        DeviceTool(
+            "update_journal_photo", "companion:journal:write", also="companion:journal:read"
+        ),
+        DeviceTool("trash_journal_photo", "companion:journal:write", also="companion:journal:read"),
+        DeviceTool(
+            "restore_journal_photo", "companion:journal:write", also="companion:journal:read"
         ),
         # Shopping: the lists and their items. The watch holds `companion:shopping:read|write` for
         # the few routes it uses, so the gateway has capabilities of its own that it does not hold.
@@ -419,7 +428,7 @@ OPTIONAL_SCOPE_CAPABILITY: Final[Mapping[str, str]] = {
 DENIED_SCOPE: Final = (
     "Needs a scope no device holds (communications:deliver, ai:run, automation:run)."
 )
-PHOTO_BYTES: Final = "Photos go through the multipart photo routes, never through the gateway."
+PHOTO_BYTES: Final = "Photo files go through the multipart photo routes, never through the gateway."
 FILE_EXPORT: Final = "A file for download in Claude's app; a phone has no download to give it to."
 OWN_ROUTE: Final = (
     "The share sheet saves through its own route, which keeps the capture in the phone's "
@@ -436,12 +445,9 @@ _DENIED_SCOPE_TOOLS: Final = (
     "record_automation_results",
 )
 
-_PHOTO_TOOLS: Final = (
+_PHOTO_FILE_TOOLS: Final = (
     "add_journal_photo",
     "get_journal_photo",
-    "update_journal_photo",
-    "trash_journal_photo",
-    "restore_journal_photo",
 )
 
 _UNREVIEWED_WORK: Final = (
@@ -474,7 +480,7 @@ _UNREVIEWED_COMMUNICATIONS: Final = (
 
 NOT_ON_DEVICES: Final[Mapping[str, str]] = {
     **dict.fromkeys(_DENIED_SCOPE_TOOLS, DENIED_SCOPE),
-    **dict.fromkeys(_PHOTO_TOOLS, PHOTO_BYTES),
+    **dict.fromkeys(_PHOTO_FILE_TOOLS, PHOTO_BYTES),
     "export_automation_report_html": FILE_EXPORT,
     "export_library_vault": FILE_EXPORT,
     "capture_to_library": OWN_ROUTE,

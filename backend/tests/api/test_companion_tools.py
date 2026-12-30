@@ -442,6 +442,9 @@ def test_device_lists_the_tools_it_may_call_now(app: FastAPI) -> None:
         "update_step_action",
         "update_task_step",
         "write_journal_entry",
+        "restore_journal_photo",
+        "trash_journal_photo",
+        "update_journal_photo",
     }
 
 

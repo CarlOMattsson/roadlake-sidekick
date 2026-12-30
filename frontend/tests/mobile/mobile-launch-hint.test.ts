@@ -9,6 +9,7 @@ describe("parseLaunchHint", () => {
     ["", { view: "today" }],
     ["?view=today", { view: "today" }],
     ["?view=settings", { view: "settings" }],
+    ["?view=digest", { view: "digest" }],
     [`?view=task&id=${ID}`, { view: "task", id: ID }],
     [`view=task&id=${ID.toUpperCase()}`, { view: "task", id: ID }],
     [`?id=${ID}&view=task&utm=1`, { view: "task", id: ID }],

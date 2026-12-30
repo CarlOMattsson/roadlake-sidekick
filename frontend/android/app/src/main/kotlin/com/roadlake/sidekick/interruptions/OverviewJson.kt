@@ -8,10 +8,10 @@ import org.json.JSONObject
 
 /**
  * The report as the page gets it (frontend/src/mobile/attention-native.ts). Package names and channel ids stay on the
- * native side: a source is known by its opaque id, the app's [label] and the channel's name. An app whose name cannot be
- * read is [unknownApp].
+ * native side: a source is known by its opaque id, the app's name and opaque id ([apps]) and the channel's name. [about]
+ * adds what the owner has said about the source.
  */
-internal fun overviewJson(overview: Overview, unknownApp: String, label: (String) -> String?): JSONObject {
+internal fun overviewJson(overview: Overview, apps: AppNames, about: (SourceReport) -> JSONObject = { JSONObject() }): JSONObject {
     val report = overview.report
     return JSONObject()
         .put("supported", overview.supported)
@@ -19,7 +19,7 @@ internal fun overviewJson(overview: Overview, unknownApp: String, label: (String
         .put("since", report?.since)
         .put("today", totals(report?.today ?: Totals()))
         .put("week", totals(report?.week ?: Totals()))
-        .put("sources", JSONArray(report?.sources.orEmpty().map { source(it, appName(it.packageName, label(it.packageName), unknownApp)) }))
+        .put("sources", JSONArray(report?.sources.orEmpty().map { source(it, apps, about(it)) }))
         .put(
             "gaps",
             JSONArray(
@@ -30,18 +30,15 @@ internal fun overviewJson(overview: Overview, unknownApp: String, label: (String
         .put("storeProblem", report?.storeProblem == true)
 }
 
-/** Android answers with the package name for an app that has no label, and that must not cross either. */
-private fun appName(packageName: String, label: String?, unknownApp: String) =
-    label?.takeUnless { it.isBlank() || it == packageName } ?: unknownApp
-
 private fun totals(totals: Totals) = JSONObject()
     .put("received", totals.received)
     .put("interruptions", totals.interruptions)
     .put("protected", totals.protected)
 
-private fun source(source: SourceReport, app: String) = JSONObject()
+private fun source(source: SourceReport, apps: AppNames, json: JSONObject) = json
     .put("id", source.id)
-    .put("app", app)
+    .put("app", apps.name(source.packageName))
+    .put("appId", apps.id(source.packageName))
     .put("channel", source.channelName)
     .put("conversation", source.conversation)
     .put("today", totals(source.today))

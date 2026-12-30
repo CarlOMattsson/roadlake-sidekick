@@ -190,6 +190,7 @@ export function DayFrame({
       showReceipt({ message: receiptText(t.photosAdded) });
       rereadDay(frame, transport, mounted, onChange);
     },
+    onChanged: () => rereadDay(frame, transport, mounted, onChange),
   });
   const { canWrite, composing, created, addOpen } = write;
   const { clearCreated } = write;
@@ -271,7 +272,8 @@ export function DayFrame({
         t: keys.today,
       },
     },
-    { enabled: fullscreen },
+    // An open photo is a layer over the day: the day does not step under it.
+    { enabled: fullscreen && !photos.viewer },
   );
 
   // The `today` button shows only while the strip shows a week without today: in today's week the strip's own `today`
@@ -374,7 +376,6 @@ export function DayFrame({
   const openEntry = (id: string) =>
     afterForm(() => onOpen({ kind: "entry", id }));
   const photoBlock = !failedDate && !dayTags.filtered ? photos.block : null;
-  const hasPhotos = (page.day_attachments?.ids.length ?? 0) > 0;
 
   // A photo opened from the day is a layer: it takes the place of the day, and closing it returns to the day.
   if (photos.viewer) return <article>{photos.viewer}</article>;
@@ -523,7 +524,7 @@ export function DayFrame({
           <DaySummary day={page} fullscreen={fullscreen} labels={t} />
           {/* «Gjort» under the day's summary, or first on a day with notes and no summary. */}
           {(summaryShown || page.entries.length > 0) && done}
-          {hasPhotos && photoBlock}
+          {photos.present && photoBlock}
           {page.entries.length > 0 ? <h3>{t.entries}</h3> : null}
           {page.entries.length === 0 && (
             <>
@@ -558,7 +559,7 @@ export function DayFrame({
             </p>
           )}
           {page.next_cursor && <p role="status">{t.moreEntries}</p>}
-          {!hasPhotos && photoBlock}
+          {!photos.present && photoBlock}
         </>
       )}
       <ReceiptBar receipt={receipt} />

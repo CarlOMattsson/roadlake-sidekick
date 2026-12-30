@@ -1,7 +1,7 @@
 /**
  * What the interruptions screen says before Android's own setting opens (ADR-017 section 9): what is read, kept, left
- * alone and sent, what Android's warning will say, and two ways on, on to Android or back. The same facts stay
- * on the screen, folded, once access is given.
+ * alone and sent, what Android's warning will say, and two ways on, on to Android or back. It fits a phone's screen with
+ * the button in sight; the facts in full are folded under it, and stay on the screen that way once access is given.
  */
 import { useState } from "react";
 
@@ -17,11 +17,14 @@ export function AttentionIntro({
   attention,
   labels,
   locale,
+  history,
   onCancel,
 }: {
   attention: SidekickAttentionPlugin;
   labels: AttentionLabels;
   locale: AppLocale;
+  /** The history with text is on, from an earlier access. */
+  history: boolean;
   onCancel: () => void;
 }) {
   const [failure, run] = useAttentionAction();
@@ -30,7 +33,7 @@ export function AttentionIntro({
   return (
     <>
       <p className="mobile-settings__text">{labels.intro}</p>
-      <AttentionFacts labels={labels} />
+      <AttentionFacts facts={labels.shortFacts} history={history} />
       <p className="mobile-settings__text">{labels.androidWarns}</p>
       <div className="mobile-settings__actions mobile-attention__pair">
         <Button
@@ -57,26 +60,38 @@ export function AttentionIntro({
           placement="row"
         />
       ) : null}
-      <AttentionFold summary={labels.restrictedQuestion} open={tried}>
-        <p className="mobile-settings__text">{labels.restrictedSteps}</p>
-        <Button
-          variant="secondary"
-          onClick={() => run(() => attention.openAppInfo())}
-        >
-          {labels.openAppInfo}
-        </Button>
-      </AttentionFold>
+      <div>
+        <AttentionFold summary={labels.restrictedQuestion} open={tried}>
+          <p className="mobile-settings__text">{labels.restrictedSteps}</p>
+          <Button
+            variant="secondary"
+            onClick={() => run(() => attention.openAppInfo())}
+          >
+            {labels.openAppInfo}
+          </Button>
+        </AttentionFold>
+        <AttentionFold summary={labels.aboutHeading}>
+          <AttentionFacts facts={labels.facts} history={history} />
+        </AttentionFold>
+      </div>
     </>
   );
 }
 
-export function AttentionFacts({ labels }: { labels: AttentionLabels }) {
+export function AttentionFacts({
+  facts,
+  history = false,
+}: {
+  facts: AttentionLabels["facts"];
+  /** The history with text is on. */
+  history?: boolean;
+}) {
   return (
     <dl className="mobile-attention__facts">
-      {labels.facts.map((fact) => (
+      {facts.map((fact) => (
         <div key={fact.heading}>
           <dt>{fact.heading}</dt>
-          <dd>{fact.text}</dd>
+          <dd>{(history && fact.withHistory) || fact.text}</dd>
         </div>
       ))}
     </dl>

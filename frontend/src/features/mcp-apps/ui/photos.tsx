@@ -290,7 +290,7 @@ function Tiles({
 /**
  * One row of thumbnails: 64 on a journal card inline (the row takes 72 with its air), 40 on a day of the week view.
  * At most `max` tiles (4), the last one "+n" when there are more. Never wraps and never scrolls. 40 is drawn 40 and
- * taps 44: the target reaches 2 into the 8 between tiles on each side. Nothing is drawn without photos.
+ * taps 48: the target reaches 4 into the 8 between tiles on each side. Nothing is drawn without photos.
  */
 export function PhotoStrip({
   size = 64,

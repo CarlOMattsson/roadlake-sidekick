@@ -71,8 +71,8 @@ internal val TASK_ID = ActionParameters.Key<String>("task_id")
 internal object DeepLinks {
     const val TODAY_URI = "sidekick://open?view=today"
 
-    /** The settings, where the license row is (`launch-hint.ts`). */
-    const val SETTINGS_URI = "sidekick://open?view=settings"
+    /** The review of the collected notifications (`launch-hint.ts`). */
+    const val DIGEST_URI = "sidekick://open?view=digest"
 
     fun taskUri(taskId: String): String = "sidekick://open?view=task&id=$taskId"
 
@@ -80,7 +80,7 @@ internal object DeepLinks {
 
     fun task(context: Context, taskId: String): Intent = view(context, taskUri(taskId))
 
-    fun settings(context: Context): Intent = view(context, SETTINGS_URI)
+    fun digest(context: Context): Intent = view(context, DIGEST_URI)
 
     // Explicit (a component), so no other app can answer it and the activity needs no exported VIEW filter.
     fun view(context: Context, uri: String): Intent = Intent(context, MainActivity::class.java)

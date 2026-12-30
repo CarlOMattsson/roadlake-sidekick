@@ -1,56 +1,51 @@
 /**
  * The answer of the interruptions screen (attention-screen.tsx): two figures that say what each of them counts, then
- * the apps by how often they interrupted, each with a bar against the first. An app opens in place to its channels,
- * with the evidence of the week and the way to Android's own settings; the one worth changing first is already open.
- * The suggestions are words only.
+ * the apps by how often they interrupted, each with a bar against the first and where it stands. An app opens in place
+ * to its channels, with the evidence of the week; a channel leads to what can be done about it (attention-choices.tsx).
  */
 import { useId, useState } from "react";
 
-import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import { Button } from "@/features/mcp-apps/ui/button";
-import { ChevronDownIcon, LeaveIcon } from "@/features/mcp-apps/ui/icons";
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+} from "@/features/mcp-apps/ui/icons";
 import { Segmented } from "@/features/mcp-apps/ui/segmented";
-import { ErrorNotice } from "@/features/mcp-apps/ui/states";
 import type { AttentionLabels } from "./attention-labels";
+import { channelName, dayOf } from "./attention-names";
 import {
   REPORTED_SOURCES,
   type AttentionOverview,
   type AttentionSource,
-  type SidekickAttentionPlugin,
 } from "./attention-native";
 import {
   rankApps,
-  worstToChange,
+  standingOf,
   type AttentionPeriod,
   type RankedApp,
+  type Standing,
 } from "./attention-ranking";
 
 /** How many apps answer "what disturbs most" before the rest are asked for. */
 const FIRST_APPS = 5;
 
-export type AttentionListProps = {
-  attention: SidekickAttentionPlugin;
-  overview: AttentionOverview;
-  labels: AttentionLabels;
-  locale: AppLocale;
-  /** The one filled button of the screen is the worst channel's, unless something above the list needs it more. */
-  leads: boolean;
-};
-
 export function AttentionList({
-  attention,
   overview,
   labels,
-  locale,
-  leads,
-}: AttentionListProps) {
+  now,
+  onChoose,
+}: {
+  overview: AttentionOverview;
+  labels: AttentionLabels;
+  now: number;
+  /** Opens what can be done about a source. */
+  onChoose: (source: AttentionSource) => void;
+}) {
   const [period, setPeriod] = useState<AttentionPeriod>("week");
   const [all, setAll] = useState(false);
-  /** The apps the owner opened or closed; the others stand as the screen has them. */
-  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   const totals = overview[period];
-  const apps = rankApps(overview, period);
-  const worst = worstToChange(apps);
+  const apps = rankApps(overview, period, now);
   const loud = apps.filter((app) => app.interruptions > 0);
   const shown = all ? apps : loud.slice(0, FIRST_APPS);
   const capped = overview.sources.length >= REPORTED_SOURCES;
@@ -86,18 +81,17 @@ export function AttentionList({
         <ol className="mobile-attention__apps">
           {shown.map((app) => (
             <App
-              key={app.app}
-              attention={attention}
+              key={app.id}
               app={app}
               period={period}
               most={apps[0]!.interruptions}
-              open={chosen[app.app] ?? app === worst}
+              open={opened[app.id] === true}
               onToggle={(open) =>
-                setChosen((before) => ({ ...before, [app.app]: open }))
+                setOpened((before) => ({ ...before, [app.id]: open }))
               }
-              leads={leads && app === worst}
               labels={labels}
-              locale={locale}
+              now={now}
+              onChoose={onChoose}
             />
           ))}
         </ol>
@@ -115,11 +109,6 @@ export function AttentionList({
       {capped ? (
         <p className="mobile-settings__meta">
           {labels.capped(REPORTED_SOURCES)}
-        </p>
-      ) : null}
-      {loud.length > 0 ? (
-        <p className="mobile-settings__meta">
-          {worst ? labels.adviceBasis : labels.noAdvice}
         </p>
       ) : null}
       {totals.protected > 0 ? (
@@ -153,28 +142,26 @@ function Figure({
 }
 
 function App({
-  attention,
   app,
   period,
   most,
   open,
   onToggle,
-  leads,
   labels,
-  locale,
+  now,
+  onChoose,
 }: {
-  attention: SidekickAttentionPlugin;
   app: RankedApp;
   period: AttentionPeriod;
   most: number;
   open: boolean;
   onToggle: (open: boolean) => void;
-  leads: boolean;
   labels: AttentionLabels;
-  locale: AppLocale;
+  now: number;
+  onChoose: (source: AttentionSource) => void;
 }) {
   const panelId = useId();
-  const silence = app.couldSilence.length > 0;
+  const silence = app.suggested.length > 0;
   return (
     <li className="mobile-attention__app" data-silence={silence || undefined}>
       <h4 className="mobile-attention__name">
@@ -205,35 +192,29 @@ function App({
           <span className="mobile-attention__advice">
             {silence
               ? labels.couldSilence(
-                  app.couldSilence.map(
-                    (one) =>
-                      one.channel ??
-                      (app.sources.length > 1
-                        ? labels.otherChannel
-                        : undefined),
+                  app.suggested.map((one) =>
+                    app.sources.length > 1 || one.channel
+                      ? channelName(one, labels)
+                      : undefined,
                   ),
                 )
-              : app.leaveAlone
-                ? labels.leaveAlone(labels.reasons[app.leaveAlone])
-                : null}
+              : standingText(app.standing, now, labels)}
           </span>
         </button>
       </h4>
       <div id={panelId} className="mobile-attention__channels" hidden={!open}>
-        {silence ? (
-          <p className="mobile-settings__meta">{labels.silenceHow}</p>
-        ) : null}
         {app.sources.map((source) => (
           <Channel
             key={source.id}
-            attention={attention}
             source={source}
             period={period}
-            alone={app.sources.length === 1}
-            mixed={silence}
-            leads={leads && source === app.couldSilence[0]}
+            // One line for the app and one for each channel, unless the app's only channel would say the same again.
+            standing={
+              app.sources.length > 1 ? standingOf(source, now) : undefined
+            }
             labels={labels}
-            locale={locale}
+            now={now}
+            onChoose={onChoose}
           />
         ))}
       </div>
@@ -241,86 +222,60 @@ function App({
   );
 }
 
+/** A channel is one row to press: its name, what it did this week and where it stands. */
 function Channel({
-  attention,
   source,
   period,
-  alone,
-  mixed,
-  leads,
+  standing,
   labels,
-  locale,
+  now,
+  onChoose,
 }: {
-  attention: SidekickAttentionPlugin;
   source: AttentionSource;
   period: AttentionPeriod;
-  /** The app's only channel: its advice already stands in the app's row. */
-  alone: boolean;
-  /** Another of the app's channels could be silenced: this one says why it is not among them. */
-  mixed: boolean;
-  leads: boolean;
+  standing: Standing | undefined;
   labels: AttentionLabels;
-  locale: AppLocale;
+  now: number;
+  onChoose: (source: AttentionSource) => void;
 }) {
-  const [outcome, setOutcome] = useState<"opened" | "failed">();
-  const silence = source.advice === "could_collect";
-  const channel =
-    source.channel ??
-    (source.conversation
-      ? labels.conversations
-      : alone
-        ? undefined
-        : labels.otherChannel);
-
-  function openSettings() {
-    setOutcome(undefined);
-    attention.openSourceSettings({ id: source.id }).then(
-      (result) => setOutcome(result.opened ? "opened" : "failed"),
-      () => setOutcome("failed"),
-    );
-  }
-
   return (
-    <div className="mobile-attention__channel">
-      <div className="mobile-attention__words">
-        {channel && !(alone && silence) ? <h5>{channel}</h5> : null}
-        <p className="mobile-settings__meta">
+    <button
+      type="button"
+      className="mobile-attention__channel"
+      onClick={() => onChoose(source)}
+    >
+      <span className="mobile-attention__words">
+        <span className="mobile-attention__channel-name">
+          {channelName(source, labels)}
+        </span>{" "}
+        <span className="mobile-attention__advice">
           {labels.evidence(source.week, source.opened, period === "today")}
-        </p>
-        {mixed && source.advice !== "could_collect" ? (
-          <p className="mobile-settings__meta">
-            {labels.leaveAlone(labels.reasons[source.advice])}
-          </p>
+        </span>{" "}
+        {standing ? (
+          <span className="mobile-attention__advice">
+            {standingText(standing, now, labels)}
+          </span>
         ) : null}
-        {source.conversation ? (
-          <p className="mobile-settings__meta">
-            {labels.conversationsTogether}
-          </p>
-        ) : null}
-      </div>
-      <Button
-        variant={silence ? (leads ? "primary" : "secondary") : "quiet"}
-        className="mobile-attention__out"
-        aria-label={labels.channelSettingsFor(
-          source.channel ? `${source.app}, ${source.channel}` : source.app,
-        )}
-        onClick={openSettings}
-      >
-        {labels.channelSettings}
-        <LeaveIcon />
-      </Button>
-      {outcome === "opened" ? (
-        <p role="status" className="mobile-settings__meta">
-          {labels.changedNote}
-        </p>
-      ) : null}
-      {outcome === "failed" ? (
-        <ErrorNotice
-          locale={locale}
-          message={labels.settingsFailed}
-          placement="row"
-        />
-      ) : null}
-    </div>
+      </span>
+      <ChevronRightIcon />
+    </button>
   );
+}
+
+/** Why nothing is suggested: the owner's rule, a change made not long ago, or what the counts say. */
+function standingText(
+  standing: Standing,
+  now: number,
+  labels: AttentionLabels,
+): string {
+  switch (standing.kind) {
+    case "suggest":
+      return labels.couldSilence([]);
+    case "rule":
+      return labels.guide.outcomes[standing.outcome].state;
+    case "opened":
+      return labels.guide.openedOn(dayOf(standing.at, now, labels));
+    case "leave":
+      return labels.leaveAlone(labels.reasons[standing.reason]);
+  }
 }

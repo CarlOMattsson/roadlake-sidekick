@@ -84,3 +84,29 @@ class LeakTest {
         }
     }
 }
+
+/** NB-09 with the history on: its text is in the sealed files and nowhere else, and never in a log. */
+class HistoryLeakTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    @Test
+    fun `no text reaches the log, the counts or a digest's post, also when writes and reads fail`() {
+        val harness = HistoryHarness(folder.newFolder("history"))
+        harness.on()
+        harness.post(text = "MARK-BODY")
+        harness.history.posted(observed(key = "broken", content = { throw IllegalStateException("MARK-FAIL") }))
+        harness.history.flush()
+        val day = harness.ciphers.keys.single { it.startsWith("day_") }
+        harness.ciphers.getValue(day).failWrites = true
+        harness.post("two", text = "MARK-MORE", change = MINUTE)
+        harness.history.flush()
+        harness.run()
+        harness.ciphers.getValue(day).failWrites = false
+        harness.ciphers.getValue(day).unavailable = true
+        harness.newProcess().digest()
+        val said = harness.logged.joinToString() + harness.shown.joinToString() + harness.preferences.lastEventAt
+        assertTrue("MARK-" !in said)
+        assertTrue(harness.logged.isNotEmpty())
+    }
+}

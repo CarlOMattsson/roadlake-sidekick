@@ -16,7 +16,7 @@ function wrapped(tool: string, structured: unknown) {
 }
 
 describe("the Journal, Shopping and Repetition tools of the device tool gateway (ADR-016)", () => {
-  it("offers the tools the room's own routes do not answer, and never a photo", () => {
+  it("offers the tools the room's own routes do not answer, and never a photo's file", () => {
     const transport = new CompanionRoomTransport(fakeNative(() => ok({})));
     for (const name of [
       "get_daily_journal_summary",
@@ -38,12 +38,15 @@ describe("the Journal, Shopping and Repetition tools of the device tool gateway 
       expect(GATEWAY_TOOLS).toContain(name);
       expect(transport.supportsTool(name)).toBe(true);
     }
-    for (const name of [
-      "add_journal_photo",
-      "get_journal_photo",
-      "update_journal_photo",
-    ])
+    // A photo's files have routes of their own; its caption and its removal carry none.
+    for (const name of ["add_journal_photo", "get_journal_photo"])
       expect(GATEWAY_TOOLS).not.toContain(name);
+    for (const name of [
+      "update_journal_photo",
+      "trash_journal_photo",
+      "restore_journal_photo",
+    ])
+      expect(GATEWAY_TOOLS).toContain(name);
     // The Start room offers its repetition once the card and the answer are there.
     expect(createReviewTransport(transport).offered).toBe(true);
   });

@@ -21,7 +21,7 @@ import {
 } from "./library-fixtures";
 import { cutBesideApprove } from "./cut-text";
 import {
-  effectiveTargetSize,
+  effectiveTargetSizes,
   settled,
   simulatedHostState,
 } from "./mcp-host-fixture";
@@ -55,19 +55,25 @@ async function sound(page: Page, app: FrameLocator) {
     viewport: window.innerWidth,
   }));
   expect(size.width).toBeLessThanOrEqual(size.viewport);
-  for (const control of await app
-    .locator(
-      ":is(.sidekick-library, .sidekick-start) :is(button, [role=switch], a.sk-btn):visible",
-    )
-    .all()) {
-    // A link between the words of a text has the size of its words (WCAG 2.5.8, inline).
-    if (await control.evaluate((node) => node.closest(".lib-md") !== null))
-      continue;
-    const target = await effectiveTargetSize(control);
-    expect(target!.height, await control.innerText()).toBeGreaterThanOrEqual(
-      43.5,
-    );
-  }
+  // All controls are read in two round trips, not one per control: the names and the targets come back as two lists
+  // in the same order.
+  const controls = app.locator(
+    ":is(.sidekick-library, .sidekick-start) :is(button, [role=switch], a.sk-btn):visible",
+  );
+  const [names, targets] = await Promise.all([
+    controls.evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        text: (node as HTMLElement).innerText,
+        // A link between the words of a text has the size of its words (WCAG 2.5.8, inline).
+        inText: node.closest(".lib-md") !== null,
+      })),
+    ),
+    effectiveTargetSizes(controls),
+  ]);
+  names.forEach(({ text, inText }, at) => {
+    if (inText) return;
+    expect(targets[at]!.height, text).toBeGreaterThanOrEqual(43.5);
+  });
   const axe = await new AxeBuilder({ page })
     .include("iframe")
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
@@ -77,11 +83,10 @@ async function sound(page: Page, app: FrameLocator) {
   ).toEqual([]);
 }
 
+// The lists and a source are two tests, so that each one stays well inside its time limit on a loaded machine.
 for (const theme of ["light", "dark"] as const)
-  for (const width of [320, 390, 1200])
-    test(`the lists and a source at ${width} px (${theme})`, async ({
-      page,
-    }) => {
+  for (const width of [320, 390, 1200]) {
+    test(`the lists at ${width} px (${theme})`, async ({ page }) => {
       const { app, failures, networkRequests } = await openLibrary(page, {
         width,
         theme,
@@ -97,7 +102,15 @@ for (const theme of ["light", "dark"] as const)
       ).toBeVisible();
       await shot(page, app, `home-${width}-${theme}`);
       await sound(page, app);
+      expect(failures).toEqual([]);
+      expect(networkRequests()).toBe(0);
+    });
 
+    test(`a source at ${width} px (${theme})`, async ({ page }) => {
+      const { app, failures, networkRequests } = await openLibrary(page, {
+        width,
+        theme,
+      });
       await app.getByRole("button", { name: /^Varför sömnen/ }).click();
       await expect(
         app.getByRole("heading", { level: 2, name: rows.sleep.title }),
@@ -108,6 +121,7 @@ for (const theme of ["light", "dark"] as const)
       expect(failures).toEqual([]);
       expect(networkRequests()).toBe(0);
     });
+  }
 
 test("a hostile text is drawn as text: no script, no image, no javascript: link", async ({
   page,

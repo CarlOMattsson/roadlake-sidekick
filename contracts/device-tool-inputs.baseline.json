@@ -4164,6 +4164,24 @@
     ],
     "type": "object"
   },
+  "restore_journal_photo": {
+    "additionalProperties": false,
+    "properties": {
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "photo_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "photo_id",
+      "expected_version"
+    ],
+    "type": "object"
+  },
   "restore_saved_work_view": {
     "additionalProperties": false,
     "properties": {
@@ -6541,6 +6559,24 @@
     ],
     "type": "object"
   },
+  "trash_journal_photo": {
+    "additionalProperties": false,
+    "properties": {
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "photo_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "photo_id",
+      "expected_version"
+    ],
+    "type": "object"
+  },
   "trash_review_fact": {
     "additionalProperties": false,
     "properties": {
@@ -7411,6 +7447,153 @@
     },
     "required": [
       "entry_id",
+      "expected_version"
+    ],
+    "type": "object"
+  },
+  "update_journal_photo": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "additionalProperties": false,
+        "description": "update_journal_photo input: an omitted or null field stays; `clear` empties one.",
+        "properties": {
+          "alt_text": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "description": "Where the photo was taken: degrees (WGS 84) and, when known, a place name.",
+                "properties": {
+                  "lat": {
+                    "maximum": 90,
+                    "minimum": -90,
+                    "type": "number"
+                  },
+                  "lon": {
+                    "maximum": 180,
+                    "minimum": -180,
+                    "type": "number"
+                  },
+                  "name": {
+                    "anyOf": [
+                      {
+                        "maxLength": 120,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "lat",
+                  "lon"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orientation": {
+            "anyOf": [
+              {
+                "maximum": 8,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 20,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "clear": {
+        "anyOf": [
+          {
+            "description": "Fields to empty, by name; not also in changes.",
+            "items": {
+              "enum": [
+                "alt_text",
+                "taken_at",
+                "location",
+                "camera",
+                "orientation"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "expected_version": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "photo_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "photo_id",
+      "changes",
       "expected_version"
     ],
     "type": "object"

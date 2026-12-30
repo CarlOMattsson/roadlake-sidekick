@@ -1,6 +1,7 @@
 # ADR-018: Health data is a small, separate, consented store that can be deleted for good, and it never changes a plan by itself
 
-- Status: Proposed, 2026-12-28, for [issue #82](https://github.com/CarlOMattsson/roadlake-sidekick/issues/82) in the epic
+- Status: Accepted, 2026-12-30, by the owner, with the categories and the daily questions of the same date. Proposed
+  2026-12-28 for [issue #82](https://github.com/CarlOMattsson/roadlake-sidekick/issues/82) in the epic
   [#81](https://github.com/CarlOMattsson/roadlake-sidekick/issues/81) ("Health-aware days"). When accepted it extends
   ADR-005 (a Health Connect reader in the app, and queued writes that are dropped instead of kept), ADR-006 (what an
   idempotency record may hold), ADR-007 (two scopes and three device capabilities) and ADR-008 (a kind that memory never
@@ -43,14 +44,37 @@ Facts this record rests on:
 
 | Category | What it is | Group |
 | --- | --- | --- |
-| `sleep`, `steps`, `resting_heart_rate`, `hrv` | Read through Health Connect | Measured |
+| `sleep`, `resting_heart_rate`, `hrv` | Read through Health Connect: the night | Measured |
+| `steps`, `distance`, `active_minutes`, `exercise` | Read through Health Connect: movement during the day | Measured |
 | `google_scores` | The finished scores the owner types in or confirms from a screenshot (#90) | Owner-supplied |
-| `check_ins` | The owner's answers to the four questions | Own answers |
+| `check_ins` | The owner's answers to the daily questions and to the four questions | Own answers |
 | `pace_history` | Which pace the owner chose on past days (#89) | Own answers |
 
 A derived value (an average, a comparison, a pattern) belongs to every category it was computed from and is computed when
 it is read, never stored. **Today's pace is not in the table**: it is a setting for the day under section 10. It becomes
 health data when a history of it is kept.
+
+**Movement.** `active_minutes` is Health Connect's activity intensity where the phone has it, otherwise the length of the
+recorded exercise sessions, and a closed code says which: the two are never mixed in one comparison. `exercise` is the
+number of sessions, their total minutes and their kinds from a short closed list (walk, run, cycle, strength, swim, other):
+no route, title, note or time of day. Left out because no feature needs them: weight, body fat, blood values, temperature,
+breathing rate, periods, food, routes and continuous heart rate.
+
+**The daily questions.** Besides the four questions the owner can be asked two short pairs a day, each item answered with one
+tap from 1 to 5 with every step labelled: in the *morning* how they slept and how energetic they feel, in the *evening* how
+the day has been overall and how stressed they have felt. A midday pair is off until they choose it. General wellbeing and
+energy are asked apart, because one question about both cannot be read afterwards. Any item can be skipped, and one is enough.
+
+- The questions are versioned data, and an answer keeps the version it was given to. Answers to different versions are not
+  put in one comparison. They are Sidekick's own wording, not a validated scale, and the app does not claim otherwise.
+- The phone asks with a notification of its own that carries only the question, never an earlier answer; it is scheduled on
+  the phone, so nothing is sent through a push service. It disappears after at most three hours, is not repeated, and is
+  never called missed. After three days without an answer only the evening pair is asked, after seven more nothing is,
+  until the owner turns it on again.
+- In the morning the app shows last night's measured sleep after the question is answered, skipped or gone, so that the
+  number does not colour the answer.
+- A row holds the day and the part of the day (morning, midday, evening), not the time.
+- Nothing that reads as a pattern is shown before there are 60 days with both values, and then with its sample size (#89).
 
 **Why.** A comparison with the owner's average reveals the same thing as the numbers behind it, and a stored derivative is
 the copy that survives a deletion. A closed set makes "delete my sleep" and every test below finite.
@@ -60,7 +84,8 @@ the copy that survives a deletion. A closed set makes "delete my sleep" and ever
 
 ### 2. Granularity and what stays on the phone
 
-**Decision.** The server holds at most one row per owner, category and calendar day, and one per check-in. A row holds the
+**Decision.** The server holds at most one row per owner, category and calendar day, and one per check-in (at most one
+daily pair per part of the day). A row holds the
 day (for sleep, the day the owner woke up, in the owner's time zone), the value, a closed code for what it means (recorded
 session or determined time asleep), the source app, when the phone read it and when the server stored it. It holds no
 bedtime or wake-up time, stages, samples, naps, Health Connect record ids or free text. A missing value is absent, never
@@ -195,6 +220,12 @@ showing the data is not. The cost for the owner is one question after a restore,
 - Never: automations, the server's own AI steps, webhooks and their providers. No such actor is given a health scope, and no
   prompt the server builds contains a health value.
 
+- **A work installation has none of it by default.** One setting turns the health features on for an instance: on in an
+  ordinary installation (each purpose still waits for its own consent), off in the work profile
+  ([work laptop](../../start/work-laptop.md)). Off means that no room, line, question, tool, scope or route is offered, and
+  existing data is held, not deleted. Data never moves between a private and a work instance, and a phone paired to both
+  sends health data only to the one that gave the consent.
+
 **Why.** Talking about the day with full context is a large part of the point, and D-060 already lets Claude read what the
 owner has given it. But what Claude reads leaves for the model provider and may stay in the host's history, where Sidekick
 can delete nothing. That is a separate decision from storing a number on one's own server.
@@ -307,7 +338,7 @@ by the maintainers, not legal advice.
 
 **Decision.** Measured data may be shown to Claude in the APK distributed today, after the separate consent of section 4 that names
 the model provider as the recipient. Two brakes: an operator setting turns off the measured categories on MCP whatever the
-consent says, and a build for Google Play does not offer that consent until Google has answered. Both touch the four measured
+consent says, and a build for Google Play does not offer that consent until Google has answered. Both touch the measured
 categories only. Check-in answers, the pace and scores the owner types do not come from Health Connect and stay readable. The check is
 repeated before a store listing and whenever a data type is added.
 
@@ -331,7 +362,7 @@ another way of distribution. Routing it as "the owner's own answer" to get aroun
 | HD-09 | Without the capability, for another owner, with a watch credential or an automation's actor: refused. Without consent: `not_shared`. | 7 | #83, #86 |
 | HD-10 | No health context imports a write of another feature, and only the pace reaches ranking and reminders. | 9 | #84, #87, #88 |
 | HD-11 | Memory documents cannot hold health data; a derived result disappears with either of its inputs. | 1, 9 | #83, #89 |
-| HD-12 | The brake for measured data hides exactly the four measured categories from MCP. | 11 | #86 |
+| HD-12 | The brake for measured data hides exactly the measured categories from MCP. | 11 | #86 |
 | HD-13 | The app works as before without Health Connect. | Context | #85 |
 
 ## What this does not guarantee

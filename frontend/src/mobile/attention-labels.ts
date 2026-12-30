@@ -1,4 +1,12 @@
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
+import {
+  attentionGuideLabelsFor,
+  type AttentionGuideLabels,
+} from "./attention-guide-labels";
+import {
+  attentionCollectLabelsFor,
+  type AttentionCollectLabels,
+} from "./attention-collect-labels";
 import type {
   AttentionAdvice,
   AttentionGapReason,
@@ -13,15 +21,28 @@ import type {
  * An interruption is a sound or a vibration, a notification is one that came, with or without. One notification can
  * sound more than once, so the two numbers are never written as a part of each other ("12 of 20").
  */
+export type AttentionFact = {
+  heading: string;
+  text: string;
+  /** What is true instead while the history with text is on. */
+  withHistory?: string;
+};
+
 export type AttentionLabels = {
   dateLocale: string;
+  /** What the owner can do: the next source, the rules and the way back. */
+  guide: AttentionGuideLabels;
+  /** Keeping text for the digest. */
+  collect: AttentionCollectLabels;
   /** The row in the settings and the screen's title. */
   title: string;
   loading: string;
   failed: string;
   unsupported: string;
   intro: string;
-  facts: readonly { heading: string; text: string }[];
+  /** The same facts at a glance, short enough to be read with the button in sight; the whole of them is one tap away. */
+  shortFacts: readonly AttentionFact[];
+  facts: readonly AttentionFact[];
   /** What Android's own warning says, and why it says more than Sidekick does. */
   androidWarns: string;
   openAccess: string;
@@ -58,8 +79,6 @@ export type AttentionLabels = {
   receivedMeaning: string;
   protected: (count: number) => string;
   sourcesHeading: string;
-  adviceBasis: string;
-  noAdvice: string;
   noneLoud: { today: string; week: string };
   /** `capped` when the phone may have more apps than it sent. */
   showAll: (count: number, capped: boolean) => string;
@@ -72,19 +91,21 @@ export type AttentionLabels = {
   reasons: Record<Exclude<AttentionAdvice, "could_collect">, string>;
   /** An app's one row for its conversations and whatever else is counted without a channel. */
   conversations: string;
-  conversationsTogether: string;
   /** An app's notifications outside its named channels, beside those that have a name. */
   otherChannel: string;
+  /** A channel that the app gave no name. */
+  unnamedChannel: string;
   /**
    * Always the seven days, which the suggestion rests on; `named` says so, while today's numbers are shown. A row can
    * have sounded without a notification of its own (a group's summary): then only that is said.
    */
   evidence: (week: AttentionTotals, opened: number, named: boolean) => string;
   silenceHow: string;
-  channelSettings: string;
-  channelSettingsFor: (name: string) => string;
-  changedNote: string;
+  /** The same for what is counted without a channel, where Android opens the app's settings. */
+  wholeAppHow: string;
   settingsFailed: string;
+  /** The app a collected notification came from. */
+  appFailed: string;
   gapsSummary: (count: number) => string;
   gapsHelp: string;
   gapReasons: Record<AttentionGapReason, string>;
@@ -113,28 +134,52 @@ export type AttentionLabels = {
 
 const sv: AttentionLabels = {
   dateLocale: "sv-SE",
+  guide: attentionGuideLabelsFor("sv"),
+  collect: attentionCollectLabelsFor("sv"),
   title: "Avbrott",
   loading: "Läser…",
   failed: "Avbrotten kunde inte läsas.",
   unsupported: "Det här kräver Android 10 eller nyare.",
   intro:
-    "Se vilka appar som stör mest. Sidekick räknar, och efter en vecka syns ett mönster.",
+    "Se vilka appar som stör mest och tysta dem i Android. Efter en vecka syns ett mönster.",
+  shortFacts: [
+    {
+      heading: "Läses",
+      withHistory:
+        "App, kanal, ljud, om du öppnade den, och texten. Samtal, larm, bank, säkerhet och det du skyddar läses bara för stunden eller inte alls.",
+      text: "App, kanal, ljud och om du öppnade den. Texten läses bara för stunden, för att känna igen koder, banker och konversationer.",
+    },
+    {
+      heading: "Sparas",
+      withHistory:
+        "Antal tills du raderar dem, och text, rubriker och avsändare i högst 30 dagar, för du har slagit på det. Allt krypterat i telefonen.",
+      text: "Bara antal, krypterat i telefonen tills du raderar dem. Text och avsändare sparas bara om du själv slår på det senare.",
+    },
+    {
+      heading: "Rörs inte",
+      text: "Ingen avisering tas bort, fördröjs eller ändras. Inget skickas till servern eller till Claude.",
+    },
+  ],
   facts: [
     {
       heading: "Läses",
+      withHistory:
+        "Vilken app och kanal (typ av avisering) det gäller, om den lät eller vibrerade och om du öppnade den. Dessutom text, rubrik och avsändare, som sparas för att du har slagit på det. I sådant som inte får sparas läses de högst för stunden, för att känna igen det, och i det du själv skyddar inte alls.",
       text: "Vilken app och kanal (typ av avisering) det gäller, om den lät eller vibrerade och om du öppnade den. Text och namn i den läses bara för stunden, för att känna igen koder, banker, säkerhet och konversationer.",
     },
     {
       heading: "Sparas",
-      text: "Antal aviseringar, avbrott och öppnade per dag, app och kanal, och tider då inget räknades. Allt ligger krypterat i den här telefonen tills du raderar det.",
+      text: "Antal aviseringar, avbrott och öppnade per dag, app och kanal, och tider då inget räknades. Dessutom dina regler och vilka inställningar du öppnat i Android härifrån, med appens och kanalens namn. Allt ligger krypterat i den här telefonen tills du raderar det.",
     },
     {
-      heading: "Sparas inte",
-      text: "Text, rubriker och avsändare. Konversationer räknas bara per app, eftersom deras kanal ofta heter som en person. Den känns igen på ett avtryck, inte på namnet. Döper en app någon annan kanal efter en person kan det namnet ändå sparas.",
+      heading: "Text och avsändare",
+      withHistory:
+        "Sparas i högst 30 dagar, för du har slagit på det. Siffrorna har varken text eller avsändare. Samtal, larm, bank, säkerhet och det du själv skyddar sparas inte. Koder känns igen och hoppas över, men en ovanlig kod kan missas.",
+      text: "Sparas inte, om du inte själv slår på Samla aviseringar. Konversationer räknas bara per app, eftersom deras kanal ofta heter som en person. Den känns igen på ett avtryck, inte på namnet. Döper en app någon annan kanal efter en person kan det namnet ändå sparas.",
     },
     {
       heading: "Rörs inte",
-      text: "Ingen avisering tas bort, fördröjs, tystas eller ändras. Samtal, larm, koder, bank, säkerhet och pågående aktiviteter räknas bara som ett antal utan app.",
+      text: "Ingen avisering tas bort, fördröjs, tystas eller ändras. Det gör inte dina regler heller. Samtal, larm, koder, bank, säkerhet, pågående aktiviteter och det du själv skyddar räknas bara som ett antal utan app.",
     },
     {
       heading: "Stannar här",
@@ -142,7 +187,7 @@ const sv: AttentionLabels = {
     },
     {
       heading: "Du styr",
-      text: "När räkningen är på kan du längst ned på den här sidan stoppa den, radera siffrorna eller ta bort åtkomsten. Siffrorna finns kvar tills du raderar dem, även om du kopplar från telefonen.",
+      text: "När räkningen är på kan du längst ned på den här sidan stoppa den, radera siffrorna, reglerna eller ta bort åtkomsten. Allt finns kvar tills du raderar det, även om du kopplar från telefonen.",
     },
   ],
   androidWarns:
@@ -155,7 +200,7 @@ const sv: AttentionLabels = {
   openAppInfo: "Öppna appinformationen",
   aboutHeading: "Vad som läses och sparas",
   collecting: (since, early) =>
-    `${since ? `Räknar sedan ${since}.` : "Räknar."}${early ? " Efter en vecka syns ett mönster." : ""} Siffrorna stannar i telefonen.`,
+    `${since ? `Räknar sedan ${since}.` : "Räknar."}${early ? " Efter en vecka syns ett mönster." : ""}`,
   connecting: "Åtkomsten är på. Väntar på att Android kopplar in Sidekick…",
   connectingSlow:
     "Android har inte kopplat in Sidekick än. Slå av åtkomsten och slå på den igen.",
@@ -179,10 +224,8 @@ const sv: AttentionLabels = {
   received: (count) => (count === 1 ? "avisering" : "aviseringar"),
   receivedMeaning: "kom, med eller utan ljud",
   protected: (count) =>
-    `Utöver det ${count} från samtal, larm, koder, bank, säkerhet och pågående aktiviteter. De räknas utan app.`,
+    `Utöver det ${count} från samtal, larm, koder, bank, säkerhet, pågående aktiviteter och det du själv skyddar. De räknas utan app.`,
   sourcesHeading: "Stör mest",
-  adviceBasis: "Förslagen bygger på sju dagar. Inget ändras av sig självt.",
-  noAdvice: "Inget förslag på något att tysta just nu.",
   noneLoud: {
     today: "Inget avbrott idag.",
     week: "Inget avbrott på 7 dagar.",
@@ -207,16 +250,15 @@ const sv: AttentionLabels = {
     often_opened: "du öppnar dem ofta",
   },
   conversations: "Konversationer och övrigt",
-  conversationsTogether:
-    "Räknas ihop för hela appen. Ändra öppnar appens inställningar.",
   otherChannel: "Övriga aviseringar",
+  unnamedChannel: "Kanal utan namn",
   evidence: ({ received, interruptions }, opened, named) =>
     `${named ? "7\u00a0dagar: " : ""}${interruptions}\u00a0avbrott${received === 0 ? "" : `\u00a0· ${received}\u00a0${received === 1 ? "avisering" : "aviseringar"}\u00a0· ${opened === 0 ? "ingen\u00a0öppnad" : opened === 1 ? "1\u00a0öppnad" : `${opened}\u00a0öppnade`}`}`,
-  silenceHow: "Tystar du dem i Android kommer de ändå, utan ljud.",
-  channelSettings: "Ändra",
-  channelSettingsFor: (name) => `Ändra i Android: ${name}`,
-  changedNote: "Ändrade du något? Det märks i siffrorna från och med nu.",
+  silenceHow: "Tystar du dem kommer de ändå, utan ljud.",
+  wholeAppHow:
+    "De räknas ihop för hela appen, så Android öppnar appens inställningar.",
   settingsFailed: "Inställningen kunde inte öppnas.",
+  appFailed: "Appen kunde inte öppnas.",
   gapsSummary: (count) =>
     `${count} ${count === 1 ? "lucka" : "luckor"} senaste 7 dagarna`,
   gapsHelp: "Under de här tiderna kan aviseringar ha kommit utan att räknas.",
@@ -253,28 +295,52 @@ const sv: AttentionLabels = {
 
 const en: AttentionLabels = {
   dateLocale: "en-GB",
+  guide: attentionGuideLabelsFor("en"),
+  collect: attentionCollectLabelsFor("en"),
   title: "Interruptions",
   loading: "Loading…",
   failed: "Couldn’t load your interruptions.",
   unsupported: "This needs Android 10 or later.",
   intro:
-    "See which apps disturb you most. Sidekick counts, and after a week a pattern shows.",
+    "See which apps disturb you most and silence them in Android. After a week a pattern shows.",
+  shortFacts: [
+    {
+      heading: "What is read",
+      withHistory:
+        "App, channel, sound, whether you opened it, and the text. Calls, alarms, banks, security and what you protect are read only for a moment or not at all.",
+      text: "App, channel, sound and whether you opened it. The text is only read for a moment, to recognise codes, banks and conversations.",
+    },
+    {
+      heading: "What is kept",
+      withHistory:
+        "Counts until you delete them, and text, titles and senders for at most 30 days, because you turned that on. All of it encrypted on this phone.",
+      text: "Only counts, encrypted on this phone until you delete them. Text and senders are only kept if you turn that on later.",
+    },
+    {
+      heading: "What is left alone",
+      text: "No notification is removed, delayed or changed. Nothing is sent to the server or to Claude.",
+    },
+  ],
   facts: [
     {
       heading: "What is read",
+      withHistory:
+        "Which app and channel (type of notification) it is, whether it made a sound or vibrated, and whether you opened it. Also its text, title and sender, which are stored because you turned that on. In what must not be stored they are read for a moment at most, to recognise it, and in what you protect yourself not at all.",
       text: "Which app and channel (type of notification) it is, whether it made a sound or vibrated, and whether you opened it. Its text and names are only read for a moment, to recognise codes, banks, security and conversations.",
     },
     {
       heading: "What is kept",
-      text: "How many notifications, interruptions and opened ones per day, app and channel, and the times when nothing was counted. It is all encrypted on this phone until you delete it.",
+      text: "How many notifications, interruptions and opened ones per day, app and channel, and the times when nothing was counted. Also your rules and which settings you opened in Android from here, with the names of the app and the channel. It is all encrypted on this phone until you delete it.",
     },
     {
-      heading: "What is not kept",
-      text: "Text, titles and senders. Conversations are only counted per app, because their channel is often named after a person. It is recognised by a fingerprint, not by the name. If an app names some other channel after a person, that name can still be kept.",
+      heading: "Text and senders",
+      withHistory:
+        "Stored for at most 30 days, because you turned that on. The counts hold neither text nor senders. Calls, alarms, banks, security and what you protect yourself are not stored. Codes are recognised and skipped, but an unusual code can be missed.",
+      text: "Not kept, unless you turn on Collect notifications yourself. Conversations are only counted per app, because their channel is often named after a person. It is recognised by a fingerprint, not by the name. If an app names some other channel after a person, that name can still be kept.",
     },
     {
       heading: "What is left alone",
-      text: "No notification is removed, delayed, silenced or changed. Calls, alarms, codes, bank, security and ongoing activities are only counted as one number without an app.",
+      text: "No notification is removed, delayed, silenced or changed. Your rules don’t do that either. Calls, alarms, codes, bank, security, ongoing activities and what you protect yourself are only counted as one number without an app.",
     },
     {
       heading: "What stays here",
@@ -282,7 +348,7 @@ const en: AttentionLabels = {
     },
     {
       heading: "You decide",
-      text: "Once the counting is on, you can stop it, delete the counts or remove the access at the bottom of this page. The counts stay until you delete them, even if you disconnect the phone.",
+      text: "Once the counting is on, you can stop it, delete the counts or the rules, or remove the access at the bottom of this page. It all stays until you delete it, even if you disconnect the phone.",
     },
   ],
   androidWarns:
@@ -295,7 +361,7 @@ const en: AttentionLabels = {
   openAppInfo: "Open app info",
   aboutHeading: "What is read and kept",
   collecting: (since, early) =>
-    `${since ? `Counting since ${since}.` : "Counting."}${early ? " After a week a pattern shows." : ""} The counts stay on this phone.`,
+    `${since ? `Counting since ${since}.` : "Counting."}${early ? " After a week a pattern shows." : ""}`,
   connecting: "Access is on. Waiting for Android to connect Sidekick…",
   connectingSlow:
     "Android hasn’t connected Sidekick yet. Turn the access off and on again.",
@@ -320,11 +386,8 @@ const en: AttentionLabels = {
   received: (count) => (count === 1 ? "notification" : "notifications"),
   receivedMeaning: "arrived, loud or silent",
   protected: (count) =>
-    `Besides these, ${count} from calls, alarms, codes, bank, security and ongoing activities. They are counted without an app.`,
+    `Besides these, ${count} from calls, alarms, codes, bank, security, ongoing activities and what you protect yourself. They are counted without an app.`,
   sourcesHeading: "Disturbs most",
-  adviceBasis:
-    "The suggestions are based on seven days. Nothing changes by itself.",
-  noAdvice: "Nothing to suggest silencing right now.",
   noneLoud: {
     today: "No interruptions today.",
     week: "No interruptions in 7 days.",
@@ -349,16 +412,15 @@ const en: AttentionLabels = {
     often_opened: "you often open these",
   },
   conversations: "Conversations and the rest",
-  conversationsTogether:
-    "Counted together for the whole app. Change opens the app’s settings.",
   otherChannel: "Other notifications",
+  unnamedChannel: "Unnamed channel",
   evidence: ({ received, interruptions }, opened, named) =>
     `${named ? "7\u00a0days: " : ""}${interruptions}\u00a0${interruptions === 1 ? "interruption" : "interruptions"}${received === 0 ? "" : `\u00a0· ${received}\u00a0${received === 1 ? "notification" : "notifications"}\u00a0· ${opened === 0 ? "none" : opened}\u00a0opened`}`,
   silenceHow: "Silenced in Android, they still arrive without a sound.",
-  channelSettings: "Change",
-  channelSettingsFor: (name) => `Change in Android: ${name}`,
-  changedNote: "Changed something? The counts will show it from now on.",
+  wholeAppHow:
+    "They are counted together for the whole app, so Android opens the app’s settings.",
   settingsFailed: "Couldn’t open that setting.",
+  appFailed: "Couldn’t open the app.",
   gapsSummary: (count) =>
     `${count} ${count === 1 ? "gap" : "gaps"} in the past 7 days`,
   gapsHelp:

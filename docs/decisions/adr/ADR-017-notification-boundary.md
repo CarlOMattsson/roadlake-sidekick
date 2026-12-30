@@ -74,6 +74,9 @@ Facts this record rests on:
   feature's status screen, each after one confirming tap. Deleting the history deletes every day key before any file.
   Clearing the app's data or uninstalling removes all of it. Unpairing from the server does not delete it, because none of
   it belongs to the server; it ends Claude's reads (section 6).
+- Without its rules the history has lost its protections. Deleting everything, or finding the rule file lost or damaged,
+  therefore also turns the history off and deletes it before the next notification is handled. The app says so, and the
+  owner has to turn it on again.
 - Export: the owner can export the rules and the counts as a file from the phone. The 30-day history is not exported, and
   the server's owner export and backups never contain any of this because the server never holds it.
 - The text lives in clear only in memory, while a notification is classified and while one of the app's own screens shows
@@ -223,9 +226,14 @@ that opens the source app. What cannot: the original's own tap target and button
 - Before Android's own setting is opened, a screen in the app says what is read, what is stored and for how long, what is
   never touched, and that Claude can read the history on request with the switch to stop it. The installation guide
   describes allowing restricted settings for the APK.
-- Granting notification access in Android is the one step that turns the feature on, Claude's reads included. Nothing
-  else has to be switched on, on the phone or on the server. Until access is granted the phone collects nothing and
-  Claude's reads answer `no_source_phone`.
+- Granting notification access in Android turns on the counts, which hold no text. The history with text has a switch of
+  its own in the app, off until the owner turns it on after a screen that says what is stored: access that was granted
+  for the counts is not a yes to stored text. Turning the switch off deletes the history. The digest is made from the
+  history, so without it there is no digest. A notification that is updated after the switch was turned on, or
+  after a deletion, is stored with what it shows then: messages with a time of their own are left out when they are
+  older, but plain lines carry no time and can repeat older text. The consent screen says so. Claude's reads need no
+  further switch: they return what the history holds. Until access is granted the phone collects nothing and Claude's
+  reads answer `no_source_phone`.
 - **Withdrawal.** When access is revoked Android stops calling the listener: nothing is collected or removed and no rule
   acts. The app checks the access each time it starts and in the status screen, says that it is off and offers to delete
   the history; what is stored stays until it expires or is deleted. Claude's reads answer `access_off` with the time
@@ -247,6 +255,7 @@ When Sidekick is unsure or not running, Android behaves as if Sidekick were not 
 | Phone restart | Android binds the listener again. Before the first unlock the store cannot be opened, so nothing is stored or removed and the time counts as a gap. |
 | Storage full or a write fails | No entry and therefore no removal; the status says so. |
 | No network | Everything on the phone works; Claude gets `phone_unreachable`. |
+| The rule file is lost or damaged | The history is turned off and deleted, nothing with text is stored, and the screen says that the rules are gone. The counts go on. |
 | Server down | The same: nothing on the phone depends on the server. |
 | Sidekick's own notifications blocked by Android | Collection goes on, removal stops, the status warns; the digest is not shown until they are allowed. |
 | The listener is disconnected by Android (memory, app update) | Sidekick asks to be bound again and records the gap. |
@@ -270,7 +279,7 @@ When Sidekick is unsure or not running, Android behaves as if Sidekick were not 
 | NB-09 | No notification text reaches a log. | The coded logger's type; the scan of NB-01; a test that runs the listener with marked text and searches the captured log. | #93 |
 | NB-10 | Sidekick's own notifications, the lock screen and the watch show counts only. | Tests of the built notifications; a check on the watch. | #95, #96 |
 | NB-11 | Claude's read needs the scope `attention:read`, which the owner's connector holds by default, is bounded, says `unavailable` instead of empty, never carries a protected item, and leaves no copy on the server. | API and tool tests; a leak test over logs, spans, metrics, audit, idempotency records, domain events, search, memory, export and push payloads. | #97 |
-| NB-19 | Granting notification access is the only step before Claude can read: the room and the scope are on by default, the phone registers as the source when access is granted, and the switch "Claude may read notifications" is on by default and turns off only the reads. | A test that a default configuration lists the tool and gives the connector `attention:read`; phone tests of the registration on granted access and of `reading_off` with the switch off while collection goes on. | #97 |
+| NB-19 | Granting notification access and turning the history on are the only steps before Claude can read: the room and the scope are on by default, the phone registers as the source when access is granted, and the switch "Claude may read notifications" is on by default and turns off only the reads. | A test that a default configuration lists the tool and gives the connector `attention:read`; phone tests of the registration on granted access and of `reading_off` with the switch off while collection goes on. | #97 |
 | NB-12 | The push message `n` carries no content and the phone fetches the request itself. | The push payload tests, as for `w` and `r`. | #97 |
 | NB-13 | Instruction-like text changes no rule, decision or call on the phone, and reaches Claude marked untrusted. | Fixtures with such text through the decision function and the answer. | #94, #97, #99 |
 | NB-14 | Another profile's notifications are ignored. | Fixtures with another user handle. | #93 |

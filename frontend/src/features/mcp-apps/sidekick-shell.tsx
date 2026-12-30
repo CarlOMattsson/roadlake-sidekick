@@ -89,6 +89,7 @@ export function SidekickShell({
   moreRooms,
   navIcons,
   registerBack,
+  onRoom,
   staleTick = 0,
 }: SidekickShellProps) {
   const labels = sidekickShellLabelsFor(locale);
@@ -403,6 +404,7 @@ export function SidekickShell({
   useEffect(() => {
     if (full) modelContext.current?.(line);
   }, [full, line]);
+  useEffect(() => onRoom?.(activeEntry.room), [onRoom, activeEntry.room]);
 
   // Restore the scroll position of the layer that is shown (a room that was left, or the layer Back
   // returns to), and move focus to the heading of the layer on top after a room change, a step in or Back.

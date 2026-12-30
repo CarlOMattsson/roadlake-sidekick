@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { formatDayHeading } from "./dates";
 import { DaySummary, hasDaySummary } from "./day-summary";
 import { DayDone } from "./day-done";
@@ -56,6 +56,7 @@ export function WeekDay({
   tagVocabulary,
   onOpen,
   onOpenMatter,
+  photos,
 }: {
   day: JournalDay;
   today: string;
@@ -65,6 +66,8 @@ export function WeekDay({
   onOpen: (id: string) => void;
   /** Present where the shell can open the Communications room: a matter in «Kommunikation» opens it. Absent: plain text. */
   onOpenMatter?: (id: string) => void;
+  /** The day's photos, after the entries; absent where the host reads none. */
+  photos?: ReactNode;
 }) {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? day.entries : day.entries.slice(0, weekEntryLimit);
@@ -105,6 +108,7 @@ export function WeekDay({
           </button>
         </p>
       )}
+      {photos}
       <DayDone day={day} labels={t} level="h4" onOpenMatter={onOpenMatter} />
     </section>
   );

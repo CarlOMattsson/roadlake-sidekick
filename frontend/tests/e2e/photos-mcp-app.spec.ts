@@ -179,7 +179,7 @@ test("entry: three columns on a phone, four on a desktop, square", async ({
   expect(drawn.filter((tile) => tile.y === drawn[0]!.y)).toHaveLength(4);
 });
 
-test("week: 40 tiles that tap 44, '+n' after three", async ({ page }) => {
+test("week: 40 tiles that tap 48, '+n' after three", async ({ page }) => {
   const requests = await open(page, { scene: "week", width: 360 });
   const strips = page.locator(".sk-photos");
   await expect(strips).toHaveCount(3);
@@ -192,17 +192,17 @@ test("week: 40 tiles that tap 44, '+n' after three", async ({ page }) => {
   await expect(
     busy.getByRole("button", { name: "4 foton till" }),
   ).toContainText("+4");
-  // 2 past the drawn edge on every side still reaches the tile: a 44 target.
+  // 4 past the drawn edge on every side reaches the tile, a 48 target; probed a pixel inside, where neighbours meet.
   const first = drawn[0]!;
   const id = await busy
     .locator(".sk-photo")
     .first()
     .getAttribute("data-photo-id");
   for (const [x, y] of [
-    [first.x - 1.5, first.y + 20],
-    [first.x + 20, first.y - 1.5],
-    [first.x + 41.5, first.y + 20],
-    [first.x + 20, first.y + 41.5],
+    [first.x - 3, first.y + 20],
+    [first.x + 20, first.y - 3],
+    [first.x + 43, first.y + 20],
+    [first.x + 20, first.y + 43],
   ])
     expect(await hit(page, x!, y!)).toBe(id);
   expect(requests).toEqual([]);

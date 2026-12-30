@@ -180,6 +180,15 @@ export function JournalView({
       () => undefined,
     );
   }
+  /** A photo removed or taken back from the week: the day view's copy of that day is read again. */
+  function rereadPhotosOf(date: string) {
+    if (top?.kind !== "day" || top.page.journal_date !== date) return;
+    const before = top;
+    transport.getDay(date).then(
+      (page) => replaceFrame(before, { ...before, page }),
+      () => undefined,
+    );
+  }
   /** A tag chosen under the week's calendar opens the tagged list, which the day view holds. */
   function filterTags(tags: string[]) {
     if (!top || top.kind !== "day") return;
@@ -237,6 +246,7 @@ export function JournalView({
           }
           onFilterTags={transport.listTaggedEntries ? filterTags : undefined}
           onOpenMatter={onOpenMatter}
+          onPhotosChanged={rereadPhotosOf}
           transport={transport}
           labels={t}
           moves={moves}

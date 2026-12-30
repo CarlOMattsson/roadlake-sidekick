@@ -19,6 +19,20 @@ export const dayPhotoEn = {
   photosRetry: "Try again",
   /** The viewer's back row: "‹ The day". */
   photosBack: "The day",
+  /** The viewer's ⋯ and what follows its two choices. */
+  photosEditCaption: "Edit caption",
+  photosRemove: "Remove photo",
+  photosCaptionSaving: "Saving the caption…",
+  photosCaptionFailed: "Couldn’t save the caption.",
+  photosCaptionChanged:
+    "The photo was changed elsewhere. Check your text and save again.",
+  photosRemoved: "Photo removed.",
+  /** While more than one can be undone, the latest first. */
+  photosRemovedSeveral: (count: number) => `${count} photos removed.`,
+  /** Opens the photo a failed save is about. */
+  photosShow: "Show photo",
+  photosRemoveFailed: "Couldn’t remove the photo.",
+  photosRestoreFailed: "Couldn’t undo the removal.",
 };
 
 export const dayPhotoSv: typeof dayPhotoEn = {
@@ -36,4 +50,15 @@ export const dayPhotoSv: typeof dayPhotoEn = {
   photosLoadFailed: "Några foton kunde inte hämtas.",
   photosRetry: "Försök igen",
   photosBack: "Dagen",
+  photosEditCaption: "Ändra bildtext",
+  photosRemove: "Ta bort foto",
+  photosCaptionSaving: "Sparar bildtexten…",
+  photosCaptionFailed: "Det gick inte att spara bildtexten.",
+  photosCaptionChanged:
+    "Fotot har ändrats någon annanstans. Se över din text och spara igen.",
+  photosRemoved: "Fotot är borttaget.",
+  photosRemovedSeveral: (count: number) => `${count} foton är borttagna.`,
+  photosShow: "Visa fotot",
+  photosRemoveFailed: "Det gick inte att ta bort fotot.",
+  photosRestoreFailed: "Det gick inte att ångra borttagningen.",
 };

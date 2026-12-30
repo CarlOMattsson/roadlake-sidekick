@@ -64,11 +64,11 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-/* 40 is drawn 40 and taps 44: 2 into the 8 between tiles on each side, so two targets never meet. */
+/* 40 is drawn 40 and taps 48: 4 into the 8 between tiles on each side, so two targets meet and never overlap. */
 .sk-photos--40 .sk-photo::after {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: -4px;
 }
 
 .sk-photo__img {

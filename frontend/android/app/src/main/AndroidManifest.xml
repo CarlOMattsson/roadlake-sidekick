@@ -66,6 +66,17 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
+            <!--
+              Share to Sidekick: one or several pictures, for today's journal. As with text nothing is sent before the
+              owner presses Save. The sender's read grant is all that opens them: no storage permission.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+
         </activity>
 
         <!--
@@ -82,6 +93,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/today_widget_info" />
+        </receiver>
+
+        <!--
+          The digest of other apps' notifications (ADR-017): its snooze button, the :attention module's note that
+          something changed, and the system's word that the zone or the clock did. Not exported.
+        -->
+        <receiver
+            android:name=".interruptions.DigestReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.roadlake.sidekick.attention.DIGEST_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
         </receiver>
 
         <!-- The buttons of a reminder. Not exported: only the app's own notifications send to it. -->

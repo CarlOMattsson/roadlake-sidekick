@@ -1,5 +1,6 @@
 package com.roadlake.sidekick
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +14,7 @@ import com.getcapacitor.BridgeActivity
 import com.roadlake.sidekick.companion.SidekickNativePlugin
 import com.roadlake.sidekick.interruptions.SidekickAttentionPlugin
 import com.roadlake.sidekick.push.PushChannels
+import com.roadlake.sidekick.share.SharedContent
 import com.roadlake.sidekick.widget.WidgetLocale
 import com.roadlake.sidekick.widget.WidgetLocaleStore
 
@@ -21,6 +23,8 @@ class MainActivity : BridgeActivity() {
         // Local plugins are registered before the bridge is created.
         registerPlugin(SidekickNativePlugin::class.java)
         registerPlugin(SidekickAttentionPlugin::class.java)
+        // A share handed over before must not reach the plugin again when Android starts the activity anew.
+        if (SharedContent.isReplay(intent?.action, intent?.flags ?: 0, savedInstanceState != null)) intent = Intent()
         super.onCreate(savedInstanceState)
         PushChannels.create(this)
     }

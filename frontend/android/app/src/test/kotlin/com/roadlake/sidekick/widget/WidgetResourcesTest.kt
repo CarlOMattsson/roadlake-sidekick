@@ -87,32 +87,34 @@ class WidgetResourcesTest {
     fun theActivityOpensOnAPairingLinkAndNothingElseIsBrowsable() {
         val manifest = file("AndroidManifest.xml")
         val filter = Regex(
-            """<intent-filter>(?:(?!</intent-filter>).)*sidekick(?:(?!</intent-filter>).)*</intent-filter>""",
+            """<intent-filter>(?:(?!</intent-filter>).)*android:scheme="sidekick"(?:(?!</intent-filter>).)*</intent-filter>""",
             RegexOption.DOT_MATCHES_ALL,
         )
             .findAll(manifest).toList()
         assertEquals(1, filter.size)
         val text = filter[0].value
-        assertTrue(text.contains("""android:scheme="sidekick""""))
+        assertEquals(1, Regex("""android:name="android.intent.category.BROWSABLE"""").findAll(manifest).count())
         assertTrue(text.contains("""android:host="pair""""))
         assertTrue(text.contains("android.intent.category.BROWSABLE"))
         assertTrue(text.contains("android.intent.action.VIEW"))
     }
 
     @Test
-    fun theOnlyShareTargetIsPlainTextAndNoPictureOrFileIsAccepted() {
+    fun theShareTargetsArePlainTextAndPicturesAndNoOtherFileIsAccepted() {
         val manifest = file("AndroidManifest.xml")
         val filters = Regex(
             """<intent-filter>(?:(?!</intent-filter>).)*android.intent.action.SEND(?:(?!</intent-filter>).)*</intent-filter>""",
             RegexOption.DOT_MATCHES_ALL,
         )
             .findAll(manifest).toList()
-        assertEquals(1, filters.size)
-        val text = filters[0].value
+        assertEquals(2, filters.size)
+        val (text, pictures) = filters.map { it.value }
         assertTrue(text.contains("""android:mimeType="text/plain""""))
-        assertFalse(text.contains("BROWSABLE"))
-        assertEquals(1, Regex("android:mimeType").findAll(manifest).count())
-        assertEquals(0, Regex("SEND_MULTIPLE").findAll(manifest).count())
+        assertFalse(text.contains("SEND_MULTIPLE"))
+        assertTrue(pictures.contains("""android:mimeType="image/*""""))
+        assertTrue(pictures.contains("SEND_MULTIPLE"))
+        assertTrue(filters.none { it.value.contains("BROWSABLE") })
+        assertEquals(2, Regex("android:mimeType").findAll(manifest).count())
     }
 
     @Test

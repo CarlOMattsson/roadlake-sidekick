@@ -18,10 +18,13 @@ function hasDone(day: JournalDay): boolean {
   );
 }
 
-/** A day with no entry, no summary and nothing done or touched. */
+/** A day with no entry, no summary, no photo of its own and nothing done or touched. */
 export function isEmptyDay(day: JournalDay): boolean {
   return (
-    day.entries.length === 0 && !hasDaySummary(day.summary) && !hasDone(day)
+    day.entries.length === 0 &&
+    !hasDaySummary(day.summary) &&
+    !hasDone(day) &&
+    !day.day_attachments?.ids.length
   );
 }
 

@@ -48,6 +48,15 @@ class RuleBookTest {
     }
 
     @Test
+    fun `the channel's name is kept with the rule, and a protected app needs no channel`() {
+        val named = OwnerRule(digest.selector, RuleOutcome.PASS, "Offers")
+        val app = OwnerRule(Selector.App(APP, emptySet()), RuleOutcome.PROTECT)
+        book().set(named)
+        book().set(app)
+        assertEquals(listOf(named, app), book().rules())
+    }
+
+    @Test
     fun `saying the same again is not a change`() {
         val book = book()
         book.set(digest)

@@ -87,4 +87,12 @@
     <string name="attention_test_title">Testavisering</string>
     <string name="attention_test_text">Kommer den fram till klockan?</string>
     <string name="attention_unknown_app">Okänd app</string>
+
+    <!-- The digest of other apps' notifications (ADR-017): a count and nothing else. -->
+    <string name="channel_digest">Sammanfattning</string>
+    <plurals name="digest_title">
+        <item quantity="one">%d avisering samlad</item>
+        <item quantity="other">%d aviseringar samlade</item>
+    </plurals>
+    <string name="digest_snooze">Om 15 min</string>
 </resources>

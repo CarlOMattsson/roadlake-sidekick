@@ -1,39 +1,53 @@
 /**
  * The interruptions screen (ADR-017, shadow mode): one screen over the settings, opened from their "Avbrott" row. It
  * reads `overview()` from the phone's own counts. First the state, with the one thing to do about it when there is one
- * (AttentionState), then which apps disturb most and the way to Android's settings for them (attention-list.tsx), and
- * last the gaps, what is read and kept, and the counting itself (attention-actions.tsx). Nothing here changes a
- * notification, and nothing of the report reaches the transport, the server or a log.
+ * (AttentionState), then the one source to silence next (attention-next.tsx) and which apps disturb most
+ * (attention-list.tsx), and last what the owner has decided (attention-rules.tsx), the gaps, what is read and kept, the
+ * counting itself (attention-actions.tsx) and deleting (attention-delete.tsx). What can be done about one source is a
+ * step in (attention-choices.tsx), and so is what was collected (attention-collected.tsx). Nothing here changes a notification, and nothing of the report reaches the transport,
+ * the server or a log.
  *
  * Without access it is the disclosure instead (attention-intro.tsx), and only its button opens Android's setting.
  */
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import { BackHeader } from "@/features/mcp-apps/ui/back-header";
-import { Button } from "@/features/mcp-apps/ui/button";
 import { AppFrame } from "@/features/mcp-apps/ui/layout";
-import { Notice } from "@/features/mcp-apps/ui/notice";
-import { ErrorNotice, errorLabelsFor } from "@/features/mcp-apps/ui/states";
+import { ChevronRightIcon } from "@/features/mcp-apps/ui/icons";
+import { ErrorNotice } from "@/features/mcp-apps/ui/states";
 import { useRead } from "@/features/mcp-apps/ui/use-read";
-import { AttentionActions, DeleteAll } from "./attention-actions";
+import { AttentionActions } from "./attention-actions";
+import { AttentionChoices } from "./attention-choices";
+import { AttentionCollected } from "./attention-collected";
+import { AttentionDelete } from "./attention-delete";
 import { AttentionFold } from "./attention-fold";
 import { AttentionFacts, AttentionIntro } from "./attention-intro";
 import { attentionLabelsFor, type AttentionLabels } from "./attention-labels";
 import { AttentionList } from "./attention-list";
+import { momentOf, nextDigest } from "./attention-names";
 import type {
   AttentionGap,
   AttentionOverview,
+  AttentionSource,
   SidekickAttentionPlugin,
 } from "./attention-native";
+import { AttentionNext } from "./attention-next";
+import { AttentionRules } from "./attention-rules";
+import {
+  AttentionState,
+  RulesLostNotice,
+  SaidNotice,
+  StoreNotice,
+  type Said,
+} from "./attention-state";
 import { settingsLabelsFor } from "./settings-labels";
-import { useAttentionAction } from "./use-attention-action";
 import "./settings-panel.css";
 import "./attention-screen.css";
 
@@ -44,20 +58,21 @@ export type AttentionScreenProps = {
   refreshKey: number;
   /** "‹ Inställningar" and system Back. */
   onBack: () => void;
+  /** Tells the app what system Back does first: it leaves the step in, when there is one, and says so with true. */
+  registerBack?: (handler: (() => boolean) | undefined) => void;
+  /** Opens with what was collected in front: the digest's notification was pressed. */
+  startCollected?: boolean;
   /** Opens Android's settings for Sidekick's own notifications, for a test that was not allowed. */
   onNotificationSettings?: () => void;
 };
-
-const CONNECT_REREAD_MS = 2_000;
-/** Android usually binds the listener within a second or two; after this many reads the screen says what to try. */
-const CONNECT_REREADS = 4;
-const WEEK_MS = 7 * 86_400_000;
 
 export function AttentionScreen({
   attention,
   locale,
   refreshKey,
   onBack,
+  registerBack,
+  startCollected = false,
   onNotificationSettings,
 }: AttentionScreenProps) {
   const labels = attentionLabelsFor(locale);
@@ -72,6 +87,47 @@ export function AttentionScreen({
   useEffect(() => {
     root.current?.focus();
   }, []);
+  // What was just done, on the state line at the top, with the way back when there is one.
+  const [said, setSaid] = useState<Said>();
+  // One step in: a source by its id, or what was collected. What opened it gets the focus back.
+  const [step, setStep] = useState<Step | undefined>(
+    startCollected ? "collected" : undefined,
+  );
+  const opener = useRef<HTMLElement | null>(null);
+  const enter = useCallback((into: Step) => {
+    opener.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setSaid(undefined);
+    setStep(into);
+  }, []);
+  const ready = overview.phase === "ready" ? overview.value : undefined;
+  const collected = step === "collected" && ready?.supported === true;
+  const chosen =
+    typeof step === "object"
+      ? ready?.sources.find((source) => source.id === step.source)
+      : undefined;
+  useEffect(() => {
+    if (step !== undefined || !opener.current) return;
+    opener.current.focus();
+    opener.current = null;
+  }, [step]);
+  const inStep = collected || chosen !== undefined;
+  useLayoutEffect(() => {
+    if (!inStep) return undefined;
+    registerBack?.(() => {
+      setStep(undefined);
+      return true;
+    });
+    return () => registerBack?.(undefined);
+  }, [inStep, registerBack]);
+  /** Out of the step after something was done there: the focus goes to what is said about it. */
+  function leaveWith(done: Said) {
+    opener.current = null;
+    setStep(undefined);
+    setSaid(done);
+  }
   return (
     <AppFrame mode="full">
       <section
@@ -80,6 +136,7 @@ export function AttentionScreen({
         aria-label={labels.title}
         tabIndex={-1}
         lang={locale}
+        hidden={inStep}
       >
         <BackHeader
           label={settingsLabelsFor(locale).title}
@@ -104,14 +161,51 @@ export function AttentionScreen({
             labels={labels}
             locale={locale}
             reload={reload}
+            said={said}
+            onSaid={setSaid}
+            onEnter={enter}
             onBack={onBack}
             onNotificationSettings={onNotificationSettings}
           />
         )}
       </section>
+      {ready && inStep ? (
+        <section
+          className="mobile-settings mobile-attention"
+          aria-label={labels.title}
+          lang={locale}
+        >
+          {chosen ? (
+            <AttentionChoices
+              attention={attention}
+              source={chosen}
+              labels={labels}
+              locale={locale}
+              paused={ready.rules.paused}
+              history={ready.digest.state !== "off"}
+              reload={reload}
+              onBack={() => setStep(undefined)}
+              onChanged={(text) => leaveWith({ text, undo: true })}
+            />
+          ) : (
+            <AttentionCollected
+              attention={attention}
+              overview={ready}
+              labels={labels}
+              locale={locale}
+              reload={reload}
+              onBack={() => setStep(undefined)}
+              onTurnedOff={(text) => leaveWith({ text })}
+              onNotificationSettings={onNotificationSettings}
+            />
+          )}
+        </section>
+      ) : null}
     </AppFrame>
   );
 }
+
+type Step = "collected" | { source: string };
 
 type ContentProps = Pick<
   AttentionScreenProps,
@@ -120,6 +214,9 @@ type ContentProps = Pick<
   overview: AttentionOverview;
   labels: AttentionLabels;
   reload: () => Promise<unknown>;
+  said: Said | undefined;
+  onSaid: (said: Said | undefined) => void;
+  onEnter: (into: Step) => void;
 };
 
 function Content({
@@ -128,10 +225,13 @@ function Content({
   labels,
   locale,
   reload,
+  said,
+  onSaid,
+  onEnter,
   onBack,
   onNotificationSettings,
 }: ContentProps) {
-  const [deleted, setDeleted] = useState(false);
+  const [now] = useState(() => Date.now());
   const state = useRef<HTMLDivElement>(null);
   const toState = useRef(false);
   const settle = useCallback(() => {
@@ -145,31 +245,83 @@ function Content({
     state.current?.focus({ preventScroll: true });
     state.current?.scrollIntoView?.({ block: "center" });
   }, [overview]);
+  // Something was done one step in: it is said at the top, over counts and rules that are read again.
+  useEffect(() => {
+    if (said) void settle();
+  }, [said, settle]);
 
   if (!overview.supported)
     return <p className="mobile-settings__text">{labels.unsupported}</p>;
 
-  const { status, week } = overview;
+  const { status, week, digest } = overview;
+  const history = digest.state !== "off";
+  const choose = (source: AttentionSource) => onEnter({ source: source.id });
+  const collected = (
+    <button
+      type="button"
+      className="mobile-settings__row"
+      onClick={() => onEnter("collected")}
+    >
+      <span className="mobile-attention__words">
+        {history ? labels.collect.title : labels.collect.offer}{" "}
+        <span className="mobile-settings__meta">
+          {!history
+            ? labels.collect.offerMeaning
+            : digest.state === "unavailable"
+              ? labels.collect.unreadable
+              : labels.collect.row(digest.waiting, nextDigest(digest, labels))}
+        </span>
+      </span>
+      <ChevronRightIcon />
+    </button>
+  );
   const counted = week.received + week.interruptions + week.protected > 0;
+  const shared = { attention, overview, labels, locale };
+  const remove = (
+    <AttentionDelete
+      {...shared}
+      counts={
+        history ||
+        counted ||
+        overview.gaps.length > 0 ||
+        overview.full ||
+        overview.storeProblem
+      }
+      onDeleted={(text) => onSaid({ text })}
+    />
+  );
+  const rules = (
+    <AttentionRules
+      {...shared}
+      now={now}
+      reload={() => {
+        // "Ångra" at the top would take back this change and not the one it stands beside.
+        onSaid(undefined);
+        return reload();
+      }}
+    />
+  );
   return (
     <>
       <div ref={state} className="mobile-attention__state" tabIndex={-1}>
-        {deleted && !counted ? (
-          <Notice tone="success">{labels.deleted}</Notice>
+        {digest.rulesLost ? (
+          <RulesLostNotice {...shared} settle={settle} />
+        ) : null}
+        {said ? (
+          <SaidNotice
+            attention={attention}
+            said={said}
+            labels={labels}
+            locale={locale}
+            onSaid={onSaid}
+          />
         ) : null}
         {status === "access_missing" ? (
-          <StoreNotice
-            overview={overview}
-            labels={labels}
-            locale={locale}
-            reload={reload}
-          />
+          <StoreNotice {...shared} reload={reload} />
         ) : (
           <AttentionState
-            attention={attention}
-            overview={overview}
-            labels={labels}
-            locale={locale}
+            {...shared}
+            now={now}
             settle={settle}
             reload={reload}
           />
@@ -181,204 +333,58 @@ function Content({
             attention={attention}
             labels={labels}
             locale={locale}
+            history={history}
             onCancel={onBack}
           />
-          {/* Counts from an earlier access that cannot be read can still be deleted. */}
-          {overview.storeProblem ? (
-            <DeleteAll
-              attention={attention}
-              status={status}
-              labels={labels}
-              locale={locale}
-              onDeleted={() => {
-                setDeleted(true);
-                void settle();
-              }}
-            />
-          ) : null}
+          {/* What is left from an earlier access can still be looked at and deleted. */}
+          {history ? collected : null}
+          {rules}
+          {remove}
         </>
       ) : (
         <>
+          {history ? collected : null}
           {counted ? (
-            <AttentionList
-              attention={attention}
-              overview={overview}
-              labels={labels}
-              locale={locale}
-              leads={status === "collecting" && !overview.full}
-            />
+            <>
+              <AttentionNext
+                {...shared}
+                now={now}
+                leads={status === "collecting" && !overview.full}
+                reload={reload}
+                onChoose={choose}
+              />
+              <AttentionList
+                overview={overview}
+                labels={labels}
+                now={now}
+                onChoose={choose}
+              />
+            </>
           ) : overview.storeProblem || status === "connecting" ? null : (
             <p className="mobile-settings__text">
               {status === "collecting" ? labels.empty : labels.nothingCounted}
             </p>
           )}
           <div className="mobile-attention__folds">
+            {history || status === "access_revoked" ? null : collected}
+            {rules}
             <Gaps gaps={overview.gaps} labels={labels} />
             <AttentionFold summary={labels.aboutHeading}>
-              <AttentionFacts labels={labels} />
+              <AttentionFacts facts={labels.facts} history={history} />
             </AttentionFold>
           </div>
           <AttentionActions
             attention={attention}
             status={status}
-            kept={
-              counted ||
-              overview.gaps.length > 0 ||
-              overview.full ||
-              overview.storeProblem
-            }
             labels={labels}
             locale={locale}
             settle={settle}
-            onDeleted={() => setDeleted(true)}
             onNotificationSettings={onNotificationSettings}
           />
+          {remove}
         </>
       )}
     </>
-  );
-}
-
-/** Whether the phone counts, in one line; when it does not, why, since when, and the one button that helps. */
-function AttentionState({
-  attention,
-  overview,
-  labels,
-  locale,
-  settle,
-  reload,
-}: Omit<ContentProps, "onBack" | "onNotificationSettings"> & {
-  settle: () => Promise<unknown>;
-}) {
-  const [failure, run] = useAttentionAction();
-  const [now] = useState(() => Date.now());
-  const { status, since } = overview;
-  const open = overview.gaps.find((gap) => gap.to === undefined);
-  const stoppedAt = open ? moment(open.from, labels) : undefined;
-  let line: ReactNode = null;
-  if (status === "collecting")
-    line = (
-      <p role="status" className="mobile-settings__meta" data-state={status}>
-        {labels.collecting(
-          since === undefined ? undefined : day(since, now, labels),
-          since === undefined || now - since < WEEK_MS,
-        )}
-      </p>
-    );
-  else if (status === "connecting")
-    // Counts that cannot be read look the same to the phone, and turning the access off and on does not help then.
-    line = unread(overview) ? null : (
-      <Connecting labels={labels} reload={reload}>
-        <Button
-          variant="secondary"
-          onClick={() => run(() => attention.openAccessSettings())}
-        >
-          {labels.openAccess}
-        </Button>
-      </Connecting>
-    );
-  else if (status === "paused")
-    line = (
-      <Notice
-        action={
-          <Button
-            variant="primary"
-            onClick={() => run(() => attention.start().then(settle))}
-          >
-            {labels.startAgain}
-          </Button>
-        }
-      >
-        {labels.paused(stoppedAt)}
-      </Notice>
-    );
-  else
-    line = (
-      <Notice
-        tone="warning"
-        action={
-          <Button
-            variant="primary"
-            onClick={() => run(() => attention.openAccessSettings())}
-          >
-            {labels.giveAccessAgain}
-          </Button>
-        }
-      >
-        {labels.revoked(stoppedAt)}
-      </Notice>
-    );
-  return (
-    <>
-      {line}
-      {failure ? (
-        <ErrorNotice
-          locale={locale}
-          message={labels[failure]}
-          placement="row"
-        />
-      ) : null}
-      <StoreNotice
-        overview={overview}
-        labels={labels}
-        locale={locale}
-        reload={reload}
-      />
-      {overview.full ? <Notice tone="warning">{labels.full}</Notice> : null}
-    </>
-  );
-}
-
-/** The phone could not open its counts at all: then it does not know when they began either. */
-function unread({ storeProblem, since }: AttentionOverview): boolean {
-  return storeProblem && since === undefined;
-}
-
-function StoreNotice({
-  overview,
-  labels,
-  locale,
-  reload,
-}: Pick<ContentProps, "overview" | "labels" | "locale" | "reload">) {
-  if (!overview.storeProblem) return null;
-  return (
-    <Notice
-      tone="warning"
-      action={
-        <Button variant="secondary" onClick={() => void reload()}>
-          {errorLabelsFor(locale).retry}
-        </Button>
-      }
-    >
-      {unread(overview) ? labels.storeUnread : labels.storeUnsaved}
-    </Notice>
-  );
-}
-
-/** Android binds the listener a moment after access is given: reads again a few times, then says what to try. */
-function Connecting({
-  labels,
-  reload,
-  children,
-}: {
-  labels: AttentionLabels;
-  reload: () => Promise<unknown>;
-  children: ReactNode;
-}) {
-  const [reads, setReads] = useState(0);
-  const slow = reads >= CONNECT_REREADS;
-  useEffect(() => {
-    if (slow) return undefined;
-    const timer = setTimeout(() => {
-      setReads((count) => count + 1);
-      void reload();
-    }, CONNECT_REREAD_MS);
-    return () => clearTimeout(timer);
-  }, [reads, slow, reload]);
-  return (
-    <Notice action={slow ? children : undefined}>
-      {slow ? labels.connectingSlow : labels.connecting}
-    </Notice>
   );
 }
 
@@ -398,8 +404,8 @@ function Gaps({
           <li key={gap.from}>
             <span className="mobile-attention__when">
               {gap.to === undefined
-                ? labels.gapOngoing(moment(gap.from, labels))
-                : `${moment(gap.from, labels)} – ${gapEnd(gap.from, gap.to, labels)}`}
+                ? labels.gapOngoing(momentOf(gap.from, labels))
+                : `${momentOf(gap.from, labels)} – ${gapEnd(gap.from, gap.to, labels)}`}
             </span>
             <span className="mobile-settings__meta">
               {labels.gapReasons[gap.reason]}
@@ -411,28 +417,6 @@ function Gaps({
   );
 }
 
-/** "4 januari", with the year when it is another than this one. */
-function day(millis: number, now: number, labels: AttentionLabels): string {
-  const sameYear =
-    new Date(millis).getFullYear() === new Date(now).getFullYear();
-  return new Intl.DateTimeFormat(labels.dateLocale, {
-    day: "numeric",
-    month: "long",
-    ...(sameYear ? {} : { year: "numeric" }),
-  }).format(millis);
-}
-
-/** "sön 10 jan. 13:00": the date too, since an ongoing stop may be older than a week. */
-function moment(millis: number, labels: AttentionLabels): string {
-  return new Intl.DateTimeFormat(labels.dateLocale, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(millis);
-}
-
 /** The end of a gap: the time alone on the day it began. */
 function gapEnd(from: number, to: number, labels: AttentionLabels): string {
   return new Date(from).toDateString() === new Date(to).toDateString()
@@ -440,5 +424,5 @@ function gapEnd(from: number, to: number, labels: AttentionLabels): string {
         hour: "2-digit",
         minute: "2-digit",
       }).format(to)
-    : moment(to, labels);
+    : momentOf(to, labels);
 }

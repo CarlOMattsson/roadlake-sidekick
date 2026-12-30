@@ -191,7 +191,14 @@ const openReply = async (user: ReturnType<typeof userEvent.setup>) => {
 const stateLine = () =>
   document.querySelector(".comm-draft__meta")?.textContent ?? "";
 
-beforeEach(() => resetUncertainWritesForTest());
+/** Milliseconds that settle() has moved performance.now() on by. */
+let clockOffset = 0;
+beforeEach(() => {
+  resetUncertainWritesForTest();
+  clockOffset = 0;
+  const real = performance.now.bind(performance);
+  vi.spyOn(performance, "now").mockImplementation(() => real() + clockOffset);
+});
 afterEach(() => {
   vi.restoreAllMocks();
   cleanup();
@@ -368,9 +375,15 @@ const EDITED = {
 const approve = () =>
   screen.getByRole("button", { name: /Godkänn (igen )?att lägga/ });
 const SEEN = "Jag har sett ändringen";
-/** Past the moment in which a button that just changed takes no tap. */
+/**
+ * Past the moment in which a button that just changed takes no tap: the guard in use-settled.ts reads performance.now
+ * and waits 600 ms, so the clock is moved on by 700 ms rather than waited for. One timer turn lets queued renders run.
+ */
 const settle = () =>
-  act(async () => new Promise((done) => setTimeout(done, 700)));
+  act(async () => {
+    clockOffset += 700;
+    await new Promise((done) => setTimeout(done, 0));
+  });
 
 describe("a reply that was changed while the owner was away", () => {
   it.each([

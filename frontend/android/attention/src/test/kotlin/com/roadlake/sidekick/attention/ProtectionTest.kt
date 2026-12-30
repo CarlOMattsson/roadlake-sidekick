@@ -109,6 +109,49 @@ class ProtectionTest {
         assertEquals(0, reads)
     }
 
+    private fun byRules(notification: Observed, rules: List<Rule>?): ProtectedBy? =
+        (Protection({ null }, { rules }, { 0L }).check(notification) as? Check.Protected)?.by
+
+    private val chat = "com.example.chat"
+    private val protectedApp = Rule(Selector.App(chat, emptySet()), RuleOutcome.PROTECT)
+    private val protectedChannel = Rule(Selector.Channel(chat, "messages"), RuleOutcome.PROTECT)
+
+    @Test
+    fun `what the owner protected is protected without its text being read`() {
+        var reads = 0
+        val content = {
+            reads++
+            NotificationText(emptyList(), listOf("anything"))
+        }
+        for (channelId in listOf("messages", "added_later", null)) {
+            assertEquals(ProtectedBy.OWNER, byRules(observed(channelId = channelId, content = content), listOf(protectedApp)))
+        }
+        assertEquals(ProtectedBy.OWNER, byRules(observed(content = content), listOf(protectedChannel)))
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun `a protected channel also covers a conversation moved out of it and a channel that cannot be read`() {
+        val rules = listOf(protectedChannel)
+        val moved = observed(channelId = "a_conversation", postedChannelId = "messages")
+        val child = observed(channelId = "a_conversation", parentChannelId = "messages", postedChannelId = null)
+        for (notification in listOf(moved, child, observed(channelId = null))) assertEquals(ProtectedBy.OWNER, byRules(notification, rules))
+    }
+
+    @Test
+    fun `protection reaches no other channel or app, and the other outcomes protect nothing`() {
+        assertEquals(null, byRules(observed(channelId = "offers"), listOf(protectedChannel)))
+        assertEquals(null, byRules(observed(packageName = "com.example.news"), listOf(protectedApp, protectedChannel)))
+        for (outcome in listOf(RuleOutcome.PASS, RuleOutcome.DIGEST)) {
+            assertEquals(null, byRules(observed(), listOf(Rule(protectedChannel.selector, outcome))))
+        }
+    }
+
+    @Test
+    fun `rules that cannot be read protect`() {
+        assertEquals(ProtectedBy.FAILURE, byRules(observed(), null))
+    }
+
     @Test
     fun `a text that cannot be read protects`() {
         assertEquals(ProtectedBy.FAILURE, by(observed(content = { throw IllegalStateException("unreadable") })))

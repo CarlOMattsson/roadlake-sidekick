@@ -234,7 +234,7 @@ would not help either, because the link has to name your server, not ours. The a
 - The link is parsed strictly: exactly one `server` and one `code`, an `https` origin with no path, a code of the right
   shape, at most 1024 characters. Anything else is ignored.
 - A link that reaches a phone that is already paired is dropped, and the app says so once.
-- The manifest has one link filter, for `sidekick://pair`, and no `https` filter, and one share target for plain text (see "Share to Sidekick"); `WidgetResourcesTest` fails if another is added.
+- The manifest has one link filter, for `sidekick://pair`, and no `https` filter, and two share targets, plain text and pictures (see "Share to Sidekick"); `WidgetResourcesTest` fails if another is added.
 - If you do not want to rely on the link, use the pairing screen by hand: the code then never passes through another app.
 
 What the scheme cannot prevent is another installed app that also registers `sidekick://pair` and is chosen by Android's
@@ -264,8 +264,16 @@ forms (`companion:work:write`, and the journal rights for the journal choice). W
 text on the phone and says it is sent when there is a network (see "Writing without a network"); the retry carries the
 same idempotency key, so the text is never written twice. If the phone cannot keep it either, the sheet says it could not
 save and keeps your text, so you can press **Save** again. If the phone is not
-paired yet, the pairing screen says the shared text waits, and the sheet opens after pairing. Pictures and files are not accepted, only
-plain text.
+paired yet, the pairing screen says the shared text waits, and the sheet opens after pairing. Until you have saved it,
+the shared text is held in memory only: it is gone if the app is closed first.
+
+You can also share one or several pictures (at most ten at a time) to add them to **today's journal**. The app shows a
+preview; nothing is sent before you press **Add to the journal**. Each picture is made smaller on the phone, which also
+removes its location, camera and time, before it is sent. This needs the journal rights and the network: pictures do not
+wait on the phone to be sent later, and they are gone if the app is closed before they are added. A picture the app
+cannot read, or one over 120 megapixels, is left out, and the app says so, as it does for a picture the server refuses
+and for a day that already holds as many as it can. While the pictures are being added, Back does not close the sheet,
+and something else you share waits until you have closed it. Other files are not accepted.
 
 ### See what interrupts you
 
@@ -276,16 +284,59 @@ and kept before it opens Android's setting. For an APK installed outside an app 
 that the setting is restricted: open the app's info page (the screen has a button), choose **Allow restricted settings**
 in the menu with three dots, and try again.
 
-No notification is removed, delayed or changed. Kept: counts per day, app and channel, encrypted on the phone, until you
-delete them. Not kept: message text, titles and senders. A conversation is counted under its app only, because apps often
-name its channel after a person or a phone number; to recognise such a channel again, a keyed fingerprint of it is kept,
-not the name. A group summary is counted under its app only too. Calls, alarms, codes, banks, security and ongoing
-activities are only counted as one number without an app; nothing else about them is kept, not their channel either. An
-app can still have a person's name kept if it names a channel after them and posts a notification there that is none of
-the above, shows no sign of a conversation and does not show the name, also when the channel's messages are codes or
-otherwise protected. Nothing is sent to your server or to Claude. You can stop the counting, delete the counts or take
-back the access at any time; what arrives while the counting is stopped is not counted afterwards either. Disconnecting
-the phone from the server does not delete the counts.
+The source where a change helps most stands first, with a button to Android's own setting for that channel. That is
+where a notification is silenced: Sidekick silences nothing itself. What you open from there is kept in the list
+**Opened in Android**, so you can find your way back, and the next source takes its place. Sidekick can't see what you
+changed in Android; press **I changed nothing** if you did not. A source you opened is not suggested again for a week.
+
+**Other choices** leads to three rules, for a channel or for the whole app. Before you save one, the screen shows what it
+would have covered in the past seven days, and what the counts can't say.
+
+- **Collect**: the notifications come and sound as usual, and are also in your summary twice a day. It needs collecting
+  to be turned on, see below. For a whole app it covers the channels listed when you save it.
+- **Always let through**: Sidekick stops suggesting that it be silenced. For a whole app it covers the channels listed
+  when you save it, not ones the app adds later.
+- **Protect**: Sidekick doesn't read the text, and counts the notifications only in the number without an app. For a
+  whole app it also covers channels added later. What was counted before stays in the counts.
+
+**Collect notifications** is off until you turn it on, on a screen that says what is stored. From then on Sidekick stores
+the app, the channel, the time, the title and the text of the notifications from all your apps, conversations included,
+encrypted on the phone for at most 30 days. That includes apps you have no rule for. Calls, alarms, banks, security and
+what you protect are never stored. Codes are recognised and skipped, but an unusual code can be missed. When an app
+updates a notification, what it shows then is stored, and in some apps that includes lines from before you turned
+collecting on or deleted.
+
+- The summary comes at 12:00 and 17:30; you can choose two other times under **Collected**. The notification only shows a
+  number. Press it to read what was collected, by app, and to open the app it came from.
+- The originals stay and sound as before. Silence them in Android if the summary is enough.
+- Without collecting turned on, a rule that collects gathers nothing.
+- Turning it off deletes the text, titles and senders that were stored. **Delete stored text** does the same and leaves it
+  on. Counts per app and channel, your rules and the list **Opened in Android** stay. If you take back the access, nothing
+  new is stored; what is stored can still be read until it is 30 days old or you delete it.
+- **Delete everything**, last under Interruptions, also deletes the counts, the rules and the list, and turns collecting
+  off. **Delete rules and list** leaves it on: text is then stored from what you had protected too.
+- Android 13 and newer shows no picture of Sidekick among the recent apps while what was collected is open.
+- Protecting a channel or an app deletes what was stored from it.
+
+A rule changes no notification. Under **Your rules** you can remove a rule, undo the latest change and pause all rules
+with one switch; what you have protected stays protected during a pause. If the rules can't be read, everything is counted
+as protected until they can. If they are lost for good, so is the protection: collecting is then turned off, what was
+stored is deleted, and the screen says so. When two apps have the same name, the second has a number after it, as in
+"Clock (2)".
+
+No notification is removed, delayed or changed. Kept: your rules with their latest changes and the settings you opened
+in Android, with the names of the app and the channel, and counts per day, app and channel, encrypted on the phone,
+until you delete them. The counts hold no message text, title or sender; those are kept only while collecting is on. A
+conversation is counted under its app only, because apps often name its channel after a person or a phone number; to
+recognise such a channel again, a keyed fingerprint of it is kept, not the name. A group summary is counted under its
+app only too. Calls, alarms, codes, banks, security and ongoing activities are only counted as one number without an
+app; nothing else about them is kept, not their channel either. An app can still have a person's name kept if it names a
+channel after them and posts a notification there that is none of the above, shows no sign of a conversation and does
+not show the name, also when the channel's messages are codes or otherwise protected. Nothing is sent to your server or
+to Claude. You can stop the counting, delete the counts (what was collected goes with them; your rules and the list of
+opened settings stay), delete the rules and that list (the counts stay), delete everything or take back the access at
+any time; what arrives while the counting is stopped is not counted afterwards either. Disconnecting the phone from the
+server does not delete the counts.
 
 ### Writing without a network
 

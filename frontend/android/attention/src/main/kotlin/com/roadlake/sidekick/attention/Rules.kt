@@ -18,11 +18,14 @@ sealed class Selector {
     /** What tells two selectors of one kind and app apart. */
     internal abstract val targetId: String?
 
-    /** The whole app: the channels the owner saw listed when confirming. A channel added later is unknown. */
+    /**
+     * The whole app: the channels the owner saw listed when confirming. A channel added later is unknown, except to a rule
+     * that protects, which covers the app also when the counts know no channel of it.
+     */
     data class App(override val packageName: String, val channels: Set<String>) : Selector() {
         init {
             require(PACKAGE_NAME.matches(packageName)) { "package" }
-            require(channels.isNotEmpty() && channels.size <= Bounds.SOURCES) { "channels" }
+            require(channels.size <= Bounds.SOURCES) { "channels" }
             channels.forEach { requireId(it) }
         }
 
@@ -48,14 +51,20 @@ sealed class Selector {
     }
 
     /** True when a rule for one replaces a rule for the other. */
-    internal fun sameTarget(other: Selector): Boolean =
+    fun sameTarget(other: Selector): Boolean =
         javaClass == other.javaClass && packageName == other.packageName && targetId == other.targetId
 }
 
 /** What the owner can ask for. Holding back is for Sidekick's own notifications, and removing needs its own record. */
 enum class RuleOutcome { PROTECT, PASS, DIGEST }
 
-data class Rule(val selector: Selector, val outcome: RuleOutcome)
+/** [name] is the channel's, as the owner saw it when confirming: the counts that know it can be deleted on their own. */
+data class Rule(val selector: Selector, val outcome: RuleOutcome, val name: String? = null) {
+    init {
+        val nothing = selector is Selector.App && selector.channels.isEmpty()
+        require(outcome == RuleOutcome.PROTECT || !nothing) { "channels" }
+    }
+}
 
 /** One change, with what it replaced: what undo puts back. */
 data class RuleChange(val version: Long, val at: Long, val before: Rule?, val after: Rule?)

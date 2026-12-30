@@ -61,7 +61,7 @@ class ConversationBridgeTest {
             controller.connected(emptyList())
             order.forEach { controller.posted(it) }
             val overview = Overview(true, Status.COLLECTING, controller.report(granted = true, smsPackage = null))
-            val json = overviewJson(overview, "Unknown app") { "Example Chat App" }
+            val json = overviewJson(overview, AppNames({ "Unknown app" }) { "Example Chat App" })
             val row = json.getJSONArray("sources").getJSONObject(0)
             assertTrue(row.getBoolean("conversation"))
             assertFalse(row.has("channel"))

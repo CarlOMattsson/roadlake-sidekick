@@ -12,7 +12,7 @@ import {
   type Case,
 } from "./communications-reply";
 import {
-  effectiveTargetSize,
+  effectiveTargetSizes,
   setHostReply,
   settled,
   simulatedHostState,
@@ -181,14 +181,13 @@ for (const name of Object.keys(CASES) as (keyof typeof CASES)[])
       expect(
         await app.locator(".sk-btn--primary:visible").count(),
       ).toBeLessThanOrEqual(1);
-      for (const target of await app
-        .locator(
+      const targets = await effectiveTargetSizes(
+        app.locator(
           ".comm-draft button:visible, .comm-draft summary:visible, .comm-draft a:visible",
-        )
-        .all()) {
-        const size = await effectiveTargetSize(target);
-        expect(size?.height).toBeGreaterThanOrEqual(44);
-      }
+        ),
+      );
+      for (const size of targets)
+        expect(size.height).toBeGreaterThanOrEqual(44);
       if (SHOTS) {
         const shot = `${SHOTS}/${name}-${width}-${theme}-${locale}`;
         await page.screenshot({ path: `${shot}.png` });

@@ -55,3 +55,23 @@
   margin: 0;
   color: var(--sk-danger-fg);
 }
+.sidekick-journal .journal-photos-form input[type="text"],
+.sidekick-journal .journal-photos-form .journal-actions button,
+.sidekick-journal .journal-photos-removed button {
+  min-height: 48px;
+}
+.sidekick-journal .journal-photos-removed {
+  margin-bottom: var(--sk-s2);
+}
+/* A save that failed for a photo no longer on screen: the words, and the way back to the photo. */
+.sidekick-journal .journal-photos-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s2);
+  margin-block-start: var(--sk-s2);
+}
+/* A week day's strip of small tiles, 8 from the entries above and from «Gjort» below. */
+.sidekick-journal .journal-week-photos:not(:empty) {
+  margin-block: var(--sk-s2);
+}

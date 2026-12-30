@@ -96,3 +96,8 @@ they count (see `docs/explanation/threat-model.md`).
 - `tools/check-migration-policy.py`
 - `deploy/postgres-init.test-only.sql`
 - `docs/explanation/architecture/backend.md`
+
+## Addendum 2026-12-30: health data
+
+[ADR-018](ADR-018-health-data-boundary.md) makes two exceptions. The runtime may delete rows in the health tables for good, and an idempotency record for a
+health write holds neither the value nor a digest of it, so a reused key answers with the stored record.

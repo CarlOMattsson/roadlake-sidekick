@@ -5,34 +5,25 @@ import java.io.File
 /**
  * The owner's rules and the history of their changes, in a sealed file of their own under a key of their own, so that
  * deleting the counts and deleting the rules stay apart. Only the owner's actions change them. A change that cannot be
- * written did not happen, and while the file cannot be read there are no rules and nothing is overwritten.
+ * written did not happen, and while the file cannot be read there are no rules and nothing is overwritten. [changed] hears
+ * of every change that happened, outside the book's lock, with the rules as that change left them. [losing] is asked before
+ * rules that can never be read again give way to an empty set, under the book's lock; false keeps them unread.
  */
-class RuleBook(directory: File, cipher: AttentionCipher, private val clock: () -> Long, private val log: (AttentionEvent) -> Unit) {
-    private val file = SealedFile(directory, "rules", cipher)
-    private var loaded: RuleSet? = null
+class RuleBook(
+    directory: File,
+    cipher: AttentionCipher,
+    private val clock: () -> Long,
+    log: (AttentionEvent) -> Unit,
+    losing: () -> Boolean = { true },
+    private val changed: (RuleSet) -> Unit = {},
+) {
+    private val file =
+        SealedValue(SealedFile(directory, "rules", cipher, losing), RuleSet(), RuleCodec::encode, RuleCodec::decode, log)
 
     /** Null when the rules cannot be read now. */
-    @Synchronized
-    fun current(): RuleSet? {
-        loaded?.let { return it }
-        val set = when (val result = file.load(RuleCodec::decode)) {
-            is SealedFile.Loaded.Found -> result.value
-
-            SealedFile.Loaded.Empty -> RuleSet()
-
-            SealedFile.Loaded.Lost -> RuleSet().also { log(AttentionEvent.STORE_LOST) }
-
-            SealedFile.Loaded.Unavailable -> {
-                log(AttentionEvent.STORE_READ_FAILED)
-                return null
-            }
-        }
-        loaded = set
-        return set
-    }
+    fun current(): RuleSet? = file.current()
 
     /** Adds [rule], or replaces the one with the same selector. False when it did not happen. */
-    @Synchronized
     fun set(rule: Rule): Boolean = change { current ->
         val before = current.rules.firstOrNull { it.selector.sameTarget(rule.selector) }
         when {
@@ -42,14 +33,12 @@ class RuleBook(directory: File, cipher: AttentionCipher, private val clock: () -
         }
     }
 
-    @Synchronized
     fun remove(selector: Selector): Boolean = change { current ->
         val before = current.rules.firstOrNull { it.selector.sameTarget(selector) }
         if (before == null) current else current.changed(before, null, clock())
     }
 
     /** Takes back the latest change that is still in the history. False when there is none or it could not be written. */
-    @Synchronized
     fun undo(): Boolean = change { current ->
         val last = current.changes.lastOrNull() ?: return@change null
         current.copy(
@@ -60,26 +49,19 @@ class RuleBook(directory: File, cipher: AttentionCipher, private val clock: () -
     }
 
     /** The one switch for all rules. */
-    @Synchronized
     fun pause(paused: Boolean): Boolean = change { if (it.paused == paused) it else it.copy(paused = paused) }
 
     /** The rules, their history and their key. */
-    @Synchronized
     fun erase(): Boolean {
         if (!file.erase()) return false
-        loaded = null
+        changed(RuleSet())
         return true
     }
 
     private fun change(action: (RuleSet) -> RuleSet?): Boolean {
-        val before = current() ?: return false
-        val after = action(before) ?: return false
-        if (after === before) return true
-        if (!file.save { RuleCodec.encode(after) }) {
-            log(AttentionEvent.STORE_WRITE_FAILED)
-            return false
-        }
-        loaded = after
+        var after: RuleSet? = null
+        if (!file.change { before -> action(before)?.also { if (it !== before) after = it } }) return false
+        after?.let(changed)
         return true
     }
 

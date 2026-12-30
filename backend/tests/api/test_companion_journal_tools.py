@@ -120,9 +120,13 @@ def test_the_journal_rows_sit_under_the_journal_capabilities() -> None:
         name for name in WRITES if DEVICE_TOOLS[name].offline is Offline.QUEUE_ENCRYPTED
     } == set(WRITES)
     assert {DEVICE_TOOLS[name].offline for name in (*READS, *ERASES)} == {Offline.NONE}
-    # A photo goes through the multipart routes, whatever the capability.
-    for name in ("add_journal_photo", "get_journal_photo", "update_journal_photo"):
+    # A photo's file goes through the multipart routes, whatever the capability.
+    for name in ("add_journal_photo", "get_journal_photo"):
         assert name in NOT_ON_DEVICES and name not in DEVICE_TOOLS
+    # What carries no file is a row under the same capabilities as trashing an entry.
+    for name in ("update_journal_photo", "trash_journal_photo", "restore_journal_photo"):
+        row = DEVICE_TOOLS[name]
+        assert (row.capability, row.also, row.offline) == (WRITE, READ, Offline.NONE), name
 
 
 @pytest.mark.integration

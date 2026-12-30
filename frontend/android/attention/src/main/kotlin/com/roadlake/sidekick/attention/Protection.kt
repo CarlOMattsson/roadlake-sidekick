@@ -1,6 +1,6 @@
 package com.roadlake.sidekick.attention
 
-enum class ProtectedBy { ANDROID, SENDER, TEXT, FAILURE }
+enum class ProtectedBy { ANDROID, SENDER, OWNER, TEXT, FAILURE }
 
 sealed class Check {
     class Protected(val by: ProtectedBy) : Check()
@@ -11,14 +11,20 @@ sealed class Check {
 
 /**
  * The check of ADR-017 section 3: calls, alarms, codes, sign-ins, banks and security are recognised by what Android says,
- * who sent it and, last, what it says. The first signal that matches decides, and a failure of the check protects.
+ * who sent it (the shipped list and the owner's additions, [rules]) and, last, what it says. The first signal that
+ * matches decides, and a failure of the check protects. So do rules that cannot be read, [rules] being null: one of them
+ * may protect this app.
  */
-class Protection(private val dialerPackage: () -> String?, private val nanoTime: () -> Long = System::nanoTime) {
+class Protection(
+    private val dialerPackage: () -> String?,
+    private val rules: () -> List<Rule>? = { emptyList() },
+    private val nanoTime: () -> Long = System::nanoTime,
+) {
     fun check(notification: Observed): Check = try {
         when {
             saidByAndroid(notification) -> Check.Protected(ProtectedBy.ANDROID)
             sender(notification.packageName) -> Check.Protected(ProtectedBy.SENDER)
-            else -> checkText(notification)
+            else -> checkOwner(notification) ?: checkText(notification)
         }
     } catch (_: Exception) {
         Check.Protected(ProtectedBy.FAILURE)
@@ -27,7 +33,7 @@ class Protection(private val dialerPackage: () -> String?, private val nanoTime:
         Check.Protected(ProtectedBy.FAILURE)
     }
 
-    /** Signal 2 alone: the app is protected whatever it sends. A failure protects. */
+    /** The shipped list alone: the app is protected whatever it sends and whatever the owner says. A failure protects. */
     fun protectsApp(packageName: String): Boolean = try {
         sender(packageName)
     } catch (_: Exception) {
@@ -35,6 +41,20 @@ class Protection(private val dialerPackage: () -> String?, private val nanoTime:
     }
 
     private fun sender(packageName: String): Boolean = ProtectedSenders.matches(packageName, dialerPackage())
+
+    /** Before the text, which is not read for what the owner protected. A pause does not turn this off. */
+    private fun checkOwner(n: Observed): Check? {
+        val all = rules() ?: return Check.Protected(ProtectedBy.FAILURE)
+        val protecting = all.filter { it.outcome == RuleOutcome.PROTECT && it.selector.packageName == n.packageName }
+        if (protecting.isEmpty()) return null
+        // The channel it was posted to too: Android may have moved it into a conversation's own.
+        val channels = listOfNotNull(n.channelId, n.parentChannelId, n.postedChannelId).map { it.take(MAX_CHANNEL_ID) }
+        val matches = protecting.any { rule ->
+            // A channel that could not be read may be the protected one.
+            channels.isEmpty() || channels.any { protects(rule.selector, Subject(n.packageName, it)) }
+        }
+        return if (matches) Check.Protected(ProtectedBy.OWNER) else null
+    }
 
     private fun saidByAndroid(n: Observed): Boolean = n.category in PROTECTED_CATEGORIES || n.ongoing || n.noClear ||
         n.foregroundService || n.insistent || !n.clearable || n.fullScreen || n.callStyle || n.secret

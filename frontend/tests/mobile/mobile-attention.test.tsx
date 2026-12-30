@@ -1,5 +1,7 @@
 import {
   cleanup,
+  act,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -10,7 +12,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import type {
+  AttentionCollected,
   AttentionOverview,
+  AttentionPreview,
+  AttentionRules,
   AttentionSource,
   SidekickAttentionPlugin,
 } from "@/mobile/attention-native";
@@ -33,6 +38,7 @@ const totals = (
 
 const SHOP: AttentionSource = {
   id: "a1",
+  appId: "shop",
   app: "Example Shop",
   channel: "Offers",
   conversation: false,
@@ -40,16 +46,28 @@ const SHOP: AttentionSource = {
   week: totals(21, 17),
   opened: 1,
   advice: "could_collect",
+  ownChannel: true,
+  appChannels: 2,
 };
 
 const CHAT: AttentionSource = {
   id: "b2",
+  appId: "chat",
   app: "Example Chat",
   conversation: true,
   today: totals(5, 4),
   week: totals(30, 25),
   opened: 20,
   advice: "conversation",
+  ownChannel: false,
+  appChannels: 0,
+};
+
+const NO_RULES: AttentionRules = {
+  problem: false,
+  paused: false,
+  items: [],
+  changes: [],
 };
 
 const COLLECTING: AttentionOverview = {
@@ -62,7 +80,90 @@ const COLLECTING: AttentionOverview = {
   gaps: [],
   full: false,
   storeProblem: false,
+  rules: NO_RULES,
+  opened: [],
+  openedProblem: false,
+  digest: {
+    state: "off",
+    first: 720,
+    second: 1050,
+    waiting: 0,
+    allowed: true,
+    full: false,
+    storeProblem: false,
+    rulesLost: false,
+  },
 };
+
+const REVIEW: AttentionCollected = {
+  readable: true,
+  groups: [
+    {
+      app: "Example Shop",
+      channel: "Offers",
+      items: [1, 2, 3, 4].map((n) => ({
+        id: `c${n}`,
+        at: Date.UTC(2027, 0, 9, 12) - n,
+        title: `Offer ${n}`,
+        lines: [`Half price ${n}`],
+        waiting: n < 3,
+      })),
+    },
+  ],
+};
+
+const PREVIEW: AttentionPreview = {
+  id: "r7",
+  current: false,
+  applied: { received: 21, interruptions: 17 },
+  leftAlone: { received: 0, interruptions: 0 },
+  unknown: { received: 0, interruptions: 0 },
+  protectedApp: false,
+  limits: [],
+};
+
+const DECIDED = {
+  rules: {
+    problem: false,
+    paused: false,
+    items: [
+      { id: "r1", app: "Example Chat", whole: true, outcome: "protect" },
+      {
+        id: "r2",
+        app: "Example Shop",
+        channel: "Offers",
+        whole: false,
+        outcome: "pass",
+      },
+    ],
+    changes: [
+      {
+        at: Date.UTC(2027, 0, 9, 12),
+        app: "Example Chat",
+        whole: true,
+        outcome: "protect",
+        before: "pass",
+      },
+      {
+        at: Date.UTC(2027, 0, 8, 12),
+        app: "Example News",
+        channel: "Sport",
+        whole: false,
+        before: "pass",
+      },
+    ],
+  },
+  opened: [
+    {
+      id: "o4",
+      app: "Example Shop",
+      channel: "Offers",
+      whole: false,
+      at: Date.UTC(2027, 0, 9, 12),
+    },
+    { id: "o5", app: "Example News", whole: true, at: Date.UTC(2027, 0, 8) },
+  ],
+} satisfies Partial<AttentionOverview>;
 
 const EMPTY: Partial<AttentionOverview> = {
   today: totals(0, 0),
@@ -79,9 +180,32 @@ function fakeAttention(overview: Partial<AttentionOverview> = {}) {
     deleteAll: vi.fn(() => Promise.resolve({ deleted: true })),
     openAccessSettings: vi.fn(() => Promise.resolve({ opened: true })),
     openAppInfo: vi.fn(() => Promise.resolve({ opened: true })),
-    openSourceSettings: vi.fn((options: { id: string }) =>
-      Promise.resolve({ opened: options.id !== "gone" }),
+    openSourceSettings: vi.fn(
+      (options: { id: string }): Promise<{ opened: boolean; entry?: string }> =>
+        Promise.resolve(
+          options.id === "gone"
+            ? { opened: false }
+            : { opened: true, entry: "o1" },
+        ),
     ),
+    deleteEverything: vi.fn(() => Promise.resolve({ deleted: true })),
+    setHistory: vi.fn(() => Promise.resolve({ done: true })),
+    deleteHistory: vi.fn(() => Promise.resolve({ done: true })),
+    setDigestTimes: vi.fn(() => Promise.resolve({ done: true })),
+    digest: vi.fn((): Promise<AttentionCollected> => Promise.resolve(REVIEW)),
+    openCollected: vi.fn(() => Promise.resolve({ opened: true })),
+    hideFromRecents: vi.fn(() => Promise.resolve()),
+    rulesLostSeen: vi.fn(() => Promise.resolve({ done: true })),
+    openAgain: vi.fn(() => Promise.resolve({ opened: true })),
+    forgetOpened: vi.fn(() => Promise.resolve({ done: true })),
+    previewRule: vi.fn((): ReturnType<SidekickAttentionPlugin["previewRule"]> =>
+      Promise.resolve({ available: true, ...PREVIEW }),
+    ),
+    confirmRule: vi.fn(() => Promise.resolve({ done: true })),
+    removeRule: vi.fn(() => Promise.resolve({ done: true })),
+    undoRule: vi.fn(() => Promise.resolve({ done: true })),
+    pauseRules: vi.fn(() => Promise.resolve({ done: true })),
+    deleteRules: vi.fn(() => Promise.resolve({ done: true })),
     sendTestNotification: vi.fn(() => Promise.resolve({ sent: true })),
   } satisfies SidekickAttentionPlugin;
 }
@@ -117,13 +241,9 @@ describe("the interruptions screen", () => {
       name: "Öppna Androids inställning",
     });
     for (const fact of [
-      /Vilken app och kanal.*om du öppnade den/,
-      /Antal aviseringar, avbrott och öppnade per dag, app och kanal.*tills du raderar det/,
-      /Text, rubriker och avsändare\. Konversationer räknas bara per app/,
-      /någon annan kanal efter en person kan det namnet ändå sparas/,
-      /Ingen avisering tas bort, fördröjs, tystas eller ändras/,
-      /Inget skickas till servern eller till Claude/,
-      /stoppa den, radera siffrorna eller ta bort åtkomsten/,
+      /^App, kanal, ljud och om du öppnade den\. Texten läses bara för stunden/,
+      /Bara antal, krypterat i telefonen tills du raderar dem\. Text och avsändare sparas bara om du själv slår på det senare/,
+      /Ingen avisering tas bort, fördröjs eller ändras\. Inget skickas/,
       /Android varnar för/,
     ]) {
       const text = screen.getByText(fact);
@@ -132,6 +252,16 @@ describe("the interruptions screen", () => {
         text.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     }
+    // The whole of it is one tap away, exceptions included.
+    await user.click(screen.getByText("Vad som läses och sparas"));
+    for (const fact of [
+      /Dessutom dina regler och vilka inställningar du öppnat i Android/,
+      /Konversationer räknas bara per app/,
+      /någon annan kanal efter en person kan det namnet ändå sparas/,
+      /Det gör inte dina regler heller/,
+      /Inget skickas till servern eller till Claude i den/,
+    ])
+      expect(screen.getByText(fact)).toBeVisible();
     expect(attention.openAccessSettings).not.toHaveBeenCalled();
 
     await user.click(open);
@@ -193,40 +323,105 @@ describe("the interruptions screen", () => {
     const numbers = await screen.findByTestId("attention-totals");
     expect(numbers).toHaveTextContent("avbrott42lät eller vibrerade");
     expect(numbers).toHaveTextContent("aviseringar51kom, med eller utan ljud");
-    expect(screen.getByText(/Utöver det 19 från samtal, larm/)).toBeVisible();
+    expect(
+      screen.getByText(/Utöver det 19 från samtal, larm.*det du själv skyddar/),
+    ).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Idag" }));
     expect(numbers).toHaveTextContent("avbrott6");
     expect(numbers).toHaveTextContent("aviseringar8");
   });
 
-  it("ranks the apps by interruptions and opens the worst that could be silenced", async () => {
+  it("starts with the source that can be silenced and opens Android's setting for it", async () => {
     const user = userEvent.setup();
     const attention = show();
 
-    const rows = await screen.findAllByRole("listitem");
-    const toggles = rows.map(
-      (row) => within(row).getAllByRole("button")[0]!.textContent,
-    );
-    expect(toggles).toEqual([
-      "Example Chat 25 avbrott Låt vara: konversationer",
-      "Example Shop 17 avbrott Kan tystas: Offers",
-    ]);
-    expect(within(rows[0]!).getAllByRole("button")[0]).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    expect(
-      within(rows[1]!).getByText("17 avbrott · 21 aviseringar · 1 öppnad"),
-    ).toBeVisible();
-
+    const next = await screen.findByRole("region", { name: "Example Shop" });
+    expect(next).toHaveTextContent("Offers: 17 avbrott på 7 dagar, 1 öppnad.");
     await user.click(
-      within(rows[1]!).getByRole("button", {
+      within(next).getByRole("button", {
         name: "Ändra i Android: Example Shop, Offers",
       }),
     );
     expect(attention.openSourceSettings).toHaveBeenCalledWith({ id: "a1" });
-    expect(await screen.findByText(/Ändrade du något/)).toBeVisible();
+    expect(
+      await screen.findByText(
+        "Example Shop, Offers finns nu i listan Öppnat i Android.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("moves on to the next source once a setting was opened, until a week has passed", async () => {
+    const next = { ...SHOP, id: "n1", appId: "news", app: "Example News" };
+    const at = Date.now();
+    show({ sources: [{ ...SHOP, openedAt: at - 60_000 }, next] });
+    expect(
+      await screen.findByRole("region", { name: "Example News" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^Example Shop 17 avbrott Öppnad i/ }),
+    ).toBeVisible();
+
+    cleanup();
+    show({ sources: [{ ...SHOP, openedAt: at - 8 * 86_400_000 }, next] });
+    expect(
+      await screen.findByRole("region", { name: "Example Shop" }),
+    ).toBeVisible();
+  });
+
+  it("does not suggest what a rule covers, and says when nothing is left", async () => {
+    show({ sources: [{ ...SHOP, rule: "pass" }, CHAT] });
+
+    expect(
+      await screen.findByText("Inget mer att tysta just nu."),
+    ).toBeVisible();
+    expect(screen.queryByText("Börja här")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "Example Shop 17 avbrott Släpps alltid fram",
+      }),
+    ).toBeVisible();
+  });
+
+  it("takes the entry back when nothing was changed in Android", async () => {
+    const user = userEvent.setup();
+    const attention = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: /^Ändra i Android/ }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Jag ändrade inget" }),
+    );
+    expect(attention.forgetOpened).toHaveBeenCalledWith({ id: "o1" });
+    await waitFor(() =>
+      expect(screen.queryByText(/finns nu i listan/)).toBeNull(),
+    );
+  });
+
+  it("says so when the opened setting could not be written down", async () => {
+    const user = userEvent.setup();
+    const attention = show();
+    attention.openSourceSettings.mockResolvedValueOnce({ opened: true });
+
+    await user.click(
+      await screen.findByRole("button", { name: /^Ändra i Android/ }),
+    );
+    expect(
+      await screen.findByText(/gick inte att spara i listan/),
+    ).toBeVisible();
+  });
+
+  it("ranks the apps by interruptions, each with where it stands", async () => {
+    show();
+
+    const rows = await screen.findAllByRole("listitem");
+    expect(
+      rows.map((row) => within(row).getAllByRole("button")[0]!.textContent),
+    ).toEqual([
+      "Example Chat 25 avbrott Låt vara: konversationer",
+      "Example Shop 17 avbrott Kan tystas: Offers",
+    ]);
   });
 
   it("gathers an app's channels under it, and lists the quiet apps only when asked", async () => {
@@ -239,6 +434,7 @@ describe("the interruptions screen", () => {
         {
           ...CHAT,
           id: "c3",
+          appId: "photos",
           app: "Example Photos",
           conversation: false,
           week: totals(4, 0),
@@ -252,64 +448,69 @@ describe("the interruptions screen", () => {
     expect(rows[0]).toHaveTextContent(
       "Example Shop 28 avbrott Kan tystas: 2 kanaler",
     );
+    await user.click(within(rows[0]!).getAllByRole("button")[0]!);
     expect(
-      within(rows[0]!)
-        .getAllByRole("heading", { level: 5 })
-        .map((channel) => channel.textContent),
-    ).toEqual(["Offers", "Reminders"]);
+      within(rows[0]!).getByRole("button", {
+        name: /^Offers 17\savbrott\s· 21\saviseringar\s· 1\söppnad Kan tystas$/,
+      }),
+    ).toBeVisible();
+    expect(
+      within(rows[0]!).getByRole("button", { name: /^Reminders/ }),
+    ).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Visa alla 3 appar" }));
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getByText("Example Photos")).toBeVisible();
   });
 
-  it("counts an app's conversations on one row beside its channels, and opens the app's settings from it", async () => {
-    const user = userEvent.setup();
-    const attention = show({
-      sources: [
-        { ...SHOP, id: "d1", app: "Example Chat", channel: "Tips" },
-        CHAT,
-      ],
+  it("keeps two apps with the same name apart", async () => {
+    show({
+      sources: [SHOP, { ...SHOP, id: "t1", appId: "twin", channel: "News" }],
     });
 
-    const row = (await screen.findAllByRole("listitem"))[0]!;
-    expect(row).toHaveTextContent("Example Chat 42 avbrott Kan tystas: Tips");
-    expect(
-      within(row)
-        .getAllByRole("heading", { level: 5 })
-        .map((name) => name.textContent),
-    ).toEqual(["Konversationer och övrigt", "Tips"]);
-    expect(within(row).getByText(/Räknas ihop för hela appen/)).toBeVisible();
-
-    await user.click(
-      within(row).getByRole("button", {
-        name: "Ändra i Android: Example Chat",
-      }),
-    );
-    expect(attention.openSourceSettings).toHaveBeenCalledWith({ id: "b2" });
+    const rows = await screen.findAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Example Shop 17 avbrott Kan tystas: Offers"),
+      expect.stringContaining("Example Shop 17 avbrott Kan tystas: News"),
+    ]);
   });
 
-  it("names what an app sent outside its channels, also when it could be silenced", async () => {
+  it("names what an app sent outside its channels", async () => {
+    const user = userEvent.setup();
     show({
       sources: [
-        { ...SHOP, id: "e1", channel: undefined },
-        { ...SHOP, id: "e2", advice: "rare", week: totals(0, 1), opened: 0 },
+        { ...SHOP, id: "e1", channel: undefined, ownChannel: false },
+        {
+          ...SHOP,
+          id: "e2",
+          channel: undefined,
+          week: totals(0, 1),
+          opened: 0,
+        },
       ],
     });
 
+    const row = await screen.findByRole("button", {
+      name: "Example Shop 18 avbrott Kan tystas: 2 kanaler",
+    });
+    await user.click(row);
     expect(
-      await screen.findByText("Kan tystas: Övriga aviseringar"),
+      screen.getByRole("button", { name: /^Övriga aviseringar 17\savbrott/ }),
     ).toBeVisible();
-    expect(
-      screen.getByRole("heading", { level: 5, name: "Övriga aviseringar" }),
-    ).toBeVisible();
-    expect(screen.queryByText(/Räknas ihop för hela appen/)).toBeNull();
     // A sound without a notification of its own says only that.
-    expect(screen.getByText("1 avbrott")).toBeVisible();
+    expect(
+      screen.getByRole("button", {
+        name: /^Kanal utan namn 1\savbrott Kan tystas$/,
+      }),
+    ).toBeVisible();
   });
 
   it("shows an app whose name the phone cannot read", async () => {
-    show({ sources: [{ ...SHOP, app: "Okänd app", channel: undefined }] });
+    show({
+      sources: [
+        { ...SHOP, app: "Okänd app", channel: undefined, ownChannel: false },
+      ],
+    });
 
     expect(
       await screen.findByRole("button", {
@@ -326,6 +527,7 @@ describe("the interruptions screen", () => {
       sources: Array.from({ length: 40 }, (_, n) => ({
         ...SHOP,
         id: `m${n}`,
+        appId: `m${n}`,
         app: `App ${n}`,
       })),
     });
@@ -548,6 +750,58 @@ describe("the interruptions screen", () => {
     ).toBeVisible();
   });
 
+  it("says that the rules stay when the counts are deleted", async () => {
+    const user = userEvent.setup();
+    const attention = show(DECIDED);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Radera alla siffror" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Ja, radera" }),
+    ).toHaveAccessibleDescription(
+      /Dina 2 regler och listan Öppnat i Android finns kvar\./,
+    );
+    await user.click(screen.getByRole("button", { name: "Ja, radera" }));
+    expect(attention.deleteAll).toHaveBeenCalledOnce();
+    expect(attention.deleteRules).not.toHaveBeenCalled();
+  });
+
+  it("deletes the rules on their own, after saying what that means", async () => {
+    const user = userEvent.setup();
+    const attention = show(DECIDED);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Radera regler och lista" }),
+    );
+    const confirm = screen.getByRole("button", { name: "Ja, radera" });
+    expect(confirm).toHaveAccessibleDescription(
+      /^2 regler, reglernas historik och listan Öppnat i Android raderas\. Det går inte att ångra\. Det du har skyddat läses och räknas sedan.*Siffrorna finns kvar/,
+    );
+    await user.click(confirm);
+    expect(attention.deleteRules).toHaveBeenCalledOnce();
+    expect(attention.deleteAll).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText("Reglerna och listan är raderade."),
+    ).toBeVisible();
+  });
+
+  it("still offers rules and list for deletion when the access is gone", async () => {
+    show({
+      ...EMPTY,
+      status: "access_missing",
+      since: undefined,
+      rules: DECIDED.rules,
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "Radera regler och lista" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Radera alla siffror" }),
+    ).toBeNull();
+  });
+
   it("says that an old phone cannot do it", async () => {
     show({ ...EMPTY, supported: false, since: undefined });
 
@@ -557,7 +811,9 @@ describe("the interruptions screen", () => {
   it("speaks English", async () => {
     show({}, "en");
 
-    expect(await screen.findByText("Example Shop")).toBeVisible();
+    expect(
+      await screen.findByRole("region", { name: "Example Shop" }),
+    ).toBeVisible();
     expect(screen.getByTestId("attention-totals")).toHaveTextContent(
       "interruptions42",
     );
@@ -566,8 +822,624 @@ describe("the interruptions screen", () => {
   });
 });
 
-function platformFor(): MobilePlatform & { pressBack: () => boolean } {
+describe("what can be done about a source", () => {
+  async function choices(overview: Partial<AttentionOverview> = {}) {
+    const user = userEvent.setup();
+    const attention = show(overview);
+    await user.click(
+      await screen.findByRole("button", { name: /^Andra val: / }),
+    );
+    return { user, attention };
+  }
+
+  it("offers Android's setting first and says that a rule changes no notification", async () => {
+    await choices();
+
+    const buttons = screen.getAllByRole("button").map((one) => one.textContent);
+    expect(buttons.slice(0, 2)).toEqual(["Avbrott", "Ändra i Android"]);
+    expect(
+      screen.getByText(/^En regel ändrar ingen avisering\./),
+    ).toBeVisible();
+  });
+
+  it("shows the past week and what is not known before a rule can be saved, and saves that rule", async () => {
+    const { user, attention } = await choices();
+    attention.previewRule.mockResolvedValueOnce({
+      available: true,
+      ...PREVIEW,
+      leftAlone: { received: 3, interruptions: 1 },
+      unknown: { received: 5, interruptions: 2 },
+      limits: ["channel_not_kept", "protected_not_per_app"],
+    });
+
+    expect(screen.queryByRole("button", { name: "Spara regeln" })).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: /^Släpp alltid fram/ }),
+    );
+    expect(attention.previewRule).toHaveBeenCalledWith({
+      source: "a1",
+      whole: false,
+      outcome: "pass",
+    });
+    expect(
+      await screen.findByText(
+        /hade gällt 21\saviseringar och 17\savbrott\. 3\saviseringar och 1\savbrott från appen/,
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        /Om 5\saviseringar och 2\savbrott går det inte att säga.*skyddat är inte med/,
+      ),
+    ).toBeVisible();
+    expect(attention.confirmRule).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Spara regeln" }));
+    expect(attention.confirmRule).toHaveBeenCalledWith({ id: "r7" });
+    expect(await screen.findByText("Regeln är sparad.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Ångra" }));
+    expect(attention.undoRule).toHaveBeenCalledOnce();
+    expect(await screen.findByText("Ändringen är ångrad.")).toBeVisible();
+  });
+
+  it("undoes one change however fast the button is pressed", async () => {
+    const { user, attention } = await choices();
+    await user.click(screen.getByRole("button", { name: /^Skydda/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "Spara regeln" }),
+    );
+    let answer: (value: { done: boolean }) => void = () => undefined;
+    attention.undoRule.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    const undo = await screen.findByRole("button", { name: "Ångra" });
+    await user.dblClick(undo);
+    expect(attention.undoRule).toHaveBeenCalledOnce();
+    act(() => answer({ done: true }));
+    expect(await screen.findByText("Ändringen är ångrad.")).toBeVisible();
+  });
+
+  it("lists the channels of a whole app, and says what later ones get", async () => {
+    const { user, attention } = await choices();
+    attention.previewRule.mockResolvedValueOnce({
+      available: true,
+      ...PREVIEW,
+      replaces: "pass",
+      channels: { names: ["Offers", "Orders"], count: 3 },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Hela appen" }));
+    await user.click(screen.getByRole("button", { name: /^Skydda/ }));
+    expect(attention.previewRule).toHaveBeenCalledWith({
+      source: "a1",
+      whole: true,
+      outcome: "protect",
+    });
+    expect(
+      await screen.findByText(
+        /^Kanaler: Offers, Orders, 1 utan namn\. Kanaler som appen får senare skyddas också\..*Den ersätter din regel: Släpps alltid fram\./,
+      ),
+    ).toBeVisible();
+  });
+
+  it("offers only protection for an app whose channels are all conversations", async () => {
+    const user = userEvent.setup();
+    show();
+
+    await user.click(
+      await screen.findByRole("button", { name: /^Example Chat/ }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /^Konversationer och övrigt/ }),
+    );
+    expect(screen.getByText("Regeln gäller hela appen.")).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Skydda/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Släpp alltid/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Kanalen" })).toBeNull();
+  });
+
+  it("removes a rule that is there already", async () => {
+    const { user, attention } = await choices();
+    attention.previewRule.mockResolvedValueOnce({
+      available: true,
+      ...PREVIEW,
+      current: true,
+      replaces: "pass",
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: /^Släpp alltid fram/ }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Ta bort regeln" }),
+    );
+    expect(attention.removeRule).toHaveBeenCalledWith({ id: "r7" });
+    expect(await screen.findByText("Regeln är borttagen.")).toBeVisible();
+  });
+
+  it("does not say saved when the phone could not save", async () => {
+    const { user, attention } = await choices();
+    attention.confirmRule.mockResolvedValueOnce({ done: false });
+
+    await user.click(screen.getByRole("button", { name: /^Skydda/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "Spara regeln" }),
+    );
+    expect(
+      await screen.findByText("Det gick inte. Försök igen."),
+    ).toBeVisible();
+    expect(screen.queryByText("Regeln är sparad.")).toBeNull();
+  });
+
+  it("offers to try again when the rule cannot be tried", async () => {
+    const { user, attention } = await choices();
+    attention.previewRule.mockResolvedValueOnce({ available: false });
+
+    await user.click(screen.getByRole("button", { name: /^Skydda/ }));
+    expect(await screen.findByText("Regeln kunde inte provas.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Försök igen" }));
+    expect(
+      await screen.findByRole("button", { name: "Spara regeln" }),
+    ).toBeVisible();
+  });
+});
+
+describe("the rules and the way back", () => {
+  it("lists them, removes one and undoes the latest change", async () => {
+    const user = userEvent.setup();
+    const attention = show(DECIDED);
+
+    await user.click(await screen.findByText("Dina regler (2)"));
+    expect(
+      screen.getByText(
+        /^9 januari.*\. Skyddad av dig, förut: Släpps alltid fram$/,
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(/^8 januari.*\. Regeln togs bort$/)).toBeVisible();
+    await user.click(
+      screen.getByRole("button", {
+        name: "Ta bort regeln: Example Chat, hela appen",
+      }),
+    );
+    expect(attention.removeRule).toHaveBeenCalledWith({ id: "r1" });
+    expect(await screen.findByText("Regeln är borttagen.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Ångra den senaste" }));
+    expect(attention.undoRule).toHaveBeenCalledOnce();
+  });
+
+  it("takes back one of the latest changes however fast the button is pressed", async () => {
+    const user = userEvent.setup();
+    const attention = show(DECIDED);
+    attention.undoRule.mockImplementation(() => new Promise(() => undefined));
+
+    await user.click(await screen.findByText("Dina regler (2)"));
+    await user.dblClick(
+      screen.getByRole("button", { name: "Ångra den senaste" }),
+    );
+    expect(attention.undoRule).toHaveBeenCalledOnce();
+  });
+
+  it("pauses every rule with one switch, and says what stays protected", async () => {
+    const user = userEvent.setup();
+    const attention = show(DECIDED);
+
+    await user.click(await screen.findByText("Dina regler (2)"));
+    attention.overview.mockResolvedValueOnce({
+      ...COLLECTING,
+      ...DECIDED,
+      rules: { ...DECIDED.rules, paused: true },
+    });
+    const pause = screen.getByRole("switch", { name: "Pausa alla regler" });
+    expect(pause).not.toBeChecked();
+    await user.click(pause);
+    expect(attention.pauseRules).toHaveBeenCalledWith({ paused: true });
+    expect(await screen.findByText("Dina regler (2), pausade")).toBeVisible();
+    expect(screen.getByText(/skyddat också under en paus/)).toBeVisible();
+  });
+
+  it("leads back to a setting that was opened", async () => {
+    const user = userEvent.setup();
+    const attention = show(DECIDED);
+
+    await user.click(await screen.findByText("Öppnat i Android (2)"));
+    expect(screen.getByText(/ser inte vad du ändrade i Android/)).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Ändra i Android: Example News" }),
+    );
+    expect(attention.openAgain).toHaveBeenCalledWith({ id: "o5" });
+    await user.click(
+      screen.getByRole("button", {
+        name: "Ta bort ur listan: Example Shop, Offers",
+      }),
+    );
+    expect(attention.forgetOpened).toHaveBeenCalledWith({ id: "o4" });
+  });
+
+  it("never shows rules that cannot be read as none", async () => {
+    show({ rules: { ...NO_RULES, problem: true }, openedProblem: true });
+
+    expect(
+      await screen.findByText(/^Dina regler kan inte läsas just nu\./),
+    ).toBeVisible();
+    expect(screen.getByText(/^Listan Öppnat i Android kan inte/)).toBeVisible();
+  });
+});
+
+describe("collecting for the digest", () => {
+  const ON = {
+    digest: {
+      ...COLLECTING.digest,
+      state: "on",
+      waiting: 2,
+      nextAt: Date.now(),
+    },
+    rules: {
+      ...NO_RULES,
+      items: [
+        {
+          id: "r1",
+          app: "Example Shop",
+          channel: "Offers",
+          whole: false,
+          outcome: "digest",
+        },
+      ],
+    },
+  } satisfies Partial<AttentionOverview>;
+
+  async function review(overview: Partial<AttentionOverview> = {}) {
+    const user = userEvent.setup();
+    const attention = show({ ...ON, ...overview });
+    await user.click(await screen.findByRole("button", { name: /^Samlat / }));
+    return { user, attention };
+  }
+
+  it("says all that is stored before the owner turns it on, and stores nothing until then", async () => {
+    const user = userEvent.setup();
+    const attention = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: /^Samla aviseringar Av\./ }),
+    );
+    const yes = screen.getByRole("button", { name: "Slå på och spara text" });
+    for (const fact of [
+      /rubrik och text i aviseringar från alla dina appar, också de du inte samlar/,
+      /i den här telefonen i högst 30 dagar\. Inget skickas/,
+      /det du själv skyddar\. Koder .* kan missas/,
+      /sparas det den visar då\. .*rader från innan du slog på eller raderade/,
+      /Ligger kvar och låter som förut/,
+      /Stänger du av raderas text, rubriker och avsändare som har sparats\. Siffror per app och kanal, regler och listan Öppnat i Android finns kvar/,
+    ]) {
+      const text = screen.getByText(fact);
+      expect(text).toBeVisible();
+      expect(
+        text.compareDocumentPosition(yes) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(attention.setHistory).not.toHaveBeenCalled();
+    expect(attention.digest).not.toHaveBeenCalled();
+    attention.overview.mockResolvedValue({ ...COLLECTING, ...ON });
+    await user.click(yes);
+    expect(attention.setHistory).toHaveBeenCalledWith({ on: true });
+    expect(await screen.findByText("Offer 1")).toBeVisible();
+  });
+
+  it("asks for the yes before a rule that collects can be saved", async () => {
+    const user = userEvent.setup();
+    const attention = show();
+
+    await user.click(
+      await screen.findByRole("button", { name: /^Andra val: / }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Samla / }));
+    expect(attention.previewRule).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Spara regeln" })).toBeNull();
+    attention.overview.mockResolvedValue({
+      ...COLLECTING,
+      digest: ON.digest,
+    });
+    await user.click(
+      screen.getByRole("button", { name: "Slå på och spara text" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Spara regeln" }),
+    );
+    expect(attention.previewRule).toHaveBeenCalledWith({
+      source: "a1",
+      whole: false,
+      outcome: "digest",
+    });
+    expect(attention.confirmRule).toHaveBeenCalledWith({ id: "r7" });
+  });
+
+  it("does not say that it is on when the phone could not turn it on", async () => {
+    const user = userEvent.setup();
+    const attention = show();
+    attention.setHistory.mockResolvedValueOnce({ done: false });
+
+    await user.click(
+      await screen.findByRole("button", { name: /^Samla aviseringar/ }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Slå på och spara text" }),
+    );
+    expect(
+      await screen.findByText("Det gick inte. Försök igen."),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Slå på och spara text" }),
+    ).toBeVisible();
+  });
+
+  it("shows what was collected by app, and opens the app", async () => {
+    const { user, attention } = await review();
+
+    expect(await screen.findByText("Offer 1")).toBeVisible();
+    expect(screen.getByText("Half price 1")).toBeVisible();
+    expect(screen.getByText(/^Offers · 4\ssamlade$/)).toBeVisible();
+    expect(screen.queryByText("Offer 4")).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Visa alla 4: Example Shop, Offers" }),
+    );
+    expect(screen.getByText("Offer 4")).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Öppna Example Shop" }),
+    );
+    expect(attention.openCollected).toHaveBeenCalledWith({ id: "c1" });
+  });
+
+  it("keeps the earlier time first, and saves no two equal times", async () => {
+    const { user, attention } = await review();
+
+    const first = await screen.findByLabelText("Första");
+    expect(first).toHaveValue("12:00");
+    fireEvent.change(first, { target: { value: "17:30" } });
+    expect(screen.getByText("Välj två olika tider.")).toBeVisible();
+    expect(attention.setDigestTimes).not.toHaveBeenCalled();
+    fireEvent.change(first, { target: { value: "20:15" } });
+    expect(attention.setDigestTimes).toHaveBeenCalledWith({
+      first: 1050,
+      second: 1215,
+    });
+    expect(await screen.findByText("Tiderna är sparade.")).toBeVisible();
+
+    // A second choice while the first is being saved is saved too.
+    attention.setDigestTimes.mockClear();
+    const second = screen.getByLabelText("Andra");
+    fireEvent.change(second, { target: { value: "21:00" } });
+    fireEvent.change(second, { target: { value: "22:00" } });
+    expect(attention.setDigestTimes).toHaveBeenLastCalledWith({
+      first: 1050,
+      second: 1320,
+    });
+    expect(screen.getByLabelText("Första")).toHaveValue("17:30");
+    expect(user).toBeDefined();
+  });
+
+  it("says that access is off while what is stored still shows and can be deleted", async () => {
+    const { user, attention } = await review({ status: "access_revoked" });
+
+    expect(
+      await screen.findByText(
+        /^Åtkomsten till aviseringar är av, så inget nytt samlas\. .*högst 30 dagar/,
+      ),
+    ).toBeVisible();
+    expect(await screen.findByText("Offer 1")).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Radera sparad text" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Ja, radera" }));
+    expect(attention.deleteHistory).toHaveBeenCalledOnce();
+    expect(await screen.findByText("Sparad text är raderad.")).toBeVisible();
+  });
+
+  it("deletes everything stored when it is turned off", async () => {
+    const { user, attention } = await review();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Stäng av och radera text" }),
+    );
+    const confirm = screen.getByRole("button", { name: "Ja, radera" });
+    expect(confirm).toHaveAccessibleDescription(
+      /sparats ur aviseringar raderas\..*Reglerna samlar inget/,
+    );
+    await user.click(confirm);
+    expect(attention.setHistory).toHaveBeenCalledWith({ on: false });
+    expect(
+      await screen.findByText("Samlingen är av och sparad text är raderad."),
+    ).toBeVisible();
+  });
+
+  it("never shows what cannot be read as nothing collected", async () => {
+    const user = userEvent.setup();
+    const attention = show(ON);
+    attention.digest.mockResolvedValue({ readable: false, groups: [] });
+
+    await user.click(await screen.findByRole("button", { name: /^Samlat / }));
+    expect(
+      await screen.findByText("Det samlade kan inte läsas just nu."),
+    ).toBeVisible();
+    expect(screen.queryByText("Inget är samlat just nu.")).toBeNull();
+  });
+
+  it("still suggests silencing what is collected, since it sounds as before", async () => {
+    show({ ...ON, sources: [{ ...SHOP, rule: "digest" }] });
+
+    expect(
+      await screen.findByText(/^Samlas redan, men låter tills du tystar den/),
+    ).toBeVisible();
+  });
+
+  it("says that a rule collects nothing while collecting is off", async () => {
+    const user = userEvent.setup();
+    show({ rules: ON.rules });
+
+    await user.click(await screen.findByText("Dina regler (1)"));
+    expect(
+      screen.getByText("Inget samlas, för samlingen är av."),
+    ).toBeVisible();
+  });
+
+  it("says that the collected text goes with the counts, and can delete it all at once", async () => {
+    const user = userEvent.setup();
+    const attention = show(ON);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Radera siffror och samlat" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Ja, radera" }),
+    ).toHaveAccessibleDescription(
+      /avsändare som har sparats ur aviseringar raderas också/,
+    );
+    await user.click(screen.getByRole("button", { name: "Avbryt" }));
+    await user.click(screen.getByRole("button", { name: "Radera allt" }));
+    await user.click(screen.getByRole("button", { name: "Ja, radera" }));
+    expect(attention.deleteEverything).toHaveBeenCalledOnce();
+    expect(await screen.findByText("Allt är raderat.")).toBeVisible();
+  });
+
+  it("says that deleting everything turns collecting off, and that deleting the rules does not", async () => {
+    const user = userEvent.setup();
+    show({ ...DECIDED, digest: ON.digest });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Radera regler och lista" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Ja, radera" }),
+    ).toHaveAccessibleDescription(
+      /Samlingen är fortfarande på, så text, rubriker och avsändare från det du har skyddat sparas från och med då\./,
+    );
+    await user.click(screen.getByRole("button", { name: "Avbryt" }));
+    await user.click(screen.getByRole("button", { name: "Radera allt" }));
+    const confirm = screen.getByRole("button", { name: "Ja, radera" });
+    expect(confirm).toHaveAccessibleDescription(
+      /Samlingen stängs av, så ingen text sparas förrän du slår på den igen\./,
+    );
+    expect(confirm).not.toHaveAccessibleDescription(/sparas från och med då/);
+  });
+
+  it("warns of stored text also when the rules that are deleted cannot be read", async () => {
+    const user = userEvent.setup();
+    show({
+      digest: ON.digest,
+      rules: { problem: true, paused: false, items: [], changes: [] },
+    });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Radera regler och lista" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Ja, radera" }),
+    ).toHaveAccessibleDescription(
+      /Samlingen är fortfarande på, så text, rubriker och avsändare från det du har skyddat sparas från och med då\./,
+    );
+  });
+
+  it("does not speak of stored text when the rules are deleted while collecting is off", async () => {
+    const user = userEvent.setup();
+    show(DECIDED);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Radera regler och lista" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Ja, radera" }),
+    ).not.toHaveAccessibleDescription(/Samlingen/);
+  });
+
+  it("says what stays when the stored text is deleted or collecting is turned off", async () => {
+    const { user } = await review();
+    const stays =
+      /Text, rubriker och avsändare .*raderas.*Siffror per app och kanal, dina regler och listan Öppnat i Android finns kvar\./;
+
+    await user.click(
+      await screen.findByRole("button", { name: "Radera sparad text" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Ja, radera" }),
+    ).toHaveAccessibleDescription(stays);
+    await user.click(screen.getByRole("button", { name: "Avbryt" }));
+    await user.click(
+      screen.getByRole("button", { name: "Stäng av och radera text" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Ja, radera" }),
+    ).toHaveAccessibleDescription(stays);
+  });
+
+  it("says that lost rules took the protection with them, until the owner has seen it", async () => {
+    const user = userEvent.setup();
+    const attention = show({
+      digest: { ...COLLECTING.digest, rulesLost: true },
+    });
+
+    expect(
+      await screen.findByText(
+        /^Dina regler gick förlorade\. Skydda på nytt.*Samlingen är av tills du slår på den/,
+      ),
+    ).toBeVisible();
+    // The yes to keeping text is not asked for as if the protection were still there.
+    await user.click(
+      screen.getByRole("button", { name: /^Samla aviseringar / }),
+    );
+    expect(
+      screen.getAllByText(/^Dina regler gick förlorade/).at(-1),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Tillbaka till Avbrott" }),
+    );
+    attention.overview.mockResolvedValue(COLLECTING);
+    await user.click(screen.getByRole("button", { name: "Jag har sett det" }));
+    expect(attention.rulesLostSeen).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.queryByText(/^Dina regler gick förlorade/)).toBeNull(),
+    );
+  });
+
+  it("keeps the review out of the recent apps while it shows", async () => {
+    const { user, attention } = await review();
+
+    expect(await screen.findByText("Offer 1")).toBeVisible();
+    expect(attention.hideFromRecents.mock.calls).toEqual([[{ on: true }]]);
+    expect(attention.hideFromRecents.mock.invocationCallOrder[0]).toBeLessThan(
+      attention.digest.mock.invocationCallOrder[0]!,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Tillbaka till Avbrott" }),
+    );
+    expect(attention.hideFromRecents).toHaveBeenLastCalledWith({ on: false });
+  });
+
+  it("says that it was the app that could not be opened", async () => {
+    const { user, attention } = await review();
+    attention.openCollected.mockResolvedValueOnce({ opened: false });
+
+    await user.click(
+      await screen.findByRole("button", { name: "Öppna Example Shop" }),
+    );
+    expect(await screen.findByText("Appen kunde inte öppnas.")).toBeVisible();
+  });
+
+  it("does not claim that no text is kept while it is", async () => {
+    const user = userEvent.setup();
+    show(ON);
+
+    await user.click(await screen.findByText("Vad som läses och sparas"));
+    expect(
+      screen.getByText(/^Sparas i högst 30 dagar, för du har slagit på det/),
+    ).toBeVisible();
+    expect(screen.queryByText(/läses bara för stunden/)).toBeNull();
+    expect(screen.queryByText(/^Sparas inte/)).toBeNull();
+  });
+});
+
+function platformFor(launch = ""): MobilePlatform & {
+  pressBack: () => boolean;
+  hint: (search: string) => void;
+} {
   let back: (() => boolean) | undefined;
+  let onHint: ((search: string) => void) | undefined;
   return {
     onBack: (handler) => {
       back = handler;
@@ -575,11 +1447,15 @@ function platformFor(): MobilePlatform & { pressBack: () => boolean } {
         if (back === handler) back = undefined;
       };
     },
-    launchSearch: () => "",
-    onLaunchSearch: () => () => undefined,
+    launchSearch: () => launch,
+    onLaunchSearch: (handler) => {
+      onHint = handler;
+      return () => undefined;
+    },
     onResume: () => () => undefined,
     safeAreaInsets: () => undefined,
     pressBack: () => back?.() ?? false,
+    hint: (search) => act(() => onHint?.(search)),
   };
 }
 
@@ -605,15 +1481,143 @@ describe("the interruptions row in the settings", () => {
     await user.click(await screen.findByRole("button", { name: "Fler val" }));
     await user.click(screen.getByRole("button", { name: "Inställningar" }));
     await user.click(await screen.findByRole("button", { name: "Avbrott" }));
-    expect(await screen.findByText("Example Shop")).toBeVisible();
+    expect(
+      await screen.findByRole("region", { name: "Example Shop" }),
+    ).toBeVisible();
     expect(native.requests.some((r) => r.path.includes("attention"))).toBe(
       false,
     );
 
+    // Back leaves the step in first, then the screen.
+    await user.click(screen.getByRole("button", { name: /^Andra val: / }));
+    expect(screen.getByText("I Sidekick")).toBeVisible();
+    platform.pressBack();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /^Andra val: / }),
+      ).toHaveFocus(),
+    );
+    expect(screen.queryByText("I Sidekick")).toBeNull();
     platform.pressBack();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Avbrott" })).toHaveFocus(),
     );
-    expect(screen.queryByText("Example Shop")).toBeNull();
+    expect(screen.queryByText("Börja här")).toBeNull();
+  });
+
+  it("opens what was collected from the digest's notification, cold and warm", async () => {
+    const native = fakeNative(() =>
+      ok({ items: [], filters: {}, next_cursor: null }),
+    );
+    const platform = platformFor("?view=digest");
+    const attention = fakeAttention({
+      digest: { ...COLLECTING.digest, state: "on" },
+    });
+    render(
+      <PairingGate native={native} platform={platform} locale="sv">
+        <MobileApp
+          transport={new CompanionRoomTransport(native)}
+          platform={platform}
+          locale="sv"
+          native={native}
+          attention={attention}
+        />
+      </PairingGate>,
+    );
+
+    expect(await screen.findByText("Offer 1")).toBeVisible();
+    platform.hint("?view=today");
+    await waitFor(() => expect(screen.queryByText("Offer 1")).toBeNull());
+    expect(screen.queryByRole("heading", { name: "Avbrott" })).toBeNull();
+    platform.hint("?view=digest");
+    expect(await screen.findByText("Offer 1")).toBeVisible();
+    // Back leaves it for the interruptions, then the settings, then the rooms.
+    act(() => void platform.pressBack());
+    expect(screen.queryByText("Offer 1")).toBeNull();
+    expect(screen.getByText("Börja här")).toBeVisible();
+  });
+
+  it("opens the settings for the hint that leads there", async () => {
+    const native = fakeNative(() =>
+      ok({ items: [], filters: {}, next_cursor: null }),
+    );
+    const platform = platformFor("?view=settings");
+    render(
+      <PairingGate native={native} platform={platform} locale="sv">
+        <MobileApp
+          transport={new CompanionRoomTransport(native)}
+          platform={platform}
+          locale="sv"
+          native={native}
+          attention={fakeAttention()}
+        />
+      </PairingGate>,
+    );
+    expect(
+      await screen.findByRole("button", { name: "Avbrott" }),
+    ).toBeVisible();
+  });
+
+  it("leaves the room and its form as they are under a screen a hint puts on top", async () => {
+    const user = userEvent.setup();
+    const native = fakeNative(() =>
+      ok({ items: [], filters: {}, next_cursor: null }),
+    );
+    const platform = platformFor();
+    render(
+      <PairingGate native={native} platform={platform} locale="sv">
+        <MobileApp
+          transport={new CompanionRoomTransport(native)}
+          platform={platform}
+          locale="sv"
+          native={native}
+          attention={fakeAttention()}
+        />
+      </PairingGate>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Inköp" }));
+    const before = await screen.findByRole("button", { name: "Inköp" });
+    expect(before).toHaveAttribute("aria-current", "page");
+
+    platform.hint("?view=digest");
+    await screen.findByRole("button", { name: /^Slå på och spara text/ });
+    act(() => void platform.pressBack());
+    act(() => void platform.pressBack());
+    // The settings under it are named after the room that Back really leads to.
+    expect(
+      within(screen.getByRole("region", { name: "Inställningar" })).getByRole(
+        "button",
+        { name: "Tillbaka till Inköp" },
+      ),
+    ).toBeVisible();
+    act(() => void platform.pressBack());
+    expect(screen.getByRole("button", { name: "Inköp" })).toBe(before);
+    expect(before).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens the interruptions themselves after another link has followed the digest's", async () => {
+    const user = userEvent.setup();
+    const native = fakeNative(() =>
+      ok({ items: [], filters: {}, next_cursor: null }),
+    );
+    const platform = platformFor("?view=digest");
+    render(
+      <PairingGate native={native} platform={platform} locale="sv">
+        <MobileApp
+          transport={new CompanionRoomTransport(native)}
+          platform={platform}
+          locale="sv"
+          native={native}
+          attention={fakeAttention()}
+        />
+      </PairingGate>,
+    );
+    await screen.findByRole("button", { name: /^Slå på och spara text/ });
+    platform.hint("?view=settings");
+    await user.click(await screen.findByRole("button", { name: "Avbrott" }));
+    expect(await screen.findByText("Börja här")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /^Slå på och spara text/ }),
+    ).toBeNull();
   });
 });

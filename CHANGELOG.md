@@ -31,6 +31,14 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Added
 
+- Journal: in the large view of a photo, ⋯ edits its caption or removes it, with Undo, in Claude and in the Android
+  app. A removed photo's file is erased when the trash is emptied on the server. A phone that may write in the journal
+  may now do this too (the device tools `update_journal_photo`, `trash_journal_photo` and `restore_journal_photo`).
+  If you run your own Caddy, the new `deploy/selfhost/Caddyfile.example` has these routes.
+- Android: share one or several pictures to Sidekick to add them to today's journal. They are made smaller on the
+  phone, without their metadata, and nothing is sent before you press the button. Text and links are shared as before.
+- Journal: the week view shows each day's photos as small pictures under the entries, and a day with only photos is no
+  longer folded into the empty days.
 - Self-hosting: an optional watchdog, `deploy/selfhost/watchdog.py`, tells you through ntfy or a command of your own
   when the public address, the database, a worker or a backup stops working, and when it is back. It can ping a dead
   man's switch elsewhere, since it cannot report that its own machine is down. See
@@ -76,8 +84,19 @@ Everything in this section is on `main` and not in a release yet.
 - Android: a Communications matter can be moved to the trash, undone and restored from the phone.
 - Android: Settings, Interruptions counts which apps and channels send notifications, and which of them make a sound
   or vibrate. It is off until you give notification access, needs Android 10 or newer, and works on the phone alone.
-  The counts are encrypted on the phone. No message text, title or sender is kept, and nothing is sent to your server
-  or to Claude.
+  The counts are encrypted on the phone and hold no message text, title or sender. Nothing is sent to your server or to
+  Claude.
+- Android: Interruptions starts with the one source where a change helps most and opens Android's own setting for it.
+  What you opened is kept in a list, so there is a way back. For a channel or a whole app you can save a rule: always let
+  through, so that it is not suggested again, or protect, so that Sidekick doesn't read it or count it by app. You see
+  what the rule would have covered in the past week first. Rules can be undone, removed and paused with one switch. A rule
+  changes no notification (#94).
+- Android: Interruptions can collect the notifications you choose in a summary that comes twice a day, at times you
+  choose. The summary's notification shows only a number; pressing it opens what was collected, by app. The originals
+  stay and sound as before. Collecting is off until you turn it on: from then on the text of notifications from all your
+  apps is stored encrypted on the phone for at most 30 days. Calls, alarms, banks, security and what you protect are
+  never stored. Turning it off deletes the stored text, titles and senders; the counts, the rules and the list of opened
+  settings stay. Delete everything turns it off too, and so does a rule file that can no longer be read (#95).
 - Android: Switch phones shows what the old phone still holds (changes waiting to be sent, refused changes and drafts)
   before you disconnect it.
 - Android: an entry you have begun in the Journal is kept as an encrypted draft on the phone, and an entry that waits

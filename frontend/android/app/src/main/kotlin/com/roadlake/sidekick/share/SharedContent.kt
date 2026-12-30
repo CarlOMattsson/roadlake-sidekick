@@ -1,5 +1,7 @@
 package com.roadlake.sidekick.share
 
+import android.content.Intent
+
 /**
  * What another app shared to Sidekick, read from an `ACTION_SEND` intent (see [SharedContent.parse]). The page turns it
  * into a task, a journal entry or a library capture only after the owner has seen it and pressed Save.
@@ -10,6 +12,16 @@ package com.roadlake.sidekick.share
  */
 data class SharedContent(val title: String, val text: String, val link: String?) {
     companion object {
+        /**
+         * Whether a share intent is one that was already handed over: Android starts an activity again with the intent it
+         * first had, from the list of recent apps or after the process was killed, and a picture or text offered twice
+         * would be saved twice.
+         */
+        fun isReplay(action: String?, flags: Int, restored: Boolean): Boolean {
+            if (action != ACTION_SEND && action != SharedPictures.ACTION_SEND_MULTIPLE) return false
+            return restored || flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        }
+
         const val ACTION_SEND = "android.intent.action.SEND"
 
         /** A task's description takes 10 000 characters (`Description` in companion_work_writes.py); the text is cut there. */

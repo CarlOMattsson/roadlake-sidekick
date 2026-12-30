@@ -31,5 +31,6 @@ alla svar du har gett på dem; räkningen utan `--yes` säger det när en källa
 append-only: de behåller den titel eller det namn som skrevs vid varje ändring, och för uppgifter också beskrivning och
 fältvärden, även när posten är borta. Granskningsloggen behåller en rad med posttyp och id, utan text. En dagbokspost tas
 aldrig bort för gott, och inte heller dess källa: källor är oföränderliga och kan inte läggas i papperskorgen, och
-posten räknas som kvarlämnad (om dagboksposter någonsin ska få raderas är öppet). Tidigare säkerhetskopior behåller allt tills du raderar dem. När papperskorgen töms, och om historiken
+posten räknas som kvarlämnad (om dagboksposter någonsin ska få raderas är öppet). Dagboksfoton är undantaget: ett borttaget
+foto, och fotona på en anteckning i papperskorgen, raderas med sina filer. Tidigare säkerhetskopior behåller allt tills du raderar dem. När papperskorgen töms, och om historiken
 ska rensas, är ditt beslut som driftansvarig; Sidekick tömmer inte papperskorgen och rensar inte historik av sig självt.

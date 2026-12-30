@@ -46,7 +46,10 @@ class DecisionTest {
             assertThrows(name, IllegalArgumentException::class.java) { Selector.App(name, setOf("messages")) }
             assertThrows(name, IllegalArgumentException::class.java) { Selector.Conversation(name, "family") }
         }
-        assertThrows(IllegalArgumentException::class.java) { Selector.App(APP, emptySet()) }
+        // A whole app without a channel that the owner saw: only protecting it means something.
+        for (outcome in listOf(RuleOutcome.PASS, RuleOutcome.DIGEST)) {
+            assertThrows(IllegalArgumentException::class.java) { Rule(Selector.App(APP, emptySet()), outcome) }
+        }
         assertThrows(IllegalArgumentException::class.java) { Selector.Channel(APP, " ") }
         assertThrows(IllegalArgumentException::class.java) { Selector.Conversation(APP, "x".repeat(MAX_CHANNEL_ID + 1)) }
     }
@@ -61,6 +64,7 @@ class DecisionTest {
         val reasons = mapOf(
             ProtectedBy.ANDROID to Reason.PROTECTED_ANDROID,
             ProtectedBy.SENDER to Reason.PROTECTED_SENDER,
+            ProtectedBy.OWNER to Reason.PROTECTED_BY_RULE,
             ProtectedBy.TEXT to Reason.PROTECTED_TEXT,
             ProtectedBy.FAILURE to Reason.PROTECTED_CHECK_FAILED,
         )

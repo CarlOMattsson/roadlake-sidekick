@@ -11,6 +11,10 @@ class Observed(
     val channelId: String? = null,
     val channelName: String? = null,
     val conversation: Boolean = false,
+    /** Android's id of the conversation, as a rule for one names it. */
+    val conversationId: String? = null,
+    /** Android says that the conversation is an important one. */
+    val important: Boolean = false,
     /** The channel a conversation channel belongs to. */
     val parentChannelId: String? = null,
     /** The channel the app posted to, which Android may have moved into a conversation channel. */
@@ -34,5 +38,19 @@ class Observed(
     val content: () -> NotificationText = { NotificationText() },
 )
 
-/** The text of one notification, in memory only: [names] are the title, the conversation and the senders. */
-class NotificationText(val names: List<String> = emptyList(), val body: List<String> = emptyList())
+/**
+ * The text of one notification, in memory only. [names] (the title, the conversation and the senders) and [body] are what
+ * the protection check reads. [title] and [lines] are the same text as a reader would see it, for the history: nothing is
+ * in them that is not in the other two.
+ */
+class NotificationText(
+    val names: List<String> = emptyList(),
+    val body: List<String> = emptyList(),
+    val title: String? = null,
+    val lines: List<String> = emptyList(),
+    /** The messages of a conversation notification, each with its own time; null for any other notification. */
+    val messages: List<SaidMessage>? = null,
+)
+
+/** One message of a conversation as a reader would see it; [line] is null for one without text, such as a picture. */
+class SaidMessage(val at: Long, val line: String?)

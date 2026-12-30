@@ -239,7 +239,7 @@ skulle inte heller hjälpa, eftersom länken måste peka på din server, inte p�
 - Länken tolkas strikt: exakt en `server` och en `code`, ett `https`-ursprung utan sökväg, en kod av rätt form,
   högst 1024 tecken. Allt annat ignoreras.
 - En länk som når en telefon som redan är kopplad släpps, och appen säger det en gång.
-- Manifestet har ett enda länkfilter, för `sidekick://pair`, inget `https`-filter och ett delningsmål för ren text (se "Dela till Sidekick"); `WidgetResourcesTest` fallerar om ett till läggs till.
+- Manifestet har ett enda länkfilter, för `sidekick://pair`, inget `https`-filter och två delningsmål, ren text och bilder (se "Dela till Sidekick"); `WidgetResourcesTest` fallerar om ett till läggs till.
 - Vill du inte förlita dig på länken, använd kopplingsskärmen för hand: koden går då aldrig genom någon annan app.
 
 Det schemat inte kan hindra är en annan installerad app som också registrerar `sidekick://pair` och som Androids
@@ -270,8 +270,16 @@ rättigheter som snabbformulären (`companion:work:write`, och dagboksrättighet
 arket texten på telefonen och säger att den skickas när nätet finns (se "Skriva utan nät"); nytt försök har samma
 idempotensnyckel, så texten skrivs aldrig två gånger. Kan telefonen inte spara den heller säger arket att det inte gick att
 spara och behåller din text, så du kan trycka **Spara** igen. Är telefonen
-inte kopplad än säger kopplingsskärmen att den delade texten väntar, och arket öppnas efter kopplingen. Bilder och filer tas
-inte emot, bara ren text.
+inte kopplad än säger kopplingsskärmen att den delade texten väntar, och arket öppnas efter kopplingen. Tills du har
+sparat den finns den delade texten bara i minnet: den är borta om appen stängs dessförinnan.
+
+Du kan också dela en eller flera bilder (högst tio åt gången) och lägga till dem i **dagens dagbok**. Appen visar en
+förhandsvisning, och ingenting skickas innan du trycker **Lägg till i dagboken**. Varje bild görs mindre på telefonen,
+vilket också tar bort plats, kamera och tid ur den, innan den skickas. Det kräver dagboksrättigheterna och nät: bilder
+väntar inte på telefonen för att skickas senare, och de är borta om appen stängs innan de har lagts till. En bild som
+appen inte kan läsa, eller som är över 120 megapixel, hoppas över, och appen säger det, liksom när servern nekar en bild
+eller dagen redan har så många den rymmer. Medan bilderna läggs till stänger Tillbaka inte arket, och något annat du delar
+väntar tills du har stängt det. Andra filer tas inte emot.
 
 ### Se vad som avbryter
 
@@ -282,16 +290,57 @@ berättar vad som läses och sparas innan den öppnar Androids inställning. Fö
 appbutik kan Android 13 och nyare svara att inställningen är begränsad: öppna appinformationen (skärmen har en knapp),
 välj **Tillåt begränsade inställningar** i menyn med tre punkter och försök igen.
 
-Ingen avisering tas bort, fördröjs eller ändras. Sparas: antal per dag, app och kanal, krypterat i telefonen, tills du
-raderar dem. Sparas inte: meddelandetext, rubriker och avsändare. En konversation räknas bara under sin app, eftersom
-appar ofta döper dess kanal efter en person eller ett telefonnummer; för att känna igen en sådan kanal sparas ett
-nyckelat fingeravtryck av den, inte namnet. Även en gruppsammanfattning räknas bara under sin app. Samtal, larm, koder,
-banker, säkerhet och pågående aktiviteter räknas bara som ett antal utan app; inget annat om dem sparas, inte heller
-deras kanal. En persons namn kan ändå sparas om en app döper en kanal efter personen och lägger en avisering där som
-inte hör till något av det nyss nämnda, inte visar att det är en konversation och inte visar namnet, även när kanalens
-meddelanden är koder eller skyddade på annat sätt. Inget skickas till din server eller till Claude. Du kan när som helst
-stoppa räkningen, radera siffrorna eller ta tillbaka åtkomsten; det som kommer medan räkningen är stoppad räknas inte i
-efterhand heller. Att koppla från telefonen från servern raderar inte siffrorna.
+Överst står den källa där en ändring gör mest nytta, med en knapp till Androids egen inställning för kanalen. Det är där
+en avisering tystas: Sidekick tystar ingenting själv. Det du öppnar därifrån hamnar i listan **Öppnat i Android**, så att
+du hittar tillbaka, och nästa källa tar dess plats. Sidekick ser inte vad du ändrade i Android; tryck på **Jag ändrade
+inget** om du lät det vara. En källa du har öppnat föreslås inte igen på en vecka.
+
+**Andra val** leder till tre regler, för en kanal eller för hela appen. Innan du sparar en regel visar skärmen vad den
+hade gällt de senaste sju dagarna, och vad siffrorna inte kan säga.
+
+- **Samla**: aviseringarna kommer och låter som vanligt, och finns dessutom i din sammanfattning två gånger om dagen. Det
+  kräver att samlingen är på, se nedan. För en hel app gäller den kanalerna som visas när du sparar.
+- **Släpp alltid fram**: Sidekick slutar föreslå att den tystas. För en hel app gäller den kanalerna som visas när du
+  sparar, inte sådana som appen får senare.
+- **Skydda**: Sidekick läser inte texten och räknar aviseringarna bara i antalet utan app. För en hel app gäller den även
+  kanaler som kommer senare. Det som redan har räknats finns kvar i siffrorna.
+
+**Samla aviseringar** är av tills du slår på det, på en skärm som säger vad som sparas. Från och med då sparar Sidekick
+app, kanal, tid, rubrik och text ur aviseringar från alla dina appar, också konversationer, krypterat i telefonen i högst
+30 dagar. Det gäller även appar som du inte har någon regel för. Samtal, larm, bank, säkerhet och det du skyddar sparas
+aldrig. Koder känns igen och hoppas över, men en ovanlig kod kan missas. När en app uppdaterar en avisering sparas det
+den visar då, och i en del appar är det också rader från innan du slog på samlingen eller raderade.
+
+- Sammanfattningen kommer 12:00 och 17:30; du kan välja två andra tider under **Samlat**. Aviseringen visar bara ett
+  antal. Tryck på den för att läsa det samlade app för app och öppna appen det kom från.
+- Originalen ligger kvar och låter som förut. Tysta dem i Android om det räcker med sammanfattningen.
+- Är samlingen av samlar en sådan regel ingenting.
+- Stänger du av raderas text, rubriker och avsändare som har sparats. **Radera sparad text** gör samma sak men låter
+  samlingen vara på. Antal per app och kanal, dina regler och listan **Öppnat i Android** finns kvar. Tar du tillbaka
+  åtkomsten sparas inget nytt; det som redan är sparat går att läsa tills det är 30 dagar gammalt eller du raderar det.
+- **Radera allt**, längst ned under Avbrott, raderar också antal, regler och listan, och stänger av samlingen. **Radera
+  regler och lista** låter den vara på: då sparas text också från det du hade skyddat.
+- Android 13 och nyare visar ingen bild av Sidekick bland de senaste apparna medan det samlade är framme.
+- Skyddar du en kanal eller app raderas det som har sparats från den.
+
+En regel ändrar ingen avisering. Under **Dina regler** kan du ta bort en regel, ångra den senaste ändringen och pausa alla
+regler med ett reglage; det du har skyddat är skyddat också under en paus. Kan reglerna inte läsas räknas allt som skyddat
+tills de kan det. Har de gått förlorade för gott är också skyddet borta: då stängs samlingen av, det sparade raderas och
+skärmen säger till. Har två appar samma namn får den andra ett nummer efter sig, som ”Klocka (2)”.
+
+Ingen avisering tas bort, fördröjs eller ändras. Sparas: dina regler med de senaste ändringarna och vilka inställningar
+du öppnat i Android, med appens och kanalens namn, och antal per dag, app och kanal, krypterat i telefonen, tills du
+raderar dem. Siffrorna har ingen meddelandetext, rubrik eller avsändare; det sparas bara medan samlingen är på. En
+konversation räknas bara under sin app, eftersom appar ofta döper dess kanal efter en person eller ett telefonnummer;
+för att känna igen en sådan kanal sparas ett nyckelat fingeravtryck av den, inte namnet. Även en gruppsammanfattning
+räknas bara under sin app. Samtal, larm, koder, banker, säkerhet och pågående aktiviteter räknas bara som ett antal utan
+app; inget annat om dem sparas, inte heller deras kanal. En persons namn kan ändå sparas om en app döper en kanal efter
+personen och lägger en avisering där som inte hör till något av det nyss nämnda, inte visar att det är en konversation
+och inte visar namnet, även när kanalens meddelanden är koder eller skyddade på annat sätt. Inget skickas till din
+server eller till Claude. Du kan när som helst stoppa räkningen, radera siffrorna (det samlade följer med; reglerna och
+listan över öppnade inställningar finns kvar), radera reglerna och den listan (siffrorna finns kvar), radera allt eller
+ta tillbaka åtkomsten; det som kommer medan räkningen är stoppad räknas inte i efterhand heller. Att koppla från
+telefonen från servern raderar inte siffrorna.
 
 ### Skriva utan nät
 

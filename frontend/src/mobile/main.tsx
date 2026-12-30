@@ -49,7 +49,7 @@ const root = createRoot(document.getElementById("root")!);
  */
 function LocalizedApp({ platform }: { platform: MobilePlatform }) {
   const [locale, setLocale] = useState<AppLocale>(startLocale);
-  // Text shared from another app waits here until the phone is paired, then the app opens it in the share sheet.
+  // What another app shared waits here until the phone is paired, then the app opens it in the share sheet.
   const incoming = useIncomingShare(SidekickNative);
   const choose = (next: AppLocale) => {
     chooseAppLanguage(next);
@@ -63,7 +63,13 @@ function LocalizedApp({ platform }: { platform: MobilePlatform }) {
         locale={locale}
         onLocale={choose}
         shareNote={
-          incoming.share ? shareLabelsFor(locale).needsPairing : undefined
+          incoming.share
+            ? shareLabelsFor(locale)[
+                incoming.share.pictures
+                  ? "needsPairingPictures"
+                  : "needsPairing"
+              ]
+            : undefined
         }
       >
         <MobileApp
@@ -77,6 +83,7 @@ function LocalizedApp({ platform }: { platform: MobilePlatform }) {
           onLocale={choose}
           share={incoming.share}
           onShareClosed={incoming.clear}
+          onShareHeld={incoming.hold}
         />
       </PairingGate>
     </RenderErrorBoundary>

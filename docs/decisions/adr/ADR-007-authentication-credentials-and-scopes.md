@@ -118,3 +118,9 @@ The scopes named in this record are those of its date. The [scope reference](../
 the code, lists the current vocabulary, which since then includes the Start, repetition, priorities, Library and
 Communications scopes. What an OAuth session holds by default is described in
 [Connect Claude](../../operate/connect-claude.md).
+
+## Addendum 2026-12-30: health data
+
+[ADR-018](ADR-018-health-data-boundary.md) adds the scopes `health:read` and `health:write` and the device capabilities `companion:health:read`,
+`companion:health:write` and `companion:health:erase`. A scope is not the owner's consent: without the consent the health
+tools answer that nothing is shared. They are not in the code yet.

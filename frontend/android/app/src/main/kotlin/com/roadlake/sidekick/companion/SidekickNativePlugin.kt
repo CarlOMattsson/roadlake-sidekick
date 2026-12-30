@@ -1,7 +1,10 @@
 package com.roadlake.sidekick.companion
 
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.util.Base64
+import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -12,6 +15,8 @@ import com.roadlake.sidekick.SidekickRuntime
 import com.roadlake.sidekick.SystemLinks
 import com.roadlake.sidekick.push.PushChannels
 import com.roadlake.sidekick.share.SharedContent
+import com.roadlake.sidekick.share.SharedPictures
+import com.roadlake.sidekick.share.SharedStream
 import com.roadlake.sidekick.today.KeptText
 import com.roadlake.sidekick.today.Outbox
 import com.roadlake.sidekick.today.OutboxKind
@@ -26,8 +31,10 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -57,9 +64,11 @@ import java.util.concurrent.atomic.AtomicReference
  * a queue that is encrypted at rest with a Keystore key; it reaches the page only through `queuedWrites`, to be drawn as
  * waiting, and is erased when the server has taken it and when the phone is unpaired. Nothing of it is logged.
  *
- * Share to Sidekick (an `ACTION_SEND` of `text/plain` from another app): the text is parsed ([SharedContent]) and held here, in
- * memory only, until the page takes it with `takeShare` (once); event `shareReceived` fires when one arrives while the app
- * runs. Nothing is stored and nothing is sent: the page asks the owner what to make of it and writes through `request`.
+ * Share to Sidekick (an `ACTION_SEND` of `text/plain`, or of one or several pictures, from another app): the text is
+ * parsed ([SharedContent]), or the pictures' addresses ([SharedPictures]), and held here, in memory only, until the page
+ * takes it with `takeShare` (once); event `shareReceived` fires when one arrives while the app runs. A picture's bytes are
+ * read only when the page asks (`readSharedPicture`). Nothing is stored and nothing is sent: the page asks the owner what
+ * to make of it and writes through `request` or `uploadJournalPhoto`.
  */
 @CapacitorPlugin(name = "SidekickNative")
 class SidekickNativePlugin : Plugin() {
@@ -68,7 +77,14 @@ class SidekickNativePlugin : Plugin() {
 
     /** One send at a time, on a thread of its own: a server that does not answer never holds up a count or a disconnect. */
     private var sender: ExecutorService? = null
-    private val pendingShare = AtomicReference<SharedContent?>()
+    private val pendingShare = AtomicReference<Shared?>()
+
+    /**
+     * The pictures the page has taken, by the id it was given: what `readSharedPicture` may read. Every share is kept, as
+     * one may wait its turn while another is being added.
+     */
+    private val takenPictures = ConcurrentHashMap<Int, SharedPictures>()
+    private val takenCount = AtomicInteger()
     private val onPairingLost: () -> Unit = { notifyListeners(EVENT_PAIRING_LOST, JSObject()) }
     private val onOutboxRan: () -> Unit = { notifyListeners(EVENT_QUEUE_CHANGED, JSObject()) }
 
@@ -418,36 +434,82 @@ class SidekickNativePlugin : Plugin() {
     }
 
     /**
-     * Resolves `{ share: { title, text, link? } }` for the text another app shared and clears it, or `{}` when there is
-     * none. The page takes it once it is ready to ask the owner (after pairing), so a share that arrives first waits.
+     * Resolves `{ share: { title, text, link? } }` for the text another app shared, or `{ pictures: { id, count, left } }`
+     * for shared pictures, and clears it, or `{}` when there is none. The page takes it once it is ready to ask the owner
+     * (after pairing), so a share that arrives first waits.
      */
     @PluginMethod
     fun takeShare(call: PluginCall) = run(call) {
         val result = JSObject()
-        pendingShare.getAndSet(null)?.let { shared ->
-            val share = JSObject().put("title", shared.title).put("text", shared.text)
-            shared.link?.let { share.put("link", it) }
-            result.put("share", share)
+        when (val shared = pendingShare.getAndSet(null)) {
+            is Shared.Text -> {
+                val share = JSObject().put("title", shared.content.title).put("text", shared.content.text)
+                shared.content.link?.let { share.put("link", it) }
+                result.put("share", share)
+            }
+
+            is Shared.Pictures -> {
+                val id = takenCount.incrementAndGet()
+                takenPictures[id] = shared.pictures
+                val pictures = JSObject().put("id", id).put("count", shared.pictures.addresses.size)
+                result.put("pictures", pictures.put("left", shared.pictures.left))
+            }
+
+            null -> Unit
         }
         result
     }
 
     /**
-     * Keeps the text share in [intent], if it is one, and takes it out of the activity's intent so that a restore of the
-     * activity does not offer the same text again. Returns whether a share was kept.
+     * Resolves `{ data }`, the base64 of picture `index` of the taken share `id`. Rejects with "not_found" for a share
+     * the page was never given, "too_large" for more than [SharedPictures.MAX_PIXELS] pixels and "bad_request" for a
+     * picture that cannot be read or whose file is too large.
+     */
+    @PluginMethod
+    fun readSharedPicture(call: PluginCall) = run(call) {
+        val held = call.getInt("id")?.let { takenPictures[it] } ?: throw CompanionException("not_found")
+        val address = call.getInt("index")?.let { held.addresses.getOrNull(it) } ?: throw CompanionException("bad_request")
+        val bytes = context.contentResolver.openInputStream(Uri.parse(address))?.use {
+            SharedPictures.readBounded(it, SharedPictures.MAX_BYTES)
+        } ?: throw CompanionException("bad_request")
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+        if (SharedPictures.tooManyPixels(size.outWidth, size.outHeight)) throw CompanionException("too_large")
+        JSObject().put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))
+    }
+
+    /**
+     * Keeps the share in [intent], if it is one, and takes it out of the activity's intent so that a restore of the
+     * activity does not offer the same thing again. Returns whether a share was kept.
      */
     private fun holdShare(intent: Intent?): Boolean {
-        val shared = intent?.let {
-            SharedContent.parse(
-                it.action,
-                it.type,
-                (it.getStringExtra(Intent.EXTRA_SUBJECT) ?: it.getStringExtra(Intent.EXTRA_TITLE)),
-                it.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
-            )
-        } ?: return false
+        if (intent == null || SharedContent.isReplay(intent.action, intent.flags, restored = false)) return false
+        val shared = sharedText(intent) ?: sharedPictures(intent) ?: return false
         pendingShare.set(shared)
         activity.intent = Intent()
         return true
+    }
+
+    private fun sharedText(intent: Intent): Shared? = SharedContent.parse(
+        intent.action,
+        intent.type,
+        (intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: intent.getStringExtra(Intent.EXTRA_TITLE)),
+        intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+    )?.let(Shared::Text)
+
+    private fun sharedPictures(intent: Intent): Shared? {
+        val uris = if (intent.action == SharedPictures.ACTION_SEND_MULTIPLE) {
+            IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        } else {
+            listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+        }
+        val streams = uris.map { SharedStream(it.scheme, it.authority, it.toString()) }
+        return SharedPictures.parse(intent.action, intent.type, streams, context.packageName)?.let(Shared::Pictures)
+    }
+
+    private sealed interface Shared {
+        data class Text(val content: SharedContent) : Shared
+        data class Pictures(val pictures: SharedPictures) : Shared
     }
 
     /**

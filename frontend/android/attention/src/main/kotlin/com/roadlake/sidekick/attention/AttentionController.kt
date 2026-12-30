@@ -23,6 +23,9 @@ object Bounds {
 
     /** The changes of the rules that can be undone. */
     const val RULE_CHANGES = 100
+
+    /** The channels opened in Android's settings that are remembered. */
+    const val OPENED = 200
 }
 
 data class SourceRef(val packageName: String, val channelId: String?)
@@ -157,6 +160,15 @@ class AttentionController(
             .firstOrNull { ledger.hash("source|${it.packageName}|${it.channelId}") == id }
             ?.let { SourceRef(it.packageName, it.channelId) }
     }
+
+    /**
+     * Every channel of the app that the counts know, by id, with its name if it has one: also the ones that were left out
+     * of the report or have been quiet for a week. Null when the counts cannot be read.
+     */
+    @Synchronized
+    fun channelsOf(packageName: String): Map<String, String?>? = ledger()?.state?.sources?.entries
+        ?.mapNotNull { (key, info) -> key.channelId?.takeIf { key.packageName == packageName }?.let { it to info.channelName } }
+        ?.toMap()
 
     /** What [rule] would have done to the last week, beside the other [rules]. Null when the counts cannot be read. */
     @Synchronized

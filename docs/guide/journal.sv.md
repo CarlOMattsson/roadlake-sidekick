@@ -34,6 +34,19 @@ Det du skriver för hand går inte genom någon AI.
 
 Öppna inlägget, välj ⋯ och sedan "Redigera". Du kan också trycka på titeln.
 
+## Foton
+
+Lägg till ett foto på dagen med "Lägg till foto" och, om du vill, en bildtext. Bildtexten är också det en skärmläsare säger. Tryck på ett foto för att se det större; pilarna stegar mellan dagens foton. I Android-appen kan du också dela bilder till Sidekick från en annan app; de hamnar på dagens datum.
+
+I den stora vyn har ⋯:
+
+- **Ändra bildtext.** Spara den tom för att ta bort bildtexten.
+- **Ta bort foto.** Det tas bort utan fråga, och "Ångra" tar tillbaka det direkt, ett i taget med det senaste först. Ett borttaget foto står inte i papperskorgen i Kontroll, så när Ångra-raden är borta, till exempel när du har lämnat vyn, går det inte att ta tillbaka i appen. Filen raderas när [papperskorgen töms](../operate/empty-trash.sv.md) på servern, och en säkerhetskopia som togs dessförinnan kan fortfarande ha den.
+
+Veckovyn visar varje dags foton som en rad små bilder under anteckningarna, med "+N" när det finns fler än raden rymmer. Tryck på en för att öppna den.
+
+Foton och bildtexter skickas aldrig till Claudes minne.
+
 ## Berätta om dagen för Claude
 
 En tom dag visar knappen "Berätta om dagen". Då frågar Claude om dagen och sparar det i dagboken. Du kan också skriva direkt i samtalet, till exempel "skriv i dagboken att …".

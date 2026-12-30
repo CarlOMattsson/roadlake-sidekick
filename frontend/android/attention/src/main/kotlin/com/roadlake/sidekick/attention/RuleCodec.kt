@@ -51,7 +51,7 @@ internal object RuleCodec {
 
     private fun rule(rule: Rule): JSONObject {
         val selector = rule.selector
-        val json = JSONObject().put("p", selector.packageName).put("outcome", rule.outcome.name)
+        val json = JSONObject().put("p", selector.packageName).put("outcome", rule.outcome.name).put("name", rule.name)
         return when (selector) {
             is Selector.App -> json.put("channels", JSONArray(selector.channels.toList()))
             is Selector.Channel -> json.put("channel", selector.channelId)
@@ -67,6 +67,6 @@ internal object RuleCodec {
             json.has("channel") -> Selector.Channel(packageName, json.getString("channel"))
             else -> Selector.Conversation(packageName, json.getString("conversation"))
         }
-        return Rule(selector, RuleOutcome.valueOf(json.getString("outcome")))
+        return Rule(selector, RuleOutcome.valueOf(json.getString("outcome")), json.stringOrNull("name"))
     }
 }

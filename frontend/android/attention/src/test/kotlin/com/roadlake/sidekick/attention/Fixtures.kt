@@ -102,6 +102,9 @@ internal class Harness(val directory: File) {
     val cipher = FakeCipher()
     val settings = FakeSettings()
     val logged = mutableListOf<AttentionEvent>()
+
+    /** The owner's rules as the protection check reads them; null when they cannot be read. */
+    var rules: List<Rule>? = emptyList()
     var controller = newProcess()
 
     /** A new process over the same files. */
@@ -110,7 +113,7 @@ internal class Harness(val directory: File) {
             store = AttentionStore(directory, cipher),
             settings = settings,
             // A still clock: the check's time budget has its own test, and a cold or loaded machine must not trip it here.
-            protection = Protection(dialerPackage = { "com.example.dialer" }, nanoTime = { 0L }),
+            protection = Protection(dialerPackage = { "com.example.dialer" }, rules = { rules }, nanoTime = { 0L }),
             zone = { UTC },
             clock = { now },
             log = { logged.add(it) },

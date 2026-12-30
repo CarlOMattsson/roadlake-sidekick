@@ -20,6 +20,7 @@ import type {
   QueuePurchaseOptions,
   QueueRecordWriteOptions,
   QueueShoppingAddOptions,
+  SharedPictures,
   SharedText,
   TestPushResult,
 } from "@/mobile/sidekick-native";
@@ -50,6 +51,7 @@ type MockedMethod =
   | "sendWaiting"
   | "forgetLostTaps"
   | "takeShare"
+  | "readSharedPicture"
   | "readText"
   | "keepText"
   | "confirmDecision";
@@ -140,7 +142,19 @@ export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
   reach: { server: boolean };
   /** The ticks the server never took, and a queue that could not be read. */
   losses: { lostTaps: number; damaged: boolean };
-  takeShare: ReturnType<typeof vi.fn<() => Promise<{ share?: SharedText }>>>;
+  takeShare: ReturnType<
+    typeof vi.fn<
+      () => Promise<{ share?: SharedText; pictures?: SharedPictures }>
+    >
+  >;
+  /** A picture's bytes; a small stand-in unless a test says otherwise. */
+  readSharedPicture: ReturnType<
+    typeof vi.fn<
+      (options: { id: number; index: number }) => Promise<{ data: string }>
+    >
+  >;
+  /** Pictures shared to the app, as `receiveShare`. */
+  receivePictures: (pictures: SharedPictures) => void;
   /** What the page kept on the phone, by slot (the encrypted store): a slot is absent when nothing is kept in it. */
   texts: Map<KeptSlot, string>;
   readText: ReturnType<
@@ -340,11 +354,17 @@ export function fakeNative(
   });
 
   // Cleared as it is taken, as the plugin does.
+  let sharedPictures: SharedPictures | undefined;
   const takeShare = vi.fn(() => {
     const share = sharedText;
+    const pictures = sharedPictures;
     sharedText = undefined;
-    return Promise.resolve(share ? { share } : {});
+    sharedPictures = undefined;
+    return Promise.resolve(share ? { share } : pictures ? { pictures } : {});
   });
+  const readSharedPicture = vi.fn((options: { id: number; index: number }) =>
+    Promise.resolve({ data: btoa(`picture ${options.index}`) }),
+  );
 
   const texts = new Map<KeptSlot, string>();
   const readText = vi.fn((options: { slot: KeptSlot }) => {
@@ -375,6 +395,11 @@ export function fakeNative(
     reach,
     losses,
     takeShare,
+    readSharedPicture,
+    receivePictures: (pictures) => {
+      sharedPictures = pictures;
+      for (const listener of shareListeners) listener();
+    },
     texts,
     readText,
     keepText,

@@ -85,7 +85,7 @@ fun decide(subject: Subject, rules: List<Rule>, paused: Boolean = false): Decisi
 }
 
 /** A protected app is protected in every channel, also one that was added later. */
-private fun protects(selector: Selector, subject: Subject): Boolean = when (selector) {
+internal fun protects(selector: Selector, subject: Subject): Boolean = when (selector) {
     is Selector.App -> true
     is Selector.Channel -> selector.channelId == subject.channelId || selector.channelId == subject.parentChannelId
     is Selector.Conversation -> selector.conversationId == subject.conversationId
@@ -101,5 +101,6 @@ private fun reasonOf(by: ProtectedBy): Reason = when (by) {
     ProtectedBy.ANDROID -> Reason.PROTECTED_ANDROID
     ProtectedBy.SENDER -> Reason.PROTECTED_SENDER
     ProtectedBy.TEXT -> Reason.PROTECTED_TEXT
+    ProtectedBy.OWNER -> Reason.PROTECTED_BY_RULE
     ProtectedBy.FAILURE -> Reason.PROTECTED_CHECK_FAILED
 }

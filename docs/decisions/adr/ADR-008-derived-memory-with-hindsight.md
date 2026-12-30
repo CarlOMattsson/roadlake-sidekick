@@ -103,3 +103,7 @@ text goes to that provider; the threat model states this plainly. The reviewed p
 - `backend/tests/memory/test_recall.py`
 - `backend/tests/memory/test_sync.py`
 - `contracts/reviewed/hindsight-memory/hindsight-memory-sources.yaml`
+
+## Addendum 2026-12-30: health data
+
+[ADR-018](ADR-018-health-data-boundary.md) keeps health data out of derived memory. No memory document has a kind or a field for it, and there is no switch.

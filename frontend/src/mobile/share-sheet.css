@@ -86,9 +86,33 @@
 }
 
 /* A failure of the save stands in the family's error box, as on the pairing screen. */
-.mobile-share__form .sk-error.sk-error.sk-error--row {
+.mobile-share .sk-error.sk-error.sk-error--row {
   padding: var(--sk-s2) var(--sk-s3);
   border: var(--sk-hairline) solid var(--sk-danger-line);
   border-radius: var(--sk-radius);
   background: var(--sk-danger-bg);
+}
+
+/* Shared pictures (share-pictures.tsx): square previews, four in a row on a narrow phone. */
+.mobile-share__pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: var(--sk-s2);
+  margin: 0 0 var(--sk-s4);
+  padding: 0;
+  list-style: none;
+}
+
+.mobile-share__pictures img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--sk-radius);
+}
+
+.mobile-share__note {
+  margin: 0 0 var(--sk-s3);
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
 }

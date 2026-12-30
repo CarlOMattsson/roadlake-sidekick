@@ -2,7 +2,8 @@ import { queuedEn, queuedSv } from "@/features/journal-app/queued-labels";
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 
 /**
- * The texts of the share sheet (share-sheet.tsx): what appears when another app shares text or a link to Sidekick. The
+ * The texts of the share sheet (share-sheet.tsx, share-pictures.tsx): what appears when another app shares text, a link
+ * or pictures to Sidekick. The
  * types make the Swedish and English sets identical (locale parity); Swedish is the default. Headings and buttons end
  * without a full stop, sentences end with one (designsystem §1.6).
  */
@@ -44,6 +45,29 @@ export type ShareLabels = {
   done: string;
   /** Shown on the pairing screen while a share waits: the text is kept until the phone is paired. */
   needsPairing: string;
+  /** The same while pictures wait. */
+  needsPairingPictures: string;
+  /** Over the previews: how many pictures were shared and where they go. */
+  picturesIntro: (count: number) => string;
+  /** A preview's name, by its place. */
+  pictureName: (place: number) => string;
+  picturesPreparing: string;
+  /** More were shared than are taken at once. */
+  picturesLeft: (count: number) => string;
+  picturesUnreadable: (count: number) => string;
+  /** More than 120 megapixels. */
+  picturesTooLarge: (count: number) => string;
+  /** The server refused these for good; the others were added. */
+  picturesRefused: (count: number) => string;
+  /** The day holds as many photos as it can; these were not added. */
+  picturesDayFull: (left: number) => string;
+  picturesAdd: string;
+  picturesAdding: (place: number, total: number) => string;
+  picturesAdded: (count: number) => string;
+  /** Followed by the reason; `retry` sends what is left. */
+  picturesFailed: (added: number, total: number) => string;
+  /** The journal is off, or the phone may not write to it. */
+  picturesUnavailable: string;
 };
 
 export const shareLabelsSv: ShareLabels = {
@@ -76,6 +100,43 @@ export const shareLabelsSv: ShareLabels = {
   done: "Klar",
   needsPairing:
     "Du delade en text till Sidekick. Koppla telefonen först, så kan du spara den.",
+  needsPairingPictures:
+    "Du delade foton till Sidekick. Koppla telefonen först, så kan du lägga till dem.",
+  picturesIntro: (count) =>
+    count === 1
+      ? "1 foto till dagens dagbok."
+      : `${count} foton till dagens dagbok.`,
+  pictureName: (place) => `Foto ${place}`,
+  picturesPreparing: "Förbereder fotona…",
+  picturesLeft: (count) => `Högst 10 åt gången. ${count} till tas inte med.`,
+  picturesUnreadable: (count) =>
+    count === 1
+      ? "1 foto gick inte att läsa och tas inte med."
+      : `${count} foton gick inte att läsa och tas inte med.`,
+  picturesAdd: "Lägg till i dagboken",
+  picturesAdding: (place, total) => `Lägger till ${place} av ${total}…`,
+  picturesTooLarge: (count) =>
+    count === 1
+      ? "1 foto är för stort (över 120 megapixel) och tas inte med."
+      : `${count} foton är för stora (över 120 megapixel) och tas inte med.`,
+  picturesRefused: (count) =>
+    count === 1
+      ? "1 foto togs inte emot av servern och hoppades över."
+      : `${count} foton togs inte emot av servern och hoppades över.`,
+  picturesDayFull: (left) =>
+    left === 1
+      ? "Dagen har så många foton den rymmer. 1 lades inte till."
+      : `Dagen har så många foton den rymmer. ${left} lades inte till.`,
+  picturesAdded: (count) =>
+    count === 0
+      ? "Inga foton lades till."
+      : count === 1
+        ? "1 foto tillagt i dagens dagbok."
+        : `${count} foton tillagda i dagens dagbok.`,
+  picturesFailed: (added, total) =>
+    `${added} av ${total} tillagda. Försök igen skickar resten, utan att något blir dubbelt.`,
+  picturesUnavailable:
+    "Telefonen kan inte lägga till foton: dagboken är avstängd eller så saknar telefonen rätten. Inget har skickats.",
 };
 
 export const shareLabelsEn: ShareLabels = {
@@ -110,6 +171,43 @@ export const shareLabelsEn: ShareLabels = {
   done: "Done",
   needsPairing:
     "You shared text to Sidekick. Connect the phone first, then you can save it.",
+  needsPairingPictures:
+    "You shared photos to Sidekick. Connect the phone first, then you can add them.",
+  picturesIntro: (count) =>
+    count === 1
+      ? "1 photo for today’s journal."
+      : `${count} photos for today’s journal.`,
+  pictureName: (place) => `Photo ${place}`,
+  picturesPreparing: "Preparing the photos…",
+  picturesLeft: (count) => `At most 10 at a time. ${count} more are left out.`,
+  picturesUnreadable: (count) =>
+    count === 1
+      ? "1 photo couldn’t be read and is left out."
+      : `${count} photos couldn’t be read and are left out.`,
+  picturesAdd: "Add to the journal",
+  picturesAdding: (place, total) => `Adding ${place} of ${total}…`,
+  picturesTooLarge: (count) =>
+    count === 1
+      ? "1 photo is too large (over 120 megapixels) and is left out."
+      : `${count} photos are too large (over 120 megapixels) and are left out.`,
+  picturesRefused: (count) =>
+    count === 1
+      ? "The server refused 1 photo, which was passed over."
+      : `The server refused ${count} photos, which were passed over.`,
+  picturesDayFull: (left) =>
+    left === 1
+      ? "The day holds as many photos as it can. 1 was not added."
+      : `The day holds as many photos as it can. ${left} were not added.`,
+  picturesAdded: (count) =>
+    count === 0
+      ? "No photos were added."
+      : count === 1
+        ? "1 photo added to today’s journal."
+        : `${count} photos added to today’s journal.`,
+  picturesFailed: (added, total) =>
+    `${added} of ${total} added. Try again sends the rest, without making any twice.`,
+  picturesUnavailable:
+    "This phone can’t add photos: the journal is turned off or the phone lacks the right. Nothing was sent.",
 };
 
 export function shareLabelsFor(locale: AppLocale): ShareLabels {

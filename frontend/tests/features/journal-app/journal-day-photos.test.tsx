@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -287,5 +293,410 @@ describe("the day's photos", () => {
     renderDay(without.transport);
     await screen.findByText(entry.title);
     expect(screen.queryByRole("button", { name: /Add photo/ })).toBeNull();
+  });
+});
+
+describe("changing and removing a photo", () => {
+  /** A host with one photo on the day that keeps its own record of it, as the server does. */
+  function photoHost(
+    options: {
+      fail?: (name: string) => Error | undefined;
+      supportsTool?: (name: string) => boolean;
+    } = {},
+  ) {
+    let stored = record("A bridge at dusk");
+    let trashed = false;
+    const call = vi.fn<(name: string, args?: object) => Promise<unknown>>(
+      (name, args) => {
+        const failure = options.fail?.(name);
+        if (failure) return Promise.reject(failure);
+        const sent = (args ?? {}) as {
+          size?: string;
+          changes?: { alt_text?: string };
+        };
+        if (name === "get_journal_day")
+          return Promise.resolve({
+            ...day(date, [entry]),
+            day_attachments: trashed
+              ? { count: 0, ids: [] }
+              : { count: 1, ids: [photoId] },
+          });
+        if (name === "get_journal_photo")
+          return Promise.resolve({
+            photo: stored,
+            size: sent.size,
+            data: "/9j/4AAQ",
+          });
+        if (name === "update_journal_photo") {
+          stored = {
+            ...record(sent.changes?.alt_text ?? null),
+            version: stored.version + 1,
+          };
+          return Promise.resolve({ photo: stored });
+        }
+        if (name === "trash_journal_photo") {
+          trashed = true;
+          return Promise.resolve({ id: photoId, in_trash: true, version: 7 });
+        }
+        if (name === "restore_journal_photo") {
+          trashed = false;
+          return Promise.resolve({ id: photoId, in_trash: false, version: 8 });
+        }
+        return Promise.reject(new Error(`unexpected ${name}`));
+      },
+    );
+    const transport = {
+      call,
+      requestDisplayMode: vi.fn().mockResolvedValue("fullscreen"),
+      updateModelContext: vi.fn().mockResolvedValue(undefined),
+      ...(options.supportsTool ? { supportsTool: options.supportsTool } : {}),
+    } as unknown as RoomTransport;
+    return { call, transport };
+  }
+
+  async function choose(action: string) {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "A bridge at dusk" }),
+    );
+    const more = await screen.findByRole("button", { name: "More options" });
+    await userEvent.click(more);
+    const item = await screen.findByRole("button", { name: action });
+    await waitFor(() => expect(item).toBeEnabled());
+    await userEvent.click(item);
+    return more;
+  }
+
+  const sentTo = (call: ReturnType<typeof photoHost>["call"], name: string) =>
+    photosOf(call, name).map(([, args]) => args as Record<string, unknown>);
+
+  it("saves a new caption at the photo's version and gives the focus back to the menu", async () => {
+    const { call, transport } = photoHost();
+    renderDay(transport);
+    const more = await choose("Edit caption");
+
+    const field = screen.getByLabelText("Caption (optional)");
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("A bridge at dusk");
+    await userEvent.clear(field);
+    await userEvent.type(field, "The old bridge{Enter}");
+
+    await waitFor(() => expect(more).toHaveFocus());
+    expect(sentTo(call, "update_journal_photo")).toEqual([
+      {
+        photo_id: photoId,
+        changes: { alt_text: "The old bridge" },
+        expected_version: 1,
+        idempotency_key: expect.any(String) as string,
+      },
+    ]);
+    expect(screen.getByRole("figure")).toHaveTextContent("The old bridge");
+  });
+
+  it("removes the caption when the field is emptied, and leaves it on Escape", async () => {
+    const { call, transport } = photoHost();
+    renderDay(transport);
+    await choose("Edit caption");
+    await userEvent.type(
+      screen.getByLabelText("Caption (optional)"),
+      " changed{Escape}",
+    );
+    expect(sentTo(call, "update_journal_photo")).toEqual([]);
+    // The viewer is still open, with the caption as it was.
+    expect(screen.getByRole("figure")).toHaveTextContent("A bridge at dusk");
+
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit caption" }));
+    await userEvent.clear(screen.getByLabelText("Caption (optional)"));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(sentTo(call, "update_journal_photo")[0]).toMatchObject({
+        changes: {},
+        clear: ["alt_text"],
+      }),
+    );
+  });
+
+  it("reads the photo again after a conflict and keeps what was typed", async () => {
+    let stale = true;
+    const { call, transport } = photoHost({
+      fail: (name) => {
+        if (name !== "update_journal_photo" || !stale) return undefined;
+        stale = false;
+        return new HostToolError("conflict");
+      },
+    });
+    renderDay(transport);
+    await choose("Edit caption");
+    const field = screen.getByLabelText("Caption (optional)");
+    await userEvent.type(field, " again{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "changed elsewhere",
+    );
+    expect(field).toHaveValue("A bridge at dusk again");
+    await waitFor(() =>
+      expect(
+        sentTo(call, "get_journal_photo").filter((a) => a.size === "thumb"),
+      ).toHaveLength(2),
+    );
+  });
+
+  it("removes a photo without a question and takes it back with Undo", async () => {
+    const { call, transport } = photoHost();
+    renderDay(transport);
+    await choose("Remove photo");
+
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(undo).toHaveFocus();
+    expect(screen.getByText("Photo removed.")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "A bridge at dusk" }),
+    ).toBeNull();
+    expect(sentTo(call, "trash_journal_photo")).toEqual([
+      {
+        photo_id: photoId,
+        expected_version: 1,
+        idempotency_key: expect.any(String) as string,
+      },
+    ]);
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "A bridge at dusk" }),
+      ).toHaveFocus(),
+    );
+    expect(sentTo(call, "restore_journal_photo")[0]).toMatchObject({
+      photo_id: photoId,
+      expected_version: 7,
+    });
+    expect(screen.queryByText("Photo removed.")).toBeNull();
+  });
+
+  it("offers a failed removal again with the same key", async () => {
+    let failing = true;
+    const { call, transport } = photoHost({
+      fail: (name) => {
+        if (name !== "trash_journal_photo" || !failing) return undefined;
+        failing = false;
+        return new HostToolError("internal_error");
+      },
+    });
+    renderDay(transport);
+    await choose("Remove photo");
+    expect(await screen.findByText("Couldn’t remove the photo.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await screen.findByText("Photo removed.");
+    const [first, second] = sentTo(call, "trash_journal_photo");
+    expect(second?.idempotency_key).toBe(first?.idempotency_key);
+  });
+
+  it("offers no change where the host has no tool for it", async () => {
+    const { transport } = photoHost({
+      supportsTool: (name) =>
+        name !== "update_journal_photo" && name !== "restore_journal_photo",
+    });
+    renderDay(transport);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "A bridge at dusk" }),
+    );
+    await screen.findByRole("button", { name: /The day/ });
+    expect(screen.queryByRole("button", { name: "More options" })).toBeNull();
+  });
+});
+
+describe("a write that ends after the owner moved on", () => {
+  const otherId = "019f0000-0000-7000-8000-0000000000f2";
+  const names: Record<string, string> = {
+    [photoId]: "A bridge at dusk",
+    [otherId]: "A red door",
+  };
+  type Answer = {
+    name: string;
+    args: Record<string, unknown>;
+    fail: () => void;
+    succeed: () => void;
+  };
+
+  /** A day with two photos whose writes wait until the test answers them. */
+  function slowHost() {
+    const trashed = new Set<string>();
+    const captions = { ...names };
+    const writes: Answer[] = [];
+    const call = vi.fn<(name: string, args?: object) => Promise<unknown>>(
+      (name, args) => {
+        const sent = (args ?? {}) as Record<string, unknown>;
+        const id = sent.photo_id as string;
+        const stored = () => ({ ...record(captions[id]!), id });
+        if (name === "get_journal_day") {
+          const ids = [photoId, otherId].filter((one) => !trashed.has(one));
+          return Promise.resolve({
+            ...day(date, [entry]),
+            day_attachments: { count: ids.length, ids },
+          });
+        }
+        if (name === "get_journal_photo")
+          return Promise.resolve({
+            photo: stored(),
+            size: sent.size,
+            data: "/9j/4AAQ",
+          });
+        if (!name.endsWith("_journal_photo"))
+          return Promise.reject(new Error(`unexpected ${name}`));
+        return new Promise((resolve, reject) => {
+          writes.push({
+            name,
+            args: sent,
+            fail: () => reject(new HostToolError("internal")),
+            succeed: () => {
+              if (name === "trash_journal_photo") trashed.add(id);
+              if (name === "restore_journal_photo") trashed.delete(id);
+              if (name === "update_journal_photo") {
+                captions[id] = (sent.changes as { alt_text: string }).alt_text;
+                resolve({ photo: stored() });
+              } else resolve({ id, version: 2 });
+            },
+          });
+        });
+      },
+    );
+    const transport = {
+      call,
+      requestDisplayMode: vi.fn().mockResolvedValue("fullscreen"),
+      updateModelContext: vi.fn().mockResolvedValue(undefined),
+    } as unknown as RoomTransport;
+    return { call, transport, writes };
+  }
+
+  const button = (name: string) => screen.getByRole("button", { name });
+  const press = async (name: string | RegExp) =>
+    userEvent.click(await screen.findByRole("button", { name }));
+  const figure = () => screen.getByRole("figure");
+  const answer = (one: Answer, how: "fail" | "succeed") =>
+    act(async () => {
+      one[how]();
+      // Every step of the answer's promise chain has run before the next look at the page.
+      await new Promise((done) => setTimeout(done, 0));
+    });
+
+  async function choose(photo: string, action: string) {
+    await press(photo);
+    await press("More options");
+    const item = await screen.findByRole("button", { name: action });
+    await waitFor(() => expect(item).toBeEnabled());
+    await userEvent.click(item);
+  }
+
+  it("says a failed removal on its own photo, and Try again removes that one", async () => {
+    const { transport, writes } = slowHost();
+    renderDay(transport);
+    await choose("A bridge at dusk", "Remove photo");
+    await press("Next photo");
+    await answer(writes[0]!, "fail");
+
+    expect(figure()).toContainElement(
+      screen.getByRole("img", { name: "A red door" }),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await press("Previous photo");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn’t remove the photo.",
+    );
+    await press("Try again");
+    expect(writes[1]!.args.photo_id).toBe(photoId);
+    expect(writes[1]!.args.idempotency_key).toBe(
+      writes[0]!.args.idempotency_key,
+    );
+  });
+
+  it("keeps the viewer on the photo now shown when the removal of another one arrives", async () => {
+    const { transport, writes } = slowHost();
+    renderDay(transport);
+    await choose("A bridge at dusk", "Remove photo");
+    await press("Next photo");
+    await answer(writes[0]!, "succeed");
+
+    await waitFor(() => expect(figure()).toBeInTheDocument());
+    expect(screen.getByRole("img", { name: "A red door" })).toBeVisible();
+  });
+
+  it("says a removal that failed after the viewer was closed, with the way to the photo", async () => {
+    const { transport, writes } = slowHost();
+    renderDay(transport);
+    await choose("A bridge at dusk", "Remove photo");
+    await press(/The day/);
+    await answer(writes[0]!, "fail");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn’t remove the photo.",
+    );
+    await press("Show photo");
+    expect(screen.getByRole("img", { name: "A bridge at dusk" })).toBeVisible();
+  });
+
+  it("brings a failed caption save to the owner with the text, after a step and a close", async () => {
+    const { transport, writes } = slowHost();
+    renderDay(transport);
+    await choose("A bridge at dusk", "Edit caption");
+    const field = screen.getByLabelText("Caption (optional)");
+    await userEvent.clear(field);
+    await userEvent.type(field, "The old bridge{Enter}");
+    await press("Next photo");
+    expect(screen.queryByLabelText("Caption (optional)")).toBeNull();
+    await press(/The day/);
+    await answer(writes[0]!, "fail");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn’t save the caption.",
+    );
+    await press("Show photo");
+    expect(screen.getByLabelText("Caption (optional)")).toHaveValue(
+      "The old bridge",
+    );
+    await userEvent.click(button("Save"));
+    expect(writes[1]!.args).toEqual(writes[0]!.args);
+    await answer(writes[1]!, "succeed");
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Caption (optional)")).toBeNull(),
+    );
+    expect(figure()).toHaveTextContent("The old bridge");
+  });
+
+  it("forgets the typed text when a failed caption save is cancelled", async () => {
+    const { transport, writes } = slowHost();
+    renderDay(transport);
+    await choose("A bridge at dusk", "Edit caption");
+    await userEvent.type(
+      screen.getByLabelText("Caption (optional)"),
+      " again{Enter}",
+    );
+    await answer(writes[0]!, "fail");
+    await userEvent.click(button("Cancel"));
+    await press(/The day/);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("can take back each removed photo, the latest first", async () => {
+    const { transport, writes } = slowHost();
+    renderDay(transport);
+    await choose("A bridge at dusk", "Remove photo");
+    await answer(writes[0]!, "succeed");
+    await choose("A red door", "Remove photo");
+    await answer(writes[1]!, "succeed");
+
+    expect(screen.getByText("2 photos removed.")).toBeVisible();
+    await press("Undo");
+    await answer(writes[2]!, "succeed");
+    expect(writes[2]!.args.photo_id).toBe(otherId);
+    await press("Undo");
+    await answer(writes[3]!, "succeed");
+    expect(writes[3]!.args.photo_id).toBe(photoId);
+    expect(
+      await screen.findByRole("button", { name: "A bridge at dusk" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 });

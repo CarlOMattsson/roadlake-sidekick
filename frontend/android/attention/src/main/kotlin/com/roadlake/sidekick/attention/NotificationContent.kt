@@ -6,7 +6,10 @@ import android.app.Person
 import android.os.Build
 import android.os.Bundle
 
-/** The named text fields of a notification, for the protection check. They are never kept. */
+/**
+ * The named text fields of a notification, for the protection check, and as the history keeps them when the owner has
+ * turned it on.
+ */
 internal object NotificationContent {
     private val NAMES = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TITLE_BIG, Notification.EXTRA_CONVERSATION_TITLE)
 
@@ -23,20 +26,38 @@ internal object NotificationContent {
         val extras = notification.extras ?: return NotificationText(body = listOfNotNull(notification.tickerText?.toString()))
         val names = NAMES.mapNotNull { extras.getCharSequence(it)?.toString() }.toMutableList()
         val body = BODY.mapNotNull { extras.getCharSequence(it)?.toString() }.toMutableList()
-        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { body.add(it.toString()) }
+        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.map { it.toString() }.orEmpty()
+        body.addAll(textLines)
         notification.tickerText?.let { body.add(it.toString()) }
+        var said: MutableList<SaidMessage>? = null
         for (field in listOf(Notification.EXTRA_MESSAGES, Notification.EXTRA_HISTORIC_MESSAGES)) {
             @Suppress("DEPRECATION") // the typed getter is Android 13
             val messages = extras.getParcelableArray(field) ?: continue
+            val current = said ?: mutableListOf<SaidMessage>().also { said = it }
             for (message in messages.filterIsInstance<Bundle>()) {
-                message.getCharSequence("text")?.let { body.add(it.toString()) }
-                message.getCharSequence("sender")?.let { names.add(it.toString()) }
+                val text = message.getCharSequence("text")?.toString()?.also { body.add(it) }
+                var sender = message.getCharSequence("sender")?.toString()?.also { names.add(it) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     @Suppress("DEPRECATION")
-                    message.getParcelable<Person>("sender_person")?.name?.let { names.add(it.toString()) }
+                    message.getParcelable<Person>("sender_person")?.name?.toString()?.let {
+                        names.add(it)
+                        sender = it
+                    }
+                }
+                // Historic messages are older context: checked, not part of what arrived.
+                if (field == Notification.EXTRA_MESSAGES) {
+                    val line = text?.let { said -> sender?.let { "$it: $said" } ?: said }
+                    current.add(SaidMessage(message.getLong("time"), line))
                 }
             }
         }
-        return NotificationText(names.distinct(), body.distinct())
+        val title = listOf(Notification.EXTRA_CONVERSATION_TITLE, Notification.EXTRA_TITLE, Notification.EXTRA_TITLE_BIG)
+            .firstNotNullOfOrNull { extras.getCharSequence(it)?.toString() }
+        val lines = said?.mapNotNull { it.line }.orEmpty().ifEmpty { textLines }.ifEmpty {
+            listOfNotNull(
+                (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString(),
+            )
+        }
+        return NotificationText(names.distinct(), body.distinct(), title, lines, said)
     }
 }

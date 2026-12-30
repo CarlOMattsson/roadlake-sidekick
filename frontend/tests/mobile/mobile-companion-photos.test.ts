@@ -25,13 +25,13 @@ function setup() {
 }
 
 describe("Journal photos over the companion transport", () => {
-  it("offers both photo tools", () => {
+  it("offers the photo tools", () => {
     const { transport } = setup();
     expect(transport.supportsTool("add_journal_photo")).toBe(true);
     expect(transport.supportsTool("get_journal_photo")).toBe(true);
-    // Changing or trashing a photo is not in the app yet.
-    expect(transport.supportsTool("update_journal_photo")).toBe(false);
-    expect(transport.supportsTool("trash_journal_photo")).toBe(false);
+    expect(transport.supportsTool("update_journal_photo")).toBe(true);
+    expect(transport.supportsTool("trash_journal_photo")).toBe(true);
+    expect(transport.supportsTool("restore_journal_photo")).toBe(true);
   });
 
   it("maps get_journal_photo to GET with the photo in the path and the size as the query", async () => {

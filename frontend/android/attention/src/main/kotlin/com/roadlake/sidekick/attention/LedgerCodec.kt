@@ -6,6 +6,8 @@ import org.json.JSONObject
 
 internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 
+internal fun JSONObject.stringOrNull(name: String): String? = if (has(name)) getString(name) else null
+
 /**
  * [LedgerState] as the JSON that is sealed. The format is versioned: a change to it is a migration on the phone. A field
  * that was added is optional when read, so that older counts load. Counts without the marks of personal channels lose
@@ -112,6 +114,4 @@ internal object LedgerCodec {
         to = if (json.has("to")) json.getLong("to") else null,
         reason = GapReason.entries.firstOrNull { it.name == json.getString("reason") } ?: throw JSONException("reason"),
     )
-
-    private fun JSONObject.stringOrNull(name: String): String? = if (has(name)) getString(name) else null
 }

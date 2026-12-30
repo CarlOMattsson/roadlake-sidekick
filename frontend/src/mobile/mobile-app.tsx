@@ -42,12 +42,12 @@ import {
   type LicenseHost,
 } from "@/features/mcp-apps/license-mark";
 import type { RoomTransport } from "@/features/mcp-apps/room-types";
-import type { SharedText, SidekickNativePlugin } from "./sidekick-native";
+import type { SidekickNativePlugin } from "./sidekick-native";
 import { useAppNavIcons } from "./app-nav-icons";
 import type { SidekickAttentionPlugin } from "./attention-native";
 import { AttentionScreen } from "./attention-screen";
 import { useSafeAreaInsets } from "./insets";
-import { parseLaunchHint, startEntryOf } from "./launch-hint";
+import { parseLaunchHint, startEntryOf, type LaunchHint } from "./launch-hint";
 import { PairingGateContext } from "./pairing-gate";
 import { PhoneSwitch, type SwitchNative } from "./phone-switch";
 import { PhoneTrash } from "./phone-trash";
@@ -55,7 +55,9 @@ import type { MobilePlatform } from "./platform";
 import { PushNotice } from "./push-notice";
 import { QueueNotice, type QueueNoticeProps } from "./queue-notice";
 import { useSentRefresh } from "./use-sent-refresh";
+import { SharePictures } from "./share-pictures";
 import { ShareSheet } from "./share-sheet";
+import type { IncomingShare } from "./use-incoming-share";
 import { useServerLicense, type ServerLicenseNative } from "./server-license";
 import { useServerRooms, type ServerRoomsNative } from "./server-rooms";
 import { SettingsPanel, type SettingsNative } from "./settings-panel";
@@ -112,17 +114,19 @@ export type MobileAppProps = {
   /** Chooses the app's language (Inställningar' Svenska | English). Absent: no choice there. */
   onLocale?: (locale: AppLocale) => void;
   /**
-   * Text another app shared to Sidekick (use-incoming-share.ts): while it is set, the share sheet stands over the
+   * Text or pictures another app shared to Sidekick (use-incoming-share.ts): while set, the share sheet stands over the
    * shell, and `onShareClosed` says it was saved or cancelled. `n` opens a fresh sheet for a second share.
    */
-  share?: { text: SharedText; n: number };
+  share?: IncomingShare["share"];
   onShareClosed?: () => void;
+  /** The share sheet has started saving: a share that arrives now waits for it to close. */
+  onShareHeld?: () => void;
   /**
    * Tells the home-screen widget the app language, reads whether push can work (the note about a missing
    * distributor) and serves the settings. Absent: the widget keeps the system language, and there is no push note and
    * no settings entry.
    */
-  native?: Pick<SidekickNativePlugin, "setLocale"> &
+  native?: Pick<SidekickNativePlugin, "setLocale" | "readSharedPicture"> &
     SettingsNative &
     SwitchNative &
     ServerRoomsNative &
@@ -140,20 +144,11 @@ export function MobileApp({
   onLocale,
   share,
   onShareClosed,
+  onShareHeld,
   attention,
 }: MobileAppProps) {
-  const [start, setStart] = useState(() =>
-    startEntryOf(parseLaunchHint(platform.launchSearch())),
-  );
-
-  // A hint on a warm app re-roots it, as a new tool result re-roots the card in Claude.
-  useEffect(
-    () =>
-      platform.onLaunchSearch((search) =>
-        setStart(startEntryOf(parseLaunchHint(search))),
-      ),
-    [platform],
-  );
+  const [launched] = useState(() => parseLaunchHint(platform.launchSearch()));
+  const [start, setStart] = useState(() => startEntryOf(launched));
 
   useSafeAreaInsets(platform);
   // What the room strip draws is the owner's choice here (Inställningar), kept on the phone.
@@ -239,9 +234,14 @@ export function MobileApp({
   );
 
   // The settings over the shell. The focus goes back to what opened them (⋯) when they close.
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(overRooms(launched));
   // The room the settings were opened from: their Back leads there and is named after it.
   const [settingsFrom, setSettingsFrom] = useState<RoomId>("work");
+  // The room under it all, for a link that opens the settings without a press in a room.
+  const roomShown = useRef<RoomId>("work");
+  const noteRoom = useCallback((room: RoomId) => {
+    roomShown.current = room;
+  }, []);
   const opener = useRef<HTMLElement | null>(null);
   const openSettings = useCallback((from: RoomId) => {
     opener.current =
@@ -260,7 +260,11 @@ export function MobileApp({
 
   // The screen over the settings (the trash, the interruptions, switching phones). The focus goes back to its row when
   // it closes.
-  const [over, setOver] = useState<OverScreen>();
+  const [over, setOver] = useState<OverScreen | undefined>(
+    launched.view === "digest" ? "attention" : undefined,
+  );
+  // How many times the digest's notification was pressed: each press opens what was collected anew.
+  const [digests, setDigests] = useState(launched.view === "digest" ? 1 : 0);
   const overOpener = useRef<HTMLElement | null>(null);
   const openOver = useCallback((screen: OverScreen) => {
     overOpener.current =
@@ -285,8 +289,26 @@ export function MobileApp({
     },
     [openSettings],
   );
+  // A hint of a room on a warm app re-roots it, as a new tool result re-roots the card in Claude.
+  useEffect(
+    () =>
+      platform.onLaunchSearch((search) => {
+        const hint = parseLaunchHint(search);
+        opener.current = null;
+        overOpener.current = null;
+        // A screen over the rooms leaves the room under it as it is, with what is being written there.
+        if (!overRooms(hint)) setStart(startEntryOf(hint));
+        setSettingsFrom(roomShown.current);
+        setSettingsOpen(overRooms(hint));
+        setSwitchBack(false);
+        setOver(hint.view === "digest" ? "attention" : undefined);
+        setDigests((n) => (hint.view === "digest" ? n + 1 : 0));
+      }),
+    [platform],
+  );
   const closeOver = useCallback(() => {
     setOver(undefined);
+    setDigests(0);
     if (!switchBack) return;
     setSwitchBack(false);
     setSettingsOpen(false);
@@ -318,29 +340,46 @@ export function MobileApp({
   const registerBack = useCallback((handler: (() => boolean) | undefined) => {
     shellBack.current = handler;
   }, []);
+  // The interruptions screen has a step of its own, which Back leaves before the screen.
+  const attentionBack = useRef<(() => boolean) | undefined>(undefined);
+  const registerAttentionBack = useCallback(
+    (handler: (() => boolean) | undefined) => {
+      attentionBack.current = handler;
+    },
+    [],
+  );
   const settingsShown = useRef(false);
   const overShown = useRef(false);
   useLayoutEffect(() => {
     settingsShown.current = settingsOpen;
     overShown.current = over !== undefined;
   }, [settingsOpen, over]);
-  // Back leaves a share sheet that is open before anything else; the shared text is not kept. Set in a layout effect,
-  // so a Back pressed the moment the sheet is on screen already finds it.
+  // Back leaves a share sheet that is open before anything else; the shared text is not kept. While the sheet saves,
+  // Back is taken and does nothing: closing then would drop what is not yet sent. Set in a layout effect, so a Back
+  // pressed the moment the sheet is on screen already finds it.
   const shareShown = useRef<(() => void) | undefined>(undefined);
   useLayoutEffect(() => {
     shareShown.current = share ? onShareClosed : undefined;
   }, [share, onShareClosed]);
+  const shareSaving = useRef(false);
+  const onShareSaving = useCallback(
+    (saving: boolean) => {
+      shareSaving.current = saving;
+      if (saving) onShareHeld?.();
+    },
+    [onShareHeld],
+  );
   const [photoWarning, warnOfPhotos] = useUnsentPhotoWarning(locale);
   // Registered in a layout effect too: a Back pressed the moment the app is on screen must find a handler.
   useLayoutEffect(
     () =>
       platform.onBack(() => {
         if (shareShown.current) {
-          shareShown.current();
+          if (!shareSaving.current) shareShown.current();
           return true;
         }
         if (overShown.current) {
-          closeOver();
+          if (!attentionBack.current?.()) closeOver();
           return true;
         }
         if (settingsShown.current) {
@@ -413,6 +452,7 @@ export function MobileApp({
             moreRooms={MOBILE_MORE_ROOMS}
             navIcons={navIcons}
             registerBack={registerBack}
+            onRoom={noteRoom}
             staleTick={staleTick}
           />
           {native ? (
@@ -429,13 +469,25 @@ export function MobileApp({
             <PushNotice native={native} locale={locale} refreshKey={pushTick} />
           ) : null}
         </div>
-        {share ? (
+        {share?.text ? (
           <ShareSheet
             key={share.n}
             transport={noting}
             share={share.text}
             locale={locale}
             onClose={() => onShareClosed?.()}
+            onSaving={onShareSaving}
+          />
+        ) : null}
+        {share?.pictures && native ? (
+          <SharePictures
+            key={share.n}
+            transport={noting}
+            native={native}
+            pictures={share.pictures}
+            locale={locale}
+            onClose={() => onShareClosed?.()}
+            onSaving={onShareSaving}
           />
         ) : null}
         {native && settingsOpen && !share ? (
@@ -483,10 +535,13 @@ export function MobileApp({
         ) : null}
         {attention && settingsOpen && over === "attention" && !share ? (
           <AttentionScreen
+            key={digests}
+            startCollected={digests > 0}
             attention={attention}
             locale={locale}
             refreshKey={pushTick}
             onBack={closeOver}
+            registerBack={registerAttentionBack}
             onNotificationSettings={
               native ? openNotificationSettings : undefined
             }
@@ -495,4 +550,9 @@ export function MobileApp({
       </RoomHostContext.Provider>
     </LicenseHostContext.Provider>
   );
+}
+
+/** The hint leads to a screen over the rooms. */
+function overRooms({ view }: LaunchHint): boolean {
+  return view === "settings" || view === "digest";
 }

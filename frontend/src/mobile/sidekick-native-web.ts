@@ -108,6 +108,9 @@ export class SidekickNativeWeb implements SidekickNativePlugin {
   takeShare(): Promise<{ share?: SharedText }> {
     return Promise.resolve({});
   }
+  readSharedPicture(): Promise<{ data: string }> {
+    return Promise.reject(new Error("unavailable"));
+  }
   /** A browser has no screen lock to ask: nothing is confirmed, so nothing guarded is sent. */
   confirmDecision(): Promise<ConfirmResult> {
     return Promise.resolve({ confirmed: false, reason: "no_lock" });

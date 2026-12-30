@@ -52,6 +52,11 @@ export function useRoomCapabilities(host: RoomTransport) {
   const canPhotos =
     toolOffered(host, "add_journal_photo") &&
     toolOffered(host, "get_journal_photo");
+  // Changing and removing are their own calls; a removal is offered only with its Undo.
+  const canCaption = toolOffered(host, "update_journal_photo");
+  const canRemovePhoto =
+    toolOffered(host, "trash_journal_photo") &&
+    toolOffered(host, "restore_journal_photo");
   // A save without an answer is asked about by its key where the host answers get_operation_status.
   const canCheckWrites = toolOffered(host, OPERATION_STATUS_TOOL);
   // The phone's outbox rides along on the transport, where the host has one.
@@ -72,7 +77,11 @@ export function useRoomCapabilities(host: RoomTransport) {
         canExcludeFromMemory,
       ),
       ...createMemoryStatusRead(call, canReadMemoryStatus),
-      ...createPhotoTransport(call, canPhotos),
+      ...createPhotoTransport(call, {
+        photos: canPhotos,
+        caption: canCaption,
+        remove: canRemovePhoto,
+      }),
       ...writeStatusOf(call, canCheckWrites),
     }),
     [
@@ -87,6 +96,8 @@ export function useRoomCapabilities(host: RoomTransport) {
       canExcludeFromMemory,
       canReadMemoryStatus,
       canPhotos,
+      canCaption,
+      canRemovePhoto,
       canCheckWrites,
       offline,
     ],

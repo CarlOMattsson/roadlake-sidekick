@@ -436,26 +436,42 @@ export async function setHostContext(
 export async function effectiveTargetSize(
   locator: Locator,
 ): Promise<{ width: number; height: number } | null> {
-  const box = await locator.boundingBox();
-  if (!box) return null;
-  const reach = await locator.evaluate((element) => {
-    const style = getComputedStyle(element, "::after");
-    if (style.content === "none" || style.position !== "absolute")
-      return { x: 0, y: 0 };
-    const own = getComputedStyle(element);
-    const px = (value: string) => Number.parseFloat(value) || 0;
-    // How far the ::after reaches past the border box on one side: its offset from the padding box, less the border
-    // it starts inside of. The target is the border box and the ::after together.
-    const past = (offset: string, border: string) =>
-      Math.max(0, -px(offset) - px(border));
-    return {
-      x:
-        past(style.left, own.borderLeftWidth) +
-        past(style.right, own.borderRightWidth),
-      y:
-        past(style.top, own.borderTopWidth) +
-        past(style.bottom, own.borderBottomWidth),
-    };
-  });
-  return { width: box.width + reach.x, height: box.height + reach.y };
+  if (!(await locator.boundingBox())) return null;
+  const [size] = await effectiveTargetSizes(locator);
+  return size ?? null;
+}
+
+/**
+ * The same touch targets for every element the locator matches, read in one round trip: a page with many controls
+ * would otherwise spend several round trips on each one. Order follows the locator. Callers select visible elements
+ * themselves (`:visible`), as they do for effectiveTargetSize.
+ */
+export async function effectiveTargetSizes(
+  locator: Locator,
+): Promise<{ width: number; height: number }[]> {
+  return locator.evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element, "::after");
+      const reach = (() => {
+        if (style.content === "none" || style.position !== "absolute")
+          return { x: 0, y: 0 };
+        const own = getComputedStyle(element);
+        const px = (value: string) => Number.parseFloat(value) || 0;
+        // How far the ::after reaches past the border box on one side: its offset from the padding box, less the border
+        // it starts inside of. The target is the border box and the ::after together.
+        const past = (offset: string, border: string) =>
+          Math.max(0, -px(offset) - px(border));
+        return {
+          x:
+            past(style.left, own.borderLeftWidth) +
+            past(style.right, own.borderRightWidth),
+          y:
+            past(style.top, own.borderTopWidth) +
+            past(style.bottom, own.borderBottomWidth),
+        };
+      })();
+      return { width: box.width + reach.x, height: box.height + reach.y };
+    }),
+  );
 }

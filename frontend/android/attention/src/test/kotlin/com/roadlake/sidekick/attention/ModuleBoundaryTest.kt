@@ -71,6 +71,38 @@ class ModuleBoundaryTest {
     }
 
     @Test
+    fun `the history is kept under the same no-backup directory`() {
+        val attention = File("src/main/kotlin/com/roadlake/sidekick/attention/Attention.kt").readText()
+        assertTrue("HistoryStore(File(directory, \"history\")" in attention)
+    }
+
+    @Test
+    fun `one call deletes what was collected and another the rules too, and neither is named to be taken for the other`() {
+        val attention = File("src/main/kotlin/com/roadlake/sidekick/attention/Attention.kt").readText()
+        assertTrue("fun deleteCollected(): Boolean" in attention)
+        assertTrue("fun deleteCollectedAndRules(): Boolean" in attention)
+        val everything = attention.substringAfter("fun deleteCollectedAndRules(): Boolean").substringBefore("\n    }")
+        // The rules hold what the owner protected, so the history is off before they go.
+        assertTrue(everything.indexOf("history.turnOff()") in 0 until everything.indexOf("guidance.erase()"))
+        assertTrue("fun deleteAll(" !in attention)
+    }
+
+    @Test
+    fun `a change of the rules reaches the history at once`() {
+        val attention = File("src/main/kotlin/com/roadlake/sidekick/attention/Attention.kt").readText()
+        assertTrue("history.rulesChanged(" in attention)
+        assertTrue("historySettings.loseRules()" in attention)
+    }
+
+    @Test
+    fun `the digest's notification is given numbers only`() {
+        val source = File("../app/src/main/kotlin/com/roadlake/sidekick/interruptions/DigestNotification.kt").readText()
+        assertTrue("fun show(context: Context, slot: Long, count: Int)" in source)
+        assertTrue("fun update(context: Context, count: Int)" in source)
+        assertTrue("com.roadlake.sidekick.attention" !in source)
+    }
+
+    @Test
     fun `gradle knows that these tests read the app's sources, so a change there runs them again`() {
         assertTrue("inputs.dir(\"../app/src/main\")" in File("build.gradle").readText())
     }

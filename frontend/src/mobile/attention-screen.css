@@ -5,12 +5,21 @@
   gap: var(--sk-s2);
 }
 
+/* The screen stays under the step in, with what was unfolded there. */
+.mobile-attention[hidden] {
+  display: none;
+}
+
 .mobile-attention .mobile-settings__section {
   margin-bottom: 0;
 }
 
 .mobile-attention .mobile-settings__actions {
   margin-top: 0;
+}
+
+.mobile-attention .sk-segmented__option {
+  min-height: var(--sk-tap-lg);
 }
 
 /* The state line and its notices; it takes the focus after an action that changed it, and draws no ring then. */
@@ -27,8 +36,66 @@
   outline: none;
 }
 
+/* The next source to silence: its own surface, so the one thing to do is not one more row among the rest. */
+.mobile-attention__next {
+  display: grid;
+  gap: var(--sk-s1);
+  padding: var(--sk-s3) var(--sk-s4);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius-card);
+  margin-bottom: var(--sk-s3);
+}
+
+.mobile-attention__next h3 {
+  margin: 0;
+  font: var(--sk-type-section);
+  overflow-wrap: anywhere;
+}
+
+.mobile-attention__next .mobile-settings__actions {
+  margin: var(--sk-s1) 0;
+}
+
+.mobile-attention__why {
+  margin: 0;
+  font: var(--sk-type-row);
+  overflow-wrap: anywhere;
+}
+
+/* The step in takes the focus when it opens, and draws no ring then. */
+.mobile-attention__choices {
+  display: grid;
+  gap: var(--sk-s2);
+}
+
+.mobile-attention__choices:focus {
+  outline: none;
+}
+
+/* What a rule would have covered, under the choice it belongs to. */
+.mobile-attention__preview {
+  display: grid;
+  gap: var(--sk-s2);
+  padding-bottom: var(--sk-s4);
+}
+
+.mobile-attention__preview > * {
+  margin: 0;
+}
+
+.mobile-attention__preview h4 {
+  font: var(--sk-type-label);
+  font-weight: var(--sk-weight-semibold);
+}
+
+.mobile-attention__preview > p {
+  font: var(--sk-type-meta);
+  overflow-wrap: anywhere;
+}
+
 .mobile-attention__facts,
 .mobile-attention__apps,
+.mobile-attention__entries,
 .mobile-attention__gaps {
   margin: 0;
   padding: 0;
@@ -194,24 +261,68 @@
   display: none;
 }
 
-/* A channel: what it did on the start and the way to Android on the end, under each other when the words need the row. */
+/* A channel: one row to press, its words on the start and the way in on the end. */
 .mobile-attention__channel {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sk-s1) var(--sk-s3);
+  gap: var(--sk-s3);
+  width: 100%;
+  min-height: var(--sk-tap-lg);
+  padding: var(--sk-s1) 0;
+  border: 0;
+  background: none;
+  color: var(--sk-fg);
+  text-align: start;
+  cursor: pointer;
+}
+
+.mobile-attention__channel > svg {
+  flex: none;
+  width: var(--sk-chevron);
+  height: var(--sk-chevron);
+  margin-inline-end: -6px;
+  color: var(--sk-muted);
 }
 
 .mobile-attention__words {
+  display: grid;
   flex: 1 1 10rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.mobile-attention__channel h5 {
+.mobile-attention__channel-name,
+.mobile-attention__entry-name {
   margin: 0;
   font: var(--sk-type-label);
   font-weight: var(--sk-weight-semibold);
+}
+
+/* A rule or an opened setting: its words, and what can be done with it, under each other when they do not fit. */
+.mobile-attention__entries {
+  display: grid;
+  width: 100%;
+}
+
+.mobile-attention__entries > li,
+.mobile-attention__switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sk-s3);
+  min-height: var(--sk-tap-lg);
+}
+
+.mobile-attention__switch {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.mobile-attention__entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  /* No further out than the page's own padding, whatever the text size. */
+  margin-inline: -0.9rem max(-0.9rem, -12px);
 }
 
 /* The way out to Android, with the arrow that leaves the app. */
@@ -237,6 +348,94 @@
 /* A filled button and a text button beside it; when they do not fit, the text starts on the content edge under it. */
 .mobile-attention__pair {
   column-gap: var(--sk-s5);
+}
+
+/* The yes to keeping text: the facts, and the button under them. */
+.mobile-attention__consent {
+  display: grid;
+  gap: var(--sk-s3);
+  padding-bottom: var(--sk-s4);
+}
+
+.mobile-attention__consent .mobile-settings__text {
+  margin: 0;
+}
+
+/* What was collected from one app: its name with the way there, then the notifications as they were written. */
+.mobile-attention__group {
+  padding: var(--sk-s2) 0 var(--sk-s3);
+}
+
+.mobile-attention__group h3 {
+  margin: 0;
+}
+
+.mobile-attention__group .mobile-attention__switch {
+  flex-wrap: wrap;
+}
+
+/* A text button with no edge that ends on the content edge, and starts on it when it stands under the name. */
+.mobile-attention__end.mobile-attention__end {
+  flex: none;
+  /* No further out than the page's own padding, whatever the text size. */
+  margin-inline: -0.9rem max(-0.9rem, -12px);
+}
+
+.mobile-attention__items {
+  display: grid;
+  gap: var(--sk-s3);
+  margin: 0;
+  padding: var(--sk-s1) 0 0;
+  list-style: none;
+}
+
+.mobile-attention__items li {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.mobile-attention__items p {
+  margin: 0;
+  font: var(--sk-type-meta);
+  white-space: pre-line;
+}
+
+.mobile-attention__item-title {
+  font: var(--sk-type-label);
+  font-weight: var(--sk-weight-semibold);
+}
+
+.mobile-attention__item-title:empty {
+  display: none;
+}
+
+/* The two times beside each other, under each other when they do not fit. */
+.mobile-attention__times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s3);
+}
+
+.mobile-attention__times > div {
+  display: grid;
+  flex: 1 1 8rem;
+  gap: var(--sk-s1);
+}
+
+.mobile-attention__times label {
+  font: var(--sk-type-label);
+}
+
+.mobile-attention__times input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--sk-tap-lg);
+  padding: 0 var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
 }
 
 /* The folds read as the app's fold rows: the text, ⌄ on the content edge, 48 to tap. */
@@ -301,4 +500,9 @@
   .mobile-attention__app[data-silence] .mobile-attention__track > span {
     background: CanvasText;
   }
+}
+
+/* A long text keeps the whole width, with its button under it. */
+.mobile-attention__lost .sk-notice__message {
+  flex-basis: 100%;
 }

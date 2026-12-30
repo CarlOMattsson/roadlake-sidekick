@@ -34,6 +34,19 @@ What you write by hand does not pass through any AI.
 
 Open the entry, choose ⋯ and then "Redigera" (Edit). You can also tap the title.
 
+## Photos
+
+Add a photo to the day with "Add photo" and, if you like, a caption. The caption is also the text a screen reader says. Tap a photo to see it larger; the arrows step through the day's photos. In the Android app you can also share pictures to Sidekick from another app; they go to today.
+
+In the large view, ⋯ has:
+
+- **Edit caption.** Save it empty to take the caption away.
+- **Remove photo.** It goes without a question, and "Undo" takes it back right away, one at a time with the latest first. A removed photo is not listed in the Trash in Control, so once the Undo row is gone, for example after you have left the view, it cannot be brought back from the app. Its file is erased when [the trash is emptied](../operate/empty-trash.md) on the server, and a backup made before that may still hold it.
+
+The week view shows each day's photos as a row of small pictures under its entries, with "+N" when there are more than the row holds. Tap one to open it.
+
+Photos and captions are never sent to Claude's memory.
+
 ## Tell Claude about your day
 
 An empty day shows the button "Berätta om dagen" (Tell me about the day). Claude then asks about the day and saves it in the journal. You can also write straight in the conversation, for example "write in my journal that …".

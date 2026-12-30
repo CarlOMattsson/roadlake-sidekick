@@ -164,8 +164,14 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
         "en": "read journal days and entries",
     },
     "companion:journal:write": {
-        "sv": ("skriva och ändra dagboksinlägg för hand (ingen AI) och lägga dem i papperskorgen"),
-        "en": "write and edit journal entries by hand (no AI), and move them to the trash",
+        "sv": (
+            "skriva och ändra dagboksinlägg för hand (ingen AI) och lägga dem i papperskorgen; "
+            "lägga till foton, ändra bildtexten och ta bort eller ta tillbaka ett foto"
+        ),
+        "en": (
+            "write and edit journal entries by hand (no AI), and move them to the trash; add "
+            "photos, change a caption, and remove a photo or take it back"
+        ),
     },
     "companion:start:read": {
         "sv": (

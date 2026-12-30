@@ -211,6 +211,10 @@ export const GATEWAY_TOOLS = [
   ...AI_PLAN_TOOLS,
   ...JOURNAL_TOOLS,
   ...REVIEW_TOOLS,
+  // A photo's caption and its removal with Undo; adding and reading carry files and have routes of their own.
+  "update_journal_photo",
+  "trash_journal_photo",
+  "restore_journal_photo",
   // Shopping: the batch tick-off; the lists and items have their own routes (companion-shopping.ts).
   "set_shopping_items_purchased",
   // Control: changes, activity, memory, AI use and the connections of the owner (revoke_connection takes a ticket).
@@ -264,6 +268,9 @@ const GATEWAY_WRITES: ReadonlySet<string> = new Set([
   ...REVIEW_TOOLS.filter(
     (name) => name !== "get_review" && name !== "get_review_card",
   ),
+  "update_journal_photo",
+  "trash_journal_photo",
+  "restore_journal_photo",
   "set_shopping_items_purchased",
   ...COMMUNICATIONS_TOOLS.filter(
     (name) => name.startsWith("save_") || name === "decide_communication_draft",

@@ -77,7 +77,9 @@ const apps = {
 // the next build sets the real figure.
 // 2026-12-25: 445 KiB to 450 KiB for refused offline purchases, the changed-task and changed-reply notices, and the
 // memory choice on a new entry (measured 456 805 bytes, 446.1 KiB).
-const GZIP_BUDGET_BYTES = 450 * 1024;
+// 2026-12-29: 450 KiB to 453 KiB for changing and removing a journal photo and the week view's photos (measured
+// 462 893 bytes, 452.0 KiB).
+const GZIP_BUDGET_BYTES = 453 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

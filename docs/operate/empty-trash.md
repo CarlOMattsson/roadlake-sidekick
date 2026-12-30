@@ -30,6 +30,7 @@ have given to them; the dry run says so when a source is in the trash. It does n
 they keep the title or name recorded at each change, and for Tasks also the description and field values, even after the
 record is gone. The audit log keeps one line with the record type and id, no text. A Journal entry is never removed
 for good, and neither is its source: sources are immutable and cannot be moved to the trash, and the entry stays
-counted as kept (whether Journal entries may ever be erased is left open).
+counted as kept (whether Journal entries may ever be erased is left open). Journal photos are the exception: a removed
+photo, and the photos of a trashed entry, are erased with their files.
 Backups made earlier keep everything until you delete them. When to empty the trash, and whether to purge history, is
 your decision as the person running the server; Sidekick does not empty the trash or prune history by itself.

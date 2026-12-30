@@ -92,6 +92,8 @@ export type ShareSheetProps = {
   locale: AppLocale;
   /** Cancel, Done after a save, and system Back. */
   onClose: () => void;
+  /** A save started (true) or ended (false). */
+  onSaving?: (saving: boolean) => void;
 };
 
 export function ShareSheet({
@@ -99,6 +101,7 @@ export function ShareSheet({
   share,
   locale,
   onClose,
+  onSaving,
 }: ShareSheetProps) {
   const labels = shareLabelsFor(locale);
   const id = useId();
@@ -135,6 +138,8 @@ export function ShareSheet({
   useEffect(() => {
     root.current?.focus();
   }, []);
+  // A sheet that goes while it saves (the phone was unpaired) leaves nothing marked as saving.
+  useEffect(() => () => onSaving?.(false), [onSaving]);
 
   function toSend(trimmed: string): SentSave {
     if (kind === "library")
@@ -176,6 +181,7 @@ export function ShareSheet({
     setMissingTitle(false);
     setFailure(undefined);
     setPhase("saving");
+    onSaving?.(true);
     // The day too is the one it was first sent for: a retry past midnight is still the same entry.
     const sent = open ?? toSend(trimmed);
     pendingKey = keyFor(pendingKey, JSON.stringify([sent.tool, sent.args]));
@@ -187,6 +193,7 @@ export function ShareSheet({
       });
       if (pendingKey?.key === key) pendingKey = undefined;
       if (!mounted.current) return;
+      onSaving?.(false);
       setQueued(
         isQueuedRecordId(
           (written.entry ?? written.task ?? written.capture)?.id,
@@ -195,6 +202,7 @@ export function ShareSheet({
       setPhase("saved");
     } catch (cause) {
       if (!mounted.current) return;
+      onSaving?.(false);
       // After an open outcome only a refusal of the request itself settles it: the same request was refused then too.
       const settled = open
         ? cause instanceof HostToolError && cause.code === "validation_error"

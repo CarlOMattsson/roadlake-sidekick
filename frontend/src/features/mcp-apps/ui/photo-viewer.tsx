@@ -5,6 +5,7 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 
 import { BackHeader } from "./back-header";
@@ -173,6 +174,8 @@ export function PhotoViewer({
   backLabel,
   locale,
   actions,
+  editor,
+  notice,
   keys = true,
 }: {
   photos: readonly Photo[];
@@ -189,6 +192,13 @@ export function PhotoViewer({
   locale: string;
   /** The ⋯ entries; no ⋯ without them. */
   actions?: readonly PhotoViewerAction[];
+  /**
+   * A form in the caption's place (editing it). While it stands there the keys and the swipe are off; when it goes,
+   * the focus returns to ⋯.
+   */
+  editor?: ReactNode;
+  /** A line about the last action on the photo (a failure), under the meta line. */
+  notice?: ReactNode;
   /** The arrow keys and Esc (fullscreen); off where another layer is on top. */
   keys?: boolean;
 }) {
@@ -255,7 +265,10 @@ export function PhotoViewer({
       Escape: onClose,
     },
     // Before the shell's own Esc (which closes the record beside a list): the viewer is the layer on top.
-    { enabled: keys && !menuOpen && Boolean(photo), capture: true },
+    {
+      enabled: keys && !menuOpen && !editor && Boolean(photo),
+      capture: true,
+    },
   );
 
   const figure = useRef<HTMLElement | null>(null);
@@ -265,7 +278,7 @@ export function PhotoViewer({
 
   const swipe = useRef<{ x: number; y: number; pointer: number } | null>(null);
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType === "mouse") return;
+    if (event.pointerType === "mouse" || editor) return;
     swipe.current = {
       x: event.clientX,
       y: event.clientY,
@@ -286,6 +299,12 @@ export function PhotoViewer({
 
   const more = useRef<HTMLButtonElement | null>(null);
   const menuId = useId();
+  const editing = Boolean(editor);
+  const wasEditing = useRef(editing);
+  useEffect(() => {
+    if (wasEditing.current && !editing) more.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
   if (!photo) return null;
 
   const name = photoAlt(photo, index, locale);
@@ -407,15 +426,17 @@ export function PhotoViewer({
             <ChevronRightIcon />
           </button>
         </div>
-        {caption ? (
-          <figcaption className="sk-photo-viewer__caption">
-            {caption}
-          </figcaption>
-        ) : null}
+        {editor ??
+          (caption ? (
+            <figcaption className="sk-photo-viewer__caption">
+              {caption}
+            </figcaption>
+          ) : null)}
       </figure>
       <p className="sk-photo-viewer__meta" aria-live="polite">
         {meta}
       </p>
+      {notice}
       {!src && !failed ? (
         <p className="sk-photo-viewer__status" role="status">
           {labels.loading}

@@ -9,87 +9,20 @@ import {
 import { keyFor } from "../mcp-apps/idempotency";
 import { onEnterKey, preventSubmit } from "../mcp-apps/ui/enter-key";
 import { PhotoIcon } from "../mcp-apps/ui/icons";
-import { PhotoGrid, type Photo } from "../mcp-apps/ui/photos";
-import { PhotoViewer } from "../mcp-apps/ui/photo-viewer";
+import { PhotoGrid } from "../mcp-apps/ui/photos";
 import type { JournalLabels } from "./labels";
+import { CAPTION_MAX, tileOf, usePhotoLayer } from "./photo-layer";
 import { shrinkPhoto, type ShrunkPhoto } from "./photo-shrink";
 import {
   dropPhoto,
   sendPhoto,
   sentPhotos,
   watchUploads,
-  type JournalPhotoRecord,
   type PhotoTransport,
 } from "./photo-transport";
+import { dataUrl, useThumbnails } from "./use-thumbnails";
 import "./journal.css";
 import "./day-photos.css";
-
-/** The longest caption the server keeps (MAX_ALT_TEXT). */
-export const CAPTION_MAX = 500;
-
-/** A photo as the shared tiles and viewer take it: its thumbnail and what the server says about it. */
-function tileOf(record: JournalPhotoRecord, thumb: string | undefined): Photo {
-  return {
-    id: record.id,
-    thumb,
-    alt: record.alt_text ?? undefined,
-    date: record.journal_date ?? undefined,
-    width: record.width,
-    height: record.height,
-    taken_at: record.taken_at ?? undefined,
-    location: record.location
-      ? {
-          lat: record.location.lat,
-          lon: record.location.lon,
-          name: record.location.name ?? undefined,
-        }
-      : undefined,
-    camera: record.camera ?? undefined,
-    orientation: record.orientation ?? undefined,
-  };
-}
-
-const dataUrl = (mediaType: string, base64: string) =>
-  `data:${mediaType};base64,${base64}`;
-
-/** The day's thumbnails, read one by one as the ids change; a failed one stays a tile without a picture. */
-function useThumbnails(transport: PhotoTransport, ids: readonly string[]) {
-  const [tiles, setTiles] = useState<ReadonlyMap<string, Photo>>(new Map());
-  const [failed, setFailed] = useState(0);
-  const [attempt, setAttempt] = useState(0);
-  const read = transport.readPhoto;
-  const key = ids.join(",");
-  useEffect(() => {
-    if (!read || !key) return undefined;
-    let live = true;
-    const wanted = key.split(",");
-    let missed = 0;
-    void Promise.all(
-      wanted.map((id) =>
-        read(id, "thumb").then(
-          ({ photo, data }) => {
-            if (live)
-              setTiles((now) =>
-                new Map(now).set(
-                  id,
-                  tileOf(photo, dataUrl(photo.media_type, data)),
-                ),
-              );
-          },
-          () => {
-            missed += 1;
-          },
-        ),
-      ),
-    ).then(() => {
-      if (live) setFailed(missed);
-    });
-    return () => {
-      live = false;
-    };
-  }, [read, key, attempt]);
-  return { tiles, failed, retry: () => setAttempt((n) => n + 1) };
-}
 
 /** What the add row holds before the photo is sent; a sent one is kept in photo-transport.ts. */
 type Choice =
@@ -283,11 +216,14 @@ type DayPhotosInput = {
   fullscreen: boolean;
   /** A photo was added: the view reads the day again and confirms. */
   onAdded: () => void;
+  /** A photo was removed or taken back: the view reads the day again. */
+  onChanged: () => void;
 };
 
 /**
  * The day's photos: the block under the day's summary (the tiles and the add row), and the viewer, which the day
- * view puts in place of the day while a photo is open. Both are null where the host has no photo tools.
+ * view puts in place of the day while a photo is open. Both are null where the host has no photo tools. `present` says
+ * that the block holds more than the add row.
  */
 export function useDayPhotos({
   transport,
@@ -296,53 +232,51 @@ export function useDayPhotos({
   ids,
   fullscreen,
   onAdded,
-}: DayPhotosInput): { block: ReactNode; viewer: ReactNode } {
+  onChanged,
+}: DayPhotosInput): {
+  block: ReactNode;
+  viewer: ReactNode;
+  present: boolean;
+} {
   const offered = transport.addDayPhoto !== undefined;
-  const { tiles, failed, retry } = useThumbnails(offered ? transport : {}, ids);
-  const [open, setOpen] = useState<string>();
-  if (!offered) return { block: null, viewer: null };
+  const thumbnails = useThumbnails(offered ? transport.readPhoto : undefined);
+  const layer = usePhotoLayer({
+    transport,
+    labels: t,
+    thumbnails,
+    idsOf: () => ids,
+    fullscreen,
+    onChanged,
+  });
+  const shown = layer.visible(journalDate);
+  const { want } = thumbnails;
+  const key = shown.join(",");
+  useEffect(() => {
+    if (key) want(key.split(","));
+  }, [want, key]);
+  if (!offered) return { block: null, viewer: null, present: false };
 
-  const photos = ids.map((id) => tiles.get(id) ?? { id, date: journalDate });
-  const read = transport.readPhoto;
-  const viewer =
-    open && read ? (
-      <PhotoViewer
-        photos={photos}
-        currentId={open}
-        onChange={setOpen}
-        onClose={() => {
-          const id = open;
-          setOpen(undefined);
-          // The focus goes back to the tile the viewer was opened from.
-          requestAnimationFrame(() =>
-            document
-              .querySelector<HTMLElement>(`[data-photo-id="${id}"]`)
-              ?.focus(),
-          );
-        }}
-        load={(id) =>
-          read(id, "photo").then(({ photo, data }) =>
-            dataUrl(photo.media_type, data),
-          )
-        }
-        backLabel={t.photosBack}
-        locale={t.dateLocale}
-        keys={fullscreen}
-      />
-    ) : null;
-
+  const missing = thumbnails.failed.filter((id) => shown.includes(id));
+  const notice = layer.notice(journalDate);
   const block = (
     <section className="journal-photos">
+      {notice}
       <PhotoGrid
-        photos={photos}
+        photos={shown.map((id) =>
+          tileOf(id, journalDate, thumbnails.photos.get(id)),
+        )}
         locale={t.dateLocale}
         layout="fill"
-        onOpen={setOpen}
+        onOpen={(id) => layer.openPhoto(journalDate, id)}
       />
-      {failed > 0 && (
+      {missing.length > 0 && (
         <p role="status" className="journal-muted">
           {t.photosLoadFailed}{" "}
-          <button type="button" className="sk-more" onClick={retry}>
+          <button
+            type="button"
+            className="sk-more"
+            onClick={() => thumbnails.retry(missing)}
+          >
             {t.photosRetry}
           </button>
         </p>
@@ -357,5 +291,9 @@ export function useDayPhotos({
       />
     </section>
   );
-  return { block, viewer };
+  return {
+    block,
+    viewer: layer.viewer,
+    present: shown.length > 0 || notice !== null,
+  };
 }
