@@ -97,6 +97,7 @@ const SPECS = [
   "photos-mcp-app.spec.ts",
   "nav-icons-mcp-app.spec.ts",
   "review-walk-mcp-app.spec.ts",
+  "triage-group-mcp-app.spec.ts",
   "triage-mcp-app.spec.ts",
 ];
 

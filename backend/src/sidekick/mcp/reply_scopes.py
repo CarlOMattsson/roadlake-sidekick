@@ -68,6 +68,7 @@ WRITE_REPLY_READ_SCOPES: Final[Mapping[str, str]] = {
             "start_triage_run",
             "submit_triage_verdicts",
             "decide_triage_item",
+            "approve_triage_group",
             "undo_triage_decision",
             "finish_triage_run",
             "link_external_reference_to_task",

@@ -7,6 +7,7 @@ result, takes the ticket out of its `_meta` and sends it with the decision.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -305,6 +306,33 @@ async def test_merge_archives_only_the_duplicate_and_change_can_choose_otherwise
     assert changed["rows"][0]["state"] == "changed"
     due = world.read(moved).due_at
     assert due is not None and due.date().isoformat() == "2031-03-04"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("verdict_name", "reason"), [("drop", "quiet"), ("merge", "replaced")])
+async def test_a_task_the_decision_archived_has_no_page(verdict_name: str, reason: str) -> None:
+    world = build_world()
+    closed = world.task("Frames")
+    target = world.task("Order the frames")
+    chosen: dict[str, Any] = {"verdict": verdict_name, "reason": reason}
+    if verdict_name == "merge":
+        chosen["merge_into_task_id"] = str(target.id)
+    async with world.client:
+        run_id = await ready_run(
+            world, {"Frames": chosen, "Order the frames": {"verdict": "keep", "reason": None}}
+        )
+        rows, tickets = await run_rows(world, run_id)
+        row = rows["Frames"]
+        assert row["task"]["available"]
+        applied = await ok(
+            world, "decide_triage_item", decision_args(row, decide_ticket(tickets, row))
+        )
+        task = applied["rows"][0]["task"]
+        # What get_task answers is what the field says; the row still names the Task.
+        assert (await refused(world, "get_task", {"task_id": str(closed.id)}))[
+            "code"
+        ] == "not_found"
+        assert (task["available"], task["title"]) == (False, "Frames")
 
 
 @pytest.mark.asyncio

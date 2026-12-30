@@ -255,7 +255,8 @@
           },
           "outcome": null
         }
-      ]
+      ],
+      "group": null
     },
     {
       "run": {
@@ -336,6 +337,9 @@
           "outcome": {
             "decision_id": "018f0004-0000-7000-8000-00000000000b",
             "decision_version": 1,
+            "decision_kind": "single",
+            "decision_item_count": 1,
+            "decision_undone": false,
             "final_verdict": "done",
             "merge_into": null,
             "decided_at": "2026-07-21T08:50:00Z"
@@ -395,6 +399,9 @@
           "outcome": {
             "decision_id": "018f0004-0000-7000-8000-00000000000c",
             "decision_version": 1,
+            "decision_kind": "single",
+            "decision_item_count": 1,
+            "decision_undone": false,
             "final_verdict": null,
             "merge_into": null,
             "decided_at": "2026-07-21T08:50:00Z"
@@ -565,6 +572,9 @@
           "outcome": {
             "decision_id": "018f0004-0000-7000-8000-00000000000f",
             "decision_version": 1,
+            "decision_kind": "single",
+            "decision_item_count": 1,
+            "decision_undone": false,
             "final_verdict": null,
             "merge_into": null,
             "decided_at": "2026-07-21T08:50:00Z"
@@ -623,7 +633,8 @@
           },
           "outcome": null
         }
-      ]
+      ],
+      "group": null
     },
     {
       "run": {
@@ -704,6 +715,9 @@
           "outcome": {
             "decision_id": "018f0004-0000-7000-8000-000000000015",
             "decision_version": 1,
+            "decision_kind": "single",
+            "decision_item_count": 1,
+            "decision_undone": false,
             "final_verdict": "move",
             "merge_into": null,
             "decided_at": "2026-07-21T08:50:00Z"
@@ -762,7 +776,8 @@
           },
           "outcome": null
         }
-      ]
+      ],
+      "group": null
     }
   ],
   "get_triage_item": {

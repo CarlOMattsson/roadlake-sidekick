@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import investigating from "./triage-run-investigating.json" with { type: "json" };
 import mixed from "./triage-run-mixed.json" with { type: "json" };
 import ready from "./triage-run-ready.json" with { type: "json" };
@@ -16,10 +18,25 @@ type Answer = {
 
 const TICKETS = "com.roadlake.sidekick/decisionTickets";
 const copy = <T>(value: unknown): T => structuredClone(value) as T;
-const refusal = (code: string, reason?: string): Answer => ({
+const refusal = (
+  code: string,
+  reason?: string,
+  stopped?: readonly { item_id: string; why: string }[],
+): Answer => ({
   isError: true,
-  structuredContent: { code, ...(reason ? { reason } : {}) },
+  structuredContent: {
+    code,
+    ...(reason ? { reason } : {}),
+    ...(stopped?.length ? { stopped_rows: stopped } : {}),
+  },
 });
+/** The rows a group holds at most, at least, and the score from which a row is decided by itself. */
+const GROUP = { most: 25, least: 2, score: 3 };
+const WRITES = [
+  "decide_triage_item",
+  "approve_triage_group",
+  "undo_triage_decision",
+];
 
 /**
  * A made-up Sidekick server that remembers what is decided in a triage run, built from the shared result fixtures. It
@@ -30,6 +47,10 @@ export class TriageServer {
   readonly calls: { name: string; args: Record<string, unknown> }[] = [];
   /** True: every call fails as when the host cannot reach the server. */
   offline = false;
+  /** Rows that stop a group for a reason the made-up server has no state for (`ai_run_active`, `refused`). */
+  readonly stops = new Map<string, string>();
+  /** Rows whose Task the owner changed after a decision: their undo is refused. */
+  readonly changedSince = new Set<string>();
   /** Set to lose the answer of the next decision after it was carried out. */
   loseNextAnswer = false;
   run: Run | null;
@@ -91,11 +112,7 @@ export class TriageServer {
     this.calls.push({ name, args });
     if (this.offline) return { isError: true };
     const answer = this.answer(name, args);
-    if (
-      this.loseNextAnswer &&
-      name === "decide_triage_item" &&
-      !answer.isError
-    ) {
+    if (this.loseNextAnswer && WRITES.includes(name) && !answer.isError) {
       this.loseNextAnswer = false;
       this.offline = true;
       return { isError: true };
@@ -112,9 +129,14 @@ export class TriageServer {
           (one) =>
             one.chapter === args.chapter && one.part === (args.part ?? 1),
         );
-        return page
-          ? this.told({ ...page, run: this.run }, page.rows)
-          : refusal("not_found");
+        if (!page) return refusal("not_found");
+        const group = args.surface === "desktop" ? this.groupOf(page) : null;
+        const surface = args.surface ?? "other";
+        return this.told(
+          { ...page, run: this.run, group, surface },
+          page.rows,
+          group ? [`approve_triage_group.desktop:${group.digest}`] : [],
+        );
       }
       case "get_triage_item": {
         const row = this.row(args.item_id);
@@ -130,6 +152,7 @@ export class TriageServer {
         );
       }
       case "decide_triage_item":
+      case "approve_triage_group":
       case "undo_triage_decision":
       case "finish_triage_run":
         return this.once(name, args);
@@ -182,7 +205,9 @@ export class TriageServer {
         ? `${name}:${String(args.item_id)}`
         : name === "undo_triage_decision"
           ? `${name}:${String(args.decision_id)}`
-          : `${name}.${String(args.to)}:${String(args.run_id)}`;
+          : name === "approve_triage_group"
+            ? `${name}.${String(args.surface)}:${String(args.group_digest)}`
+            : `${name}.${String(args.to)}:${String(args.run_id)}`;
     if (!this.tickets.get(key)?.delete(String(args.decision_ticket)))
       return refusal("forbidden", "app_only");
     const answer =
@@ -190,7 +215,11 @@ export class TriageServer {
         ? this.decide(args as unknown as ToolInputs["decide_triage_item"])
         : name === "undo_triage_decision"
           ? this.undo(args)
-          : this.finish(args);
+          : name === "approve_triage_group"
+            ? this.approveGroup(
+                args as unknown as ToolInputs["approve_triage_group"],
+              )
+            : this.finish(args);
     if (!answer.isError)
       this.answered.set(String(args.idempotency_key), answer);
     return answer;
@@ -220,6 +249,9 @@ export class TriageServer {
     row.outcome = {
       decision_id: id,
       decision_version: 1,
+      decision_kind: "single",
+      decision_item_count: 1,
+      decision_undone: false,
       decided_at: "2026-07-21T10:00:00Z",
       final_verdict:
         decision === "change"
@@ -229,33 +261,145 @@ export class TriageServer {
             : null,
       merge_into: null,
     };
-    return this.decided(row, id, 1, false);
+    return this.decided([row], id, 1, false);
+  }
+
+  /** The group a part offers now: the waiting rows that could each be approved and are safe enough. */
+  private groupOf({ chapter, rows }: Chapter): Chapter["group"] {
+    if (chapter === "check_yourself" || this.run?.state !== "ready")
+      return null;
+    const waiting = rows.filter((row) => row.state === "proposed");
+    const group = waiting
+      .filter((row) => !row.blocked && row.score < GROUP.score)
+      .slice(0, GROUP.most);
+    if (group.length < GROUP.least) return null;
+    const byScore = [...group].sort((a, b) => a.score - b.score);
+    const middle = byScore[Math.floor(byScore.length / 2)]!;
+    const examples = [
+      byScore[0]!,
+      ...(group.length > 2 ? [middle] : []),
+      byScore.at(-1)!,
+    ].map((row) => row.item_id);
+    const rejected = rows.filter((row) => row.state === "rejected").length > 1;
+    const facts = [group.map((row) => row.digest), examples, rejected];
+    return {
+      digest: createHash("sha256").update(JSON.stringify(facts)).digest("hex"),
+      item_ids: group.map((row) => row.item_id),
+      example_item_ids: examples,
+      left_out_item_ids: waiting
+        .filter((row) => !group.includes(row))
+        .map((row) => row.item_id),
+      rejected_warning: rejected,
+    };
+  }
+
+  private approveGroup(args: ToolInputs["approve_triage_group"]): Answer {
+    const rows = args.rows.map((row) => this.row(row.item_id));
+    if (this.run?.state !== "ready")
+      return refusal("conflict", "triage_not_open");
+    if (args.confirmed_count !== rows.length)
+      return refusal("validation_error");
+    const stopped = rows.flatMap((row, at) => {
+      const why =
+        row.state !== "proposed"
+          ? "decided"
+          : row.stale
+            ? "task_changed"
+            : row.digest !== args.rows[at]!.item_digest
+              ? "row_changed"
+              : row.score >= GROUP.score
+                ? "check_yourself"
+                : row.blocked
+                  ? "blocked"
+                  : this.stops.get(row.item_id);
+      return why ? [{ item_id: row.item_id, why }] : [];
+    });
+    if (stopped.length > 0)
+      return refusal("conflict", "triage_group_changed", stopped);
+    const page = this.chapters.find(
+      (one) => one.chapter === args.chapter && one.part === args.part,
+    );
+    const offered = page && this.groupOf(page);
+    if (offered?.digest !== args.group_digest)
+      return refusal("conflict", "triage_group_changed");
+    if (
+      JSON.stringify(offered.example_item_ids) !==
+      JSON.stringify(args.shown_example_ids)
+    )
+      return refusal("validation_error");
+    const id = `decision-${++this.counter}`;
+    for (const row of rows) {
+      const verdict = row.proposal!.verdict;
+      row.state = "approved";
+      row.version += 1;
+      row.outcome = {
+        decision_id: id,
+        decision_version: 1,
+        decision_kind: "group",
+        decision_item_count: rows.length,
+        decision_undone: false,
+        decided_at: "2026-07-21T10:00:00Z",
+        final_verdict: verdict === "question" ? null : verdict,
+        merge_into: null,
+      };
+    }
+    this.run.approved += rows.length;
+    this.run.proposed -= rows.length;
+    return this.decided(rows, id, 1, false);
   }
 
   private undo(args: Record<string, unknown>): Answer {
-    const row = this.rows.find(
-      (one) => one.outcome?.decision_id === args.decision_id,
-    );
-    if (!row?.outcome || !this.run || row.state === "open")
+    const id = String(args.decision_id);
+    const rows = this.rows.filter((one) => one.outcome?.decision_id === id);
+    if (rows.length === 0 || rows[0]!.outcome!.decision_undone || !this.run)
       return refusal("conflict", "triage_not_open");
-    if (row.state !== "proposed") this.run[row.state] -= 1;
-    this.run.proposed += 1;
-    const id = row.outcome.decision_id;
-    row.state = "proposed";
-    row.outcome = null;
-    row.version += 1;
-    return this.decided(row, id, 2, true);
+    const kept = rows.filter((row) => this.changedSince.has(row.item_id));
+    if (kept.length > 0 && !args.skip_changed)
+      return refusal(
+        "conflict",
+        "changed_since_decision",
+        kept.map((row) => ({ item_id: row.item_id, why: "task_changed" })),
+      );
+    for (const row of rows) {
+      if (kept.includes(row)) {
+        row.outcome!.decision_undone = true;
+        row.outcome!.decision_version = 2;
+        continue;
+      }
+      if (row.state === "approved") this.run.approved -= 1;
+      if (row.state === "changed") this.run.changed -= 1;
+      if (row.state === "rejected") this.run.rejected -= 1;
+      this.run.proposed += 1;
+      row.state = "proposed";
+      row.outcome = null;
+      row.version += 1;
+    }
+    return this.decided(rows, id, 2, true, kept);
   }
 
-  private decided(row: Row, id: string, version: number, undone: boolean) {
-    this.touch(row.item_id, row.task.id);
+  private decided(
+    rows: readonly Row[],
+    id: string,
+    version: number,
+    undone: boolean,
+    kept: readonly Row[] = [],
+  ) {
+    for (const row of rows) this.touch(row.item_id, row.task.id);
+    const group = rows.length > 1;
     return this.told(
       {
         run: this.run,
-        rows: [row],
-        decision: { id, version, kind: "single", item_count: 1, undone },
+        rows,
+        decision: {
+          id,
+          version,
+          kind: group ? "group" : "single",
+          item_count: rows.length,
+          undone,
+        },
+        skipped_item_ids: kept.map((row) => row.item_id),
       },
-      [row],
+      rows,
     );
   }
 
@@ -275,7 +419,11 @@ export class TriageServer {
   }
 
   /** A result with fresh tickets for what it shows, as the server hands them out. */
-  private told(structuredContent: object, rows: readonly Row[]): Answer {
+  private told(
+    structuredContent: object,
+    rows: readonly Row[],
+    also: readonly string[] = [],
+  ): Answer {
     const given: Record<string, string> = {};
     const hand = (key: string) => {
       const ticket = `ticket-${++this.counter}`;
@@ -285,8 +433,10 @@ export class TriageServer {
     };
     for (const row of rows) {
       if (row.state === "proposed") hand(`decide_triage_item:${row.item_id}`);
-      if (row.outcome) hand(`undo_triage_decision:${row.outcome.decision_id}`);
+      if (row.outcome && !row.outcome.decision_undone)
+        hand(`undo_triage_decision:${row.outcome.decision_id}`);
     }
+    also.forEach(hand);
     if (this.run && ["ready", "investigating"].includes(this.run.state))
       for (const to of ["ready", "closed", "cancelled"])
         hand(`finish_triage_run.${to}:${this.run.id}`);

@@ -15,6 +15,7 @@ import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
 import { ShortcutHelpOpenerContext } from "../../mcp-apps/ui/shortcut-registry";
 import { finePointer, layerIsOpen } from "../../mcp-apps/ui/shortcuts";
 import { ErrorNotice, Skeleton } from "../../mcp-apps/ui/states";
+import { useOnePress } from "../../mcp-apps/ui/use-one-press";
 import { useSettled } from "../../mcp-apps/ui/use-settled";
 import { useWidthLayout } from "../../mcp-apps/ui/use-width-layout";
 import { useAppTools } from "../../mcp-apps/use-app-tools";
@@ -30,6 +31,8 @@ import {
   Investigating,
   NoRun,
 } from "./triage-ends";
+import { inGroup } from "./triage-group";
+import { GroupHead, GroupPanel, GroupUndoNote } from "./triage-group-panel";
 import type { TriageLabels } from "./triage-labels";
 import { choicesOut, decidable, decidedIn } from "./triage-model";
 import { Reasoning, RowBlocked, RowNotice, YourTask } from "./triage-open-row";
@@ -86,14 +89,22 @@ export function TriageReview({
 }) {
   const { transport, sendMessage, onNavigate } = room;
   const active = room.active ?? true;
-  const { ref, layout } = useWidthLayout<TriageLayout>(layoutFor, "narrow");
+  const { ref, root, layout } = useWidthLayout<TriageLayout>(
+    layoutFor,
+    "narrow",
+  );
+  useOnePress(root);
   const list = useRef<HTMLUListElement>(null);
   const receipt = useReceipt();
   const undoLater = useRef<(made: Made) => void>(() => undefined);
   const onSaved = useCallback(
-    (row: TriageRow, made: Made) => {
+    (rows: readonly TriageRow[], made: Made) => {
+      const [row] = rows;
+      if (!row) return;
       receipt.show({
-        message: t.saved(outcomeWord(row, t), made.title),
+        message: made.group
+          ? t.groupSaved(made.group.length)
+          : t.saved(outcomeWord(row, t), made.title),
         undo: { label: t.undo, onUndo: () => undoLater.current(made) },
       });
     },
@@ -171,6 +182,7 @@ export function TriageReview({
       busy: () =>
         state.busy !== undefined ||
         state.changing !== undefined ||
+        state.group !== undefined ||
         asking !== undefined ||
         layerIsOpen(),
       // As the owner's own move: the row comes into view with the focus, and a press on it waits as on any new row.
@@ -180,6 +192,11 @@ export function TriageReview({
     triageViewTools,
   );
 
+  /** From the chapter: the receipt, which offers the same, goes. */
+  function undoGroup(made: Made, skipChanged = false) {
+    receipt.clear();
+    void triage.undo(made, skipChanged);
+  }
   function finish(to: FinishTo) {
     setAsking(undefined);
     void triage.finish(to);
@@ -235,6 +252,11 @@ export function TriageReview({
           labels={t}
           onShowNewer={() => triage.showNewer(id)}
         />
+        {inGroup(row) && undoable ? (
+          <p className="triage-quiet">
+            {row.outcome?.decision_undone ? t.leftInGroup : t.inGroupHint}
+          </p>
+        ) : null}
         {row.state === "proposed" ? (
           <RowBlocked row={row} labels={t} onAsk={sendMessage} />
         ) : null}
@@ -306,7 +328,11 @@ export function TriageReview({
           />
         ) : null}
       </header>
-      {state.lost ? (
+      {state.lost?.unsure?.group && state.lost.retrying ? (
+        <div className="triage-lost">
+          <MessageBox severity="info" title={t.groupChecking} />
+        </div>
+      ) : state.lost ? (
         <div className="triage-lost">
           <MessageBox
             severity="error"
@@ -318,7 +344,11 @@ export function TriageReview({
               onClick: triage.retry,
             }}
           >
-            {state.lost.unsure ? t.lostUnsure : t.lostText}
+            {state.lost.unsure?.group
+              ? t.lostUnsureGroup
+              : state.lost.unsure
+                ? t.lostUnsure
+                : t.lostText}
           </MessageBox>
         </div>
       ) : null}
@@ -381,6 +411,30 @@ export function TriageReview({
           onGo={triage.go}
           onRetry={triage.retry}
           renderRow={renderRow}
+          headActions={
+            <GroupHead
+              triage={triage}
+              labels={t}
+              decides={decides && api.groups()}
+              undoable={undoable}
+              still={still}
+              onUndo={undoGroup}
+            />
+          }
+          note={<GroupUndoNote state={state} labels={t} onUndo={undoGroup} />}
+          panel={
+            state.group && decides
+              ? (chapter) => (
+                  <GroupPanel
+                    triage={triage}
+                    look={state.group!}
+                    chapter={chapter}
+                    labels={t}
+                    onOpenLink={openLink}
+                  />
+                )
+              : undefined
+          }
           end={
             ended ? null : (
               <AllDecided

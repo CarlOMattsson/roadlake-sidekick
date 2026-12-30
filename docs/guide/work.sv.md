@@ -48,7 +48,15 @@ Så länge något är kvar att avgöra står raden "Granska Claudes förslag (N)
 - En sammanslagning arkiverar bara dubbletten. Dess beskrivning och steg flyttas inte.
 - "Ångra" på en avgjord rad lägger tillbaka uppgiften som den var, om du inte har ändrat den sedan dess.
 
-Med tangentbord: J och K eller piltangenterna går mellan raderna, mellanslag öppnar en rad, O öppnar raden och sedan dess källa, A godkänner, R avslår, E visar valen för en ändring och 1 till 7 väljer ett av dem, U ångrar, och [ och ] eller vänster- och högerpil byter kapitel. ? visar alla. En tangent som trycks just när en rad kommer fram avgör inget, så ett dubbeltryck godkänner aldrig en rad du inte har sett.
+På en dator kan du godkänna många på en gång. När ett kapitel har uppgifter som är tillräckligt säkra står "Godkänn de N" överst, för högst 25 uppgifter, med vad som skulle hända med dem. Knappen finns aldrig i "Kontrollera själv", och aldrig på en telefon eller surfplatta.
+
+1. Tryck på "Godkänn de N". Du ser hur många som blir klara, arkiveras, släpps eller slås ihop, tre exempel i sin helhet och varje uppgift med namn. De uppgifter som inte är med nämns också, med skälet. Tryck på en uppgift som ser fel ut för att bestämma den för sig.
+2. Tryck på "Gå vidare". En egen fråga säger en gång till vad som händer.
+3. Tryck på "Ja, godkänn N". Alla godkänns, eller ingen: har en uppgift ändrats under tiden ändras inget, och du ser vilken det är och varför.
+
+"Ångra alla N" överst i kapitlet tar tillbaka hela gruppen. En enskild uppgift i en grupp går inte att ångra för sig. Uppgifter du har ändrat sedan dess nämns med namn, och du väljer om de andra ska ångras.
+
+Med tangentbord: J och K eller piltangenterna går mellan raderna, mellanslag öppnar en rad, O öppnar raden och sedan dess källa, A godkänner, R avslår, E visar valen för en ändring och 1 till 7 väljer ett av dem, U ångrar, och [ och ] eller vänster- och högerpil byter kapitel. ? visar alla. En tangent som trycks just när en rad kommer fram avgör inget, så ett dubbeltryck godkänner aldrig en rad du inte har sett. Ingen enskild tangent godkänner eller ångrar en grupp.
 
 ## Dela upp en uppgift i steg
 

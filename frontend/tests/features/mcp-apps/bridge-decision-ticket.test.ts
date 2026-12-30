@@ -437,3 +437,34 @@ describe("decide_communication_draft: a ticket for each decision", () => {
     expect(toolCalls()).toHaveLength(1);
   });
 });
+
+describe("approve_triage_group: a ticket for one group on one surface", () => {
+  const args = (group_digest: string, surface = "desktop") => ({
+    group_digest,
+    surface,
+    idempotency_key: "k",
+  });
+
+  it("sends the ticket of the very group, for the surface it was given to, once", async () => {
+    const bridge = await startBridge();
+    toolResultNotification(
+      ticketMeta({ "approve_triage_group.desktop:g1": "ticket" }),
+    );
+    await bridge.call("approve_triage_group", args("g2"));
+    await bridge.call("approve_triage_group", args("g1", "other"));
+    await bridge.call("approve_triage_group", args("g1"));
+    await bridge.call("approve_triage_group", args("g1"));
+    expect(
+      toolCalls().map((call) => call.params?.arguments?.decision_ticket),
+    ).toEqual([undefined, undefined, "ticket", undefined]);
+  });
+
+  it("gives the refusal to the room, which reads the group again and compares", async () => {
+    const bridge = await startBridge();
+    answers = [errorAnswer("forbidden", "app_only")];
+    await expect(
+      bridge.call("approve_triage_group", args("g1")),
+    ).rejects.toMatchObject({ reason: "app_only" });
+    expect(toolCalls()).toHaveLength(1);
+  });
+});

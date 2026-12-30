@@ -663,6 +663,7 @@ async def test_every_tool_with_a_ticket_binding_takes_the_ticket_and_is_an_app_o
         "decide_communication_draft",
         "set_health_sharing",
         "decide_triage_item",
+        "approve_triage_group",
         "undo_triage_decision",
         "finish_triage_run",
     }
@@ -682,6 +683,7 @@ async def test_every_tool_with_a_ticket_binding_takes_the_ticket_and_is_an_app_o
         "decide_communication_draft",
         "set_health_sharing",
         "decide_triage_item",
+        "approve_triage_group",
         "undo_triage_decision",
         "finish_triage_run",
     }

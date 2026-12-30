@@ -30,6 +30,11 @@ EXTRA_ARGUMENTS: dict[str, dict[str, Any]] = {
     "update_saved_work_view": {"name": "Renamed view"},
     "update_shopping_item": {"item": {"name": "Milk"}},
     "add_journal_photo": PHOTO_ARGUMENTS,
+    # The surface is one constant and a group holds at least two rows.
+    "approve_triage_group": {
+        "surface": "desktop",
+        "rows": [{"item_id": str(uuid4()), "item_digest": "a" * 64} for _ in range(2)],
+    },
 }
 
 

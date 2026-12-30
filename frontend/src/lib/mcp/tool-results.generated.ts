@@ -45,6 +45,7 @@ export type ToolResults = {
   approve_ai_plan: AiPlanOutput;
   approve_automation: AutomationOutput;
   approve_suggestion_group: DecisionsOutput;
+  approve_triage_group: TriageDecisionOutput;
   archive_contact: ContactResult;
   archive_saved_work_view: SavedViewOutput;
   archive_step_action: ActionOutput;
@@ -1123,6 +1124,13 @@ export type ToolResults = {
       | "someone_else"
       | "no_longer_relevant"
       | "stays";
+    group: {
+      digest: string;
+      example_item_ids: Array<string>;
+      item_ids: Array<string>;
+      left_out_item_ids: Array<string>;
+      rejected_warning: boolean;
+    } | null;
     part: number;
     parts: number;
     rows: Array<TriageRowRecord>;
@@ -2120,6 +2128,29 @@ export type ToolInputs = {
     group_digest: string;
     idempotency_key: string;
     suggestion_ids: Array<string>;
+  };
+  approve_triage_group: {
+    chapter:
+      | "check_yourself"
+      | "already_answered"
+      | "replaced"
+      | "moment_passed"
+      | "quiet"
+      | "someone_else"
+      | "no_longer_relevant"
+      | "stays";
+    confirmed_count: number;
+    decision_ticket?: string | null;
+    group_digest: string;
+    idempotency_key: string;
+    part: number;
+    rows: Array<{
+      item_digest: string;
+      item_id: string;
+    }>;
+    run_id: string;
+    shown_example_ids: Array<string>;
+    surface: "desktop";
   };
   archive_contact: {
     contact_id: string;
@@ -3539,6 +3570,7 @@ export type ToolInputs = {
     decision_ticket?: string | null;
     expected_version: number;
     idempotency_key: string;
+    skip_changed?: boolean;
   };
   unlink_contact_from_project: {
     contact_id: string;
@@ -5120,6 +5152,7 @@ export type TriageDecisionOutput = {
   decision: TriageDecisionRecord;
   rows: Array<TriageRowRecord>;
   run: TriageRunRecord;
+  skipped_item_ids: Array<string>;
 };
 
 export type TriageDecisionRecord = {
@@ -5139,6 +5172,9 @@ export type TriageMergeTargetRecord = {
 export type TriageOutcomeRecord = {
   decided_at: string;
   decision_id: string;
+  decision_item_count: number;
+  decision_kind: "single" | "group";
+  decision_undone: boolean;
   decision_version: number;
   final_verdict:
     "done" | "drop" | "let_go" | "merge" | "keep" | "waiting" | "move" | null;

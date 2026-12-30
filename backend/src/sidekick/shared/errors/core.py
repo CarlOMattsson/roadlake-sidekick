@@ -61,6 +61,7 @@ SidekickErrorReason = Literal[
     "triage_row_changed",
     "triage_question",
     "triage_merge_unavailable",
+    "triage_group_changed",
 ]
 
 

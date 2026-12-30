@@ -62,6 +62,8 @@ const DECISION_TOOLS: Readonly<Record<string, DecisionTool>> = {
     objectArg: "item_id",
     refresh: { tool: "get_triage_item", args: (id) => ({ item_id: id }) },
   },
+  // No refresh: a new ticket may stand for another group than the one the owner saw, so the room reads and compares.
+  approve_triage_group: { objectArg: "group_digest", decisionArg: "surface" },
   finish_triage_run: {
     objectArg: "run_id",
     decisionArg: "to",

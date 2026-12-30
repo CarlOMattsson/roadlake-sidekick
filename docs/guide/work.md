@@ -48,7 +48,15 @@ While something is left to decide, the row "Granska Claudes förslag (N)" (Revie
 - Merging archives only the duplicate. Its description and steps are not moved.
 - "Ångra" (Undo) on a decided row puts the task back as it was, unless you have changed it since.
 
-With a keyboard: J and K or the arrow keys move between rows, Space opens one, O opens the row and then its source, A approves, R rejects, E shows the choices for a change and 1 to 7 pick one of them, U undoes, and [ and ] or the left and right arrow keys change chapter. ? shows them all. A key pressed right after a row comes up decides nothing, so a double press never approves a row you have not seen.
+On a computer you can approve many at once. When a chapter has tasks that are safe enough, "Godkänn de N" (Approve N together) stands at its top, for at most 25 tasks, with what would happen to them. The button never stands in "Kontrollera själv", and never on a phone or a tablet.
+
+1. Press "Godkänn de N". You see how many will be marked done, archived, let go or merged, three examples in full, and every task by name. The tasks that are not included are named too, with the reason. Press a task that looks wrong to decide it by itself.
+2. Press "Gå vidare" (Continue). A question of its own says once more what will happen.
+3. Press "Ja, godkänn N" (Yes, approve N). All of them are approved, or none: if a task changed in the meantime, nothing is changed and you see which one and why.
+
+"Ångra alla N" (Undo all N) at the top of the chapter takes the whole group back. A single task in a group has no undo of its own. Tasks you have changed since are named, and you choose whether to undo the others.
+
+With a keyboard: J and K or the arrow keys move between rows, Space opens one, O opens the row and then its source, A approves, R rejects, E shows the choices for a change and 1 to 7 pick one of them, U undoes, and [ and ] or the left and right arrow keys change chapter. ? shows them all. A key pressed right after a row comes up decides nothing, so a double press never approves a row you have not seen. No single key approves or undoes a group.
 
 ## Split a task into steps
 

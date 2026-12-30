@@ -120,6 +120,23 @@ async def test_a_card_moved_on_the_board_is_not_a_changed_task() -> None:
     assert answer["run"]["state"] == "ready"
 
 
+@pytest.mark.asyncio
+async def test_the_mark_of_the_first_pass_does_not_carry_into_the_second() -> None:
+    world = build_world()
+    world.task("Order the frames")
+    async with world.client:
+        run_id = await start(world)
+        (first,) = (await batch(world, run_id))["rows"]
+        await submit(world, run_id, [verdict(first)])
+        # The Task is unchanged, but the second pass has not been fetched.
+        answer = await submit(world, run_id, [verdict(first)], pass_number=2)
+        assert _outcomes(answer) == [(False, "task_changed")]
+        (second,) = (await batch(world, run_id, 2))["rows"]
+        assert second["seen"] != first["seen"]
+        answer = await submit(world, run_id, [verdict(second)], pass_number=2)
+        assert _outcomes(answer) == [(True, None)]
+
+
 # --- when an investigation may end --------------------------------------------------------------
 
 

@@ -129,6 +129,32 @@
   gap: var(--sk-s2) var(--sk-s4);
 }
 
+/* The chapter as a whole: what can be approved together, and what was. The words say what would happen before the button. */
+.triage-together {
+  display: grid;
+  gap: var(--sk-s2);
+  width: 100%;
+}
+.triage-together__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s2) var(--sk-s4);
+}
+.triage-together__line p {
+  flex: 1 1 14rem;
+}
+
+/* The way on stands under the names, not in a column beside them that a narrow view has no room for. */
+.triage-met.sk-message {
+  grid-template-columns: var(--sk-icon, 24px) minmax(0, 1fr);
+}
+.triage-met.sk-message .sk-message__action {
+  grid-column: 2;
+  justify-self: start;
+}
+
 /* ---- A row ---- */
 .triage-row {
   border-block-start: var(--sk-hairline) solid var(--sk-line);
@@ -348,6 +374,113 @@
   inline-size: 55%;
 }
 
+/* ---- A group before it is approved ---- */
+.triage-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s4);
+  font: var(--sk-type-body);
+}
+.triage-group__head h3 {
+  outline: none;
+  scroll-margin-block-start: calc(var(--sk-sticky-top) + var(--sk-s6));
+}
+.triage-group__part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s2);
+  padding-block-start: var(--sk-s4);
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-work .triage-group__part > h4 {
+  font: var(--sk-type-section);
+  color: var(--sk-fg);
+}
+/* The numbers stand under each other, so a chapter with much to lose shows at a glance. */
+.triage-effects {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sk-s1) var(--sk-s3);
+  align-items: baseline;
+}
+.triage-effects li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.triage-effects strong {
+  font: var(--sk-type-title);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.triage-effects .triage-quiet {
+  display: block;
+}
+.triage-effects li[data-care] {
+  margin-inline: calc(-1 * var(--sk-s2));
+  padding: var(--sk-s1) var(--sk-s2);
+  border-radius: var(--sk-radius);
+  background: var(--sk-warning-bg);
+  color: var(--sk-warning-fg);
+}
+.triage-effects li[data-care] .triage-quiet {
+  color: inherit;
+}
+.triage-examples {
+  display: grid;
+  gap: var(--sk-s5);
+}
+.triage-examples h5 {
+  margin: 0 0 var(--sk-s2);
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-work .triage-group__row {
+  display: grid;
+  gap: 2px;
+  width: calc(100% + 2 * var(--sk-s2));
+  max-width: none;
+  min-height: var(--sk-tap);
+  margin: 0 calc(-1 * var(--sk-s2));
+  padding: var(--sk-s2);
+  border: 0;
+  border-radius: var(--sk-radius);
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+.triage-group__part li + li > .triage-group__row {
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+/* A row that is archived without being done says so at its verdict too. */
+.triage-group__row[data-care] strong {
+  color: var(--sk-warning-fg);
+}
+.triage-group__foot {
+  display: grid;
+  gap: var(--sk-s3);
+  padding-block: var(--sk-s4) var(--sk-s5);
+  border-block-start: var(--sk-hairline) solid var(--sk-line);
+}
+.triage-group__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-s2);
+}
+.triage-stopped {
+  display: grid;
+  gap: var(--sk-s2);
+}
+.triage-stopped span {
+  display: block;
+}
+
 /* ---- The decision ---- */
 .triage-decide {
   display: grid;
@@ -482,7 +615,8 @@
 }
 
 @media (hover: hover) {
-  .sidekick-work :is(.triage-rail__item, .triage-row__toggle):hover {
+  .sidekick-work
+    :is(.triage-rail__item, .triage-row__toggle, .triage-group__row):hover {
     background: var(--sk-hover);
   }
   .sidekick-work .triage-row[data-current] .triage-row__toggle:hover {

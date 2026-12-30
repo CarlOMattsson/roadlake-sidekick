@@ -85,7 +85,9 @@ const apps = {
 // ADR-018), in both languages; measured 477 495 bytes, 466.3 KiB. The phone's setup and reads are not in this app.
 // 2026-12-30: 468 KiB to 490 KiB for the review of a triage run in Work (chapters, rows, decisions, their forms, the live
 // re-reads, the App Tools and the card), in both languages; measured 499 871 bytes, 488.2 KiB.
-const GZIP_BUDGET_BYTES = 490 * 1024;
+// 2026-12-30: 490 KiB to 497 KiB for approving many rows of a triage run at once (the page to look at, the question, a
+// group that was stopped, its undo and the check of the device), in both languages; measured 507 282 bytes, 495.4 KiB.
+const GZIP_BUDGET_BYTES = 497 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

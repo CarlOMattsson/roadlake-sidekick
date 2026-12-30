@@ -197,6 +197,23 @@ async def ready_run(world: World, choose: dict[str, dict[str, Any]] | None = Non
     return run_id
 
 
+async def checked_run(world: World, choose: dict[str, dict[str, Any]] | None = None) -> str:
+    """As `ready_run`, but every closing row is judged twice, so a group may hold it."""
+
+    run_id = await start(world)
+    chosen = choose or {}
+    for pass_number in (1, 2):
+        rows = (await batch(world, run_id, pass_number))["rows"]
+        await submit(
+            world,
+            run_id,
+            [verdict(row, **chosen.get(row["title"], {})) for row in rows],
+            pass_number=pass_number,
+            finish=pass_number == 2,
+        )
+    return run_id
+
+
 async def run_rows(world: World, run_id: str) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     """Every row of a ready run by its Task's title, and the tickets the app is handed."""
 
@@ -229,6 +246,46 @@ def decision_args(
     if ticket is not None:
         arguments[TICKET_ARGUMENT] = ticket
     return arguments
+
+
+async def chapter(
+    world: World, run_id: str, name: str, part: int = 1, surface: str | None = "desktop"
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """One part of a chapter as the app reads it, with the tickets it is handed."""
+
+    asked = {} if surface is None else {"surface": surface}
+    result = await call(
+        world, "get_triage_chapter", {"run_id": run_id, "chapter": name, "part": part, **asked}
+    )
+    assert not result.is_error, result.structured_content
+    assert result.structured_content is not None
+    return dict(result.structured_content), tickets_of(result)
+
+
+def group_key(shown: dict[str, Any]) -> str:
+    return f"approve_triage_group.desktop:{shown['group']['digest']}"
+
+
+def group_args(shown: dict[str, Any], tickets: dict[str, str], **changes: Any) -> dict[str, Any]:
+    """The call a correct view makes for the group of a chapter read."""
+
+    group = shown["group"]
+    digests = {row["item_id"]: row["digest"] for row in shown["rows"]}
+    return {
+        "run_id": shown["run"]["id"],
+        "chapter": shown["chapter"],
+        "part": shown["part"],
+        "group_digest": group["digest"],
+        "rows": [
+            {"item_id": item_id, "item_digest": digests[item_id]} for item_id in group["item_ids"]
+        ],
+        "confirmed_count": len(group["item_ids"]),
+        "shown_example_ids": group["example_item_ids"],
+        "surface": "desktop",
+        TICKET_ARGUMENT: tickets[group_key(shown)],
+        "idempotency_key": new_key(),
+        **changes,
+    }
 
 
 def decide_ticket(tickets: dict[str, str], row: dict[str, Any]) -> str:

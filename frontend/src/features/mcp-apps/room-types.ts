@@ -82,6 +82,8 @@ export type RoomTransport = Pick<
    * the host has no such bridge (the mobile app): a room then offers no decision that needs a ticket.
    */
   holdsDecision?: HostBridge["holdsDecision"];
+  /** Whether many rows may be approved at once from here (bridge `surface`). Absent (the mobile app): they may not. */
+  surface?: HostBridge["surface"];
   /**
    * Exposes a tool of the room to the host (bridge `registerTool`, App Tools, SIDEKICK_MCP_APP_TOOLS).
    * Absent where the host has no such bridge (the mobile app); a room then registers nothing.

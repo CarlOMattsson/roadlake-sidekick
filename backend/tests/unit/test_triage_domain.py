@@ -31,7 +31,7 @@ from sidekick.triage.domain.submission import (
     check_merge,
     previously_rejected,
 )
-from sidekick.work.domain.steps import Step
+from sidekick.work.domain.steps import Action, ActionStatus, Step
 from tests.support.triage import (
     BASIS,
     KEYS,
@@ -179,7 +179,7 @@ def test_a_new_source_or_changed_content_lets_it_through() -> None:
 
 def test_a_card_moved_on_the_board_does_not_bring_it_back() -> None:
     def basis(**changes: object) -> str:
-        return task_basis(KEYS.basis, task(**changes), trashed=False, steps=[])
+        return task_basis(KEYS.basis, task(**changes), trashed=False, steps=[], actions=[])
 
     no = [_rejection(task_basis=basis())]
     moved = basis(board_rank=7, version=3, updated_at=NOW + timedelta(days=2))
@@ -480,13 +480,57 @@ def _step(**changes: object) -> Step:
 
 def test_a_new_or_ticked_step_changes_the_basis_although_the_version_stays() -> None:
     step = _step()
-    empty = task_basis(KEYS.basis, task(), trashed=False, steps=[])
-    one = task_basis(KEYS.basis, task(), trashed=False, steps=[step])
+    empty = task_basis(KEYS.basis, task(), trashed=False, steps=[], actions=[])
+    one = task_basis(KEYS.basis, task(), trashed=False, steps=[step], actions=[])
     done = task_basis(
-        KEYS.basis, task(), trashed=False, steps=[replace(step, status=TaskStatus.COMPLETED)]
+        KEYS.basis,
+        task(),
+        trashed=False,
+        steps=[replace(step, status=TaskStatus.COMPLETED)],
+        actions=[],
     )
 
     assert len({empty, one, done}) == 3
+
+
+def _action(step: Step, **changes: object) -> Action:
+    values: dict[str, object] = {
+        "id": uuid4(),
+        "owner_id": step.owner_id,
+        "step_id": step.id,
+        "title": "Call",
+        "status": ActionStatus.OPEN,
+        "position": 0,
+        "due_at": None,
+        "attention_requested": False,
+        "created_at": NOW,
+        "updated_at": NOW,
+    }
+    values.update(changes)
+    return Action(**values)  # type: ignore[arg-type]
+
+
+def test_titles_and_actions_are_in_the_basis_and_their_order_is_not() -> None:
+    first, second = _step(), _step(position=1)
+    call, write = _action(first), _action(first, title="Write", position=1)
+
+    def basis(steps: list[Step], actions: list[Action]) -> str:
+        return task_basis(KEYS.basis, task(), trashed=False, steps=steps, actions=actions)
+
+    base = basis([first, second], [call, write])
+    changed = {
+        basis([replace(first, title="Other"), second], [call, write]),
+        basis([first, second], [call]),
+        basis([first, second], [call, write, _action(second)]),
+        basis([first, second], [replace(call, title="Ring"), write]),
+        basis([first, second], [replace(call, status=ActionStatus.COMPLETED), write]),
+    }
+    assert base not in changed and len(changed) == 5
+    moved = basis(
+        [replace(second, position=0), replace(first, position=1, version=4)],
+        [replace(write, position=0, version=4), replace(call, position=1)],
+    )
+    assert moved == base
 
 
 def test_a_card_dragged_on_the_board_keeps_the_basis() -> None:
@@ -498,8 +542,8 @@ def test_a_card_dragged_on_the_board_keeps_the_basis() -> None:
         attention_requested=True,
     )
 
-    assert task_basis(KEYS.basis, moved, trashed=False, steps=[]) == task_basis(
-        KEYS.basis, task(), trashed=False, steps=[]
+    assert task_basis(KEYS.basis, moved, trashed=False, steps=[], actions=[]) == task_basis(
+        KEYS.basis, task(), trashed=False, steps=[], actions=[]
     )
 
 
@@ -517,19 +561,19 @@ def test_a_card_dragged_on_the_board_keeps_the_basis() -> None:
     ],
 )
 def test_content_changes_the_basis(changes: dict[str, object]) -> None:
-    changed = task_basis(KEYS.basis, task(**changes), trashed=False, steps=[])
+    changed = task_basis(KEYS.basis, task(**changes), trashed=False, steps=[], actions=[])
 
-    assert changed != task_basis(KEYS.basis, task(), trashed=False, steps=[])
+    assert changed != task_basis(KEYS.basis, task(), trashed=False, steps=[], actions=[])
 
 
 def test_the_basis_is_keyed_and_does_not_depend_on_the_time_zone_of_a_read() -> None:
     utc = task(due_at=NOW)
     local = task(due_at=NOW.astimezone(timezone(timedelta(hours=2))))
-    base = task_basis(KEYS.basis, utc, trashed=False, steps=[])
+    base = task_basis(KEYS.basis, utc, trashed=False, steps=[], actions=[])
 
-    assert task_basis(KEYS.basis, local, trashed=False, steps=[]) == base
-    assert task_basis(KEYS.basis, utc, trashed=True, steps=[]) != base
-    assert task_basis(KEYS.source, utc, trashed=False, steps=[]) != base
+    assert task_basis(KEYS.basis, local, trashed=False, steps=[], actions=[]) == base
+    assert task_basis(KEYS.basis, utc, trashed=True, steps=[], actions=[]) != base
+    assert task_basis(KEYS.source, utc, trashed=False, steps=[], actions=[]) != base
     assert "Order" not in base and len(base) == 64
 
 

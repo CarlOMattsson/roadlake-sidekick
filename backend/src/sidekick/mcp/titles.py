@@ -184,6 +184,7 @@ TOOL_TITLES: dict[str, LocalizedText] = {
     "get_triage_chapter": {"sv": "Visa kapitel i körningen", "en": "View triage chapter"},
     "get_triage_item": {"sv": "Visa rad i körningen", "en": "View triage row"},
     "decide_triage_item": {"sv": "Besluta om rad", "en": "Decide triage row"},
+    "approve_triage_group": {"sv": "Godkänn grupp av rader", "en": "Approve a group of rows"},
     "undo_triage_decision": {"sv": "Ångra beslut i körningen", "en": "Undo triage decision"},
     "finish_triage_run": {"sv": "Avsluta körningen", "en": "Finish triage run"},
     "poll_changes": {"sv": "Kontrollera ändringar", "en": "Check for changes"},

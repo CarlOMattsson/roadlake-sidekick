@@ -211,11 +211,103 @@ export const triageSv = {
   alreadyDecided: "Raden är redan avgjord",
   approveNot: "Det går inte att godkänna. Välj själv vad som ska hända.",
   noSource: "Raden har ingen källa att öppna",
+  // Approving many at once
+  approveAll: (n: number) => `Godkänn de ${n}`,
+  opening: "Hämtar…",
+  groupLeftOut: (n: number) => `${n} är inte med`,
+  groupTitle: (n: number) => `Godkänn ${n} tillsammans`,
+  groupIntro:
+    "Titta igenom exemplen och listan. Inget ändras förrän du har svarat ja på nästa fråga.",
+  /** What happens to the rows, after their number: "18 blir klara". */
+  effect: {
+    done: (n: number) => (n === 1 ? "blir klar" : "blir klara"),
+    drop: () => "arkiveras",
+    let_go: () => "släpps och arkiveras",
+    merge: () => "slås ihop",
+    keep: () => "ligger kvar",
+    waiting: () => "sätts som väntar",
+    move: () => "flyttas",
+  } as Record<FinalVerdict, (n: number) => string>,
+  /** What is easy to miss about an end that takes something away. */
+  effectNote: {
+    let_go: "Inte gjort. Du väljer bort det.",
+    merge: "Dubbletten arkiveras. Dess beskrivning och steg flyttas inte över.",
+  },
+  rejectedWarning:
+    "Du har avslagit flera av Claudes förslag i det här kapitlet. Titta extra noga på resten.",
+  examplesTitle: (n: number) => `${n} exempel`,
+  example: {
+    strongest: "Säkrast underlag",
+    typical: "Ett vanligt förslag",
+    weakest: "Osäkrast underlag",
+  },
+  groupListTitle: (n: number) => `Alla ${n}`,
+  groupListHint:
+    "Stämmer inte någon? Tryck på den och bestäm för sig, så är den inte med.",
+  leftOutTitle: (n: number) => `Inte med (${n})`,
+  leftOutHint: "De här bestämmer du en och en.",
+  leftOutWhy: (what: string) => `Behöver din egen blick: ${what}`,
+  leftOutUnsure: "Claude är inte säker nog.",
+  groupOn: "Gå vidare",
+  groupOnHint: "Du får en fråga till innan något ändras.",
+  groupReading: "Exemplen måste ha hämtats först.",
+  groupAsk: (n: number) => `Godkänna ${n} uppgifter?`,
+  groupUndoHint: "Du kan ångra alla på en gång efteråt.",
+  groupYes: (n: number) => `Ja, godkänn ${n}`,
+  groupBack: "Tillbaka till listan",
+  groupClose: "Tillbaka till raderna",
+  groupChecking: "Kontrollerar om det sparades…",
+  groupNone: "Det finns inget att godkänna tillsammans just nu.",
+  groupNotRead: "Gruppen kunde inte hämtas. Försök igen.",
+  groupIsOld:
+    "Något har ändrats sedan du öppnade gruppen, så den går inte att godkänna som den är.",
+  groupAgain: "Visa gruppen på nytt",
+  groupStoppedTitle: "Inget ändrades",
+  groupStopped: (n: number) =>
+    n === 1 ? "En rad stoppade gruppen." : `${n} rader stoppade gruppen.`,
+  groupMoved:
+    "Gruppen såg annorlunda ut när du godkände än när du öppnade den.",
+  groupStoppedHint:
+    "Visa gruppen på nytt för att godkänna de andra, eller gå tillbaka och bestäm raderna en och en.",
+  /** Why one row kept the whole group from being approved. */
+  stoppedWhy: {
+    decided: "Redan avgjord",
+    task_changed: "Uppgiften har ändrats sedan Claude läste den",
+    row_changed: "Claudes förslag har ändrats",
+    check_yourself: "Har blivit osäker och behöver din egen blick",
+    blocked: "Går inte att godkänna som den är",
+    ai_run_active: "Claude arbetar med uppgiften just nu",
+    refused: "Uppgiften tog inte emot ändringen",
+  } as Record<string, string>,
+  stoppedOther: "Går inte att godkänna just nu",
+  groupOf: (n: number) => `${n} uppgifter`,
+  groupSaved: (n: number) => `${n} uppgifter godkända`,
+  groupNotArrived: "Godkännandet sparades inte. Inget ändrades.",
+  groupMade: (n: number) => `${n} godkända tillsammans`,
+  groupUndo: (n: number) => `Ångra alla ${n}`,
+  groupUndone: (n: number) => `Ångrat: ${n} uppgifter är som förut`,
+  groupNotUndone: "Gruppen gick inte att ångra. Inget ändrades.",
+  groupUndoStopped: (n: number) =>
+    `Inget ångrades. ${n === 1 ? "En uppgift har" : `${n} uppgifter har`} ändrats efter godkännandet.`,
+  groupUndoRestHint: (n: number) =>
+    `Ångrar du de andra ligger ${n === 1 ? "den här" : "de här"} kvar som ${n === 1 ? "den" : "de"} är, och går sedan inte att ångra här.`,
+  groupUndoRest: (n: number) =>
+    n === 1 ? "Ångra den andra" : `Ångra de andra ${n}`,
+  groupUndonePartly: (undone: number, left: number) =>
+    `${undone} är som förut. ${left === 1 ? "En ligger kvar, för den" : `${left} ligger kvar, för de`} har ändrats efter godkännandet.`,
+  inGroup: "Godkänd i grupp",
+  inGroupHint:
+    "Den går inte att ångra för sig. Ångra hela gruppen överst i kapitlet.",
+  leftInGroup: "Ändrad efter godkännandet, så den ångrades inte med gruppen.",
+  undoGroupWhere:
+    "En grupp ångras med knappen överst i kapitlet, inte med en tangent.",
   // Newer text
   newer: "Raden har ändrats sedan du läste den.",
   showNewer: "Visa det nya",
   newerFirst: "Raden har ändrats. Läs det nya innan du bestämmer.",
   // Failures
+  lostUnsureGroup:
+    "Det är osäkert om ditt senaste beslut om gruppen sparades. Kapitlet läses om när kontakten är tillbaka.",
   lost: "Ingen kontakt med Sidekick",
   lostText: "Inget sparas förrän kontakten är tillbaka.",
   lostUnsure:

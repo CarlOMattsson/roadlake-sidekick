@@ -40,10 +40,10 @@ export function TriageRoom({
   /** Opens the card in full. */
   onOpen: () => void;
 }) {
-  const { call, holdsDecision, supportsTool } = room.transport;
+  const { call, holdsDecision, supportsTool, surface } = room.transport;
   const api = useMemo(
-    () => createTriageTransport({ call, holdsDecision, supportsTool }),
-    [call, holdsDecision, supportsTool],
+    () => createTriageTransport({ call, holdsDecision, supportsTool, surface }),
+    [call, holdsDecision, supportsTool, surface],
   );
   const labels = triageLabelsFor(appLocale());
   const failure = room.initialError ? toolResultCause(room.initial) : undefined;

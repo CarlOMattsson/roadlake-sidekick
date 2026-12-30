@@ -168,6 +168,7 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
             optional=("contacts:read", "priorities:read", "projects:read"),
         ),
         "decide_triage_item",
+        "approve_triage_group",
         "undo_triage_decision",
         "finish_triage_run",
     ),

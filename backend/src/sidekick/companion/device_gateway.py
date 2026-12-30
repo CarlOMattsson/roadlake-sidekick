@@ -36,7 +36,7 @@ from sidekick.companion.device_tools import (
 from sidekick.companion.operations import CapabilityMissing
 from sidekick.companion.push_outbox_store import acting_device
 from sidekick.mcp.correlation import ambient_correlation_id
-from sidekick.mcp.decision_ticket import DECISION_TICKETS_META
+from sidekick.mcp.decision_ticket import DECISION_TICKETS_META, DEVICE_CLIENT_PREFIX
 from sidekick.mcp.rooms import TOOL_ROOM
 from sidekick.mcp.server import Channel, create_mcp_server
 from sidekick.mcp.tool_scopes import TOOL_SCOPES
@@ -79,7 +79,7 @@ def device_actor() -> Actor:
 def device_client_id() -> str:
     """The client a decision ticket is bound to on the device server: `companion:<device id>`."""
 
-    return f"companion:{_current().device_id}"
+    return f"{DEVICE_CLIENT_PREFIX}{_current().device_id}"
 
 
 @contextmanager

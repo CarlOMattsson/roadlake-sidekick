@@ -187,9 +187,99 @@ export const triageEn: TriageLabels = {
   alreadyDecided: "The row is already decided",
   approveNot: "This cannot be approved. Choose what should happen.",
   noSource: "The row has no source to open",
+  approveAll: (n) => `Approve ${n} together`,
+  opening: "Loading…",
+  groupLeftOut: (n) => `${n} not included`,
+  groupTitle: (n) => `Approve ${n} together`,
+  groupIntro:
+    "Look through the examples and the list. Nothing changes until you have said yes to the next question.",
+  effect: {
+    done: () => "will be marked done",
+    drop: () => "will be archived",
+    let_go: () => "will be let go and archived",
+    merge: () => "will be merged",
+    keep: (n) => (n === 1 ? "stays as it is" : "stay as they are"),
+    waiting: () => "will be set as waiting",
+    move: () => "will be moved",
+  },
+  effectNote: {
+    let_go: "Not done. You choose not to do it.",
+    merge:
+      "The duplicate is archived. Its description and steps do not move over.",
+  },
+  rejectedWarning:
+    "You have rejected several of Claude’s suggestions in this chapter. Look extra carefully at the rest.",
+  examplesTitle: (n) => `${n} examples`,
+  example: {
+    strongest: "Strongest evidence",
+    typical: "A typical suggestion",
+    weakest: "Weakest evidence",
+  },
+  groupListTitle: (n) => `All ${n}`,
+  groupListHint:
+    "Is one of them wrong? Press it and decide it by itself, and it is not included.",
+  leftOutTitle: (n) => `Not included (${n})`,
+  leftOutHint: "You decide these one by one.",
+  leftOutWhy: (what) => `Needs your own look: ${what}`,
+  leftOutUnsure: "Claude is not sure enough.",
+  groupOn: "Continue",
+  groupOnHint: "You are asked once more before anything changes.",
+  groupReading: "The examples have to load first.",
+  groupAsk: (n) => `Approve ${n} tasks?`,
+  groupUndoHint: "You can undo all of them at once afterwards.",
+  groupYes: (n) => `Yes, approve ${n}`,
+  groupBack: "Back to the list",
+  groupClose: "Back to the rows",
+  groupChecking: "Checking whether it was saved…",
+  groupNone: "There is nothing to approve together right now.",
+  groupNotRead: "Couldn’t load the group. Try again.",
+  groupIsOld:
+    "Something has changed since you opened the group, so it cannot be approved as it is.",
+  groupAgain: "Show the group again",
+  groupStoppedTitle: "Nothing was changed",
+  groupStopped: (n) =>
+    n === 1 ? "One row stopped the group." : `${n} rows stopped the group.`,
+  groupMoved:
+    "The group was not the same when you approved it as when you opened it.",
+  groupStoppedHint:
+    "Show the group again to approve the others, or go back and decide the rows one by one.",
+  stoppedWhy: {
+    decided: "Already decided",
+    task_changed: "The task has changed since Claude read it",
+    row_changed: "Claude’s suggestion has changed",
+    check_yourself: "Has become uncertain and needs your own look",
+    blocked: "Cannot be approved as it stands",
+    ai_run_active: "Claude is working on the task right now",
+    refused: "The task did not accept the change",
+  },
+  stoppedOther: "Cannot be approved right now",
+  groupOf: (n) => `${n} tasks`,
+  groupSaved: (n) => `${n} tasks approved`,
+  groupNotArrived: "The approval was not saved. Nothing was changed.",
+  groupMade: (n) => `${n} approved together`,
+  groupUndo: (n) => `Undo all ${n}`,
+  groupUndone: (n) => `Undone: ${n} tasks are as before`,
+  groupNotUndone: "Couldn’t undo the group. Nothing was changed.",
+  groupUndoStopped: (n) =>
+    `Nothing was undone. ${n === 1 ? "One task has" : `${n} tasks have`} changed since the approval.`,
+  groupUndoRestHint: (n) =>
+    `If you undo the others, ${n === 1 ? "this one stays as it is" : "these stay as they are"} and can no longer be undone here.`,
+  groupUndoRest: (n) =>
+    n === 1 ? "Undo the other one" : `Undo the other ${n}`,
+  groupUndonePartly: (undone, left) =>
+    `${undone} ${undone === 1 ? "is" : "are"} as before. ${left === 1 ? "One stays, because it has" : `${left} stay, because they have`} changed since the approval.`,
+  inGroup: "Approved in a group",
+  inGroupHint:
+    "It cannot be undone by itself. Undo the whole group at the top of the chapter.",
+  leftInGroup:
+    "Changed since the approval, so it was not undone with the group.",
+  undoGroupWhere:
+    "A group is undone with the button at the top of the chapter, not with a key.",
   newer: "The row has changed since you read it.",
   showNewer: "Show what is new",
   newerFirst: "The row has changed. Read what is new before you decide.",
+  lostUnsureGroup:
+    "It is uncertain whether your last decision about the group was saved. The chapter is read again when the contact is back.",
   lost: "No contact with Sidekick",
   lostText: "Nothing is saved until the contact is back.",
   lostUnsure:

@@ -18,6 +18,7 @@ The HTTP request is stood in for by a fixed scope: `request_correlation_id` read
 import asyncio
 import base64
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
@@ -133,6 +134,59 @@ class Scenario:
 def scenario() -> Scenario:
     with pytest.MonkeyPatch.context() as monkeypatch:
         return asyncio.run(_run_scenario(monkeypatch))
+
+
+async def _approve_a_group(client: Client[Any], call: Callable[..., Any], key: str) -> None:
+    """A second run whose kept rows the owner approves as one group."""
+
+    run = (await call("start_triage_run", {"idempotency_key": key + "grstart"}))["run"]
+    batch = await client.call_tool("get_triage_batch", {"run_id": run["id"]})
+    verdicts = [
+        {
+            "item_id": row["item_id"],
+            "seen": row["seen"],
+            "verdict": "keep",
+            "short": "Still wanted",
+            "evidence": "Nothing says otherwise.",
+            "still_open": False,
+            "doubts": [],
+            "sources": [{"title": "Note", "url": "https://example.com/note", "kind": "web"}],
+        }
+        for row in (batch.structured_content or {})["rows"]
+    ]
+    await call(
+        "submit_triage_verdicts",
+        {
+            "run_id": run["id"],
+            "pass_number": 1,
+            "verdicts": verdicts,
+            "finish": True,
+            "idempotency_key": key + "grsubmit",
+        },
+    )
+    shown = await client.call_tool(
+        "get_triage_chapter", {"run_id": run["id"], "chapter": "stays", "surface": "desktop"}
+    )
+    content = shown.structured_content or {}
+    group = content["group"]
+    digests = {row["item_id"]: row["digest"] for row in content["rows"]}
+    await call(
+        "approve_triage_group",
+        {
+            "run_id": run["id"],
+            "chapter": "stays",
+            "part": 1,
+            "group_digest": group["digest"],
+            "rows": [{"item_id": item, "item_digest": digests[item]} for item in group["item_ids"]],
+            "confirmed_count": len(group["item_ids"]),
+            "shown_example_ids": group["example_item_ids"],
+            "surface": "desktop",
+            "decision_ticket": (shown.meta or {})[DECISION_TICKETS_META][
+                f"approve_triage_group.desktop:{group['digest']}"
+            ],
+            "idempotency_key": key + "grapprove",
+        },
+    )
 
 
 async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
@@ -1348,6 +1402,7 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
             },
         )
         await finish_triage("closed", "trclose")
+        await _approve_a_group(client, call, key)
 
         # The webhook token made before the scenario started is revoked once the owner confirms.
         await call(

@@ -21,15 +21,17 @@ from sidekick.triage.domain.codes import Chapter, ItemState
 from sidekick.triage.domain.item import TriageItem
 from sidekick.triage.domain.run import TriageDecision, TriageRun
 from sidekick.triage.domain.submission import RejectedProposal
-from sidekick.work.domain import Step
+from sidekick.work.domain import Action, Step
 
 
 @dataclass(frozen=True, slots=True)
 class TaskState:
-    """A Task that can be read now, with its Steps that are not in the trash, archived included."""
+    """A Task that can be read now, with its Steps that are not in the trash, archived included,
+    and the live Actions of those that are not archived."""
 
     task: Task
     steps: tuple[Step, ...] = ()
+    actions: tuple[Action, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +51,8 @@ class AppliedChange:
     task_version: int
     previous: dict[str, Any]
     """What undoes the change: ids, codes, times and flags, never text."""
+    record: object
+    """What `record_kept` needs, in the form of the Task side; only the adapter reads it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,6 +205,18 @@ class TriageTasks(Protocol):
         *,
         correlation_id: str | None,
     ) -> AppliedChange: ...
+    def record_kept(
+        self,
+        session: TxSession,
+        actor: Actor,
+        changes: Sequence[AppliedChange],
+        *,
+        correlation_id: str | None,
+    ) -> None:
+        """One activity entry for the Tasks among `changes` that were kept as they were. Call it
+        once for all the changes of one decision."""
+        ...
+
     def changed_since(self, session: TxSession, actor: Actor, previous: dict[str, Any]) -> bool: ...
     def undo(
         self,

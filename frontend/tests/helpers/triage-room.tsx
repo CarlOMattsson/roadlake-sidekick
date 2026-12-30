@@ -6,6 +6,8 @@ import {
   ticketKeyOf,
   ticketsFromMeta,
 } from "@/features/mcp-apps/decision-tickets";
+import { stoppedRowsField } from "@/features/mcp-apps/error-fields";
+import type { Surface } from "@/features/mcp-apps/group-surface";
 import { createAppToolRegistry } from "@/features/mcp-apps/app-tools";
 import type { RoomProps, RoomTransport } from "@/features/mcp-apps/room-types";
 import { WorkRoom } from "@/features/work-app/room";
@@ -15,10 +17,14 @@ import { TriageServer } from "../fixtures/triage-server";
 const refused = (body: unknown) =>
   Object.assign(new Error("Tool failed"), body ?? {}, {
     name: "HostToolError",
+    stoppedRows: stoppedRowsField(body),
   });
 
 /** The room's transport over the made-up server, with one-shot tickets kept as the bridge keeps them. */
-export function transportOver(server: TriageServer) {
+export function transportOver(
+  server: TriageServer,
+  surface: Surface | (() => Surface) = "other",
+) {
   const tickets = new Map<string, string>();
   const registry = createAppToolRegistry();
   const transport: RoomTransport = {
@@ -37,6 +43,7 @@ export function transportOver(server: TriageServer) {
       return answer.structuredContent as T;
     },
     holdsDecision: () => true,
+    surface: () => (typeof surface === "function" ? surface() : surface),
     requestDisplayMode: vi.fn(),
     updateModelContext: vi.fn(),
     openLink: vi.fn().mockResolvedValue(true),
@@ -49,8 +56,9 @@ export function transportOver(server: TriageServer) {
 export async function openTriage(
   server = new TriageServer(),
   props: Partial<RoomProps> = {},
+  surface?: Surface | (() => Surface),
 ) {
-  const { transport, registry } = transportOver(server);
+  const { transport, registry } = transportOver(server, surface);
   // The result that opened the room carries tickets too: ask as the host did.
   const initial = await transport.call("get_triage_run", {});
   const shown: RoomProps = {

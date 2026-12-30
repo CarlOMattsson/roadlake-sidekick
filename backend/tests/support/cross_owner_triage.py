@@ -2,8 +2,9 @@
 
 An owner has one open run at a time, and it is either investigated or decided on. So a tool that
 needs the other state gets a new run of each owner before it is called. The records a slot points
-at are `triage_run`, `triage_item` (a row of that run) and `triage_decision` (of an earlier run,
-which can still be undone); `values` holds the digest or the `seen` that goes with the row.
+at are `triage_run`, `triage_item` (a row of that run), `triage_item_2` (a second row of a ready
+run, for the tools that take a group) and `triage_decision` (of an earlier run, which can still be
+undone); `values` holds the digest or the `seen` that goes with the row.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 
 # The state the run is in when the tool is called; a tool not named works on either.
 TRIAGE_STATE: dict[str, str] = {
+    "approve_triage_group": "ready",
     "decide_triage_item": "ready",
     "finish_triage_run": "ready",
     "get_triage_batch": "investigating",
@@ -104,8 +106,9 @@ def _name_records(container: Container, seed: OwnerSeed) -> None:
     seed.name_record("triage_run", view.run.id, view.run.version)
     if view.state.value == "ready":
         rows = triage.review.chapter(seed.actor, view.run.id, Chapter.CHECK_YOURSELF).rows
-        row = next(row for row in rows if row.item.state.value == "proposed")
+        row, second = [row for row in rows if row.item.state.value == "proposed"][:2]
         seed.name_record("triage_item", row.item.id)
+        seed.name_record("triage_item_2", second.item.id)
         seed.values["triage_digest"] = row.digest
     else:
         first = triage.investigation.batch(seed.actor, view.run.id, pass_number=1).rows[0]

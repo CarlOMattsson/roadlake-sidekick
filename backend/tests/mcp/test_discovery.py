@@ -209,6 +209,7 @@ EXPECTED_TOOLS = {
     "get_triage_chapter",
     "get_triage_item",
     "decide_triage_item",
+    "approve_triage_group",
     "undo_triage_decision",
     "finish_triage_run",
     "poll_changes",
@@ -282,6 +283,7 @@ APP_ONLY_TOOLS = {
     "get_triage_chapter",
     "get_triage_item",
     "decide_triage_item",
+    "approve_triage_group",
     "undo_triage_decision",
     "finish_triage_run",
     "poll_changes",
@@ -526,7 +528,7 @@ async def test_automation_reads_open_the_sidekick_app_and_the_approval_stays_app
 async def test_app_only_tools_are_pinned_and_no_other_tool_is_app_only() -> None:
     server = create_mcp_server(create_container(make_settings()), enable_auth=False)
     tools = {tool.name: tool for tool in await server.list_tools()}
-    assert len(APP_ONLY_TOOLS) == 54
+    assert len(APP_ONLY_TOOLS) == 55
     assert set(EXPECTED_TOOLS) >= APP_ONLY_TOOLS
     assert app_only_tool_names() == APP_ONLY_TOOLS
     for name in APP_ONLY_TOOLS:

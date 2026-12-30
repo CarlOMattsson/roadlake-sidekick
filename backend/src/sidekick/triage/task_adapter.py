@@ -10,19 +10,24 @@ from __future__ import annotations
 
 from collections.abc import Collection, Sequence
 from datetime import datetime, tzinfo
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 from uuid import UUID
 
 from sidekick.contacts.domain.contact import Contact
 from sidekick.priorities.domain import Tier
 from sidekick.shared.errors import NotFoundError
 from sidekick.shared.types import Actor, TxSession
-from sidekick.tasks.application.decisions import DecisionSnapshot, TaskDecisionService
+from sidekick.tasks.application.decisions import (
+    AppliedDecision,
+    DecisionSnapshot,
+    TaskDecisionService,
+)
 from sidekick.tasks.application.models import ReviewDecisionItem
 from sidekick.tasks.application.review import MAX_REVIEW_CANDIDATES
 from sidekick.tasks.application.service import TaskService
 from sidekick.tasks.domain import Task
 from sidekick.triage.application.ports import AppliedChange, TaskChange, TaskState
+from sidekick.work.domain import Action
 
 MAX_LINKED_CONTACTS = 20
 _PROJECTS_READ = "projects:read"
@@ -38,8 +43,15 @@ class ContactReader(Protocol):
     ) -> list[Contact]: ...
 
 
+class ActionReader(Protocol):
+    def list_actions_for_steps(
+        self, session: TxSession, owner_id: UUID, step_ids: tuple[UUID, ...]
+    ) -> dict[UUID, list[Action]]: ...
+
+
 class TriageTaskAdapter:
-    def __init__(self, tasks: TaskService, contacts: ContactReader) -> None:
+    def __init__(self, tasks: TaskService, contacts: ContactReader, actions: ActionReader) -> None:
+        self.actions = actions
         self.tasks = tasks
         self.store = tasks.store
         self.contacts = contacts
@@ -94,8 +106,18 @@ class TriageTaskAdapter:
     ) -> dict[UUID, TaskState]:
         ids = tuple(set(task_ids))
         steps = self.store.list_steps_for_tasks(session, actor.user_id, ids, include_archived=True)
+        live = tuple(
+            step.id for of_task in steps.values() for step in of_task if step.archived_at is None
+        )
+        actions = self.actions.list_actions_for_steps(session, actor.user_id, live)
         return {
-            task.id: TaskState(task, tuple(steps.get(task.id, ())))
+            task.id: TaskState(
+                task,
+                tuple(steps.get(task.id, ())),
+                tuple(
+                    action for step in steps.get(task.id, ()) for action in actions.get(step.id, ())
+                ),
+            )
             for task in self.store.list_tasks_by_ids(session, actor.user_id, ids)
         }
 
@@ -176,10 +198,22 @@ class TriageTaskAdapter:
             ),
             correlation_id=correlation_id,
         )
+        return AppliedChange(applied.task.version, applied.snapshot.to_data(), applied)
+
+    def record_kept(
+        self,
+        session: TxSession,
+        actor: Actor,
+        changes: Sequence[AppliedChange],
+        *,
+        correlation_id: str | None,
+    ) -> None:
         self.decisions.record_kept_in_session(
-            session, actor, [applied], correlation_id=correlation_id
+            session,
+            actor,
+            [cast(AppliedDecision, change.record) for change in changes],
+            correlation_id=correlation_id,
         )
-        return AppliedChange(applied.task.version, applied.snapshot.to_data())
 
     def changed_since(self, session: TxSession, actor: Actor, previous: dict[str, Any]) -> bool:
         return self.decisions.changed_since(session, actor, DecisionSnapshot.from_data(previous))

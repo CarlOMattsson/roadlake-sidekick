@@ -83,7 +83,9 @@ alla.
   har startats om; du behöver inte göra något. En egen lista omfattar den inte: lägg till `tasks:propose` i listan och
   skapa om API:et. En personlig token får
   aldrig nya scopes: vill du använda detta med en sådan får du skapa en ny. Den får bara de scopes du anger, så ge den
-  både `--scope tasks:read` och `--scope tasks:propose`, och alla andra scopes som den gamla hade.
+  både `--scope tasks:read` och `--scope tasks:propose`, och alla andra scopes som den gamla hade. I Claude erbjuder
+  Sidekick att godkänna flera rader på en gång bara på en dator (högst 25 rader i ett kapitel som inte behöver läsas
+  var för sig). En parkopplad telefon eller klocka kan aldrig få ett gruppgodkännande.
 - En lokal stdio-process (Claude Desktop) begränsas inte av inställningen: den har alla scopes för de rum som är på.
 
 Skapa om API:et efter en ändring (`docker compose --env-file selfhost.env up -d --force-recreate api`). Om Claude inte

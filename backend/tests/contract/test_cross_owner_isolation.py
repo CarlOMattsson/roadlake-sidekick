@@ -133,6 +133,7 @@ REFUSES_WITH_VALIDATION: dict[str, str] = {
     "reorder_work_board_column": "the items must be exactly the column's own active tasks",
     "reorder_task_steps": "the items must be exactly the task's own steps",
     "reorder_step_actions": "the items must be exactly the step's own actions",
+    "approve_triage_group": "the examples must be rows of the group",
     "report_ai_step_result": "the checklist must name actions of the run's own step",
 }
 
@@ -199,6 +200,8 @@ EXTRA_ARGUMENTS: dict[str, dict[str, Any]] = {
     # The Process filter only means something together with include_tasks.
     "get_work_hierarchy": {"include_tasks": True},
     "update_saved_work_view": {"name": "Renamed view"},
+    # The first chapter of the schema is the one no group may be approved in.
+    "approve_triage_group": {"surface": "desktop", "chapter": "already_answered"},
     "update_shopping_item": {"item": {"name": "Milk"}},
     "add_journal_photo": PHOTO_ARGUMENTS,
     # Nobody has marked the report yet, so the mark is at version 0, not the sample's 1.
@@ -249,10 +252,23 @@ def _complete_change(
 ) -> None:
     """The rest of the change a foreign identifier sits in (see `CHANGE_FOR_SLOT`)."""
 
+    if tool == "approve_triage_group":
+        _complete_group(foreign, caller, arguments)
     if foreign is not None and (
         beside := CHANGE_FOR_SLOT.get((tool, ".".join(map(str, foreign.path))))
     ):
         arguments[str(foreign.path[0])][0].update(beside(caller))
+
+
+def _complete_group(foreign: Slot | None, caller: OwnerSeed, arguments: dict[str, Any]) -> None:
+    """A group holds two rows at least: the caller's own second row beside the generated one.
+    Where the first row is the foreign one, the example is the caller's, so that the refusal
+    comes from the row."""
+
+    second = caller.records["triage_item_2"].id
+    arguments["rows"].append({"item_id": second, "item_digest": "a" * 64})
+    if foreign is not None and foreign.path[0] == "rows":
+        arguments["shown_example_ids"] = [second]
 
 
 @pytest.mark.slowest

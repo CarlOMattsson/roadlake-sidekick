@@ -1,3 +1,4 @@
+import { inGroup } from "./triage-group";
 import type { TriageLabels } from "./triage-labels";
 import {
   approvable,
@@ -126,8 +127,15 @@ export function triageActions(
     send(wanted, choice, choice.decision === "approve" ? "approve" : verdict);
   }
 
+  /** Takes back one row's decision. A group is taken back where the chapter offers it, with its number in view. */
   function undo(target = row) {
     const { made } = state;
+    if (target && inGroup(target)) {
+      triage.say(
+        target.outcome?.decision_undone ? t.leftInGroup : t.inGroupHint,
+      );
+      return;
+    }
     const outcome = undoable ? target?.outcome : undefined;
     if (target && outcome && state.section) {
       void triage.undo({
@@ -142,7 +150,8 @@ export function triageActions(
       return;
     }
     const last = made.at(-1);
-    if (last && undoable) void triage.undo(last);
+    if (last?.group) triage.say(t.undoGroupWhere);
+    else if (last && undoable) void triage.undo(last);
     else triage.say(t.nothingToUndo);
   }
 

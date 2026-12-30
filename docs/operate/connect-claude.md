@@ -79,7 +79,9 @@ should read and change); the [Scope reference](../reference/scopes.md) lists the
   A blank setting includes it, also for a connector you added earlier, once the API has been restarted; nothing you
   have to do again. A list of your own does not: add `tasks:propose` to it and recreate the API. A personal token never
   gains a scope: to use this with one, make a new token. It holds only the scopes you name, so give it both
-  `--scope tasks:read` and `--scope tasks:propose`, and every other scope the old one had.
+  `--scope tasks:read` and `--scope tasks:propose`, and every other scope the old one had. In Claude, Sidekick offers
+  approval of several rows at once only on a computer (at most 25 rows of one chapter that need no reading of their
+  own). A paired phone or watch can never get a group approval.
 - A local stdio process (Claude Desktop) is not limited by this setting: it holds every scope of the rooms that are on.
 
 After a change, recreate the API (`docker compose --env-file selfhost.env up -d --force-recreate api`). If Claude does

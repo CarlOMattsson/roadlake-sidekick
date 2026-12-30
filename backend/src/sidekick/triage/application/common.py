@@ -96,7 +96,13 @@ class RunContext:
         state = self.states.get(task_id)
         if state is None:
             return None
-        return task_basis(self.keys.basis, state.task, trashed=False, steps=state.steps)
+        return task_basis(
+            self.keys.basis,
+            state.task,
+            trashed=False,
+            steps=state.steps,
+            actions=state.actions,
+        )
 
     def stale(self, item: TriageItem) -> bool:
         """Whether a row still to be decided is about a Task that has changed or is gone."""

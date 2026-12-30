@@ -22,6 +22,7 @@ export type FinalVerdict = NonNullable<
   ToolInputs["decide_triage_item"]["final_verdict"]
 >;
 export type FinishTo = ToolInputs["finish_triage_run"]["to"];
+type GroupRow = Pick<TriageRow, "item_id" | "digest">;
 export type ChangePoll = ToolResults["poll_changes"];
 
 /** What the owner decides about one row, as decide_triage_item takes it. */
@@ -54,7 +55,8 @@ const TASK_HITS = 10;
 /**
  * What the review of a triage run reads and writes, all through `call` of the room's transport. `decides` is false where
  * the host cannot hold the ticket that a decision needs: the view then only reads. `poll` and `searchTasks`
- * are absent where the host does not answer their tool.
+ * are absent where the host does not answer their tool, and `approveGroup` also where many rows are never approved at
+ * once. `groups` says whether they may be right now: the device can change while the view is open.
  */
 export type TriageTransport = {
   readRun: (runId?: string) => Promise<TriageOverview>;
@@ -69,8 +71,23 @@ export type TriageTransport = {
     choice: TriageChoice,
     key: string,
   ) => Promise<TriageAnswer>;
+  /** With `skipChanged` the rows of a group whose Task changed since stay as they are and the others go back. */
   undo: (
     decision: { id: string; version: number },
+    key: string,
+    skipChanged?: boolean,
+  ) => Promise<TriageAnswer>;
+  groups: () => boolean;
+  /** Approves the rows of a group, in its order, after the owner has seen `examples` and said yes to their number. */
+  approveGroup?: (
+    group: {
+      runId: string;
+      chapter: TriageChapter;
+      part: number;
+      digest: string;
+      rows: readonly GroupRow[];
+      examples: readonly string[];
+    },
     key: string,
   ) => Promise<TriageAnswer>;
   finish: (
@@ -90,16 +107,25 @@ export function createTriageTransport({
   call,
   holdsDecision,
   supportsTool,
+  surface,
 }: Pick<
   RoomTransport,
-  "call" | "holdsDecision" | "supportsTool"
+  "call" | "holdsDecision" | "supportsTool" | "surface"
 >): TriageTransport {
   const offered = (name: string) => toolOffered({ supportsTool }, name);
+  const decides = holdsDecision !== undefined && offered("decide_triage_item");
+  const groups = () =>
+    decides && offered("approve_triage_group") && surface?.() === "desktop";
   return {
     readRun: (runId) =>
       call("get_triage_run", runId === undefined ? {} : { run_id: runId }),
     readChapter: (runId, chapter, part) =>
-      call("get_triage_chapter", { run_id: runId, chapter, part }),
+      call("get_triage_chapter", {
+        run_id: runId,
+        chapter,
+        part,
+        surface: groups() ? "desktop" : "other",
+      }),
     readItem: (itemId) => call("get_triage_item", { item_id: itemId }),
     decide: (row, choice, key) =>
       call("decide_triage_item", {
@@ -108,12 +134,36 @@ export function createTriageTransport({
         ...choice,
         idempotency_key: key,
       }),
-    undo: ({ id, version }, key) =>
+    undo: ({ id, version }, key, skipChanged) =>
       call("undo_triage_decision", {
         decision_id: id,
         expected_version: version,
         idempotency_key: key,
+        ...(skipChanged ? { skip_changed: true } : {}),
       }),
+    groups,
+    ...(decides && offered("approve_triage_group")
+      ? {
+          approveGroup: (
+            { runId, chapter, part, digest, rows, examples },
+            key,
+          ) =>
+            call("approve_triage_group", {
+              run_id: runId,
+              chapter,
+              part,
+              group_digest: digest,
+              rows: rows.map((row) => ({
+                item_id: row.item_id,
+                item_digest: row.digest,
+              })),
+              confirmed_count: rows.length,
+              shown_example_ids: [...examples],
+              surface: "desktop",
+              idempotency_key: key,
+            }),
+        }
+      : {}),
     finish: ({ id, version }, to, key) =>
       call("finish_triage_run", {
         run_id: id,
@@ -121,7 +171,7 @@ export function createTriageTransport({
         expected_version: version,
         idempotency_key: key,
       }),
-    decides: holdsDecision !== undefined && offered("decide_triage_item"),
+    decides,
     ...(offered("poll_changes")
       ? {
           poll: (cursor?: string) =>

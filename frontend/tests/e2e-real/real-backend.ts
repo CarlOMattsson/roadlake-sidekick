@@ -98,15 +98,23 @@ export async function openRealApp(
     tool: string;
     args?: Record<string, unknown>;
     locale?: "sv" | "en";
+    /** A computer's window; without it the host is a phone's width and says nothing of the device. */
+    computer?: { width: number; height: number };
   },
 ) {
+  const { computer } = options;
   const locale = options.locale ?? "sv";
   const opening = await callTool(options.tool, options.args ?? {});
   const opened = await openSimulatedApp(page, {
     resource: readBuiltApp("sidekick", locale),
-    width: 390,
-    height: 780,
+    ...(computer ?? { width: 390, height: 780 }),
     hostContext: {
+      ...(computer
+        ? {
+            platform: "desktop",
+            deviceCapabilities: { touch: false, hover: true },
+          }
+        : {}),
       locale,
       theme: "light",
       displayMode: "fullscreen",

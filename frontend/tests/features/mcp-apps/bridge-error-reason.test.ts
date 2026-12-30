@@ -94,3 +94,23 @@ it("accepts a current version of 0 and leaves out one that is not a non-negative
   const absent = await refusedWith({ code: "conflict" });
   expect((absent as HostToolError).currentVersion).toBeUndefined();
 });
+
+it("carries the rows that stopped a decision about many, as ids and codes", async () => {
+  const rows = [
+    { item_id: "row-1", why: "task_changed", title: "never read" },
+    { item_id: 7, why: "decided" },
+    null,
+    { item_id: "row-2" },
+  ];
+  const error = await refusedWith({ code: "conflict", stopped_rows: rows });
+  expect((error as HostToolError).stoppedRows).toEqual([
+    { itemId: "row-1", why: "task_changed" },
+  ]);
+  const odd = await refusedWith({ code: "conflict", stopped_rows: "row-1" });
+  expect((odd as HostToolError).stoppedRows).toEqual([]);
+  const many = await refusedWith({
+    code: "conflict",
+    stopped_rows: Array.from({ length: 40 }, () => rows[0]),
+  });
+  expect((many as HostToolError).stoppedRows).toHaveLength(25);
+});

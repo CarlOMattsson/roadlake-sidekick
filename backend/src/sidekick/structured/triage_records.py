@@ -98,6 +98,17 @@ TriageSubmitRefusal = Literal[
 ]
 # Why a run was not made ready although the call asked for it.
 TriageFinishRefusal = Literal["not_investigated", "rows_refused"]
+TriageDecisionKind = Literal["single", "group"]
+# Why a group approval or a group undo stopped at a row; nothing was written.
+TriageStopReason = Literal[
+    "decided",
+    "task_changed",
+    "row_changed",
+    "check_yourself",
+    "blocked",
+    "ai_run_active",
+    "refused",
+]
 
 # --- input of `submit_triage_verdicts` ----------------------------------------------------------
 
@@ -125,6 +136,16 @@ class TriageVerdictInput(Output):
     follow_up_on: date | None = None
     next_step: Annotated[str | None, Field(max_length=200), NoImageData] = None
     sources: Annotated[list[TriageSourceInput] | None, Field(max_length=5)] = None
+
+
+# --- input of `approve_triage_group` -------------------------------------------------------------
+
+
+class TriageGroupRowInput(Output):
+    """One row of the group as the owner was shown it."""
+
+    item_id: UUID
+    item_digest: Annotated[str, Field(min_length=64, max_length=64, pattern="^[0-9a-f]{64}$")]
 
 
 # --- the run ------------------------------------------------------------------------------------
@@ -253,7 +274,8 @@ class TriageMergeTargetRecord(Output):
 
 
 class TriageTaskRecord(Output):
-    """The Task as it is now. Everything but the id is null when it can no longer be read."""
+    """The Task as it is now. `available` says whether it has a page: not once it is archived, as
+    after a drop, let go or merge. Everything but the id is null when it can no longer be read."""
 
     id: UUID
     available: bool
@@ -295,6 +317,11 @@ class TriageOutcomeRecord(Output):
 
     decision_id: UUID
     decision_version: int
+    decision_kind: TriageDecisionKind
+    decision_item_count: int
+    decision_undone: bool
+    """A group undo can leave a row approved because its Task was changed later; that decision
+    cannot be undone again."""
     final_verdict: TriageFinalVerdict | None
     merge_into: TriageMergeTargetRecord | None
     decided_at: datetime
@@ -318,6 +345,18 @@ class TriageRowRecord(Output):
     outcome: TriageOutcomeRecord | None
 
 
+class TriageGroupRecord(Output):
+    """What one yes of the owner may approve in this part: the rows, in the order shown, and the
+    ones to show in full first. `left_out_item_ids` wait too but are read one by one."""
+
+    digest: str
+    item_ids: list[UUID]
+    example_item_ids: list[UUID]
+    left_out_item_ids: list[UUID]
+    rejected_warning: bool
+    """The owner has rejected two or more rows of this chapter."""
+
+
 class TriageChapterOutput(Output):
     run: TriageRunRecord
     chapter: TriageChapter
@@ -325,6 +364,8 @@ class TriageChapterOutput(Output):
     parts: int
     surface: TriageSurface
     rows: list[TriageRowRecord]
+    group: TriageGroupRecord | None
+    """Null when nothing may be approved at once; it has a ticket exactly when it is set."""
 
 
 class TriageStepRecord(Output):
@@ -352,7 +393,7 @@ class TriageItemOutput(Output):
 class TriageDecisionRecord(Output):
     id: UUID
     version: int
-    kind: Literal["single", "group"]
+    kind: TriageDecisionKind
     item_count: int
     undone: bool
 
@@ -361,6 +402,8 @@ class TriageDecisionOutput(Output):
     run: TriageRunRecord
     rows: list[TriageRowRecord]
     decision: TriageDecisionRecord
+    skipped_item_ids: list[UUID]
+    """Rows a group undo left as they are, because their Task was changed after the approval."""
 
 
 class TriageChangesOutput(Output):

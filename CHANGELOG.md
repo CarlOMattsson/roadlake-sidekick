@@ -45,6 +45,11 @@ Everything in this section is on `main` and not in a release yet.
 - The review of a triage run in Work: chapters by reason, each row with Claude's proposal and why, the sources and your
   own text beside it. It can be worked through with the keyboard alone, follows the width it is given from a side panel
   to a large window, and keeps the row you are reading as it is while Claude works on. A row above the agenda leads to it.
+- Group approval in a triage run: at most 25 rows of one chapter that need no reading of their own can be approved at
+  once, after examples of them have been shown in full with the list of every row, and a second question has counted them
+  by what will happen. In Claude, Sidekick offers it only on a computer; a paired phone
+  or watch can never get it. All rows are approved or none. One undo takes the group back; tasks you have changed since
+  can be left as they are.
 - Sidekick can be opened from Claude's Artifacts page and pinned to the sidebar without a prompt: its Start view is
   marked as a global entry point. It needs the remote connector and the unified Claude experience, and it can take up to
   two hours to appear unless you refresh the connector's tools list. Not tried in a real Claude yet. See

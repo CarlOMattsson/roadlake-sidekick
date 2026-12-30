@@ -64,7 +64,7 @@ class TriageWorld:
                 owner_id=owner_id,
                 task_id=task.id,
                 task_version=task.version,
-                task_basis=task_basis(KEYS.basis, task, trashed=False, steps=[]),
+                task_basis=task_basis(KEYS.basis, task, trashed=False, steps=[], actions=[]),
                 queue_position=position,
             )
             for position, task in enumerate(tasks)

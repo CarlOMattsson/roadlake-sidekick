@@ -3,9 +3,9 @@
 `start_triage_run`, `get_triage_batch` and `submit_triage_verdicts` are the model's. They need
 `tasks:propose` and change no Task. `get_triage_run` opens the owner's review and is the only model
 tool of the run with a view, since a second view would replace the open one. Everything that
-touches a Task (`decide_triage_item`, `undo_triage_decision`) and every state change of the run
-from the app (`finish_triage_run`) is hidden from the model and takes a decision ticket bound to
-what the owner was shown.
+touches a Task (`decide_triage_item`, `approve_triage_group`, `undo_triage_decision`) and every
+state change of the run from the app (`finish_triage_run`) is hidden from the model and takes a
+decision ticket bound to what the owner was shown.
 """
 
 from __future__ import annotations
@@ -23,9 +23,12 @@ from sidekick.mcp.annotations import DESTRUCTIVE, READ, WRITE
 from sidekick.mcp.change_source import REQUIRES_APP_META
 from sidekick.mcp.correlation import request_correlation_id_or_new
 from sidekick.mcp.decision_ticket import (
+    DEVICE_CLIENT_PREFIX,
     TICKET_REQUIRED_META,
     DecisionTicket,
     TicketEntry,
+    decision_action,
+    request_client_id,
     ticket_binding,
 )
 from sidekick.mcp.idempotency import IdempotencyKey
@@ -33,6 +36,7 @@ from sidekick.mcp.reschedule import RescheduleWhen, target_day
 from sidekick.mcp.results import card_result, output_schema, result
 from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.tool_context import ToolContext
+from sidekick.shared.errors import PermissionDeniedError
 from sidekick.shared.types import MAX_CURSOR_LENGTH, Actor
 from sidekick.structured.triage_records import (
     TriageBatchOutput,
@@ -41,6 +45,8 @@ from sidekick.structured.triage_records import (
     TriageChapterOutput,
     TriageDecisionOutput,
     TriageFinalVerdict,
+    TriageGroupRecord,
+    TriageGroupRowInput,
     TriageItemOutput,
     TriageRowRecord,
     TriageRunOutput,
@@ -64,7 +70,9 @@ from sidekick.structured.triage_views import (
 )
 from sidekick.triage.application.common import UNDECIDABLE, WRITE_SCOPE
 from sidekick.triage.application.decisions import OwnerChoice
+from sidekick.triage.application.groups import MIN_GROUP_SIZE, GroupApproval
 from sidekick.triage.domain.codes import Chapter, FinalVerdict, Scope
+from sidekick.triage.domain.run import MAX_GROUP_SIZE
 
 MAX_BATCH = 25
 # The states the owner can move a run to, from each state it is shown in.
@@ -88,6 +96,12 @@ _UNDO_META = {
     REQUIRES_APP_META: True,
     TICKET_REQUIRED_META: True,
     **ticket_binding("decision_id", "expected_version"),
+}
+_GROUP_META = {
+    REQUIRES_APP_META: True,
+    TICKET_REQUIRED_META: True,
+    # A group ticket exists for the desktop alone, and each group has its own.
+    **ticket_binding("group_digest", "group_digest", "surface"),
 }
 _FINISH_META = {
     REQUIRES_APP_META: True,
@@ -122,15 +136,21 @@ INVESTIGATION_GUIDE = (
     "drop (no longer relevant), let_go (gone quiet), merge (duplicate of merge_into_task_id; only "
     "this one is archived, the other is not changed), keep, waiting, question (you cannot tell). "
     "done, drop, let_go and merge need a reason. State still_open and doubts ([] if none). short "
-    "and evidence in your own words, never quotes; sources are https links. Then pass_number 2: "
-    "judge the closing rows afresh. Then finish=true and get_triage_run. Only the owner approves."
+    "and evidence in your own words, never quotes; sources are https links. Then fetch "
+    "get_triage_batch pass_number 2 and judge its closing rows afresh, with its seen. Then "
+    "finish=true and get_triage_run. Only the owner approves."
 )
 CHAPTER_DESCRIPTION = "App-only. The rows of one part of a chapter, with their decision tickets."
 ITEM_DESCRIPTION = "App-only. One row in full, with the Task's note, steps and every pass."
 DECIDE_DESCRIPTION = (
     "App-only. The owner approves, changes or rejects one row, as shown (item_digest)."
 )
-UNDO_DESCRIPTION = "App-only. The owner takes back one decision, all of it or nothing."
+GROUP_DESCRIPTION = (
+    "App-only, on a desktop. The owner approves the rows of a chapter's group, all or none."
+)
+UNDO_DESCRIPTION = (
+    "App-only. The owner takes back one decision, all of it or nothing unless skip_changed."
+)
 FINISH_DESCRIPTION = "App-only. The owner ends the investigation, closes or cancels the run."
 POLL_DESCRIPTION = "App-only. Which kinds of record changed since the cursor."
 
@@ -210,9 +230,27 @@ def _row_tickets(
                 str(row.outcome.decision_version),
             )
             for row in rows
-            if row.outcome is not None
+            if row.outcome is not None and not row.outcome.decision_undone
         ]
-    return entries
+    # The rows of a group share their decision: one undo ticket for it.
+    return list(dict.fromkeys(entries))
+
+
+def _group_tickets(group: TriageGroupRecord | None) -> list[TicketEntry]:
+    """The ticket of the offered group; there is none unless the desktop may approve it."""
+
+    if group is None:
+        return []
+    action = decision_action("approve_triage_group", "desktop")
+    return [TicketEntry(action, group.digest, group.digest)]
+
+
+def _surface_of(ctx: ToolContext, asked: TriageSurface) -> TriageSurface:
+    """A paired phone or watch is never a desktop, whatever it sends. For a Claude host the
+    server has nothing but what the app reports of the host's platform."""
+
+    client = (ctx.client_id or request_client_id)()
+    return "other" if client.startswith(DEVICE_CLIENT_PREFIX) else asked
 
 
 def _register_start(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -329,9 +367,10 @@ def _register_chapter(mcp: FastMCP, ctx: ToolContext) -> None:
     ) -> ToolResult:
         actor = ctx.actor_provider()
         view = ctx.container.triage.review.chapter(actor, run_id, Chapter(chapter), part)
-        output = chapter_output(view, surface, actor.scopes)
+        output = chapter_output(view, _surface_of(ctx, surface), actor.scopes)
         reply = card_result(output.model_dump(mode="json"), f"{len(output.rows)} rows.")
-        return ctx.with_tickets(reply, _row_tickets(actor, output.run, output.rows))
+        tickets = _row_tickets(actor, output.run, output.rows) + _group_tickets(output.group)
+        return ctx.with_tickets(reply, tickets)
 
 
 def _register_item(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -398,6 +437,54 @@ def _register_decide(mcp: FastMCP, ctx: ToolContext) -> None:
         return ctx.with_tickets(reply, _row_tickets(actor, output.run, output.rows))
 
 
+def _register_group(mcp: FastMCP, ctx: ToolContext) -> None:
+    @mcp.tool(
+        name="approve_triage_group",
+        description=GROUP_DESCRIPTION,
+        output_schema=output_schema(TriageDecisionOutput),
+        annotations=WRITE,
+        app=_APP_ONLY,
+        meta=_GROUP_META,
+    )
+    @ctx.instrument("approve_triage_group")
+    def approve_triage_group(
+        run_id: UUID,
+        chapter: TriageChapter,
+        part: Annotated[int, Field(ge=1)],
+        group_digest: _Digest,
+        rows: Annotated[
+            list[TriageGroupRowInput],
+            Field(min_length=MIN_GROUP_SIZE, max_length=MAX_GROUP_SIZE),
+        ],
+        confirmed_count: Annotated[int, Field(ge=MIN_GROUP_SIZE, le=MAX_GROUP_SIZE)],
+        shown_example_ids: Annotated[list[UUID], Field(min_length=1, max_length=3)],
+        surface: Literal["desktop"],
+        idempotency_key: IdempotencyKey,
+        decision_ticket: DecisionTicket = None,
+    ) -> ToolResult:
+        del decision_ticket  # checked before the tool runs
+        if _surface_of(ctx, surface) != "desktop":
+            raise PermissionDeniedError("a group is approved on a desktop")
+        actor = ctx.actor_provider()
+        view = ctx.container.triage.decisions.approve_group(
+            actor,
+            GroupApproval(
+                run_id=run_id,
+                chapter=Chapter(chapter),
+                part=part,
+                group_digest=group_digest,
+                rows=tuple((row.item_id, row.item_digest) for row in rows),
+                confirmed_count=confirmed_count,
+                shown_example_ids=tuple(shown_example_ids),
+            ),
+            idempotency_key=idempotency_key,
+            correlation_id=request_correlation_id_or_new(),
+        )
+        output = decision_output(view, actor.scopes)
+        reply = card_result(output.model_dump(mode="json"), f"Approved {len(output.rows)} rows.")
+        return ctx.with_tickets(reply, _row_tickets(actor, output.run, output.rows))
+
+
 def _register_undo(mcp: FastMCP, ctx: ToolContext) -> None:
     @mcp.tool(
         name="undo_triage_decision",
@@ -412,6 +499,7 @@ def _register_undo(mcp: FastMCP, ctx: ToolContext) -> None:
         decision_id: UUID,
         expected_version: _Version,
         idempotency_key: IdempotencyKey,
+        skip_changed: bool = False,
         decision_ticket: DecisionTicket = None,
     ) -> ToolResult:
         del decision_ticket  # checked before the tool runs
@@ -420,6 +508,7 @@ def _register_undo(mcp: FastMCP, ctx: ToolContext) -> None:
             actor,
             decision_id,
             expected_version,
+            skip_changed=skip_changed,
             idempotency_key=idempotency_key,
             correlation_id=request_correlation_id_or_new(),
         )
@@ -486,6 +575,7 @@ _REGISTRARS = (
     _register_chapter,
     _register_item,
     _register_decide,
+    _register_group,
     _register_undo,
     _register_finish,
     _register_poll,
@@ -499,6 +589,7 @@ TRIAGE_TOOL_NAMES = (
     "get_triage_chapter",
     "get_triage_item",
     "decide_triage_item",
+    "approve_triage_group",
     "undo_triage_decision",
     "finish_triage_run",
     "poll_changes",

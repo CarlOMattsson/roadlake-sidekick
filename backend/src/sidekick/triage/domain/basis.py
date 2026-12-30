@@ -14,7 +14,7 @@ from uuid import UUID
 from sidekick.automations.domain.fingerprints import derive_key, keyed_hash
 from sidekick.library.domain.naming import normalise_url
 from sidekick.tasks.domain.task import Task
-from sidekick.work.domain.steps import Step
+from sidekick.work.domain.steps import Action, Step
 
 BASIS_PURPOSE = "triage_basis"
 SOURCE_PURPOSE = "triage_source"
@@ -42,13 +42,17 @@ def _identifier(value: UUID | None) -> str | None:
     return None if value is None else str(value)
 
 
-def task_basis(key: bytes, task: Task, *, trashed: bool, steps: Iterable[Step]) -> str:
-    """Digest of what a verdict was about: the Task's content and the status of its Steps.
+def task_basis(
+    key: bytes, task: Task, *, trashed: bool, steps: Iterable[Step], actions: Iterable[Action]
+) -> str:
+    """Digest of what a verdict was about: the Task's content, its Steps and their Actions.
 
     A row is fresh while this is unchanged. The version is no substitute: a new Step leaves it
     alone, and a card dragged on the board raises it although nothing changed. Board rank, review
-    marks, reminders and `updated_at` are therefore left out. `steps` are the Task's Steps that
-    are not in the trash.
+    marks, reminders and `updated_at` are therefore left out, and so is the order of Steps and
+    Actions. `steps` are the Task's Steps that are not in the trash; `actions` are the Actions of
+    those of them that are not archived, the ones in the trash or the archive left out. Closing
+    the Task closes these, so one added or reworded since makes the row stale.
     """
 
     content = {
@@ -72,11 +76,23 @@ def task_basis(key: bytes, task: Task, *, trashed: bool, steps: Iterable[Step]) 
         "archived": task.archived_at is not None,
         "trashed": trashed,
         "steps": sorted(
-            [str(step.id), step.status.value, step.archived_at is not None] for step in steps
+            [str(step.id), step.status.value, step.archived_at is not None, step.title]
+            for step in steps
+        ),
+        "actions": sorted(
+            [str(action.id), str(action.step_id), action.status.value, action.title]
+            for action in actions
         ),
     }
     canonical = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return keyed_hash(key, canonical)
+
+
+def seen_mark(key: bytes, item_id: UUID, pass_number: int, basis: str) -> str:
+    """What a batch hands out with a row and a verdict sends back. It holds the row and the pass,
+    so a later pass needs its own batch: the mark of an earlier one does not fit."""
+
+    return keyed_hash(key, "triage_seen", str(item_id), str(pass_number), basis)
 
 
 def source_digest(key: bytes, owner_id: UUID, url: str) -> str:

@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 
 import { buttonClass } from "../../mcp-apps/ui/button";
 import type { TriageActions } from "./triage-actions";
+import { inGroup } from "./triage-group";
 import type { TriageLabels } from "./triage-labels";
 import { approvable, decidable, isDecided, readFirst } from "./triage-model";
 import type { TriageState } from "./triage-state";
@@ -106,7 +107,9 @@ export function TriageRowItem({
                 {row.state === "changed" ? ` · ${t.yourChoice}` : ""}
               </span>
             </span>
-            {undoable ? (
+            {inGroup(row) ? (
+              <span className="triage-quiet">{t.inGroup}</span>
+            ) : undoable ? (
               <button
                 type="button"
                 className={buttonClass("quiet", "sk-btn--compact")}

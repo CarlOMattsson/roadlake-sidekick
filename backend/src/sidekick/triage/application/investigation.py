@@ -31,7 +31,7 @@ from sidekick.triage.application.views import (
     SubmitResult,
     SubmitView,
 )
-from sidekick.triage.domain.basis import TriageKeys, task_basis
+from sidekick.triage.domain.basis import TriageKeys, seen_mark, task_basis
 from sidekick.triage.domain.codes import RunState, Scope, Verdict
 from sidekick.triage.domain.errors import Refusal, RunAlreadyOpenError, TriageRefusedError
 from sidekick.triage.domain.item import Assessment, TriageItem
@@ -198,7 +198,11 @@ class TriageInvestigationService:
                     task_id=task.id,
                     task_version=task.version,
                     task_basis=task_basis(
-                        self.keys.basis, task, trashed=False, steps=states[task.id].steps
+                        self.keys.basis,
+                        task,
+                        trashed=False,
+                        steps=states[task.id].steps,
+                        actions=states[task.id].actions,
                     ),
                     queue_position=position,
                 )
@@ -283,11 +287,17 @@ class TriageInvestigationService:
                 views.append(
                     BatchRowView(
                         item=row,
-                        seen=task_basis(
+                        seen=seen_mark(
                             self.keys.basis,
-                            task_state.task,
-                            trashed=False,
-                            steps=task_state.steps,
+                            row.id,
+                            pass_number,
+                            task_basis(
+                                self.keys.basis,
+                                task_state.task,
+                                trashed=False,
+                                steps=task_state.steps,
+                                actions=task_state.actions,
+                            ),
                         ),
                         state=task_state,
                         project_title=projects.get(project_id) if project_id else None,
@@ -476,9 +486,9 @@ class TriageInvestigationService:
             return "unknown_item"
         if len(item.passes) != pass_number - 1:
             return "wrong_pass"
-        # The verdict is only as good as the content it was formed on.
+        # The verdict is only as good as the content it was formed on, in this pass.
         current = context.basis(item.task_id)
-        if current is None or row.seen != current:
+        if current is None or row.seen != seen_mark(self.keys.basis, item.id, pass_number, current):
             return "task_changed"
         try:
             assessment = build_assessment(

@@ -57,6 +57,7 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
         "get_triage_chapter",
         "get_triage_item",
         "decide_triage_item",
+        "approve_triage_group",
         "undo_triage_decision",
         "finish_triage_run",
         "poll_changes",

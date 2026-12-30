@@ -24,6 +24,7 @@ from sidekick.shared.errors.core import (
     SidekickError,
     SidekickErrorReason,
 )
+from sidekick.triage.domain.errors import RowsStoppedError
 
 # One fixed English sentence per closed SidekickError reason, appended to the error text.
 REASON_ADVICE: dict[SidekickErrorReason, str] = {
@@ -170,6 +171,9 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
     "triage_question": "The row is a question: the owner answers it by choosing what to do.",
     "triage_merge_unavailable": (
         "The task to merge into is closed, gone or itself being merged, so nothing was written."
+    ),
+    "triage_group_changed": (
+        "The group is not as it was offered, so nothing was approved. Read the chapter again."
     ),
     "own_device": (
         "A device does not revoke itself. Revoke it from another device or from Claude, "
@@ -382,6 +386,11 @@ def error_result(error: Exception) -> ToolResult:
     }
     if reason is not None:
         structured_content["reason"] = reason
+    if isinstance(error, RowsStoppedError) and error.stopped:
+        # Row ids and fixed codes, never any text of a row.
+        structured_content["stopped_rows"] = [
+            {"item_id": str(item_id), "why": why} for item_id, why in error.stopped
+        ]
     if current_version is not None:
         # A bare number, so the caller can read once and retry at it; never any text of the record.
         structured_content["current_version"] = current_version

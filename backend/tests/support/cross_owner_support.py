@@ -123,6 +123,9 @@ TOOL_PARAM_KIND: dict[tuple[str, str], str] = {
     ("get_triage_item", "item_id"): "triage_item",
     ("decide_triage_item", "item_id"): "triage_item",
     # The Library's sources are not shopping items.
+    ("approve_triage_group", "run_id"): "triage_run",
+    ("approve_triage_group", "item_id"): "triage_item",
+    ("approve_triage_group", "shown_example_ids"): "triage_item",
     ("get_library_item", "item_id"): "library_item",
     ("process_library_capture", "item_id"): "library_item",
     ("update_library_item", "item_id"): "library_item",

@@ -34,7 +34,9 @@ LIBRARY_AND_REVIEW_APP_TOOLS = frozenset(
 )
 
 # The owner's side of a triage run: each writes, and takes a ticket beside the app's mark.
-TRIAGE_APP_TOOLS = frozenset({"decide_triage_item", "undo_triage_decision", "finish_triage_run"})
+TRIAGE_APP_TOOLS = frozenset(
+    {"approve_triage_group", "decide_triage_item", "undo_triage_decision", "finish_triage_run"}
+)
 
 # Every tool the server refuses unless the request comes from the app: the decisions above, the
 # Journal photo tools, which take or return the bytes of a photo, and the two report tools that move

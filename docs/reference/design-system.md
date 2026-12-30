@@ -508,6 +508,12 @@ never a card's text. The view has one card (`FlipCard`), "3 kvar" with a thin ba
 - **A press is about what has been seen.** What decides something acts only when the text it is about has stood unchanged for a
   moment (`useSettled`: 600 ms, 350 ms in a list that is worked through). An earlier press is the second half of a double press, or was
   aimed at what stood there before: it is dropped without a word and not kept for later.
+- **Many at once.** Approving many rows takes two pages. The first has the counts by outcome, three examples in full and every row by name,
+  and its way on stands last; the second asks one question and repeats the counts. An outcome that takes something away without its being
+  done (let go, merge) stands on a tinted line with its consequence. What the owner sees is what was read when the page opened: a later
+  change stops the approval instead of changing the page. No key of the room leads through, a held Enter presses once (`useOnePress`), and
+  the focus lands on the heading, never on an answer. It is offered only where `surfaceOf` (`group-surface.ts`) says that this is a
+  computer; every doubt means row by row.
 - **Layers and keys.** While a menu, a sheet, a form or a question is open over a room, the room's shortcuts rest, wherever
   the focus is. `KeyScope` with `onEscape` marks itself as such a layer; another element says `data-key-layer`.
 - **Verification.** Build with `npm run build:mcp-app`, run the Vitest view tests and the layout tests on the sandboxed host

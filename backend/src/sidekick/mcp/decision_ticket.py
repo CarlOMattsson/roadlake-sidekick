@@ -68,6 +68,8 @@ _VERSION: Final = "v1"
 _KEY_LABEL: Final = b"sidekick/owner-decision-ticket/v1"
 _MAX_TICKET_CHARS: Final = 160
 _STDIO_CLIENT: Final = "stdio"
+DEVICE_CLIENT_PREFIX: Final = "companion:"
+"""What the client id of a paired device starts with (`companion.device_gateway`)."""
 
 DecisionTicket = Annotated[
     str | None,

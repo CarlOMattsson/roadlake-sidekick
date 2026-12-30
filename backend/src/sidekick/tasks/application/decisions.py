@@ -279,10 +279,17 @@ class TaskDecisionService:
         self.store = tasks.store
 
     def lock_in_session(self, session: TxSession, actor: Actor, task_ids: Iterable[UUID]) -> None:
-        """Lock these Tasks in id order, before one transaction decides or undoes several."""
+        """Lock these Tasks in id order, then the Steps and Actions of each, before one
+        transaction decides or undoes them: what it reads after this holds until the commit."""
 
         actor.require("tasks:write")
-        self.store.lock_tasks(session, actor.user_id, task_ids)
+        locked = self.store.lock_tasks(session, actor.user_id, task_ids)
+        closer = self.tasks.step_closer
+        if closer is None:
+            return
+        tasks = self.store.list_tasks_by_ids(session, actor.user_id, tuple(locked))
+        for task in sorted(tasks, key=lambda task: task.id):
+            closer.lock(session, task=task)
 
     def apply_in_session(
         self,

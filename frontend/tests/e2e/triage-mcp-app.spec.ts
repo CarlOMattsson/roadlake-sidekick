@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
   test,
@@ -10,53 +9,22 @@ import {
 import { TriageServer } from "../fixtures/triage-server";
 import {
   deliverToolResult,
-  effectiveTargetSizes,
   openSimulatedApp,
   readBuiltApp,
   settled,
   simulatedHostState,
   waitForAppInitialized,
-  type AppLocale,
 } from "./mcp-host-fixture";
+import {
+  fitsAndPasses,
+  openReview,
+  outside,
+  type Look,
+} from "./triage-review-fixture";
 
 // The review of a triage run in the SIMULATED host, over a made-up server that remembers what is decided. It shows
 // that the built app can be worked through by keys alone and by pointer alone, and how it is drawn at the widths of a
 // phone, a side panel and a large window. It is not a real Claude host, and no real phone.
-
-type Look = {
-  width: number;
-  height?: number;
-  locale?: AppLocale;
-  theme?: "light" | "dark";
-  mode?: "inline" | "fullscreen";
-};
-
-async function openReview(
-  page: Page,
-  server: TriageServer,
-  { width, height = 800, locale = "sv", theme = "light", mode }: Look,
-) {
-  const touch = width < 600;
-  const opened = await openSimulatedApp(page, {
-    resource: readBuiltApp("sidekick", locale),
-    width,
-    height,
-    hostCapabilities: { serverTools: {}, message: {}, openLinks: {} },
-    hostContext: {
-      theme,
-      displayMode: mode ?? "fullscreen",
-      availableDisplayModes: ["inline", "fullscreen"],
-      toolInfo: { tool: { name: "get_triage_run" } },
-      deviceCapabilities: { touch, hover: !touch },
-    },
-    replies: {},
-    forwardToolCall: (name, args) => Promise.resolve(server.handle(name, args)),
-  });
-  await waitForAppInitialized(page);
-  await deliverToolResult(page, server.overview());
-  await settled(opened.app);
-  return opened;
-}
 
 type Row = ReturnType<TriageServer["row"]>;
 
@@ -432,20 +400,6 @@ test("Work leads to the review, and Back leads home again", async ({
   await expect(row).toBeVisible();
 });
 
-/** The controls whose touch area is under 44 px, with its size. */
-async function smallTargets(scope: Locator): Promise<string[]> {
-  const controls = scope.locator(
-    ":is(button, a, input, [role=menuitemradio]):visible",
-  );
-  const sizes = await effectiveTargetSizes(controls);
-  const names = await controls.evaluateAll((all) =>
-    all.map((one) => `${one.className} ${one.textContent}`),
-  );
-  return sizes.flatMap(({ width, height }, at) =>
-    Math.min(width, height) < 43.5 ? [`${names[at]} ${width}x${height}`] : [],
-  );
-}
-
 const LOOKS: readonly Look[] = [
   { width: 320, locale: "en", theme: "dark" },
   { width: 390, locale: "sv", theme: "light" },
@@ -466,25 +420,7 @@ for (const look of LOOKS)
       "data-layout",
       look.width >= 700 ? "wide" : "narrow",
     );
-    const check = async () => {
-      await settled(app);
-      expect(
-        await app
-          .locator("html")
-          .evaluate((html) => html.scrollWidth - html.clientWidth),
-      ).toBeLessThanOrEqual(0);
-      if (look.width < 600) expect(await smallTargets(review)).toEqual([]);
-      const found = await new AxeBuilder({ page })
-        .include("iframe")
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-        .analyze();
-      expect(
-        found.violations.map((one) => [
-          one.id,
-          one.nodes.map((node) => node.html.slice(0, 160)),
-        ]),
-      ).toEqual([]);
-    };
+    const check = () => fitsAndPasses(page, app, review, look.width);
     await check();
     // A row to approve, a question with its choices, and one that cannot be decided.
     await toggles(app).nth(0).click();
@@ -507,20 +443,7 @@ test("text at 200 % breaks over lines and hides nothing", async ({ page }) => {
   });
   await toggles(app).first().click();
   await settled(app);
-  expect(
-    await app
-      .locator(".triage")
-      .evaluate((root) =>
-        [...root.querySelectorAll<HTMLElement>("*")]
-          .filter(
-            (one) =>
-              one.checkVisibility() &&
-              !one.closest(".work-visually-hidden") &&
-              one.getBoundingClientRect().right > window.innerWidth + 1,
-          )
-          .map((one) => one.className),
-      ),
-  ).toEqual([]);
+  expect(await outside(app.locator(".triage"))).toEqual([]);
   await expect(app.getByRole("button", { name: /^Godkänn/ })).toBeVisible();
 });
 

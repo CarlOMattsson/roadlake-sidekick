@@ -56532,6 +56532,60 @@
           "title": "Chapter",
           "type": "string"
         },
+        "group": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "What one yes of the owner may approve in this part: the rows, in the order shown, and the\nones to show in full first. `left_out_item_ids` wait too but are read one by one.",
+              "properties": {
+                "digest": {
+                  "title": "Digest",
+                  "type": "string"
+                },
+                "example_item_ids": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "title": "Example Item Ids",
+                  "type": "array"
+                },
+                "item_ids": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "title": "Item Ids",
+                  "type": "array"
+                },
+                "left_out_item_ids": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "title": "Left Out Item Ids",
+                  "type": "array"
+                },
+                "rejected_warning": {
+                  "title": "Rejected Warning",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "digest",
+                "item_ids",
+                "example_item_ids",
+                "left_out_item_ids",
+                "rejected_warning"
+              ],
+              "title": "TriageGroupRecord",
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "part": {
           "title": "Part",
           "type": "integer"
@@ -56625,6 +56679,22 @@
                         "title": "Decision Id",
                         "type": "string"
                       },
+                      "decision_item_count": {
+                        "title": "Decision Item Count",
+                        "type": "integer"
+                      },
+                      "decision_kind": {
+                        "enum": [
+                          "single",
+                          "group"
+                        ],
+                        "title": "Decision Kind",
+                        "type": "string"
+                      },
+                      "decision_undone": {
+                        "title": "Decision Undone",
+                        "type": "boolean"
+                      },
                       "decision_version": {
                         "title": "Decision Version",
                         "type": "integer"
@@ -56692,6 +56762,9 @@
                     "required": [
                       "decision_id",
                       "decision_version",
+                      "decision_kind",
+                      "decision_item_count",
+                      "decision_undone",
                       "final_verdict",
                       "merge_into",
                       "decided_at"
@@ -57064,7 +57137,7 @@
               },
               "task": {
                 "additionalProperties": false,
-                "description": "The Task as it is now. Everything but the id is null when it can no longer be read.",
+                "description": "The Task as it is now. `available` says whether it has a page: not once it is archived, as\nafter a drop, let go or merge. Everything but the id is null when it can no longer be read.",
                 "properties": {
                   "available": {
                     "title": "Available",
@@ -57370,7 +57443,8 @@
         "part",
         "parts",
         "surface",
-        "rows"
+        "rows",
+        "group"
       ],
       "title": "TriageChapterOutput",
       "type": "object"
@@ -57584,6 +57658,22 @@
                       "title": "Decision Id",
                       "type": "string"
                     },
+                    "decision_item_count": {
+                      "title": "Decision Item Count",
+                      "type": "integer"
+                    },
+                    "decision_kind": {
+                      "enum": [
+                        "single",
+                        "group"
+                      ],
+                      "title": "Decision Kind",
+                      "type": "string"
+                    },
+                    "decision_undone": {
+                      "title": "Decision Undone",
+                      "type": "boolean"
+                    },
                     "decision_version": {
                       "title": "Decision Version",
                       "type": "integer"
@@ -57651,6 +57741,9 @@
                   "required": [
                     "decision_id",
                     "decision_version",
+                    "decision_kind",
+                    "decision_item_count",
+                    "decision_undone",
                     "final_verdict",
                     "merge_into",
                     "decided_at"
@@ -58023,7 +58116,7 @@
             },
             "task": {
               "additionalProperties": false,
-              "description": "The Task as it is now. Everything but the id is null when it can no longer be read.",
+              "description": "The Task as it is now. `available` says whether it has a page: not once it is archived, as\nafter a drop, let go or merge. Everything but the id is null when it can no longer be read.",
               "properties": {
                 "available": {
                   "title": "Available",
@@ -58621,6 +58714,22 @@
                         "title": "Decision Id",
                         "type": "string"
                       },
+                      "decision_item_count": {
+                        "title": "Decision Item Count",
+                        "type": "integer"
+                      },
+                      "decision_kind": {
+                        "enum": [
+                          "single",
+                          "group"
+                        ],
+                        "title": "Decision Kind",
+                        "type": "string"
+                      },
+                      "decision_undone": {
+                        "title": "Decision Undone",
+                        "type": "boolean"
+                      },
                       "decision_version": {
                         "title": "Decision Version",
                         "type": "integer"
@@ -58688,6 +58797,9 @@
                     "required": [
                       "decision_id",
                       "decision_version",
+                      "decision_kind",
+                      "decision_item_count",
+                      "decision_undone",
                       "final_verdict",
                       "merge_into",
                       "decided_at"
@@ -59060,7 +59172,7 @@
               },
               "task": {
                 "additionalProperties": false,
-                "description": "The Task as it is now. Everything but the id is null when it can no longer be read.",
+                "description": "The Task as it is now. `available` says whether it has a page: not once it is archived, as\nafter a drop, let go or merge. Everything but the id is null when it can no longer be read.",
                 "properties": {
                   "available": {
                     "title": "Available",
@@ -59350,17 +59462,1052 @@
           ],
           "title": "TriageRunRecord",
           "type": "object"
+        },
+        "skipped_item_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Skipped Item Ids",
+          "type": "array"
         }
       },
       "required": [
         "run",
         "rows",
-        "decision"
+        "decision",
+        "skipped_item_ids"
       ],
       "title": "TriageDecisionOutput",
       "type": "object"
     },
     "title": "Besluta om rad"
+  },
+  {
+    "_meta": {
+      "com.roadlake.sidekick/decisionTicketBinding": {
+        "action": "surface",
+        "digest": "group_digest",
+        "object": "group_digest"
+      },
+      "com.roadlake.sidekick/decisionTicketRequired": true,
+      "com.roadlake.sidekick/requiresApp": true,
+      "ui": {
+        "visibility": [
+          "app"
+        ]
+      }
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Godk\u00e4nn grupp av rader"
+    },
+    "description": "App-only, on a desktop. The owner approves the rows of a chapter's group, all or none.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chapter": {
+          "enum": [
+            "check_yourself",
+            "already_answered",
+            "replaced",
+            "moment_passed",
+            "quiet",
+            "someone_else",
+            "no_longer_relevant",
+            "stays"
+          ],
+          "type": "string"
+        },
+        "confirmed_count": {
+          "maximum": 25,
+          "minimum": 2,
+          "type": "integer"
+        },
+        "decision_ticket": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "App only. The proof the app got with the data it shows; never write one yourself."
+        },
+        "group_digest": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "type": "string"
+        },
+        "part": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": false,
+            "description": "One row of the group as the owner was shown it.",
+            "properties": {
+              "item_digest": {
+                "maxLength": 64,
+                "minLength": 64,
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "item_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item_id",
+              "item_digest"
+            ],
+            "type": "object"
+          },
+          "maxItems": 25,
+          "minItems": 2,
+          "type": "array"
+        },
+        "run_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "shown_example_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "type": "array"
+        },
+        "surface": {
+          "const": "desktop",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "chapter",
+        "part",
+        "group_digest",
+        "rows",
+        "confirmed_count",
+        "shown_example_ids",
+        "surface",
+        "idempotency_key"
+      ],
+      "type": "object"
+    },
+    "name": "approve_triage_group",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            },
+            "item_count": {
+              "title": "Item Count",
+              "type": "integer"
+            },
+            "kind": {
+              "enum": [
+                "single",
+                "group"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "undone": {
+              "title": "Undone",
+              "type": "boolean"
+            },
+            "version": {
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "version",
+            "kind",
+            "item_count",
+            "undone"
+          ],
+          "title": "TriageDecisionRecord",
+          "type": "object"
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "blocked": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "run_not_ready",
+                      "stale",
+                      "unavailable",
+                      "question",
+                      "repeating",
+                      "merge_unavailable"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Blocked"
+              },
+              "chapter": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "check_yourself",
+                      "already_answered",
+                      "replaced",
+                      "moment_passed",
+                      "quiet",
+                      "someone_else",
+                      "no_longer_relevant",
+                      "stays"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Chapter"
+              },
+              "digest": {
+                "title": "Digest",
+                "type": "string"
+              },
+              "example": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "strongest",
+                      "typical",
+                      "weakest"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Example"
+              },
+              "item_id": {
+                "format": "uuid",
+                "title": "Item Id",
+                "type": "string"
+              },
+              "outcome": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "What the owner decided. `final_verdict` is null for a rejected row.",
+                    "properties": {
+                      "decided_at": {
+                        "format": "date-time",
+                        "title": "Decided At",
+                        "type": "string"
+                      },
+                      "decision_id": {
+                        "format": "uuid",
+                        "title": "Decision Id",
+                        "type": "string"
+                      },
+                      "decision_item_count": {
+                        "title": "Decision Item Count",
+                        "type": "integer"
+                      },
+                      "decision_kind": {
+                        "enum": [
+                          "single",
+                          "group"
+                        ],
+                        "title": "Decision Kind",
+                        "type": "string"
+                      },
+                      "decision_undone": {
+                        "title": "Decision Undone",
+                        "type": "boolean"
+                      },
+                      "decision_version": {
+                        "title": "Decision Version",
+                        "type": "integer"
+                      },
+                      "final_verdict": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "done",
+                              "drop",
+                              "let_go",
+                              "merge",
+                              "keep",
+                              "waiting",
+                              "move"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Final Verdict"
+                      },
+                      "merge_into": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "available": {
+                                "title": "Available",
+                                "type": "boolean"
+                              },
+                              "task_id": {
+                                "format": "uuid",
+                                "title": "Task Id",
+                                "type": "string"
+                              },
+                              "title": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "title": "Title"
+                              }
+                            },
+                            "required": [
+                              "task_id",
+                              "title",
+                              "available"
+                            ],
+                            "title": "TriageMergeTargetRecord",
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "decision_id",
+                      "decision_version",
+                      "decision_kind",
+                      "decision_item_count",
+                      "decision_undone",
+                      "final_verdict",
+                      "merge_into",
+                      "decided_at"
+                    ],
+                    "title": "TriageOutcomeRecord",
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "part": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Part"
+              },
+              "position": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Position"
+              },
+              "proposal": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "The assistant's verdict. The text fields are null once the run's text has been erased.",
+                    "properties": {
+                      "contact_id": {
+                        "anyOf": [
+                          {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Contact Id"
+                      },
+                      "contact_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Contact Name"
+                      },
+                      "doubts": {
+                        "items": {
+                          "enum": [
+                            "no_direct_evidence",
+                            "conflicting_evidence",
+                            "inferred_from_silence",
+                            "old_evidence",
+                            "identity_unclear",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "title": "Doubts",
+                        "type": "array"
+                      },
+                      "evidence": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Evidence"
+                      },
+                      "evidence_on": {
+                        "anyOf": [
+                          {
+                            "format": "date",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Evidence On"
+                      },
+                      "follow_up_on": {
+                        "anyOf": [
+                          {
+                            "format": "date",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Follow Up On"
+                      },
+                      "merge_into": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "available": {
+                                "title": "Available",
+                                "type": "boolean"
+                              },
+                              "task_id": {
+                                "format": "uuid",
+                                "title": "Task Id",
+                                "type": "string"
+                              },
+                              "title": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "title": "Title"
+                              }
+                            },
+                            "required": [
+                              "task_id",
+                              "title",
+                              "available"
+                            ],
+                            "title": "TriageMergeTargetRecord",
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "next_step": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Next Step"
+                      },
+                      "passes": {
+                        "title": "Passes",
+                        "type": "integer"
+                      },
+                      "person_label": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Person Label"
+                      },
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "already_answered",
+                              "replaced",
+                              "moment_passed",
+                              "quiet",
+                              "someone_else",
+                              "no_longer_relevant"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Reason"
+                      },
+                      "short": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Short"
+                      },
+                      "sources": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "mail",
+                                "calendar",
+                                "chat",
+                                "web",
+                                "api",
+                                "share",
+                                "sidekick"
+                              ],
+                              "title": "Kind",
+                              "type": "string"
+                            },
+                            "title": {
+                              "title": "Title",
+                              "type": "string"
+                            },
+                            "url": {
+                              "title": "Url",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "url",
+                            "kind"
+                          ],
+                          "title": "TriageSourceRecord",
+                          "type": "object"
+                        },
+                        "title": "Sources",
+                        "type": "array"
+                      },
+                      "still_open": {
+                        "title": "Still Open",
+                        "type": "boolean"
+                      },
+                      "verdict": {
+                        "enum": [
+                          "done",
+                          "drop",
+                          "let_go",
+                          "merge",
+                          "keep",
+                          "waiting",
+                          "question"
+                        ],
+                        "title": "Verdict",
+                        "type": "string"
+                      },
+                      "waiting_contact_id": {
+                        "anyOf": [
+                          {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Waiting Contact Id"
+                      },
+                      "waiting_contact_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Waiting Contact Name"
+                      }
+                    },
+                    "required": [
+                      "verdict",
+                      "reason",
+                      "still_open",
+                      "doubts",
+                      "short",
+                      "evidence",
+                      "evidence_on",
+                      "person_label",
+                      "contact_id",
+                      "contact_name",
+                      "merge_into",
+                      "waiting_contact_id",
+                      "waiting_contact_name",
+                      "follow_up_on",
+                      "next_step",
+                      "sources",
+                      "passes"
+                    ],
+                    "title": "TriageProposalRecord",
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "score": {
+                "title": "Score",
+                "type": "integer"
+              },
+              "signals": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "flag": {
+                      "enum": [
+                        "let_go",
+                        "reversed_to_close",
+                        "merge_target_closing",
+                        "says_still_open",
+                        "instruction_like_text",
+                        "verdict_changed",
+                        "no_source",
+                        "judged_once",
+                        "high_priority",
+                        "on_priority_board",
+                        "future_date",
+                        "doubt",
+                        "earlier_open"
+                      ],
+                      "title": "Flag",
+                      "type": "string"
+                    },
+                    "points": {
+                      "title": "Points",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "flag",
+                    "points"
+                  ],
+                  "title": "TriageRiskSignalRecord",
+                  "type": "object"
+                },
+                "title": "Signals",
+                "type": "array"
+              },
+              "stale": {
+                "title": "Stale",
+                "type": "boolean"
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "proposed",
+                  "approved",
+                  "changed",
+                  "rejected"
+                ],
+                "title": "State",
+                "type": "string"
+              },
+              "task": {
+                "additionalProperties": false,
+                "description": "The Task as it is now. `available` says whether it has a page: not once it is archived, as\nafter a drop, let go or merge. Everything but the id is null when it can no longer be read.",
+                "properties": {
+                  "available": {
+                    "title": "Available",
+                    "type": "boolean"
+                  },
+                  "domain_name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Domain Name"
+                  },
+                  "due_at": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Due At"
+                  },
+                  "follow_up_at": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Follow Up At"
+                  },
+                  "id": {
+                    "format": "uuid",
+                    "title": "Id",
+                    "type": "string"
+                  },
+                  "not_before": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Not Before"
+                  },
+                  "priority": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Priority"
+                  },
+                  "project_title": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Project Title"
+                  },
+                  "repeats": {
+                    "title": "Repeats",
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Status"
+                  },
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Title"
+                  }
+                },
+                "required": [
+                  "id",
+                  "available",
+                  "title",
+                  "status",
+                  "priority",
+                  "due_at",
+                  "not_before",
+                  "follow_up_at",
+                  "repeats",
+                  "project_title",
+                  "domain_name"
+                ],
+                "title": "TriageTaskRecord",
+                "type": "object"
+              },
+              "version": {
+                "title": "Version",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "item_id",
+              "digest",
+              "version",
+              "state",
+              "stale",
+              "blocked",
+              "score",
+              "signals",
+              "chapter",
+              "part",
+              "position",
+              "example",
+              "task",
+              "proposal",
+              "outcome"
+            ],
+            "title": "TriageRowRecord",
+            "type": "object"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "run": {
+          "additionalProperties": false,
+          "properties": {
+            "approved": {
+              "title": "Approved",
+              "type": "integer"
+            },
+            "changed": {
+              "title": "Changed",
+              "type": "integer"
+            },
+            "closed_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Closed At"
+            },
+            "created_at": {
+              "format": "date-time",
+              "title": "Created At",
+              "type": "string"
+            },
+            "domain_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain Id"
+            },
+            "expires_at": {
+              "format": "date-time",
+              "title": "Expires At",
+              "type": "string"
+            },
+            "id": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            },
+            "not_investigated": {
+              "title": "Not Investigated",
+              "type": "integer"
+            },
+            "project_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            },
+            "proposed": {
+              "title": "Proposed",
+              "type": "integer"
+            },
+            "ready_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ready At"
+            },
+            "rejected": {
+              "title": "Rejected",
+              "type": "integer"
+            },
+            "scope": {
+              "enum": [
+                "due",
+                "all_open"
+              ],
+              "title": "Scope",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "investigating",
+                "ready",
+                "closed",
+                "cancelled",
+                "expired"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "task_total": {
+              "title": "Task Total",
+              "type": "integer"
+            },
+            "text_erased": {
+              "title": "Text Erased",
+              "type": "boolean"
+            },
+            "version": {
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "state",
+            "scope",
+            "project_id",
+            "domain_id",
+            "version",
+            "task_total",
+            "not_investigated",
+            "proposed",
+            "approved",
+            "changed",
+            "rejected",
+            "created_at",
+            "ready_at",
+            "closed_at",
+            "expires_at",
+            "text_erased"
+          ],
+          "title": "TriageRunRecord",
+          "type": "object"
+        },
+        "skipped_item_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Skipped Item Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "run",
+        "rows",
+        "decision",
+        "skipped_item_ids"
+      ],
+      "title": "TriageDecisionOutput",
+      "type": "object"
+    },
+    "title": "Godk\u00e4nn grupp av rader"
   },
   {
     "_meta": {
@@ -59383,7 +60530,7 @@
       "readOnlyHint": false,
       "title": "\u00c5ngra beslut i k\u00f6rningen"
     },
-    "description": "App-only. The owner takes back one decision, all of it or nothing.",
+    "description": "App-only. The owner takes back one decision, all of it or nothing unless skip_changed.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -59412,6 +60559,10 @@
           "maxLength": 128,
           "minLength": 8,
           "type": "string"
+        },
+        "skip_changed": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
@@ -59549,6 +60700,22 @@
                         "title": "Decision Id",
                         "type": "string"
                       },
+                      "decision_item_count": {
+                        "title": "Decision Item Count",
+                        "type": "integer"
+                      },
+                      "decision_kind": {
+                        "enum": [
+                          "single",
+                          "group"
+                        ],
+                        "title": "Decision Kind",
+                        "type": "string"
+                      },
+                      "decision_undone": {
+                        "title": "Decision Undone",
+                        "type": "boolean"
+                      },
                       "decision_version": {
                         "title": "Decision Version",
                         "type": "integer"
@@ -59616,6 +60783,9 @@
                     "required": [
                       "decision_id",
                       "decision_version",
+                      "decision_kind",
+                      "decision_item_count",
+                      "decision_undone",
                       "final_verdict",
                       "merge_into",
                       "decided_at"
@@ -59988,7 +61158,7 @@
               },
               "task": {
                 "additionalProperties": false,
-                "description": "The Task as it is now. Everything but the id is null when it can no longer be read.",
+                "description": "The Task as it is now. `available` says whether it has a page: not once it is archived, as\nafter a drop, let go or merge. Everything but the id is null when it can no longer be read.",
                 "properties": {
                   "available": {
                     "title": "Available",
@@ -60278,12 +61448,21 @@
           ],
           "title": "TriageRunRecord",
           "type": "object"
+        },
+        "skipped_item_ids": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Skipped Item Ids",
+          "type": "array"
         }
       },
       "required": [
         "run",
         "rows",
-        "decision"
+        "decision",
+        "skipped_item_ids"
       ],
       "title": "TriageDecisionOutput",
       "type": "object"

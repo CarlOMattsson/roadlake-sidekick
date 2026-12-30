@@ -23,6 +23,9 @@ const page = (at: number) => structuredClone(server.chapters[at]!);
 const opened = (): TriageState =>
   withPage(startState(server.overview()), keys[0]!, page(0));
 
+/** The decision of one row of the first section, as far as the way on needs it. */
+const made = (itemId: string) => ({ itemId, section: keys[0]! });
+
 describe("where the review stands", () => {
   it("starts on the first section with something left, on its first row", () => {
     const state = opened();
@@ -62,7 +65,7 @@ describe("where the review stands", () => {
       rows: [decided],
       run: server.run!,
     });
-    const next = advance(saved, first!.item_id);
+    const next = advance(saved, made(first!.item_id));
     expect(next.currentId).toBe(second!.item_id);
     expect(next.openId).toBe(second!.item_id);
     expect(next.focus.target).toBe("row");
@@ -71,14 +74,16 @@ describe("where the review stands", () => {
   it("stays with an owner who went on while the decision was saved", () => {
     const [first, , third] = rowsOf(opened());
     const elsewhere = standOn(opened(), third!.item_id, false);
-    expect(advance(elsewhere, first!.item_id)).toBe(elsewhere);
+    expect(advance(elsewhere, made(first!.item_id))).toBe(elsewhere);
   });
 
   it("goes to the foot when the section has nothing more to decide", () => {
     const only = page(0);
     only.rows = only.rows.slice(0, 1);
     const state = withPage(startState(server.overview()), keys[0]!, only);
-    expect(advance(state, only.rows[0]!.item_id).focus.target).toBe("foot");
+    expect(advance(state, made(only.rows[0]!.item_id)).focus.target).toBe(
+      "foot",
+    );
   });
 
   it("waits for the rows before it sends the focus to another section", () => {

@@ -2,12 +2,15 @@ import { clearWire } from "@/lib/mcp/clear-wire";
 import {
   closedField,
   currentVersionField,
+  stoppedRowsField,
+  type StoppedRow,
 } from "@/features/mcp-apps/error-fields";
 import {
   decisionTool,
   ticketKeyOf,
   ticketsFromMeta,
 } from "@/features/mcp-apps/decision-tickets";
+import { readSurface, type Surface } from "@/features/mcp-apps/group-surface";
 import { applyHostStyle } from "@/features/mcp-apps/host-style";
 import {
   appToolsEnabled,
@@ -133,22 +136,26 @@ export type HostToolResult = { structuredContent: unknown; isError: boolean };
  * A tools/call the server answered with isError. `code` is the server's closed error code
  * (for example "conflict") and `reason` its closed reason (for example "ai_budget_reached") when
  * present; the message stays generic so no backend text leaks. A stale-version conflict also names the version the
- * record has now as `currentVersion` (a bare non-negative integer, otherwise left out).
+ * record has now as `currentVersion` (a bare non-negative integer, otherwise left out), and a refusal of many rows at once
+ * the rows that stood in the way as `stoppedRows` (ids and closed codes).
  */
 export class HostToolError extends Error {
   readonly code: string | undefined;
   readonly reason: string | undefined;
   readonly currentVersion: number | undefined;
+  readonly stoppedRows: readonly StoppedRow[];
   constructor(
     code: string | undefined,
     reason?: string,
     currentVersion?: number,
+    stoppedRows: readonly StoppedRow[] = [],
   ) {
     super("Tool request failed");
     this.name = "HostToolError";
     this.code = code;
     this.reason = reason;
     this.currentVersion = currentVersion;
+    this.stoppedRows = stoppedRows;
   }
 }
 
@@ -168,6 +175,8 @@ export type HostBridge = {
    * work. Only the answer leaves the bridge, never the ticket.
    */
   holdsDecision: (name: string, args: object) => boolean;
+  /** Whether many rows may be approved at once from here, as the host and the device are now (group-surface.ts). */
+  surface: () => Surface;
   /**
    * ui/request-display-mode. Resolves the mode the host actually set, which may differ from
    * the requested one; the caller must handle that. Rejects on a host error or unknown mode.
@@ -427,6 +436,7 @@ export function createHostBridge(app: {
         closedField(result.structuredContent, "code"),
         closedField(result.structuredContent, "reason"),
         currentVersionField(result.structuredContent),
+        stoppedRowsField(result.structuredContent),
       );
     if (result.structuredContent === undefined)
       throw new HostToolError(undefined);
@@ -495,6 +505,7 @@ export function createHostBridge(app: {
         return callTool<T>(name, args, ticketKey);
       }
     },
+    surface: () => readSurface(hostContext),
     holdsDecision(name, args) {
       const decision = decisionTool(name);
       return (

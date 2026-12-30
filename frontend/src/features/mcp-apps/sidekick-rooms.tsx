@@ -295,6 +295,7 @@ export function RoomAdapter({
       updateModelContext: (sentence) =>
         host.transport.updateModelContext(sentence),
       holdsDecision: host.transport.holdsDecision,
+      surface: host.transport.surface,
       openLink: host.transport.openLink,
       registerTool: host.transport.registerTool,
       supportsTool: host.transport.supportsTool,

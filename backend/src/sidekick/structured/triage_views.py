@@ -17,6 +17,7 @@ from sidekick.structured.triage_records import (
     TriageDecisionOutput,
     TriageDecisionRecord,
     TriageFinishRefusal,
+    TriageGroupRecord,
     TriageItemOutput,
     TriageMergeTargetRecord,
     TriageOutcomeRecord,
@@ -37,6 +38,8 @@ from sidekick.structured.triage_records import (
     TriageVerdictInput,
 )
 from sidekick.triage.application.changes import Changes
+from sidekick.triage.application.common import WRITE_SCOPE
+from sidekick.triage.application.groups import GroupOffer
 from sidekick.triage.application.investigation import SubmittedRow
 from sidekick.triage.application.views import (
     BatchRowView,
@@ -215,7 +218,7 @@ def _task_record(row: RowView) -> TriageTaskRecord:
     task = None if row.state is None else row.state.task
     return TriageTaskRecord(
         id=row.item.task_id,
-        available=task is not None,
+        available=task is not None and task.archived_at is None,
         title=None if task is None else task.title,
         status=None if task is None else task.status.value,
         priority=None if task is None else task.priority.value,
@@ -264,6 +267,9 @@ def _outcome(row: RowView) -> TriageOutcomeRecord | None:
     return TriageOutcomeRecord(
         decision_id=decision.id,
         decision_version=decision.version,
+        decision_kind=decision.kind.value,
+        decision_item_count=decision.item_count,
+        decision_undone=decision.undone_at is not None,
         final_verdict=None if final is None else final.value,
         merge_into=_merge_record(row.final_merge_into),
         decided_at=decision.decided_at,
@@ -300,9 +306,23 @@ def _row(row: RowView, scopes: frozenset[str]) -> TriageRowRecord:
     )
 
 
+def _group_record(offer: GroupOffer | None) -> TriageGroupRecord | None:
+    if offer is None:
+        return None
+    return TriageGroupRecord(
+        digest=offer.digest,
+        item_ids=list(offer.item_ids),
+        example_item_ids=list(offer.example_ids),
+        left_out_item_ids=list(offer.left_out_ids),
+        rejected_warning=offer.rejected_warning,
+    )
+
+
 def chapter_output(
     view: ChapterView, surface: TriageSurface, scopes: frozenset[str]
 ) -> TriageChapterOutput:
+    # A group is offered exactly where its ticket is issued.
+    offered = surface == "desktop" and WRITE_SCOPE in scopes
     return TriageChapterOutput(
         run=run_record(view.run),
         chapter=view.chapter.value,
@@ -310,6 +330,7 @@ def chapter_output(
         parts=view.parts,
         surface=surface,
         rows=[_row(row, scopes) for row in view.rows],
+        group=_group_record(view.group if offered else None),
     )
 
 
@@ -351,6 +372,7 @@ def decision_output(view: DecisionView, scopes: frozenset[str]) -> TriageDecisio
             item_count=decision.item_count,
             undone=decision.undone_at is not None,
         ),
+        skipped_item_ids=list(view.skipped_item_ids),
     )
 
 

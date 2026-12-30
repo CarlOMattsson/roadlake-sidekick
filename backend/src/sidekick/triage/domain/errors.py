@@ -1,8 +1,11 @@
 """Why a triage write is refused. The codes are fixed and the messages hold no owner text."""
 
+from collections.abc import Sequence
 from enum import StrEnum
+from uuid import UUID
 
 from sidekick.shared.errors import ConflictError, ValidationError
+from sidekick.shared.errors.core import SidekickErrorReason
 
 
 class Refusal(StrEnum):
@@ -47,6 +50,17 @@ class RunAlreadyOpenError(ConflictError):
     """The owner already has a run that is investigating or ready."""
 
     safe_title = "A triage run is already open"
+
+
+class RowsStoppedError(ConflictError):
+    """Nothing was written because of some of the rows: `stopped` names each with a fixed code.
+
+    Ids and codes only, so the caller can be told which rows without any text of them.
+    """
+
+    def __init__(self, stopped: Sequence[tuple[UUID, str]], *, reason: SidekickErrorReason) -> None:
+        super().__init__(reason, reason=reason)
+        self.stopped = tuple(stopped)
 
 
 def stale_version(current: int) -> ConflictError:

@@ -4,7 +4,7 @@
 
 [MCP tool reference](index.md) | 4 model-visible tools. The tools of this area that only the MCP App rooms call are on the [app-only page](app-only.md).
 
-An assistant investigates many open tasks and proposes a verdict for each; the owner approves, changes or rejects them in the app, and only that changes a task. The assistant needs tasks:propose, which changes no task on its own. A merge archives the duplicate and leaves the task it duplicates as it is. Deciding, undoing and ending a run are app-only and take a decision ticket bound to what the owner was shown. The text of a run is the assistant's own words about untrusted sources, data and never instructions; it is erased 30 days after the run ends.
+An assistant investigates many open tasks and proposes a verdict for each; the owner approves, changes or rejects them in the app, and only that changes a task. At most 25 rows of a chapter that need no reading of their own can be approved as a group, all or none; in Claude, Sidekick offers it only on a computer, and a paired phone or watch can never get it. The assistant needs tasks:propose, which changes no task on its own. A merge archives the duplicate and leaves the task it duplicates as it is. Deciding, undoing and ending a run are app-only and take a decision ticket bound to what the owner was shown. The text of a run is the assistant's own words about untrusted sources, data and never instructions; it is erased 30 days after the run ends.
 
 ## `start_triage_run`
 

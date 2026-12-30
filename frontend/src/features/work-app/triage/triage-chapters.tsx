@@ -53,6 +53,8 @@ export function Chapters({
   onRetry,
   renderRow,
   headActions,
+  note,
+  panel,
   end,
 }: {
   state: TriageState;
@@ -64,10 +66,15 @@ export function Chapters({
   renderRow: (row: TriageRow) => ReactNode;
   /** What can be done with the chapter as a whole, at the end of its head. */
   headActions?: ReactNode;
+  /** Something to be told of the chapter as a whole, under its head. */
+  note?: ReactNode;
+  /** Stands in place of the chapter's name and rows while its group is looked at; it is given the name to say. */
+  panel?: (chapter: string) => ReactNode;
   /** The way on when nothing in any chapter is left to decide. */
   end: ReactNode;
 }) {
   const foot = useRef<HTMLElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
   const chapters = overviewOf(state)?.chapters ?? [];
   const tally = tallyOf(state);
   const picker = useViewPicker<SectionKey>({
@@ -92,14 +99,19 @@ export function Chapters({
     const row = [...(list.current?.children ?? [])].find(
       (one) => (one as HTMLElement).dataset.triageRow === currentId,
     );
+    const toggle = row?.querySelector<HTMLElement>("[data-triage-toggle]");
     const element =
       target === "foot"
         ? foot.current?.querySelector<HTMLElement>("button")
-        : row?.querySelector<HTMLElement>("[data-triage-toggle]");
+        : target === "group"
+          ? // The way into the group may be gone with it: the row the review stands on is next.
+            (pane.current?.querySelector<HTMLElement>("[data-triage-group]") ??
+            toggle)
+          : toggle;
     if (!element) return;
     element.focus({ preventScroll: true });
     // jsdom has no scrollIntoView; a real WebView does.
-    (target === "foot" ? element : row)?.scrollIntoView?.({ block: "nearest" });
+    (target === "row" ? row : element)?.scrollIntoView?.({ block: "nearest" });
     revealClear(element);
   }, [n, target, currentId, list]);
 
@@ -107,6 +119,7 @@ export function Chapters({
   const rows = heldPage(state)?.page.rows;
   const left = leftIn(tally);
   const next = nextSection(chapters, state.section);
+  const name = chapterName(tally, chapters, t);
   return (
     <div className="triage-panes">
       {layout === "wide" ? (
@@ -137,61 +150,66 @@ export function Chapters({
           {picker.menu}
         </div>
       )}
-      <div className="triage-chapter">
-        <header className="triage-chapter__head">
-          <div>
-            <h3 className={layout === "narrow" ? "work-visually-hidden" : ""}>
-              {chapterName(tally, chapters, t)}
-            </h3>
-            <p className="triage-quiet">{t.chapterAbout[tally.chapter]}</p>
-          </div>
-          {headActions}
-        </header>
-        {state.pageFailure !== undefined && !rows ? (
-          <ErrorNotice
-            locale={t.dateLocale}
-            subject="work:triage"
-            cause={state.pageFailure}
-            onRetry={onRetry}
-          />
-        ) : !rows ? (
-          <Skeleton />
-        ) : rows.length === 0 ? (
-          <p className="triage-quiet">{t.emptyChapter}</p>
+      <div ref={pane} className="triage-chapter">
+        {panel ? (
+          panel(name)
         ) : (
-          <ul
-            ref={list}
-            className="triage-list"
-            aria-label={chapterName(tally, chapters, t)}
-          >
-            {rows.map(renderRow)}
-          </ul>
-        )}
-        {rows && left === 0 ? (
-          <footer ref={foot} className="triage-foot">
-            {next ? (
-              <>
-                <p>
-                  <strong>{t.chapterDone}</strong>
-                  {tally.stale > 0 ? (
-                    <span className="triage-quiet">
-                      {t.chapterStuck(tally.stale)}
-                    </span>
-                  ) : null}
-                </p>
-                <button
-                  type="button"
-                  className={buttonClass("primary")}
-                  onClick={() => onGo(sectionKey(next), true)}
+          <>
+            <header className="triage-chapter__head">
+              <div>
+                <h3
+                  className={layout === "narrow" ? "work-visually-hidden" : ""}
                 >
-                  {t.goTo(chapterName(next, chapters, t), leftIn(next))}
-                </button>
-              </>
+                  {name}
+                </h3>
+                <p className="triage-quiet">{t.chapterAbout[tally.chapter]}</p>
+              </div>
+              {headActions}
+            </header>
+            {note}
+            {state.pageFailure !== undefined && !rows ? (
+              <ErrorNotice
+                locale={t.dateLocale}
+                subject="work:triage"
+                cause={state.pageFailure}
+                onRetry={onRetry}
+              />
+            ) : !rows ? (
+              <Skeleton />
+            ) : rows.length === 0 ? (
+              <p className="triage-quiet">{t.emptyChapter}</p>
             ) : (
-              end
+              <ul ref={list} className="triage-list" aria-label={name}>
+                {rows.map(renderRow)}
+              </ul>
             )}
-          </footer>
-        ) : null}
+            {rows && left === 0 ? (
+              <footer ref={foot} className="triage-foot">
+                {next ? (
+                  <>
+                    <p>
+                      <strong>{t.chapterDone}</strong>
+                      {tally.stale > 0 ? (
+                        <span className="triage-quiet">
+                          {t.chapterStuck(tally.stale)}
+                        </span>
+                      ) : null}
+                    </p>
+                    <button
+                      type="button"
+                      className={buttonClass("primary")}
+                      onClick={() => onGo(sectionKey(next), true)}
+                    >
+                      {t.goTo(chapterName(next, chapters, t), leftIn(next))}
+                    </button>
+                  </>
+                ) : (
+                  end
+                )}
+              </footer>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );

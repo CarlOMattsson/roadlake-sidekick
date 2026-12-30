@@ -1,4 +1,4 @@
-"""The owner's decisions on a run: one row, its undo, and ending the run.
+"""The owner's decisions on a run: one row or a group, its undo, and ending the run.
 
 A decision is applied through the Task use cases in the same transaction as the row, so both
 happen or neither. Locks are always taken in the same order: the run, then the Tasks, then the
@@ -28,11 +28,23 @@ from sidekick.triage.application.common import (
     read_context,
     refused,
 )
-from sidekick.triage.application.ports import TaskChange, TriageStorePort, TriageTasks
+from sidekick.triage.application.groups import (
+    REJECTED_WARNING_AT,
+    GroupApproval,
+    example_ids,
+    group_digest,
+    stop_reason,
+)
+from sidekick.triage.application.ports import (
+    AppliedChange,
+    TaskChange,
+    TriageStorePort,
+    TriageTasks,
+)
 from sidekick.triage.application.views import DecisionView, OverviewView
 from sidekick.triage.domain.basis import TriageKeys
 from sidekick.triage.domain.codes import DecisionKind, FinalVerdict, ItemState, RunState
-from sidekick.triage.domain.errors import TriageRefusedError
+from sidekick.triage.domain.errors import RowsStoppedError, TriageRefusedError
 from sidekick.triage.domain.item import TriageItem
 from sidekick.triage.domain.run import TriageDecision, TriageRun
 
@@ -53,6 +65,10 @@ _REVIEW_DECISIONS: dict[FinalVerdict, ReviewDecision] = {
     FinalVerdict.WAITING: ReviewDecision.WAITING,
     FinalVerdict.MOVE: ReviewDecision.MOVE,
 }
+
+
+def _reason_of(error: Exception) -> str | None:
+    return getattr(error, "reason", None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +139,175 @@ class TriageDecisionService:
             return self._view(session, actor, UUID(record["decision_id"]), [item_id])
 
         return self.store.transaction(operation)
+
+    def approve_group(
+        self,
+        actor: Actor,
+        approval: GroupApproval,
+        *,
+        idempotency_key: str,
+        correlation_id: str | None = None,
+    ) -> DecisionView:
+        """Approve the proposals of a group as one decision: every row, or none."""
+
+        actor.require(READ_SCOPE)
+        actor.require(WRITE_SCOPE)
+        approval.check()
+
+        def operation(session: TxSession) -> DecisionView:
+            record = self.store.idempotent(
+                session,
+                actor_id=actor.user_id,
+                operation="approve_triage_group",
+                key=idempotency_key,
+                payload=asdict(approval),
+                execute=lambda: self._approve_group(session, actor, approval, correlation_id),
+                replay=dict,
+            )
+            return self._view(session, actor, UUID(record["decision_id"]), approval.item_ids)
+
+        return self.store.transaction(operation)
+
+    def _approve_group(
+        self,
+        session: TxSession,
+        actor: Actor,
+        approval: GroupApproval,
+        correlation_id: str | None,
+    ) -> dict[str, Any]:
+        run = self._locked_run(session, actor, approval.run_id)
+        context = self._lock_group(session, actor, run, approval)
+        now = self.clock.now()
+        items = self._require_group_as_shown(session, actor, context, approval, now)
+        decision = TriageDecision(
+            new_uuid7(),
+            run.id,
+            actor.user_id,
+            DecisionKind.GROUP,
+            len(items),
+            now,
+            group_digest=approval.group_digest,
+        )
+        written: list[tuple[TriageItem, int]] = []
+        changes: list[AppliedChange] = []
+        for item in items:
+            try:
+                applied = self.tasks.apply(
+                    session,
+                    actor,
+                    self._proposed_change(context, item),
+                    correlation_id=correlation_id,
+                )
+            except (ConflictError, NotFoundError, ValidationError) as error:
+                why = "ai_run_active" if _reason_of(error) == "ai_run_active" else "refused"
+                raise RowsStoppedError([(item.id, why)], reason="triage_group_changed") from None
+            changes.append(applied)
+            approved = item.approve(
+                run=run,
+                now=now,
+                decision_id=decision.id,
+                expected_version=item.version,
+                applied_task_version=applied.task_version,
+                previous=applied.previous,
+            )
+            written.append((approved, item.version))
+        self.tasks.record_kept(session, actor, changes, correlation_id=correlation_id)
+        self.store.add_decision(session, decision)
+        self.store.save_items(session, written)
+        for item in items:
+            self.store.append_audit(
+                session,
+                actor_id=actor.user_id,
+                event="triage.row_approved",
+                outcome="success",
+                target_type="triage_item",
+                target_id=item.id,
+                related_id=item.task_id,
+                correlation_id=correlation_id,
+            )
+        self.store.append_audit(
+            session,
+            actor_id=actor.user_id,
+            event="triage.group_approved",
+            outcome="success",
+            target_type="triage_run",
+            target_id=run.id,
+            related_id=decision.id,
+            correlation_id=correlation_id,
+        )
+        return {"decision_id": str(decision.id)}
+
+    def _lock_group(
+        self, session: TxSession, actor: Actor, run: TriageRun, approval: GroupApproval
+    ) -> RunContext:
+        """Lock every Task of the group and every merge target at once, in one order, then the
+        rows, and read what their rules look at."""
+
+        ids = approval.item_ids
+        seen = self.store.list_items(session, actor.user_id, run.id, item_ids=ids)
+        if len(seen) != len(ids):
+            raise NotFoundError("triage row not found")
+        targets = [
+            row.assessment.merge_into_task_id
+            for row in seen
+            if row.assessment is not None and row.assessment.merge_into_task_id is not None
+        ]
+        self.tasks.lock(session, actor, [*(row.task_id for row in seen), *targets])
+        items = self.store.list_items(session, actor.user_id, run.id, item_ids=ids, lock=True)
+        return read_around(
+            session, actor, self.store, self.tasks, self.keys, run, items, also=targets
+        )
+
+    def _require_group_as_shown(
+        self,
+        session: TxSession,
+        actor: Actor,
+        context: RunContext,
+        approval: GroupApproval,
+        now: datetime,
+    ) -> list[TriageItem]:
+        """The group's rows in the order shown, or a refusal that names the rows in the way."""
+
+        stopped: list[tuple[UUID, str]] = []
+        items: list[TriageItem] = []
+        for item_id, digest in approval.rows:
+            item = context.items.get(item_id)
+            placed = None if item is None else item.placement
+            if (
+                item is None
+                or placed is None
+                or (placed.chapter, placed.part) != (approval.chapter, approval.part)
+            ):
+                stopped.append((item_id, "row_changed"))
+                continue
+            why = stop_reason(context, item, now)
+            if why is None and context.digest(item, now) != digest:
+                why = "row_changed"
+            if why is None:
+                items.append(item)
+            else:
+                stopped.append((item_id, why))
+        if stopped:
+            raise RowsStoppedError(stopped, reason="triage_group_changed")
+        chapter_rows = self.store.list_items(
+            session, actor.user_id, context.run.id, chapter=approval.chapter
+        )
+        rejected = sum(row.state is ItemState.REJECTED for row in chapter_rows)
+        examples = example_ids(context, items, now)
+        offered = group_digest(
+            self.keys,
+            context.run.id,
+            approval.chapter,
+            approval.part,
+            approval.rows,
+            examples,
+            rejected >= REJECTED_WARNING_AT,
+        )
+        if offered != approval.group_digest:
+            raise ConflictError("the group changed", reason="triage_group_changed")
+        if sorted(approval.shown_example_ids) != sorted(examples):
+            raise ValidationError("shown_example_ids are not the examples of the group")
+        return items
 
     def _locked_run(self, session: TxSession, actor: Actor, run_id: UUID) -> TriageRun:
         """The run, locked, ready and not purged: the only state a row is decided in."""
@@ -244,24 +429,20 @@ class TriageDecisionService:
                 ):
                     raise NotFoundError("task not found")
                 context.check_merge(item.task_id, merge_into)
-        task = context.states[item.task_id].task
         applied = self.tasks.apply(
             session,
             actor,
-            TaskChange(
-                task_id=item.task_id,
-                expected_version=task.version,
-                decision=_REVIEW_DECISIONS[verdict],
+            self._task_change(
+                context,
+                item,
+                verdict,
+                waiting_on=waiting_on,
+                follow_up=follow_up,
                 due_day=choice.due_day,
-                follow_up_at=(
-                    None
-                    if follow_up is None or verdict is not FinalVerdict.WAITING
-                    else due_on_day(None, follow_up, self.tasks.timezone)
-                ),
-                waiting_on_contact_id=(waiting_on if verdict is FinalVerdict.WAITING else None),
             ),
             correlation_id=correlation_id,
         )
+        self.tasks.record_kept(session, actor, [applied], correlation_id=correlation_id)
         if choice.choice == "approve":
             return item.approve(
                 run=context.run,
@@ -282,20 +463,66 @@ class TriageDecisionService:
             merge_into_task_id=merge_into,
         )
 
+    def _proposed_change(self, context: RunContext, item: TriageItem) -> TaskChange:
+        """What approving a row's proposal does to its Task."""
+
+        assessment = item.assessment
+        assert assessment is not None  # noqa: S101  # a proposed row always has one
+        return self._task_change(
+            context,
+            item,
+            FinalVerdict(assessment.verdict.value),
+            waiting_on=assessment.waiting_contact_id,
+            follow_up=assessment.follow_up_on,
+        )
+
+    def _task_change(
+        self,
+        context: RunContext,
+        item: TriageItem,
+        verdict: FinalVerdict,
+        *,
+        waiting_on: UUID | None,
+        follow_up: date | None,
+        due_day: date | None = None,
+    ) -> TaskChange:
+        waits = verdict is FinalVerdict.WAITING
+        return TaskChange(
+            task_id=item.task_id,
+            expected_version=context.states[item.task_id].task.version,
+            decision=_REVIEW_DECISIONS[verdict],
+            due_day=due_day,
+            follow_up_at=(
+                due_on_day(None, follow_up, self.tasks.timezone)
+                if waits and follow_up is not None
+                else None
+            ),
+            waiting_on_contact_id=waiting_on if waits else None,
+        )
+
     def undo(
         self,
         actor: Actor,
         decision_id: UUID,
         expected_version: int,
         *,
+        skip_changed: bool = False,
         idempotency_key: str,
         correlation_id: str | None = None,
     ) -> DecisionView:
-        """Take one decision back: every Task gets its earlier content, or nothing changes."""
+        """Take one decision back: every Task gets its earlier content, or nothing changes.
+
+        For a group, `skip_changed` leaves the rows whose Task changed since and restores the
+        others; the decision is undone either way, so the rows left stay as they are.
+        """
 
         actor.require(READ_SCOPE)
         actor.require(WRITE_SCOPE)
-        payload = {"decision_id": decision_id, "expected_version": expected_version}
+        payload = {
+            "decision_id": decision_id,
+            "expected_version": expected_version,
+            "skip_changed": skip_changed,
+        }
 
         def operation(session: TxSession) -> DecisionView:
             record = self.store.idempotent(
@@ -305,12 +532,13 @@ class TriageDecisionService:
                 key=idempotency_key,
                 payload=payload,
                 execute=lambda: self._undo(
-                    session, actor, decision_id, expected_version, correlation_id
+                    session, actor, decision_id, expected_version, skip_changed, correlation_id
                 ),
                 replay=dict,
             )
             item_ids = [UUID(value) for value in record["item_ids"]]
-            return self._view(session, actor, decision_id, item_ids)
+            skipped = tuple(UUID(value) for value in record["skipped_ids"])
+            return self._view(session, actor, decision_id, item_ids, skipped)
 
         return self.store.transaction(operation)
 
@@ -320,6 +548,7 @@ class TriageDecisionService:
         actor: Actor,
         decision_id: UUID,
         expected_version: int,
+        skip_changed: bool,
         correlation_id: str | None,
     ) -> dict[str, Any]:
         run_id = self.store.get_decision(session, actor.user_id, decision_id).run_id
@@ -334,21 +563,33 @@ class TriageDecisionService:
             undone = decision.undo(run=run, now=self.clock.now(), expected_version=expected_version)
         except TriageRefusedError as error:
             raise refused(error) from None
+        if skip_changed and decision.kind is not DecisionKind.GROUP:
+            raise ValidationError("skip_changed is for the undo of a group")
         rows = self.store.list_items(
             session, actor.user_id, run_id, decision_id=decision_id, lock=True
         )
-        # All or nothing: look at every Task before the first one is written.
+        # Look at every Task before the first one is written.
         applied = [row for row in rows if row.previous is not None]
-        for row in applied:
-            if self.tasks.changed_since(session, actor, dict(row.previous or {})):
-                raise ConflictError(
-                    "task changed after the decision", reason="changed_since_decision"
+        changed = {
+            row.id
+            for row in applied
+            if self.tasks.changed_since(session, actor, dict(row.previous or {}))
+        }
+        if changed and not skip_changed:
+            raise RowsStoppedError(
+                [(row.id, "task_changed") for row in rows if row.id in changed],
+                reason="changed_since_decision",
+            )
+        # Backwards, so that each write finds the others as the decision left them.
+        for row in reversed(applied):
+            if row.id not in changed:
+                self.tasks.undo(
+                    session, actor, dict(row.previous or {}), correlation_id=correlation_id
                 )
-        for row in applied:
-            self.tasks.undo(session, actor, dict(row.previous or {}), correlation_id=correlation_id)
         for row in rows:
-            restored = row.undo(run=run, expected_version=row.version)
-            self.store.save_item(session, restored, expected_version=row.version)
+            if row.id not in changed:
+                restored = row.undo(run=run, expected_version=row.version)
+                self.store.save_item(session, restored, expected_version=row.version)
         self.store.save_decision(session, undone, expected_version=decision.version)
         self.store.append_audit(
             session,
@@ -360,10 +601,18 @@ class TriageDecisionService:
             related_id=decision_id,
             correlation_id=correlation_id,
         )
-        return {"item_ids": [str(row.id) for row in rows]}
+        return {
+            "item_ids": [str(row.id) for row in rows],
+            "skipped_ids": [str(row.id) for row in rows if row.id in changed],
+        }
 
     def _view(
-        self, session: TxSession, actor: Actor, decision_id: UUID, item_ids: list[UUID]
+        self,
+        session: TxSession,
+        actor: Actor,
+        decision_id: UUID,
+        item_ids: list[UUID],
+        skipped_ids: tuple[UUID, ...] = (),
     ) -> DecisionView:
         now = self.clock.now()
         decision = self.store.get_decision(session, actor.user_id, decision_id)
@@ -375,6 +624,7 @@ class TriageDecisionService:
             run=run_view(session, self.store, run, now),
             rows=row_views(session, actor, self.store, self.tasks, context, rows, now),
             decision=decision,
+            skipped_item_ids=skipped_ids,
         )
 
     def finish(

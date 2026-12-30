@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from uuid import UUID
 
+from sidekick.triage.application.groups import GroupOffer
 from sidekick.triage.application.ports import TaskState
 from sidekick.triage.domain.codes import Chapter, ItemState, RunState
 from sidekick.triage.domain.item import TriageItem
@@ -103,6 +105,7 @@ class ChapterView:
     part: int
     parts: int
     rows: tuple[RowView, ...]
+    group: GroupOffer | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,3 +119,4 @@ class DecisionView:
     run: RunView
     rows: tuple[RowView, ...]
     decision: TriageDecision
+    skipped_item_ids: tuple[UUID, ...] = ()

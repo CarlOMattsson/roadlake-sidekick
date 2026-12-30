@@ -18,6 +18,7 @@ from sidekick.triage.application.common import (
     read_around,
     read_context,
 )
+from sidekick.triage.application.groups import group_offer
 from sidekick.triage.application.ports import TriageStorePort, TriageTasks
 from sidekick.triage.application.views import (
     ChapterTally,
@@ -55,7 +56,8 @@ def row_views(
             return None
         state = context.states.get(task_id)
         title = None if state is None else state.task.title
-        return MergeView(str(task_id), title, available=state is not None)
+        available = state is not None and state.task.archived_at is None
+        return MergeView(str(task_id), title, available=available)
 
     def name(contact_id: UUID | None) -> str | None:
         return None if contact_id is None else tasks.contact_name(session, actor, contact_id)
@@ -145,6 +147,7 @@ class TriageReviewService:
                 part=part,
                 parts=parts,
                 rows=row_views(session, actor, self.store, self.tasks, context, shown, now),
+                group=group_offer(context, chapter, shown, placed, now),
             )
 
         return self.store.transaction(read)
