@@ -12,6 +12,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.getcapacitor.BridgeActivity
 import com.roadlake.sidekick.companion.SidekickNativePlugin
+import com.roadlake.sidekick.health.HealthRefresh
+import com.roadlake.sidekick.health.SidekickHealthPlugin
 import com.roadlake.sidekick.interruptions.SidekickAttentionPlugin
 import com.roadlake.sidekick.push.PushChannels
 import com.roadlake.sidekick.share.SharedContent
@@ -23,6 +25,7 @@ class MainActivity : BridgeActivity() {
         // Local plugins are registered before the bridge is created.
         registerPlugin(SidekickNativePlugin::class.java)
         registerPlugin(SidekickAttentionPlugin::class.java)
+        registerPlugin(SidekickHealthPlugin::class.java)
         // A share handed over before must not reach the plugin again when Android starts the activity anew.
         if (SharedContent.isReplay(intent?.action, intent?.flags ?: 0, savedInstanceState != null)) intent = Intent()
         super.onCreate(savedInstanceState)
@@ -81,6 +84,7 @@ class MainActivity : BridgeActivity() {
     override fun onResume() {
         super.onResume()
         SidekickRuntime.get(this).foreground.set(this)
+        HealthRefresh.onAppOpened(this)
     }
 
     override fun onPause() {

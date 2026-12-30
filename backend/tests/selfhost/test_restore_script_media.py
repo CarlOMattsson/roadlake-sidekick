@@ -21,9 +21,16 @@ CHECKSUM = "a" * 64
 STUB = f"""#!/bin/bash
 printf '%s\\n' "$*" >> "$STUB_LOG"
 mount=""
+guard=""
 for argument in "$@"; do
-  case "$argument" in *:/restore-media:ro) mount="${{argument%%:/restore-media:ro}}" ;; esac
+  case "$argument" in
+    *:/restore-media:ro) mount="${{argument%%:/restore-media:ro}}" ;;
+    *:/restore-guard:ro) guard="${{argument%%:/restore-guard:ro}}" ;;
+  esac
 done
+if [ -n "$guard" ]; then
+  printf 'guard=%s\\n' "$(ls "$guard" | LC_ALL=C sort | tr '\\n' ' ')" >> "$STUB_LOG"
+fi
 if [ -n "$mount" ]; then
   printf 'staged=%s\\n' "$(find "$mount" -type f | wc -l)" >> "$STUB_LOG"
   printf 'mode=%s\\n' "$(stat -c %a "$mount")" >> "$STUB_LOG"
@@ -152,3 +159,18 @@ def test_a_media_dir_that_is_not_a_folder_is_refused(install: Path, tmp_path: Pa
     assert result.returncode == 1
     assert "media folder not found" in result.stderr
     assert log == []
+
+
+def test_every_copy_of_the_health_record_beside_the_backup_is_staged(
+    install: Path, tmp_path: Path
+) -> None:
+    backups = backups_with_media(tmp_path)
+    for name in ("sidekick-health-guard.sealed", "sidekick-health-guard-abc.sealed"):
+        (backups / name).write_bytes(b"gAAAAguard")
+
+    result, log = run(install, tmp_path, "--backup", next(backups.glob("*.skbackup")))
+
+    assert result.returncode == 0, result.stderr
+    assert "guard=sidekick-health-guard-abc.sealed sidekick-health-guard.sealed " in log
+    (call,) = [line for line in log if line.startswith("compose")]
+    assert call.endswith("--guard-copy /restore-guard") or "--guard-copy /restore-guard " in call

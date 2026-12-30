@@ -68,6 +68,10 @@ Claudes anslutning har inte `automation:run` som förval. För att Claude ska f�
 docker compose --env-file selfhost.env up -d --force-recreate api
 ```
 
+En connector som har `automation:run` kan inte läsa hälsodata: hälsoverktygen nekar den, och Start nämner inte hälsa.
+Detsamma gäller `ai:run`. En konversation som har kört en automation eller ett AI-steg nekas så länge den varar, även
+över den lokala anslutningen. Att stänga av Claudes åtkomst går ändå. Vill du att Claude ska läsa din hälsodata ska du inte ge dess connector de behörigheterna.
+
 Tänk på vad det innebär. Anslutningen som kör rutinen är då samma som får skapa uppgifter och kontakter. Sidekick vägrar låta sessionen som körde en körning besluta om dess förslag, men kan inte hindra den sessionen från att anropa `create_task` direkt. En rutin som läser mejl bör därför ha så få andra connectors som möjligt.
 
 En lokal anslutning från Claude Desktop (stdio), som i jobbpaketet, har alla behörigheter och behöver ingen ändring.

@@ -123,7 +123,7 @@ class WidgetResourcesTest {
         // The domain is the user's own and the app is signed with the user's own key, so no assetlinks.json can verify it.
         assertFalse(manifest.contains("autoVerify"))
         assertFalse(Regex("""android:scheme="https?"""").containsMatchIn(manifest))
-        assertEquals(1, Regex("android.intent.action.VIEW").findAll(manifest).count())
+        assertEquals(1, manifest.split("android.intent.action.VIEW\"").size - 1)
     }
 
     private fun stringText(path: String, name: String): String =

@@ -74,6 +74,9 @@ x-sidekick-env-common: &sidekick-env-common
   # A restored test copy (`restore.sh --neutral`): every process forces push, server AI, webhooks, memory sending and
   # backups off, so each one has to see it.
   SIDEKICK_NEUTRAL_COPY:
+  # The health features (ADR-018): the same answer in every process.
+  SIDEKICK_HEALTH_ENABLED:
+  SIDEKICK_HEALTH_MCP_MEASURED:
 
 x-sidekick-env-memory: &sidekick-env-memory
   SIDEKICK_MEMORY_ENABLED:
@@ -284,6 +287,8 @@ services:
       SIDEKICK_ENVIRONMENT: production
       # Journal photos: content-addressed files on the media volume, never in the read-only root.
       SIDEKICK_MEDIA_DIRECTORY: /var/lib/sidekick/media
+      # The health guard file, on the state volume (ADR-018): what a restore must not bring back.
+      SIDEKICK_STATE_DIRECTORY: /var/lib/sidekick/health
       <<:
         - *sidekick-secret-files-common
         - *sidekick-secret-files-memory
@@ -454,6 +459,7 @@ services:
       SIDEKICK_ENVIRONMENT: production
       SIDEKICK_BACKUP_ENABLED: "true"
       SIDEKICK_BACKUP_DIRECTORY: /var/lib/sidekick/backups
+      SIDEKICK_STATE_DIRECTORY: /var/lib/sidekick/health
       # Read only: the worker copies the journal photo files into the backup directory (encrypted, one file each).
       SIDEKICK_MEDIA_DIRECTORY: /var/lib/sidekick/media
     secrets:

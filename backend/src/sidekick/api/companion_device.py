@@ -121,6 +121,12 @@ def _owner_timezone(request: Request) -> str:
     return container_of(request).settings.owner_timezone
 
 
+def _health_enabled(request: Request) -> bool:
+    """Whether this instance offers the health features; off, the app shows none of them."""
+
+    return container_of(request).settings.health_enabled
+
+
 def _push_enabled(request: Request) -> bool:
     """Whether the server delivers push (`SIDEKICK_PUSH_ENABLED`); the app hides its row if off."""
 
@@ -160,6 +166,7 @@ def make_pair(
                 "enabled_rooms": enabled_rooms,
                 "timezone": _owner_timezone(request),
                 "push_enabled": _push_enabled(request),
+                "health_enabled": _health_enabled(request),
             },
         )
 
@@ -187,6 +194,7 @@ def make_device_status(
                 "enabled_rooms": enabled_rooms,
                 "timezone": _owner_timezone(request),
                 "push_enabled": _push_enabled(request),
+                "health_enabled": _health_enabled(request),
                 # Additive: the tools of `/tools/<name>` this device may call now (ADR-016).
                 "tools": device_tool_names(credential, enabled_rooms),
             },
@@ -256,6 +264,7 @@ def make_device_renew(
                 "enabled_rooms": enabled_rooms,
                 "timezone": _owner_timezone(request),
                 "push_enabled": _push_enabled(request),
+                "health_enabled": _health_enabled(request),
                 "license": await _license_state(request),
             },
         )

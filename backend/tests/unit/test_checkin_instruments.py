@@ -20,6 +20,7 @@ from sidekick.checkins.domain.instruments import (
     Instrument,
     InvalidAnswerError,
     find_instrument,
+    offered_instruments,
     validate_answers,
 )
 
@@ -173,3 +174,33 @@ def test_the_consent_version_is_current_only_when_it_matches() -> None:
     assert not consent_is_current(None)
     assert not consent_is_current(CONSENT_VERSION - 1)
     assert not consent_is_current(CONSENT_VERSION + 1)
+
+
+def test_the_daily_pairs_are_one_instrument_per_part_of_the_day() -> None:
+    pairs = {item.id: item for item in offered_instruments() if item.frequency == "daily"}
+
+    assert {name: [q.key for q in item.questions] for name, item in pairs.items()} == {
+        "morning": ["sleep_quality", "energy"],
+        "midday": ["energy", "wellbeing"],
+        "evening": ["wellbeing", "stress"],
+    }
+    assert all(item.slot == name for name, item in pairs.items())
+    assert [name for name, item in pairs.items() if item.default_on] == ["morning", "evening"]
+    assert OWN_V1.slot is None and OWN_V1.frequency == "weekly"
+
+
+def test_every_step_of_a_daily_scale_is_named_in_both_languages() -> None:
+    for item in offered_instruments():
+        if item.frequency != "daily":
+            continue
+        for question in item.questions:
+            assert len(question.labels) == question.maximum - question.minimum + 1
+            assert all(set(label) == {"sv", "en"} for label in question.labels)
+            assert question.anchors.low == question.labels[0]
+            assert question.anchors.high == question.labels[-1]
+
+
+def test_stress_alone_runs_the_other_way() -> None:
+    worse = {(i.id, q.key) for i in CATALOGUE for q in i.questions if q.higher_is == "worse"}
+
+    assert worse == {("own", "stress"), ("evening", "stress")}

@@ -36,13 +36,14 @@ SESSION_PLACEHOLDER = "sidekick-oauth-session"
 
 
 class PersonalTokenVerifier(TokenVerifier):
-    def __init__(self, auth: AuthService) -> None:
+    def __init__(self, auth: AuthService, *, not_offered: frozenset[str] = frozenset()) -> None:
         super().__init__(required_scopes=[])
         self._auth = auth
+        self._not_offered = not_offered
 
     @property
     def scopes_supported(self) -> list[str]:
-        return list(MCP_SCOPES)
+        return [scope for scope in MCP_SCOPES if scope not in self._not_offered]
 
     async def verify_token(self, token: str) -> AccessToken | None:
         # Synchronous database work: off the event loop so other requests keep moving.

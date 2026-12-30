@@ -96,6 +96,12 @@ GRADLE_LICENSES = [
         "BSD-3-Clause",
         "https://github.com/protocolbuffers/protobuf",
     ),
+    # Health Connect's repackaged protobuf runtime, likewise BSD-3 by its POM.
+    (
+        "androidx.health.connect:connect-client-external-protobuf",
+        "BSD-3-Clause",
+        "https://github.com/protocolbuffers/protobuf",
+    ),
     ("org.jetbrains.kotlin:", "Apache-2.0", "https://kotlinlang.org"),
     (
         "org.jetbrains.kotlinx:",
@@ -126,11 +132,8 @@ GRADLE_LICENSES = [
         "https://github.com/tink-crypto/tink-java",
     ),
     ("com.google.errorprone:", "Apache-2.0", "https://github.com/google/error-prone"),
-    (
-        "com.google.guava:listenablefuture",
-        "Apache-2.0",
-        "https://github.com/google/guava",
-    ),
+    ("com.google.guava:", "Apache-2.0", "https://github.com/google/guava"),
+    ("com.google.j2objc:", "Apache-2.0", "https://github.com/google/j2objc"),
     (
         "com.google.protobuf:",
         "BSD-3-Clause",

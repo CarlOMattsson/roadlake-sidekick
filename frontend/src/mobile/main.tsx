@@ -20,6 +20,7 @@ import {
 } from "@/features/mcp-apps/ui/error-boundary";
 import { SidekickNative } from "./sidekick-native";
 import { SidekickAttention } from "./attention-native";
+import { SidekickHealth } from "./health-native";
 import { CompanionRoomTransport } from "./companion-transport";
 import { chooseAppLanguage, startAppLanguage } from "./app-language";
 import { MobileApp } from "./mobile-app";
@@ -81,6 +82,7 @@ function LocalizedApp({ platform }: { platform: MobilePlatform }) {
           attention={
             Capacitor.isNativePlatform() ? SidekickAttention : undefined
           }
+          health={health}
           onLocale={choose}
           share={incoming.share}
           onShareClosed={incoming.clear}
@@ -90,6 +92,11 @@ function LocalizedApp({ platform }: { platform: MobilePlatform }) {
     </RenderErrorBoundary>
   );
 }
+
+// Health Connect is Android's: in a browser there is no health at all.
+const health = Capacitor.isNativePlatform()
+  ? { plugin: SidekickHealth, native: SidekickNative }
+  : undefined;
 
 // One transport for the app's life, so a change of language keeps what it holds.
 const transport = new CompanionRoomTransport(SidekickNative);

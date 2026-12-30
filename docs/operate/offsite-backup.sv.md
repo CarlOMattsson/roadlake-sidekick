@@ -109,6 +109,8 @@ Katalogen måste redan vara monterad. Filerna skrivs under ett tillfälligt namn
 ## Vad som kopieras och inte
 
 - Kopieras: ägarbackuperna (`.skbackup`), journalens fotofiler (`media/`, redan krypterade) och de krypterade databasögonblicksbilderna från `update.sh` (`update-state/snapshots/`).
+- Kopieras: filerna `sidekick-health-guard-*.sealed`, de krypterade förteckningarna över raderad hälsodata bredvid backuperna, en för varje instans som skriver till mappen. De skickas på nytt vid varje körning, gallras aldrig och hämtas alla tillsammans med en backup av `--from-offsite`. Se [Backup och återställning](backup-and-restore.sv.md).
+- Hälsodata som du har raderat finns kvar i kopior som gjorts tidigare, även på målet, tills gallringen där tar bort dem (med förvalen i upp till ungefär sex månader).
 - Kopieras inte: Hindsight-minnets volym (se [Backup och återställning](backup-and-restore.sv.md)), `selfhost.env` och din backupnyckel. Förvara nyckeln på ett säkert ställe för sig.
 - Fotofilerna läggs bara till och gallras aldrig på målet, eftersom en sparad backup fortfarande kan lista dem. Mappen kan därför växa med tiden.
 

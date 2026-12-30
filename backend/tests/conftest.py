@@ -1,8 +1,9 @@
 """Shared pytest fixtures for the Sidekick test suite."""
 
 from collections.abc import Callable, Iterator, Mapping
+from pathlib import Path
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -11,6 +12,7 @@ from sidekick.shared.types import Actor
 from tests.db import configure_database_requirement, database_factory, dispose_test_engines
 from tests.support.fakes import JournalProviderSpy, journal_candidate_snapshot
 from tests.support.schema_cache import install_schema_cache
+from tests.support.settings import STATE_DIRECTORY
 from tests.support.sharding import parse_shard, split
 
 
@@ -35,6 +37,22 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         items[:], others = split(items, *parse_shard(shard))
         config.hook.pytest_deselected(items=others)
     items.sort(key=lambda item: item.get_closest_marker("slowest") is None)
+
+
+_REPOSITORY = Path(__file__).resolve().parents[2]
+_STRAY_STATE = (_REPOSITORY / ".sidekick", _REPOSITORY / "backend" / ".sidekick")
+
+
+@pytest.fixture(autouse=True)
+def own_state_directory(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Each test gets its own health guard directory, outside the working tree, also for settings
+    it builds itself and for processes it starts; a test that writes one into the tree fails."""
+
+    before = [path for path in _STRAY_STATE if path.exists()]
+    monkeypatch.setenv("SIDEKICK_STATE_DIRECTORY", str(STATE_DIRECTORY / uuid4().hex))
+    yield
+    appeared = [str(path) for path in _STRAY_STATE if path.exists() and path not in before]
+    assert not appeared, f"the test wrote state into the working tree: {appeared}"
 
 
 @pytest.fixture(autouse=True)

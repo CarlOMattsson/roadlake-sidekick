@@ -16,8 +16,15 @@ import {
   type AppLocale,
 } from "./mcp-host-fixture";
 import { automationReplies } from "./automations-fixtures";
-import { communicationsApp, queue } from "./communications-fixtures";
-import { domainReplies, opening } from "./sidekick-domain-fixtures";
+import { communicationsApp, itemRead, queue } from "./communications-fixtures";
+import { pausedMemoryStatus } from "./one-screen-fixtures";
+import {
+  domainReplies,
+  entry,
+  journalDay,
+  opening,
+  task,
+} from "./sidekick-domain-fixtures";
 import { homeReplies } from "./start-home-fixtures";
 import {
   matterRead,
@@ -628,6 +635,90 @@ test("a Task opened from the card leads on to its matter, and Back returns throu
   await expect(next).toBeVisible();
   await expect.poll(place).toEqual(left);
   expect(await writes(page)).toEqual([]);
+  expect(failures).toEqual([]);
+});
+
+test("a second matter reached through the first one's Task is the one that opens, and Back leads through them all", async ({
+  page,
+}) => {
+  const [first, second] = ["Bekräfta tiden med Lena", "Svara om offerten"];
+  const matter = (id: string, title: string, more: object = {}) =>
+    ok(itemRead({ id, title, ...more }, null));
+  const { app, failures } = await open(page, {
+    width: 375,
+    replies: {
+      get_start: ok(startWithNext(nextStep([matterStale]))),
+      get_communication_item: {
+        __byArgument: {
+          key: "item_id",
+          answers: {
+            [nextIds.matterFollowUp]: matter(nextIds.matterFollowUp, first, {
+              task_id: task.id,
+              task_title: task.title,
+            }),
+            [nextIds.matterDraft]: matter(nextIds.matterDraft, second),
+          },
+        },
+      },
+      get_task: ok({ task }),
+      get_memory_status: ok(pausedMemoryStatus),
+      get_journal_day: ok({
+        ...journalDay,
+        communications: {
+          matters: [
+            {
+              id: nextIds.matterDraft,
+              title: second,
+              state: "open",
+              deferred_on: null,
+              touched_at: "2026-10-24T09:12:00Z",
+              contact_name: null,
+              project_title: null,
+              task_title: null,
+            },
+          ],
+          counts: { ongoing: 1, resolved: 0 },
+          truncated: false,
+        },
+      }),
+    },
+  });
+  const heading = (name: string) =>
+    app.getByRole("heading", { name, exact: true }).filter({ visible: true });
+  const press = (name: string | RegExp) =>
+    app.getByRole("button", { name }).filter({ visible: true }).first().click();
+  const back = () => press(/^Tillbaka till /);
+
+  await press("Öppna ärendet");
+  await expect(heading(first)).toBeVisible();
+  await press(new RegExp(task.title));
+  await expect(heading(task.title)).toBeVisible();
+  // From the Task to a day of the Journal that names the other matter: its contact, the entry about her, the entry's
+  // memory settings and, while memory is paused, the way to the Journal.
+  await press(/Anna Andersson/);
+  await expect(heading("Anna Andersson")).toBeVisible();
+  await press(new RegExp(entry.title));
+  await app.locator(".sk-back-header .sk-iconbtn:visible").last().click();
+  await press("Minnesinställningar");
+  await press("Öppna Dagbok");
+  await press(/^Kommunikation.*öppe?n/);
+  await press(new RegExp(second));
+
+  await expect(heading(second)).toBeVisible();
+  await expect(heading(first)).toHaveCount(0);
+  await back();
+  await expect(app.locator(".journal-matters")).toBeVisible();
+  await back();
+  await expect(heading("Minne och kontroll")).toBeVisible();
+  await back();
+  await back();
+  await expect(heading("Anna Andersson")).toBeVisible();
+  await back();
+  await expect(heading(task.title)).toBeVisible();
+  await back();
+  await expect(heading(first)).toBeVisible();
+  await back();
+  await expect(block(app)).toBeVisible();
   expect(failures).toEqual([]);
 });
 

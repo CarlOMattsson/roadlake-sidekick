@@ -109,6 +109,14 @@ inställningen finns och spärrkontrollen som "spärrad" för `example.com`, `1.
 Sidekick och från Hindsight, medan modelllistan kommer tillbaka via grindvakten. I Claude Desktop heter anslutningen
 "Sidekick Work".
 
+## Hälsodata
+
+[Hälsofunktionerna](../guide/README.sv.md#hälsodata) är avstängda i en jobbinstallation: inget hälsoverktyg, scope eller
+någon route. Vill du slå på dem lägger du till `SIDEKICK_HEALTH_ENABLED=true` i `deploy/work/work.env` och kör
+`bash tools/work.sh start` igen. Då tillkommer verktygen för Claude, men jobbpaketet har ingen telefonanslutning, och
+samtycke ges bara från en parkopplad telefon. Därför kan inget samlas in eller läsas här, och verktygen svarar att inget
+delas. Stänger du av funktionerna behålls det som redan är sparat, men det spärras.
+
 ## Felsökning vid första starten
 
 **Sträng umask (till exempel 077).** `setup` och `start` varnar när anroparens umask är strängare än 022.

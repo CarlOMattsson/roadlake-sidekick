@@ -69,6 +69,8 @@ dependencies {
     implementation project(':companion-core')
     // Other apps' notifications (ADR-017): its own module, so that the listener cannot reach the network.
     implementation project(':attention')
+    // Health Connect (ADR-018): the reader and what it keeps.
+    implementation project(':health')
     // The Today widget (ADR-005): Glance renders a native widget; WorkManager refreshes it and drains its outbox.
     implementation "androidx.glance:glance-appwidget:$glanceVersion"
     implementation "androidx.work:work-runtime-ktx:$workVersion"

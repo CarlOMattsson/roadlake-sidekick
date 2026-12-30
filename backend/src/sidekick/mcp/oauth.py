@@ -36,6 +36,7 @@ from key_value.aio.wrappers.encryption import FernetEncryptionWrapper
 from pydantic import AnyHttpUrl
 from starlette.routing import Route
 
+from sidekick.health.domain.consent import HEALTH_TOOL_SCOPES
 from sidekick.mcp import MCP_MOUNT_PATH
 from sidekick.mcp.auth import GitHubIdentityVerifier
 from sidekick.shared.config import Settings
@@ -224,7 +225,9 @@ def build_github_oauth_provider(
     verifier = GitHubIdentityVerifier(
         users=users,
         identities=settings.mcp_oauth_identities,
-        scopes=settings.mcp_oauth_scope_set,
+        # A work installation offers no health scope (ADR-018, section 7).
+        scopes=settings.mcp_oauth_scope_set
+        - (frozenset() if settings.health_enabled else HEALTH_TOOL_SCOPES),
         telemetry=telemetry,
         upstream_cache_seconds=settings.mcp_oauth_upstream_cache_seconds,
         http_client=_upstream_client(),

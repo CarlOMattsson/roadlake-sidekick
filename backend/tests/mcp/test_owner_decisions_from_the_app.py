@@ -76,6 +76,29 @@ async def test_the_guard_covers_every_tool_the_server_marks_as_the_owners_decisi
 
 @pytest.mark.asyncio
 @pytest.mark.integration
+async def test_the_apps_mark_alone_does_not_move_a_health_switch() -> None:
+    """Only a ticket proves which text the owner was shown when Claude was given access."""
+
+    container, _, client = _setup()
+    async with client:
+        refused = await client.call_tool(
+            "set_health_sharing",
+            {
+                "part": "claude_measured",
+                "on": True,
+                "version": 1,
+                "idempotency_key": f"dec-{uuid4().hex}",
+            },
+            meta=APP_ORIGIN,
+            raise_on_error=False,
+        )
+    assert refused.is_error
+    assert (refused.structured_content or {}).get("reason") == "app_only"
+    assert not [event for event, _ in _audit(container) if event.startswith("health")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.integration
 async def test_a_model_call_to_the_ai_plan_decisions_is_refused_and_an_app_call_works() -> None:
     container, _, client = _setup()
     async with client:

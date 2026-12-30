@@ -11,6 +11,7 @@ import { recordKey } from "../../mcp-apps/ui/split-layout";
 import { EmptyState, ErrorNotice } from "../../mcp-apps/ui/states";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
 import { topTitles } from "../priorities/model";
+import type { StartHealthParts } from "../health/use-start-health";
 import type { HomeLabels } from "./labels";
 import {
   automationsMeta,
@@ -53,6 +54,7 @@ export function HomeBlocks({
   done,
   next,
   pace,
+  health = {},
   sendMessage,
   onNavigate,
   onRetry,
@@ -70,6 +72,8 @@ export function HomeBlocks({
   next: NextStepState;
   /** Today's pace (pace-row.tsx), drawn with the next step it orders. */
   pace?: ReactNode;
+  /** The parts of health (health/use-start-health.tsx), each absent until there is something to show. */
+  health?: StartHealthParts;
   sendMessage?: (text: string) => Promise<boolean>;
   onNavigate?: (target: RoomTarget) => void;
   onRetry: () => void;
@@ -149,6 +153,7 @@ export function HomeBlocks({
   return (
     <>
       {stale}
+      {health.ask}
       {insight && source && onNavigate ? (
         <ul className="start-home-insight start-home-insight--row">
           <Row
@@ -175,6 +180,8 @@ export function HomeBlocks({
         />
       ) : null}
       {notice("priorities")}
+      {/* Without a next step there is no pace to stand over. */}
+      {next.part ? null : health.line}
       <NextStepBlock
         next={next}
         t={t}
@@ -185,6 +192,7 @@ export function HomeBlocks({
         pace={
           <>
             {notice("pace")}
+            {health.line}
             {pace}
           </>
         }
@@ -331,9 +339,12 @@ export function HomeBlocks({
       {/* The two ways on share one block, one line each where they fit: the name, then its count
           on the right. The suggestions' count is in the text colour (they wait on the owner's answer); the
           review's is muted (it is there for the day). A review card is asked in the review, never here. */}
-      {openReview || openSuggestions ? (
+      {openReview || openSuggestions || health.row ? (
         <div className="start-home-block start-home-block--ways">
           {notice("suggestions")}
+          {health.row ? (
+            <ul className="start-home-links">{health.row}</ul>
+          ) : null}
           {openReview ? (
             <ul className="start-home-links" aria-label={t.review}>
               <Row

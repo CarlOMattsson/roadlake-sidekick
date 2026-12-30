@@ -1,5 +1,7 @@
 """MCP error results: a closed `reason` plus a fixed English advice sentence, never raw text."""
 
+import importlib
+import pkgutil
 from datetime import UTC, datetime, timedelta
 from typing import Any, get_args
 
@@ -9,9 +11,10 @@ from fastmcp.client.client import CallToolResult
 from fastmcp.tools import ToolResult
 from mcp.types import TextContent
 
+import sidekick
 from sidekick.api.app import create_container
 from sidekick.mcp.auth import current_actor
-from sidekick.mcp.results import REASON_ADVICE, error_result
+from sidekick.mcp.results import _CODE_ALIASES, _ERROR_MESSAGES, REASON_ADVICE, error_result
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.errors import (
     AuthenticationRequiredError,
@@ -197,6 +200,24 @@ async def test_a_write_tool_without_a_verified_identity_answers_unauthorized() -
 
     assert result.is_error
     assert _structured(result)["code"] == "unauthorized"
+
+
+def test_every_code_a_validation_error_carries_is_mapped() -> None:
+    """A code the MCP layer does not know answers "Request failed", which says nothing."""
+
+    for module in pkgutil.walk_packages(sidekick.__path__, "sidekick."):
+        if not module.name.endswith("__main__"):
+            importlib.import_module(module.name)
+    codes: set[str] = set()
+    pending: list[type[ValidationError]] = [ValidationError]
+    while pending:
+        current = pending.pop()
+        codes.add(current.code)
+        pending.extend(current.__subclasses__())
+
+    assert "invalid_answer" in codes
+    assert codes - set(_ERROR_MESSAGES) - set(_CODE_ALIASES) == set()
+    assert set(_CODE_ALIASES.values()) <= set(_ERROR_MESSAGES)
 
 
 def test_every_reason_has_advice() -> None:

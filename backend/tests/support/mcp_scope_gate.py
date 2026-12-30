@@ -10,7 +10,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.api.app import Container
-from sidekick.mcp.server import create_mcp_server
+from sidekick.mcp.health_access import RUN_TOOLS
+from sidekick.mcp.server import Channel, create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.types import Actor
 from tests.support import photo_files
@@ -62,10 +63,18 @@ def _sample(schema: dict[str, Any], root: dict[str, Any], *, top: bool = False) 
 
 
 async def _call_every_tool(container: Container, actor: Actor) -> dict[str, CallToolResult]:
-    server = create_mcp_server(container, actor_provider=lambda: actor, enable_auth=False)
+    # The sweeps hold every scope at once, which only the owner's own local process does; a token
+    # that also carries an automation's scopes is refused all health data (ADR-018, section 7).
+    server = create_mcp_server(
+        container,
+        actor_provider=lambda: actor,
+        enable_auth=False,
+        channel=Channel(owner_process=True),
+    )
     results: dict[str, CallToolResult] = {}
     async with Client(server) as client:
-        for tool in await client.list_tools():
+        # The tools only a run calls come last: after one, the session reads no health data.
+        for tool in sorted(await client.list_tools(), key=lambda item: item.name in RUN_TOOLS):
             arguments = _sample(tool.inputSchema, tool.inputSchema, top=True)
             arguments |= EXTRA_ARGUMENTS.get(tool.name, {})
             arguments = with_ticket(server, actor, tool.name, tool.meta, arguments)

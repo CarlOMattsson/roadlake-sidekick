@@ -33,6 +33,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
     FORMAT_WITHOUT_DELIVERIES,
+    FORMAT_WITHOUT_HEALTH,
     FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PHOTOS,
     FORMAT_WITHOUT_PRIORITIES,
@@ -40,6 +41,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_REVIEW,
     FORMAT_WITHOUT_TAG_LINKS,
     FORMAT_WITHOUT_TASK_REVIEW,
+    HEALTH_COLLECTIONS,
     RETIRED_COLLECTIONS,
     excluded_collections_for,
 )
@@ -89,10 +91,20 @@ def _without_columns(
     }
 
 
-def _format_19_collections(document: Mapping[str, Any]) -> dict[str, Any]:
-    """The collections without what format 20 added: whether a run is given the priorities."""
+def _format_20_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what format 21 added: the health data."""
 
-    return _without_columns(document["collections"], COLUMNS_ADDED_IN_FORMAT_20)
+    return {
+        name: rows
+        for name, rows in document["collections"].items()
+        if name not in HEALTH_COLLECTIONS
+    }
+
+
+def _format_19_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what formats 20 and 21 added."""
+
+    return _without_columns(_format_20_collections(document), COLUMNS_ADDED_IN_FORMAT_20)
 
 
 def _format_18_collections(document: Mapping[str, Any]) -> dict[str, Any]:
@@ -231,6 +243,12 @@ def _without_tag_links(document: Mapping[str, Any]) -> dict[str, Any]:
         for name, rows in _format_6_collections(document).items()
         if name not in COLLECTIONS_ADDED_IN_FORMAT_6
     }
+
+
+def as_format_20(document: Mapping[str, Any], head: str = "139_day_pace") -> dict[str, Any]:
+    """The document without the health data of format 21, stamped with `head` and sealed again."""
+
+    return _resealed(document, FORMAT_WITHOUT_HEALTH, head, _format_20_collections(document))
 
 
 def as_format_19(

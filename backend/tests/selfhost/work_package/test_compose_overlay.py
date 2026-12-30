@@ -322,6 +322,8 @@ def test_every_sidekick_setting_in_the_overlay_is_declared_and_the_settings_vali
     assert settings.mcp_server_name == "Sidekick Work"
     assert settings.memory_enabled and settings.memory_provider == "hindsight"
     assert not settings.companion_enabled and not settings.push_enabled
+    # The health features are off in a work installation (ADR-018, section 7).
+    assert not settings.health_enabled
 
 
 def test_hindsight_uses_the_openai_provider_through_the_gateway_with_local_embeddings(

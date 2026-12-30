@@ -7,7 +7,8 @@ What leaves the host
     Only files whose name is one of the finished Sidekick backup names AND whose content is the encrypted form:
     ``sidekick-backup-<UTC>-<id>.skbackup`` (an owner backup), ``sidekick-pre-<UTC>.dump.enc`` and
     ``sidekick_p1-<local time>-<commit>.dump.enc`` (a database snapshot, ``SIDEKICK-SNAPSHOT-1`` header, see
-    snapshot_crypto.py), and the encrypted photo files ``media/<2 hex>/<64 hex>`` (a Fernet token). A file with such a
+    snapshot_crypto.py), the encrypted photo files ``media/<2 hex>/<64 hex>`` (a Fernet token), and
+    ``sidekick-health-guard[-<instance>].sealed`` (a Fernet token). A file with such a
     name that is not encrypted is refused and nothing of it is sent. Any other file in the source directory is ignored.
 
 The adapter boundary
@@ -42,6 +43,13 @@ FERNET_PREFIX = b"gAAAA"
 OWNER_BACKUP_HEAD = b'{"ciphertext":"gAAAA'
 OWNER_BACKUP_FORMAT = b"sidekick.encrypted-owner-backup"
 MEDIA_FOLDER = "media"
+# The record of health deletions beside the backups, sealed with the backup key (ADR-018). One file, rewritten with
+# each backup, never pruned here.
+# Each instance's copy of the record of health deletions, the one name they shared before, and a copy a backup could
+# not read and set aside. The same names as backup/health_guard_copy.py.
+_GUARD_COPY = re.compile(
+    r"sidekick-health-guard(-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(-unreadable-[0-9a-f]{12})?)?\.sealed"
+)
 
 KIND_OWNER_BACKUP = "owner-backup"
 KIND_DB_SNAPSHOT = "db-snapshot"
@@ -122,11 +130,15 @@ def is_media_name(name: str) -> bool:
     return _MEDIA.fullmatch(name) is not None
 
 
+def is_guard_copy(name: str) -> bool:
+    return _GUARD_COPY.fullmatch(name) is not None
+
+
 def safe_relative(name: str) -> str:
     """The name if it is a plain relative path of our own naming (a backup name or a media path), else a refusal. This
     is the one guard between a name and a path on a target: nothing with ``..``, a leading slash or a hidden part."""
 
-    if parse_name(name) is None and not is_media_name(name):
+    if parse_name(name) is None and not is_media_name(name) and not is_guard_copy(name):
         raise Refused("not a Sidekick backup name")
     return name
 
@@ -157,7 +169,7 @@ def check_encrypted(path: Path, name: str) -> None:
         ok = first.startswith(OWNER_BACKUP_HEAD) and OWNER_BACKUP_FORMAT in last
     elif parsed is not None:
         ok = first.startswith(SNAPSHOT_MAGIC)
-    elif is_media_name(name):
+    elif is_media_name(name) or is_guard_copy(name):
         ok = first.startswith(FERNET_PREFIX)
     else:
         ok = False
@@ -545,6 +557,14 @@ def log(
     print(" ".join(parts), flush=True)
 
 
+def _looks_sealed(path: Path) -> bool:
+    try:
+        with path.open("rb") as handle:
+            return handle.read(len(FERNET_PREFIX)) == FERNET_PREFIX
+    except OSError:
+        return False
+
+
 def candidates(source: Path, with_media: bool) -> List[Tuple[str, Path]]:
     """(remote name, local path) of every regular file in ``source`` that has one of our names; media included."""
 
@@ -554,7 +574,11 @@ def candidates(source: Path, with_media: bool) -> List[Tuple[str, Path]]:
     except OSError:
         raise OffsiteError("the source directory cannot be read")
     for path in entries:
-        if parse_name(path.name) is not None and not path.is_symlink() and path.is_file():
+        ours = parse_name(path.name) is not None or is_guard_copy(path.name)
+        # A copy set aside because it is damaged cannot be sent, and must not fail every run.
+        if "-unreadable-" in path.name and not _looks_sealed(path):
+            continue
+        if ours and not path.is_symlink() and path.is_file():
             found.append((path.name, path))
     media = source / MEDIA_FOLDER
     if with_media and media.is_dir() and not media.is_symlink():
@@ -598,7 +622,8 @@ def run_sync(
         return EXIT_UNREACHABLE
     for name, local in candidates(source, with_media):
         size = local.stat().st_size
-        if name in remote and remote[name].size == size:
+        # A guard copy changes without changing its size, so it is always sent.
+        if not is_guard_copy(name) and name in remote and remote[name].size == size:
             continue
         if dry_run:
             log(target.kind, "would-upload", name, size)
@@ -682,6 +707,10 @@ def fetch_copy(target: Target, name: str, dest: Path, with_media: bool) -> int:
         raise OffsiteError("that file is not on the target (see: list)")
     target.fetch(name, dest / name)
     log(target.kind, "fetched", name, files[name].size)
+    for copy_name in sorted(files):
+        if is_guard_copy(copy_name):
+            target.fetch(copy_name, dest / copy_name)
+            log(target.kind, "fetched", copy_name, files[copy_name].size)
     if with_media:
         for media_name in sorted(files):
             if is_media_name(media_name):

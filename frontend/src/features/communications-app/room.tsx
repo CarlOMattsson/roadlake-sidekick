@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { appLocale } from "../mcp-apps/app-locale";
+import { focusedMatter, matterTargetOf } from "../mcp-apps/matter-target";
 import type { RoomProps, RoomTarget } from "../mcp-apps/room-types";
 import { keyFor, type PendingKey } from "../mcp-apps/idempotency";
 import { AppFrame } from "../mcp-apps/ui/layout";
@@ -55,13 +56,6 @@ function isQueueRead(value: unknown): value is QueueRead {
     Array.isArray(data.reviews) &&
     typeof data.counts === "object"
   );
-}
-
-/** The matter a card's row asked to open, carried in the full view's entry. */
-function focusOf(value: unknown): string | undefined {
-  const focus = (value as { focus_item_id?: unknown } | null | undefined)
-    ?.focus_item_id;
-  return typeof focus === "string" ? focus : undefined;
 }
 
 /** A new tool result starts the room again: the queue, the open matter and the choice are of that result. */
@@ -111,7 +105,7 @@ function Room(props: RoomProps) {
   }, [props.refreshKey, live]);
 
   const [openId, setOpenId] = useState<string | undefined>(() =>
-    focusOf(props.initial),
+    focusedMatter(props.initial),
   );
   // The layer itself was opened on this matter: a link in another room, a card. Back leads there, not to the queue, for
   // as long as the owner has not gone on to the queue or another matter.
@@ -325,14 +319,15 @@ function Room(props: RoomProps) {
     const canOpen =
       props.fullscreenAvailable === true || props.onModeGranted !== undefined;
     const openFull = (itemId?: string) => {
-      const target: RoomTarget = {
-        room: "communications",
-        // A matter is another place than the queue the card stands for, so the queue lies under it.
-        ...(itemId ? { id: itemId } : {}),
-        ...(queue || itemId
-          ? { data: { ...(initial ?? {}), focus_item_id: itemId } }
-          : {}),
-      };
+      // A matter is another place than the queue the card stands for, so the queue lies under it.
+      const target: RoomTarget = itemId
+        ? matterTargetOf(itemId, { data: initial ?? {} })
+        : {
+            room: "communications",
+            ...(queue
+              ? { data: { ...(initial ?? {}), focus_item_id: undefined } }
+              : {}),
+          };
       if (props.fullscreenAvailable === true)
         props.transport
           .requestDisplayMode("fullscreen")

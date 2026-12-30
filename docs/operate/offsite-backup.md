@@ -109,6 +109,8 @@ The directory must already be mounted. Files are written under a temporary name 
 ## What is and is not copied
 
 - Copied: the owner backups (`.skbackup`), the journal photo files (`media/`, each already encrypted), and the encrypted database snapshots of `update.sh` (`update-state/snapshots/`).
+- Copied: the `sidekick-health-guard-*.sealed` files, the encrypted records of health deletions beside the backups, one for each instance that writes to the folder. They are sent again on every run, never pruned, and all fetched along with a backup by `--from-offsite`. See [Backup and restore](backup-and-restore.md).
+- Health data you have deleted stays in the copies made before, on the target too, until the retention there removes them (with the defaults, up to about six months).
 - Not copied: the Hindsight memory volume (see [Backup and restore](backup-and-restore.md)), `selfhost.env` and your backup key. Keep the key somewhere safe on its own.
 - The photo files are only added, never pruned on the target, because a kept backup may still list them. The folder can therefore grow over time.
 

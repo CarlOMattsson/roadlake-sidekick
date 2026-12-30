@@ -9,7 +9,12 @@ from typing import Any, cast
 from uuid import UUID
 
 from sidekick.owner_export import restore_library, restore_priorities
-from sidekick.owner_export.catalogue import EXPORT_SOURCES, ExportRefused, ExportSource
+from sidekick.owner_export.catalogue import (
+    EXPORT_SOURCES,
+    HEALTH_COLLECTIONS,
+    ExportRefused,
+    ExportSource,
+)
 from sidekick.owner_export.document import ExportVerification, canonical_json, verify_export
 from sidekick.owner_export.restore_automations import require_valid_references, restore_warnings
 from sidekick.owner_export.restore_communications import (
@@ -277,6 +282,18 @@ def _ai_warnings(tasks: list[Mapping[str, Any]], runs: list[Mapping[str, Any]]) 
     return tuple(warnings)
 
 
+def _health_warnings(collections: Mapping[str, Any]) -> tuple[str, ...]:
+    """What a restore does with health data; counts only."""
+
+    rows = sum(len(collections[name]) for name in HEALTH_COLLECTIONS)
+    if not rows:
+        return ()
+    return (
+        f"{rows} health row(s) and consent(s): those expired or deleted since the copy was made "
+        "are left out, and the rest is held until the owner answers on the phone.",
+    )
+
+
 def build_restore_plan(
     document: Mapping[str, Any],
     target_owner_id: UUID,
@@ -351,6 +368,7 @@ def build_restore_plan(
             "Authentication material, sessions, derived memory metadata, and operational "
             "worker state are not restorable from this export.",
             *_ai_warnings(tasks, cast(list[Mapping[str, Any]], collections["ai_step_runs"])),
+            *_health_warnings(collections),
             *cleared_link_warning(cleared_link_count(collections, identity_map)),
             *delivery_warnings(cast(list[Mapping[str, Any]], collections["communication_drafts"])),
             *restore_priorities.dropped_link_warning(

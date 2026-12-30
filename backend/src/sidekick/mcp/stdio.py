@@ -43,7 +43,8 @@ from mcp.types import Request, RequestParams
 from pydantic import ValidationError
 
 from sidekick.composition import Container, create_container
-from sidekick.mcp.server import create_mcp_server
+from sidekick.composition_health import check_health_guard
+from sidekick.mcp.server import Channel, create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.config import Settings
 from sidekick.shared.errors.core import InternalFaultError
@@ -101,7 +102,12 @@ def load_settings(env_file: Path | None) -> Settings:
     if not env_file.is_file():
         raise StdioStartupError(_REFUSED_CONFIGURATION, f"--env-file {env_file} is not a file")
     # pydantic-settings reads `_env_file` at construction; it is not a declared field.
-    return Settings(_env_file=env_file)  # pyright: ignore[reportCallIssue]  # `_env_file` is not a declared field
+    settings = Settings(_env_file=env_file)  # pyright: ignore[reportCallIssue]  # `_env_file` is not a declared field
+    if settings.state_directory.is_absolute():
+        return settings
+    # The client chooses the working directory, so a relative path is read from the file's.
+    beside = env_file.resolve().parent / settings.state_directory
+    return settings.model_copy(update={"state_directory": beside})
 
 
 def resolve_owner(settings: Settings) -> UUID:
@@ -130,7 +136,12 @@ def build_stdio_server(container: Container, owner_id: UUID) -> FastMCP:
         )
     # `create_mcp_server` takes the scopes of switched-off rooms off this actor.
     actor = Actor(owner_id, frozenset(MCP_SCOPES))
-    server = create_mcp_server(container, actor_provider=lambda: actor, enable_auth=False)
+    server = create_mcp_server(
+        container,
+        actor_provider=lambda: actor,
+        enable_auth=False,
+        channel=Channel(owner_process=True),
+    )
     server.add_middleware(OwnerStillActive(container, owner_id))
     return server
 
@@ -161,6 +172,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             settings = load_settings(args.env_file)
             owner_id = resolve_owner(settings)
             container = create_container(settings)
+            check_health_guard(container)
             server = build_stdio_server(container, owner_id)
         except ValidationError as error:
             details = "; ".join(

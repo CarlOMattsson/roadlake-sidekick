@@ -1,0 +1,348 @@
+{
+  "disclaimer": {
+    "sv": "Egna frågor, inte ett validerat formulär och ingen diagnos.",
+    "en": "Own questions, not a validated form and not a diagnosis."
+  },
+  "instruments": [
+    {
+      "id": "own",
+      "version": 1,
+      "slot": null,
+      "frequency": "weekly",
+      "default_on": false,
+      "questions": [
+        {
+          "key": "energy",
+          "name": {
+            "sv": "Energi",
+            "en": "Energy"
+          },
+          "text": {
+            "sv": "Hur har din energi varit den senaste veckan?",
+            "en": "How has your energy been this past week?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "better",
+          "low": {
+            "sv": "Mycket låg",
+            "en": "Very low"
+          },
+          "high": {
+            "sv": "Mycket hög",
+            "en": "Very high"
+          }
+        },
+        {
+          "key": "mood",
+          "name": {
+            "sv": "Humör",
+            "en": "Mood"
+          },
+          "text": {
+            "sv": "Hur har ditt humör varit den senaste veckan?",
+            "en": "How has your mood been this past week?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "better",
+          "low": {
+            "sv": "Mycket lågt",
+            "en": "Very low"
+          },
+          "high": {
+            "sv": "Mycket gott",
+            "en": "Very good"
+          }
+        },
+        {
+          "key": "sleep",
+          "name": {
+            "sv": "Sömn",
+            "en": "Sleep"
+          },
+          "text": {
+            "sv": "Hur har du sovit den senaste veckan?",
+            "en": "How have you slept this past week?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "better",
+          "low": {
+            "sv": "Mycket dåligt",
+            "en": "Very badly"
+          },
+          "high": {
+            "sv": "Mycket bra",
+            "en": "Very well"
+          }
+        },
+        {
+          "key": "stress",
+          "name": {
+            "sv": "Stress",
+            "en": "Stress"
+          },
+          "text": {
+            "sv": "Hur mycket stress har du känt den senaste veckan?",
+            "en": "How much stress have you felt this past week?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "worse",
+          "low": {
+            "sv": "Knappt någon",
+            "en": "Hardly any"
+          },
+          "high": {
+            "sv": "Mycket",
+            "en": "A lot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "morning",
+      "version": 1,
+      "slot": "morning",
+      "frequency": "daily",
+      "default_on": true,
+      "questions": [
+        {
+          "key": "sleep_quality",
+          "name": {
+            "sv": "Sömn",
+            "en": "Sleep"
+          },
+          "text": {
+            "sv": "Hur sov du i natt?",
+            "en": "How did you sleep last night?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "better",
+          "labels": [
+            {
+              "sv": "Mycket dåligt",
+              "en": "Very badly"
+            },
+            {
+              "sv": "Dåligt",
+              "en": "Badly"
+            },
+            {
+              "sv": "Varken bra eller dåligt",
+              "en": "Neither well nor badly"
+            },
+            {
+              "sv": "Bra",
+              "en": "Well"
+            },
+            {
+              "sv": "Mycket bra",
+              "en": "Very well"
+            }
+          ]
+        },
+        {
+          "key": "energy",
+          "name": {
+            "sv": "Pigghet",
+            "en": "Energy"
+          },
+          "text": {
+            "sv": "Hur pigg är du just nu?",
+            "en": "How energetic do you feel right now?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "better",
+          "labels": [
+            {
+              "sv": "Helt slut",
+              "en": "Exhausted"
+            },
+            {
+              "sv": "Trött",
+              "en": "Tired"
+            },
+            {
+              "sv": "Mitt emellan",
+              "en": "In between"
+            },
+            {
+              "sv": "Pigg",
+              "en": "Energetic"
+            },
+            {
+              "sv": "Mycket pigg",
+              "en": "Very energetic"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "midday",
+      "version": 1,
+      "slot": "midday",
+      "frequency": "daily",
+      "default_on": false,
+      "questions": [
+        {
+          "key": "energy",
+          "name": {
+            "sv": "Pigghet",
+            "en": "Energy"
+          },
+          "text": {
+            "sv": "Hur pigg är du just nu?",
+            "en": "How energetic do you feel right now?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "better",
+          "labels": [
+            {
+              "sv": "Helt slut",
+              "en": "Exhausted"
+            },
+            {
+              "sv": "Trött",
+              "en": "Tired"
+            },
+            {
+              "sv": "Mitt emellan",
+              "en": "In between"
+            },
+            {
+              "sv": "Pigg",
+              "en": "Energetic"
+            },
+            {
+              "sv": "Mycket pigg",
+              "en": "Very energetic"
+            }
+          ]
+        },
+        {
+          "key": "wellbeing",
+          "name": {
+            "sv": "Mående",
+            "en": "Wellbeing"
+          },
+          "text": {
+            "sv": "Hur mår du just nu?",
+            "en": "How do you feel right now?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "better",
+          "labels": [
+            {
+              "sv": "Mycket dåligt",
+              "en": "Very bad"
+            },
+            {
+              "sv": "Dåligt",
+              "en": "Bad"
+            },
+            {
+              "sv": "Varken bra eller dåligt",
+              "en": "Neither good nor bad"
+            },
+            {
+              "sv": "Bra",
+              "en": "Good"
+            },
+            {
+              "sv": "Mycket bra",
+              "en": "Very good"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evening",
+      "version": 1,
+      "slot": "evening",
+      "frequency": "daily",
+      "default_on": true,
+      "questions": [
+        {
+          "key": "wellbeing",
+          "name": {
+            "sv": "Mående",
+            "en": "Wellbeing"
+          },
+          "text": {
+            "sv": "Hur har du mått i dag, på det stora hela?",
+            "en": "Overall, how have you felt today?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "better",
+          "labels": [
+            {
+              "sv": "Mycket dåligt",
+              "en": "Very bad"
+            },
+            {
+              "sv": "Dåligt",
+              "en": "Bad"
+            },
+            {
+              "sv": "Varken bra eller dåligt",
+              "en": "Neither good nor bad"
+            },
+            {
+              "sv": "Bra",
+              "en": "Good"
+            },
+            {
+              "sv": "Mycket bra",
+              "en": "Very good"
+            }
+          ]
+        },
+        {
+          "key": "stress",
+          "name": {
+            "sv": "Stress",
+            "en": "Stress"
+          },
+          "text": {
+            "sv": "Hur stressad har du känt dig i dag?",
+            "en": "How stressed have you felt today?"
+          },
+          "minimum": 1,
+          "maximum": 5,
+          "higher_is": "worse",
+          "labels": [
+            {
+              "sv": "Inte alls",
+              "en": "Not at all"
+            },
+            {
+              "sv": "Lite",
+              "en": "A little"
+            },
+            {
+              "sv": "Måttligt",
+              "en": "Moderately"
+            },
+            {
+              "sv": "Ganska mycket",
+              "en": "Quite a lot"
+            },
+            {
+              "sv": "Väldigt mycket",
+              "en": "Very much"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -428,6 +428,7 @@ OPTIONAL_SCOPE_CAPABILITY: Final[Mapping[str, str]] = {
 DENIED_SCOPE: Final = (
     "Needs a scope no device holds (communications:deliver, ai:run, automation:run)."
 )
+HEALTH_ROUTES: Final = "Health data goes through the health routes, bound to the phone's consent."
 PHOTO_BYTES: Final = "Photo files go through the multipart photo routes, never through the gateway."
 FILE_EXPORT: Final = "A file for download in Claude's app; a phone has no download to give it to."
 OWN_ROUTE: Final = (
@@ -484,6 +485,11 @@ NOT_ON_DEVICES: Final[Mapping[str, str]] = {
     "export_automation_report_html": FILE_EXPORT,
     "export_library_vault": FILE_EXPORT,
     "capture_to_library": OWN_ROUTE,
+    # The phone writes and reads its health data on routes bound to its own consent (ADR-018).
+    **dict.fromkeys(
+        ("get_health", "record_check_in", "get_health_sharing", "set_health_sharing"),
+        HEALTH_ROUTES,
+    ),
     **dict.fromkeys(
         (
             *_UNREVIEWED_WORK,

@@ -146,6 +146,8 @@ SAFE_LOG_FIELDS = frozenset(
         "backup_pruned_count",
         "backup_media_stored",
         "backup_media_missing",
+        "backup_health_copy_failed",
+        "backup_health_copies_unreadable",
         # Library vault pass: counts, a flag and a closed refusal category (`category`, and the keys
         # of `inbox_refused`). Never a title, an address, a text, a file name or a path.
         "vault_written",

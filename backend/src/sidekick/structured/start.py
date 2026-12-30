@@ -18,6 +18,9 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING
 
+from pydantic import Field
+
+from sidekick.shared.auth import RUNNER_SCOPES
 from sidekick.shared.observability import log_failure
 from sidekick.shared.types import Actor
 from sidekick.start.application.next_step import NextStepSources, StartNextStep
@@ -74,6 +77,9 @@ class StartOutput(OwnerDayOutput):
     next_step: StartNextStep | None = None
     pace: DayPace | None = None
     unavailable: list[PartUnavailable] | None = None
+    health: bool | None = Field(
+        default=None, description="True when the health features are on (get_health)."
+    )
 
 
 class DayPaceOutput(Output):
@@ -91,8 +97,14 @@ class StartResult:
     parts: StartParts
 
 
-def start_structured(container: Container, actor: Actor, *, correlation_id: str) -> StartResult:
-    """Every part of Start the actor's scopes allow, in the owner's zone and the app language."""
+def start_structured(
+    container: Container, actor: Actor, *, correlation_id: str, health: bool | None = None
+) -> StartResult:
+    """Every part of Start the actor's scopes allow, in the owner's zone and the app language.
+
+    `health` is the caller's own rule for who may be told of health data (the MCP server's);
+    left out, it is told to an actor without a runner scope. It is never told while the owner
+    has paused Claude."""
 
     now = container.work_lists.clock.now()
     zone = container.settings.owner_zone
@@ -124,7 +136,17 @@ def start_structured(container: Container, actor: Actor, *, correlation_id: str)
         )
 
     view = compose_start(actor, now, zone, container.settings.mcp_app_locale, sources, note_failure)
-    failures = {"unavailable": view.unavailable} if view.unavailable else {}
     locale = container.settings.mcp_app_locale
-    output = StartOutput(**owner_day_fields(now, zone, locale), **view.parts, **failures)
+    output = StartOutput(**owner_day_fields(now, zone, locale), **view.parts)
+    if view.unavailable:
+        output.unavailable = view.unavailable
+    if health is None:
+        health = not actor.scopes & RUNNER_SCOPES
+    if (
+        health
+        and container.settings.health_enabled
+        and "health:read" in actor.scopes
+        and not container.health.consents.claude_paused(actor.user_id)
+    ):
+        output.health = True
     return StartResult(output, view.parts)

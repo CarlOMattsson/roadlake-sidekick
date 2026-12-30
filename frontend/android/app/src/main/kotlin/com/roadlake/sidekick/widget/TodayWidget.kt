@@ -76,6 +76,10 @@ internal object DeepLinks {
 
     fun taskUri(taskId: String): String = "sidekick://open?view=task&id=$taskId"
 
+    /** The daily question's notification (ADR-018): the answer screen for that question, slot and day. */
+    fun checkInUri(instrument: String, version: Int, slot: String, day: String): String =
+        "sidekick://open?view=checkin&instrument=$instrument&version=$version&slot=$slot&day=$day"
+
     fun today(context: Context): Intent = view(context, TODAY_URI)
 
     fun task(context: Context, taskId: String): Intent = view(context, taskUri(taskId))

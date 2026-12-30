@@ -13,6 +13,7 @@ from fastmcp.server.auth import AuthProvider
 from fastmcp.tools import Tool
 
 from sidekick import __version__
+from sidekick.health.domain.consent import HEALTH_TOOL_SCOPES
 from sidekick.mcp.ai_step_tools import register_ai_step_tools
 from sidekick.mcp.auth import PersonalTokenVerifier, current_actor
 from sidekick.mcp.automation_report_tools import register_automation_report_tools
@@ -29,6 +30,8 @@ from sidekick.mcp.connections import register_connection_tools
 from sidekick.mcp.contacts import register_contacts_tools
 from sidekick.mcp.control import register_control_tools
 from sidekick.mcp.decision_ticket import DecisionTickets
+from sidekick.mcp.health_access import HealthAccess
+from sidekick.mcp.health_tools import register_health_tools
 from sidekick.mcp.input_schemas import install_input_schema_lookup
 from sidekick.mcp.instructions import server_instructions
 from sidekick.mcp.instrument import instrument_mcp
@@ -78,7 +81,10 @@ def _select_auth(container: Container) -> AuthProvider:
         from sidekick.mcp.oauth import build_github_oauth_provider
 
         return build_github_oauth_provider(container.settings, container.auth, container.telemetry)
-    return PersonalTokenVerifier(container.auth)
+    return PersonalTokenVerifier(
+        container.auth,
+        not_offered=frozenset() if container.settings.health_enabled else HEALTH_TOOL_SCOPES,
+    )
 
 
 # FastMCP and the MCP SDK write tool arguments, validation inputs and serializer errors into these
@@ -121,6 +127,8 @@ class Channel:
     client_id: Callable[[], str] | None = None
     change_source: ChangeSource | None = None
     http: bool = True
+    owner_process: bool = False
+    """The server is a local process the owner started, and its actor is the owner."""
 
 
 PUBLIC_CHANNEL = Channel()
@@ -132,6 +140,7 @@ def _register_tools(
     actor_provider: Callable[[], Actor],
     tickets: DecisionTickets,
     client_id: Callable[[], str] | None,
+    health_access: HealthAccess,
 ) -> None:
     """Register every tool module, in the order the tool list shows them."""
 
@@ -141,6 +150,7 @@ def _register_tools(
         lambda tool_name: instrument_mcp(container, tool_name),
         tickets,
         client_id,
+        health_access,
     )
     register_contacts_tools(mcp, ctx)
     register_journal_tools(mcp, ctx)
@@ -175,6 +185,9 @@ def _register_tools(
     register_automation_report_tools(mcp, ctx)
     register_automation_run_tools(mcp, ctx)
     register_suggestion_tools(mcp, ctx)
+    # A work installation offers no health tool (ADR-018, section 7).
+    if container.settings.health_enabled:
+        register_health_tools(mcp, ctx, health_access)
 
 
 def _register_app_resources(
@@ -271,9 +284,11 @@ def create_mcp_server(
     install_validation_error_redaction(mcp)
     # After the NUL and schema checks, so malformed input is still answered as such.
     mcp.add_middleware(WriteReplyScopes(mcp, actor_provider))
+    health_access = HealthAccess(owner_process=channel.owner_process)
+    mcp.add_middleware(health_access)
     if channel.http:
         install_input_schema_lookup(mcp)
-    _register_tools(mcp, container, actor_provider, tickets, channel.client_id)
+    _register_tools(mcp, container, actor_provider, tickets, channel.client_id, health_access)
     _register_app_resources(mcp, container, actor_provider, enabled)
     # After every tool is registered: leave out the rooms that are switched off, give each tool its
     # title in the app language, then mirror that title into annotations.title.

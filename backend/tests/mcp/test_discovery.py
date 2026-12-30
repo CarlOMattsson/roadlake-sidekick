@@ -27,6 +27,10 @@ READ_TOOLS_WITHOUT_READ_PREFIX = {
 }
 
 EXPECTED_TOOLS = {
+    "get_health",
+    "get_health_sharing",
+    "set_health_sharing",
+    "record_check_in",
     "set_ai_plan",
     "get_ai_plan",
     "approve_ai_plan",
@@ -204,6 +208,8 @@ EXPECTED_TOOLS = {
 # model-visible; reads, creates and small updates are deliberately not in this set. The five
 # below are hidden to keep the model-visible tool budget small.
 APP_ONLY_TOOLS = {
+    "get_health_sharing",
+    "set_health_sharing",
     "approve_ai_plan",
     "approve_automation",
     "mark_automation_report_seen",
@@ -500,7 +506,7 @@ async def test_automation_reads_open_the_sidekick_app_and_the_approval_stays_app
 async def test_app_only_tools_are_pinned_and_no_other_tool_is_app_only() -> None:
     server = create_mcp_server(create_container(make_settings()), enable_auth=False)
     tools = {tool.name: tool for tool in await server.list_tools()}
-    assert len(APP_ONLY_TOOLS) == 46
+    assert len(APP_ONLY_TOOLS) == 48
     assert set(EXPECTED_TOOLS) >= APP_ONLY_TOOLS
     assert app_only_tool_names() == APP_ONLY_TOOLS
     for name in APP_ONLY_TOOLS:
@@ -520,6 +526,7 @@ async def test_approvals_and_server_run_are_app_only_owner_decisions_no_host_gat
         "run_ai_plan",
         "approve_automation",
         "decide_communication_draft",
+        "set_health_sharing",
     )
     for pinned in pinned_tools:
         meta = tools[pinned].meta or {}

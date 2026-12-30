@@ -18,7 +18,8 @@ import pytest
 from fastmcp import Client
 
 from sidekick.api.app import Container, create_container
-from sidekick.mcp.server import create_mcp_server
+from sidekick.mcp.health_access import RUN_TOOLS
+from sidekick.mcp.server import Channel, create_mcp_server
 from sidekick.mcp.tool_scopes import TOOL_SCOPES
 from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.types import Actor
@@ -40,10 +41,18 @@ async def _codes(
     container: Container, actor: Actor, names: Collection[str]
 ) -> dict[str, str | None]:
     """The error code (None for a success) of a sample call to each named tool."""
-    server = create_mcp_server(container, actor_provider=lambda: actor, enable_auth=False)
+    # As the owner's own local process: the sweep holds the automation scopes too, which a token
+    # would be refused health data for.
+    server = create_mcp_server(
+        container,
+        actor_provider=lambda: actor,
+        enable_auth=False,
+        channel=Channel(owner_process=True),
+    )
     codes: dict[str, str | None] = {}
     async with Client(server) as client:
-        for tool in await client.list_tools():
+        # The tools only a run calls come last: after one, the session reads no health data.
+        for tool in sorted(await client.list_tools(), key=lambda item: item.name in RUN_TOOLS):
             if tool.name in names:
                 arguments = _sample(tool.inputSchema, tool.inputSchema, top=True)
                 arguments |= EXTRA_ARGUMENTS.get(tool.name, {})

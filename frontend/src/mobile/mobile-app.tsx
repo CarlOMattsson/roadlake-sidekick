@@ -11,7 +11,7 @@
  *
  * The phone's settings (settings-panel.tsx) open from the settings entry at the end of every room's ⋯ menu, where
  * Control stands in Claude. They cover the shell, which stays mounted, and Back (‹ Arbete or system Back) returns.
- * The trash (phone-trash.tsx), the interruptions (attention-screen.tsx) and the screen about switching phones
+ * The trash (phone-trash.tsx), the interruptions (attention-screen.tsx), health (health-setup.tsx) and the screen about switching phones
  * (phone-switch.tsx) open from rows in the settings and cover them the same way; Back closes them first. The last one
  * opens from Anslutningar too, and Back then leads there.
  */
@@ -46,6 +46,11 @@ import type { SidekickNativePlugin } from "./sidekick-native";
 import { useAppNavIcons } from "./app-nav-icons";
 import type { SidekickAttentionPlugin } from "./attention-native";
 import { AttentionScreen } from "./attention-screen";
+import { HealthHostContext } from "@/features/start-app/health/transport";
+import { healthLabelsFor } from "@/features/start-app/health/labels";
+import { HealthSetup } from "./health-setup";
+import { LeftHealthContext } from "./phone-left";
+import { useHealthHost, type PhoneHealth } from "./use-health-host";
 import { useSafeAreaInsets } from "./insets";
 import { parseLaunchHint, startEntryOf, type LaunchHint } from "./launch-hint";
 import { PairingGateContext } from "./pairing-gate";
@@ -105,7 +110,7 @@ const READ_TOOL = /^(get|list)_/;
 type QueueNoticeNative = QueueNoticeProps["native"];
 
 /** The screens that cover the settings, each opened from a row there. */
-type OverScreen = "trash" | "attention" | "switch";
+type OverScreen = "trash" | "attention" | "health" | "switch";
 
 export type MobileAppProps = {
   transport: RoomTransport;
@@ -134,6 +139,8 @@ export type MobileAppProps = {
     QueueNoticeNative;
   /** The phone's own interruption counts (ADR-017): a row in the settings. Absent (a browser): no such row. */
   attention?: SidekickAttentionPlugin;
+  /** Health data on the phone (ADR-018). Absent (a browser), or off on the server: nothing of it is drawn. */
+  health?: PhoneHealth;
 };
 
 export function MobileApp({
@@ -146,6 +153,7 @@ export function MobileApp({
   onShareClosed,
   onShareHeld,
   attention,
+  health,
 }: MobileAppProps) {
   const [launched] = useState(() => parseLaunchHint(platform.launchSearch()));
   const [start, setStart] = useState(() => startEntryOf(launched));
@@ -278,17 +286,31 @@ export function MobileApp({
     if (overWasOpen.current && !over) overOpener.current?.focus();
     overWasOpen.current = over !== undefined;
   }, [over]);
-  // Anslutningar opened the switch screen: it leads back there, and not to the settings under it.
-  const [switchBack, setSwitchBack] = useState(false);
-  const openSwitchFromRoom = useCallback(
-    (from: RoomId) => {
+  // A room opened the screen itself (Anslutningar the switch screen, Hälsa its own): it leads back there, and not to the
+  // settings under it.
+  const [roomBack, setRoomBack] = useState(false);
+  const openOverRoom = useCallback(
+    (screen: OverScreen, from: RoomId) => {
       openSettings(from);
       overOpener.current = null;
-      setSwitchBack(true);
-      setOver("switch");
+      setRoomBack(true);
+      setOver(screen);
     },
     [openSettings],
   );
+  const openSwitchFromRoom = useCallback(
+    (from: RoomId) => openOverRoom("switch", from),
+    [openOverRoom],
+  );
+  const openHealthFromRoom = useCallback(
+    () => openOverRoom("health", "start"),
+    [openOverRoom],
+  );
+  const {
+    host: healthHost,
+    offered: healthOffered,
+    changed: healthChanged,
+  } = useHealthHost(health, pushTick, openHealthFromRoom);
   // A hint of a room on a warm app re-roots it, as a new tool result re-roots the card in Claude.
   useEffect(
     () =>
@@ -300,7 +322,7 @@ export function MobileApp({
         if (!overRooms(hint)) setStart(startEntryOf(hint));
         setSettingsFrom(roomShown.current);
         setSettingsOpen(overRooms(hint));
-        setSwitchBack(false);
+        setRoomBack(false);
         setOver(hint.view === "digest" ? "attention" : undefined);
         setDigests((n) => (hint.view === "digest" ? n + 1 : 0));
       }),
@@ -309,10 +331,10 @@ export function MobileApp({
   const closeOver = useCallback(() => {
     setOver(undefined);
     setDigests(0);
-    if (!switchBack) return;
-    setSwitchBack(false);
+    if (!roomBack) return;
+    setRoomBack(false);
     setSettingsOpen(false);
-  }, [switchBack]);
+  }, [roomBack]);
   /** Android's settings for Sidekick's notifications; a refusal leaves the owner where they were. */
   const openNotificationSettings = useCallback(() => {
     native?.openNotificationSettings().catch(() => undefined);
@@ -340,11 +362,11 @@ export function MobileApp({
   const registerBack = useCallback((handler: (() => boolean) | undefined) => {
     shellBack.current = handler;
   }, []);
-  // The interruptions screen has a step of its own, which Back leaves before the screen.
-  const attentionBack = useRef<(() => boolean) | undefined>(undefined);
-  const registerAttentionBack = useCallback(
+  // The interruptions and health have steps of their own, which Back leaves before the screen.
+  const overBack = useRef<(() => boolean) | undefined>(undefined);
+  const registerOverBack = useCallback(
     (handler: (() => boolean) | undefined) => {
-      attentionBack.current = handler;
+      overBack.current = handler;
     },
     [],
   );
@@ -379,7 +401,7 @@ export function MobileApp({
           return true;
         }
         if (overShown.current) {
-          if (!attentionBack.current?.()) closeOver();
+          if (!overBack.current?.()) closeOver();
           return true;
         }
         if (settingsShown.current) {
@@ -413,10 +435,10 @@ export function MobileApp({
     [noting, native, openSettings],
   );
 
-  function unpaired(serverRevoked: boolean) {
+  function unpaired(serverRevoked: boolean, healthLeft?: boolean) {
     // What the page held of the old pairing (a journal draft) is forgotten before the form shows.
     transport.offline?.pairingEnded?.();
-    gate?.unpaired(serverRevoked);
+    gate?.unpaired(serverRevoked, healthLeft);
   }
 
   // The stored rooms are read before the first draw, so a room that is off never shows, not even for a moment.
@@ -426,128 +448,152 @@ export function MobileApp({
 
   return (
     <LicenseHostContext.Provider value={licenseHost}>
-      <RoomHostContext.Provider value={host}>
-        <div
-          className="mobile-shell"
-          hidden={settingsOpen || share !== undefined}
-        >
-          {photoWarning}
-          {gate?.linkNotice ? (
-            <div role="status" className="mobile-link-notice" lang={locale}>
-              <p className="mobile-link-notice__text">{gate.linkNotice.text}</p>
-              <Button variant="quiet" onClick={gate.dismissLinkNotice}>
-                {gate.linkNotice.dismiss}
-              </Button>
+      <HealthHostContext.Provider value={healthHost}>
+        <LeftHealthContext.Provider value={health?.plugin}>
+          <RoomHostContext.Provider value={host}>
+            <div
+              className="mobile-shell"
+              hidden={settingsOpen || share !== undefined}
+            >
+              {photoWarning}
+              {gate?.linkNotice ? (
+                <div role="status" className="mobile-link-notice" lang={locale}>
+                  <p className="mobile-link-notice__text">
+                    {gate.linkNotice.text}
+                  </p>
+                  <Button variant="quiet" onClick={gate.dismissLinkNotice}>
+                    {gate.linkNotice.dismiss}
+                  </Button>
+                </div>
+              ) : null}
+              <SidekickShell
+                // Keyed on the rooms only: a language change re-renders labels in place and keeps unsaved form text.
+                key={roomsKey}
+                locale={locale}
+                rooms={SIDEKICK_ROOMS}
+                start={start}
+                full
+                features={MOBILE_FEATURES}
+                primaryRooms={MOBILE_STRIP_ROOMS}
+                moreRooms={MOBILE_MORE_ROOMS}
+                navIcons={navIcons}
+                registerBack={registerBack}
+                onRoom={noteRoom}
+                staleTick={staleTick}
+              />
+              {native ? (
+                <QueueNotice
+                  native={native}
+                  locale={locale}
+                  refreshKey={pushTick + queueTick}
+                  shownElsewhere={refusedShown}
+                  onShowItem={showList}
+                  onChanged={transport.offline?.queueChanged}
+                />
+              ) : null}
+              {native ? (
+                <PushNotice
+                  native={native}
+                  locale={locale}
+                  refreshKey={pushTick}
+                />
+              ) : null}
             </div>
-          ) : null}
-          <SidekickShell
-            // Keyed on the rooms only: a language change re-renders labels in place and keeps unsaved form text.
-            key={roomsKey}
-            locale={locale}
-            rooms={SIDEKICK_ROOMS}
-            start={start}
-            full
-            features={MOBILE_FEATURES}
-            primaryRooms={MOBILE_STRIP_ROOMS}
-            moreRooms={MOBILE_MORE_ROOMS}
-            navIcons={navIcons}
-            registerBack={registerBack}
-            onRoom={noteRoom}
-            staleTick={staleTick}
-          />
-          {native ? (
-            <QueueNotice
-              native={native}
-              locale={locale}
-              refreshKey={pushTick + queueTick}
-              shownElsewhere={refusedShown}
-              onShowItem={showList}
-              onChanged={transport.offline?.queueChanged}
-            />
-          ) : null}
-          {native ? (
-            <PushNotice native={native} locale={locale} refreshKey={pushTick} />
-          ) : null}
-        </div>
-        {share?.text ? (
-          <ShareSheet
-            key={share.n}
-            transport={noting}
-            share={share.text}
-            locale={locale}
-            onClose={() => onShareClosed?.()}
-            onSaving={onShareSaving}
-          />
-        ) : null}
-        {share?.pictures && native ? (
-          <SharePictures
-            key={share.n}
-            transport={noting}
-            native={native}
-            pictures={share.pictures}
-            locale={locale}
-            onClose={() => onShareClosed?.()}
-            onSaving={onShareSaving}
-          />
-        ) : null}
-        {native && settingsOpen && !share ? (
-          <div hidden={over !== undefined}>
-            <SettingsPanel
-              native={native}
-              locale={locale}
-              from={settingsFrom}
-              refreshKey={pushTick}
-              onLocale={onLocale}
-              navIcons={{ value: navIcons, onChange: chooseNavIcons }}
-              onOpenTrash={() => openOver("trash")}
-              onOpenAttention={
-                attention ? () => openOver("attention") : undefined
-              }
-              onOpenSwitch={() => openOver("switch")}
-              onBack={closeSettings}
-              onUnpaired={unpaired}
-            />
-          </div>
-        ) : null}
-        {native && settingsOpen && over === "switch" && !share ? (
-          <PhoneSwitch
-            native={native}
-            locale={locale}
-            backLabel={
-              switchBack
-                ? controlLabels[locale].connectionsTitle
-                : settingsLabel
-            }
-            onBack={closeOver}
-            refreshKey={pushTick}
-            onUnpaired={unpaired}
-            onAtStake={gate?.atStake}
-            onQueueChanged={transport.offline?.queueChanged}
-          />
-        ) : null}
-        {native && settingsOpen && over === "trash" && !share ? (
-          <PhoneTrash
-            transport={noting}
-            locale={locale}
-            onBack={closeOver}
-            onChanged={roomsChanged}
-          />
-        ) : null}
-        {attention && settingsOpen && over === "attention" && !share ? (
-          <AttentionScreen
-            key={digests}
-            startCollected={digests > 0}
-            attention={attention}
-            locale={locale}
-            refreshKey={pushTick}
-            onBack={closeOver}
-            registerBack={registerAttentionBack}
-            onNotificationSettings={
-              native ? openNotificationSettings : undefined
-            }
-          />
-        ) : null}
-      </RoomHostContext.Provider>
+            {share?.text ? (
+              <ShareSheet
+                key={share.n}
+                transport={noting}
+                share={share.text}
+                locale={locale}
+                onClose={() => onShareClosed?.()}
+                onSaving={onShareSaving}
+              />
+            ) : null}
+            {share?.pictures && native ? (
+              <SharePictures
+                key={share.n}
+                transport={noting}
+                native={native}
+                pictures={share.pictures}
+                locale={locale}
+                onClose={() => onShareClosed?.()}
+                onSaving={onShareSaving}
+              />
+            ) : null}
+            {native && settingsOpen && !share ? (
+              <div hidden={over !== undefined}>
+                <SettingsPanel
+                  native={native}
+                  locale={locale}
+                  from={settingsFrom}
+                  refreshKey={pushTick}
+                  onLocale={onLocale}
+                  navIcons={{ value: navIcons, onChange: chooseNavIcons }}
+                  onOpenTrash={() => openOver("trash")}
+                  onOpenAttention={
+                    attention ? () => openOver("attention") : undefined
+                  }
+                  onOpenHealth={
+                    healthOffered ? () => openOver("health") : undefined
+                  }
+                  onOpenSwitch={() => openOver("switch")}
+                  onBack={closeSettings}
+                  onUnpaired={unpaired}
+                />
+              </div>
+            ) : null}
+            {native && settingsOpen && over === "switch" && !share ? (
+              <PhoneSwitch
+                native={native}
+                locale={locale}
+                backLabel={
+                  roomBack
+                    ? controlLabels[locale].connectionsTitle
+                    : settingsLabel
+                }
+                onBack={closeOver}
+                refreshKey={pushTick}
+                onUnpaired={unpaired}
+                onAtStake={gate?.atStake}
+                onQueueChanged={transport.offline?.queueChanged}
+              />
+            ) : null}
+            {native && settingsOpen && over === "trash" && !share ? (
+              <PhoneTrash
+                transport={noting}
+                locale={locale}
+                onBack={closeOver}
+                onChanged={roomsChanged}
+              />
+            ) : null}
+            {health && settingsOpen && over === "health" && !share ? (
+              <HealthSetup
+                phone={health}
+                locale={locale}
+                refreshKey={pushTick}
+                back={roomBack ? healthLabelsFor(locale).title : settingsLabel}
+                onBack={closeOver}
+                registerBack={registerOverBack}
+                onChanged={healthChanged}
+              />
+            ) : null}
+            {attention && settingsOpen && over === "attention" && !share ? (
+              <AttentionScreen
+                key={digests}
+                startCollected={digests > 0}
+                attention={attention}
+                locale={locale}
+                refreshKey={pushTick}
+                onBack={closeOver}
+                registerBack={registerOverBack}
+                onNotificationSettings={
+                  native ? openNotificationSettings : undefined
+                }
+              />
+            ) : null}
+          </RoomHostContext.Provider>
+        </LeftHealthContext.Provider>
+      </HealthHostContext.Provider>
     </LicenseHostContext.Provider>
   );
 }

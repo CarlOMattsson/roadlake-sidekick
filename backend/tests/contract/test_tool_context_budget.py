@@ -131,7 +131,9 @@ CHARS_PER_TOKEN = 3.5
 # 2026-12-28: raised to 39 700 for `set_day_pace` (today's pace: calmer, usual or extra and an
 # idempotency key, about 110 tokens with the rule that only the user chooses it) and `pace` in
 # `get_start`'s description; measured 39 625, rounded up.
-TOKEN_BUDGET = 39_700
+# 2026-12-30: raised to 40 200 for the health tools (`get_health` and `record_check_in`, about
+# 510 tokens with the rules on describing without judging); measured 40 180.
+TOKEN_BUDGET = 40_200
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -258,12 +260,16 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # still unsent at its service: the service and when it was saved); measured 403 666.
 # 2026-12-28: raised to 404 000 for the output of `set_day_pace` (day and pace) and `pace` in
 # `get_start`'s output; measured 403 956.
-# 2026-12-30: raised to 406_900 for whose turn a Communications matter is (`turn`, `turn_reason`,
+# 2026-12-30: raised to 406 900 for whose turn a Communications matter is (`turn`, `turn_reason`,
 # `waiting_since` on every matter row, `waiting_on_me` and `waiting_on_them` in the counts and
 # `approval_lapsed_at` on a draft summary), with no new field descriptions but one; measured
 # 406 894, with the reason `approved_not_sent`. The token budget did not move: the descriptions
 # were shortened to fit.
-OUTPUT_SCHEMA_CHAR_CAP = 406_900
+# 2026-12-30: raised to 414 300 for the closed outputs of the health tools (`get_health`: daily
+# values, the latest against the owner's average, check-ins, their questions and whether a new one
+# would be recorded; the receipt of `record_check_in`) and `health` in `get_start`; measured
+# 414 295.
+OUTPUT_SCHEMA_CHAR_CAP = 414_300
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

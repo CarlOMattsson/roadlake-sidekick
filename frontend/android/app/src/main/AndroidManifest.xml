@@ -80,6 +80,40 @@
         </activity>
 
         <!--
+          Why the app asks for Health Connect's read permissions (ADR-018; the permissions are in :health). Health
+          Connect requires a screen for it: up to Android 13 it sends the first action, from Android 14 the second, which
+          only the system may send. Without them no permission is given. The screen takes no data from the caller.
+        -->
+        <activity
+            android:name=".health.PermissionsRationaleActivity"
+            android:exported="true"
+            android:theme="@style/AppTheme.NoActionBar">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name=".health.ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".health.PermissionsRationaleActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- The daily question's times follow the clock and the zone. Not exported. -->
+        <receiver
+            android:name=".health.HealthClockReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+
+        <!--
           The Today widget (ADR-005). Exported because the launcher and the system send its update broadcasts; it takes
           no data from them. The widget's taps open MainActivity with explicit intents.
         -->

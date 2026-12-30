@@ -219,9 +219,13 @@ export function entryOfTarget(target: RoomTarget): NavEntry {
 /**
  * Reads whose refusal a room draws itself, as one of its views' normal states, so the shell does not cover the room with
  * its "no access" line: list_connections needs the owner scope most connectors are not given, and only the Connections
- * view of Control depends on it.
+ * view of Control depends on it. get_health is refused in a conversation that has run an automation, and the rest of
+ * Start is still read there.
  */
-const OWN_REFUSAL_TOOLS: ReadonlySet<string> = new Set(["list_connections"]);
+const OWN_REFUSAL_TOOLS: ReadonlySet<string> = new Set([
+  "list_connections",
+  "get_health",
+]);
 
 export function RoomAdapter({
   Room,

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Health Connect (ADR-018): read permissions only, one per category, each asked for when the owner turns that category
+  on. No write, history or background permission. The screen that explains them is the app's
+  (health/PermissionsRationaleActivity).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      connect-client declares minSdk 26 and the app supports 24. Nothing of the library runs below Android 9:
+      HealthConnectRecords answers old_android there without loading it.
+    -->
+    <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
+
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <!-- Exists from Android 16, and on Android 14 and 15 with the matching system update; unknown elsewhere. -->
+    <uses-permission android:name="android.permission.health.READ_ACTIVITY_INTENSITY" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+
+    <!-- Whether Health Connect is installed, on Android 9 to 13. -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+</manifest>

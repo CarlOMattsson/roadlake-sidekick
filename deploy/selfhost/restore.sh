@@ -43,11 +43,13 @@ die() {
 }
 
 media_stage=""
+guard_stage="" # the sealed record of health deletions, staged for the container
 rewritten="" # the temporary copy of selfhost.env that mark_neutral_copy writes, next to it
 offsite_stage="" # the folder --from-offsite fetched the backup (and its photo files) into
 # Runs on every exit, normal or not (a failed step, die, a signal), so no temporary file is left behind.
 cleanup() {
   [ -z "$media_stage" ] || rm -rf -- "$media_stage"
+  [ -z "$guard_stage" ] || rm -rf -- "$guard_stage"
   [ -z "$rewritten" ] || rm -f -- "$rewritten"
   [ -z "$offsite_stage" ] || rm -rf -- "$offsite_stage"
 }
@@ -181,6 +183,19 @@ if [ -n "$media_dir" ]; then
   media_args=(-v "$media_stage/media:/restore-media:ro")
 fi
 
+# The sealed records of health deletions that lie beside the backup travel with it, one for each instance that has
+# written there, so that what was deleted since the backup was made stays deleted.
+guard_args=()
+for guard_copy in "$(dirname -- "$backup_abs")"/sidekick-health-guard*.sealed; do
+  [ -f "$guard_copy" ] || continue
+  [ -n "$guard_stage" ] || guard_stage="$(mktemp -d)"
+  cp -- "$guard_copy" "$guard_stage/"
+done
+if [ -n "$guard_stage" ]; then
+  chmod -R a+rX "$guard_stage"
+  guard_args=(-v "$guard_stage:/restore-guard:ro")
+fi
+
 # Only the api service is used: same image, env_file, network (data) and read-only root as at runtime.
 # --no-deps: postgres must already be running, and migrate must not run as a side effect.
 # The file is streamed on stdin (FILE "-"), so the container never gets a host path or file permissions.
@@ -200,7 +215,10 @@ run_import() {
   if [ -n "$media_dir" ]; then
     import_args+=(--media-directory /restore-media)
   fi
-  docker compose "${compose_args[@]}" run --rm -T --no-deps ${media_args[@]+"${media_args[@]}"} \
+  if [ "${#guard_args[@]}" -gt 0 ]; then
+    import_args+=(--guard-copy /restore-guard)
+  fi
+  docker compose "${compose_args[@]}" run --rm -T --no-deps ${media_args[@]+"${media_args[@]}"} ${guard_args[@]+"${guard_args[@]}"} \
     api sidekick-backup import - ${import_args[@]+"${import_args[@]}"} "$@" <"$backup_abs"
 }
 

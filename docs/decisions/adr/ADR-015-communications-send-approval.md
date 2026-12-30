@@ -331,7 +331,7 @@ holds, and this is also the order within "me":
   `deferred_until` stays) and is counted. Putting it off again after that stands. Nothing is written by the return, so it
   also holds on an instance without a worker.
 - What was said of a matter is kept as an audit event (`communication_item.given_me`, `.given_them`, `.deferred`) with ids
-  and no text, so no migration is needed. The owner export carries no audit events: after a restore a matter with a sent reply reads as
+  and no text, so no column is needed; migration 141 indexes these events, since the audit table is never purged. The owner export carries no audit events: after a restore a matter with a sent reply reads as
   waiting on them until someone gives it back.
 - The server counts (`waiting_on_me`, `waiting_on_them`: open matters, not deferred) and orders the queue (the owner's turn
   first, then the others', then for information, then deferred; newest change first between equals). A matter marked for

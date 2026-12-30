@@ -64,9 +64,9 @@ function perRoom<T>(make: (room: RoomId) => T): Record<RoomId, T> {
   ) as Record<RoomId, T>;
 }
 
-/** The views that show one record (a Task, a Contact, a post). They are details, never a room's overview. */
+/** The views that show one record (a Task, a Contact, a post, one check-in). They are details, never a room's overview. */
 const RECORD_VIEWS: Readonly<Record<string, readonly string[]>> = {
-  start: ["suggestion", "automation"],
+  start: ["suggestion", "automation", "check-in"],
   work: ["task", "project", "process"],
   contacts: ["contact", "compact"],
   journal: ["entry", "draft", "card", "source"],

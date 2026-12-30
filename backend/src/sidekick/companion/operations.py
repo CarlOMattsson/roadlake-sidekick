@@ -463,6 +463,31 @@ REVIEW_ANSWER = CompanionOperation(
     frozenset({"review:read", "review:write", "library:read"}),
 )
 
+# --- Health data (ADR-018) ------------------------------------------------------------------------
+# Three capabilities of the app preset only: a watch never gets them. Granting consent and deleting
+# use `health:consent` and `health:erase`, which no token and no connector can hold.
+_HEALTH_READ = frozenset({"health:read"})
+
+
+def _health(name: str, capability: str, *scopes: str) -> CompanionOperation:
+    return CompanionOperation(name, f"companion:health:{capability}", frozenset(scopes))
+
+
+HEALTH_CONSENTS = _health("health.consents", "read", *_HEALTH_READ)
+HEALTH_SUMMARIES_READ = _health("health.summaries", "read", *_HEALTH_READ)
+HEALTH_QUESTIONS = _health("health.questions", "read", *_HEALTH_READ)
+HEALTH_CHECKINS_READ = _health("health.check_ins", "read", *_HEALTH_READ)
+HEALTH_CONSENT_GRANT = _health("health.consent.grant", "write", "health:consent")
+HEALTH_CONSENT_PAUSE = _health("health.consent.pause", "write", "health:consent")
+HEALTH_SUMMARIES_PUT = _health("health.summaries.put", "write", "health:write")
+HEALTH_CHECKIN_PUT = _health("health.check_in.put", "write", "health:write")
+HEALTH_CONSENT_WITHDRAW = _health("health.consent.withdraw", "erase", "health:erase")
+HEALTH_DATA_DELETE = _health("health.data.delete", "erase", "health:erase")
+HEALTH_CHECKINS_DELETE = _health("health.check_ins.delete", "erase", "health:erase")
+# Keeping turns consent on again, deleting erases; the answer is the consents view.
+HEALTH_HELD = _health("health.held", "erase", "health:consent", "health:erase", *_HEALTH_READ)
+
+
 # What the trash list shows: the kinds whose trash operation the device may call, so it never lists
 # what it could not trash or restore. The list route has no operation of its own.
 TRASH_KIND_OPERATIONS: dict[RecordKind, CompanionOperation] = {
@@ -473,6 +498,18 @@ TRASH_KIND_OPERATIONS: dict[RecordKind, CompanionOperation] = {
 }
 
 OPERATIONS: tuple[CompanionOperation, ...] = (
+    HEALTH_CONSENTS,
+    HEALTH_SUMMARIES_READ,
+    HEALTH_QUESTIONS,
+    HEALTH_CHECKINS_READ,
+    HEALTH_CONSENT_GRANT,
+    HEALTH_CONSENT_PAUSE,
+    HEALTH_SUMMARIES_PUT,
+    HEALTH_CHECKIN_PUT,
+    HEALTH_CONSENT_WITHDRAW,
+    HEALTH_DATA_DELETE,
+    HEALTH_CHECKINS_DELETE,
+    HEALTH_HELD,
     WORK_AGENDA,
     WORK_TODAY,
     TASK_DETAIL,

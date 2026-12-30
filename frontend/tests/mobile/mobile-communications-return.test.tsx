@@ -1,7 +1,14 @@
 // The owner approves a reply on the phone, copies the instruction, does the rest in Claude and comes back: the open
 // matter says what the server knows now. The phone has no poll, so only the return can bring it. The native plugin and
 // the platform are simulated; this is not a real Android run.
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -259,7 +266,8 @@ describe("coming back from Claude to an open reply", () => {
     const phone = await openMatter([{}, written]);
     await openReply(phone.user);
     const field = document.querySelector("textarea")!;
-    await phone.user.type(field, " Hör av dig!");
+    // One event, no awaits before Claude's change: the debounced autosave has not run yet, so the text is unsaved.
+    fireEvent.change(field, { target: { value: `${REPLY.body} Hör av dig!` } });
 
     phone.now([{}, { ...written, version: 3, body: "Hej Anna, från Claude." }]);
     phone.comeBack(60);

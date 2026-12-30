@@ -15,6 +15,7 @@
  */
 import {
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -30,6 +31,8 @@ import { Notice } from "@/features/mcp-apps/ui/notice";
 import { ErrorNotice } from "@/features/mcp-apps/ui/states";
 import {
   hasOpen,
+  healthLeft,
+  LeftHealthContext,
   readLeft,
   unsentCount,
   useLeft,
@@ -115,7 +118,7 @@ export type PhoneSwitchProps = {
   onBack: () => void;
   /** Changes when the app comes back to the foreground: the server is asked again. */
   refreshKey: number;
-  onUnpaired: (serverRevoked: boolean) => void;
+  onUnpaired: (serverRevoked: boolean, healthLeft?: boolean) => void;
   /**
    * How many changes are unsent, for the pairing form to tell of should the pairing end under this screen. Zero takes it
    * back. Must be stable across renders. Absent outside a pairing gate.
@@ -136,6 +139,7 @@ export function PhoneSwitch({
   onQueueChanged,
 }: PhoneSwitchProps) {
   const labels = switchLabelsFor(locale);
+  const health = useContext(LeftHealthContext);
   const root = useRef<HTMLElement>(null);
   const [left, readAgain, replaceLeft] = useLeft(native, refreshKey);
   const [attempt, setAttempt] = useState(0);
@@ -173,7 +177,7 @@ export function PhoneSwitch({
       let next: Run = { phase: "silent" };
       sending.current += 1;
       // Counted before the run: a refused credential leaves nothing to count afterwards.
-      const before = await readLeft(native).catch(() => undefined);
+      const before = await readLeft(native, health).catch(() => undefined);
       if (before) atStake(before);
       try {
         if ((await native.sendWaiting?.())?.answered)
@@ -181,7 +185,10 @@ export function PhoneSwitch({
       } catch {
         // No answer, or a phone that cannot make the run: not confirmed.
       }
-      const fresh = await readLeft(native).catch(() => undefined);
+      // Health has a run of its own, made only when something of it is left: it also reads Health Connect.
+      if (before && healthLeft(before))
+        await health?.refresh().catch(() => undefined);
+      const fresh = await readLeft(native, health).catch(() => undefined);
       sending.current -= 1;
       // Still paired, so nothing was erased. On a screen that is left, the count is taken back.
       if (fresh && !mounted.current && sending.current === 0) onAtStake?.(0);
@@ -194,7 +201,7 @@ export function PhoneSwitch({
     return () => {
       live = false;
     };
-  }, [native, question, replaceLeft, atStake, onAtStake]);
+  }, [native, health, question, replaceLeft, atStake, onAtStake]);
 
   const unreadable = left.phase === "failed" || run.phase === "uncounted";
   const value = !unreadable && left.phase === "ready" ? left.value : undefined;
@@ -344,6 +351,16 @@ export function PhoneSwitch({
               ]}
               text={labels.unanswered.text}
             />
+            <Group
+              heading={labels.health.heading}
+              rows={[
+                [labels.health.waiting, value.healthWaiting],
+                [labels.health.deleting, value.healthDeleting],
+              ]}
+              text={labels.health.text}
+            >
+              {waits ? null : askButton}
+            </Group>
             <Group
               heading={labels.lost.heading}
               rows={[[labels.lost.row, value.lostTaps]]}

@@ -23,7 +23,12 @@ type Generated = ToolResults["get_start"];
  */
 export type StartHome = { day: string } & Partial<
   Omit<Generated, "day" | "today">
-> & { today?: StartToday; review?: StartReview | null };
+> & {
+    today?: StartToday;
+    review?: StartReview | null;
+    /** The server has the health features on (ADR-018). Absent or false: the page says and asks nothing of health. */
+    health?: boolean;
+  };
 /** The day's review in get_start: counts alone, never a card (added to the generated answer with the library). */
 export type StartReview = { due: number; done_today: number };
 type GeneratedToday = NonNullable<Generated["today"]>;

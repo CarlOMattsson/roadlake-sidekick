@@ -338,6 +338,47 @@ opened settings stay), delete the rules and that list (the counts stay), delete 
 any time; what arrives while the counting is stopped is not counted afterwards either. Disconnecting the phone from the
 server does not delete the counts.
 
+### Health data from Health Connect
+
+The app can read daily figures from Health Connect on Android 9 or newer. Android 14 and newer have Health Connect
+built in; on Android 9 to 13 it is an app of its own. Everything here is off by default, works only when the paired
+server has the health features on, and Sidekick works as before without Health Connect. The app uses no Google Play
+services.
+
+Each category has its own switch and its own Android permission, asked for when you turn the switch on. All of them
+only read:
+
+| Category | Android permission (`android.permission.health.…`) |
+| --- | --- |
+| Sleep | `READ_SLEEP` |
+| Steps | `READ_STEPS` |
+| Distance | `READ_DISTANCE` |
+| Active time | `READ_ACTIVITY_INTENSITY` on Android 16, or on Android 14 and 15 with Android's system extension 16; else `READ_EXERCISE` |
+| Exercise | `READ_EXERCISE` |
+| Resting heart rate | `READ_RESTING_HEART_RATE` |
+| Heart rate variability | `READ_HEART_RATE_VARIABILITY` |
+
+- One figure per category and day leaves the reader, with the name of the app it came from; for exercise also the number
+  of sessions and their kinds. Times of day, sleep stages, routes, titles and notes do not. Days are counted in your time
+  zone, a day without data has no figure, and no day before you turned the category on is read.
+- Active time is the activity Health Connect has measured where Android has that measure (see the table), otherwise the
+  length of the exercise recorded that day. The app says when it is the latter, and never compares the two.
+- Where two apps record the same steps, distance or activity, Health Connect's own priority order decides, which you set
+  in Health Connect. For sleep one app's session stands for the night (two of its sessions less than an hour apart count
+  as one), and for resting heart rate and heart rate variability the app with the most readings for the day.
+- The figures are sent to your server only for the categories you have agreed to store there. The phone keeps the last
+  figure of each category and what waits to be sent, encrypted and outside backups, and erases it when you withdraw or
+  disconnect. Without a network a withdrawal takes effect on the phone at once and is repeated until the server has it.
+  Disconnecting tries it once more, and tells you if the server still has the data.
+- Taking back an Android permission stops reading and deletes nothing on your server. A day is deleted there only when it
+  has disappeared from Health Connect while the app it came from still has other days.
+- If the health features are turned off on the server, nothing is read or sent, and what waits is kept for a week.
+- The app reads when you open it. It does not read in the background.
+- The daily questions are scheduled on the phone, in the hours you choose, with a notification channel of their own. No
+  exact-alarm permission is used, so a sleeping phone may show one late, and never outside those hours.
+
+Health Connect shows Sidekick's explanation of the permissions when you ask why, and there you also take them back.
+
 ### Writing without a network
 
 A task you create or edit, a project you edit, and a journal entry you write or edit while the phone has no connection

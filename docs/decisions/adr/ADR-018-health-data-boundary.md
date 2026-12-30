@@ -173,23 +173,33 @@ A restore is kept from reviving data by a **deletion record outside the database
 
 1. *The record.* Each deletion and withdrawal by the owner, and each day removed because it disappeared at the source, adds an
    entry in the transaction that deletes: sequence number, owner, category, optionally one day, and the cut-off, the server's
-   time of the deletion. It holds no value. The same entries are then written to a **guard file** in the state
+   time of the deletion. It holds no value. A pause or a resume takes a sequence number of its own, and the record says which
+   consents are paused. The same entries are then written to a **guard file** in the state
    directory, outside the database and with a random instance id; a failed write is retried and shown to the owner until it
    succeeds. The backup worker puts a copy, sealed with the backup key, beside the backup files, and the off-site copy takes it
-   along. An entry is dropped after 366 days, when retention has made it moot.
+   along. The copy carries the instance id in its name and gathers the database's entries, the guard file's and those of the
+   same instance's earlier copy, so it gives up none, and no installation overwrites another's. A copy never stops a backup:
+   one that cannot be read is renamed and kept. An import applies every copy it can read and names the others. An entry is
+   dropped after 366 days, when retention has made it moot.
+   Only the API keeps the guard: it alone creates its row, applies entries from the file and holds data for good, and only
+   with a state directory it can read and write. A local MCP server or a worker may see another directory; when the file it
+   sees does not answer for the database, it refuses health data for itself and writes nothing. Turning Claude's access off is
+   the one exception, since it only takes access away.
 2. *The rule.* A restored row is dropped if it is past 365 days or was stored at or before a cut-off for its category (and
    day). Entries work on category and time, not on ids, because an import gives every row a new id.
-3. *Restored consent is not consent.* After an import, and whenever the server at its start finds health data but no guard file
+3. *Restored consent is not consent.* After an import, and whenever the API at its start finds health data but no guard file
    that belongs to the same instance, all of it is **held**: in the tables, but not readable by the phone, Claude or any
    feature, and no upload is accepted. The owner gets one question with the newest date in the data, the categories and the
-   number of rows: keep and turn on again, or delete. Until it is answered the data stays held and keeps ageing out.
+   number of rows: keep and turn on again, or delete. Until it is answered the data stays held and keeps ageing out. A withdrawal is accepted also then: it deletes, and
+   keeping does not bring it back.
 
 | What was restored | What happens |
 | --- | --- |
 | A backup taken after the deletion | The data is not in it. |
 | An older backup, imported on the same machine | The live guard file has the entry; the rows are dropped before the import commits. Then held. |
-| An older whole-database dump put back on the same machine | At start the guard file has a higher sequence than the database, so the missing entries are applied before the server answers. With equal sequences nothing was deleted since the dump. Either way no question is needed. |
-| Any copy on a new machine | The copied guard file is applied if it is there. It may be older than the last deletion, so the data is held and the owner is asked. |
+| An older whole-database dump put back on the same machine | At start the guard file has a higher sequence than the database, so the missing entries are applied before the server answers. Pauses newer than the dump are set again. With equal sequences nothing was deleted or paused since the dump. Either way no question is needed. |
+| A backup imported on a new machine | The entries of the sealed copy are applied if it is there. It may be older than the last deletion, so the data is held and the owner is asked. |
+| A database dump on a new machine together with a copy of the old state directory | The guard file carries the same instance id, so the server cannot tell this from the same machine: newer entries are applied and nothing is held. A deletion made after the directory was copied comes back, unless a phone has seen it. Without the guard file the data is held. |
 | The database and the state directory from the same old moment (a disk or VM image) | They agree, so the server alone cannot tell. The phone sends the highest sequence it has seen; if that is higher, the data is held. Without a phone this case is not caught. |
 
 A neutral copy (`SIDEKICK_NEUTRAL_COPY`) keeps health data held for as long as it is neutral.

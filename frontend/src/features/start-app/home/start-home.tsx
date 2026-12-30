@@ -10,6 +10,9 @@ import { RoomHead } from "../../mcp-apps/ui/room-head";
 import { MenuShortcutsRow } from "../../mcp-apps/ui/shortcut-help";
 import { SplitAside } from "../../mcp-apps/ui/split-layout";
 import { ErrorNotice, SkeletonRows } from "../../mcp-apps/ui/states";
+import { healthLabelsFor } from "../health/labels";
+import type { HealthApi } from "../health/transport";
+import { useStartHealth } from "../health/use-start-health";
 import { HomeBlocks } from "./home-blocks";
 import type { HomeLabels } from "./labels";
 import { homeHeading, type StartHome } from "./model";
@@ -49,6 +52,8 @@ export function StartHomeView({
   automations,
   priorities,
   review,
+  health: healthApi,
+  healthNeedsStart,
   aside,
 }: {
   api: HomeTransport;
@@ -67,6 +72,10 @@ export function StartHomeView({
   priorities?: RoomTarget;
   /** Where the day's review is, when the host can show it. */
   review?: RoomTarget;
+  /** Health's reads and writes (ADR-018); absent where the server has it off. */
+  health?: HealthApi;
+  /** In Claude the page's own answer says whether the server has health at all; the phone already knows. */
+  healthNeedsStart?: boolean;
   /** What stands beside the page in a wide frame: the suggestion inbox. */
   aside?: ReactNode;
 }) {
@@ -77,6 +86,19 @@ export function StartHomeView({
   const inBar = Boolean(surface.headSlot);
   const besideInbox = Boolean(aside && surface.asideSlot);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const offered =
+    healthApi !== undefined &&
+    (!healthNeedsStart ||
+      (read.phase === "ready" && read.start.health === true));
+  const health = useStartHealth({
+    api: offered ? healthApi : undefined,
+    locale: t.dateLocale,
+    refreshKey,
+    receipt,
+    titleRef,
+    onNavigate,
+  });
+  const healthTitle = healthLabelsFor(t.dateLocale).title;
   const ids = useId();
 
   const [moreOpen, setMoreOpen] = useState(false);
@@ -109,6 +131,18 @@ export function StartHomeView({
       >
         {t.refresh}
       </button>
+      {offered && onNavigate ? (
+        <button
+          type="button"
+          className="sk-menu-item"
+          onClick={() => {
+            close();
+            onNavigate({ room: "start", view: "health", label: healthTitle });
+          }}
+        >
+          {healthTitle}
+        </button>
+      ) : null}
       <MenuShortcutsRow
         onChosen={() => {
           close();
@@ -187,6 +221,7 @@ export function StartHomeView({
             <PaceRow value={pace.value} t={t} onChoose={pace.choose} />
           ) : null
         }
+        health={health}
         sendMessage={sendMessage}
         onNavigate={onNavigate}
         onRetry={home.reload}

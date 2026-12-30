@@ -342,6 +342,48 @@ listan över öppnade inställningar finns kvar), radera reglerna och den listan
 ta tillbaka åtkomsten; det som kommer medan räkningen är stoppad räknas inte i efterhand heller. Att koppla från
 telefonen från servern raderar inte siffrorna.
 
+### Hälsodata från Health Connect
+
+Appen kan läsa dagssiffror ur Health Connect på Android 9 eller nyare. Android 14 och nyare har Health Connect inbyggt;
+på Android 9 till 13 är det en egen app. Allt här är avslaget från början, fungerar bara när den kopplade servern har
+hälsofunktionerna påslagna, och Sidekick fungerar som förut utan Health Connect. Appen använder inga Google
+Play-tjänster.
+
+Varje kategori har sin egen strömbrytare och sin egen Android-behörighet, som begärs när du slår på den. Alla ger bara
+läsning:
+
+| Kategori | Android-behörighet (`android.permission.health.…`) |
+| --- | --- |
+| Sömn | `READ_SLEEP` |
+| Steg | `READ_STEPS` |
+| Sträcka | `READ_DISTANCE` |
+| Aktiv tid | `READ_ACTIVITY_INTENSITY` på Android 16, eller på Android 14 och 15 med Androids systemtillägg 16; annars `READ_EXERCISE` |
+| Träning | `READ_EXERCISE` |
+| Vilopuls | `READ_RESTING_HEART_RATE` |
+| Hjärtrytmvariation | `READ_HEART_RATE_VARIABILITY` |
+
+- En siffra per kategori och dag lämnar läsaren, med namnet på appen den kom från; för träning även antal pass och vilka
+  sorters pass. Klockslag, sömnstadier, rutter, titlar och anteckningar gör det inte. Dagarna räknas i din tidszon, en
+  dag utan data har ingen siffra och ingen dag före den du slog på kategorin läses.
+- Aktiv tid är den aktivitet som Health Connect har mätt där Android har det måttet (se tabellen), annars längden på den
+  träning som registrerats den dagen. Appen säger till när det är det senare, och jämför aldrig de två.
+- Där två appar registrerar samma steg, sträcka eller aktivitet avgör Health Connects egen prioritetsordning, som du
+  ställer in i Health Connect. För sömn står en apps sömnpass för natten (två av dess pass med mindre än en timme emellan
+  räknas som ett), och för vilopuls och hjärtrytmvariation den app som har flest mätningar den dagen.
+- Siffrorna skickas till din server bara för de kategorier du har sagt ja till att lagra där. Telefonen sparar den
+  senaste siffran i varje kategori och det som väntar på att skickas, krypterat och utanför säkerhetskopior, och raderar
+  det när du drar tillbaka eller kopplar från. Utan nät slår ett tillbakadragande igenom på telefonen direkt och
+  upprepas tills servern har fått det. När du kopplar från försöker telefonen en gång till, och säger till om servern
+  har kvar datan.
+- Att ta tillbaka en Android-behörighet slutar läsningen och raderar ingenting på din server. En dag raderas där bara när
+  den har försvunnit ur Health Connect medan appen den kom från har kvar andra dagar.
+- Om hälsofunktionerna stängs av på servern läses och skickas ingenting, och det som väntar sparas i en vecka.
+- Appen läser när du öppnar den. Den läser inte i bakgrunden.
+- De dagliga frågorna schemaläggs på telefonen, inom de tider du väljer, med en egen aviseringskanal. Ingen behörighet
+  för exakta alarm används, så en sovande telefon kan visa en fråga sent, men aldrig utanför de tiderna.
+
+Health Connect visar Sidekicks förklaring av behörigheterna när du frågar varför, och där tar du också tillbaka dem.
+
 ### Skriva utan nät
 
 En uppgift du skapar eller ändrar, ett projekt du ändrar och en dagboksanteckning du skriver eller ändrar medan telefonen

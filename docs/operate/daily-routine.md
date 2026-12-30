@@ -68,6 +68,11 @@ The Claude connector does not hold `automation:run` by default. To let Claude ru
 docker compose --env-file selfhost.env up -d --force-recreate api
 ```
 
+A connector that has `automation:run` cannot read health data: the health tools refuse it, and Start does not mention
+health. The same holds for `ai:run`. A conversation that has run an automation or an AI step is refused for as long as it
+lasts, also over the local connection. Turning Claude's access off still works there. If you want Claude to read your health data, do not give its connector these
+scopes.
+
 Know what this means. The connector that runs the routine is then the same one that may create tasks and contacts. Sidekick refuses to let the session that ran a run decide on its suggestions, but it cannot stop that session from calling `create_task` directly. A routine that reads mail should therefore have as few other connectors as possible.
 
 A local Claude Desktop connection (stdio), as in the work package, holds every scope and needs no change.

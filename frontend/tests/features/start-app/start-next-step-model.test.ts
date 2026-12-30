@@ -380,6 +380,7 @@ describe("targets", () => {
   it("opens a matter in Communications by focus_item_id", () => {
     expect(matterTarget(matterStale)).toEqual({
       room: "communications",
+      id: nextIds.matterFollowUp,
       data: { focus_item_id: nextIds.matterFollowUp },
       label: matterStale.headline,
     });
@@ -404,6 +405,7 @@ describe("fromCard", () => {
     target: {
       room: "communications",
       view: "root",
+      id: nextIds.matterDraft,
       data: { focus_item_id: nextIds.matterDraft },
     },
   };

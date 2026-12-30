@@ -26,6 +26,8 @@ from sidekick.backup.bundle import (
     decrypt_backup_envelope,
     recorded_missing_files,
 )
+from sidekick.health.application.restore import HealthRestore
+from sidekick.health.domain.guard import GuardState
 from sidekick.owner_export.catalogue import EXPORT_FORMAT, ExportRefused
 from sidekick.owner_export.document import verify_export
 from sidekick.owner_export.export import OwnerExportService
@@ -221,6 +223,8 @@ def apply_import(
     media: MediaSource | None = None,
     photo_files: PhotoFileWriter | None = None,
     recorded_missing: frozenset[tuple[UUID, str]] = frozenset(),
+    health: HealthRestore | None = None,
+    health_guard_copy: GuardState | None = None,
 ) -> dict[str, Any]:
     """Apply the reviewed plan atomically, then compare row counts with a fresh export.
 
@@ -241,10 +245,16 @@ def apply_import(
         photo_files=photo_files,
         recorded_missing=recorded_missing,
     )
-    result = OwnerRestoreService(store).restore(
-        document, target_owner_id=target_owner, expected_plan_checksum=plan_checksum
+    result = OwnerRestoreService(store, health=health).restore(
+        document,
+        target_owner_id=target_owner,
+        expected_plan_checksum=plan_checksum,
+        health_guard_copy=health_guard_copy,
     )
-    source_counts = verify_export(document).collection_counts
+    source_counts = {
+        name: count - result.health_dropped.get(name, 0)
+        for name, count in verify_export(document).collection_counts.items()
+    }
     restored = OwnerExportService(store).export(Actor(user_id=target_owner, scopes=frozenset()))
     restored_counts = verify_export(restored).collection_counts
     return {
@@ -255,4 +265,6 @@ def apply_import(
         "collection_counts": restored_counts,
         "media_restored": files["restored"],
         "media_missing": files["missing"],
+        # Expired or deleted since the backup was made; the rest waits for the owner's answer.
+        "health_rows_dropped": sum(result.health_dropped.values()),
     }

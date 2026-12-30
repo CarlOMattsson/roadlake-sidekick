@@ -105,6 +105,28 @@ SCOPE_DESCRIPTIONS: dict[str, LocalizedText] = {
         "sv": "läsa dagens och försenade uppgifter (titel, projekt och tid, inga anteckningar)",
         "en": "read today\u2019s and overdue tasks (title, project and time, no notes)",
     },
+    "companion:health:read": {
+        "sv": "läsa dina hälsovärden, incheckningar och samtycken",
+        "en": "read your health values, check-ins and consents",
+    },
+    "companion:health:write": {
+        "sv": (
+            "lämna samtycke, pausa det och skicka dagsvärden och incheckningar (kräver ditt ja "
+            "för varje sak)"
+        ),
+        "en": (
+            "give consent, pause it, and send daily values and check-ins (your yes is needed "
+            "for each)"
+        ),
+    },
+    "companion:health:erase": {
+        "sv": (
+            "dra tillbaka samtycke, radera hälsodata och svara om återlästa hälsodata ska behållas"
+        ),
+        "en": (
+            "withdraw consent, delete health data, and answer whether restored health data is kept"
+        ),
+    },
     "companion:tasks:complete": {
         "sv": "bocka av och öppna uppgifter och steg igen",
         "en": "check off and reopen tasks and steps",
@@ -570,7 +592,8 @@ def build_parser() -> argparse.ArgumentParser:
         "companion:automations:read/write/decide + companion:work:decide + "
         "companion:journal:erase + companion:shoppinglist:read/write + "
         "companion:review:read/write + companion:communications:read/write/decide + "
-        "companion:search:read + companion:library:erase/decide); "
+        "companion:search:read + companion:library:erase/decide + "
+        "companion:health:read/write/erase); "
         "watch = today's tasks and the shopping list, read, tick off and move to another day "
         "(companion:today:read + companion:tasks:complete + companion:tasks:reschedule + "
         "companion:shopping:read/write)",

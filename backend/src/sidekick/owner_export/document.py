@@ -43,6 +43,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
     FORMAT_WITHOUT_DELIVERIES,
+    FORMAT_WITHOUT_HEALTH,
     FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PHOTOS,
     FORMAT_WITHOUT_PRIORITIES,
@@ -50,6 +51,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_REVIEW,
     FORMAT_WITHOUT_TAG_LINKS,
     FORMAT_WITHOUT_TASK_REVIEW,
+    HEALTH_COLLECTIONS,
     RETIRED_COLLECTIONS,
     SCHEMA_HEAD,
     SOURCES_BY_NAME,
@@ -185,6 +187,25 @@ def _verify_header(document: Mapping[str, Any]) -> tuple[UUID, int]:
     return owner_id, format_version
 
 
+def without_health(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The verified export with its health collections emptied, for a file the owner means to
+    show someone (ADR-018, section 6)."""
+
+    verify_export(document)
+    collections = dict(cast(Mapping[str, Any], document["collections"]))
+    for name in HEALTH_COLLECTIONS:
+        if name in collections:
+            collections[name] = []
+    counts = {name: len(rows) for name, rows in collections.items()}
+    stripped = {
+        **document,
+        "collections": collections,
+        "manifest": {"collection_counts": counts},
+    }
+    stripped["manifest"] = {"collection_counts": counts, "sha256": export_checksum(stripped)}
+    return stripped
+
+
 def _verify_rows(
     name: str, source: Any, rows_value: Any, owner_id: UUID, not_yet: frozenset[str]
 ) -> None:
@@ -250,6 +271,8 @@ def _collections_not_yet(format_version: int) -> frozenset[str]:
         missing |= COLLECTIONS_ADDED_IN_FORMAT_16
     if format_version <= FORMAT_WITHOUT_DELIVERIES:
         missing |= COLLECTIONS_ADDED_IN_FORMAT_17
+    if format_version <= FORMAT_WITHOUT_HEALTH:
+        missing |= set(HEALTH_COLLECTIONS)
     return frozenset(missing)
 
 

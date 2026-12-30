@@ -9,7 +9,6 @@ import json
 import shutil
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
@@ -94,7 +93,7 @@ class Drill:
             photo_files.jpeg(300, 200),
             PhotoDetails(),
         )
-        settings = SimpleNamespace(
+        settings = make_settings(
             backup_encryption_key=SecretStr(KEY),
             media_directory=self.media,
             token_pepper=self.settings.token_pepper,

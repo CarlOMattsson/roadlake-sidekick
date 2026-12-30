@@ -329,6 +329,7 @@ describe("Nästa steg on the Start home view", () => {
       );
       expect(onNavigate).toHaveBeenCalledWith({
         room: "communications",
+        id: nextIds.matterDraft,
         data: { focus_item_id: nextIds.matterDraft },
         label: matterWithDraft.headline,
         origin: {
@@ -360,6 +361,7 @@ describe("Nästa steg on the Start home view", () => {
     );
     expect(onNavigate).toHaveBeenCalledWith({
       room: "communications",
+      id: nextIds.matterFollowUp,
       data: { focus_item_id: nextIds.matterFollowUp },
       label: matterStale.headline,
       origin: { text: expect.stringMatching(/^Från Start: \S/) as string },
@@ -399,6 +401,7 @@ describe("Nästa steg on the Start home view", () => {
       fireEvent.click(within(section).getByRole("button", { name: open }));
       expect(onNavigate).toHaveBeenCalledWith({
         room: "communications",
+        id: nextIds.matterUnsent,
         data: { focus_item_id: nextIds.matterUnsent },
         label: matterUnsent.headline,
         origin: { text: `${from}${why}` },
@@ -588,6 +591,7 @@ describe("Nästa steg on the Start home view", () => {
       );
       expect(onNavigate).toHaveBeenCalledWith({
         room: "communications",
+        id: nextIds.matterDraft,
         data: { focus_item_id: nextIds.matterDraft },
         label: matterWithDraft.headline,
         origin: { text: "Från Start: ett utkast väntar på dig" },

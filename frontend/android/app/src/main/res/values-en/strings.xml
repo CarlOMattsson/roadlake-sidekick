@@ -77,6 +77,17 @@
 
     <!-- The digest of other apps' notifications (ADR-017): a count and nothing else. -->
     <string name="channel_digest">Digest</string>
+
+    <!-- Health Connect (ADR-018): the daily question's channel and the screen that explains the permissions. -->
+    <string name="channel_health_question">The question about how you are</string>
+    <string name="health_rationale_title">Health data in Sidekick</string>
+    <string name="health_rationale_body">Sidekick reads only what you turn on: sleep, steps, distance, active time, exercise, resting heart rate and heart rate variability. From that comes one number a day, for exercise also how many sessions of which kind, and which app the number comes from. Times of day, sleep stages, routes, titles and notes do not leave the health feature.
+
+The numbers are stored on your own server only if you say yes to storing them. Claude may read them only if you say yes to that as well, and what Claude reads is sent to Anthropic.
+
+You can pause, withdraw and delete in Sidekick. You take the permission back in Health Connect.
+
+These features support personal reflection and planning. They are not intended to diagnose, prevent, monitor or treat any condition.</string>
     <plurals name="digest_title">
         <item quantity="one">%d notification collected</item>
         <item quantity="other">%d notifications collected</item>

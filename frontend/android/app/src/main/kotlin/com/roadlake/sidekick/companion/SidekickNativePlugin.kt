@@ -648,7 +648,11 @@ class SidekickNativePlugin : Plugin() {
     fun status(call: PluginCall) = run(call) { statusObject(client.status()) }
 
     @PluginMethod
-    fun unpair(call: PluginCall) = run(call) { JSObject().put("serverRevoked", client.unpair()) }
+    fun unpair(call: PluginCall) = run(call) {
+        // While the pairing still stands: the last moment a waiting deletion of health data can reach the server.
+        val healthLeft = SidekickRuntime.get(context).health.beforeUnpair().isNotEmpty()
+        JSObject().put("serverRevoked", client.unpair()).put("healthLeft", healthLeft)
+    }
 
     private fun run(call: PluginCall, work: () -> JSObject) = submit(call, work = work)
 

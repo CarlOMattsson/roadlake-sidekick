@@ -6,11 +6,13 @@ import type { TestPushResult } from "@/mobile/sidekick-native";
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
 import { PairingGate } from "@/mobile/pairing-gate";
+import { LeftHealthContext } from "@/mobile/phone-left";
 import type { MobilePlatform } from "@/mobile/platform";
 import { SettingsPanel } from "@/mobile/settings-panel";
 import { settingsLabelsEn, settingsLabelsSv } from "@/mobile/settings-labels";
 import { fakeNative, ok, type FakeNative } from "@tests/helpers/fake-native";
 import type { NativeRequest } from "@/mobile/sidekick-native";
+import { createHealthPhone, type HealthPhone } from "@tests/e2e/health-phone";
 
 const AGENDA = {
   items: [
@@ -60,6 +62,7 @@ function panel(
     locale?: "sv" | "en";
     from?: "work" | "journal" | "shopping";
     onUnpaired?: (revoked: boolean) => void;
+    health?: HealthPhone;
   } = {},
 ) {
   const onBack = vi.fn();
@@ -74,6 +77,15 @@ function panel(
       onUnpaired={onUnpaired}
       now={NOW}
     />,
+    {
+      wrapper: ({ children }) => (
+        <LeftHealthContext.Provider
+          value={options.health && createHealthPhone(options.health).plugin}
+        >
+          {children}
+        </LeftHealthContext.Provider>
+      ),
+    },
   );
   return { onBack, onUnpaired };
 }
@@ -491,7 +503,43 @@ describe("SettingsPanel: Den här telefonen", () => {
     await user.click(screen.getByRole("button", { name: "Koppla från" }));
 
     expect(native.unpair).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(onUnpaired).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(onUnpaired).toHaveBeenCalledWith(false, false));
+  });
+
+  it("says before it disconnects that the server has not deleted yet", async () => {
+    const user = userEvent.setup();
+    const native = fakeNative(answer);
+    panel(native, { health: { deleting: ["sleep"], waiting: 1 } });
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Koppla från den här telefonen",
+      }),
+    );
+
+    expect(
+      await screen.findByText(/raderat eller stoppat under Hälsa/),
+    ).toHaveTextContent(/Hälsodata och svar som väntar/);
+    expect(native.unpair).not.toHaveBeenCalled();
+  });
+
+  it("hands over that health data is left to delete on the server", async () => {
+    const user = userEvent.setup();
+    const native = fakeNative(answer);
+    native.unpair.mockResolvedValue({
+      serverRevoked: false,
+      healthLeft: true,
+    });
+    const { onUnpaired } = panel(native);
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Koppla från den här telefonen",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Koppla från" }));
+
+    await waitFor(() => expect(onUnpaired).toHaveBeenCalledWith(false, true));
   });
 
   it("says so when disconnecting failed, and stays", async () => {

@@ -49,6 +49,11 @@ const DECISION_TOOLS: Readonly<Record<string, DecisionTool>> = {
     objectArg: "connection_id",
     refresh: { tool: "list_connections", args: () => ({}) },
   },
+  set_health_sharing: {
+    objectArg: "part",
+    decisionArg: "on",
+    refresh: { tool: "get_health_sharing", args: () => ({}) },
+  },
   decide_communication_draft: {
     objectArg: "draft_id",
     decisionArg: "decision",

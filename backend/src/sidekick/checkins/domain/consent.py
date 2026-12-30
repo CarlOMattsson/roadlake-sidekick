@@ -11,18 +11,20 @@ from typing import Final
 
 from sidekick.shared.locale import LocalizedText
 
-CONSENT_VERSION: Final = 1
+CONSENT_VERSION: Final = 2
 
 CONSENT_STATEMENTS: Final[tuple[LocalizedText, ...]] = (
     {
-        "sv": "Det som sparas är ett tal per fråga och datumet, för varje incheckning.",
-        "en": "What is stored is one number per question and the date, for each check-in.",
+        "sv": "Det som sparas är ett tal per fråga, datumet och delen av dagen (morgon, mitt på "
+        "dagen eller kväll). Inga klockslag.",
+        "en": "What is stored is one number per question, the date and the part of the day "
+        "(morning, midday or evening). No times of day.",
     },
     {
         "sv": "Det sparas bara på din egen server, i samma databas och säkerhetskopior som "
-        "allt annat.",
+        "allt annat, i 365 dagar.",
         "en": "It is stored only on your own server, in the same database and backups as "
-        "everything else.",
+        "everything else, for 365 days.",
     },
     {
         "sv": "Ingen annan ser det. Claude ser en sammanfattning bara om du slår på det andra "
@@ -34,9 +36,11 @@ CONSENT_STATEMENTS: Final[tuple[LocalizedText, ...]] = (
         "en": "It is a self-rating with its own questions, not a test and not a diagnosis.",
     },
     {
-        "sv": "Om du raderar dina svar försvinner de ur databasen, men inte ur säkerhetskopior "
-        "som redan tagits.",
-        "en": "If you erase your answers they leave the database, but not backups already taken.",
+        "sv": "Om du drar tillbaka ditt ja eller raderar försvinner svaren ur databasen, men inte "
+        "ur säkerhetskopior som redan tagits. Efter en återläsning används inget förrän du har "
+        "svarat.",
+        "en": "If you withdraw or erase, the answers leave the database, but not backups already "
+        "taken. After a restore nothing is used until you have answered.",
     },
     {
         "sv": "Inget ändras automatiskt utifrån dina svar.",

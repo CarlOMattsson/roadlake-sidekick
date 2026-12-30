@@ -150,6 +150,8 @@ async def run_worker(*, once: bool = False) -> bool:
             LOGGER.info("idempotency records pruned")
         # Yesterday's pace goes even if nobody opens Start; nothing about it is logged.
         container.day_pace.prune()
+        # Health data older than a year goes, whether or not anybody reads it (ADR-018).
+        container.health.retention.prune()
 
     def run_processes() -> None:
         container.process_runs.recover_stalled_outbox()

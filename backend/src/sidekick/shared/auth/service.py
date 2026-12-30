@@ -59,6 +59,10 @@ MCP_SCOPES: tuple[str, ...] = (
     "library:write",
     "review:read",
     "review:write",
+    # A scope is not the consent: without the owner's yes every health tool answers
+    # `not_shared` (ADR-018, section 7).
+    "health:read",
+    "health:write",
 )
 
 ALL_SCOPES: frozenset[str] = frozenset(MCP_SCOPES)
@@ -172,6 +176,11 @@ COMPANION_SCOPES = (
             "companion:suggestions:read",
             "companion:suggestions:decide",
             "companion:review",
+            # Health data (ADR-018): summaries, consents and check-ins; `erase` withdraws consent
+            # and deletes, and answers what to do with restored data.
+            "companion:health:read",
+            "companion:health:write",
+            "companion:health:erase",
         }
     )
     | COMPANION_ROOM_SCOPES

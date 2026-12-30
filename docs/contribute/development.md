@@ -171,6 +171,7 @@ cd frontend/android
   :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebugAndroidTest \
   :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug \
   :attention:ktlintCheck :attention:testDebugUnitTest :attention:lintDebug \
+  :health:ktlintCheck :health:testDebugUnitTest :health:lintDebug \
   :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
 ```
 
@@ -276,7 +277,7 @@ server's tools is exercised for real: the host is still simulated, but every too
 (FastAPI and FastMCP on a free loopback port) started by the suite on a test database slot, with a user and a token
 made for that run only. It covers creating and finishing a task in the Agenda, adding and checking off a step, a
 task changed elsewhere (the conflict and the reload), the tag filter and setting a tag, a contact's nickname and tag,
-writing a journal note and the shopping list. It needs the backend environment and the test database
+writing a journal note, the shopping list, and health data from the phone's consent to its deletion. It needs the backend environment and the test database
 ([Test database pool](../../tools/test-db-pool.md)); the suite empties the database it is given, so use a slot of your own:
 
 ```bash

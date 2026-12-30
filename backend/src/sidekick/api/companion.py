@@ -227,6 +227,9 @@ CONFLICT_REASONS: tuple[str, ...] = (
     "matter_resolved",
     "client_update_required",
     "trash_changed",
+    "consent_changed",
+    "not_shared",
+    "held",
 )
 
 # Every refusal a companion route can answer. `tests/unit/test_companion_contract.py` checks that
@@ -648,7 +651,10 @@ def reminder_service(request: Request) -> ReminderService:
 
 
 def create_companion_router(
-    clock: Callable[[], float] = monotonic, rooms: Collection[str] = ROOMS
+    clock: Callable[[], float] = monotonic,
+    rooms: Collection[str] = ROOMS,
+    *,
+    health: bool = True,
 ) -> CompanionRouter:
     """The companion routes, with this app's own pairing rate limit."""
 
@@ -665,6 +671,7 @@ def create_companion_router(
     # The route groups live in sibling modules, which import this one; the imports wait until
     # this module is complete.
     from sidekick.api.companion_device import add_device_routes
+    from sidekick.api.companion_health import add_health_routes
     from sidekick.api.companion_library import add_library_routes
     from sidekick.api.companion_license import add_license_routes
     from sidekick.api.companion_pairing import add_pairing_request_routes
@@ -696,4 +703,6 @@ def create_companion_router(
     add_trash_routes(router, rooms)
     add_license_routes(router)
     add_tool_routes(router)
+    if health:
+        add_health_routes(router)
     return router

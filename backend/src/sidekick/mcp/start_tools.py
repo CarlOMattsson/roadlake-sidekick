@@ -138,8 +138,12 @@ def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
     )
     @ctx.instrument("get_start")
     def get_start() -> ToolResult:
+        actor = ctx.actor_provider()
         built = start_structured(
-            ctx.container, ctx.actor_provider(), correlation_id=request_correlation_id_or_new()
+            ctx.container,
+            actor,
+            correlation_id=request_correlation_id_or_new(),
+            health=ctx.health_access is not None and ctx.health_access.announces(actor),
         )
         structured = built.output.model_dump(mode="json", exclude_unset=True)
         locale = ctx.container.settings.mcp_app_locale

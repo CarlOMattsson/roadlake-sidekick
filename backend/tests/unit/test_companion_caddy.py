@@ -80,6 +80,8 @@ def _allowlisted() -> list[tuple[str, str]]:
     routes: list[tuple[str, str]] = []
     for method, pattern in COMPANION_ROUTES:
         path = pattern.pattern.replace(UUID_PATTERN, RECORD).replace(DAY_PATTERN, DAY)
+        # A spelled-out list of health purposes or categories: one of them stands for the list.
+        path = re.sub(r"\(\?:([a-z_]+)(\|[a-z_]+)*\)", r"\1", path)
         assert pattern.fullmatch(path), f"unknown path parameter in {pattern.pattern}"
         routes.append((method, path))
     return routes
@@ -128,7 +130,10 @@ def test_the_proxy_caps_every_body_but_never_below_what_the_api_reads() -> None:
     for spec in create_companion_router().specs:
         if spec.body is None:
             continue
-        path = "/companion/v1" + re.sub(r"\{\w+\}", RECORD, spec.path)
+        path = "/companion/v1" + spec.path.replace("{purpose}", "sleep")
+        path = re.sub(r"\{\w+\}", RECORD, path.replace("{category}", "sleep"))
+        if path.startswith("/companion/v1/health/check-ins/"):
+            path = path.replace(RECORD, DAY)
         caps = [item.max_body for item in matchers if item.forwards(spec.method, path)]
         assert len(caps) == 1 and caps[0] is not None, f"{spec.method} {path}: {caps}"
         assert caps[0] >= spec.body.max_bytes * CAP_TOLERANCE, f"{spec.method} {path}: {caps[0]}"

@@ -175,6 +175,7 @@ cd frontend/android
   :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:assembleDebugAndroidTest \
   :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug \
   :attention:ktlintCheck :attention:testDebugUnitTest :attention:lintDebug \
+  :health:ktlintCheck :health:testDebugUnitTest :health:lintDebug \
   :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
 ```
 

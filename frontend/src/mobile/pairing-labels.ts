@@ -53,6 +53,8 @@ export type PairingLabels = {
   unpaired: string;
   /** Shown after the owner disconnected the phone, when the server could not confirm (the phone is cleared anyway). */
   unpairedUnconfirmed: string;
+  /** Added after either when a deletion of health data had not reached the server, which still has that data. */
+  unpairedHealthLeft: string;
   /**
    * Shown in the app when a pairing link reached a phone that is already paired and was dropped. `{host}` is the
    * server the phone is paired to; `linkIgnoredNoHost` is for a status that did not name it.
@@ -124,6 +126,8 @@ export const pairingLabelsSv: PairingLabels = {
   unpaired: "Telefonen är frånkopplad.",
   unpairedUnconfirmed:
     "Telefonen är frånkopplad, men servern kunde inte bekräfta det. Be den som sköter servern spärra telefonen, eller koppla den på nytt.",
+  unpairedHealthLeft:
+    "En radering av hälsodata hann inte fram, så servern har kvar den datan. Be den som sköter servern radera den.",
   linkIgnored:
     "Telefonen är redan kopplad till {host}. Koppla från i Inställningar för att byta.",
   linkIgnoredNoHost:
@@ -195,6 +199,8 @@ export const pairingLabelsEn: PairingLabels = {
   unpaired: "This phone is disconnected.",
   unpairedUnconfirmed:
     "This phone is disconnected, but the server couldn’t confirm it. Ask whoever runs the server to revoke the phone, or connect it again.",
+  unpairedHealthLeft:
+    "A deletion of health data did not get through, so the server still has that data. Ask whoever runs the server to delete it.",
   linkIgnored:
     "This phone is already connected to {host}. Disconnect in Settings to switch.",
   linkIgnoredNoHost:

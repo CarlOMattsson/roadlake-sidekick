@@ -53,7 +53,7 @@ class Harness:
         monkeypatch.setattr(backup_cli, "_import_store", lambda: self.store)
         secret = None if key is None else SecretStr(key)
         monkeypatch.setattr(
-            backup_cli, "get_settings", lambda: SimpleNamespace(backup_encryption_key=secret)
+            backup_cli, "get_settings", lambda: make_settings(backup_encryption_key=secret)
         )
 
     def owner(self, name: str) -> UUID:

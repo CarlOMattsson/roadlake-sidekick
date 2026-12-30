@@ -325,11 +325,19 @@ def clean_database(factory: sessionmaker[Session]) -> None:
         "companion_pairing_window",
         "companion_pairings",
         "personal_access_tokens",
+        # The health record of deletions and the guard row have no owner to cascade from.
+        "health_consents",
+        "health_daily_summaries",
+        "health_checkin_answers",
+        "health_deletions",
+        "health_holds",
         "users",
     )
     with cleanup_factory.begin() as session:
         for table in tables:
             session.execute(text(f"DELETE FROM sidekick.{table}"))
+        # The app role may not delete the guard row; the owner role of the test database may.
+        session.execute(text("DELETE FROM sidekick.health_guard"))
 
 
 @contextmanager

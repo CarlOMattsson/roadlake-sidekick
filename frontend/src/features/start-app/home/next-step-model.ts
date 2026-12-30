@@ -8,6 +8,7 @@
  * thing that re-orders a round: what was skipped or ticked keeps its place among the three, the rest follow the new order.
  */
 import { copyTime } from "../../mcp-apps/app-timezone";
+import { matterTargetOf } from "../../mcp-apps/matter-target";
 import { ROOT_VIEW } from "../../mcp-apps/nav-state";
 import type { RoomTarget } from "../../mcp-apps/room-types";
 import { serviceNamesEn, serviceNamesSv } from "../../mcp-apps/service-names";
@@ -228,15 +229,14 @@ export function taskTarget(item: NextStepItem): RoomTarget | undefined {
   };
 }
 
-/** The card's matter in Communications: the room reads it itself and opens it by `focus_item_id`. */
+/** The card's matter in Communications. The headline names it only when the card is the matter itself. */
 export function matterTarget(item: NextStepItem): RoomTarget | undefined {
   const matter = item.open_in.communications;
   if (!matter) return undefined;
-  return {
-    room: "communications",
-    data: { focus_item_id: matter.matter_id },
-    ...(item.kind === "matter" ? { label: item.headline } : {}),
-  };
+  return matterTargetOf(
+    matter.matter_id,
+    item.kind === "matter" ? { label: item.headline } : {},
+  );
 }
 
 /** The reasons a Task's own date line says already ("48 dagar försenad"): the line over the Task does not repeat them. */

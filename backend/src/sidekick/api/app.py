@@ -24,6 +24,7 @@ from sidekick.api.unexpected_errors import UnexpectedErrorMiddleware
 from sidekick.api.webhooks import create_webhooks_router
 from sidekick.companion.device_gateway import DeviceToolGateway
 from sidekick.composition import Container, SessionFactory, create_container
+from sidekick.composition_health import check_health_guard
 from sidekick.mcp import MCP_MOUNT_PATH
 from sidekick.mcp.request_log import McpTransportLogging
 from sidekick.mcp.server import create_mcp_server
@@ -246,6 +247,8 @@ def create_app(
     resolved = settings or get_settings()
     resolved_telemetry = telemetry or configure_observability(resolved.environment)
     container = create_container(resolved, session_factory, resolved_telemetry)
+    # The API keeps the health guard; no other process writes it (ADR-018, section 6).
+    container.health.guard.claim()
     mcp = create_mcp_server(container)
     oauth_surface = resolved.mcp_auth_mode == "github_oauth"
     oauth_proxy = _oauth_proxy_of(mcp) if oauth_surface else None
@@ -265,6 +268,8 @@ def create_app(
             _log_configuration_sources()
             if resolved.companion_enabled:
                 await run_in_threadpool(_widen_phones, container)
+            # A restored copy is judged before the first answer (ADR-018, section 6).
+            await run_in_threadpool(check_health_guard, container)
             try:
                 yield
             finally:
@@ -295,7 +300,9 @@ def create_app(
 
     if resolved.companion_enabled:
         app.state.device_gateway = DeviceToolGateway(container)
-        app.include_router(create_companion_router(rooms=resolved.enabled_room_set))
+        app.include_router(
+            create_companion_router(rooms=resolved.enabled_room_set, health=resolved.health_enabled)
+        )
     if resolved.webhooks_enabled:
         app.include_router(create_webhooks_router())
 

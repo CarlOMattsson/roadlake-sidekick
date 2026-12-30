@@ -97,6 +97,9 @@ APP_PRESET_SCOPES = FIRST_WIDENED_PHONE_SCOPES | frozenset(
         "companion:search:read",
         "companion:library:erase",
         "companion:library:decide",
+        "companion:health:read",
+        "companion:health:write",
+        "companion:health:erase",
     }
 )
 # What every version of the `app` preset held. A device that holds these and only things the preset

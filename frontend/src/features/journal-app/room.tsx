@@ -6,6 +6,7 @@ import { journalEn, journalSv } from "./labels";
 import { appLocale } from "../mcp-apps/app-locale";
 import { ErrorNotice } from "../mcp-apps/ui/states";
 import { ownerToday } from "../mcp-apps/app-timezone";
+import { matterTargetOf } from "../mcp-apps/matter-target";
 import type { RoomProps } from "../mcp-apps/room-types";
 import { applyResult, resultChanged, startState, withRoot } from "./room-state";
 import type { JournalFrame, JournalPending } from "./transport";
@@ -221,14 +222,9 @@ export function JournalRoom(props: JournalRoomProps) {
           ? (id) => navigate({ room: "work", view: "task", id })
           : undefined
       }
-      // The Communications room reads the matter itself; a matter is opened by `focus_item_id`, as a card's row does.
       onOpenMatter={
         navigate && canOpenMatter
-          ? (id) =>
-              navigate({
-                room: "communications",
-                data: { focus_item_id: id },
-              })
+          ? (id) => navigate(matterTargetOf(id))
           : undefined
       }
     />

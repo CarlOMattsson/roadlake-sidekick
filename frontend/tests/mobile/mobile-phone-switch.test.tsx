@@ -19,6 +19,7 @@ import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
 import { PairingGate } from "@/mobile/pairing-gate";
 import { switchLabelsEn, switchLabelsSv } from "@/mobile/phone-switch-labels";
+import { createHealthPhone, type HealthPhone } from "@tests/e2e/health-phone";
 import { fakeNative, ok, type FakeNative } from "@tests/helpers/fake-native";
 import { simulatedPlatform } from "@tests/helpers/mobile-platform";
 import type {
@@ -89,15 +90,18 @@ async function openSwitch(
   native: FakeNative,
   locale: "sv" | "en" = "sv",
   transport = new CompanionRoomTransport(native),
+  health?: HealthPhone,
 ) {
   const user = userEvent.setup();
   const platform = simulatedPlatform();
+  const simulated = health && createHealthPhone(health);
   render(
     <MobileApp
       transport={transport}
       platform={platform}
       locale={locale}
       native={native}
+      health={simulated && { plugin: simulated.plugin, native: simulated }}
     />,
   );
   await screen.findByText("Skicka offert");
@@ -718,5 +722,18 @@ describe("switching phones on a revoked connection", () => {
     expect(
       await screen.findByText(/Kopplingen har upphört\./),
     ).not.toHaveTextContent("kom inte fram");
+  });
+});
+
+describe("health on the phone that is left", () => {
+  it("holds back the receipt while the server has not confirmed a deletion", async () => {
+    const native = fakeNative(answer);
+    native.sendWaiting.mockResolvedValue({ ...NOTHING_LEFT, answered: true });
+    await openSwitch(native, "sv", undefined, { deleting: ["steps"] });
+    expect(
+      await screen.findByText("Inte raderat på servern än"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Allt är inte framme än")).toBeInTheDocument();
+    expect(screen.queryByText(RECEIPT)).toBeNull();
   });
 });

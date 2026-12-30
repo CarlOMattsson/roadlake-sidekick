@@ -81,7 +81,9 @@ const apps = {
 // 462 893 bytes, 452.0 KiB).
 // 2026-12-30: 453 KiB to 460 KiB for the reply in Communications (what it answers, the decision at the foot of the screen,
 // recipients and Claude's changes where the draft stands) and one step to Claude, in both languages.
-const GZIP_BUDGET_BYTES = 460 * 1024;
+// 2026-12-30: 460 KiB to 468 KiB for health in the Start room (the questions, the line, the week and Claude's switches,
+// ADR-018), in both languages; measured 477 495 bytes, 466.3 KiB. The phone's setup and reads are not in this app.
+const GZIP_BUDGET_BYTES = 468 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

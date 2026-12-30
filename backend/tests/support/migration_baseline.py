@@ -57,6 +57,8 @@ DRAFT_WITHDRAWN_RECIPIENTS = "136_draft_withdrawn_recipients"
 COMMUNICATION_ATTACHMENTS = "137_communication_attachments"
 AUTOMATION_READS_PRIORITIES = "138_automation_reads_priorities"
 DAY_PACE = "139_day_pace"
+HEALTH_DATA = "140_health_data"
+AUDIT_TURN_INDEX = "141_audit_communication_turn_index"
 
 
 # The catalogue facts a migration can change, each as sorted text rows. Deparsed definitions

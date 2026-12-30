@@ -39,8 +39,12 @@ from sidekick.api.app import create_container
 from sidekick.api.companion import create_companion_router
 from sidekick.api.export_companion_contract import device_tool_inputs
 from sidekick.companion.device_tools import DEVICE_TOOLS
-from sidekick.mcp.server import create_mcp_server
+from sidekick.health.domain.categories import Purpose
+from sidekick.health.domain.consent import CONSENT_VERSION
+from sidekick.mcp.health_access import RUN_TOOLS
+from sidekick.mcp.server import Channel, create_mcp_server
 from sidekick.shared.rooms import ROOMS
+from sidekick.shared.types import Actor
 from tests.db import _cleanup_factory_for, database_factory
 from tests.mcp.harness import ActorSwitch
 from tests.support.app_origin import origin_for
@@ -69,6 +73,10 @@ from tests.support.settings import make_settings
 # so there is nothing to point at another owner's record; the baseline call still runs for B and
 # is checked for leaks and for changes to A.
 NO_REFERENCE_TOOLS: dict[str, str] = {
+    "get_health": "reads the caller's own days and answers; dates, no ids",
+    "get_health_sharing": "reads the caller's own two switches",
+    "set_health_sharing": "moves the caller's own switch; refused without the app's ticket",
+    "record_check_in": "writes the caller's own answer for a day; no ids",
     "create_contact": "creates the caller's own Contact from text fields",
     "create_domain": "creates the caller's own Domain from text fields",
     "create_saved_work_view": "creates the caller's own view; the definition holds filters, no ids",
@@ -162,6 +170,7 @@ BASELINE_MAY_BE_REFUSED: dict[str, str] = {
 
 # Extra fields that make a generated call well formed (the generic sample is minimal).
 EXTRA_ARGUMENTS: dict[str, dict[str, Any]] = {
+    "record_check_in": {"instrument": "morning", "answers": {"energy": 3}},
     # The Process filter only means something together with include_tasks.
     "get_work_hierarchy": {"include_tasks": True},
     "update_saved_work_view": {"name": "Renamed view"},
@@ -231,8 +240,25 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
     owner_b = await seed_owner(container, "owner_b", MARKER_B)
     admin = _cleanup_factory_for(os.environ["SIDEKICK_TEST_ADMIN_DATABASE_URL"])
     tables = owner_tables(admin)
+    # The health tools answer only for an owner who has said yes on a phone.
+    for seed in (owner_a, owner_b):
+        phone = Actor(seed.user_id, frozenset({"health:read", "health:consent"}))
+        container.health.guard.claim()
+        for purpose in (
+            Purpose.SLEEP,
+            Purpose.CHECK_INS,
+            Purpose.CLAUDE_MEASURED,
+            Purpose.CLAUDE_OWN_ANSWERS,
+        ):
+            container.health.consents.grant(phone, uuid4(), purpose, CONSENT_VERSION)
     switch = ActorSwitch(owner_b.actor)
-    server = create_mcp_server(container, actor_provider=switch, enable_auth=False)
+    server = create_mcp_server(
+        container,
+        actor_provider=switch,
+        enable_auth=False,
+        # The sweep's actor holds every scope, as the owner's own local process does.
+        channel=Channel(owner_process=True),
+    )
 
     metas = {tool.name: tool.meta for tool in await server.list_tools()}
 
@@ -301,7 +327,8 @@ async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
         return result
 
     async with Client(server) as client:
-        for tool in await client.list_tools():
+        # The tools only a run calls come last: a session that has called one reads no health data.
+        for tool in sorted(await client.list_tools(), key=lambda item: item.name in RUN_TOOLS):
             read_only = bool(tool.annotations and tool.annotations.readOnlyHint)
             shape = ToolShape(tool.name, tool.inputSchema)
             reachable = False
@@ -433,6 +460,27 @@ COMPANION_EXTRA: dict[str, dict[str, Any]] = {
 # but `card_gone`, the outcome of a card that is not there. The route is still held to the rule that
 # it changes nothing and shows nothing of A, and its own card must not be `card_gone`.
 COMPANION_ANSWERS_PER_CARD = frozenset({"POST /review/answers"})
+
+# The health routes name no record of anyone: a purpose, a category or a day, always inside the
+# caller's own data, behind the caller's own consent. Another owner's phone is tried in
+# tests/api/test_companion_health.py.
+COMPANION_NOT_CALLED |= dict.fromkeys(
+    (
+        "GET /health/consents",
+        "PUT /health/consents/{purpose}",
+        "POST /health/consents/{purpose}/pause",
+        "DELETE /health/consents/{purpose}",
+        "DELETE /health/categories/{category}/data",
+        "PUT /health/summaries/{category}",
+        "GET /health/summaries/{category}",
+        "GET /health/questions",
+        "PUT /health/check-ins",
+        "GET /health/check-ins",
+        "DELETE /health/check-ins/{day}",
+        "POST /health/held",
+    ),
+    "addressed by the caller's own consent; see tests/api/test_companion_health.py",
+)
 
 # The list of trashed Tasks the app saw is compared with the caller's own trash, so another owner's
 # Task in it is not a 404 but a 409 `trash_changed`, the answer for any list that is not the

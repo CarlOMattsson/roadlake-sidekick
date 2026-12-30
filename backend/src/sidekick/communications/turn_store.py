@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 from sqlalchemy.orm import Session
 
 from sidekick.communications.delivery import Outcome
@@ -116,7 +116,9 @@ class TurnStore:
                 )
                 .where(
                     AuditEventRow.actor_id == owner_id,
-                    AuditEventRow.target_type == _TARGET,
+                    # Written into the statement: the partial index serves only a plan that
+                    # knows the value.
+                    AuditEventRow.target_type == literal(_TARGET, literal_execute=True),
                     AuditEventRow.event.in_(asked),
                     AuditEventRow.target_id.in_({one for ids in wanted.values() for one in ids}),
                 )

@@ -13,6 +13,7 @@ import {
   type ShellRoomProps,
 } from "@/features/mcp-apps/sidekick-shell";
 import { declareEnabledRooms } from "@/features/mcp-apps/enabled-rooms";
+import { matterTargetOf } from "@/features/mcp-apps/matter-target";
 import type { NavEntry } from "@/features/mcp-apps/nav-state";
 import { entryOfTarget } from "@/features/mcp-apps/sidekick-rooms";
 import { ROOM_IDS, type RoomId } from "@/features/mcp-apps/router";
@@ -49,11 +50,7 @@ const fromStart = entryOfTarget({
     text: "Från Start: 8 dagar försenad",
     also: {
       label: "Öppna ärendet",
-      target: {
-        room: "communications",
-        view: "root",
-        data: { focus_item_id: "m1" },
-      },
+      target: entryOfTarget(matterTargetOf("m1")),
     },
   },
 });
@@ -125,8 +122,7 @@ it("draws the line alone where the record has no other record to lead to", () =>
   act(() =>
     seen.start?.navigate?.(
       entryOfTarget({
-        room: "communications",
-        data: { focus_item_id: "m1" },
+        ...matterTargetOf("m1"),
         origin: { text: "Från Start: ett utkast väntar på dig" },
       }),
     ),

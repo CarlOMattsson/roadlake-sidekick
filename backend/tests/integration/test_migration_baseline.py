@@ -33,6 +33,7 @@ from tests.support.migration_baseline import (
     AI_SERVER_QUEUE,
     AI_STEPS,
     ATTACHMENT_DETAILS,
+    AUDIT_TURN_INDEX,
     AUTOMATION_READS_PRIORITIES,
     AUTOMATIONS,
     BASELINE,
@@ -46,6 +47,7 @@ from tests.support.migration_baseline import (
     DRAFT_WITHDRAWN_RECIPIENTS,
     DROP_AUTOMATION,
     FORGOTTEN_FACTS,
+    HEALTH_DATA,
     JOURNAL_ATTACHMENTS,
     LIBRARY,
     MIGRATIONS_PATH,
@@ -155,6 +157,12 @@ APP_PRIVILEGES = {
     "domain_tags": "SIUD",
     "domains": "SIUD",
     "external_references": "SIUD",
+    "health_checkin_answers": "SIUD",
+    "health_consents": "SIUD",
+    "health_daily_summaries": "SIUD",
+    "health_deletions": "SIUD",
+    "health_guard": "SIU",
+    "health_holds": "SIUD",
     "idempotency_operations": "SIUD",
     "instance_license": "SIU",
     "journal_attachments": "SIUD",
@@ -263,6 +271,8 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         COMMUNICATION_ATTACHMENTS,
         AUTOMATION_READS_PRIORITIES,
         DAY_PACE,
+        HEALTH_DATA,
+        AUDIT_TURN_INDEX,
     }
     engine = create_engine(_admin_url())
     try:
@@ -489,6 +499,10 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "DROP FUNCTION sidekick.guard_communication_delivery(); "
         "DROP TABLE sidekick.journal_attachments; "
         "DROP TABLE sidekick.day_pace; "
+        "DROP INDEX sidekick.ix_audit_events_communication_turn; "
+        "DROP TABLE sidekick.health_consents, sidekick.health_daily_summaries, "
+        "sidekick.health_checkin_answers, sidekick.health_deletions, sidekick.health_guard, "
+        "sidekick.health_holds; "
         "DROP TABLE sidekick.ready_conversation_days, sidekick.ready_conversations; "
         "DROP TABLE sidekick.review_log, sidekick.review_cards, sidekick.review_settings; "
         "DROP TABLE sidekick.library_vault_files, sidekick.library_item_pages, "
@@ -554,6 +568,8 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         COMMUNICATION_ATTACHMENTS,
         AUTOMATION_READS_PRIORITIES,
         DAY_PACE,
+        HEALTH_DATA,
+        AUDIT_TURN_INDEX,
     }
     engine = create_engine(_admin_url())
     try:
@@ -601,6 +617,8 @@ def _stamp(ids: list[str]) -> None:
         COMMUNICATION_ATTACHMENTS,
         AUTOMATION_READS_PRIORITIES,
         DAY_PACE,
+        HEALTH_DATA,
+        AUDIT_TURN_INDEX,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

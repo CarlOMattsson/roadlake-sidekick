@@ -1,0 +1,143 @@
+/* Health in the phone's settings (health-setup.tsx), on top of settings-panel.css. Design tokens only. */
+.mobile-health {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sk-s2);
+}
+
+.mobile-health .mobile-settings__section {
+  margin-bottom: 0;
+}
+
+.mobile-health .mobile-settings__actions {
+  margin-top: var(--sk-s2);
+}
+
+.mobile-health .sk-btn {
+  min-height: var(--sk-tap-lg);
+}
+
+/* What is said yes to: short paragraphs, not a bulleted wall. */
+.mobile-health__statements,
+.mobile-health__asked {
+  display: grid;
+  gap: var(--sk-s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mobile-health__statements {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+
+.mobile-health__asked {
+  gap: var(--sk-s1);
+  padding-inline-start: var(--sk-s3);
+  border-inline-start: 2px solid var(--sk-line);
+  font: var(--sk-type-row);
+}
+
+.mobile-health__notice {
+  display: grid;
+  justify-items: start;
+  gap: var(--sk-s2);
+  padding: var(--sk-s3) var(--sk-s4);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius-card);
+}
+
+/* The name with its state under it. */
+.mobile-health__row {
+  margin: 0;
+  padding: var(--sk-s2) 0;
+}
+
+.mobile-health__row + .mobile-health__row {
+  border-top: var(--sk-hairline) solid var(--sk-line);
+}
+
+.mobile-health__row > svg {
+  flex: none;
+}
+
+.mobile-health__row > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.mobile-health__row > span > span {
+  display: block;
+}
+
+.mobile-health__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--sk-s3);
+  min-height: var(--sk-tap-lg);
+  font: var(--sk-type-row);
+}
+
+.mobile-health__choice input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--sk-fg);
+}
+
+.mobile-health__slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--sk-s3);
+  min-height: var(--sk-tap-lg);
+}
+
+.mobile-health__time {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--sk-s1) var(--sk-s3);
+  padding-bottom: var(--sk-s2);
+}
+
+.mobile-health__time input {
+  box-sizing: border-box;
+  min-width: 7rem;
+  min-height: var(--sk-tap-lg);
+  padding: 0 var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+}
+
+/* What each answer about restored data does, before it is given. */
+.mobile-health__choices {
+  margin: 0;
+  font: var(--sk-type-row);
+}
+
+.mobile-health__choices dt {
+  font-weight: var(--sk-weight-medium);
+}
+
+.mobile-health__choices dd {
+  margin: 0 0 var(--sk-s2);
+  color: var(--sk-muted);
+}
+
+/* Deleting comes last, a step away from pausing. */
+.mobile-health__delete {
+  display: grid;
+  gap: var(--sk-s2);
+  margin-top: var(--sk-s4);
+}
+
+.mobile-health__purpose {
+  margin-top: var(--sk-s4);
+}

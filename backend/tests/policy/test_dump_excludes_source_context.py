@@ -5,6 +5,7 @@ UNLOGGED tables like any other. ADR-015 says no backup carries the table's rows,
 call in the operational scripts must name `--exclude-table-data` for it (no database needed)."""
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,15 @@ SUFFIXES = {".sh", ".py"}
 CALL = re.compile(r'pg_dump\s+-U|"pg_dump",')
 # Files that mention `pg_dump` without calling it (a fake answering the tool name, a comment).
 MENTIONS_ONLY = {"drill_fake_docker.py", "restoreflow.py"}
+# A call may take its exclusions from the shared list instead of naming them.
+SHARED_LIST = REPO_ROOT / "tools" / "dump-exclusions.sh"
+SHARED_REFERENCE = re.compile(r'"\$\{(\w+_DUMP_EXCLUDES)\[@\]\}"')
+
+
+def _shared(match: re.Match[str]) -> str:
+    script = 'set -eu; . "$1"; declare -n list="$2"; printf "%s " "${list[@]}"'
+    command = ["bash", "-c", script, "bash", str(SHARED_LIST), match[1]]
+    return subprocess.run(command, capture_output=True, text=True, check=True).stdout  # noqa: S603
 
 
 def _script_files() -> list[Path]:
@@ -51,7 +61,7 @@ def _calls() -> list[tuple[Path, int, str]]:
             ):
                 logical += " " + lines[index]
                 index += 1
-            found.append((path, number, logical))
+            found.append((path, number, SHARED_REFERENCE.sub(_shared, logical)))
     return found
 
 
@@ -107,3 +117,40 @@ def test_a_pending_script_is_still_without_the_pace_exclusion() -> None:
     present = [path.name for path, _, _ in _calls() if path.name in PACE_PENDING]
 
     assert len(_missing_pace(pending=True)) == len(present)
+
+
+# Health data (ADR-018, HD-07): a dump that is not encrypted holds no health row; an encrypted
+# one keeps them, so that a full restore brings the owner's answers back.
+HEALTH_EXCLUSIONS = tuple(
+    f"--exclude-table-data=sidekick.{table}"
+    for table in ("health_consents", "health_daily_summaries", "health_checkin_answers")
+)
+# Calls whose output is encrypted before it is kept: every call in these files, and elsewhere a
+# call that pipes straight into the snapshot encryption.
+ENCRYPTED = frozenset({"update.sh", "backupflow.py", "drillselfhost.py"})
+PIPED_TO_ENCRYPTION = re.compile(r"\|\s*snapshot_crypto\b[^|]*\bencrypt\b")
+
+
+def _is_encrypted(path: Path, call: str) -> bool:
+    return path.name in ENCRYPTED or PIPED_TO_ENCRYPTION.search(call) is not None
+
+
+def test_every_unencrypted_pg_dump_leaves_out_the_health_data() -> None:
+    missing = [
+        f"{path.relative_to(REPO_ROOT)}:{number}"
+        for path, number, logical in _calls()
+        if not _is_encrypted(path, logical)
+        and not all(option in logical for option in HEALTH_EXCLUSIONS)
+    ]
+
+    assert missing == [], f"add the health exclusions to the pg_dump call at: {missing}"
+
+
+def test_an_encrypted_dump_keeps_the_health_data() -> None:
+    dropped = [
+        f"{path.relative_to(REPO_ROOT)}:{number}"
+        for path, number, logical in _calls()
+        if _is_encrypted(path, logical) and any(option in logical for option in HEALTH_EXCLUSIONS)
+    ]
+
+    assert dropped == []

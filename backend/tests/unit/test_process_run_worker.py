@@ -61,8 +61,9 @@ def _process_runs(monkeypatch: pytest.MonkeyPatch) -> FakeProcessRuns:
     runs = FakeProcessRuns()
     sources = SimpleNamespace(policy_of=lambda _source: None)
     communications = SimpleNamespace(sources=sources)
+    health = SimpleNamespace(retention=SimpleNamespace(prune=lambda: 0))
     container = SimpleNamespace(
-        process_runs=runs, communications=communications, day_pace=runs.day_pace
+        process_runs=runs, communications=communications, day_pace=runs.day_pace, health=health
     )
     settings = SimpleNamespace(
         database_url="postgresql+psycopg://unused", database_timeouts=DatabaseTimeouts()

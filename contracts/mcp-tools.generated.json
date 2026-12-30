@@ -16792,6 +16792,19 @@
           "title": "Day",
           "type": "string"
         },
+        "health": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "True when the health features are on (get_health).",
+          "title": "Health"
+        },
         "insight": {
           "anyOf": [
             {
@@ -55181,5 +55194,999 @@
       "type": "object"
     },
     "title": "\u00c5ngra f\u00f6rslag"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Visa h\u00e4lsodata"
+    },
+    "description": "The owner's shared health data, up to 92 days: daily values (sleep, steps, activity, heart) with the latest full day against their own average, and check-in answers with whether recent ones are higher or lower (on stress higher is worse). Unrecorded days are unknown, never zero. Describe only: no judgement, health advice, causes or links. Never change tasks, dates or plans because of the values, and never copy a value into another record. not_shared until the owner allows it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "default": 14,
+          "maximum": 92,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_health",
+    "outputSchema": {
+      "additionalProperties": false,
+      "description": "`measured` and `check_ins` are each absent when that part is not shared with Claude.",
+      "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the answers are and are not.",
+          "title": "About"
+        },
+        "check_ins": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "answers": {
+                    "additionalProperties": {
+                      "type": "integer"
+                    },
+                    "title": "Answers",
+                    "type": "object"
+                  },
+                  "day": {
+                    "format": "date",
+                    "title": "Day",
+                    "type": "string"
+                  },
+                  "instrument": {
+                    "enum": [
+                      "morning",
+                      "midday",
+                      "evening",
+                      "own"
+                    ],
+                    "title": "Instrument",
+                    "type": "string"
+                  },
+                  "instrument_version": {
+                    "title": "Instrument Version",
+                    "type": "integer"
+                  },
+                  "slot": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "morning",
+                          "midday",
+                          "evening"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Slot"
+                  }
+                },
+                "required": [
+                  "day",
+                  "slot",
+                  "instrument",
+                  "instrument_version",
+                  "answers"
+                ],
+                "title": "CheckInRecord",
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check Ins"
+        },
+        "first": {
+          "format": "date",
+          "title": "First",
+          "type": "string"
+        },
+        "last": {
+          "format": "date",
+          "title": "Last",
+          "type": "string"
+        },
+        "latest": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "average_days": {
+                    "description": "How many days the average is of.",
+                    "title": "Average Days",
+                    "type": "integer"
+                  },
+                  "category": {
+                    "enum": [
+                      "sleep",
+                      "steps",
+                      "distance",
+                      "active_minutes",
+                      "exercise",
+                      "resting_heart_rate",
+                      "hrv"
+                    ],
+                    "title": "Category",
+                    "type": "string"
+                  },
+                  "compared": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "higher",
+                          "lower",
+                          "similar"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The latest day against that average.",
+                    "title": "Compared"
+                  },
+                  "day": {
+                    "format": "date",
+                    "title": "Day",
+                    "type": "string"
+                  },
+                  "own_average": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The owner's average of earlier recorded days; null when too few.",
+                    "title": "Own Average"
+                  },
+                  "value": {
+                    "title": "Value",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "category",
+                  "day",
+                  "value",
+                  "own_average",
+                  "average_days",
+                  "compared"
+                ],
+                "title": "LatestDayRecord",
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest"
+        },
+        "measured": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "basis": {
+                    "description": "What a value means; two bases are never compared.",
+                    "title": "Basis",
+                    "type": "string"
+                  },
+                  "category": {
+                    "enum": [
+                      "sleep",
+                      "steps",
+                      "distance",
+                      "active_minutes",
+                      "exercise",
+                      "resting_heart_rate",
+                      "hrv"
+                    ],
+                    "title": "Category",
+                    "type": "string"
+                  },
+                  "day": {
+                    "format": "date",
+                    "title": "Day",
+                    "type": "string"
+                  },
+                  "kinds": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Kinds"
+                  },
+                  "read_at": {
+                    "format": "date-time",
+                    "title": "Read At",
+                    "type": "string"
+                  },
+                  "sessions": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Sessions"
+                  },
+                  "source": {
+                    "description": "The package of the app the phone read it from.",
+                    "title": "Source",
+                    "type": "string"
+                  },
+                  "value": {
+                    "description": "Minutes, steps, metres, beats per minute or milliseconds.",
+                    "title": "Value",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "category",
+                  "day",
+                  "value",
+                  "basis",
+                  "source",
+                  "read_at"
+                ],
+                "title": "HealthDayRecord",
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Recorded days only; a missing day is unknown.",
+          "title": "Measured"
+        },
+        "questions": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "frequency": {
+                    "enum": [
+                      "daily",
+                      "weekly"
+                    ],
+                    "title": "Frequency",
+                    "type": "string"
+                  },
+                  "high": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "en": {
+                        "title": "En",
+                        "type": "string"
+                      },
+                      "sv": {
+                        "title": "Sv",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sv",
+                      "en"
+                    ],
+                    "title": "LocalizedRecord",
+                    "type": "object"
+                  },
+                  "higher_is": {
+                    "enum": [
+                      "better",
+                      "worse"
+                    ],
+                    "title": "Higher Is",
+                    "type": "string"
+                  },
+                  "instrument": {
+                    "enum": [
+                      "morning",
+                      "midday",
+                      "evening",
+                      "own"
+                    ],
+                    "title": "Instrument",
+                    "type": "string"
+                  },
+                  "instrument_version": {
+                    "title": "Instrument Version",
+                    "type": "integer"
+                  },
+                  "key": {
+                    "title": "Key",
+                    "type": "string"
+                  },
+                  "labels": {
+                    "description": "One per step from the lowest, or none.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "en": {
+                          "title": "En",
+                          "type": "string"
+                        },
+                        "sv": {
+                          "title": "Sv",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "sv",
+                        "en"
+                      ],
+                      "title": "LocalizedRecord",
+                      "type": "object"
+                    },
+                    "title": "Labels",
+                    "type": "array"
+                  },
+                  "low": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "en": {
+                        "title": "En",
+                        "type": "string"
+                      },
+                      "sv": {
+                        "title": "Sv",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sv",
+                      "en"
+                    ],
+                    "title": "LocalizedRecord",
+                    "type": "object"
+                  },
+                  "maximum": {
+                    "title": "Maximum",
+                    "type": "integer"
+                  },
+                  "minimum": {
+                    "title": "Minimum",
+                    "type": "integer"
+                  },
+                  "name": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "en": {
+                        "title": "En",
+                        "type": "string"
+                      },
+                      "sv": {
+                        "title": "Sv",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sv",
+                      "en"
+                    ],
+                    "title": "LocalizedRecord",
+                    "type": "object"
+                  },
+                  "slot": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "morning",
+                          "midday",
+                          "evening"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Slot"
+                  },
+                  "text": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "en": {
+                        "title": "En",
+                        "type": "string"
+                      },
+                      "sv": {
+                        "title": "Sv",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sv",
+                      "en"
+                    ],
+                    "title": "LocalizedRecord",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "instrument",
+                  "instrument_version",
+                  "key",
+                  "name",
+                  "text",
+                  "low",
+                  "high",
+                  "labels",
+                  "minimum",
+                  "maximum",
+                  "slot",
+                  "frequency",
+                  "higher_is"
+                ],
+                "title": "HealthQuestionRecord",
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The questions behind the answers, with them.",
+          "title": "Questions"
+        },
+        "recording": {
+          "default": false,
+          "description": "Whether record_check_in would record an answer now.",
+          "title": "Recording",
+          "type": "boolean"
+        },
+        "trends": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "direction": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "higher",
+                          "lower",
+                          "similar"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The last answers against the ones before; null when too few.",
+                    "title": "Direction"
+                  },
+                  "instrument": {
+                    "enum": [
+                      "morning",
+                      "midday",
+                      "evening",
+                      "own"
+                    ],
+                    "title": "Instrument",
+                    "type": "string"
+                  },
+                  "instrument_version": {
+                    "title": "Instrument Version",
+                    "type": "integer"
+                  },
+                  "key": {
+                    "title": "Key",
+                    "type": "string"
+                  },
+                  "previous_mean": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Previous Mean"
+                  },
+                  "recent_mean": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Recent Mean"
+                  }
+                },
+                "required": [
+                  "instrument",
+                  "instrument_version",
+                  "key",
+                  "recent_mean",
+                  "previous_mean",
+                  "direction"
+                ],
+                "title": "CheckInTrendRecord",
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trends"
+        }
+      },
+      "required": [
+        "first",
+        "last"
+      ],
+      "title": "HealthOutput",
+      "type": "object"
+    },
+    "title": "Visa h\u00e4lsodata"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Spara svar om dagen"
+    },
+    "description": "Record what the owner just told you about one part of the day, all of it in one call. Only what they said: never infer or fill in a value. Take instrument and question keys from get_health. day defaults to today; an answer replaces the old one to the same question, the others stay. A changed answer needs a new idempotency_key. not_shared until the owner allows it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "answers": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "day": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "type": "string"
+        },
+        "instrument": {
+          "enum": [
+            "morning",
+            "midday",
+            "evening",
+            "own"
+          ],
+          "type": "string"
+        },
+        "instrument_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "enum": [
+                "morning",
+                "midday",
+                "evening"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "idempotency_key",
+        "instrument",
+        "answers"
+      ],
+      "type": "object"
+    },
+    "name": "record_check_in",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "format": "date",
+          "title": "Day",
+          "type": "string"
+        },
+        "instrument": {
+          "enum": [
+            "morning",
+            "midday",
+            "evening",
+            "own"
+          ],
+          "title": "Instrument",
+          "type": "string"
+        },
+        "instrument_version": {
+          "title": "Instrument Version",
+          "type": "integer"
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "enum": [
+                "morning",
+                "midday",
+                "evening"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Slot"
+        }
+      },
+      "required": [
+        "day",
+        "slot",
+        "instrument",
+        "instrument_version"
+      ],
+      "title": "CheckInReceiptOutput",
+      "type": "object"
+    },
+    "title": "Spara svar om dagen"
+  },
+  {
+    "_meta": {
+      "ui": {
+        "visibility": [
+          "app"
+        ]
+      }
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Visa vad Claude f\u00e5r l\u00e4sa"
+    },
+    "description": "The app's own read of Claude's two health switches and their texts.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "get_health_sharing",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "claude_measured": {
+          "additionalProperties": false,
+          "properties": {
+            "on": {
+              "title": "On",
+              "type": "boolean"
+            },
+            "text": {
+              "additionalProperties": false,
+              "description": "What the owner reads before saying yes.",
+              "properties": {
+                "en": {
+                  "title": "En",
+                  "type": "string"
+                },
+                "sv": {
+                  "title": "Sv",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sv",
+                "en"
+              ],
+              "title": "LocalizedRecord",
+              "type": "object"
+            }
+          },
+          "required": [
+            "on",
+            "text"
+          ],
+          "title": "SharedPartRecord",
+          "type": "object"
+        },
+        "claude_own_answers": {
+          "additionalProperties": false,
+          "properties": {
+            "on": {
+              "title": "On",
+              "type": "boolean"
+            },
+            "text": {
+              "additionalProperties": false,
+              "description": "What the owner reads before saying yes.",
+              "properties": {
+                "en": {
+                  "title": "En",
+                  "type": "string"
+                },
+                "sv": {
+                  "title": "Sv",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sv",
+                "en"
+              ],
+              "title": "LocalizedRecord",
+              "type": "object"
+            }
+          },
+          "required": [
+            "on",
+            "text"
+          ],
+          "title": "SharedPartRecord",
+          "type": "object"
+        },
+        "consent_version": {
+          "title": "Consent Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "consent_version",
+        "claude_measured",
+        "claude_own_answers"
+      ],
+      "title": "HealthSharingOutput",
+      "type": "object"
+    },
+    "title": "Visa vad Claude f\u00e5r l\u00e4sa"
+  },
+  {
+    "_meta": {
+      "com.roadlake.sidekick/decisionTicketBinding": {
+        "action": "on",
+        "digest": "version",
+        "object": "part"
+      },
+      "com.roadlake.sidekick/decisionTicketRequired": true,
+      "com.roadlake.sidekick/ownerDecision": true,
+      "ui": {
+        "visibility": [
+          "app"
+        ]
+      }
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "\u00c4ndra vad Claude f\u00e5r l\u00e4sa"
+    },
+    "description": "The owner's tap on one of Claude's health switches, made in the app.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "decision_ticket": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "App only. The proof the app got with the data it shows; never write one yourself."
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "type": "string"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "part": {
+          "enum": [
+            "claude_measured",
+            "claude_own_answers"
+          ],
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "part",
+        "on",
+        "version",
+        "idempotency_key"
+      ],
+      "type": "object"
+    },
+    "name": "set_health_sharing",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "claude_measured": {
+          "additionalProperties": false,
+          "properties": {
+            "on": {
+              "title": "On",
+              "type": "boolean"
+            },
+            "text": {
+              "additionalProperties": false,
+              "description": "What the owner reads before saying yes.",
+              "properties": {
+                "en": {
+                  "title": "En",
+                  "type": "string"
+                },
+                "sv": {
+                  "title": "Sv",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sv",
+                "en"
+              ],
+              "title": "LocalizedRecord",
+              "type": "object"
+            }
+          },
+          "required": [
+            "on",
+            "text"
+          ],
+          "title": "SharedPartRecord",
+          "type": "object"
+        },
+        "claude_own_answers": {
+          "additionalProperties": false,
+          "properties": {
+            "on": {
+              "title": "On",
+              "type": "boolean"
+            },
+            "text": {
+              "additionalProperties": false,
+              "description": "What the owner reads before saying yes.",
+              "properties": {
+                "en": {
+                  "title": "En",
+                  "type": "string"
+                },
+                "sv": {
+                  "title": "Sv",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sv",
+                "en"
+              ],
+              "title": "LocalizedRecord",
+              "type": "object"
+            }
+          },
+          "required": [
+            "on",
+            "text"
+          ],
+          "title": "SharedPartRecord",
+          "type": "object"
+        },
+        "consent_version": {
+          "title": "Consent Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "consent_version",
+        "claude_measured",
+        "claude_own_answers"
+      ],
+      "title": "HealthSharingOutput",
+      "type": "object"
+    },
+    "title": "\u00c4ndra vad Claude f\u00e5r l\u00e4sa"
   }
 ]

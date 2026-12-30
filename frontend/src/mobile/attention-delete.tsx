@@ -124,7 +124,7 @@ export function ConfirmDelete({
 }: {
   label: string;
   question: readonly (string | undefined)[];
-  labels: AttentionLabels;
+  labels: Pick<AttentionLabels, "deleteConfirm" | "cancel" | "deleteFailed">;
   locale: AppLocale;
   /** False, or a rejection, when not all of it could be deleted. */
   onDelete: () => Promise<boolean>;

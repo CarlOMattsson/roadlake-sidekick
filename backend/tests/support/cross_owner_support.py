@@ -976,7 +976,8 @@ class ToolShape:
             and (is_reference_name(name) or self._holds_reference(sub))
             and self._wanted((*path, name))
         ]
-        if not names and not top:
+        # A map (the answers of a check-in) has no properties to pick from.
+        if not names and not top and properties:
             names = [self._plain_text(properties) or next(iter(properties))]
         value: dict[str, Any] = {}
         local: Local = []

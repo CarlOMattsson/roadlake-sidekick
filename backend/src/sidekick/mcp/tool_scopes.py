@@ -360,6 +360,9 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
         "update_review_settings",
         "suspend_review_card",
     ),
+    # Health data: the scope opens the tool, the owner's consent decides the answer (ADR-018).
+    **_tools(ToolScopes(("health:read",)), "get_health", "get_health_sharing"),
+    **_tools(ToolScopes(("health:write",)), "record_check_in", "set_health_sharing"),
     "list_recent_changes": ToolScopes(optional=_sorted(CHANGE_SCOPES)),
     "search": ToolScopes(any_of=_sorted(SEARCH_SCOPE.values())),
     "recall_memory": ToolScopes(any_of=_sorted(MEMORY_READ_SCOPE.values())),

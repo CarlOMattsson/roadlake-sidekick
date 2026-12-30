@@ -1,10 +1,18 @@
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import { ErrorNotice } from "@/features/mcp-apps/ui/states";
 import {
   countsByKind,
   hasOpen,
+  LeftHealthContext,
   readLeft,
   unansweredCount,
   unsentCount,
@@ -27,6 +35,8 @@ function lossText(left: LeftHere | undefined, labels: SwitchLabels): string {
   const counted = [
     ...(unsent > 0 ? [labels.willBeLost(unsent)] : []),
     ...(unanswered > 0 ? [labels.mayBeLost(unanswered)] : []),
+    ...(left.healthWaiting > 0 ? [labels.health.lost] : []),
+    ...(left.healthDeleting > 0 ? [labels.health.undeleted] : []),
   ];
   if (counted.length > 0) return counted.join(" ");
   return hasOpen(left) || left.damaged ? labels.notSure : labels.nothingWaits;
@@ -55,7 +65,7 @@ export function Unpair({
   native: UnpairNative;
   locale: AppLocale;
   advice?: boolean;
-  onUnpaired: (serverRevoked: boolean) => void;
+  onUnpaired: (serverRevoked: boolean, healthLeft?: boolean) => void;
 }) {
   const labels = settingsLabelsFor(locale);
   const [confirming, setConfirming] = useState(false);
@@ -77,7 +87,7 @@ export function Unpair({
     setBusy(true);
     setFailed(false);
     native.unpair().then(
-      (result) => onUnpaired(result.serverRevoked),
+      (result) => onUnpaired(result.serverRevoked, result.healthLeft === true),
       () => {
         setBusy(false);
         setFailed(true);
@@ -151,6 +161,7 @@ function Question({
 }) {
   const labels = settingsLabelsFor(locale);
   const switchLabels = switchLabelsFor(locale);
+  const health = useContext(LeftHealthContext);
   const [read, , replace] = useLeft(native);
   const [lostSight, setLostSight] = useState(false);
   const questionId = useId();
@@ -168,7 +179,7 @@ function Question({
   async function press() {
     if (busy || counting || pressed.current) return;
     pressed.current = true;
-    const now = await readLeft(native).catch(() => undefined);
+    const now = await readLeft(native, health).catch(() => undefined);
     pressed.current = false;
     // Cancelled, or the screen left, while it counted: that press no longer stands.
     if (!open.current) return;

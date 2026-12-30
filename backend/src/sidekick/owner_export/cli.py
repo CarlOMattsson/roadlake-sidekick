@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from sidekick import composition_health
 from sidekick.owner_export.catalogue import ExportRefused
 from sidekick.owner_export.document import verify_export
 from sidekick.owner_export.formats import (
@@ -280,13 +281,12 @@ def _command_restore(args: argparse.Namespace) -> int:
                 "use sidekick-backup import with --media-directory"
             )
         settings = get_settings()
-        store = StoreBase(
-            create_session_factory(
-                settings.database_url,
-                timeouts=settings.database_timeouts.unbounded_statements(),
-            )
+        factory = create_session_factory(
+            settings.database_url,
+            timeouts=settings.database_timeouts.unbounded_statements(),
         )
-        result = OwnerRestoreService(store).restore(
+        health = composition_health.create_health(factory, settings).restore
+        result = OwnerRestoreService(StoreBase(factory), health=health).restore(
             document,
             target_owner_id=args.target_owner_id,
             expected_plan_checksum=args.plan_checksum,

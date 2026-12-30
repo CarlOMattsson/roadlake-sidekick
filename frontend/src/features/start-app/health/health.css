@@ -1,0 +1,303 @@
+/* Health in the Start room (health-page.tsx, health-line.tsx, check-in.tsx). Design tokens only. No colour here means
+   good or bad: the marks are ink and grey. */
+
+/* ---- A question ---- */
+.sidekick-start .start-ask {
+  display: grid;
+  gap: var(--sk-s1);
+  min-width: 0;
+}
+/* On Start it stands over the day's work, a clear step above what follows. */
+.sidekick-start .start-home > .start-ask,
+.sidekick-start .start-ask:not(:last-child) {
+  margin-bottom: var(--sk-s4);
+}
+/* The question and its quiet way out: beside it where they fit, under it at large text. */
+.sidekick-start .start-ask__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--sk-s3);
+  min-height: var(--sk-tap-lg);
+}
+.sidekick-start .start-ask__text {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-medium);
+  overflow-wrap: break-word;
+}
+.sidekick-start .start-ask__text:focus:not(:focus-visible) {
+  outline: none;
+}
+/* A text button's words end on the content edge, and its padding fills the frame's own margin, no further. */
+.sidekick-start .start-ask__head > .sk-btn {
+  min-height: var(--sk-tap-lg);
+  margin-inline: auto calc(-1 * var(--sk-s3));
+  padding-inline-end: var(--sk-s3);
+}
+
+/* The steps. Under each other by default: whole words at any text size, each step the full width and 48 high. */
+.sidekick-start .start-score {
+  container-type: inline-size;
+}
+.sidekick-start .start-score__steps {
+  display: grid;
+  gap: var(--sk-s1);
+}
+.sidekick-start .start-score__step {
+  min-height: var(--sk-tap-lg);
+  margin: 0;
+  padding: var(--sk-s2) var(--sk-s4);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: none;
+  color: var(--sk-fg);
+  font: var(--sk-type-row);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sidekick-start .start-score__step[aria-pressed="true"] {
+  background: var(--sk-selected-bg);
+  box-shadow: inset 0 0 0 var(--sk-selected-width) var(--sk-selected-line);
+  font-weight: var(--sk-weight-semibold);
+}
+@media (hover: hover) {
+  .sidekick-start .start-score__step:not([aria-pressed="true"]):hover {
+    background: var(--sk-hover);
+  }
+}
+/* Side by side where five words fit (a 320 px phone at 100 % text, a 375 px one up to 120 %): equal steps, so their
+   distances read as equal; a step grows past its share only for a word that would not fit. */
+@container (min-width: 17.75rem) {
+  .sidekick-start .start-score:not([data-many]) .start-score__steps {
+    grid-template-columns: repeat(var(--steps), minmax(min-content, 1fr));
+  }
+  .sidekick-start .start-score:not([data-many]) .start-score__step {
+    min-height: 4rem;
+    padding: var(--sk-s1);
+    font: var(--sk-type-caption);
+    text-align: center;
+    text-wrap: balance;
+  }
+}
+@container (min-width: 28rem) {
+  .sidekick-start .start-score:not([data-many]) .start-score__step {
+    min-height: 3.5rem;
+    font: var(--sk-type-label);
+  }
+}
+
+/* ---- The questions by themselves ---- */
+.sidekick-start.start-check-in,
+.sidekick-start.start-health {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s3);
+}
+.sidekick-start .start-check-in__title > p {
+  margin: 0;
+}
+.sidekick-start .start-check-in__answers:focus:not(:focus-visible) {
+  outline: none;
+}
+.sidekick-start .start-check-in__answers strong {
+  font-weight: var(--sk-weight-semibold);
+}
+.sidekick-start .start-check-in__answers .start-ask__text {
+  font-weight: var(--sk-weight-normal);
+}
+.sidekick-start .start-check-in__remove {
+  justify-self: start;
+  max-width: calc(100% + var(--sk-s3));
+  min-height: var(--sk-tap-lg);
+  margin-inline-start: calc(-1 * var(--sk-s3));
+  padding-inline-start: var(--sk-s3);
+  text-align: start;
+}
+
+/* ---- Start's line ---- */
+.sidekick-start .start-health-line {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sidekick-start .start-health-line .sk-row-secondary {
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+/* ---- The week ---- */
+.sidekick-start .start-health-note {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  overflow-wrap: break-word;
+}
+/* Seven columns of the same width in the same place in every row, so a day is read straight down. */
+.sidekick-start .start-days__axis,
+.sidekick-start .start-days__marks {
+  display: grid;
+  grid-template-columns: repeat(7, 14px);
+}
+.sidekick-start .start-days__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.sidekick-start .start-days__head h3 {
+  margin: 0;
+  font: var(--sk-type-section);
+}
+.sidekick-start .start-days__axis {
+  margin: 0;
+  /* The ⌄ of the rows and its gap. */
+  padding-inline-end: calc(var(--sk-chevron) + var(--sk-s2));
+  font: var(--sk-type-caption);
+  color: var(--sk-muted);
+  text-align: center;
+}
+.sidekick-start .start-days__axis > :last-child {
+  color: var(--sk-fg);
+}
+.sidekick-start .start-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sidekick-start .start-days__row + .start-days__row {
+  border-top: var(--sk-hairline) solid var(--sk-line);
+}
+.sidekick-start .start-days__open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--sk-chevron);
+  align-items: center;
+  gap: var(--sk-s2);
+  width: 100%;
+  min-height: var(--sk-tap-lg);
+  margin: 0;
+  padding: var(--sk-s2) 0;
+  border: 0;
+  background: none;
+  color: var(--sk-fg);
+  text-align: start;
+  cursor: pointer;
+}
+.sidekick-start .start-days__open > svg {
+  width: var(--sk-chevron);
+  height: var(--sk-chevron);
+  color: var(--sk-muted);
+}
+.sidekick-start .start-days__open[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.sidekick-start .start-days__words {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.sidekick-start .start-days__meta {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.sidekick-start .start-days__value {
+  font: var(--sk-type-row);
+  font-weight: var(--sk-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.sidekick-start .start-days__marks {
+  position: relative;
+  height: 40px;
+}
+.sidekick-start .start-days__marks > span {
+  position: relative;
+}
+.sidekick-start .start-days__marks i {
+  position: absolute;
+  inset: auto 0 0;
+  max-width: 8px;
+  margin-inline: auto;
+  min-height: 2px;
+  box-sizing: border-box;
+  border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, var(--sk-fg) 50%, var(--sk-bg));
+}
+.sidekick-start .start-days__marks > :last-child i {
+  background: var(--sk-fg);
+}
+/* Today's movement is not over: an open bar. */
+.sidekick-start .start-days__marks > :last-child i[data-so-far] {
+  border: 1.5px solid var(--sk-fg);
+  border-bottom: 0;
+  background: none;
+}
+.sidekick-start .start-days__marks i[data-dot] {
+  width: 8px;
+  height: 8px;
+  margin-bottom: -4px;
+  border-radius: 50%;
+}
+/* The owner's own average, across the week. */
+.sidekick-start .start-days__marks b {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1.5px dashed var(--sk-muted);
+}
+/* At large text the words take the row and the marks stand under them. */
+@container (max-width: 17rem) {
+  .sidekick-start .start-days__open {
+    grid-template-columns: minmax(0, 1fr) var(--sk-chevron);
+  }
+  .sidekick-start .start-days__marks {
+    grid-row: 2;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    margin-block: var(--sk-s1);
+  }
+  .sidekick-start .start-days__axis {
+    display: none;
+  }
+}
+.sidekick-start .start-days__list {
+  padding-bottom: var(--sk-s4);
+}
+.sidekick-start .start-days__list[hidden] {
+  display: none;
+}
+.sidekick-start .start-days__list ul {
+  margin: 0 0 var(--sk-s2);
+  padding: 0;
+  list-style: none;
+}
+.sidekick-start .start-days__list li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--sk-s2);
+  padding: var(--sk-s1) 0;
+  font: var(--sk-type-row);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- What Claude may read ---- */
+.sidekick-start .start-share {
+  display: grid;
+  gap: var(--sk-s4);
+}
+.sidekick-start .start-share__part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--sk-s3);
+}
+.sidekick-start .start-share__name {
+  margin: 0;
+  font: var(--sk-type-row);
+}
+.sidekick-start .start-share__part > .start-health-note {
+  grid-column: 1 / -1;
+}

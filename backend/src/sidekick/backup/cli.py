@@ -13,7 +13,7 @@ from uuid import UUID
 from cryptography.fernet import Fernet
 from pydantic import ValidationError
 
-from sidekick import composition
+from sidekick import composition, composition_health
 from sidekick.backup.bundle import (
     MAX_BACKUP_FILE_BYTES,
     OwnerBackupService,
@@ -24,10 +24,16 @@ from sidekick.backup.bundle import (
     recorded_missing_files,
 )
 from sidekick.backup.export_folder import write_export_folder
+from sidekick.backup.health_guard_copy import (
+    guard_copies,
+    read_guard_copies,
+    read_guard_copy,
+)
 from sidekick.backup.importer import LoadedExport, apply_import, load_export, plan_import
 from sidekick.backup.media import MediaReference, check_media
+from sidekick.health.domain.guard import GuardState
 from sidekick.owner_export.catalogue import ExportRefused
-from sidekick.owner_export.document import canonical_json, verify_export
+from sidekick.owner_export.document import canonical_json, verify_export, without_health
 from sidekick.owner_export.media import (
     EXPORT_DOCUMENT_NAME,
     EXPORT_MEDIA_FOLDER,
@@ -94,7 +100,11 @@ def _verify(path: Path, media_directory: Path | None = None) -> dict[str, Any]:
     return result
 
 
-def _extract_export(path: Path, output: Path) -> dict[str, Any]:
+def _for_reading(export: Any, *, leave_health_out: bool) -> dict[str, Any]:
+    return without_health(export) if leave_health_out else export
+
+
+def _extract_export(path: Path, output: Path, *, leave_health_out: bool) -> dict[str, Any]:
     """Write the single owner export of an encrypted backup to a new JSON file.
 
     Reads the backup file and the configured key only; no database is touched. The output is
@@ -110,7 +120,7 @@ def _extract_export(path: Path, output: Path) -> dict[str, Any]:
     exports = bundle["exports"]
     if len(exports) != 1:
         raise ExportRefused("backup must contain exactly one owner export")
-    export = exports[0]
+    export = _for_reading(exports[0], leave_health_out=leave_health_out)
     verification = verify_export(export)
     payload = canonical_json(export) + b"\n"
     # Opened outside the try block: a FileExistsError must never remove the existing file.
@@ -131,7 +141,7 @@ def _extract_export(path: Path, output: Path) -> dict[str, Any]:
 
 
 def _extract_export_folder(
-    path: Path, output: Path, media_directory: Path | None
+    path: Path, output: Path, media_directory: Path | None, *, leave_health_out: bool
 ) -> dict[str, Any]:
     """Write the single owner export of an encrypted backup, and its photo files, to a new folder.
 
@@ -148,13 +158,14 @@ def _extract_export_folder(
     if len(exports) != 1:
         raise ExportRefused("backup must contain exactly one owner export")
     folder = media_directory or path.parent / EXPORT_MEDIA_FOLDER
+    export = _for_reading(exports[0], leave_health_out=leave_health_out)
     written = write_export_folder(
         output,
-        exports[0],
+        export,
         open_media_store(folder, _settings_key(settings)),
         recorded_missing_files(bundle),
     )
-    return {"owner_id": str(verify_export(exports[0]).owner_id), **written}
+    return {"owner_id": str(verify_export(export).owner_id), **written}
 
 
 def _import_key(key_file: Path | None) -> str | None:
@@ -203,6 +214,27 @@ def _media_source(loaded: LoadedExport, folder: Path | None, key: str | None) ->
     return open_media_store(folder, key)
 
 
+def _guard_copy(args: argparse.Namespace, key: str | None) -> tuple[GuardState | None, list[str]]:
+    """The sealed record of health deletions, and the names of the copies that could not be read.
+    A named file must be readable; a named folder, or the one the backup lies in, gives every
+    copy that is."""
+
+    path: Path | None = args.guard_copy
+    source: Path = args.file
+    if path is None and str(source) != "-":
+        path = source if source.is_dir() else source.parent
+    if path is None:
+        return None, []
+    copies = guard_copies(path) if path.is_dir() else [path]
+    if not copies:
+        return None, []
+    if key is None:
+        raise ExportRefused("an encryption key is required to read the health guard copy")
+    if path.is_dir():
+        return read_guard_copies(copies, key)
+    return read_guard_copy(path, key), []
+
+
 def _import(args: argparse.Namespace) -> dict[str, Any]:
     """Plan (default) or apply the import of one owner. FILE `-` reads standard input.
 
@@ -221,16 +253,24 @@ def _import(args: argparse.Namespace) -> dict[str, Any]:
     key = _import_key(args.key_file)
     loaded = load_export(raw, key=key, source_owner=args.source_owner)
     media = _media_source(loaded, media_folder, key)
+    guard_copy, unreadable = _guard_copy(args, key)
+    for name in unreadable:
+        print(
+            f"warning: {name} cannot be read (damaged or made with another key); "
+            "what only it records as deleted is not applied",
+            file=sys.stderr,
+        )
     store = _import_store()
+    report = {"unreadable_health_copies": unreadable} if unreadable else {}
     if not args.apply:
-        return plan_import(
+        return report | plan_import(
             store,
             loaded.document,
             args.target_owner,
             media=media,
             recorded_missing=loaded.media_missing,
         )
-    return apply_import(
+    return report | apply_import(
         store,
         loaded.document,
         args.target_owner,
@@ -240,6 +280,8 @@ def _import(args: argparse.Namespace) -> dict[str, Any]:
             composition.create_photo_files(get_settings()) if media_files(loaded.document) else None
         ),
         recorded_missing=loaded.media_missing,
+        health=composition_health.create_health(store.session_factory, get_settings()).restore,
+        health_guard_copy=guard_copy,
     )
 
 
@@ -273,6 +315,9 @@ def _describe_os_error(error: OSError, args: argparse.Namespace) -> str:
     return reason
 
 
+_WITHOUT_HEALTH_HELP = "leave the health collections empty, for a file you mean to show someone"
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The parser of `sidekick-backup`; building it reads no settings and touches no database."""
 
@@ -294,6 +339,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     extract.add_argument("path", type=Path, help="the encrypted backup file")
     extract.add_argument("output", type=Path, help="the new JSON file to write; never overwritten")
+    extract.add_argument("--without-health", action="store_true", help=_WITHOUT_HEALTH_HELP)
     folder = commands.add_parser(
         "extract-export-folder",
         help="write the verified owner export of an encrypted backup, with its photo files, "
@@ -301,6 +347,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     folder.add_argument("path", type=Path, help="the encrypted backup file")
     folder.add_argument("output", type=Path, help="the new folder to write; never overwritten")
+    folder.add_argument("--without-health", action="store_true", help=_WITHOUT_HEALTH_HELP)
     folder.add_argument(
         "--media-directory",
         type=Path,
@@ -334,6 +381,12 @@ def build_parser() -> argparse.ArgumentParser:
         "folder (an export folder supplies its own)",
     )
     import_.add_argument(
+        "--guard-copy",
+        type=Path,
+        help="the sealed record of health deletions: one copy, or a folder of copies (default: "
+        "every sidekick-health-guard*.sealed beside the input file)",
+    )
+    import_.add_argument(
         "--apply", action="store_true", help="write the plan given by --plan-checksum"
     )
     import_.add_argument(
@@ -349,8 +402,12 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
     if args.command == "create":
         settings = get_settings()
+        store = _import_store()
+        health = composition_health.create_health(store.session_factory, settings)
         service = OwnerBackupService(
-            _import_store(), photo_files=composition.create_photo_files(settings)
+            store,
+            photo_files=composition.create_photo_files(settings),
+            health_record=health.guard.sealed_record,
         )
         result = service.create(
             directory=args.directory or settings.backup_directory,
@@ -369,6 +426,8 @@ def _dispatch(args: argparse.Namespace) -> int:
                     "pruned_count": result.pruned_count,
                     "media_stored": result.media_stored,
                     "media_missing": result.media_missing,
+                    "health_copy_failed": result.health_copy_failed,
+                    "health_copies_unreadable": result.health_copies_unreadable,
                 },
                 sort_keys=True,
             )
@@ -382,15 +441,14 @@ def _dispatch(args: argparse.Namespace) -> int:
             return 1
         return 0
     if args.command == "extract-export-folder":
-        print(
-            json.dumps(
-                _extract_export_folder(args.path, args.output, args.media_directory),
-                sort_keys=True,
-            )
+        written = _extract_export_folder(
+            args.path, args.output, args.media_directory, leave_health_out=args.without_health
         )
+        print(json.dumps(written, sort_keys=True))
         return 0
     if args.command == "extract-export":
-        print(json.dumps(_extract_export(args.path, args.output), sort_keys=True))
+        extracted = _extract_export(args.path, args.output, leave_health_out=args.without_health)
+        print(json.dumps(extracted, sort_keys=True))
         return 0
     if args.command == "import":
         result = _import(args)

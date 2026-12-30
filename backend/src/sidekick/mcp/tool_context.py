@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
     from sidekick.composition import Container
     from sidekick.mcp.decision_ticket import DecisionTickets, TicketEntry
+    from sidekick.mcp.health_access import HealthAccess
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -36,6 +37,8 @@ class ToolContext:
     tickets: DecisionTickets | None = None
     # Who the tickets are for: the request's OAuth client, or the device on the device server.
     client_id: Callable[[], str] | None = None
+    # Who may touch health data; `None` where a test registers one module.
+    health_access: HealthAccess | None = None
 
     def with_tickets(self, result: ToolResult, entries: Iterable[TicketEntry]) -> ToolResult:
         """Add the decision tickets for `entries` to the result `_meta` (see `decision_ticket`)."""

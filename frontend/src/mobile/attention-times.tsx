@@ -11,6 +11,7 @@ import type {
   AttentionDigest,
   SidekickAttentionPlugin,
 } from "./attention-native";
+import { clockOf, minutesOf } from "./clock";
 import { useAttentionAction } from "./use-attention-action";
 
 export function AttentionTimes({
@@ -92,15 +93,4 @@ export function AttentionTimes({
       ) : null}
     </>
   );
-}
-
-/** Minutes after midnight as the field takes them, "17:30". */
-function clockOf(minutes: number): string {
-  const part = (value: number) => String(value).padStart(2, "0");
-  return `${part(Math.floor(minutes / 60))}:${part(minutes % 60)}`;
-}
-
-function minutesOf(clock: string): number {
-  const [hours, minutes] = clock.split(":").map(Number);
-  return hours! * 60 + minutes!;
 }

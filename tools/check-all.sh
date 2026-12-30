@@ -905,7 +905,7 @@ stage_android() {
     cores="$(nproc 2>/dev/null || echo 4)"
     limit=("--max-workers=$((cores * 4 / 10 > 2 ? cores * 4 / 10 : 2))")
   fi
-  run ./gradlew ${limit[@]+"${limit[@]}"} :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug :attention:ktlintCheck :attention:testDebugUnitTest :attention:lintDebug :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
+  run ./gradlew ${limit[@]+"${limit[@]}"} :app:ktlintCheck :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :companion-core:ktlintCheck :companion-core:testDebugUnitTest :companion-core:lintDebug :attention:ktlintCheck :attention:testDebugUnitTest :attention:lintDebug :health:ktlintCheck :health:testDebugUnitTest :health:lintDebug :wear:ktlintCheck :wear:testDebugUnitTest :wear:lintDebug :wear:assembleRelease
 }
 
 RESULTS=()

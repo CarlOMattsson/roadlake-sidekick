@@ -17,7 +17,7 @@ from enum import StrEnum
 from fractions import Fraction
 from typing import Final
 
-from sidekick.checkins.domain.instruments import Instrument
+from sidekick.checkins.domain.instruments import Instrument, Question
 
 SERIES_MAX_RESPONSES: Final = 26
 SERIES_MAX_DAYS: Final = 365
@@ -25,8 +25,9 @@ SERIES_MAX_DAYS: Final = 365
 SUMMARY_WINDOW: Final = 4
 """The summary compares the mean of up to this many recent answers with the mean of the same
 number before them."""
-SIMILAR_BAND: Final = Fraction(1, 2)
-"""A change of at most this much between the two means is reported as similar."""
+SIMILAR_PART_OF_SCALE: Final = 8
+"""A change between the two means of at most this part of the scale's width (half a step on a
+1 to 5 scale) is reported as similar."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,11 +99,13 @@ def _mean(values: list[int]) -> Fraction | None:
     return Fraction(sum(values), len(values)) if values else None
 
 
-def _direction(recent: Fraction | None, previous: Fraction | None) -> Direction | None:
+def _direction(
+    recent: Fraction | None, previous: Fraction | None, band: Fraction
+) -> Direction | None:
     if recent is None or previous is None:
         return None
     change = recent - previous
-    if abs(change) <= SIMILAR_BAND:
+    if abs(change) <= band:
         return Direction.SIMILAR
     return Direction.HIGHER if change > 0 else Direction.LOWER
 
@@ -111,10 +114,11 @@ def _rounded(value: Fraction | None) -> float | None:
     return None if value is None else float(round(value, 2))
 
 
-def _question_summary(key: str, ordered: list[Response]) -> QuestionSummary:
+def _question_summary(question: Question, ordered: list[Response]) -> QuestionSummary:
     """The windows count the answers to this question, so a skipped question leaves a gap
     instead of shortening the window of the others."""
 
+    key = question.key
     values = [item.answers[key] for item in ordered if key in item.answers]
     recent = _mean(values[-SUMMARY_WINDOW:])
     previous = _mean(values[-2 * SUMMARY_WINDOW : -SUMMARY_WINDOW])
@@ -122,7 +126,9 @@ def _question_summary(key: str, ordered: list[Response]) -> QuestionSummary:
         key=key,
         recent_mean=_rounded(recent),
         previous_mean=_rounded(previous),
-        direction=_direction(recent, previous),
+        direction=_direction(
+            recent, previous, Fraction(question.maximum - question.minimum, SIMILAR_PART_OF_SCALE)
+        ),
     )
 
 
@@ -136,5 +142,5 @@ def summarise(instrument: Instrument, responses: Iterable[Response]) -> CheckinS
         instrument_version=instrument.version,
         responses_count=len(ordered),
         last_answered_on=ordered[-1].answered_on if ordered else None,
-        questions=tuple(_question_summary(item.key, ordered) for item in instrument.questions),
+        questions=tuple(_question_summary(item, ordered) for item in instrument.questions),
     )

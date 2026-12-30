@@ -10,10 +10,11 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -24,6 +25,7 @@ from uuid import UUID, uuid4
 from cryptography.fernet import Fernet, InvalidToken
 from pydantic import SecretStr
 
+from sidekick.backup.health_guard_copy import set_aside_copies, write_guard_copy
 from sidekick.backup.media import (
     BackupMediaStore,
     MediaCopy,
@@ -31,6 +33,7 @@ from sidekick.backup.media import (
     backup_media_directory,
     copy_media,
 )
+from sidekick.health.domain.guard import GuardState
 from sidekick.owner_export.catalogue import EXPORT_FORMAT_VERSION, ExportRefused
 from sidekick.owner_export.document import ExportBudget, canonical_json, verify_export
 from sidekick.owner_export.export import OwnerExportService
@@ -41,8 +44,10 @@ from sidekick.shared.backup_files import (
     BACKUP_FILE_SUFFIX,
     finished_backup_time,
 )
-from sidekick.shared.observability import NoopTelemetryAdapter, TelemetryPort
+from sidekick.shared.observability import NoopTelemetryAdapter, TelemetryPort, log_failure
 from sidekick.shared.types import Clock, SystemClock
+
+_LOGGER = logging.getLogger("sidekick.backup.bundle")
 
 BACKUP_FORMAT = "sidekick.encrypted-owner-backup"
 BACKUP_FORMAT_VERSION = 1
@@ -471,6 +476,10 @@ class BackupResult:
     pruned_count: int
     media_stored: int = 0
     media_missing: int = 0
+    health_copy_failed: bool = False
+    """The record of health deletions could not be copied beside this backup."""
+    health_copies_unreadable: int = 0
+    """Earlier copies of that record that could not be read and are kept under another name."""
 
 
 class OwnerBackupService:
@@ -482,8 +491,11 @@ class OwnerBackupService:
         clock: Clock | None = None,
         telemetry: TelemetryPort | None = None,
         photo_files: PhotoFileSource | None = None,
+        health_record: Callable[[], GuardState | None] | None = None,
     ) -> None:
         self._photo_files = photo_files
+        # The record of health deletions, sealed beside every backup (ADR-018, section 6).
+        self._health_record = health_record
         self._export = OwnerExportService(store, clock, telemetry)
         self._clock = clock or SystemClock()
         self._telemetry = telemetry or NoopTelemetryAdapter()
@@ -548,6 +560,7 @@ class OwnerBackupService:
             )
             envelope = build_backup_envelope(bundle, key, created_at=created_at)
             path = backup_file_path(directory, created_at)
+            health_copied = self._copy_health_record(directory, key)
             try:
                 write_backup_file(envelope, path)
             except OSError as error:
@@ -601,7 +614,22 @@ class OwnerBackupService:
             pruned_count=len(deleted),
             media_stored=media.stored,
             media_missing=len(media.missing),
+            health_copy_failed=not health_copied,
+            health_copies_unreadable=len(set_aside_copies(directory)),
         )
+
+    def _copy_health_record(self, directory: Path, key: str | bytes | SecretStr) -> bool:
+        """Read after the export's snapshot, so it covers every deletion the snapshot misses.
+        False when it could not be done: the backup is made all the same."""
+
+        try:
+            state = None if self._health_record is None else self._health_record()
+            if state is not None:
+                write_guard_copy(directory, key, state)
+        except Exception as error:  # a guard copy never stops a backup
+            log_failure(_LOGGER, "the health guard copy was not written", error, outcome="failed")
+            return False
+        return True
 
     def _copy_media(
         self,

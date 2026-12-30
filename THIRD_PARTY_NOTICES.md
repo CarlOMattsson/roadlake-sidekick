@@ -121,20 +121,20 @@ Licenses are checked by hand against each artifact's published POM (Gradle canno
 <!-- section:gradle -->
 | Artifact | Version | License (manually checked) | Source |
 | --- | --- | --- | --- |
-| androidx.activity:activity | 1.11.0, 1.13.0, 1.8.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.activity:activity | 1.11.0, 1.13.0, 1.2.0, 1.8.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.activity:activity-compose | 1.13.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.activity:activity-ktx | 1.13.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.annotation:annotation | 1.8.1, 1.9.1 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.annotation:annotation-experimental | 1.4.1 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.annotation:annotation-experimental | 1.3.0, 1.4.1 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.annotation:annotation-jvm | 1.8.1, 1.9.1 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.appcompat:appcompat | 1.1.0, 1.7.1 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.appcompat:appcompat-resources | 1.1.0, 1.7.1 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.arch.core:core-common | 2.2.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.arch.core:core-runtime | 2.2.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.arch.core:core-common | 2.1.0, 2.2.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.arch.core:core-runtime | 2.1.0, 2.2.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.asynclayoutinflater:asynclayoutinflater | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.autofill:autofill | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.biometric:biometric | 1.1.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.collection:collection | 1.1.0, 1.4.2, 1.4.4, 1.5.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.collection:collection | 1.0.0, 1.1.0, 1.4.2, 1.4.4, 1.5.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.collection:collection-jvm | 1.4.2, 1.4.4, 1.5.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.collection:collection-ktx | 1.4.4, 1.5.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.compose.animation:animation | 1.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
@@ -171,11 +171,11 @@ Licenses are checked by hand against each artifact's published POM (Gradle canno
 | androidx.compose.ui:ui-unit-android | 1.10.0, 1.6.8 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.compose.ui:ui-util | 1.10.0, 1.6.8 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.compose.ui:ui-util-android | 1.10.0, 1.6.8 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.concurrent:concurrent-futures | 1.1.0, 1.3.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.concurrent:concurrent-futures | 1.0.0, 1.1.0, 1.3.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.concurrent:concurrent-futures-ktx | 1.1.0, 1.3.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.coordinatorlayout:coordinatorlayout | 1.0.0, 1.3.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.core:core | 1.13.0, 1.17.0, 1.18.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.core:core-ktx | 1.13.0, 1.17.0, 1.18.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.core:core | 1.12.0, 1.13.0, 1.17.0, 1.18.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.core:core-ktx | 1.12.0, 1.13.0, 1.17.0, 1.18.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.core:core-remoteviews | 1.1.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.core:core-splashscreen | 1.0.1, 1.2.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.core:core-viewtree | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
@@ -199,28 +199,31 @@ Licenses are checked by hand against each artifact's published POM (Gradle canno
 | androidx.graphics:graphics-path | 1.0.1 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.graphics:graphics-shapes | 1.0.1 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.graphics:graphics-shapes-android | 1.0.1 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.health.connect:connect-client | 1.1.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.health.connect:connect-client-external-protobuf | 1.1.0 | BSD-3-Clause | https://github.com/protocolbuffers/protobuf |
+| androidx.health.connect:connect-client-proto | 1.1.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.interpolator:interpolator | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.legacy:legacy-support-core-ui | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.legacy:legacy-support-core-utils | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.lifecycle:lifecycle-common | 2.10.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.lifecycle:lifecycle-common | 2.10.0, 2.3.1, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-common-jvm | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-livedata | 2.10.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.lifecycle:lifecycle-livedata-core | 2.10.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.lifecycle:lifecycle-livedata-core | 2.10.0, 2.3.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-livedata-core-ktx | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-process | 2.10.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.lifecycle:lifecycle-runtime | 2.10.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.lifecycle:lifecycle-runtime | 2.10.0, 2.3.1, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-runtime-android | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-runtime-compose | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-runtime-compose-android | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-runtime-ktx | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-runtime-ktx-android | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-service | 2.10.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.lifecycle:lifecycle-viewmodel | 2.10.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.lifecycle:lifecycle-viewmodel | 2.10.0, 2.3.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-viewmodel-android | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-viewmodel-compose | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-viewmodel-compose-android | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-viewmodel-ktx | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.lifecycle:lifecycle-viewmodel-savedstate | 2.10.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.lifecycle:lifecycle-viewmodel-savedstate | 2.10.0, 2.3.0, 2.6.2 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.lifecycle:lifecycle-viewmodel-savedstate-android | 2.10.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.loader:loader | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.localbroadcastmanager:localbroadcastmanager | 1.0.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
@@ -242,7 +245,7 @@ Licenses are checked by hand against each artifact's published POM (Gradle canno
 | androidx.room:room-common-jvm | 2.7.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.room:room-runtime | 2.7.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.room:room-runtime-android | 2.7.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| androidx.savedstate:savedstate | 1.2.1, 1.4.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| androidx.savedstate:savedstate | 1.1.0, 1.2.1, 1.4.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.savedstate:savedstate-android | 1.4.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.savedstate:savedstate-compose | 1.4.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
 | androidx.savedstate:savedstate-compose-android | 1.4.0 | Apache-2.0 | https://developer.android.com/jetpack/androidx |
@@ -289,8 +292,11 @@ Licenses are checked by hand against each artifact's published POM (Gradle canno
 | com.google.code.findbugs:jsr305 | 3.0.2 | Apache-2.0 | https://code.google.com/archive/p/jsr-305/ |
 | com.google.code.gson:gson | 2.13.2 | Apache-2.0 | https://github.com/google/gson |
 | com.google.crypto.tink:tink | 1.23.0 | Apache-2.0 | https://github.com/tink-crypto/tink-java |
-| com.google.errorprone:error_prone_annotations | 2.41.0 | Apache-2.0 | https://github.com/google/error-prone |
-| com.google.guava:listenablefuture | 1.0 | Apache-2.0 | https://github.com/google/guava |
+| com.google.errorprone:error_prone_annotations | 2.50.0 | Apache-2.0 | https://github.com/google/error-prone |
+| com.google.guava:failureaccess | 1.0.3 | Apache-2.0 | https://github.com/google/guava |
+| com.google.guava:guava | 33.7.2-jre | Apache-2.0 | https://github.com/google/guava |
+| com.google.guava:listenablefuture | 1.0, 9999.0-empty-to-avoid-conflict-with-guava | Apache-2.0 | https://github.com/google/guava |
+| com.google.j2objc:j2objc-annotations | 3.1 | Apache-2.0 | https://github.com/google/j2objc |
 | com.google.protobuf:protobuf-java | 4.33.6 | BSD-3-Clause | https://github.com/protocolbuffers/protobuf |
 | org.apache.cordova:framework | 14.0.1 | Apache-2.0 | https://cordova.apache.org |
 | org.jetbrains.kotlin:kotlin-stdlib | 2.5.0 | Apache-2.0 | https://kotlinlang.org |
@@ -301,11 +307,12 @@ Licenses are checked by hand against each artifact's published POM (Gradle canno
 | org.jetbrains.kotlinx:kotlinx-coroutines-bom | 1.6.4, 1.8.1, 1.9.0 | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
 | org.jetbrains.kotlinx:kotlinx-coroutines-core | 1.6.4, 1.8.1, 1.9.0 | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
 | org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm | 1.6.4, 1.8.1, 1.9.0 | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
+| org.jetbrains.kotlinx:kotlinx-coroutines-guava | 1.9.0 | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
 | org.jetbrains.kotlinx:kotlinx-serialization-bom | 1.7.3 | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
 | org.jetbrains.kotlinx:kotlinx-serialization-core | 1.7.3 | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
 | org.jetbrains.kotlinx:kotlinx-serialization-core-jvm | 1.7.3 | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
 | org.jetbrains:annotations | 13.0, 23.0.0 | Apache-2.0 | https://github.com/JetBrains/java-annotations |
-| org.jspecify:jspecify | 1.0.0 | Apache-2.0 | https://jspecify.dev |
+| org.jspecify:jspecify | 1.0.0, 1.0.1 | Apache-2.0 | https://jspecify.dev |
 | org.unifiedpush.android:connector | 3.3.5 | Apache-2.0 | https://github.com/UnifiedPush/android-connector |
 
 ## Container images

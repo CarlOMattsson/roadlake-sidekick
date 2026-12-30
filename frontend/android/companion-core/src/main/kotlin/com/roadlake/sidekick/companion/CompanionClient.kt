@@ -88,6 +88,26 @@ class CompanionClient(
     }
 
     /**
+     * A route under `/companion/v1/health/` (ADR-018). A door of its own: [request] allows no PUT or DELETE there, so the
+     * page changes a consent, stores or deletes only through the phone's own code. Bodies and answers are never logged.
+     */
+    fun health(
+        method: String,
+        path: String,
+        query: Map<String, List<String>>? = null,
+        bodyJson: String? = null,
+        idempotencyKey: String? = null,
+    ): CompanionResponse {
+        if (method !in HEALTH_METHODS) throw CompanionException("bad_request")
+        val route = RequestPolicy.checkPath(HEALTH_PATH + path) + RequestPolicy.encodeQuery(query)
+        val key = RequestPolicy.checkIdempotencyKey(idempotencyKey)
+        return send(method, route, bodyJson?.toByteArray(Charsets.UTF_8), key)
+    }
+
+    /** The origin of the paired server, or null: what was read for one server is never sent to another. */
+    fun serverOrigin(): String? = store.load()?.serverOrigin
+
+    /**
      * Adds a photo to a journal day (`POST /companion/v1/journal/photos`): the form is built here from the files the page
      * shrank ([PhotoUpload]) and sent with the credential and the key, so the same photo sent again with the key is stored
      * once. The key is required. The bytes and the caption are never logged.
@@ -340,6 +360,8 @@ class CompanionClient(
     private companion object {
         const val REMEMBERED_KEYS = 256
         const val PAIR_PATH = "/companion/v1/pair"
+        const val HEALTH_PATH = "/companion/v1/health/"
+        val HEALTH_METHODS = setOf("GET", "POST", "PUT", "DELETE")
         const val DEVICE_PATH = "/companion/v1/device"
         const val REMINDERS_PATH = "/companion/v1/reminders"
         const val PUSH_PATH = "/companion/v1/push/subscription"

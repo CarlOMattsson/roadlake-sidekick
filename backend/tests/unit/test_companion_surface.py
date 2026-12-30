@@ -55,6 +55,10 @@ PATH_PARAMETERS = {
     "{card_id}": TASK,
     "{journal_date}": "2026-11-09",
     "{reminder_id}": TASK,
+    # Health data (sidekick.api.companion_health)
+    "{purpose}": "sleep",
+    "{category}": "sleep",
+    "{day}": "2026-11-09",
 }
 
 
@@ -378,6 +382,9 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
         "companion:library:write",
         "companion:library:erase",
         "companion:library:decide",
+        "companion:health:read",
+        "companion:health:write",
+        "companion:health:erase",
         "companion:review",
         "companion:review:read",
         "companion:review:write",
@@ -425,7 +432,14 @@ def test_companion_scopes_are_opt_in_device_capabilities_only() -> None:
             "library:write",
             "review:read",
             "review:write",
+            # Health data (ADR-018): only the three health capabilities carry these.
+            "health:read",
+            "health:write",
+            "health:consent",
+            "health:erase",
         }
+        health = {item for item in operation.application_scopes if item.startswith("health:")}
+        assert bool(health) == operation.capability.startswith("companion:health:")
     # The push registration reaches no use case at all: it holds no application scope.
     by_name = {item.name: item for item in OPERATIONS}
     assert by_name["push.subscription"].application_scopes == frozenset()

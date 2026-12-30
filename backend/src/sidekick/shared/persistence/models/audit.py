@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -19,6 +19,14 @@ class AuditEventRow(Base):
     __table_args__ = (
         Index("ix_audit_events_occurred", "occurred_at", "id"),
         Index("ix_audit_events_actor", "actor_id", "occurred_at"),
+        Index(
+            "ix_audit_events_communication_turn",
+            "actor_id",
+            "target_id",
+            "event",
+            "occurred_at",
+            postgresql_where=text("target_type = 'communication_item'"),
+        ),
         {"schema": SCHEMA},
     )
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)

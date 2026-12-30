@@ -40,6 +40,16 @@ export type SwitchLabels = {
     decision: string;
   };
   lost: { heading: string; text: string; row: string; seen: string };
+  health: {
+    heading: string;
+    waiting: string;
+    /** Stopped or deleted, and not confirmed by the server. */
+    deleting: string;
+    text: string;
+    /** In the question before the phone is disconnected. */
+    lost: string;
+    undeleted: string;
+  };
   send: string;
   checkAgain: string;
   checking: string;
@@ -108,6 +118,15 @@ export const switchLabelsSv: SwitchLabels = {
     text: "Servern tog aldrig emot dem. Kontrollera uppgifterna i Arbete.",
     row: "Avbockade eller flyttade uppgifter",
     seen: "Jag har kontrollerat",
+  },
+  health: {
+    heading: "Hälsa",
+    waiting: "Väntar på att skickas",
+    deleting: "Inte raderat på servern än",
+    text: "Skickas när telefonen når servern.",
+    lost: "Hälsodata och svar som väntar på telefonen går förlorade.",
+    undeleted:
+      "Något du har raderat eller stoppat under Hälsa har inte nått servern. Telefonen försöker en sista gång när du kopplar från. Går det inte har servern det kvar.",
   },
   send: "Skicka nu",
   checkAgain: "Försök igen",
@@ -184,6 +203,15 @@ export const switchLabelsEn: SwitchLabels = {
     text: "The server never accepted them. Check the tasks in Work.",
     row: "Completed or moved tasks",
     seen: "I have checked",
+  },
+  health: {
+    heading: "Health",
+    waiting: "Waiting to be sent",
+    deleting: "Not deleted on the server yet",
+    text: "Sent when the phone reaches the server.",
+    lost: "Health data and answers waiting on this phone will be lost.",
+    undeleted:
+      "Something you deleted or stopped under Health hasn’t reached the server. The phone tries one last time when you disconnect. If that fails, the server still has it.",
   },
   send: "Send now",
   checkAgain: "Try again",

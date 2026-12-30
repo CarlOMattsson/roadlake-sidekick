@@ -90,6 +90,17 @@
 
     <!-- The digest of other apps' notifications (ADR-017): a count and nothing else. -->
     <string name="channel_digest">Sammanfattning</string>
+
+    <!-- Health Connect (ADR-018): the daily question's channel and the screen that explains the permissions. -->
+    <string name="channel_health_question">Frågan om hur du mår</string>
+    <string name="health_rationale_title">Hälsodata i Sidekick</string>
+    <string name="health_rationale_body">Sidekick läser bara det du själv slår på: sömn, steg, sträcka, aktiv tid, träningspass, vilopuls och hjärtrytmvariation. Av det blir det en siffra per dag, för träning även antal pass och vilken sorts pass, och vilken app siffran kommer från. Klockslag, sömnstadier, rutter, titlar och anteckningar lämnar inte hälsofunktionen.
+
+Siffrorna sparas på din egen server bara om du säger ja till lagring. Claude får läsa dem bara om du säger ja till det också, och det Claude läser skickas till Anthropic.
+
+Du kan pausa, dra tillbaka och radera i Sidekick. Behörigheten tar du tillbaka i Health Connect.
+
+Funktionerna är till för egen reflektion och planering. De är inte avsedda att diagnostisera, förebygga, övervaka eller behandla något tillstånd.</string>
     <plurals name="digest_title">
         <item quantity="one">%d avisering samlad</item>
         <item quantity="other">%d aviseringar samlade</item>

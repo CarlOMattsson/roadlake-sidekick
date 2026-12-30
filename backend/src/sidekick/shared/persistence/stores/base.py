@@ -116,6 +116,10 @@ class StoreBase:
         self._session_factory = session_factory
         self._telemetry = telemetry or NoopTelemetryAdapter()
 
+    @property
+    def session_factory(self) -> sessionmaker[Session]:
+        return self._session_factory
+
     def transaction(self, operation: Callable[[Session], T]) -> T:
         with (
             self._telemetry.span("db.transaction", {"db.system.name": "postgresql"}),

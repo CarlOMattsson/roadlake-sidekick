@@ -355,6 +355,16 @@ AREAS: tuple[Area, ...] = (
         "get_start shows the counts as its `review` part.",
     ),
     Area(
+        "Health data",
+        "health",
+        ("get_health", "record_check_in", "get_health_sharing", "set_health_sharing"),
+        "Daily values from the owner's phone and short check-in answers. Without the owner's "
+        "consent for Claude the answer is not_shared, and nothing is said about what is stored. "
+        "No tool the model can see grants a consent or deletes anything: the two switches for "
+        "Claude's own access are app-only and take a decision ticket. A work installation has "
+        "none of these tools.",
+    ),
+    Area(
         "Search and memory",
         "search-and-memory",
         (

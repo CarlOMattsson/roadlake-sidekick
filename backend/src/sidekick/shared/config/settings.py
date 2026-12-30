@@ -5,6 +5,7 @@ from sidekick.shared.config.ai_runner import AiRunnerSettings
 from sidekick.shared.config.ai_steps import AiStepSettings
 from sidekick.shared.config.backup import BackupSettings
 from sidekick.shared.config.database import DatabaseSettings
+from sidekick.shared.config.health import HealthSettings
 from sidekick.shared.config.instance import InstanceSettings
 from sidekick.shared.config.library import LibrarySettings
 from sidekick.shared.config.license import LicenseSettings
@@ -31,6 +32,7 @@ class Settings(
     BackupSettings,
     MediaSettings,
     LibrarySettings,
+    HealthSettings,
     SigningSettings,
     DatabaseSettings,
 ):

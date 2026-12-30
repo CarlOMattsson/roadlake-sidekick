@@ -108,7 +108,7 @@ it writes anything. An export folder (the export document plus a `media/` folder
 folder must not exist yet; the photo files are decrypted into it, so keep it private) and check one with
 `sidekick-owner-export verify FOLDER`.
 
-For a backup from an earlier installation, the key must be the one that installation encrypted it with, not the new key from `keygen` above, which cannot decrypt it. The key is read from `SIDEKICK_BACKUP_ENCRYPTION_KEY` in `selfhost.env` (or from `--key-file` below); a plain `.json` export needs no key. Without
+For a backup from an earlier installation, the key must be the one that installation encrypted it with, not the new key from `keygen` above, which cannot decrypt it. The key is read from `SIDEKICK_BACKUP_ENCRYPTION_KEY` in `selfhost.env` (or from `--key-file` below); a plain `.json` export needs no key, unless `sidekick-health-guard*.sealed` files lie beside it (see below), which are read with the key. Without
 the wrapper, run the command yourself and apply in a second step with the checksum the plan printed (`FILE` of `-`
 reads standard input; `--key-file PATH` reads the key from a file with mode 600 instead of the environment):
 
@@ -155,6 +155,37 @@ holds all your data in clear: it was written readable by you only, so delete it 
 you are done. The restore commands were run against a scratch PostgreSQL set up with `postgres-init.sh`; the result had
 the same owners and grants as the original. A snapshot is a dump of one moment: the `state` volume (OAuth client
 storage) is not in it, and signed-in clients may have to sign in again.
+
+**Health data.** Encrypted owner backups and encrypted database snapshots hold the health data and its consents, and so
+does the owner export. `sidekick-backup extract-export` and `extract-export-folder` take `--without-health` for a file you
+mean to show someone. A dump you make yourself holds the health data in clear unless you encrypt it.
+
+Beside the backup files lies `sidekick-health-guard-<id>.sealed`, a copy of the record of health deletions, encrypted with
+the backup key. It holds no health value. The id is the instance's own: each instance adds to its own file and never
+writes another's. A copy never stops a backup. One that the key cannot read (the key was changed, or the file is damaged)
+is renamed to `...-unreadable-....sealed` and kept, a new one is written, and the worker's log and the output of
+`sidekick-backup create` say so (`health_copies_unreadable`, or `health_copy_failed` when no copy could be written).
+Keep the copies with the backups: `restore.sh` takes every one next to the `--backup` file, and `sidekick-backup import -`
+needs `--guard-copy` with a file or a folder. An import applies every copy it can read and names those it cannot in a
+warning and in `unreadable_health_copies`; what only such a copy records as deleted is not applied, and restored health
+data is held until you answer. A file named with `--guard-copy` must be readable. A single
+`sidekick-health-guard.sealed` from an earlier version is still read. The same record is kept outside the database in `SIDEKICK_STATE_DIRECTORY` (in the `state` volume with the
+provided Compose file). Only the API writes it. A local MCP server or a worker that sees another directory, or a
+database the API has not brought up to date yet, refuses health data and changes nothing. A relative
+`SIDEKICK_STATE_DIRECTORY` is read from the working directory, or for `--env-file` from the folder of that file.
+
+A restore does not bring back rows that are older than 365 days or that the record says were deleted. Health data that
+was imported with `restore.sh` is then **held**: nobody can read it, Claude included, and no upload is accepted, until you
+answer keep or delete from a paired phone (the Android app has no screen for this yet). The same happens when Sidekick
+starts with health data but without the guard file that belongs to it, for example on a new machine, and a neutral copy
+stays held. A whole database put back on the same machine needs no answer when its guard file is still there: deletions
+made since the snapshot are applied again at start.
+
+What this does not guarantee: deleted data is still in backup files written before the deletion until they are pruned
+(30 days by default, longer for the newest five and for copies you keep elsewhere). Without a paired phone, an old disk
+image of both the database and the state directory is not recognised as old, and neither is a database dump moved to
+another machine together with an old copy of that directory. PostgreSQL does not remove deleted bytes
+from the disk at once.
 
 **Hindsight memory** is not in any of the copies above. To archive it by hand, stop Hindsight for a moment and tar the
 volume from the pinned image itself. This archive is not encrypted: it holds the whole memory in clear, so it is written

@@ -417,6 +417,77 @@ export type ToolResults = {
   };
   get_daily_journal_summary: JournalSummaryResult;
   get_domain: DomainOutput;
+  get_health: {
+    about: string | null;
+    check_ins: Array<{
+      answers: {
+        [key: string]: number;
+      };
+      day: string;
+      instrument: "morning" | "midday" | "evening" | "own";
+      instrument_version: number;
+      slot: "morning" | "midday" | "evening" | null;
+    }> | null;
+    first: string;
+    last: string;
+    latest: Array<{
+      average_days: number;
+      category:
+        | "sleep"
+        | "steps"
+        | "distance"
+        | "active_minutes"
+        | "exercise"
+        | "resting_heart_rate"
+        | "hrv";
+      compared: "higher" | "lower" | "similar" | null;
+      day: string;
+      own_average: number | null;
+      value: number;
+    }> | null;
+    measured: Array<{
+      basis: string;
+      category:
+        | "sleep"
+        | "steps"
+        | "distance"
+        | "active_minutes"
+        | "exercise"
+        | "resting_heart_rate"
+        | "hrv";
+      day: string;
+      kinds: Array<string> | null;
+      read_at: string;
+      sessions: number | null;
+      source: string;
+      value: number;
+    }> | null;
+    questions: Array<{
+      frequency: "daily" | "weekly";
+      high: LocalizedRecord;
+      higher_is: "better" | "worse";
+      instrument: "morning" | "midday" | "evening" | "own";
+      instrument_version: number;
+      key: string;
+      labels: Array<LocalizedRecord>;
+      low: LocalizedRecord;
+      maximum: number;
+      minimum: number;
+      name: LocalizedRecord;
+      slot: "morning" | "midday" | "evening" | null;
+      text: LocalizedRecord;
+    }> | null;
+    recording: boolean;
+    trends: Array<{
+      direction: "higher" | "lower" | "similar" | null;
+      instrument: "morning" | "midday" | "evening" | "own";
+      instrument_version: number;
+      key: string;
+      previous_mean: number | null;
+      recent_mean: number | null;
+    }> | null;
+  };
+  get_health_sharing: HealthSharingOutput;
   get_journal_day: {
     communications: {
       counts: {
@@ -711,6 +782,7 @@ export type ToolResults = {
       waiting_on_me: number;
     } | null;
     day: string;
+    health: boolean | null;
     insight: {
       code:
         | "automation_failed"
@@ -1437,6 +1509,12 @@ export type ToolResults = {
     run: RunRecord;
     suggestions: Array<IndexedIdRecord>;
   };
+  record_check_in: {
+    day: string;
+    instrument: "morning" | "midday" | "evening" | "own";
+    instrument_version: number;
+    slot: "morning" | "midday" | "evening" | null;
+  };
   record_communication_delivery: {
     delivery: DeliveryRecord;
     draft: DraftSummaryRecord;
@@ -1610,6 +1688,7 @@ export type ToolResults = {
     day: string;
     pace: "calmer" | "usual" | "extra";
   };
+  set_health_sharing: HealthSharingOutput;
   set_license_key: {
     accepted: boolean;
     expires?: string | null;
@@ -2257,6 +2336,11 @@ export type ToolInputs = {
   get_domain: {
     domain_id: string;
   };
+  get_health: {
+    days?: number;
+    until?: string | null;
+  };
+  get_health_sharing: Record<string, unknown>;
   get_journal_day: {
     cursor?: string | null;
     include_archived?: boolean;
@@ -2644,6 +2728,16 @@ export type ToolInputs = {
       model?: string | null;
       output_tokens?: number;
     } | null;
+  };
+  record_check_in: {
+    answers: {
+      [key: string]: number;
+    };
+    day?: string | null;
+    idempotency_key: string;
+    instrument: "morning" | "midday" | "evening" | "own";
+    instrument_version?: number | null;
+    slot?: "morning" | "midday" | "evening" | null;
   };
   record_communication_delivery: {
     delivery_id: string;
@@ -3098,6 +3192,13 @@ export type ToolInputs = {
   set_day_pace: {
     idempotency_key: string;
     pace: "calmer" | "usual" | "extra";
+  };
+  set_health_sharing: {
+    decision_ticket?: string | null;
+    idempotency_key: string;
+    on: boolean;
+    part: "claude_measured" | "claude_own_answers";
+    version: number;
   };
   set_license_key: {
     key: string;
@@ -4048,6 +4149,12 @@ export type FactsOutput = {
   untrusted: true;
 };
 
+export type HealthSharingOutput = {
+  claude_measured: SharedPartRecord;
+  claude_own_answers: SharedPartRecord;
+  consent_version: number;
+};
+
 export type IndexedIdRecord = {
   id: string;
   index: number;
@@ -4291,6 +4398,16 @@ export type ListRecord = {
 
 export type ListResult = {
   shopping_list: ListRecord;
+};
+
+export type LocalizedRecord = {
+  en: string;
+  sv: string;
+};
+
+export type LocalizedRecord2 = {
+  en: string;
+  sv: string;
 };
 
 export type MemorySettingsRecord = {
@@ -4598,6 +4715,11 @@ export type SavedViewRecord = {
   id: string;
   name: string;
   version: number;
+};
+
+export type SharedPartRecord = {
+  on: boolean;
+  text: LocalizedRecord2;
 };
 
 export type SourcePointerRecord = {

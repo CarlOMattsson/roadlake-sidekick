@@ -13,6 +13,11 @@ import com.roadlake.sidekick.companion.RenewalApi
 import com.roadlake.sidekick.companion.TokenRenewal
 import com.roadlake.sidekick.companion.UrlConnectionTransport
 import com.roadlake.sidekick.companion.networkCheck
+import com.roadlake.sidekick.health.HealthConnect
+import com.roadlake.sidekick.health.HealthController
+import com.roadlake.sidekick.health.HealthQuestionBook
+import com.roadlake.sidekick.health.HealthQuestionSync
+import com.roadlake.sidekick.health.HealthWithdrawals
 import com.roadlake.sidekick.push.AndroidNotificationGate
 import com.roadlake.sidekick.push.AndroidReminderDisplay
 import com.roadlake.sidekick.push.AndroidReminderTexts
@@ -57,7 +62,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * every flow of the set receive.
  *
  * The offline copy of the shopping lists ([offlineReads]) is one more piece of the pairing's local data, cleared with
- * the cache.
+ * the cache, and so is all the phone keeps of the health data ([health], ADR-018) with the daily question's times.
  *
  * Cache and outboxes live in the no-backup directory: they follow the pairing credential's rule of never leaving the
  * phone (ADR-005).
@@ -131,6 +136,10 @@ class SidekickRuntime private constructor(context: Context) {
                 push::clearLocal,
                 renewal::clearLocal,
                 reminders::clearLocal,
+                health::erase,
+                healthQuestions::erase,
+                { HealthQuestionSync.cancel(appContext) },
+                { HealthWithdrawals.cancel(appContext) },
                 { TodaySync.cancelQueued(appContext) },
                 { ReminderSync.cancel(appContext) },
                 { PushSync.cancel(appContext) },
@@ -164,6 +173,14 @@ class SidekickRuntime private constructor(context: Context) {
         generation = generation,
         now = System::currentTimeMillis,
     )
+
+    /** The owner's zone, the phone's own when the server never said one. */
+    fun ownerZone(): TimeZone = OwnerZone.zoneOf(client.status().ownerTimeZone, TimeZone.getDefault())
+
+    /** Health Connect's summaries, the consents and what waits to be sent (`:health`). */
+    val health: HealthController = HealthConnect.controller(appContext, client, generation, ::ownerZone)
+
+    val healthQuestions: HealthQuestionBook = HealthConnect.questions(appContext)
 
     /** The activity in the foreground: the distributor picker and the notification question need one. */
     val foreground = ForegroundActivity()

@@ -8,7 +8,7 @@ import logging
 import sys
 from uuid import uuid4
 
-from sidekick import composition
+from sidekick import composition, composition_health
 from sidekick.backup.bundle import BackupTooLarge, OwnerBackupService
 from sidekick.shared.cli_errors import run_guarded
 from sidekick.shared.config import get_settings, refuse_ai_key_outside_ai_worker
@@ -34,15 +34,17 @@ async def run_worker(*, once: bool = False) -> bool:
         if once:
             return True
 
+    session_factory = create_session_factory(
+        settings.database_url,
+        require_unprivileged_role=settings.environment == "production",
+        timeouts=settings.database_timeouts.unbounded_statements(),
+    )
     service = OwnerBackupService(
-        StoreBase(
-            create_session_factory(
-                settings.database_url,
-                require_unprivileged_role=settings.environment == "production",
-                timeouts=settings.database_timeouts.unbounded_statements(),
-            )
-        ),
+        StoreBase(session_factory),
         photo_files=composition.create_photo_files(settings),
+        health_record=composition_health.create_health(
+            session_factory, settings
+        ).guard.sealed_record,
     )
     key = settings.backup_encryption_key
     if settings.backup_enabled and key is None:
@@ -73,8 +75,20 @@ async def run_worker(*, once: bool = False) -> bool:
                         "backup_pruned_count": result.pruned_count,
                         "backup_media_stored": result.media_stored,
                         "backup_media_missing": result.media_missing,
+                        "backup_health_copy_failed": result.health_copy_failed,
+                        "backup_health_copies_unreadable": result.health_copies_unreadable,
                     },
                 )
+                if result.health_copy_failed or result.health_copies_unreadable:
+                    LOGGER.warning(
+                        "a copy of the record of health deletions could not be written or read; "
+                        "the backup itself is complete",
+                        extra={
+                            "backup_run_id": run_id,
+                            "backup_health_copy_failed": result.health_copy_failed,
+                            "backup_health_copies_unreadable": result.health_copies_unreadable,
+                        },
+                    )
                 if result.media_missing:
                     # Counts only: which photos are gone is for `sidekick-admin media verify`.
                     LOGGER.warning(

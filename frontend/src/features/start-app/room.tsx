@@ -15,12 +15,14 @@
  *   line; inline, the same board as a card that fits one phone screen.
  * - `review`: the day's review, one card at a time (ReviewView), reached from the home view's row; inline, the same
  *   cards in the conversation.
+ * - `health`: the last days of sleep, movement and own answers (HealthPage), reached from the home view's line and its ⋯;
+ *   `check-in`: the questions of one part of the day by themselves. Neither exists where the server has health off.
  * - `facts`: the fact cards Claude proposes, where the owner chooses which to keep (FactProposalCard).
  *
  * Every read and write goes through `props.transport` (the host's tools/call): no credential and no request of its
  * own.
  */
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 
 import { appLocale } from "../mcp-apps/app-locale";
 import { roomEnabled } from "../mcp-apps/enabled-rooms";
@@ -63,6 +65,9 @@ import {
   isAutomationResult,
 } from "./automations/model";
 import { createAutomationTransport } from "./automations/transport";
+import { HealthPage } from "./health/health-page";
+import { momentOf } from "./health/model";
+import { createToolHealth, HealthHostContext } from "./health/transport";
 import { homeLabelsFor } from "./home/labels";
 import { isStartHome } from "./home/model";
 import { StartHomeView } from "./home/start-home";
@@ -91,6 +96,12 @@ export function StartRoom(props: RoomProps) {
     [transport],
   );
   const review = useMemo(() => createReviewTransport(transport), [transport]);
+  const healthHost = useContext(HealthHostContext);
+  const health = useMemo(
+    () =>
+      healthHost === undefined ? createToolHealth(transport) : healthHost?.api,
+    [healthHost, transport],
+  );
   const locale = appLocale();
   const t = suggestionLabelsFor(locale);
   const ta = automationLabelsFor(locale);
@@ -157,6 +168,22 @@ export function StartRoom(props: RoomProps) {
           refreshKey={props.refreshKey}
           sendMessage={props.sendMessage}
           updateModelContext={transport.updateModelContext}
+        />
+      </AppFrame>
+    );
+
+  // Off on the server (or not heard from yet), the home view stands in their place.
+  if (health && (view === "health" || view === "check-in"))
+    return (
+      <AppFrame mode={frameMode}>
+        <HealthPage
+          api={health}
+          view={view}
+          asked={momentOf(props.initial)}
+          locale={locale}
+          refreshKey={props.refreshKey}
+          onNavigate={onNavigate}
+          onSetup={healthHost?.openSetup}
         />
       </AppFrame>
     );
@@ -306,6 +333,8 @@ export function StartRoom(props: RoomProps) {
           automations={automationsAt}
           priorities={prioritiesAt}
           review={reviewAt}
+          health={health}
+          healthNeedsStart={healthHost === undefined}
           aside={
             <SuggestionsInbox
               api={api}

@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from sidekick.health.application.retention import last_expired_day
 from sidekick.owner_export.catalogue import EXPORT_SOURCES, source_fields
 from sidekick.owner_export.document import (
     ExportBudget,
@@ -40,6 +41,7 @@ class OwnerExportService:
         budget: ExportBudget | None = None,
     ) -> dict[str, Any]:
         collections: dict[str, list[Any]] = {}
+        expired = last_expired_day(exported_at.date())
         for source in EXPORT_SOURCES:
             fields = source_fields(source)
             exported: list[Any] = []
@@ -50,6 +52,8 @@ class OwnerExportService:
                 owner_id=owner_id,
                 row_type=source.row_type,
             ):
+                if source.ages_out and row.day <= expired:
+                    continue
                 document_row = {field: json_safe(getattr(row, field)) for field in fields}
                 if budget is not None:
                     budget.charge(document_row)

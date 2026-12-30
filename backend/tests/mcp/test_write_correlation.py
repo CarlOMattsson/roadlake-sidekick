@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastmcp import Client
@@ -30,9 +30,11 @@ from sqlalchemy import text
 
 from sidekick.api.app import create_container
 from sidekick.communications.domain import SourceKind
+from sidekick.health.domain.categories import Purpose
+from sidekick.health.domain.consent import CONSENT_VERSION
 from sidekick.mcp import correlation
 from sidekick.mcp.decision_ticket import DECISION_TICKETS_META
-from sidekick.mcp.server import create_mcp_server
+from sidekick.mcp.server import Channel, create_mcp_server
 from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.types import Actor
 from tests.contract_counts import write_tool_names
@@ -54,6 +56,7 @@ NO_AUDIT: dict[str, str] = {
         "today's pace is kept in its own row for one day and nowhere else (ADR-018, section 10); "
         "audit rows cannot be deleted, so they would be a history of it"
     ),
+    "record_check_in": "an answer has no audit row of its own (ADR-018, section 8)",
 }
 
 #: Tools whose audit event is also checked for replay: the same request again records no second
@@ -137,6 +140,12 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
         make_settings().model_copy(update={"ai_runner_enabled": True}), database_factory()
     )
     owner = container.auth.provision_user("corr_owner", "Corr Owner")
+    # The phone's consents, without which no check-in is recorded. The phone speaks to the API,
+    # which keeps the health guard.
+    container.health.guard.claim()
+    phone = Actor(owner, frozenset({"health:read", "health:consent"}))
+    for purpose in (Purpose.CHECK_INS, Purpose.CLAUDE_OWN_ANSWERS):
+        container.health.consents.grant(phone, uuid4(), purpose, CONSENT_VERSION)
     # Made before the audit rows are counted: creating a token is not a tool call of this scenario.
     hook = container.webhook_tokens.create(owner, "Doorbell hook", ["webhook:tasks:create"])
     admin = _cleanup_factory_for(os.environ["SIDEKICK_TEST_ADMIN_DATABASE_URL"])
@@ -153,6 +162,8 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
         container,
         actor_provider=lambda: Actor(owner, frozenset(MCP_SCOPES)),
         enable_auth=False,
+        # An actor with every scope is the owner's own local process (health tools).
+        channel=Channel(owner_process=True),
     )
     registry_write_tools = {
         tool.name
@@ -820,6 +831,29 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
                 "idempotency_key": key + "aiappr",
             },
         )
+        # Before anything runs: a session that has run an automation or an AI step is refused.
+        await call(
+            "record_check_in",
+            {
+                "idempotency_key": key + "checkin",
+                "instrument": "morning",
+                "answers": {"energy": 3},
+            },
+        )
+        # Claude's access is switched off with the ticket the app got with the switches.
+        switches = await client.call_tool("get_health_sharing", {})
+        sharing = (switches.meta or {})[DECISION_TICKETS_META]
+        await call(
+            "set_health_sharing",
+            {
+                "idempotency_key": key + "healthsharing",
+                "part": "claude_own_answers",
+                "on": False,
+                "version": CONSENT_VERSION,
+                "decision_ticket": sharing["set_health_sharing.false:claude_own_answers"],
+            },
+        )
+
         started = await call(
             "start_ai_step",
             {"step_id": plan["steps"][0]["step"]["id"], "idempotency_key": key + "aistart"},
@@ -1242,7 +1276,6 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
         await call("trash_review_fact", {"idempotency_key": key + "libtrash", "fact_id": kept})
 
         await call("set_day_pace", {"idempotency_key": key + "daypace", "pace": "calmer"})
-
         # The webhook token made before the scenario started is revoked once the owner confirms.
         await call(
             "revoke_connection",

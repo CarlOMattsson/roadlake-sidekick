@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { HostFeatures } from "@/features/mcp-apps/bridge";
 import { declareEnabledRooms } from "@/features/mcp-apps/enabled-rooms";
+import { matterTargetOf } from "@/features/mcp-apps/matter-target";
 import type { NavEntry } from "@/features/mcp-apps/nav-state";
 import { ROOM_IDS } from "@/features/mcp-apps/router";
 import {
+  entryOfTarget,
   RoomHostContext,
   SIDEKICK_ROOMS,
   type RoomHost,
@@ -27,6 +29,11 @@ const LOCAL: HostFeatures = {
   openLinks: true,
 };
 const MATTER = "Svara om offerten till föreningen";
+const QUEUE: NavEntry = {
+  room: "communications",
+  view: "root",
+  data: queue,
+};
 const REPLY = "Bekräfta tid för styrelsemötet";
 
 let journal: ShellRoomProps | undefined;
@@ -73,8 +80,11 @@ const host: RoomHost = {
   onExpand: vi.fn(),
 };
 
-/** Opens `data` in Communications from the journal; `system` is the phone's own Back. */
-function enter(data: unknown) {
+const matter = (id: string, data?: object) =>
+  entryOfTarget(matterTargetOf(id, { data }));
+
+/** Opens `target` in Communications from the journal; `system` is the phone's own Back. */
+function enter(target: NavEntry) {
   let system: (() => boolean) | undefined;
   render(
     <RoomHostContext.Provider value={host}>
@@ -90,7 +100,6 @@ function enter(data: unknown) {
       />
     </RoomHostContext.Provider>,
   );
-  const target: NavEntry = { room: "communications", view: "queue", data };
   act(() => journal?.navigate?.(target));
   return () => {
     let took: boolean | undefined;
@@ -129,7 +138,7 @@ for (const way of ["the Back row", "the system Back"] as const) {
 
   describe(`from another room, by ${way}`, () => {
     it("leads from a matter straight out to where the owner came from", async () => {
-      const system = enter({ focus_item_id: ids.a });
+      const system = enter(matter(ids.a));
       await title(MATTER);
       expect(back()).toHaveAccessibleName("Tillbaka till Dagbok");
       // The row that stands is the shell's, with the matter's ⋯ in it.
@@ -141,7 +150,7 @@ for (const way of ["the Back row", "the system Back"] as const) {
     });
 
     it("leads from the matter's draft to the matter and then out, with what was written kept", async () => {
-      const system = enter({ focus_item_id: ids.a });
+      const system = enter(matter(ids.a));
       await user().click(await draftCard());
       expect(back()).toHaveAccessibleName("Tillbaka till Ärendet");
       await user().click(
@@ -159,13 +168,7 @@ for (const way of ["the Back row", "the system Back"] as const) {
       expect(back()).toHaveAccessibleName("Tillbaka till Dagbok");
       await go(system);
       home();
-      act(() =>
-        journal?.navigate?.({
-          room: "communications",
-          view: "queue",
-          data: { focus_item_id: ids.a },
-        }),
-      );
+      act(() => journal?.navigate?.(matter(ids.a)));
       await user().click(await draftCard());
       expect(screen.getByLabelText("Till, en adress per rad")).toHaveValue(
         "kim@example.org",
@@ -173,7 +176,7 @@ for (const way of ["the Back row", "the system Back"] as const) {
     });
 
     it("leads from a reply straight out, and from its matter to the reply first", async () => {
-      const system = enter({ ...queue, focus_item_id: ids.b });
+      const system = enter(matter(ids.b, queue));
       await user().click(await screen.findByRole("button", { name: REPLY }));
       await title(REPLY);
       expect(back()).toHaveAccessibleName("Tillbaka till Svarsutkast");
@@ -188,9 +191,32 @@ for (const way of ["the Back row", "the system Back"] as const) {
   });
 }
 
+it("opens a second matter on the first one's Task, and leads back through the Task to the first", async () => {
+  const system = enter(matter(ids.a));
+  await title(MATTER);
+  act(() =>
+    journal?.navigate?.({
+      room: "work",
+      view: "task",
+      id: "t1",
+      label: "Ring Anna",
+    }),
+  );
+  act(() => journal?.navigate?.(matter(ids.b)));
+  await title(REPLY);
+  expect(back()).toHaveAccessibleName("Tillbaka till Ring Anna");
+  expect(system()).toBe(true);
+  expect(back()).toHaveAccessibleName("Tillbaka till Kommunikation");
+  expect(system()).toBe(true);
+  await title(MATTER);
+  expect(back()).toHaveAccessibleName("Tillbaka till Dagbok");
+  expect(system()).toBe(true);
+  home();
+});
+
 describe("from the room's own queue", () => {
   it("still leads to the queue, and then out", async () => {
-    const system = enter(queue);
+    const system = enter(QUEUE);
     await user().click(
       await screen.findByRole("button", { name: new RegExp(`^${MATTER}`) }),
     );
@@ -206,7 +232,7 @@ describe("from the room's own queue", () => {
   });
 
   it("takes the same step by Escape as by Back", async () => {
-    enter({ focus_item_id: ids.a });
+    enter(matter(ids.a));
     await user().click(await draftCard());
     act(() => (document.activeElement as HTMLElement | null)?.blur());
     await user().keyboard("{Escape}");

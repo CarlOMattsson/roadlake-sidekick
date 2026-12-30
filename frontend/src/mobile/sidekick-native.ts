@@ -305,8 +305,9 @@ export interface SidekickNativePlugin {
   /**
    * Revokes this device on the server and clears the credential and cache on the phone. The phone is always cleared;
    * `serverRevoked` is false when the server could not confirm (whoever runs the server then revokes the device there).
+   * `healthLeft` is true when a deletion of health data had not reached the server, which then still has that data.
    */
-  unpair(): Promise<{ serverRevoked: boolean }>;
+  unpair(): Promise<{ serverRevoked: boolean; healthLeft?: boolean }>;
   /**
    * Tells the native side that something the home-screen widget shows may have changed (the page completed or
    * reopened a Task). The native side reads Today again in the background and redraws the widget; it resolves at once

@@ -31,12 +31,13 @@ function failingHost(code: string | undefined) {
 }
 
 // A room that reads once on mount and ignores the failure, as the real rooms do.
-function ReadingRoom({ transport }: RoomProps) {
-  useEffect(() => {
-    transport.call("get_task", {}).catch(() => undefined);
-  }, [transport]);
-  return <p>Rumsinnehåll</p>;
-}
+const reading = (tool: string) =>
+  function ReadingRoom({ transport }: RoomProps) {
+    useEffect(() => {
+      transport.call(tool, {}).catch(() => undefined);
+    }, [transport]);
+    return <p>Rumsinnehåll</p>;
+  };
 
 const shell: ShellRoomProps = {
   entry: { room: "work", view: ROOT_VIEW },
@@ -47,11 +48,12 @@ const shell: ShellRoomProps = {
   locale: "sv",
 };
 
-function renderRoom(code: string | undefined) {
+function renderRoom(code: string | undefined, tool = "get_task") {
   const { call, host } = failingHost(code);
+  const Room = reading(tool);
   render(
     <RoomHostContext.Provider value={host}>
-      <RoomAdapter Room={ReadingRoom} shell={shell} />
+      <RoomAdapter Room={Room} shell={shell} />
     </RoomHostContext.Provider>,
   );
   return call;
@@ -77,5 +79,15 @@ it("shows no access line for an error that is not a refusal of access", async ()
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(call).toHaveBeenCalledWith("get_task", {});
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("keeps the room when only its health is refused, which the room says itself", async () => {
+  const call = renderRoom("forbidden", "get_health");
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(call).toHaveBeenCalledWith("get_health", {});
+  expect(screen.getByText("Rumsinnehåll")).toBeInTheDocument();
   expect(screen.queryByRole("status")).toBeNull();
 });

@@ -33,6 +33,7 @@ from sidekick.companion.push_reminder_store import SqlReminderStore
 from sidekick.companion.push_reminders import ReminderService, reminder_policy
 from sidekick.companion.push_subscription_store import SqlPushSubscriptionStore
 from sidekick.companion.service import CompanionDeviceService
+from sidekick.composition_health import HealthServices, create_health
 from sidekick.connections.service import ConnectionService
 from sidekick.contacts.application.relations import ContactRelationService
 from sidekick.contacts.application.service import ContactService
@@ -179,6 +180,8 @@ class Container:
     # The owner's standing prompts for Claude on a schedule, composed from the other rooms on start.
     ready_conversations: ReadyConversationService
     day_pace: DayPaceService
+    # Health data (ADR-018): consents, the guard against revival by restore, and retention.
+    health: HealthServices
     # The Communications room (opt-in): matters the owner follows and their reply drafts.
     communications: CommunicationService
     # The two counts the Start view shows about it (numbers only, never a title or a name).
@@ -707,6 +710,7 @@ def create_container(
         automation_suggestions=automations.suggestions,
         automation_activity=automations.activity,
         automation_report=automations.report,
+        health=create_health(factory, settings, resolved_telemetry),
         day_pace=DayPaceService(
             SqlDayPaceStore(factory, resolved_telemetry), SystemClock(), settings.owner_zone
         ),

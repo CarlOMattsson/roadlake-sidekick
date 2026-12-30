@@ -109,7 +109,7 @@ exportmapp (exportdokumentet och en mapp `media/`) återställs på samma sätt,
 backup med `sidekick-backup extract-export-folder FIL.skbackup UTMAPP` (mappen får inte finnas ännu; fotofilerna
 dekrypteras in i den, så håll den privat) och kontrollera en med `sidekick-owner-export verify MAPP`.
 
-För en backup från en tidigare installation måste nyckeln vara den som den installationen krypterade den med, inte den nya nyckeln från `keygen` ovan, som inte kan dekryptera den. Nyckeln läses från `SIDEKICK_BACKUP_ENCRYPTION_KEY` i `selfhost.env` (eller från `--key-file` nedan); en okrypterad `.json`-export behöver ingen nyckel. Utan omslaget kör du kommandot själv och tillämpar i ett andra steg med den checksumma planen skrev ut
+För en backup från en tidigare installation måste nyckeln vara den som den installationen krypterade den med, inte den nya nyckeln från `keygen` ovan, som inte kan dekryptera den. Nyckeln läses från `SIDEKICK_BACKUP_ENCRYPTION_KEY` i `selfhost.env` (eller från `--key-file` nedan); en okrypterad `.json`-export behöver ingen nyckel, om inte filer `sidekick-health-guard*.sealed` ligger bredvid den (se nedan), för de läses med nyckeln. Utan omslaget kör du kommandot själv och tillämpar i ett andra steg med den checksumma planen skrev ut
 (`FILE` som `-` läser standard in; `--key-file PATH` läser nyckeln från en fil med läge 600 i stället för från
 miljön):
 
@@ -159,6 +159,38 @@ läsa den, så radera den (eller lägg den på krypterad lagring) när du är kl
 körts mot en tillfällig PostgreSQL som sattes upp med `postgres-init.sh`; resultatet hade samma ägare och
 rättigheter som originalet. En ögonblicksbild är en dump av ett enda ögonblick: volymen `state` (lagringen av
 OAuth-klienter) ingår inte, och inloggade klienter kan behöva logga in igen.
+
+**Hälsodata.** Krypterade ägarbackuper och krypterade ögonblicksbilder av databasen innehåller hälsodatan och dess
+samtycken, och det gör även ägarexporten. `sidekick-backup extract-export` och `extract-export-folder` tar
+`--without-health` för en fil du tänker visa någon. En dump du gör själv innehåller hälsodatan i klartext om du inte
+krypterar den.
+
+Bredvid backupfilerna ligger `sidekick-health-guard-<id>.sealed`, en kopia av förteckningen över raderad hälsodata,
+krypterad med backupnyckeln. Den innehåller inget hälsovärde. Id:t är instansens eget: varje instans lägger till i sin
+egen fil och skriver aldrig någon annans. En kopia stoppar aldrig en backup. En som nyckeln inte kan läsa (nyckeln har
+bytts eller filen är skadad) döps om till `...-unreadable-....sealed` och sparas, en ny skrivs, och det syns i workerns
+logg och i utskriften från `sidekick-backup create` (`health_copies_unreadable`, eller `health_copy_failed` när ingen
+kopia kunde skrivas). Förvara kopiorna med backuperna: `restore.sh` tar alla som ligger bredvid `--backup`-filen, och
+`sidekick-backup import -` behöver `--guard-copy` med en fil eller en mapp. En import tillämpar varje kopia den kan läsa
+och namnger dem den inte kan läsa i en varning och i `unreadable_health_copies`; det som bara en sådan kopia förtecknar
+som raderat tillämpas inte, och återställd hälsodata hålls tills du har svarat. En fil som anges med `--guard-copy` måste
+gå att läsa. En ensam `sidekick-health-guard.sealed` från en tidigare version läses fortfarande. Samma förteckning finns utanför databasen i `SIDEKICK_STATE_DIRECTORY`
+(i volymen `state` med den medföljande Compose-filen). Bara API:et skriver den. En lokal MCP-server eller en worker som
+ser en annan katalog, eller en databas som API:et ännu inte har fört ikapp, nekar hälsodata och ändrar ingenting. En
+relativ `SIDEKICK_STATE_DIRECTORY` läses från arbetskatalogen, eller vid `--env-file` från den filens mapp.
+
+En återställning tar inte tillbaka rader som är äldre än 365 dagar eller som förteckningen säger är raderade. Hälsodata
+som har importerats med `restore.sh` är därefter **spärrad**: ingen kan läsa den, inte heller Claude, och ingen
+uppladdning tas emot, förrän du svarar behåll eller radera från en parkopplad telefon (Android-appen har ingen skärm för
+det ännu). Detsamma händer när Sidekick startar med hälsodata men utan den vaktfil som hör till den, till exempel på en
+ny maskin, och en neutral kopia förblir spärrad. En hel databas som läggs tillbaka på samma maskin kräver inget svar när
+vaktfilen finns kvar: raderingar som gjorts efter ögonblicksbilden tillämpas igen vid start.
+
+Det här garanteras inte: raderad data finns kvar i backupfiler som skrevs före raderingen tills de gallras (30 dagar som
+förval, längre för de fem senaste och för kopior du har någon annanstans). Utan en parkopplad telefon känns en gammal
+diskavbild av både databasen och tillståndskatalogen inte igen som gammal, och inte heller en databasdump som flyttas
+till en annan maskin tillsammans med en gammal kopia av den katalogen. PostgreSQL tar inte bort raderade byte från
+disken direkt.
 
 **Hindsight-minnet** ingår inte i någon av kopiorna ovan. Arkivera det för hand genom att stoppa Hindsight en stund och
 packa volymen med tar från den låsta imagen själv. Arkivet är inte krypterat: det innehåller hela minnet i klartext och

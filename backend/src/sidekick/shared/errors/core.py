@@ -49,6 +49,10 @@ SidekickErrorReason = Literal[
     "review_off",
     "own_device",
     "trash_changed",
+    "consent_changed",
+    "not_shared",
+    "held",
+    "run_session",
 ]
 
 

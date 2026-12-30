@@ -127,6 +127,11 @@ ROOM_TOOLS: Final[Mapping[Room, tuple[str, ...]]] = {
         "start_ready_conversation",
         "skip_ready_conversation",
         "set_day_pace",
+        # Health data (ADR-018): no room switches it off, its own setting does.
+        "get_health",
+        "record_check_in",
+        "get_health_sharing",
+        "set_health_sharing",
         "get_priorities",
         "set_priorities",
         # Repetition is done on Start. Its cards come from the rooms that are on.

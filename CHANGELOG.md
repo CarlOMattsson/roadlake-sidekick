@@ -12,7 +12,7 @@ Everything in this section is on `main` and not in a release yet.
 
 - The next release has two one-way (`contract`) database migrations, `130_push_review_reminders` and
   `137_communication_attachments`. Each replaces database constraints with wider ones. The other new migrations (129,
-  131 to 136, 138 and 139) only add tables and columns. A 0.3.0 image keeps working on the database after migration 130; after
+  131 to 136 and 138 to 141) only add tables, columns and indexes. A 0.3.0 image keeps working on the database after migration 130; after
   migration 137 it does not, as described below.
 - Take a backup before you update. The updater takes one itself, and it stops before a one-way migration unless you
   allow it with `--allow-breaking-migration`.
@@ -23,7 +23,12 @@ Everything in this section is on `main` and not in a release yet.
   [Update Sidekick](docs/operate/update.md).
 - If you run your own Caddy (`--profile vps`), copy `deploy/selfhost/Caddyfile.example` over your `Caddyfile` again. It
   has new routes for the Android app: the rooms on the phone, the Library, the watch's pairing, moving a
-  Communications matter to the trash and back, and putting off a reminder. Without them the phone gets 404 on those.
+  Communications matter to the trash and back, putting off a reminder, and health data. Without them the phone gets
+  404 on those.
+- Migration 140 adds the tables for health data. The health features are then on, except in the work profile, but
+  nothing is stored or shared until you consent from a paired phone; `SIDEKICK_HEALTH_ENABLED=false` leaves them out.
+  If you run Sidekick without the provided Compose file, point `SIDEKICK_STATE_DIRECTORY` at a directory that survives an
+  update.
 - If you left `SIDEKICK_MCP_OAUTH_SCOPES` empty or unset, the Claude connector now gets more scopes (see Changed). Reconnect the connector to receive them.
 - The `memory` profile now pins Hindsight 1.4.1 (0.3.0 pinned 1.2.3). `update.sh` does not upgrade Hindsight: it keeps
   the container you have and says how to move. A manual `up -d` with the `memory` profile does upgrade it, and Hindsight
@@ -31,6 +36,21 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Added
 
+- Android app: health data from Health Connect (sleep, steps, distance, active time, exercise, resting heart rate and
+  heart rate variability) on Android 9 or newer, and up to two short questions about how you are in the morning and in
+  the evening. You turn each on under Settings and Health. Start shows last night's sleep and today's movement on one
+  line, and Health the last seven days beside your own average. Active time is measured activity on Android 16, and on
+  Android 14 and 15 with system extension 16; on other phones it is the length of recorded exercise. The app declares read
+  permissions only, asks for none until you turn a category on where the server has the health features on, reads when
+  you open it, and uses no Google Play services. See
+  [Build, install and pair Android](docs/operate/pair-android.md) (#85).
+- The app inside Claude: Health on Start, with what you have agreed to share with Claude and the two switches for it.
+- Health data, the server's side: a paired phone can send one value per day for sleep, movement and heart categories and
+  short check-ins about parts of the day, each purpose behind its own consent and kept for 365 days. With a separate consent
+  Claude reads them (`get_health`) and records a check-in you dictate (`record_check_in`). You can turn that access on
+  and off in the app inside Claude (`get_health_sharing`, `set_health_sharing`, app only).
+  They are not intended to diagnose, prevent, monitor or treat any condition. A restore does not bring back deleted data
+  and holds the rest until you answer. Owner exports move to format 21, and earlier formats are still read.
 - Communications: a matter can be found with Search, made into a task with one press, and waited on until "They have
   answered". The recipients and the subject of a reply can be changed where the draft stands, and so can what Claude
   should change in it.
@@ -176,7 +196,8 @@ Everything in this section is on `main` and not in a release yet.
   already paired. Watches and devices paired with a narrower preset are not changed.
 - With `SIDEKICK_MCP_OAUTH_SCOPES` empty or unset, the Claude connector gets every scope except `ai:run`,
   `automation:run` and `license:write`. The self-host example no longer sets a narrow list, so a new installation gets
-  this default, which is wider than the read-only list in 0.3.0's example.
+  this default, which is wider than the read-only list in 0.3.0's example. It includes `health:read` and
+  `health:write`, which open the health tools; each still answers "not shared" until you consent.
 - Owner exports and backups carry the Library, the repetition cards and the attachment details of replies.
 - The AI costs page describes automations as they are: run by Claude or Claude Code, with the optional check as the
   only part your server pays for.

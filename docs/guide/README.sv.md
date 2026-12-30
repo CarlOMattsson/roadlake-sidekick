@@ -45,6 +45,43 @@ Ovanför nästa steg på Start kan du välja Lugnare, Som vanligt eller Extra en
 
 En lugnare dag får telefonen heller ingen morgonsammanfattning och ingen repetitionspåminnelse. Påminnelser om en uppgifts förfallotid, även dem du har skjutit upp, och testnotisen kommer som vanligt. Inget går förlorat eller skickas i efterhand: uppgifterna och korten finns i appen som förut, och nästa dag är vanlig igen. En påminnelse som skickades innan du valde ligger kvar. Byter du tempo samma dag kommer påminnelserna igen från och med då, men en morgonsammanfattning skickas bara inom två timmar efter sin inställda tid.
 
+## Hälsodata
+
+Servern kan spara en liten mängd hälsodata, så att du kan reflektera över dina dagar: ett värde per dag för sömn, steg,
+distans, aktiva minuter, träning, vilopuls och pulsvariabilitet, och korta incheckningar, det vill säga frågor som du
+besvarar från 1 till 5 om en del av dagen (morgon, mitt på dagen eller kväll). De här funktionerna är till för att du ska kunna reflektera och planera.
+De är inte avsedda att diagnostisera, förebygga, övervaka eller behandla något tillstånd.
+
+Du slår på det i Android-appen, under Inställningar och Hälsa. Appen läser dagsvärdena ur Health Connect på Android 9
+eller nyare, när du öppnar den, och kan ställa två korta frågor på morgonen och två på kvällen, vid tider som du väljer.
+På Android 16, och på Android 14 och 15 med en tillräckligt ny systemuppdatering, är aktiva minuter den aktivitet som
+Health Connect har mätt; på andra telefoner är de längden på den träning du har registrerat. Vilken behörighet varje
+kategori behöver står i [Bygg, installera och para ihop Android](../operate/pair-android.sv.md#hälsodata-från-health-connect).
+
+Start visar sedan nattens sömn och dagens rörelse på en rad, och Hälsa visar de senaste sju dagarna bredvid ditt eget
+snitt, utan mål och utan betyg. I appen inne i Claude visar Hälsa det du har sagt ja till att dela med Claude, och inget
+annat. Detta finns på `main` men inte i någon utgåva än.
+
+- **Samtycke.** Varje ändamål är avstängt tills du säger ja till dess text: att spara varje kategori, att låta Claude
+  läsa mätvärden och att låta Claude läsa dina svar på incheckningarna. Pausar du en kategori stoppas uppladdningarna, och pausar du Claudes åtkomst varken läser eller
+  registrerar Claude något.
+  Tar du tillbaka samtycket till att spara en kategori raderas dess data. Tar du tillbaka Claudes åtkomst upphör den och
+  inget raderas.
+- **Lagringstid.** Data sparas i 365 dagar räknat från sin dag, och inget äldre kan läsas.
+- **Claude.** Med ditt samtycke kan Claude läsa dagssammanfattningar och incheckningar (`get_health`). Claude kan
+  registrera en incheckning som du dikterar (`record_check_in`) när du har sagt ja både till att spara incheckningar
+  och till att Claude får tillgång till dem. Du slår på och av Claudes två åtkomster på telefonen eller i appen inne i
+  Claude; Claude kan inte göra det själv. Utan samtycket blir svaret att det inte delas. Det Claude har läst skickas
+  till modelleverantören, och Sidekick kan inte radera det där.
+- **Ingen automatisk påverkan.** Hälsodata ändrar ingen uppgift eller påminnelse, och den går inte till minnet, sökningen,
+  pushnotiserna eller automationerna. En anslutning med `automation:run` eller `ai:run` kan inte läsa den, och det kan
+  inte heller en konversation som har kört en automation eller ett AI-steg.
+- **På servern.** `SIDEKICK_HEALTH_ENABLED=false` stänger av funktionerna (sparad data behålls men spärras), och
+  `SIDEKICK_HEALTH_MCP_MEASURED=false` hindrar Claude från att läsa mätvärden vad samtycket än säger. Sidekick krypterar
+  inte själva databasen. Funktionerna är avstängda i [jobbprofilen](../start/work-laptop.sv.md#hälsodata).
+
+Backuper och återställningar har egna regler, se [Backup och återställning](../operate/backup-and-restore.sv.md).
+
 ## Vad som sparas
 
 Det som sparas är dina poster: uppgifter, inlägg, kontakter och varor. Samtalets text sparas inte automatiskt i Sidekick. Vill du ha kvar något ur samtalet ber du Claude skriva det i dagboken.

@@ -44,7 +44,7 @@ type Note = "lost" | "unpaired" | "unpairedUnconfirmed";
  */
 export const PairingGateContext = createContext<
   | {
-      unpaired: (serverRevoked: boolean) => void;
+      unpaired: (serverRevoked: boolean, healthLeft?: boolean) => void;
       /**
        * How many unsent changes the phone holds now, told by the screen about switching phones; zero takes it back. If the
        * server refuses the credential while it stands, the form says that many did not arrive. Stable across renders.
@@ -87,6 +87,7 @@ export function PairingGate({
   const labels = pairingLabelsFor(locale);
   const [phase, setPhase] = useState<Phase>("reading");
   const [note, setNote] = useState<Note | undefined>();
+  const [healthLeft, setHealthLeft] = useState(false);
   const held = useRef(0);
   const [undelivered, setUndelivered] = useState(0);
   const atStake = useCallback((unsent: number) => {
@@ -169,8 +170,9 @@ export function PairingGate({
 
   const gate = useMemo(
     () => ({
-      unpaired: (serverRevoked: boolean) => {
+      unpaired: (serverRevoked: boolean, left?: boolean) => {
         setNote(serverRevoked ? "unpaired" : "unpairedUnconfirmed");
+        setHealthLeft(left === true);
         setLinkDropped(false);
         setPhase("unpaired");
       },
@@ -225,6 +227,7 @@ export function PairingGate({
             note === "lost" &&
               undelivered > 0 &&
               labels.undelivered(undelivered),
+            note && note !== "lost" && healthLeft && labels.unpairedHealthLeft,
             shareNote,
           ]
             .filter(Boolean)

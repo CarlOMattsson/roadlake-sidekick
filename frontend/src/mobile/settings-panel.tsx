@@ -11,8 +11,8 @@
  *   a row that opens the screen about switching phones (phone-switch.tsx), and `unpair` (unpair.tsx), which asks first (it
  *   clears the phone). After it, the pairing gate takes over.
  *
- * Under Aviseringar, one row opens the interruptions screen (attention-screen.tsx, the Android app only) and, when
- * the app can read the trash, one opens the trash screen (phone-trash.tsx).
+ * Under Aviseringar, one row opens the interruptions screen (attention-screen.tsx, the Android app only), one opens
+ * health (health-setup.tsx, only where the server has it on) and, when the app can read the trash, one opens the trash screen (phone-trash.tsx).
  *
  * It fits one phone screen at 320 px and 110 % text: no list, no scroll. Nothing here reaches the network but through
  * the plugin.
@@ -31,6 +31,7 @@ import { AppFrame } from "@/features/mcp-apps/ui/layout";
 import { ChevronRightIcon } from "@/features/mcp-apps/ui/icons";
 import { Segmented } from "@/features/mcp-apps/ui/segmented";
 import { ErrorNotice } from "@/features/mcp-apps/ui/states";
+import { healthLabelsFor } from "@/features/start-app/health/labels";
 import type { SidekickNativePlugin, DeviceStatus } from "./sidekick-native";
 import { LanguageSwitch } from "./language-switch";
 import { PushSection } from "./settings-push";
@@ -62,7 +63,7 @@ export type SettingsPanelProps = {
   /** "‹ {room}" and system Back. */
   onBack: () => void;
   /** `unpair` resolved: the phone is cleared. The caller hands over to the pairing gate. */
-  onUnpaired: (serverRevoked: boolean) => void;
+  onUnpaired: (serverRevoked: boolean, healthLeft?: boolean) => void;
   /** The clock of the dates; tests pass a fixed one. */
   now?: Date;
   /** Chooses the app's language: Svenska | English first in the settings. Absent: no such section. */
@@ -73,6 +74,8 @@ export type SettingsPanelProps = {
   onOpenTrash?: () => void;
   /** Opens the interruptions screen (attention-screen.tsx) over the settings. Absent: no such row. */
   onOpenAttention?: () => void;
+  /** Opens the screen about health data (health-setup.tsx) over the settings. Absent: no such row. */
+  onOpenHealth?: () => void;
   /** Opens the screen about switching phones (phone-switch.tsx) over the settings. Absent: no such row. */
   onOpenSwitch?: () => void;
 };
@@ -89,6 +92,7 @@ export function SettingsPanel({
   navIcons,
   onOpenTrash,
   onOpenAttention,
+  onOpenHealth,
   onOpenSwitch,
 }: SettingsPanelProps) {
   const labels = settingsLabelsFor(locale);
@@ -163,6 +167,12 @@ export function SettingsPanel({
             onOpen={onOpenAttention}
           />
         ) : null}
+        {onOpenHealth ? (
+          <SettingsRow
+            text={healthLabelsFor(locale).title}
+            onOpen={onOpenHealth}
+          />
+        ) : null}
         {onOpenTrash ? (
           <SettingsRow text={labels.trash} onOpen={onOpenTrash} />
         ) : null}
@@ -212,7 +222,7 @@ function DeviceSection({
   retry: () => void;
   labels: SettingsLabels;
   locale: AppLocale;
-  onUnpaired: (serverRevoked: boolean) => void;
+  onUnpaired: (serverRevoked: boolean, healthLeft?: boolean) => void;
   onOpenSwitch: (() => void) | undefined;
   now: Date | undefined;
 }) {

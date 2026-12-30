@@ -504,6 +504,9 @@ _ADDED_LATER = {
     "communication_source_context",
     "library_vault_files",
     "day_pace",
+    "health_guard",
+    "health_deletions",
+    "health_holds",
 }
 
 

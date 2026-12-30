@@ -69,7 +69,11 @@ export type FakeNative = Omit<SidekickNativePlugin, MockedMethod> & {
     typeof vi.fn<(options: PairOptions) => Promise<PairingStatus>>
   >;
   status: ReturnType<typeof vi.fn<() => Promise<PairingStatus>>>;
-  unpair: ReturnType<typeof vi.fn<() => Promise<{ serverRevoked: boolean }>>>;
+  unpair: ReturnType<
+    typeof vi.fn<
+      () => Promise<{ serverRevoked: boolean; healthLeft?: boolean }>
+    >
+  >;
   widgetRefresh: ReturnType<typeof vi.fn<() => Promise<void>>>;
   setLocale: ReturnType<
     typeof vi.fn<(options: { tag: NativeLocale }) => Promise<void>>

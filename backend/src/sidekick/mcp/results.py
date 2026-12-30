@@ -13,6 +13,7 @@ from mcp.types import TextContent
 from pydantic import BaseModel
 from pydantic.json_schema import JsonSchemaMode
 
+from sidekick.checkins.domain.instruments import InvalidAnswerError
 from sidekick.journal.domain.photo_format import PhotoRefusedError
 from sidekick.library.domain.errors import LibraryRefusedError
 from sidekick.mcp.correlation import request_correlation_id
@@ -139,6 +140,12 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
     "answer_not_changeable": (
         "Only the latest answer on a card can be changed, and only on the day it was given."
     ),
+    "not_shared": (
+        "The owner has not shared this with Claude. Only the owner can turn it on, on the phone or "
+        "with the switch in the app."
+    ),
+    "consent_changed": "The consent this was made under has ended. Read again before retrying.",
+    "held": "Restored health data waits for the owner's answer on the phone. Do not retry.",
     "review_off": (
         "Ask the owner whether to turn it on, then call update_review_settings with enabled true."
     ),
@@ -148,6 +155,10 @@ REASON_ADVICE: dict[SidekickErrorReason, str] = {
     "own_device": (
         "A device does not revoke itself. Revoke it from another device or from Claude, "
         "or unpair it in its own settings."
+    ),
+    "run_session": (
+        "This session has run an automation or an AI step. Start a new conversation or restart "
+        "Claude Desktop."
     ),
     "trash_changed": (
         "The trash changed since it was listed, so nothing was emptied. Read the trash again "
@@ -177,6 +188,9 @@ _ERROR_MESSAGES = {
     "unavailable": "Service unavailable.",
     "internal_error": "Request failed.",
 }
+
+# A domain code that a caller knows by its general name here.
+_CODE_ALIASES = {"invalid_answer": "validation_error"}
 
 _SPOKEN_NAME_LIMIT = 3
 _SPOKEN_NAME_CHARS = 60
@@ -304,13 +318,16 @@ def error_result(error: Exception) -> ToolResult:
         code = "validation_error"
     else:
         code = getattr(error, "code", "internal_error")
+        code = _CODE_ALIASES.get(code, code)
         if code not in _ERROR_MESSAGES:
             code = "internal_error"
     message = _ERROR_MESSAGES[code]
     # A SidekickError reason is a closed value with fixed advice, never the exception's text.
     reason: SidekickErrorReason | None = error.reason if isinstance(error, SidekickError) else None
     if reason is not None:
-        message = f"{message} {REASON_ADVICE[reason]}"
+        # "Not shared" is not about a change in the meantime, whatever its status code.
+        headline = "Not shared." if reason == "not_shared" else message
+        message = f"{headline} {REASON_ADVICE[reason]}"
         if (
             isinstance(error, SidekickError)
             and reason == "stale_version"
@@ -325,6 +342,12 @@ def error_result(error: Exception) -> ToolResult:
     if isinstance(error, LibraryRefusedError):
         # As above: a closed word such as `url_invalid`, never the text that was refused.
         message = f"{message} Reason: {error.refusal}"
+    if isinstance(error, InvalidAnswerError):
+        # The instrument's own questions and scales, never a key or a value that was sent.
+        message = (
+            f"{message} Fields: answers takes one or more of {', '.join(error.allowed)} "
+            "(whole numbers)."
+        )
     if isinstance(error, FieldValidationError):
         # The rows hold field names and fixed words, never a value, so the caller can correct them.
         message = f"{message} Fields: {'; '.join(error.rows)}"

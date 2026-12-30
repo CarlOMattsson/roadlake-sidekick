@@ -18,6 +18,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from sidekick.api.ingress_problem import refuse_request
 from sidekick.companion.device_tools import DEVICE_TOOLS
+from sidekick.health.domain.categories import MEASURED, Category, Purpose
 from sidekick.mcp import MCP_MOUNT_PATH
 from sidekick.shared.observability import TelemetryPort, safe_http_method, safe_log_fields
 from sidekick.shared.rooms import ROOMS
@@ -46,6 +47,9 @@ _WELL_KNOWN_PREFIXES = (
 # exact method and path pairs, a lower-case canonical UUID where a Task id goes. Any other method
 # on these paths, and any other path under `/companion/`, is the same plain 404 as the rest.
 _UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_PURPOSE = f"(?:{'|'.join(Purpose)})"
+_CATEGORY = f"(?:{'|'.join(Category)})"
+_MEASURED = f"(?:{'|'.join(MEASURED)})"
 COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("POST", re.compile(r"/companion/v1/pair")),
     # How a watch asks to be paired (sidekick.api.companion_pairing).
@@ -125,6 +129,19 @@ COMPANION_ROUTES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("GET", re.compile(r"/companion/v1/review")),
     ("GET", re.compile(rf"/companion/v1/review/cards/{_UUID}")),
     ("POST", re.compile(r"/companion/v1/review/answers")),
+    # Health data (sidekick.api.companion_health): the purposes and categories are spelled out.
+    ("GET", re.compile(r"/companion/v1/health/consents")),
+    ("PUT", re.compile(rf"/companion/v1/health/consents/{_PURPOSE}")),
+    ("DELETE", re.compile(rf"/companion/v1/health/consents/{_PURPOSE}")),
+    ("POST", re.compile(rf"/companion/v1/health/consents/{_PURPOSE}/pause")),
+    ("DELETE", re.compile(rf"/companion/v1/health/categories/{_CATEGORY}/data")),
+    ("GET", re.compile(rf"/companion/v1/health/summaries/{_MEASURED}")),
+    ("PUT", re.compile(rf"/companion/v1/health/summaries/{_MEASURED}")),
+    ("GET", re.compile(r"/companion/v1/health/questions")),
+    ("GET", re.compile(r"/companion/v1/health/check-ins")),
+    ("PUT", re.compile(r"/companion/v1/health/check-ins")),
+    ("DELETE", re.compile(r"/companion/v1/health/check-ins/[0-9]{4}-[0-9]{2}-[0-9]{2}")),
+    ("POST", re.compile(r"/companion/v1/health/held")),
     # The device tools (sidekick.api.companion_tools): one route per row of DEVICE_TOOLS (ADR-016).
     *(("POST", re.compile(f"/companion/v1/tools/{name}")) for name in DEVICE_TOOLS),
 )

@@ -61,6 +61,37 @@ def settings(target: str, **extra: str) -> Any:
     return offsite.load_settings({"SIDEKICK_OFFSITE_TARGET": target, **extra})
 
 
+GUARD_NAMES = [
+    "sidekick-health-guard.sealed",
+    "sidekick-health-guard-01234567-89ab-7def-8123-456789abcdef.sealed",
+    "sidekick-health-guard-01234567-89ab-7def-8123-456789abcdef-unreadable-0123456789ab.sealed",
+]
+
+
+def test_every_instance_s_copy_of_the_health_record_is_sent_and_fetched(tmp_path: Path) -> None:
+    moment = datetime(2026, 12, 4, 3, 0, 0, tzinfo=UTC)
+    damaged = (
+        "sidekick-health-guard-01234567-89ab-7def-8123-456789abcdef-unreadable-ffffffffffff.sealed"
+    )
+    files = {name: b"gAAAAguard" for name in GUARD_NAMES}
+    source = make_source(tmp_path, {owner_name(moment): OWNER_BODY, damaged: b"{}", **files})
+    remote = tmp_path / "remote"
+    conf = settings(f"dir:{remote}")
+    target = offsite.make_target(conf)
+
+    assert offsite.run_sync(source, target, conf) == offsite.EXIT_OK
+    assert sorted(path.name for path in remote.iterdir()) == sorted([owner_name(moment), *files])
+
+    # Unchanged in size and still sent again, and never pruned.
+    (source / GUARD_NAMES[1]).write_bytes(b"gAAAAother")
+    assert offsite.run_sync(source, target, conf) == offsite.EXIT_OK
+    assert (remote / GUARD_NAMES[1]).read_bytes() == b"gAAAAother"
+
+    dest = tmp_path / "fetched"
+    assert offsite.fetch_copy(target, owner_name(moment), dest, with_media=False) == offsite.EXIT_OK
+    assert sorted(path.name for path in dest.iterdir()) == sorted([owner_name(moment), *files])
+
+
 # names
 
 

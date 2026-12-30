@@ -46,6 +46,41 @@ Above the next step on Start you can choose Calmer, As usual or Extra energy. Yo
 
 On a calmer day your phone also gets no morning summary and no repetition reminder. Reminders for a task's due time, also ones you have put off, and the test notification arrive as usual. Nothing is lost or sent later: the tasks and cards are in the app as before, and the next day is ordinary again. A reminder sent before you chose stays. If you change the pace the same day, reminders come again from then on, though a morning summary is only sent within two hours of its set time.
 
+## Health data
+
+The server can keep a small amount of health data, so that you can reflect on your days: one value per day for sleep,
+steps, distance, active minutes, exercise, resting heart rate and heart rate variability, and short check-ins, which are
+questions you answer from 1 to 5 about a part of the day (morning, midday or evening). These features support personal reflection and
+planning. They are not intended to diagnose, prevent, monitor or treat any condition.
+
+You turn it on in the Android app, under Settings and Health. The app reads the daily values from Health Connect on
+Android 9 or newer, when you open it, and can ask you two short questions in the morning and two in the evening, at hours
+you choose. On Android 16, and on Android 14 and 15 with a recent enough system update, active minutes are the activity
+Health Connect has measured; on other phones they are the length of the exercise you have recorded. Which permission each
+category needs is in [Build, install and pair Android](../operate/pair-android.md#health-data-from-health-connect).
+
+Start then shows last night's sleep and today's movement on one line, and Health shows the last seven days beside your own
+average, with no goal and no grade. In the app inside Claude, Health shows what you have agreed to share with Claude, and
+nothing else. This is on `main` and not in a release yet.
+
+- **Consent.** Every purpose is off until you say yes to its text: storing each category, letting Claude read measured
+  values, and letting Claude read your check-in answers. Pausing a category stops uploads, and pausing Claude's access stops
+  it reading and recording. Withdrawing the consent to store a category deletes its data. Withdrawing Claude's access ends it and deletes nothing.
+- **Retention.** Data is kept for 365 days counted from its day, and nothing older can be read.
+- **Claude.** With your consent, Claude can read daily summaries and check-ins (`get_health`). It can record a
+  check-in you dictate (`record_check_in`) when you have said yes both to storing check-ins and to Claude's access to
+  them. You turn Claude's two accesses on and off on the phone or in the app inside Claude; Claude itself cannot.
+  Without the consent the answer is "not shared". What Claude has read is sent to the model provider, and Sidekick
+  cannot delete it there.
+- **No automatic effect.** Health data changes no task or reminder, and it does not go into memory, search, push
+  notifications or automations. A connection with `automation:run` or `ai:run` cannot read it, and neither can a
+  conversation that has run an automation or an AI step.
+- **On the server.** `SIDEKICK_HEALTH_ENABLED=false` turns the features off (stored data is kept but held), and
+  `SIDEKICK_HEALTH_MCP_MEASURED=false` keeps Claude from reading measured values whatever consent says. Sidekick does not
+  encrypt the database itself. They are off in the [work profile](../start/work-laptop.md#health-data).
+
+Backups and restores have their own rules, see [Backup and restore](../operate/backup-and-restore.md).
+
 ## What is stored
 
 What is stored is your records: tasks, entries, contacts and items. The text of the conversation is not stored in Sidekick automatically. If you want to keep something from the conversation, ask Claude to write it in the journal.

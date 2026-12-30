@@ -52,6 +52,8 @@ _STEP_AND_ACTION_TOOLS: Final = (
 )
 
 WRITE_REPLY_READ_SCOPES: Final[Mapping[str, str]] = {
+    # The reply says which of Claude's two health switches are on.
+    "set_health_sharing": "health:read",
     # Work: Tasks, Steps and Actions are read with `tasks:read`.
     **dict.fromkeys(
         (
@@ -168,6 +170,8 @@ WRITE_REPLY_READ_SCOPES: Final[Mapping[str, str]] = {
 
 RECEIPT_ONLY_WRITES: Final[frozenset[str]] = frozenset(
     {
+        # The reply names the day and the part of it, never an answer.
+        "record_check_in",
         # Identifiers and flags only; the linking use cases also require both sides' read scope.
         "link_contact_to_project",
         "unlink_contact_from_project",

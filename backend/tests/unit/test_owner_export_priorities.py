@@ -191,10 +191,10 @@ def test_a_priority_row_has_no_link_columns_and_carries_the_interpretation() -> 
 
 
 def test_the_head_and_the_heads_each_format_keeps() -> None:
-    assert SCHEMA_HEAD == "139_day_pace"
-    # Migration 139 adds today's pace, which is never exported: the format stays.
+    assert SCHEMA_HEAD == "141_audit_communication_turn_index"
+    # Migration 140 adds the health collections, which format 21 exports.
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
-        "138_automation_reads_priorities",
+        "140_health_data",
         SCHEMA_HEAD,
     }
     # Migration 138 adds the priorities choice of an automation, an exported column.

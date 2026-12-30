@@ -1,0 +1,41 @@
+apply plugin: 'com.android.library'
+
+// Health Connect (ADR-018): the reader, the daily summaries, their sealed store and upload queue, and the question
+// times. Raw records stay inside this module: only one summary per category and day leaves it. It has no UI; it reaches
+// the server only through the paired connection of :companion-core, on the health routes.
+//
+// No com.google.android.gms: connect-client talks to Health Connect itself (the platform from Android 14, the Health
+// Connect app before that), so ADR-005 holds.
+android {
+    namespace = "com.roadlake.sidekick.health"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    kotlin {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+        }
+    }
+    sourceSets {
+        // The scripted transport and the in-memory stores of :companion-core.
+        test.kotlin.srcDir '../companion-core/src/testShared/kotlin'
+    }
+}
+
+dependencies {
+    // The paired connection, the sealed text store, the owner's zone and day, and the pairing generation.
+    implementation project(':companion-core')
+    // Its own minSdk is 26; AndroidManifest.xml overrides that, and HealthConnectRecords calls it from Android 9 only.
+    implementation "androidx.health.connect:connect-client:$healthConnectVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion"
+    testImplementation "junit:junit:$junitVersion"
+    // The JVM unit tests run without the Android framework, whose org.json is a stub there.
+    testImplementation "org.json:json:$orgJsonVersion"
+}
+
+apply from: rootProject.file('ktlint.gradle')

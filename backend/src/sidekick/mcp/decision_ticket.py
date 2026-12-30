@@ -124,11 +124,17 @@ class TicketBinding:
         """What the call asks a ticket for, or None when it does not name all of it."""
 
         object_id, digest = arguments.get(self.object_arg), arguments.get(self.digest_arg)
+        # A digest that is a version number: the version of the text the owner was shown.
+        if type(digest) is int:
+            digest = str(digest)
         if not isinstance(object_id, str | UUID) or not isinstance(digest, str):
             return None
         if self.action_arg is None:
             return TicketEntry(tool, str(object_id), digest)
         decision = arguments.get(self.action_arg)
+        # A switch: the two directions are two decisions, "true" and "false".
+        if isinstance(decision, bool):
+            decision = "true" if decision else "false"
         if not isinstance(decision, str):
             return None
         return TicketEntry(decision_action(tool, decision), str(object_id), digest)

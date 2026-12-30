@@ -64,6 +64,12 @@ GROUPS: tuple[Group, ...] = (
         prefixes=("media_",),
     ),
     Group(
+        "Health data",
+        "Daily summaries from the phone and check-ins (ADR-018).",
+        prefixes=("health_",),
+        names=("state_directory",),
+    ),
+    Group(
         "Library folder",
         "The Obsidian folder that the reading library is mirrored to.",
         prefixes=("library_",),

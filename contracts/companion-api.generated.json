@@ -128,6 +128,21 @@
         "title": "AnswersBody",
         "type": "object"
       },
+      "Basis": {
+        "description": "A closed code for what a daily value means; values of two codes are never compared.",
+        "enum": [
+          "session",
+          "time_asleep",
+          "total",
+          "activity_intensity",
+          "exercise_sessions",
+          "sessions",
+          "recorded",
+          "rmssd"
+        ],
+        "title": "Basis",
+        "type": "string"
+      },
       "BatchItem": {
         "additionalProperties": false,
         "properties": {
@@ -314,6 +329,94 @@
           }
         },
         "title": "CaptureBody",
+        "type": "object"
+      },
+      "Category": {
+        "description": "What can be stored, each with its own consent, deletion and retention.\n\n`google_scores` and `pace_history` come later (ADR-018, section 1).",
+        "enum": [
+          "sleep",
+          "steps",
+          "distance",
+          "active_minutes",
+          "exercise",
+          "resting_heart_rate",
+          "hrv",
+          "check_ins"
+        ],
+        "title": "Category",
+        "type": "string"
+      },
+      "CheckinBody": {
+        "additionalProperties": false,
+        "description": "One check-in: the pair of a part of the day, or the weekly questions.",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "maxProperties": 12,
+            "minProperties": 1,
+            "title": "Answers",
+            "type": "object"
+          },
+          "consent_id": {
+            "format": "uuid",
+            "title": "Consent Id",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "instrument": {
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Instrument",
+            "type": "string"
+          },
+          "instrument_version": {
+            "minimum": 1,
+            "title": "Instrument Version",
+            "type": "integer"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "slot": {
+            "anyOf": [
+              {
+                "enum": [
+                  "morning",
+                  "midday",
+                  "evening"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Slot"
+          }
+        },
+        "required": [
+          "consent_id",
+          "instrument",
+          "instrument_version",
+          "day",
+          "answers"
+        ],
+        "title": "CheckinBody",
         "type": "object"
       },
       "CompleteTaskRequest": {
@@ -554,6 +657,18 @@
         "title": "EraseBody",
         "type": "object"
       },
+      "ExerciseKind": {
+        "enum": [
+          "walk",
+          "run",
+          "cycle",
+          "strength",
+          "swim",
+          "other"
+        ],
+        "title": "ExerciseKind",
+        "type": "string"
+      },
       "ExpectedItem": {
         "additionalProperties": false,
         "properties": {
@@ -573,6 +688,21 @@
           "version"
         ],
         "title": "ExpectedItem",
+        "type": "object"
+      },
+      "GrantBody": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "GrantBody",
         "type": "object"
       },
       "GroupApprovalBody": {
@@ -611,6 +741,35 @@
         ],
         "title": "GroupFilter",
         "type": "string"
+      },
+      "HeldBody": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "enum": [
+              "keep",
+              "delete"
+            ],
+            "title": "Answer",
+            "type": "string"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "HeldBody",
+        "type": "object"
       },
       "ItemPatchInput": {
         "additionalProperties": false,
@@ -937,6 +1096,20 @@
         "title": "PairingStatusBody",
         "type": "object"
       },
+      "PauseBody": {
+        "additionalProperties": false,
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "PauseBody",
+        "type": "object"
+      },
       "PhotoUploadForm": {
         "additionalProperties": false,
         "description": "The parts of the upload. Every field is one part of the form; a file is a `bytes` part.",
@@ -1125,8 +1298,10 @@
               "automation_changed",
               "capability_missing",
               "client_update_required",
+              "consent_changed",
               "endpoint_not_allowed",
               "fact_already_decided",
+              "held",
               "idempotency_key_reused",
               "library_item_processed",
               "library_off",
@@ -1135,6 +1310,7 @@
               "matter_resolved",
               "no_subscription",
               "not_completed",
+              "not_shared",
               "own_device",
               "pairing_closed",
               "plan_changed",
@@ -1204,6 +1380,23 @@
         "title": "PurchasedBody",
         "type": "object"
       },
+      "Purpose": {
+        "description": "One thing the owner says yes to: storing a category, or letting Claude read a group.",
+        "enum": [
+          "sleep",
+          "steps",
+          "distance",
+          "active_minutes",
+          "exercise",
+          "resting_heart_rate",
+          "hrv",
+          "check_ins",
+          "claude_measured",
+          "claude_own_answers"
+        ],
+        "title": "Purpose",
+        "type": "string"
+      },
       "PushSubscriptionRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1249,6 +1442,29 @@
         "title": "RescheduleTaskRequest",
         "type": "object"
       },
+      "Seen": {
+        "additionalProperties": false,
+        "description": "The highest deletion sequence this phone has seen, and of which instance (section 6).",
+        "properties": {
+          "instance_id": {
+            "format": "uuid",
+            "title": "Instance Id",
+            "type": "string"
+          },
+          "sequence": {
+            "maximum": 9007199254740992,
+            "minimum": 0,
+            "title": "Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "instance_id",
+          "sequence"
+        ],
+        "title": "Seen",
+        "type": "object"
+      },
       "SnoozeReminderRequest": {
         "additionalProperties": false,
         "description": "`{\"scheduled_for\", \"pressed_at\"}`: the showing that was snoozed, as `pending` named it,\nand when the button was pressed (a press may wait offline).",
@@ -1283,6 +1499,120 @@
         ],
         "title": "SuggestionState",
         "type": "string"
+      },
+      "SummaryBatchBody": {
+        "additionalProperties": false,
+        "properties": {
+          "consent_id": {
+            "format": "uuid",
+            "title": "Consent Id",
+            "type": "string"
+          },
+          "removed": {
+            "default": [],
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 62,
+            "title": "Removed",
+            "type": "array"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SummaryRow"
+            },
+            "maxItems": 62,
+            "title": "Rows",
+            "type": "array"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Seen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "consent_id"
+        ],
+        "title": "SummaryBatchBody",
+        "type": "object"
+      },
+      "SummaryRow": {
+        "additionalProperties": false,
+        "description": "One day of one measured category. Leave a day without a value out; never send zero.",
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/Basis"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "kinds": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExerciseKind"
+                },
+                "maxItems": 6,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kinds"
+          },
+          "read_at": {
+            "format": "date-time",
+            "title": "Read At",
+            "type": "string"
+          },
+          "sessions": {
+            "anyOf": [
+              {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sessions"
+          },
+          "source": {
+            "maxLength": 150,
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "minimum": 1,
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "value",
+          "basis",
+          "source",
+          "read_at"
+        ],
+        "title": "SummaryRow",
+        "type": "object"
       },
       "TaskStatus": {
         "enum": [
@@ -43085,6 +43415,642 @@
         "x-sidekick-capability": "companion:tasks:read"
       }
     },
+    "/companion/v1/health/categories/{category}/data": {
+      "delete": {
+        "operationId": "health.data.delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.data.delete",
+        "x-sidekick-capability": "companion:health:erase"
+      }
+    },
+    "/companion/v1/health/check-ins": {
+      "get": {
+        "operationId": "health.check_ins",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.check_ins",
+        "x-sidekick-capability": "companion:health:read"
+      },
+      "put": {
+        "operationId": "health.check_in.put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckinBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 2048
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.check_in.put",
+        "x-sidekick-capability": "companion:health:write"
+      }
+    },
+    "/companion/v1/health/check-ins/{day}": {
+      "delete": {
+        "operationId": "health.check_ins.delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.check_ins.delete",
+        "x-sidekick-capability": "companion:health:erase"
+      }
+    },
+    "/companion/v1/health/consents": {
+      "get": {
+        "operationId": "health.consents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "seen_instance",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seen Instance"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seen_sequence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740992,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seen Sequence"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.consents",
+        "x-sidekick-capability": "companion:health:read"
+      }
+    },
+    "/companion/v1/health/consents/{purpose}": {
+      "delete": {
+        "operationId": "health.consent.withdraw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purpose",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Purpose"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.consent.withdraw",
+        "x-sidekick-capability": "companion:health:erase"
+      },
+      "put": {
+        "operationId": "health.consent.grant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purpose",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Purpose"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 2048
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.consent.grant",
+        "x-sidekick-capability": "companion:health:write"
+      }
+    },
+    "/companion/v1/health/consents/{purpose}/pause": {
+      "post": {
+        "operationId": "health.consent.pause",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purpose",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Purpose"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 2048
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.consent.pause",
+        "x-sidekick-capability": "companion:health:write"
+      }
+    },
+    "/companion/v1/health/held": {
+      "post": {
+        "operationId": "health.held",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeldBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 2048
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.held",
+        "x-sidekick-capability": "companion:health:erase"
+      }
+    },
+    "/companion/v1/health/questions": {
+      "get": {
+        "operationId": "health.questions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.questions",
+        "x-sidekick-capability": "companion:health:read"
+      }
+    },
+    "/companion/v1/health/summaries/{category}": {
+      "get": {
+        "operationId": "health.summaries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.summaries",
+        "x-sidekick-capability": "companion:health:read"
+      },
+      "put": {
+        "operationId": "health.summaries.put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Category"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SummaryBatchBody"
+              }
+            }
+          },
+          "required": true,
+          "x-sidekick-max-bytes": 40960
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A refusal: one of the closed codes of `x-sidekick-problems`."
+          }
+        },
+        "security": [
+          {
+            "companionBearer": []
+          }
+        ],
+        "summary": "health.summaries.put",
+        "x-sidekick-capability": "companion:health:write"
+      }
+    },
     "/companion/v1/journal/days/{journal_date}": {
       "get": {
         "operationId": "journal.day",
@@ -59690,6 +60656,9 @@
         "matter_resolved",
         "client_update_required",
         "trash_changed",
+        "consent_changed",
+        "not_shared",
+        "held",
         "no_subscription",
         "renewal_not_due",
         "pairing_closed"

@@ -15,17 +15,21 @@ function contractConflictReasons(): string[] {
   return conflict?.reasons ?? [];
 }
 
-// The reasons a room never acts on: the replay of a key, and the three that only the pairing and
-// the license answers carry. Every other reason of a 409 is one the rooms may name.
+// The reasons no tool of a room is answered with: the replay of a key, the three that only the pairing and the license
+// answers carry, and the three of the health routes, which the health plugin and health-server.ts read themselves.
+// Every other reason of a 409 is one the rooms may name.
 const NOT_FOR_ROOMS = [
   "idempotency_key_reused",
   "no_subscription",
   "renewal_not_due",
   "pairing_closed",
+  "consent_changed",
+  "held",
+  "not_shared",
 ];
 
 describe("the 409 reasons the phone knows (companion-error-code.ts)", () => {
-  it("are the reasons of a conflict in the published contract, apart from the four rooms never see", () => {
+  it("are the reasons of a conflict in the published contract, apart from those no room sees", () => {
     const published = contractConflictReasons();
     expect(published.length).toBeGreaterThan(NOT_FOR_ROOMS.length);
     expect(

@@ -120,6 +120,14 @@ MCP_SCOPE_DESCRIPTIONS: dict[str, str] = {
         "Answer a card in the app, leave a card out, and change the settings of the repetition. "
         "An automation runner does not get it."
     ),
+    "health:read": (
+        "Read the owner's daily health values and check-ins, only while the owner's consent for "
+        "Claude is on; without it every health tool answers `not_shared`."
+    ),
+    "health:write": (
+        "Record a check-in the owner dictates, under the same consent. It cannot grant a consent "
+        "or delete anything."
+    ),
     "ai:run": (
         "Start an approved AI step and report its result, for the owner's own Claude Code. "
         "It cannot approve a plan or accept a result."

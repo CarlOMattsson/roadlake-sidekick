@@ -108,6 +108,14 @@ configuration as present, and the egress check as "blocked" for `example.com`, `
 directly, both from Sidekick and from Hindsight, while the model list comes back through the gateway. In Claude
 Desktop the connector is named "Sidekick Work".
 
+## Health data
+
+The [health features](../guide/README.md#health-data) are off in a work installation: no health tool, scope or route.
+To turn them on, add `SIDEKICK_HEALTH_ENABLED=true` to `deploy/work/work.env` and run `bash tools/work.sh start` again.
+This adds the tools for Claude, but the work package has no phone connection, and consent is given only from a paired
+phone. So nothing can be collected or read here, and the tools answer that nothing is shared. Turning the features off
+keeps what is already stored and holds it.
+
 ## Troubleshooting the first start
 
 **Strict umask (for example 077).** `setup` and `start` warn when the caller's umask is stricter than 022.

@@ -12,6 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from sidekick.checkins.persistence.rows import HealthCheckinAnswerRow
+from sidekick.health.persistence.rows import HealthConsentRow, HealthDailySummaryRow
 from sidekick.owner_export.persistence import is_derived_column
 from sidekick.references.persistence import ExternalReferenceRow, TaskExternalReferenceRow
 from sidekick.shared.errors.core import ValidationError
@@ -79,7 +81,16 @@ from sidekick.shared.persistence.models import (
 from sidekick.shopping.persistence.rows import ShoppingItemRow, ShoppingListRow, ShoppingStatusRow
 
 EXPORT_FORMAT = "sidekick.owner-export"
-EXPORT_FORMAT_VERSION = 20
+EXPORT_FORMAT_VERSION = 21
+# Format 20 (written at migrations 138 and 139) has no health collections, which migration 140
+# added: the consents, the daily summaries and the check-in answers (ADR-018). Such an export is
+# still read: those collections are simply absent and restore as empty.
+FORMAT_WITHOUT_HEALTH = 20
+HEALTH_COLLECTIONS: tuple[str, ...] = (
+    "health_consents",
+    "health_daily_summaries",
+    "health_checkin_answers",
+)
 # Format 19 (written at migration 137) lacks `automations.reads_priorities`, which migration 138
 # added: whether a run is given the owner's priorities. Such an export is still read: its
 # automations restore without the choice.
@@ -315,6 +326,11 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     ("138_automation_reads_priorities", False),
     # Adds today's pace, one row for one day that is never exported. No exported column changes.
     ("139_day_pace", True),
+    # Adds the health tables. The consents, daily summaries and check-in answers are exported
+    # (format 21); the deletion record, the guard row and the holds are not.
+    ("140_health_data", False),
+    # Adds an index on the audit events, which are never exported. No exported column changes.
+    ("141_audit_communication_turn_index", True),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -357,10 +373,11 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # migration 129, 130 or 131 (the reading library came with it), a format 17 export at migration 132
 # (the attempts to send a reply came with it), a format 18 export at migration 133, 134, 135 or
 # 136 (the replaced answers came with it), a format 19 export at migration 137 (the attachments of
-# replies came with it) and a format 20 export at migration 138 (the heads from the last
-# format-changing migration on).
+# replies came with it), a format 20 export at migration 138 or 139 and a format 21 export at
+# migration 140 or 141 (the heads from the last format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
+    FORMAT_WITHOUT_HEALTH: frozenset({"138_automation_reads_priorities", "139_day_pace"}),
     FORMAT_WITHOUT_AUTOMATION_PRIORITIES: frozenset({"137_communication_attachments"}),
     FORMAT_WITHOUT_ATTACHMENTS: frozenset(
         {
@@ -419,6 +436,8 @@ class ExportSource:
     name: str
     row_type: type[Any]
     redacted_fields: frozenset[str] = frozenset()
+    # Health rows are kept for a year from their day; one that is not yet pruned is left out.
+    ages_out: bool = False
 
 
 EXPORT_SOURCES: tuple[ExportSource, ...] = (
@@ -512,6 +531,10 @@ EXPORT_SOURCES: tuple[ExportSource, ...] = (
     # The forgotten-statement salt is not exported yet, and neither are the statements it keys
     # (`memory_forgotten_facts`). An export written now therefore restores without them.
     ExportSource("memory_settings", MemorySettingsRow, redacted_fields=frozenset({"forget_salt"})),
+    # Health data (ADR-018). The paired phone is not exported, so a consent loses its device.
+    ExportSource("health_consents", HealthConsentRow, redacted_fields=frozenset({"device_id"})),
+    ExportSource("health_daily_summaries", HealthDailySummaryRow, ages_out=True),
+    ExportSource("health_checkin_answers", HealthCheckinAnswerRow, ages_out=True),
 )
 
 # Authentication, instance configuration, operational state and derived memory stay local.
@@ -537,6 +560,11 @@ EXCLUDED_COLLECTIONS: tuple[str, ...] = (
     "library_vault_files",
     # Today's pace (ADR-018, section 10): a setting for one day, never a history.
     "day_pace",
+    # The record of health deletions and what ties it to its guard file, and the holds: state of
+    # this instance (ADR-018, section 6).
+    "health_guard",
+    "health_deletions",
+    "health_holds",
 )
 # The names added to the exclusion catalogue after the first release, by the migration that added
 # them. A document lists the names added at or before its own head.
@@ -545,6 +573,7 @@ EXCLUDED_ADDED_AT_HEAD: dict[str, frozenset[str]] = {
     "127_communications_sources": frozenset({"communication_source_context"}),
     "129_library": frozenset({"library_vault_files"}),
     "139_day_pace": frozenset({"day_pace"}),
+    "140_health_data": frozenset({"health_guard", "health_deletions", "health_holds"}),
 }
 
 

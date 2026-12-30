@@ -1,9 +1,10 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useContext } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { nativeErrorCode } from "@/mobile/sidekick-native";
-import { PairingGate } from "@/mobile/pairing-gate";
+import { PairingGate, PairingGateContext } from "@/mobile/pairing-gate";
 import { withScheme } from "@/mobile/pairing-validation";
 import {
   pairingErrorMessage,
@@ -169,6 +170,34 @@ describe("PairingGate", () => {
     // false: the platform leaves the app.
     expect(back()).toBe(false);
   });
+
+  it.each(["sv", "en"] as const)(
+    "says that the server still has health data after disconnecting (%s)",
+    async (locale) => {
+      const user = userEvent.setup();
+      function Disconnect() {
+        const gate = useContext(PairingGateContext);
+        return <button onClick={() => gate?.unpaired(false, true)}>go</button>;
+      }
+      const { platform } = platformWithBack();
+      render(
+        <PairingGate
+          native={fakeNative(() => ok({}))}
+          platform={platform}
+          locale={locale}
+        >
+          <Disconnect />
+        </PairingGate>,
+      );
+
+      await user.click(await screen.findByRole("button", { name: "go" }));
+
+      const labels = locale === "sv" ? pairingLabelsSv : pairingLabelsEn;
+      expect(
+        await screen.findByText(labels.unpairedHealthLeft, { exact: false }),
+      ).toBeTruthy();
+    },
+  );
 
   it("speaks English when the app language is English", async () => {
     const native = fakeNative(() => ok({}), { paired: false });
