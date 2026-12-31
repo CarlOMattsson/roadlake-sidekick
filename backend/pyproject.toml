@@ -19,7 +19,7 @@ dependencies = [
   "httpx2==2.18.2",
   "jsonschema==4.26.0",
   "mcp==2.4.1",
-  "cryptography==50.0.2",
+  "cryptography==51.0.1",
   # The review scheduler (review/domain/scheduling.py) is the only importer; never install the optimizer extra.
   "fsrs==6.3.4",
   "opentelemetry-api==1.45.2",
