@@ -21,9 +21,11 @@ from sidekick.api.failed_auth import (
     KNOWN_TOKEN_SECONDS,
     MAX_KNOWN_TOKENS,
     MAX_TRACKED_CLIENTS,
+    PEER_SCOPE_KEY,
     VERIFIED_BEARER_SCOPE_KEY,
     FailedAuthGuard,
     FailedAuthLimitMiddleware,
+    client_address,
 )
 from sidekick.shared.auth.verification_signal import mark_verified
 from sidekick.shared.config import Settings
@@ -571,3 +573,23 @@ async def test_valid_owner_traffic_is_unaffected_while_a_failed_auth_burst_is_li
             json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
         )
         assert refused.status_code == 429
+
+
+@pytest.mark.parametrize(
+    ("host", "expected"),
+    [
+        ("203.0.113.7", "203.0.113.7"),
+        ("2001:0DB8:0000::0001", "2001:db8::1"),
+        ("fe80::1%made-up-1", "fe80::1"),
+        ("visitor-1", "unknown"),
+        ("203.0.113.7:banana", "unknown"),
+        ("x" * 5000, "unknown"),
+    ],
+)
+def test_only_an_ip_address_in_one_spelling_is_counted_for_itself(host: str, expected: str) -> None:
+    assert client_address({"type": "http", "client": (host, 0)}) == expected
+
+
+def test_the_connections_own_address_stands_in_for_a_forwarded_value_that_is_none() -> None:
+    scope = {"type": "http", "client": ("visitor-1", 0), PEER_SCOPE_KEY: ("172.18.0.1", 5)}
+    assert client_address(scope) == "172.18.0.1"

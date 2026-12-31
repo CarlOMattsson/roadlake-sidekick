@@ -242,6 +242,10 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Fixed
 
+- Pairing has a limit for all addresses together on each of its paths, at most 300 failed attempts a minute plus the
+  small reserve, so many addresses can no longer load the database without bound; they can still delay a new pairing.
+  Addresses that failed recently are now held back once all together reach 10 a minute (it was 30). Paired devices are
+  not affected, and a forwarded value that is not an IP address is no longer counted as a visitor of its own.
 - The keyboard focus stays on its row in the Agenda and on the board while the list reads again, for example after Claude
   has changed a task. It used to fall to the page.
 - Accepting an AI step's result while that step's actions are being reordered no longer fails with a database deadlock.
@@ -291,8 +295,8 @@ Everything in this section is on `main` and not in a release yet.
 - Work: an open AI plan is read again when a step is changed in the task's step list.
 - Work: when someone else changed who a task waits on while you did too, you now choose between the two, as for the
   other fields.
-- Suggestions: with large text, the card with several suggestions now grows instead of cutting rows, so that they can
-  still be approved from the card.
+- Suggestions: with large text, the card with several suggestions or fact cards now grows, up to about a phone screen,
+  before it cuts rows, so that more of them can be approved straight from the card.
 
 ## [0.3.0] - 2026-12-02
 

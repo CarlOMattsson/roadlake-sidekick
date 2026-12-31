@@ -217,6 +217,21 @@ describe("a group whose rows say what approving sets", () => {
     expect(more(/^Läs allt/)).toBeNull();
   });
 
+  it("cuts a group taller than a phone screen, however large the text", () => {
+    onTestFinished(() => {
+      document.documentElement.style.fontSize = "";
+    });
+    document.documentElement.style.fontSize = "24px";
+    const list = items
+      .slice(0, 3)
+      .map((item) => ({ ...item, sets: [note(400)] }));
+    render(<Harness list={list} card onApproveAll={vi.fn()} />);
+    expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: /^Läs allt/ })).toHaveLength(
+      3,
+    );
+  });
+
   it("keeps a cut row out of the group until it is opened, one at a time in a card", async () => {
     const user = userEvent.setup();
     const approve = vi.fn();

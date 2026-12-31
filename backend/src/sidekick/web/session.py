@@ -43,7 +43,8 @@ FAILURES_PER_CLIENT_PER_MINUTE: Final = 5
 FAILURES_PER_MINUTE: Final = 10
 RESERVE_PER_MINUTE: Final = 2
 # For all addresses together: a client with no recent failure passes the shared limit above, so
-# without this one many addresses would have no limit.
+# without this one many addresses would have no limit. Far below the pairing routes' limit, since a
+# sign-in code can be typed by hand and is much shorter than a pairing secret.
 MAXIMUM_FAILURES_PER_MINUTE: Final = 30
 _SECURE_COOKIE: Final = "__Host-sidekick"
 _LOOPBACK_COOKIE: Final = "sidekick"

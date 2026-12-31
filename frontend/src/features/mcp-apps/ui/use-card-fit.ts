@@ -13,6 +13,8 @@ const MAX_WHOLE_CARD = 480;
  * budget grows with larger text (`textGrowth`), so that the card grows rather than cutting what its button covers.
  */
 const MAX_WHOLE_GROUP = 440;
+/** The most that budget grows to: a taller group's card no longer fits a phone's screen, and its long rows are cut. */
+const MAX_GROWN_GROUP = 700;
 
 /**
  * How much more height the same words take than at the normal 16 px: larger text makes each line taller and breaks the
@@ -111,7 +113,7 @@ export function useGroupFit(
     (node: HTMLElement) => {
       const rows = [...node.querySelectorAll<HTMLElement>("[data-row]")];
       const drawn = rows.map((row) => row.dataset.row);
-      const max = MAX_WHOLE_GROUP * textGrowth();
+      const max = Math.min(MAX_WHOLE_GROUP * textGrowth(), MAX_GROWN_GROUP);
       const draw = (as: (i: number) => RowDrawn) => {
         rows.forEach((row, i) => (row.dataset.row = as(i)));
         return node.offsetHeight <= max;

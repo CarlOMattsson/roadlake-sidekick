@@ -16,7 +16,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
 from sidekick.api.app import create_app
-from sidekick.api.companion import PAIR_REQUEST_BUDGET, PAIR_STATUS_BUDGET
+from sidekick.api.companion import (
+    PAIR_REQUEST_BUDGET,
+    PAIR_RESERVE_PER_MINUTE,
+    PAIR_STATUS_BUDGET,
+)
 from sidekick.companion.cli import PRESETS
 from sidekick.companion.pairing_requests import (
     CODE_ALPHABET,
@@ -30,11 +34,13 @@ from sidekick.shared.persistence.models import CompanionPairingRow, CompanionPai
 from sidekick.shared.types import utc_now
 from tests.db import count_statements, database_factory
 from tests.support.companion import (
+    _frozen_pairing_clock,  # noqa: F401  (a fixture)
     bearer,
     companion_app,
     create_task,
     devices,
     owner,
+    paired_token,
 )
 from tests.support.companion_pairing import (
     PAIR,
@@ -479,6 +485,7 @@ def test_the_fifty_first_request_is_refused_also_when_they_arrive_together(
     assert stored_counts(app) == (MAX_REQUESTS_PER_WINDOW, 0, 0)
 
 
+@pytest.mark.usefixtures("frozen_pairing_clock")
 def test_spent_request_and_status_budgets_refuse_before_any_sql_and_leave_pair_alone() -> None:
     app = companion_app()
     user_id = owner(app)
@@ -500,6 +507,7 @@ def test_spent_request_and_status_budgets_refuse_before_any_sql_and_leave_pair_a
         assert claim(client, ticket.secret).status_code == 201
 
 
+@pytest.mark.usefixtures("frozen_pairing_clock")
 def test_a_waiting_watch_polls_freely_but_not_faster_than_twenty_a_minute() -> None:
     app = companion_app()
     desk(app).open(owner(app))
@@ -510,6 +518,48 @@ def test_a_waiting_watch_polls_freely_but_not_faster_than_twenty_a_minute() -> N
     assert [item.status_code for item in statuses[:20]] == [200] * 20
     assert statuses[20].status_code == 429
     assert 1 <= int(statuses[20].headers["retry-after"]) <= 3
+
+
+def _from_address(app: Any, number: int, path: str, body: dict[str, str]) -> int:
+    client = TestClient(app, client=(f"10.0.{number // 256}.{number % 256}", 4000))
+    return client.post(path, json={"pairing_secret": new_secret(), **body}).status_code
+
+
+@pytest.mark.usefixtures("frozen_pairing_clock")
+@pytest.mark.parametrize(
+    ("path", "body", "answer", "reserve"),
+    [
+        (PAIR, {}, 401, PAIR_RESERVE_PER_MINUTE),
+        (REQUESTS, {"label": WATCH_LABEL}, 409, PAIR_REQUEST_BUDGET[2]),
+        (STATUS, {}, 401, PAIR_STATUS_BUDGET[2]),
+    ],
+)
+def test_many_addresses_meet_a_limit_for_all_that_a_paired_device_never_meets(
+    path: str, body: dict[str, str], answer: int, reserve: int
+) -> None:
+    app = companion_app()
+    user_id = owner(app)
+    admitted = 300 + reserve
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id)
+        statuses = [_from_address(app, n, path, body) for n in range(admitted)]
+        assert statuses == [answer] * admitted
+        with count_statements(app.state.container.session_factory) as statements:
+            assert _from_address(app, admitted, path, body) == 429
+        assert statements == []
+        assert client.get("/companion/v1/work/today", headers=bearer(token)).status_code == 200
+
+
+@pytest.mark.usefixtures("frozen_pairing_clock")
+def test_right_codes_do_not_count_towards_the_limit_for_all() -> None:
+    app = companion_app()
+    user_id = owner(app)
+    with TestClient(app):
+        for number in range(40):
+            phone = TestClient(app, client=(f"203.0.113.{number}", 4000))
+            assert paired_token(phone, app, user_id)
+        statuses = [_from_address(app, n, PAIR, {}) for n in range(300)]
+    assert statuses == [401] * 300
 
 
 def test_a_disabled_owner_gets_no_device_at_any_step() -> None:

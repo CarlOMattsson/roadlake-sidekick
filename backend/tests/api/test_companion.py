@@ -7,7 +7,6 @@ import asyncio
 import logging
 import threading
 from datetime import UTC, datetime, timedelta
-from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -23,7 +22,6 @@ from sidekick.api.companion import (
     PAIR_FAILURES_PER_CLIENT_PER_MINUTE,
     PAIR_FAILURES_PER_MINUTE,
     PAIR_RESERVE_PER_MINUTE,
-    create_companion_router,
 )
 from sidekick.companion.persistence import CompanionDeviceStore
 from sidekick.companion.service import CompanionDeviceService
@@ -42,6 +40,7 @@ from tests.support.companion import (
     OWNER_SCOPES,
     TITLE,
     FixedClock,
+    _frozen_pairing_clock,  # noqa: F401  (a fixture)
     bearer,
     companion_app,
     create_task,
@@ -54,17 +53,6 @@ from tests.support.settings import make_settings
 
 # What one client address can fail before it is refused: its own budget plus the shared reserve.
 SAME_CLIENT_BUDGET = PAIR_FAILURES_PER_CLIENT_PER_MINUTE + PAIR_RESERVE_PER_MINUTE
-
-
-@pytest.fixture
-def frozen_pairing_clock(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Stop the pairing budgets from refilling in an app built after this fixture, so that how long
-    the requests of a test take never changes which of them are refused."""
-
-    monkeypatch.setattr(
-        "sidekick.api.app.create_companion_router",
-        partial(create_companion_router, clock=lambda: 0.0),
-    )
 
 
 @pytest.mark.integration

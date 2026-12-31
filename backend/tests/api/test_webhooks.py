@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -13,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from sidekick.api.webhooks import create_webhooks_router
 from sidekick.shared.auth import COMPANION_SCOPES, TOKEN_SCOPES
 from sidekick.shared.persistence.models import ActivityEntryRow, AuditEventRow
 from sidekick.webhooks.store import WebhookTokenStore
@@ -364,7 +366,14 @@ def test_a_retry_with_the_same_key_answers_the_first_answer_and_writes_once() ->
 
 
 @pytest.mark.integration
-def test_each_token_has_its_own_rate_limit_and_a_refused_call_writes_nothing() -> None:
+def test_each_token_has_its_own_rate_limit_and_a_refused_call_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Nothing refills during the test, so how long it takes never changes what is refused.
+    monkeypatch.setattr(
+        "sidekick.api.app.create_webhooks_router",
+        partial(create_webhooks_router, clock=lambda: 0.0),
+    )
     app = webhook_app()
     user_id = owner(app)
     new_list(app, user_id)

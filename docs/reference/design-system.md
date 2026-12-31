@@ -409,12 +409,12 @@ voice mode answers, one confirmation covers at most three, and the rest are coun
 högst 3 åt gången"). A suspicious or unsure suggestion is never in it. Under each name a muted line says what else
 approving sets ("Förfaller: fre 27 nov · Projekt: Köket"). **The button covers only what the owner can read.** Where
 the group fits its card (measured) every row stands whole. Where it does not, a name is cut after two lines and the
-muted line after one, and a row with a cut text is out of the group, its box empty, with "Läs allt för att ta med"
-under it; opening it takes it in, and it stays in when it is closed ("Visa mindre"; then "Läst · Visa igen" stands
-under it). Inline one row is open at a time and the card stays under 560: a row that would not fit has "Granska ›" to
-its detail instead, as has one whose content the list does not say whole (over 1 000 characters, a project that is
-gone, a field the app does not know). At large text the height budget grows with the text size: the card grows past 560
-rather than cutting what the button covers.
+muted line after one, and a row with a cut text is out of the group, its box empty, with "Läs allt för att ta med" under
+it; opening it takes it in, and it stays in when it is closed ("Visa mindre"; then "Läst · Visa igen" stands under it).
+Inline one row is open at a time and the card stays under 560: a row that would not fit has "Granska ›" to its detail
+instead, as has one whose content the list does not say whole (over 1 000 characters, a project that is gone, a field
+the app does not know). At large text the height budget grows with the text size, up to about one phone screen: the card
+grows past 560 rather than cutting what the button covers, and past that screen the long rows are cut.
 
 **Automation card.** Inline an automation is a summary: its purpose, when it runs and what it reads, and while it waits
 for approval how it handles its suggestions (the one emphasised line) and its limits. It has no Godkänn: an approval

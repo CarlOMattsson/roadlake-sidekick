@@ -19,6 +19,7 @@ from sidekick.api.body_limits import RequestBodyLimitMiddleware
 from sidekick.api.change_source import OwnerAppChangeSource
 from sidekick.api.companion import CompanionProblem
 from sidekick.api.companion_tools import MAX_TOOL_BODY_BYTES
+from sidekick.api.failed_auth import RememberPeerMiddleware
 from sidekick.api.ingress_problem import problem_response
 from sidekick.api.unexpected_errors import UnexpectedErrorMiddleware
 from sidekick.composition import SessionFactory, create_container
@@ -104,6 +105,7 @@ def create_web_app(
         app.add_middleware(
             ProxyHeadersMiddleware, trusted_hosts=list(resolved.web_trusted_proxy_list)
         )
+        app.add_middleware(RememberPeerMiddleware)
 
     install_exception_handlers(app)
     app.add_exception_handler(CompanionProblem, _refused)

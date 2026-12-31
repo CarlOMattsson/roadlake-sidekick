@@ -10,8 +10,8 @@ validity is only known after the exchange. Three layers keep that from happening
 
 - a budget per client address. A client that has spent its own is refused, whatever the others do;
 - a global budget on top, which only gates clients that have failed recently. A client with no
-  recent failures (its bucket is full) is let in even when the global budget is spent, so an
-  attack spread over many addresses cannot lock out an owner on another address;
+  recent failures (its bucket is full) is let in even when the global budget is spent, so a few
+  addresses that keep failing cannot lock out an owner on another address;
 - a small reserve, taken only when the two above refuse. Behind a tunnel or proxy every visitor
   has the same peer address (no forwarded header is trusted), so there the owner shares the
   attacker's client budget and the reserve is what lets a few attempts through. A sustained
@@ -20,7 +20,9 @@ validity is only known after the exchange. Three layers keep that from happening
 
 A budget may also have a total limit. The global budget lets a client with no recent failures
 through, so it does not bound a caller with many addresses; the total limit does, for every client
-alike, and only the reserve is outside it.
+alike, and only the reserve is outside it. Every unauthenticated budget of the app (300 a minute)
+and of the browser workspace (30) has one. A success gives its place back, so only failures count
+towards it. A caller with enough addresses to spend it can still delay a new pairing.
 
 Clients are tracked in memory for the process only, bounded, and never logged.
 
@@ -39,8 +41,11 @@ from uuid import UUID
 from sidekick.api.public_surface import TokenBucket
 
 DEFAULT_FAILURES_PER_CLIENT_PER_MINUTE = 10
-DEFAULT_FAILURES_GLOBAL_PER_MINUTE = 30
+DEFAULT_FAILURES_GLOBAL_PER_MINUTE = 10
 DEFAULT_RESERVE_PER_MINUTE = 3
+# The total limit of the pairing routes. Their secrets have 256 bits, so it guards the database, not
+# the secret, and is high: a low one lets a few strangers keep the owner out.
+PAIRING_MAXIMUM_FAILURES_PER_MINUTE = 300
 MAX_TRACKED_CLIENTS = 4096
 # At most 50 requests are stored at a time, so this many waiting devices are never reached in use.
 MAX_TRACKED_REQUESTS = 256

@@ -6,12 +6,15 @@ code, and a client that keeps failing must still be stopped.
 
 from uuid import UUID
 
+import pytest
+
 from sidekick.api.pairing_budget import (
     DEFAULT_FAILURES_GLOBAL_PER_MINUTE,
     DEFAULT_FAILURES_PER_CLIENT_PER_MINUTE,
     DEFAULT_RESERVE_PER_MINUTE,
     MAX_TRACKED_CLIENTS,
     MAX_TRACKED_REQUESTS,
+    PAIRING_MAXIMUM_FAILURES_PER_MINUTE,
     PairingBudget,
     PollBudget,
 )
@@ -162,3 +165,23 @@ def test_a_success_and_a_refusal_give_the_total_limit_nothing_to_keep() -> None:
     # Refused by the total: the client's own budget is not charged for it.
     assert all(budget.admit("203.0.113.1") is None for _ in range(10))
     assert budget._clients["203.0.113.1"].available() == 5
+
+
+@pytest.mark.parametrize("strangers", [5, 20])
+def test_strangers_that_keep_failing_do_not_stop_an_owner_on_a_clean_address(
+    strangers: int,
+) -> None:
+    clock = Clock()
+    budget = PairingBudget(clock=clock, total_limit=PAIRING_MAXIMUM_FAILURES_PER_MINUTE)
+    refused = []
+    for second in range(300):
+        for index in range(strangers):
+            budget.admit(f"203.0.113.{index}")
+        if second % 7 == 0:
+            reservation = budget.admit("198.51.100.77")
+            if reservation is None:
+                refused.append(second)
+            else:
+                reservation.refund()
+        clock.now += 1.0
+    assert refused == []

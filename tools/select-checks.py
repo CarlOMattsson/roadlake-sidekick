@@ -50,6 +50,13 @@ import: the full gate before a push is what catches the rest.
   read repository files by path (those that import tests/helpers/source-files), which no import graph
   shows. Lint, formatting and `tsc -b` still cover everything.
 
+- The browser specs of the integration run follow the rooms (ROOM_SPEC_PREFIXES). A changed source file
+  selects every spec of the room folder it lies in, and of the rooms that import it, directly or through
+  other files of frontend/src (imports of types only carry nothing into the bundle and are not followed).
+  A file that more than SHARED_ROOMS_IN_FULL rooms import selects the main spec of each instead, and one
+  that the shell around the rooms draws (it reaches the entry of the MCP App without passing a room) the
+  main spec of every room; a note names those rooms. Their other specs run in the full run.
+
 Usage:
     tools/select-checks.py [--base REF] [--root DIR] [--integration]
 
@@ -63,8 +70,9 @@ Prints one tab-separated record per line:
     flake-test    <path>       (a backend test file the change adds or edits)
     flake-vitest  <path>       (a Vitest file the change adds or edits, run by `npm test`)
     vitest        <path>       (with `stage frontend some`: a path relative to frontend/ for `vitest related`)
-    playwright    <name> <reason>  (an MCP App spec the change adds or edits, or one of the room whose source it changes (ROOM_SPEC_PREFIXES):
-                  the integration run runs it besides its smoke set)
+    playwright    <name> <reason>  (an MCP App spec the change adds or edits, one of the room whose source it changes, or
+                  one of a room that imports changed shared code: the integration run runs it besides its smoke set)
+    note          <text>       (what the integration run leaves to the full run)
 Paths are relative to the repository root. Exit code 0 = a plan, 2 = git or the base failed.
 Uses only the standard library.
 """
@@ -74,6 +82,7 @@ from __future__ import annotations
 import argparse
 import ast
 import fnmatch
+import posixpath
 import re
 import subprocess
 import sys
@@ -584,17 +593,44 @@ ROOM_SPEC_PREFIXES: Mapping[str, tuple[str, ...]] = {
     "mcp-apps": (),
     "shopping-app": ("shopping-",),
     "start-app": (
+        # The first prefix names the room's main spec (main_spec_name).
         "start-home-",
         "next-step-",
         "priorities-",
         "suggestions-",
         "automations-",
         "review-",
+        "lighter-day-",
+        # The facts that a saved page proposes are drawn by the review in Start.
+        "library-",
     ),
-    "work-app": ("work-", "agenda-", "board-", "contact-edit-", "review-", "tags-"),
+    "work-app": (
+        "work-",
+        "agenda-",
+        "board-",
+        "contact-edit-",
+        "review-",
+        "tags-",
+        "triage-",
+    ),
 }
 #: Specs that no room selects: the CPU-throttled perf measurements belong to the full run.
 ROOM_SPEC_EXCLUDED = ("perf-mcp-app.spec.ts",)
+#: The source that the browser specs draw, and the file the MCP App is built from.
+FRONTEND_SOURCE = "frontend/src"
+SHELL_ENTRY = f"{FEATURES_DIR}/mcp-apps/sidekick-entry.tsx"
+#: A shared file that at most this many rooms import selects all their specs; with more, one spec each,
+#: since a change to what nearly every view imports would otherwise run nearly every spec.
+SHARED_ROOMS_IN_FULL = 2
+#: A static import or export from another module, a bare import (CSS @import too) and a lazy import().
+IMPORT = re.compile(
+    r"""^\s*(?:import|export)\b(?P<clause>[^'";]*?)\bfrom\s*["'](?P<source>[^"']+)["']"""
+    r"""|^\s*@?import\s+["'](?P<bare>[^"']+)["']"""
+    r"""|\bimport\(\s*["'](?P<lazy>[^"']+)["']""",
+    re.MULTILINE,
+)
+#: Comments on lines of their own, which may hold quotes that would end an import early.
+COMMENT_LINES = re.compile(r"^\s*//[^\n]*|^\s*/\*.*?\*/", re.MULTILINE | re.DOTALL)
 
 
 def room_of(path: str) -> str | None:
@@ -620,9 +656,124 @@ def room_spec_names(room: str, names: Iterable[str]) -> list[str]:
     )
 
 
-def playwright_targets(changed: Sequence[str], root: Path) -> list[tuple[str, str]]:
-    """(spec file name, reason) for the MCP App specs the integration run adds: the spec files the change adds or
-    edits, then the specs of each room whose source it changes. Deleted files are left out; a spec is listed once."""
+def _types_only(clause: str) -> bool:
+    """Whether an import or export clause takes only types, which the build removes."""
+
+    clause = clause.strip()
+    if re.match(r"type\b(?!\s*(,|$))", clause):
+        return True
+    if not (clause.startswith("{") and clause.endswith("}")):
+        return False
+    names = [name.strip() for name in clause[1:-1].split(",") if name.strip()]
+    return bool(names) and all(name.startswith("type ") for name in names)
+
+
+def frontend_importers(root: Path) -> dict[str, set[str]]:
+    """Source file under frontend/src (repository-relative) -> the files there that import it at run time."""
+
+    base = root / FRONTEND_SOURCE
+    files = {
+        file.relative_to(root).as_posix(): file
+        for file in base.rglob("*")
+        if file.suffix in (".ts", ".tsx", ".css") and file.is_file()
+    }
+    importers: dict[str, set[str]] = {}
+    for path, file in files.items():
+        text = COMMENT_LINES.sub("", file.read_text(encoding="utf-8", errors="replace"))
+        for match in IMPORT.finditer(text):
+            if match["source"] and _types_only(match["clause"]):
+                continue
+            name = match["source"] or match["bare"] or match["lazy"]
+            if name.startswith("@/"):
+                target = f"{FRONTEND_SOURCE}/{name[2:]}"
+            elif name.startswith("."):
+                target = posixpath.normpath(f"{posixpath.dirname(path)}/{name}")
+            else:
+                continue
+            for suffix in ("", ".ts", ".tsx", ".css", "/index.ts", "/index.tsx"):
+                if target + suffix in files:
+                    importers.setdefault(target + suffix, set()).add(path)
+                    break
+    return importers
+
+
+def _spec_room(path: str) -> str | None:
+    """The room with specs of its own that a source file lies in (the shared host has none)."""
+
+    room = room_of(path)
+    return room if room is not None and ROOM_SPEC_PREFIXES.get(room) else None
+
+
+def _reached(
+    path: str, importers: Mapping[str, set[str]], *, through_rooms: bool
+) -> set[str]:
+    """The file and every file that imports it, directly or through others. Without `through_rooms`
+    the walk ends at a room, so that what it then reaches is the shell's own."""
+
+    seen = {path}
+    queue = [path]
+    while queue:
+        file = queue.pop()
+        if not through_rooms and _spec_room(file):
+            continue
+        for importer in importers.get(file, set()) - seen:
+            seen.add(importer)
+            queue.append(importer)
+    return seen
+
+
+def shared_view_rooms(
+    changed: Sequence[str], root: Path
+) -> tuple[dict[str, str], dict[str, str]]:
+    """(rooms whose specs all run, rooms whose main spec runs), each with the changed file that
+    reaches it through its imports. The folder a file lies in is playwright_targets' own rule."""
+
+    sources = [
+        path
+        for path in changed
+        if path.startswith(f"{FRONTEND_SOURCE}/")
+        and not path.endswith(".d.ts")
+        and (root / path).is_file()
+    ]
+    full: dict[str, str] = {}
+    main: dict[str, str] = {}
+    if not sources:
+        return full, main
+    importers = frontend_importers(root)
+    every = [room for room, prefixes in ROOM_SPEC_PREFIXES.items() if prefixes]
+    for path in sources:
+        rooms = {
+            room
+            for file in _reached(path, importers, through_rooms=True)
+            if (room := _spec_room(file)) and room != _spec_room(path)
+        }
+        few = len(rooms) <= SHARED_ROOMS_IN_FULL
+        for room in sorted(rooms):
+            (full if few else main).setdefault(room, path)
+        if SHELL_ENTRY in _reached(path, importers, through_rooms=False):
+            for room in every:
+                main.setdefault(room, path)
+    return full, {room: path for room, path in main.items() if room not in full}
+
+
+def main_spec_name(room: str) -> str:
+    return f"{ROOM_SPEC_PREFIXES[room][0]}mcp-app.spec.ts"
+
+
+def _spec_names(root: Path) -> list[str]:
+    e2e = root / E2E_DIR
+    if not e2e.is_dir():
+        return []
+    return [path.name for path in e2e.iterdir() if path.is_file()]
+
+
+def playwright_plan(
+    changed: Sequence[str], root: Path
+) -> tuple[list[tuple[str, str]], list[str]]:
+    """The MCP App specs the integration run adds, as (spec file name, reason), and notes on what it
+    leaves out. The specs: those the change adds or edits, those of each room whose source it changes,
+    then those of the rooms that import changed files (shared_view_rooms). Deleted files are left out;
+    a spec is listed once."""
 
     chosen: dict[str, str] = {}
     for path in changed:
@@ -634,17 +785,34 @@ def playwright_targets(changed: Sequence[str], root: Path) -> list[tuple[str, st
         room = room_of(path)
         if room is not None:
             evidence.setdefault(room, path)
-    if evidence:
-        e2e = root / E2E_DIR
-        names = (
-            [path.name for path in e2e.iterdir() if path.is_file()]
-            if e2e.is_dir()
-            else []
+    names = _spec_names(root)
+    for room, path in sorted(evidence.items()):
+        for name in room_spec_names(room, names):
+            chosen.setdefault(name, f"room {room} changed ({path})")
+    full, main_only = shared_view_rooms(changed, root)
+    for room, path in sorted(full.items()):
+        for name in room_spec_names(room, names):
+            chosen.setdefault(name, f"room {room} imports {path}")
+    for room, path in sorted(main_only.items()):
+        name = main_spec_name(room)
+        if name in names:
+            chosen.setdefault(name, f"main spec of {room}, which draws {path}")
+    left = {
+        room: len(set(room_spec_names(room, names)) - set(chosen))
+        for room in sorted(main_only)
+    }
+    rooms = ", ".join(f"{room} ({count})" for room, count in left.items() if count)
+    notes = []
+    if rooms:
+        notes.append(
+            f"shared view code reaches many rooms or the shell ({min(main_only.values())}): beyond "
+            f"their main spec and the smoke set, specs are left to the full run for {rooms}"
         )
-        for room, path in sorted(evidence.items()):
-            for name in room_spec_names(room, names):
-                chosen.setdefault(name, f"room {room} changed ({path})")
-    return list(chosen.items())
+    return list(chosen.items()), notes
+
+
+def playwright_targets(changed: Sequence[str], root: Path) -> list[tuple[str, str]]:
+    return playwright_plan(changed, root)[0]
 
 
 def frontend_related(
@@ -791,10 +959,9 @@ def plan_lines(
     backend, vitest = flake_targets(changed, root)
     lines += [f"flake-test\t{path}" for path in backend]
     lines += [f"flake-vitest\t{path}" for path in vitest]
-    lines += [
-        f"playwright\t{name}\t{reason}"
-        for name, reason in playwright_targets(changed, root)
-    ]
+    specs, notes = playwright_plan(changed, root)
+    lines += [f"playwright\t{name}\t{reason}" for name, reason in specs]
+    lines += [f"note\t{text}" for text in notes]
     return lines
 
 

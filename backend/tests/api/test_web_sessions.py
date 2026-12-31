@@ -49,6 +49,12 @@ def _sql(app: Any, statement: str, **values: Any) -> list[tuple[Any, ...]]:
     return app.state.container.tasks.store.transaction(run)
 
 
+def _freeze_sign_in_budget(app: Any) -> None:
+    """Nothing refills during the test, so how long it takes never changes what is refused."""
+
+    app.state.web_sign_in_budget = sign_in_budget(lambda: 0.0)
+
+
 def _enter(client: TestClient, code: str) -> Any:
     return client.post("/session", headers=WRITE_HEADERS, json={"code": code})
 
@@ -151,6 +157,7 @@ def test_a_disabled_owner_can_neither_sign_in_nor_stay_signed_in() -> None:
 def test_guessing_is_limited() -> None:
     app = web_app()
     user_id = web_owner(app)
+    _freeze_sign_in_budget(app)
     with browser(app) as client:
         answers = [_enter(client, "BCDF-BCDF-BCDF") for _ in range(8)]
         assert [answer.status_code for answer in answers] == [401] * 7 + [429]
@@ -174,6 +181,7 @@ def _from(app: Any, peer: str) -> TestClient:
 def test_behind_a_trusted_proxy_each_visitor_has_its_own_limit() -> None:
     app = web_app(web_trusted_proxies=PROXY)
     user_id = web_owner(app)
+    _freeze_sign_in_budget(app)
     with _from(app, PROXY) as proxy:
         assert [_guess(proxy, "203.0.113.7") for _ in range(8)] == [401] * 7 + [429]
         # What a visitor puts in the header itself stands to the left of what the proxy adds.
@@ -187,6 +195,7 @@ def test_behind_a_trusted_proxy_each_visitor_has_its_own_limit() -> None:
 def test_a_forged_header_from_another_peer_changes_nothing(trusted: str) -> None:
     app = web_app(web_trusted_proxies=trusted)
     web_owner(app)
+    _freeze_sign_in_budget(app)
     with _from(app, "172.18.0.9") as client:
         answers = [_guess(client, f"203.0.113.{number}") for number in range(8)]
     assert answers == [401] * 7 + [429]
@@ -195,11 +204,22 @@ def test_a_forged_header_from_another_peer_changes_nothing(trusted: str) -> None
 def test_many_addresses_behind_a_trusted_proxy_still_meet_a_limit_for_all() -> None:
     app = web_app(web_trusted_proxies=PROXY)
     web_owner(app)
-    app.state.web_sign_in_budget = sign_in_budget(lambda: 0.0)  # nothing refills during the test
+    _freeze_sign_in_budget(app)
     with _from(app, PROXY) as proxy:
         answers = [_guess(proxy, f"203.0.113.{number}") for number in range(40)]
     # The 30 for all addresses and the reserve of 2.
     assert answers == [401] * 32 + [429] * 8
+
+
+def test_a_forwarded_value_that_is_no_address_is_not_counted_on_its_own() -> None:
+    app = web_app(web_trusted_proxies=PROXY)
+    web_owner(app)
+    _freeze_sign_in_budget(app)
+    with _from(app, PROXY) as proxy:
+        answers = [_guess(proxy, f"visitor-{number}") for number in range(4)]
+        # Counted as the proxy's own address, with the requests that forward nothing.
+        answers += [_enter(proxy, "BCDF-BCDF-BCDF").status_code for _ in range(4)]
+    assert answers == [401] * 7 + [429]
 
 
 # --- the cookie ---------------------------------------------------------------------------------

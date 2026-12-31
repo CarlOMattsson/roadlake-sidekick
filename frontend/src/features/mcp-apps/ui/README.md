@@ -316,13 +316,13 @@ else than an approval (the facts that become cards: "Skapa 2 kort"), and `action
 `sets` is what approving an item sets besides its label ("Förfaller: fre 27 nov", a fact's answer), and the group then
 covers only rows whose text can be read. It is measured (`useGroupFit`): whole rows where the group fits, else short
 ones, where a cut row is out of the group until it is opened ("Läs allt för att ta med"). The height a group may take
-grows with larger text, so that the card grows rather than cutting what the button covers. In a `card` one row is open
-at a time, and a row that was read and is cut again beside it stays in, with "Läst · Visa igen" under it. One that
-would make the card too high has "Granska ›" (`onReview`) instead, as has a row with `sets: null` (the caller does not
-hold all of it). Without `onReview` a long row opens in place whatever its height, and an unknown one stays out of the
-group. What was read is kept by the row's text, so a changed row is read again. `onApproveAll` gets only the rows in
-the group: a caller that drops the others tells those taken out (`excluded`) from those not read yet, which stay
-undecided.
+grows with larger text, so that the card grows rather than cutting what the button covers, but only up to about one
+phone screen: past that the long rows are cut. In a `card` one row is open at a time, and a row that was read and is cut
+again beside it stays in, with "Läst · Visa igen" under it. One that would make the card too high has "Granska ›"
+(`onReview`) instead, as has a row with `sets: null` (the caller does not hold all of it). Without `onReview` a long row
+opens in place whatever its height, and an unknown one stays out of the group. What was read is kept by the row's text,
+so a changed row is read again. `onApproveAll` gets only the rows in the group: a caller that drops the others tells
+those taken out (`excluded`) from those not read yet, which stay undecided.
 
 ```ts
 <TrustNote state: "unsure" | "suspicious"  reason?  locale  title?  flow?: "block" | "run" />

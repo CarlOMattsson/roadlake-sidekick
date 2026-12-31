@@ -38,6 +38,7 @@ import math
 import secrets
 from collections import deque
 from collections.abc import Callable
+from ipaddress import ip_address
 from time import monotonic
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -60,6 +61,8 @@ KNOWN_TOKEN_SECONDS = 3600.0
 # Set on the ASGI scope for a request whose bearer token the application verified within the hour,
 # so later ingress layers (the request-buffer cap) can tell the owner's traffic from the unknown.
 VERIFIED_BEARER_SCOPE_KEY = "sidekick.verified_bearer"
+# The connection's own `client`, kept where a proxy-header middleware may replace it.
+PEER_SCOPE_KEY = "sidekick.peer"
 # A refusal is logged at most once per this many seconds; every one is still counted as telemetry.
 LOG_INTERVAL_SECONDS = 60.0
 
@@ -246,8 +249,30 @@ class FailedAuthLimitMiddleware:
         )
 
 
-def client_address(scope: Scope) -> str:
-    """The peer address of this request (the one the transport reports; no header is trusted)."""
+class RememberPeerMiddleware:
+    """Keeps the connection's own address; add it outside the one that reads forwarded headers."""
 
-    client = scope.get("client")
-    return str(client[0]) if client else "unknown"
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            scope[PEER_SCOPE_KEY] = scope.get("client")
+        await self.app(scope, receive, send)
+
+
+def client_address(scope: Scope) -> str:
+    """The address this request is counted for, as an IP address in one spelling.
+
+    No header is read here, but behind a trusted proxy `client` already holds what the proxy
+    forwarded, which may be any text. Such a value is not used as a key: the connection's own
+    address is, where it was kept, and otherwise all of them are counted as one.
+    """
+
+    for client in (scope.get("client"), scope.get(PEER_SCOPE_KEY)):
+        if client:
+            try:
+                return str(ip_address(str(client[0]).partition("%")[0]))
+            except ValueError:
+                continue
+    return "unknown"

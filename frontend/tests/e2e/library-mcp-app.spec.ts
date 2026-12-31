@@ -562,12 +562,47 @@ for (const width of [320, 375, 412])
       await shot(page, app, `facts-longest-${width}-${locale}`);
     });
 
-for (const [name, result, locale] of [
-  ["short", proposal, "sv"],
-  ["long", longProposal, "en"],
-  ["longest", longestProposal, "sv"],
+// At 150 % text a card may pass 560, and a group whose rows fit a phone screen whole stands whole. So each case says how
+// many rows must be read first and what the button then covers.
+for (const { name, result, locale, widths, unread, covered, create } of [
+  {
+    name: "short",
+    result: proposal,
+    locale: "sv",
+    widths: [320, 375, 412],
+    unread: 0,
+    covered: 3,
+    create: "Skapa 3 kort",
+  },
+  {
+    name: "long",
+    result: longProposal,
+    locale: "en",
+    widths: [320, 375, 412],
+    unread: 3,
+    covered: 1,
+    create: "Create 1 card",
+  },
+  {
+    name: "longest",
+    result: longestProposal,
+    locale: "sv",
+    widths: [320],
+    unread: 1,
+    covered: 1,
+    create: "Skapa 1 kort",
+  },
+  {
+    name: "longest",
+    result: longestProposal,
+    locale: "sv",
+    widths: [375, 412],
+    unread: 0,
+    covered: 1,
+    create: "Skapa 1 kort",
+  },
 ] as const)
-  for (const width of [320, 375, 412])
+  for (const width of widths)
     test(`the ${name} facts at 150 % text cut nothing beside the button (${width})`, async ({
       page,
     }) => {
@@ -582,11 +617,16 @@ for (const [name, result, locale] of [
       const read = app.getByRole("button", {
         name: /^(Läs allt för att ta med|Read all to include): /,
       });
-      if (await read.count()) await read.first().click();
+      await expect(read).toHaveCount(unread);
+      if (unread) await read.first().click();
       await expect(
-        app.getByRole("button", { name: /^(Skapa|Create) [12] (kort|card)/ }),
+        app.getByRole("button", { name: create, exact: true }),
       ).toBeVisible();
-      await expect(app.getByText(result.facts[0]!.answer)).toBeVisible();
+      await expect(app.getByRole("button", { pressed: true })).toHaveCount(
+        covered,
+      );
+      for (const fact of result.facts.slice(0, covered))
+        await expect(app.getByText(fact.answer)).toBeVisible();
       await nothingCut();
       await sound(page, app);
       await shot(page, app, `facts-${name}-${width}-150-open`);

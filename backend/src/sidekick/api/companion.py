@@ -145,6 +145,7 @@ from sidekick.api.pairing_budget import (
     DEFAULT_FAILURES_GLOBAL_PER_MINUTE,
     DEFAULT_FAILURES_PER_CLIENT_PER_MINUTE,
     DEFAULT_RESERVE_PER_MINUTE,
+    PAIRING_MAXIMUM_FAILURES_PER_MINUTE,
     PairingBudget,
     PollBudget,
 )
@@ -182,10 +183,11 @@ PAIR_FAILURES_PER_CLIENT_PER_MINUTE = DEFAULT_FAILURES_PER_CLIENT_PER_MINUTE
 PAIR_FAILURES_PER_MINUTE = DEFAULT_FAILURES_GLOBAL_PER_MINUTE
 PAIR_RESERVE_PER_MINUTE = DEFAULT_RESERVE_PER_MINUTE
 # The requests a watch makes before it is paired. Each route has a budget of its own (per client,
-# for all clients, reserve; a minute), so neither can spend the one of `/pair`. Asking to be paired
-# is never refunded; a status answer is, so a watch that polls every five seconds spends nothing.
+# for clients that failed recently, reserve; a minute), so neither can spend the one of `/pair`.
+# Asking to be paired is never refunded; a status answer is, so a watch that polls every five
+# seconds spends nothing. All three routes also have the total limit, for every client together.
 PAIR_REQUEST_BUDGET = (5, 10, 2)
-PAIR_STATUS_BUDGET = (10, 30, 3)
+PAIR_STATUS_BUDGET = (10, 10, 3)
 PAIR_POLLS_PER_MINUTE = 20
 MAX_TASK_BODY_BYTES = 4096
 _NO_STORE = {"Cache-Control": "no-store"}
@@ -659,11 +661,18 @@ def create_companion_router(
     """The companion routes, with this app's own pairing rate limit."""
 
     router = CompanionRouter()
-    failed_pairings = PairingBudget(
-        PAIR_FAILURES_PER_CLIENT_PER_MINUTE,
-        PAIR_FAILURES_PER_MINUTE,
-        PAIR_RESERVE_PER_MINUTE,
-        clock,
+
+    def pairing_budget(per_client: int, global_limit: int, reserve: int) -> PairingBudget:
+        return PairingBudget(
+            per_client,
+            global_limit,
+            reserve,
+            clock,
+            total_limit=PAIRING_MAXIMUM_FAILURES_PER_MINUTE,
+        )
+
+    failed_pairings = pairing_budget(
+        PAIR_FAILURES_PER_CLIENT_PER_MINUTE, PAIR_FAILURES_PER_MINUTE, PAIR_RESERVE_PER_MINUTE
     )
     # Additive: an older app reads `device` and ignores this field.
     enabled_rooms = list(ordered(rooms))
@@ -688,8 +697,8 @@ def create_companion_router(
     add_device_routes(router, failed_pairings, enabled_rooms)
     add_pairing_request_routes(
         router,
-        request_budget=PairingBudget(*PAIR_REQUEST_BUDGET, clock),
-        status_budget=PairingBudget(*PAIR_STATUS_BUDGET, clock),
+        request_budget=pairing_budget(*PAIR_REQUEST_BUDGET),
+        status_budget=pairing_budget(*PAIR_STATUS_BUDGET),
         polls=PollBudget(PAIR_POLLS_PER_MINUTE, clock),
     )
     add_push_routes(router)

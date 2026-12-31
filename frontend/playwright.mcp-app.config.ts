@@ -3,8 +3,9 @@ import { defineConfig } from "@playwright/test";
 // Specs are parallel by default: each test owns its page and fakes. The CPU-throttled perf spec
 // runs alone in the "perf" project after everything else. PW_WORKERS=1 gives a sequential run.
 // The integration run (PW_SET=integrate, see tools/check-all.sh --integrate) runs the smoke set below and the specs that
-// the change itself adds or edits, and the specs of the rooms it changes (PW_EXTRA_SPECS, a comma-separated list of file names
-// or paths that tools/select-checks.py makes and check-all.sh merges with the environment; an unlisted name stops the run):
+// the change itself adds or edits, and the specs of the rooms it changes or that import changed code (PW_EXTRA_SPECS, a
+// comma-separated list of file names or paths that tools/select-checks.py makes and check-all.sh merges with the
+// environment; an unlisted name stops the run):
 // one or two specs per room, the approval flows, the accessibility scan and the cross-room navigation. The unit tests
 // (Vitest related) cover the views that a change touches; this run shows that the bundle that ships still opens, navigates and
 // approves. The full run (nightly, before a push or a release) runs every spec: the layout and appearance measurements

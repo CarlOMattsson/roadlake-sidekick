@@ -77,5 +77,5 @@ docker compose --env-file selfhost.env exec -T api python -m sidekick.companion.
 | `409` `pairing_closed` on the watch's request | The 10 minutes have passed, or a device was just approved. Run `open` again. |
 | "No waiting device has that code" | The code is mistyped or has expired, or `open` was run again after the watch asked. Start again on the watch. |
 | "Another owner has pairing open" | The server has several owners and one of them is pairing. Wait the minutes it says. |
-| `429` on the watch's request | Too many calls. The pairing paths answer anybody, so junk calls from others can use up the limit for a while. Wait the seconds in `Retry-After` and try again. If the window is full (50 requests), run `open` again. Devices that are already paired are not affected. |
+| `429` on the watch's request | Too many calls. The pairing paths answer anybody, so junk calls from others can use up the limit for a while, also the one of 300 a minute for all addresses together. Many addresses can still delay a new pairing. Wait the seconds in `Retry-After` and try again. If the window is full (50 requests), run `open` again. Devices that are already paired are not affected. |
 | `404` on the watch's request | `SIDEKICK_COMPANION_ENABLED` is not `true`, or the proxy does not forward the paths. |

@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from datetime import datetime
+from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from sidekick.api.app import create_app
+from sidekick.api.companion import create_companion_router
 from sidekick.companion.service import CompanionDeviceService
 from sidekick.shared.auth import MCP_SCOPES
 from sidekick.shared.rooms import DEFAULT_ENABLED_ROOMS
@@ -21,6 +24,17 @@ TITLE = "Ring tandläkaren companion-hemlig-titel"
 
 
 OWNER_SCOPES = frozenset(MCP_SCOPES)
+
+
+@pytest.fixture(name="frozen_pairing_clock")
+def _frozen_pairing_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stop the pairing budgets from refilling in an app built after this fixture, so that how long
+    the requests of a test take never changes which of them are refused."""
+
+    monkeypatch.setattr(
+        "sidekick.api.app.create_companion_router",
+        partial(create_companion_router, clock=lambda: 0.0),
+    )
 
 
 def companion_app(enabled_rooms: str = DEFAULT_ENABLED_ROOMS, **settings: object) -> FastAPI:

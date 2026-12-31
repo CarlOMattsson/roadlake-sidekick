@@ -98,7 +98,8 @@
 # time (--parallel; the groups are in PARALLEL_GROUPS below), without the second pass of the unit tests in the Los Angeles time
 # zone, with a smoke set of the browser specs instead of all of them (SMOKE in frontend/playwright.mcp-app.config.ts: one or two
 # specs per room, the approvals, the accessibility scan and the navigation, besides the specs that the change itself adds or
-# edits, and the specs of the rooms whose source it changes (ROOM_SPEC_PREFIXES in tools/select-checks.py; the run logs each one
+# edits, and the specs of the rooms whose source it changes or whose views import a changed file (ROOM_SPEC_PREFIXES in
+# tools/select-checks.py; a file that more than two rooms or the shell draws runs one spec per room; the run logs each spec
 # with its reason, and PW_EXTRA_SPECS from the environment is merged in, each spec once), without the perf measurements, without
 # lint, formatting and ShellCheck of the export in the published-tree stage (the files that only the export has are still
 # format-checked), with the backend selection narrowed for lines added to composition.py and the error codes
@@ -376,6 +377,7 @@ if [ "$CHANGED" -eq 1 ]; then
       flake-vitest) FLAKE_VITEST+=("${first#frontend/}") ;;
       vitest) FRONTEND_RELATED+=("$first") ;;
       playwright) PLAYWRIGHT_EXTRA+=("$first"); PLAYWRIGHT_WHY+=("$second") ;;
+      note) [ "$INTEGRATE" -eq 0 ] || echo "check-all: $first" ;;
       *) die "unexpected line from tools/select-checks.py: $kind" ;;
     esac
   done <<<"$plan_output"
