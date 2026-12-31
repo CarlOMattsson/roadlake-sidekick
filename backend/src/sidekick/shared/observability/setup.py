@@ -66,6 +66,9 @@ SAFE_LOG_FIELDS = frozenset(
         # Never a token, pairing secret, device label, task id, title or query value.
         "companion_operation",
         "companion_error",
+        # Browser workspace (ADR-019): why a request was refused before it reached a route, one of
+        # `bind`, `host`, `origin`, `fetch_site`, `header` or `content_type`. Never a header value.
+        "web_refusal",
         # How many paired phones the startup widening gave every capability: a count.
         "companion_devices_widened",
         # A Communications row whose stored text names no known value: the row's own id and the

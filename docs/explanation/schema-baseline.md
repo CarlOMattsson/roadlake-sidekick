@@ -363,6 +363,13 @@ may read, insert and update them and delete nothing. The automation worker erase
 after a run ended; codes and digests stay as long as the Task. The tables are not part of the owner export. Rolling it
 back drops the three tables. No app or tool uses them yet.
 
+## Migration 144: flexible Tasks
+
+`144_task_flexible.py` is an additive (expand) migration. `tasks` gains the nullable `flexible`: true when the owner
+said the Task may move on a lighter day, false when they said it is fixed, null when unknown, which every existing Task
+is. The owner export carries the column (format 22); a Task from an older export restores as unknown. No grant changes.
+Rolling it back drops the column and so the marks.
+
 ## Changing the schema: the checked-in fingerprint
 
 `backend/tests/fixtures/baseline-catalogue.json` is the schema fingerprint: after `yoyo apply` on an empty database,

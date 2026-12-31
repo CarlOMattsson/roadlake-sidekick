@@ -31,6 +31,7 @@ from sidekick.start.application.compose import (
     tasks_from_agenda,
 )
 from sidekick.start.application.next_step import NextStepSources, StartNextStep, compose_next_step
+from sidekick.start.application.workload import PlannedSource, StartWorkload, compose_workload
 from sidekick.start.domain.insights import (
     OVERDUE_BACKLOG_DAYS,
     InsightCode,
@@ -57,6 +58,7 @@ PartName = Literal[
     "review",
     "next_step",
     "pace",
+    "workload",
 ]
 """The parts that can fail. `insight` is pure and is named for completeness."""
 
@@ -220,6 +222,8 @@ class StartParts(TypedDict, total=False):
     next_step: StartNextStep
     pace: DayPace
     """Today's pace, `usual` when none was chosen; it orders `next_step`."""
+    workload: StartWorkload
+    """What is planned for today; its proposals only on a calmer pace."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -340,6 +344,7 @@ class StartSources:
     review: ReviewSource
     next_step: NextStepSources
     pace: PaceSource
+    planned: PlannedSource
 
 
 class _Composer:
@@ -558,6 +563,20 @@ class _Composer:
         if part is not None:
             self.parts["next_step"] = part
 
+    def workload(self) -> None:
+        part = self._attempt(
+            "workload",
+            lambda: compose_workload(
+                self.actor,
+                self.now,
+                self.zone,
+                self.sources.planned,
+                self.parts.get("pace", USUAL),
+            ),
+        )
+        if part is not None:
+            self.parts["workload"] = part
+
     def finish(self, locale: AppLocale) -> StartView:
         counts = {
             name: value
@@ -599,6 +618,7 @@ def compose_start(
     if "tasks:read" in scopes:
         composer.tasks()
         composer.waiting()
+        composer.workload()
     if "automation:read" in scopes:
         composer.suggestions()
         composer.automation_activity()

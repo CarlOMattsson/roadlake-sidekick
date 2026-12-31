@@ -18,13 +18,13 @@ No parameters.
 
 ## `get_start`
 
-Use when the user opens Start or asks what needs attention now.
+Use when the user opens Start or asks what needs attention.
 
 Access: read
 
 Scopes: requires no single scope; the answer holds only the parts whose read scope the session has (`automation:read`, `communications:read`, `contacts:read`, `priorities:read`, `projects:read`, `review:read`, `start:read`, `tasks:read`).
 
-Returns: `StartOutput` with `day` (date), `timezone` (string), `weekday` (string), `communications` (StartCommunications or null), `health` (boolean or null), `insight` (StartInsight or null), `more` (StartMore or null), `next_step` (StartNextStep or null), `pace` (string or null), `priorities` (StartPriorities or null), `ready` (StartReady or null), `review` (StartReview or null), `since_last` (StartSinceLast or null), `suggestions` (StartSuggestions or null) and 3 more.
+Returns: `StartOutput` with `day` (date), `timezone` (string), `weekday` (string), `communications` (StartCommunications or null), `health` (boolean or null), `insight` (StartInsight or null), `more` (StartMore or null), `next_step` (StartNextStep or null), `pace` (string or null), `priorities` (StartPriorities or null), `ready` (StartReady or null), `review` (StartReview or null), `since_last` (StartSinceLast or null), `suggestions` (StartSuggestions or null) and 4 more.
 
 No parameters.
 

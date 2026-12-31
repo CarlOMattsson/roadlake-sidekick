@@ -9,11 +9,12 @@ capped before a filter runs and the statement count per page does not depend on 
 
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any, NamedTuple
 from uuid import UUID
 
 from sqlalchemy import (
+    Date,
     DateTime,
     Integer,
     Select,
@@ -22,6 +23,8 @@ from sqlalchemy import (
     case,
     cast,
     collate,
+    exists,
+    extract,
     false,
     func,
     literal,
@@ -48,10 +51,13 @@ from sidekick.shared.persistence.models import (
 from sidekick.shared.persistence.stores.keyset import text_key
 from sidekick.shared.persistence.stores.task_parents import task_parents_live
 from sidekick.shared.types import KeyValue
+from sidekick.tasks.domain.planning import END_OF_DAY_TIME
 from sidekick.tasks.persistence import task_from_row
 from sidekick.work.listing import (
     PROJECT_TARGET_TIME,
     AgendaSpec,
+    MovableTask,
+    PlannedDayLoad,
     SortKey,
     WorkKey,
     WorkListSpec,
@@ -558,6 +564,37 @@ def _selection(owner_id: UUID, spec: WorkListSpec, kinds: tuple[str, ...]) -> An
     )
 
 
+def _has_clock_time(local: ColumnElement[Any]) -> ColumnElement[bool]:
+    """`tasks.domain.planning.has_clock_time` in SQL, over a wall-clock time in the owner's zone."""
+
+    return or_(
+        extract("hour", local) != END_OF_DAY_TIME.hour,
+        extract("minute", local) != END_OF_DAY_TIME.minute,
+    )
+
+
+def _step_holds_its_task(zone: str, today: date) -> ColumnElement[bool]:
+    """True for a Task with an open Step that is blocked, or set to a time of day `today` or
+    earlier. Moving the Task would leave that Step where it is."""
+
+    local = func.timezone(zone, StepRow.due_at)
+    return (
+        exists(select(1))
+        .where(
+            StepRow.owner_id == TaskRow.owner_id,
+            StepRow.task_id == TaskRow.id,
+            StepRow.trashed_at.is_(None),
+            StepRow.archived_at.is_(None),
+            StepRow.status != "completed",
+            or_(
+                StepRow.status == "blocked",
+                and_(cast(local, Date) <= today, _has_clock_time(local)),
+            ),
+        )
+        .correlate(TaskRow)
+    )
+
+
 class WorkListStore:
     """Filtered, sorted and paged Work list reads.
 
@@ -624,6 +661,88 @@ class WorkListStore:
         if spec.agenda.groups is not None:
             statement = statement.where(selected.c.agenda_group.in_(spec.agenda.groups))
         return {str(group): int(count) for group, count in session.execute(statement)}
+
+    @staticmethod
+    def work_day_loads(
+        session: Session, owner_id: UUID, spec: WorkListSpec, *, today: date
+    ) -> list[PlannedDayLoad]:
+        """The selected Tasks counted by the day they are due in the owner's zone; those due
+        before `today` count as `today`. The spec must select dated Tasks of an agenda."""
+
+        selected = _selection(owner_id, spec, ("task",))
+        due_on = cast(func.timezone(spec.owner_zone, selected.c.due_at), Date)
+        days = select(
+            func.greatest(due_on, today, type_=Date).label("day"),
+            selected.c.minutes.label("minutes"),
+        ).subquery("days")
+        statement = select(
+            days.c.day,
+            func.count(),
+            func.coalesce(func.sum(days.c.minutes), 0),
+            func.count().filter(days.c.minutes.is_(None)),
+        ).group_by(days.c.day)
+        return [
+            PlannedDayLoad(day, int(count), int(minutes), int(unestimated))
+            for day, count, minutes, unestimated in session.execute(statement)
+        ]
+
+    @staticmethod
+    def work_movable_tasks(
+        session: Session, owner_id: UUID, spec: WorkListSpec, *, today: date, limit: int
+    ) -> tuple[list[MovableTask], int]:
+        """Which of the selected Tasks could move to a later day, and how many in all.
+
+        A Task may move only when the owner marked it flexible, it is due `today` or earlier and
+        nothing makes it a commitment: no time of day, no repeat rule, not blocked, not waiting,
+        and no open Step that is blocked or set to a time of day `today` or earlier. Unknown
+        flexibility never counts.
+
+        The one that can best wait comes first: low priority before higher, then the largest
+        known estimate, then the oldest due day and record.
+        """
+
+        selected = _selection(owner_id, spec, ("task",))
+        local = func.timezone(spec.owner_zone, TaskRow.due_at)
+        due_on = cast(local, Date)
+        priority = case(
+            *((TaskRow.priority == label, rank) for label, rank in _PRIORITY_RANK.items()),
+            else_=_PRIORITY_RANK["normal"],
+        )
+        statement = (
+            select(
+                TaskRow.id,
+                TaskRow.title,
+                TaskRow.version,
+                due_on.label("due_on"),
+                TaskRow.estimated_minutes,
+                func.count().over().label("total"),
+            )
+            .select_from(selected)
+            .join(TaskRow, and_(TaskRow.id == selected.c.id, TaskRow.owner_id == owner_id))
+            .where(
+                TaskRow.flexible.is_(True),
+                due_on <= today,
+                ~_has_clock_time(local),
+                TaskRow.recurrence.is_(None),
+                ~selected.c.waiting,
+                TaskRow.status != "blocked",
+                ~_step_holds_its_task(spec.owner_zone, today),
+            )
+            # The rank counts down from urgent, so the lowest priority is the largest.
+            .order_by(
+                priority.desc(),
+                TaskRow.estimated_minutes.desc().nulls_last(),
+                due_on,
+                TaskRow.id,
+            )
+            .limit(limit)
+        )
+        rows = session.execute(statement).all()
+        movable = [
+            MovableTask(row.id, row.title, row.version, row.due_on, row.estimated_minutes)
+            for row in rows
+        ]
+        return movable, int(rows[0].total) if rows else 0
 
     @staticmethod
     def work_status_counts(

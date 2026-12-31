@@ -10,7 +10,6 @@ import {
   inFilter,
   matching,
   nextStateEnd,
-  opensReply,
   pollHadNews,
   queueOf,
   reasonOf,
@@ -24,6 +23,7 @@ import {
   withRows,
   type PollOutcome,
   type Queue,
+  opensReply,
 } from "@/features/communications-app/queue-state";
 import type {
   Counts,
@@ -408,6 +408,26 @@ describe("applyPoll", () => {
       }),
     );
     expect(out.queue.items[0]?.draft).toBeNull();
+  });
+
+  it("keeps the server's word that a discarded reply may have been sent", () => {
+    const after = row({
+      version: 2,
+      turn: "me",
+      turn_reason: "delivery_unknown",
+    });
+    const out = applied(
+      queue([row({ draft: summary({ version: 1 }) })]),
+      poll({
+        items: [after],
+        drafts: [
+          summary({ version: 2, digest: "digest-2", state: "cancelled" }),
+        ],
+      }),
+    );
+    expect(out.queue.items[0]?.turn_reason).toBe("delivery_unknown");
+    // There is no reply to open: the matter says what happened.
+    expect(opensReply(after)).toBe(false);
   });
 
   it("leaves the held draft alone when a cancelled summary is for another draft", () => {

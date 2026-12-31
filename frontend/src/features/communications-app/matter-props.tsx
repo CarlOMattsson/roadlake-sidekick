@@ -4,9 +4,10 @@ import { buttonClass } from "../mcp-apps/ui/button";
 import { ChipChoices } from "../mcp-apps/ui/chip-choices";
 import { useUncertainWrite } from "../mcp-apps/uncertain-writes";
 import { dayAfter, dayText, isDue, nextMonday, weekdaysAfter } from "./days";
+import { DiscardedUnknown } from "./draft-notices";
 import type { CommunicationsLabels } from "./labels";
 import { RowMeta, rowLines } from "./queue-row";
-import { turnOf } from "./queue-state";
+import { openedAgain, turnOf } from "./queue-state";
 import {
   ATTENTIONS,
   RESPONSIBILITIES,
@@ -16,6 +17,7 @@ import {
   type ItemDetail,
   type Responsibility,
 } from "./transport";
+import type { OpenItem } from "./use-open-item";
 
 type Write = (
   changes: ItemChanges,
@@ -89,9 +91,13 @@ function DayField({
 export function MatterState({
   item,
   labels,
+  open,
+  ask,
 }: {
   item: ItemDetail;
   labels: CommunicationsLabels;
+  open: OpenItem;
+  ask?: (text: string) => Promise<boolean>;
 }) {
   const uncertain = useUncertainWrite("decide_communication_draft", item.id);
   const { status, parts } = rowLines(
@@ -118,6 +124,12 @@ export function MatterState({
           )}
         </p>
       ) : null}
+      <DiscardedUnknown
+        labels={labels}
+        item={item}
+        drafts={open.read?.drafts ?? []}
+        sendMessage={ask}
+      />
     </>
   );
 }
@@ -198,7 +210,9 @@ function restoring(
       ...(changes.responsibility
         ? {
             responsibility:
-              turnOf(item) === "others" ? "other" : item.responsibility,
+              item.state !== "resolved" && turnOf(item) === "others"
+                ? "other"
+                : item.responsibility,
           }
         : {}),
       ...(touchesDay && item.follow_up_on
@@ -270,7 +284,7 @@ export function MatterAnswers({
           type="button"
           className="sk-btn sk-btn--secondary sk-btn--compact"
           disabled={busy}
-          onClick={() => void answer(m.reopened, { state: "open" })}
+          onClick={() => void answer(m.reopened, openedAgain(item))}
         >
           {labels.reopen}
         </button>

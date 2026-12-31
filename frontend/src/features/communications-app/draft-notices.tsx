@@ -1,14 +1,20 @@
 import { MessageBox } from "../mcp-apps/ui/message-box";
+import { useAskClaude } from "../mcp-apps/use-ask-claude";
 import { useArrival } from "../mcp-apps/ui/use-arrival";
 import { breakable } from "./breakable";
 import { decisionOf } from "./card-meta";
 import { changeFacts, noticeBody } from "./change-notice";
 import { draftNotice } from "./draft-state";
-import { draftForm, isHandedOver, type ServerDraft } from "./server-draft";
+import {
+  draftForm,
+  isHandedOver,
+  modeOf,
+  type ServerDraft,
+} from "./server-draft";
 import { hiddenIn } from "./hidden-text";
 import { momentText } from "./sources";
 import type { CommunicationsLabels } from "./labels";
-import type { ItemDetail } from "./transport";
+import type { Draft, ItemDetail } from "./transport";
 import type { DraftEditorApi } from "./use-draft-editor";
 import type { News } from "./use-open-item";
 import { useSettled } from "../mcp-apps/ui/use-settled";
@@ -213,6 +219,51 @@ export function ThreadWarning({
       title={item?.source_reference ? t.otherThreadTitle : t.noThreadTitle}
     >
       {t.otherThreadBody}
+    </MessageBox>
+  );
+}
+
+/** A reply the owner discarded while nobody knew whether it went: discarding says nothing about that. */
+export function DiscardedUnknown({
+  labels,
+  item,
+  drafts,
+  sendMessage,
+}: {
+  labels: CommunicationsLabels;
+  item: ItemDetail;
+  drafts: readonly Draft[];
+  sendMessage?: (text: string) => Promise<boolean>;
+}) {
+  const t = labels.approval;
+  const { ask, state } = useAskClaude(sendMessage);
+  const draft = drafts.find(
+    (one) =>
+      one.state === "cancelled" &&
+      one.deliveries.some((attempt) => attempt.outcome === "unknown"),
+  );
+  if (!draft) return null;
+  const words = labels.mode[modeOf(draft) ?? "send"];
+  return (
+    <MessageBox
+      severity="warning"
+      title={words.uncertainTitle}
+      action={
+        ask && state !== "asked"
+          ? {
+              label: t.askCheck,
+              busy: state === "asking",
+              busyLabel: t.checkingStatus,
+              onClick: () =>
+                ask(`${words.askCheckText} ${t.matterCode(item.id)}`),
+            }
+          : undefined
+      }
+    >
+      {t.discardedUnknownBody(
+        t.services[draft.destination.provider ?? "other"],
+      )}
+      {state === "asked" ? ` ${t.asked}` : null}
     </MessageBox>
   );
 }

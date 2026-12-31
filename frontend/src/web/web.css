@@ -1,0 +1,306 @@
+/* The browser workspace's own parts: its row over the rooms, the sign-in and "Ask Claude". The rooms and the shell bring
+   their own styles; only what a page without Claude around it needs is changed here. */
+:root.sk-web {
+  /* No host draws a reply field over the foot of this page. */
+  --sk-foot-reserve: 32px;
+  /* The colour a host gives: the shell's head and the page behind it read it, with the browser's own as their fallback. */
+  --color-background-primary: light-dark(#ffffff, #1c1c1e);
+}
+:root.sk-web body {
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+  font: var(--sk-type-body);
+}
+.web-bar,
+.web-page {
+  --web-edge: 24px;
+}
+@media (max-width: 40rem) {
+  .web-bar,
+  .web-page {
+    --web-edge: 16px;
+  }
+}
+/* The shell under the row has 12 here (layout.css). */
+@media (max-width: 399.98px) {
+  .web-bar {
+    --web-edge: 12px;
+  }
+}
+/* The review stands at the page's edges, under the row over it, and its menu on the line of its name: there is no Back
+   row here that could hold it. */
+:root.sk-web .sidekick-work.triage[data-layout="wide"] {
+  --sk-room-max: none;
+}
+:root.sk-web .triage {
+  position: relative;
+}
+:root.sk-web .triage > .sk-back-header__actions {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: -10px;
+  z-index: 1;
+}
+:root.sk-web .triage > .sk-back-header__actions ~ .triage-head {
+  align-items: center;
+  min-height: var(--sk-tap);
+  padding-inline-end: var(--sk-tap);
+}
+
+/* ---- The page's row: the same edges as the shell's head under it (layout.css). ---- */
+.web-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s1) var(--sk-s4);
+  box-sizing: border-box;
+  max-width: var(--sk-shell-max);
+  min-height: 56px;
+  margin-inline: auto;
+  padding: var(--sk-s1) var(--web-edge) 0;
+}
+.web-bar :is(h1, p) {
+  margin: 0;
+}
+.web-bar__name {
+  display: flex;
+  align-items: center;
+  gap: var(--sk-s2);
+  font: var(--sk-type-label-strong);
+}
+.web-bar__status {
+  flex: 1 1 0;
+  min-width: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-warning-fg);
+  text-align: end;
+}
+.web-bar__tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sk-s2);
+  /* The ⋯'s glyph ends on the content's edge, as in the rooms' heads. */
+  margin-inline-end: -10px;
+}
+.web-bar__keys kbd {
+  margin-inline-start: var(--sk-s2);
+  font: inherit;
+  color: var(--sk-muted);
+}
+@media (max-width: 40rem) {
+  .web-bar__keys kbd {
+    margin: 0;
+  }
+  .web-bar__keys-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* A narrow window: what is wrong gets a line of its own instead of a column of two words. */
+@media (max-width: 48rem) {
+  .web-bar__status {
+    order: 1;
+    flex-basis: 100%;
+    text-align: start;
+  }
+  .web-bar__status:empty {
+    display: none;
+  }
+  .web-bar__tools {
+    margin-inline-start: auto;
+  }
+}
+
+/* ---- A page with one thing on it: signing in, or no contact. ---- */
+.web-page {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: clamp(16px, 9vh, 96px) var(--web-edge) 48px;
+}
+.web-page__wait {
+  margin: 0;
+  text-align: center;
+  color: var(--sk-muted);
+}
+/* Over the rooms when a session ended: they are covered whole, since no one is signed in to see them. */
+.web-page--over {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  overflow-y: auto;
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+}
+.web-sign-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s4);
+  max-width: 27rem;
+  margin-inline: auto;
+}
+.web-sign-in :is(p, h1, h2) {
+  margin: 0;
+}
+.web-sign-in > .sk-btn {
+  justify-self: start;
+}
+.web-sign-in__title {
+  font: var(--sk-type-title);
+}
+.web-sign-in__intro {
+  color: var(--sk-muted);
+}
+.web-sign-in__form {
+  display: grid;
+  gap: var(--sk-s2);
+}
+.web-sign-in__form .sk-btn {
+  margin-top: var(--sk-s2);
+}
+.web-sign-in__label {
+  font: var(--sk-type-label);
+}
+.web-sign-in__code {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--sk-tap-lg);
+  padding: 0 var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+  font:
+    var(--sk-type-card-weight) var(--sk-type-card-size) /
+      var(--sk-type-card-line) ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.web-sign-in__code::placeholder {
+  color: var(--sk-muted);
+  font-weight: var(--sk-weight-normal);
+  opacity: 1;
+}
+.web-sign-in__code[aria-invalid="true"] {
+  border-color: var(--sk-danger-line);
+}
+.web-sign-in__error {
+  color: var(--sk-danger-fg);
+}
+.web-sign-in__hint {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.web-sign-in__help {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sk-s3);
+  padding-top: var(--sk-s5);
+  border-top: var(--sk-hairline) solid var(--sk-line);
+}
+.web-sign-in__help h2 {
+  font: var(--sk-type-section);
+}
+.web-sign-in__source > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--sk-tap);
+  text-decoration: underline;
+  cursor: pointer;
+  list-style: none;
+}
+.web-sign-in__source > summary::-webkit-details-marker {
+  display: none;
+}
+.web-command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--sk-s2);
+}
+.web-sign-in__source > .web-command {
+  margin-top: var(--sk-s3);
+}
+.web-command__text {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--sk-s3);
+  border-radius: var(--sk-radius);
+  background: var(--sk-surface);
+  font: var(--sk-type-meta);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.web-command__result {
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.web-command__result:empty {
+  display: none;
+}
+
+/* ---- Ask Claude: as the keyboard help's sheet (shortcut-help.css). ---- */
+.web-ask {
+  box-sizing: border-box;
+  width: min(34rem, 100% - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--sk-radius-card);
+  background: light-dark(
+    var(--sk-bg),
+    color-mix(in srgb, var(--sk-fg) 6%, var(--sk-bg))
+  );
+  color: var(--sk-fg);
+  box-shadow: var(--sk-shadow-2);
+}
+.web-ask::backdrop {
+  background: color-mix(in srgb, black 24%, transparent);
+}
+.web-ask__body {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--sk-s4);
+  max-height: calc(100dvh - 32px);
+  padding: var(--sk-s4) var(--sk-s5) var(--sk-s5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.web-ask__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.web-ask :is(h2, h3, p) {
+  margin: 0;
+}
+.web-ask h2 {
+  font: var(--sk-type-section);
+}
+.web-ask h3 {
+  font: var(--sk-type-label-strong);
+}
+.web-ask__answers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--sk-s2);
+}
+.web-ask__intro {
+  color: var(--sk-muted);
+}

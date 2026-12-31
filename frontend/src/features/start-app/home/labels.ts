@@ -15,7 +15,8 @@ type Part =
   | "priorities"
   | "review"
   | "next_step"
-  | "pace";
+  | "pace"
+  | "workload";
 
 const homeEn = {
   dateLocale: "en-GB",
@@ -138,6 +139,33 @@ const homeEn = {
     extra: "Extra energy",
     failed: "Could not change the pace. Try again.",
   },
+  /**
+   * The lighter day (lighter-day.tsx), on a calmer pace only: how much today holds, and one Task that could move. The
+   * words are about tasks, time and dates; they give no reason, no advice and no judgement.
+   */
+  lighter: {
+    heading: "Today’s workload",
+    tasks: (count: number) =>
+      count === 0 ? "no tasks" : count === 1 ? "1 task" : `${count} tasks`,
+    about: (time: string) => `about ${time}`,
+    unestimated: (count: number) => `${count} without a time estimate`,
+    /** The lead of the move; the days follow it: "Suggestion: from today to Wed 25 Nov". */
+    suggestion: "Suggestion",
+    fromTo: (from: string, to: string) => `from ${from} to ${to}`,
+    /** The lead of what the proposed day holds now: "That day: 2 tasks · about 45 min". */
+    thatDay: "That day",
+    move: "Move",
+    moveName: (title: string, day: string) => `Move ${title} to ${day}`,
+    keep: "Leave it",
+    keepName: (title: string) => `Leave it: ${title}`,
+    kept: "Left where it is, nothing was changed",
+    /** After a Task was left: shows the next one that could move. */
+    more: "Show another task",
+    moved: (title: string, day: string) => `Moved to ${day}: ${title}`,
+    back: (title: string, day: string) => `Back to ${day}: ${title}`,
+    changed: "The task has changed since, so it wasn’t moved",
+    moveFailed: "Could not move the task. Try again.",
+  },
   nextStep: {
     heading: "Next step",
     /** Beside the marks: "1 of 3". */
@@ -235,6 +263,7 @@ const homeEn = {
     review: "Couldn’t refresh the review",
     next_step: "Couldn’t refresh the next step",
     pace: "Couldn’t refresh today’s pace",
+    workload: "Couldn’t refresh today’s workload",
   } satisfies Record<Part, string>,
 };
 
@@ -325,6 +354,30 @@ const homeSv: HomeLabels = {
     extra: "Extra energi",
     failed: "Kunde inte ändra tempot. Försök igen.",
   },
+  lighter: {
+    heading: "Dagens arbetsmängd",
+    tasks: (count) =>
+      count === 0
+        ? "inga uppgifter"
+        : count === 1
+          ? "1 uppgift"
+          : `${count} uppgifter`,
+    about: (time) => `cirka ${time}`,
+    unestimated: (count) => `${count} utan tidsuppskattning`,
+    suggestion: "Förslag",
+    fromTo: (from, to) => `från ${from} till ${to}`,
+    thatDay: "Den dagen",
+    move: "Flytta",
+    moveName: (title, day) => `Flytta ${title} till ${day}`,
+    keep: "Låt ligga kvar",
+    keepName: (title) => `Låt ligga kvar: ${title}`,
+    kept: "Ligger kvar, inget är ändrat",
+    more: "Visa en annan uppgift",
+    moved: (title, day) => `Flyttad till ${day}: ${title}`,
+    back: (title, day) => `Tillbaka till ${day}: ${title}`,
+    changed: "Uppgiften har ändrats sedan dess och flyttades inte",
+    moveFailed: "Det gick inte att flytta uppgiften. Försök igen.",
+  },
   nextStep: {
     heading: "Nästa steg",
     position: (index, total) => `${index} av ${total}`,
@@ -406,6 +459,7 @@ const homeSv: HomeLabels = {
     review: "Kunde inte uppdatera repetitionen",
     next_step: "Kunde inte uppdatera nästa steg",
     pace: "Kunde inte uppdatera dagens tempo",
+    workload: "Kunde inte uppdatera dagens arbetsmängd",
   },
 };
 

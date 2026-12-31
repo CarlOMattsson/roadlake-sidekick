@@ -8,15 +8,17 @@ never purged.
 from __future__ import annotations
 
 from collections.abc import Collection
+from dataclasses import replace
 from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import func, literal, select
+from sqlalchemy import and_, func, literal, select
 from sqlalchemy.orm import Session
 
 from sidekick.communications.delivery import Outcome
-from sidekick.communications.turn import TurnFacts, TurnNote
+from sidekick.communications.domain import DraftState
+from sidekick.communications.turn import NO_FACTS, TurnFacts, TurnNote
 from sidekick.shared.change_source import current_change_source
 from sidekick.shared.persistence.models import (
     AuditEventRow,
@@ -81,14 +83,33 @@ class TurnStore:
         # the report; any other left when its attempt was taken, however late it was settled.
         from_ = func.coalesce(delivery.drafted_at, delivery.started_at)
         sent = delivery.outcome == Outcome.SENT.value
-        attempts: dict[UUID, tuple[datetime | None, datetime | None, datetime]] = {
-            item_id: (sent_at, sent_from, attempted_from)
-            for item_id, sent_at, sent_from, attempted_from in session.execute(
+        discarded_unknown = and_(
+            delivery.outcome == Outcome.UNKNOWN.value,
+            CommunicationDraftRow.state == DraftState.CANCELLED.value,
+        )
+        attempts: dict[UUID, TurnFacts] = {
+            item_id: TurnFacts(
+                sent_at=max(filter(None, (drafted_sent_at, sent_from)), default=None),
+                reported_at=reported_at,
+                sent_from=sent_from,
+                attempted_from=attempted_from,
+                discarded_unknown_at=discarded_at,
+            )
+            for (
+                item_id,
+                drafted_sent_at,
+                reported_at,
+                sent_from,
+                attempted_from,
+                discarded_at,
+            ) in session.execute(
                 select(
                     CommunicationDraftRow.item_id,
                     func.max(delivery.outcome_at).filter(sent, delivery.drafted_at.is_not(None)),
+                    func.max(delivery.outcome_at).filter(sent),
                     func.max(from_).filter(sent),
                     func.max(from_),
+                    func.max(delivery.outcome_at).filter(discarded_unknown),
                 )
                 .join(delivery, delivery.draft_id == CommunicationDraftRow.id)
                 .where(
@@ -102,6 +123,7 @@ class TurnStore:
         }
         wanted: dict[TurnNote, set[UUID]] = {
             TurnNote.GIVEN_ME: set(attempts),
+            TurnNote.ASSISTANT_GIVEN_ME: set(attempts),
             TurnNote.GIVEN_THEM: set(given_them),
             TurnNote.DEFERRED: set(deferred),
         }
@@ -127,12 +149,10 @@ class TurnStore:
             noted = {(item_id, event): at for item_id, event, at in rows}
         facts: dict[UUID, TurnFacts] = {}
         for item_id in item_ids:
-            drafted_sent_at, sent_from, attempted_from = attempts.get(item_id, (None, None, None))
-            facts[item_id] = TurnFacts(
-                sent_at=max(filter(None, (drafted_sent_at, sent_from)), default=None),
-                sent_from=sent_from,
-                attempted_from=attempted_from,
+            facts[item_id] = replace(
+                attempts.get(item_id, NO_FACTS),
                 given_me_at=noted.get((item_id, _EVENT[TurnNote.GIVEN_ME])),
+                assistant_given_me_at=noted.get((item_id, _EVENT[TurnNote.ASSISTANT_GIVEN_ME])),
                 given_them_at=noted.get((item_id, _EVENT[TurnNote.GIVEN_THEM])),
                 deferred_at=noted.get((item_id, _EVENT[TurnNote.DEFERRED])),
             )

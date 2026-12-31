@@ -35,6 +35,7 @@ from sidekick.shared.worker_health import (
     main,
 )
 from sidekick.work import worker as process_run_worker
+from tests.support.automation_worker import stub_automation_worker
 
 SELFHOST = Path(__file__).resolve().parents[3] / "deploy" / "selfhost"
 
@@ -225,21 +226,13 @@ def test_the_automation_worker_beats_each_iteration(
     async def fake_sleep(_seconds: float) -> None:
         raise _Stop
 
-    monkeypatch.setattr(process_run_worker, "get_settings", lambda: _settings())
-    monkeypatch.setattr(
-        process_run_worker,
-        "create_container",
-        # `settings` is read by the vault pass; with no folder configured it is a no-op.
-        lambda _s: SimpleNamespace(process_runs=process_runs, settings=_settings()),
-    )
-    monkeypatch.setattr(process_run_worker, "create_session_factory", lambda _url, **_kw: None)
-    monkeypatch.setattr(process_run_worker, "StoreBase", lambda _factory: None)
-    monkeypatch.setattr(process_run_worker, "prune_idempotency_records", lambda _store: 0)
+    stub_automation_worker(monkeypatch, settings=_settings(), process_runs=process_runs)
     monkeypatch.setattr(process_run_worker.asyncio, "sleep", fake_sleep)
 
     with pytest.raises(_Stop):
         asyncio.run(process_run_worker.run_worker())
 
+    assert _last_success("automation") > 0
     assert check_worker("automation") == "ok"
 
 
@@ -337,16 +330,7 @@ def test_the_automation_worker_marks_success_only_when_the_iteration_works(
     async def fake_sleep(_seconds: float) -> None:
         raise _Stop
 
-    monkeypatch.setattr(process_run_worker, "get_settings", lambda: _settings())
-    monkeypatch.setattr(
-        process_run_worker,
-        "create_container",
-        # `settings` is read by the vault pass; with no folder configured it is a no-op.
-        lambda _s: SimpleNamespace(process_runs=process_runs, settings=_settings()),
-    )
-    monkeypatch.setattr(process_run_worker, "create_session_factory", lambda _url, **_kw: None)
-    monkeypatch.setattr(process_run_worker, "StoreBase", lambda _factory: None)
-    monkeypatch.setattr(process_run_worker, "prune_idempotency_records", lambda _store: 0)
+    stub_automation_worker(monkeypatch, settings=_settings(), process_runs=process_runs)
     monkeypatch.setattr(process_run_worker.asyncio, "sleep", fake_sleep)
 
     with pytest.raises(_Stop):

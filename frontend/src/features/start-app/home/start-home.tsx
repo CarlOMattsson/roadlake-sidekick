@@ -17,6 +17,8 @@ import { HomeBlocks } from "./home-blocks";
 import type { HomeLabels } from "./labels";
 import { homeHeading, type StartHome } from "./model";
 import { useReady } from "./ready";
+import { LighterDayBlock } from "./lighter-day";
+import { useLighterDay } from "./use-lighter-day";
 import { useTaskDone } from "./use-task-done";
 import { PaceRow } from "./pace-row";
 import type { HomeTransport } from "./transport";
@@ -187,6 +189,18 @@ export function StartHomeView({
     receipt,
     reload: home.reload,
   });
+  const lighterRef = useRef<HTMLHeadingElement>(null);
+  const lighter = useLighterDay({
+    start: read.phase === "ready" ? read.start : undefined,
+    pace: pace?.value ?? (read.phase === "ready" ? read.start.pace : undefined),
+    api,
+    t,
+    receipt,
+    reread: home.reread,
+    goneTasks: done.hidden,
+    headingRef: lighterRef,
+    titleRef,
+  });
 
   const day =
     read.phase === "ready" ? read.start.day : ownerDayPlus(new Date(), 0);
@@ -219,6 +233,16 @@ export function StartHomeView({
         pace={
           pace ? (
             <PaceRow value={pace.value} t={t} onChoose={pace.choose} />
+          ) : null
+        }
+        lighter={
+          lighter ? (
+            <LighterDayBlock
+              day={lighter}
+              headingRef={lighterRef}
+              t={t}
+              now={new Date()}
+            />
           ) : null
         }
         health={health}

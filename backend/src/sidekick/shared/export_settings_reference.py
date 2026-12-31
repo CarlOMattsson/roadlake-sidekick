@@ -90,6 +90,11 @@ GROUPS: tuple[Group, ...] = (
         prefixes=("companion_", "push_"),
     ),
     Group(
+        "Web workspace",
+        "The optional browser workspace on its own port (ADR-019). Off by default.",
+        prefixes=("web_",),
+    ),
+    Group(
         "Request limits",
         "Protection of the public surface against slow and failing clients.",
         prefixes=("body_read_", "oauth_body_", "max_buffered_", "failed_auth_"),

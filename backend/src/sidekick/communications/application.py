@@ -890,6 +890,7 @@ class _SaveRun:
             current,
             updated,
             row.change,
+            editor=self.editor,
             now=self.now,
             correlation_id=self.correlation_id,
         )

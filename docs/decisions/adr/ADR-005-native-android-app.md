@@ -375,3 +375,9 @@ leaves it.
 ## Addendum 2026-12-28: the Library room
 
 The amendment of 2026-12-11 says that the app has no Library room. It has one since then, under More.
+
+## Amendment 2026-12-30: a browser is a third surface
+
+[ADR-019](ADR-019-optional-browser-workspace.md) adds an optional browser workspace on the owner's computer or private
+network. It does not use the companion API: that API and its device credential stay the Android app's.
+

@@ -254,6 +254,12 @@
   white-space: pre-line;
   font: var(--sk-type-meta);
 }
+/* What a field's answer is used for, under the field. */
+.sidekick-work .work-edit .work-edit-hint {
+  margin: 0;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
 /* Labels sit above their fields, which take the full width. */
 .sidekick-work .work-edit label {
   display: grid;
@@ -275,6 +281,10 @@
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
+}
+/* A choice is opened with the thumb: the 48 of a field. */
+.sidekick-work .work-edit select {
+  min-height: var(--sk-tap-lg);
 }
 .sidekick-work .work-edit textarea {
   min-height: 5.5rem;

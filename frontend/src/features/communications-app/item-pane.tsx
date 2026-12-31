@@ -416,7 +416,7 @@ export function ItemPane({
           {backRow ? null : more}
         </div>
       )}
-      <MatterState item={item} labels={labels} />
+      <MatterState item={item} labels={labels} open={open} ask={sendMessage} />
       {outcome === "stale" || edits.changedUnder ? (
         <MessageBox severity="warning" title={labels.itemChanged}>
           {note !== undefined ? labels.itemChangedBody : null}

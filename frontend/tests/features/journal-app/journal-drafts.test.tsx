@@ -5,6 +5,7 @@ import { JournalView } from "@/features/journal-app/journal-view";
 import { journalEn } from "@/features/journal-app/labels";
 import {
   draftsOf,
+  journalDraftCount,
   putDraft,
   resetDraftsForTest,
 } from "@/features/journal-app/draft-store";
@@ -246,6 +247,64 @@ describe("Continue writing", () => {
       "memory_excluded",
       true,
     );
+  });
+});
+
+describe("the choice to stay out of memory before a word is written", () => {
+  const keepOut = { name: journalEn.entryKeepOutOfMemory };
+
+  it("is there again when the form is opened anew, and after the app was closed, without a draft row", async () => {
+    const user = userEvent.setup();
+    const store = keeper();
+    const room = () =>
+      render(
+        <JournalView
+          transport={transport({ offline: offline(store) })}
+          initial={dayRoot}
+          labels={journalEn}
+        />,
+      );
+    const openForm = () =>
+      user.click(screen.getByRole("button", { name: journalEn.addEntry }));
+    const first = room();
+    await openForm();
+    await user.click(screen.getByRole("button", keepOut));
+    await user.click(screen.getByRole("button", { name: journalEn.cancel }));
+    // There is nothing to continue writing: no row is offered for a choice alone.
+    expect(
+      screen.queryByRole("button", { name: /^Continue writing/ }),
+    ).toBeNull();
+    await openForm();
+    expect(screen.getByRole("button", keepOut)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await act(async () => {
+      hidePage();
+      await Promise.resolve();
+    });
+    first.unmount();
+    resetDraftsForTest();
+    // Nothing is written, so the phone does not count it as something left unsaved.
+    expect(journalDraftCount(store.keep.mock.calls.at(-1)?.[0])).toBe(0);
+
+    room();
+    await act(() => Promise.resolve());
+    expect(
+      screen.queryByRole("button", { name: /^Continue writing/ }),
+    ).toBeNull();
+    await openForm();
+    expect(screen.getByRole("button", keepOut)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    // Taken back, nothing of it is kept.
+    await user.click(screen.getByRole("button", keepOut));
+    await act(async () => {
+      hidePage();
+      await Promise.resolve();
+    });
+    expect(store.keep.mock.calls.at(-1)).toEqual([""]);
   });
 });
 

@@ -55,14 +55,16 @@ KIND_NAMES: dict[ConnectionKind, str] = {
     "personal_token": "personal token",
     "companion_device": "paired device",
     "webhook_token": "webhook token",
+    "browser": "signed-in browser",
 }
 # The sentence that tells Claude where the one connection this list cannot show is managed.
 CONNECTOR_NOTE = "The Claude connector itself is managed in Claude's settings, not here."
 
 LIST_DESCRIPTION = (
-    "Use this when the user asks what can reach their Sidekick: personal tokens, paired devices "
-    "and webhook tokens, with scopes, last use, expiry and whether revoked. Never returns a "
-    "secret. The Claude connector is not listed; it is managed in Claude's settings. Read-only. "
+    "Use this when the user asks what can reach their Sidekick: personal tokens, paired devices, "
+    "webhook tokens and signed-in browsers, with scopes, last use, expiry and whether revoked. "
+    "Never returns a secret. The Claude connector is not listed; it is managed in Claude's "
+    "settings. Read-only. "
     "Needs the owner scope license:write."
 )
 REVOKE_DESCRIPTION = (

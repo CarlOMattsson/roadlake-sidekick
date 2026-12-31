@@ -16,7 +16,8 @@ type HomeRead =
 /**
  * Reads get_start: the result that opened the room when there is one, else a read of its own. `reload` reads again and
  * keeps the page on screen until the answer comes (a refresh in place, never a skeleton); a new `refreshKey` does the
- * same. An answer from a superseded read is dropped.
+ * same. `reread` is the same read as a promise, settled once its answer or its failure is in. An answer from a
+ * superseded read is dropped.
  */
 export function useHome(
   api: HomeTransport,
@@ -27,9 +28,9 @@ export function useHome(
     initial ? { phase: "ready", start: initial } : { phase: "reading" },
   );
   const latest = useRef(0);
-  const reload = useCallback(() => {
+  const reread = useCallback(() => {
     const ticket = ++latest.current;
-    api.read().then(
+    return api.read().then(
       (start) => {
         if (ticket === latest.current) setRead({ phase: "ready", start });
       },
@@ -43,6 +44,7 @@ export function useHome(
       },
     );
   }, [api]);
+  const reload = useCallback(() => void reread(), [reread]);
   const retry = useCallback(() => {
     setRead((now) => (now.phase === "failed" ? { phase: "reading" } : now));
     reload();
@@ -53,5 +55,5 @@ export function useHome(
     seen.current = refreshKey;
     reload();
   }, [refreshKey, reload]);
-  return { read, reload, retry };
+  return { read, reload, reread, retry };
 }

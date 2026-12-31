@@ -50,9 +50,10 @@ def task_basis(
     A row is fresh while this is unchanged. The version is no substitute: a new Step leaves it
     alone, and a card dragged on the board raises it although nothing changed. Board rank, review
     marks, reminders and `updated_at` are therefore left out, and so is the order of Steps and
-    Actions. `steps` are the Task's Steps that are not in the trash; `actions` are the Actions of
-    those of them that are not archived, the ones in the trash or the archive left out. Closing
-    the Task closes these, so one added or reworded since makes the row stale.
+    Actions. Whether the Task is flexible is left out too: it says when the Task may be done, not
+    what a verdict was about. `steps` are the Task's Steps that are not in the trash; `actions`
+    are the Actions of those of them that are not archived, the ones in the trash or the archive
+    left out. Closing the Task closes these, so one added or reworded since makes the row stale.
     """
 
     content = {

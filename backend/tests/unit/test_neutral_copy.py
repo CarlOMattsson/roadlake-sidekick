@@ -31,6 +31,7 @@ from tests.support.settings import MEDIA_DIRECTORY
 ALL_ON: dict[str, Any] = {
     "push_enabled": True,
     "webhooks_enabled": True,
+    "web_enabled": True,
     "ai_runner_enabled": True,
     "ai_check_provider": "openai_compat",
     "ai_check_model": "some/model",
@@ -70,7 +71,9 @@ def test_without_the_flag_every_function_keeps_its_own_setting() -> None:
     live = settings(**ALL_ON)
 
     assert live.neutral_copy is False
-    assert live.push_enabled and live.webhooks_enabled and live.ai_runner_enabled
+    assert (
+        live.push_enabled and live.webhooks_enabled and live.ai_runner_enabled and live.web_enabled
+    )
     assert live.ai_check_provider == "openai_compat"
     assert live.memory_enabled and live.memory_ingest_enabled and live.memory_orphan_sweep_enabled
     assert live.backup_enabled

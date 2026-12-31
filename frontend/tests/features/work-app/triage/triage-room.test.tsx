@@ -352,6 +352,65 @@ describe("when the contact is lost", () => {
   });
 });
 
+describe("a row's text that got no answer", () => {
+  const poll = () => act(() => void window.dispatchEvent(new Event("focus")));
+  const failed = "Uppgiftens text kunde inte hämtas";
+  /** The order of the answers is the test's: each read of a row's text waits for its own word. */
+  function byHand(server: TriageServer) {
+    const handle = server.handle.bind(server);
+    const waiting: ((lost: boolean) => void)[] = [];
+    server.handle = (name, args) =>
+      name === "get_triage_item"
+        ? new Promise((done) =>
+            waiting.push((lost) =>
+              done(lost ? { isError: true } : handle(name, args)),
+            ),
+          )
+        : handle(name, args);
+    return async (lost: boolean) => {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+      await act(async () => {
+        waiting.shift()!(lost);
+        await Promise.resolve();
+      });
+    };
+  }
+
+  it("is read again by itself when the contact is back", async () => {
+    const { server } = await open("ready");
+    const next = byHand(server);
+    fireEvent.click(toggles()[0]!);
+    await next(true);
+    expect(await screen.findByText(failed)).toBeTruthy();
+    // The rest of the review was never without an answer, and the text is still fetched.
+    poll();
+    await next(false);
+    await textRead();
+    expect(screen.queryByText(failed)).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText("Ingen kontakt med Sidekick")).toBeNull(),
+    );
+  });
+
+  it("is read again also when its failure is told after the contact is back", async () => {
+    const { server } = await open("ready");
+    const next = byHand(server);
+    fireEvent.click(toggles()[0]!);
+    server.offline = true;
+    poll();
+    expect(await screen.findByText("Ingen kontakt med Sidekick")).toBeTruthy();
+    server.offline = false;
+    poll();
+    await waitFor(() =>
+      expect(screen.queryByText("Ingen kontakt med Sidekick")).toBeNull(),
+    );
+    await next(true);
+    await next(false);
+    await textRead();
+    expect(screen.queryByText("Ingen kontakt med Sidekick")).toBeNull();
+  });
+});
+
 describe("a conflict", () => {
   it("reads the row again and says it, without deciding", async () => {
     const { server } = await open("ready");
@@ -522,4 +581,93 @@ it("keeps the open row and the focus when Claude's work is read again", async ()
   expect((await screen.findAllByText(/A newer reason/)).length).toBeGreaterThan(
     0,
   );
+});
+
+describe("a run that Claude begins after one that has ended", () => {
+  /** The next poll comes at once when the window takes the focus. */
+  const poll = () => act(() => void window.dispatchEvent(new Event("focus")));
+  const closed = () => {
+    const server = new TriageServer("ready");
+    server.run!.state = "closed";
+    return server;
+  };
+  const offer = () => screen.findByRole("button", { name: "Öppna den" });
+
+  it("takes its place when the owner is in the middle of nothing", async () => {
+    const server = closed();
+    await openTriage(server);
+    expect(screen.getByText("Granskningen är avslutad")).toBeTruthy();
+    server.begin("ready");
+    poll();
+    await shown();
+    expect(screen.queryByText("Granskningen är avslutad")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Öppna den" })).toBeNull();
+    expect(
+      screen.getAllByRole("status").map((one) => one.textContent),
+    ).toContain("En nyare granskning visas");
+  });
+
+  it("is found also when the old one ended in the same moment", async () => {
+    const { server } = await open("ready");
+    server.run!.state = "closed";
+    server.begin("ready");
+    poll();
+    await waitFor(() =>
+      expect(toggles()[0]?.closest("li")?.getAttribute("data-triage-row")).toBe(
+        server.rows[0]!.item_id,
+      ),
+    );
+  });
+
+  it("is offered while a row of the old one is open, which stays as it is", async () => {
+    const server = closed();
+    server.run!.approved = 1;
+    await openTriage(server);
+    fireEvent.click(screen.getByRole("button", { name: "Se besluten" }));
+    const [first] = await shown();
+    fireEvent.click(first!);
+    await waitFor(() => expect(openRow()).toBeTruthy());
+    const id = openRow()!.getAttribute("data-triage-row");
+    server.begin("ready");
+    poll();
+    const button = await offer();
+    expect(openRow()!.getAttribute("data-triage-row")).toBe(id);
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(toggles()[0]?.closest("li")?.getAttribute("data-triage-row")).toBe(
+        server.rows[0]!.item_id,
+      ),
+    );
+    expect(openRow()).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 2 }),
+    );
+  });
+
+  it("is offered while the last decision can still be undone", async () => {
+    const { server } = await open("ready");
+    const row = server.rows[0]!;
+    fireEvent.click(toggles()[0]!);
+    await textRead();
+    key("a");
+    await screen.findByRole("button", { name: "Ångra" });
+    expect(sent(server)[0]).toMatchObject({ item_id: row.item_id });
+    server.run!.state = "closed";
+    server.begin("ready");
+    poll();
+    await offer();
+    expect(screen.getByRole("button", { name: "Ångra" })).toBeTruthy();
+  });
+
+  it("does not take the place of an ended run that was asked for by its id", async () => {
+    const server = closed();
+    await openTriage(server, {
+      toolArgs: { tool: "get_triage_run", id: server.run!.id },
+    });
+    server.begin("ready");
+    poll();
+    await offer();
+    expect(screen.getByText("Granskningen är avslutad")).toBeTruthy();
+  });
 });

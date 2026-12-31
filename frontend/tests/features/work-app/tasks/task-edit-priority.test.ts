@@ -11,6 +11,7 @@ const base: TaskDraft = {
   priority: "normal",
   due: "",
   time: "",
+  flexible: "unknown",
   waitingSince: "",
   followUp: "",
   waitingContact: "",

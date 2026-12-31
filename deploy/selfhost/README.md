@@ -20,6 +20,10 @@ Everything is described in the comments of `compose.yaml`. The guides are in `do
 - [Home machine with Tailscale Funnel](../../docs/start/self-hosted-server.md#first-start): `docker compose --env-file selfhost.env --profile tailscale up -d` publishes the API at your `ts.net` name; no router or firewall change.
 - [Compose profiles and files](../../docs/reference/selfhost-profiles.md): what each profile starts and what each file in this directory is for.
 
+## The web workspace (profile `web`, optional)
+
+`docker compose --env-file selfhost.env --profile web up -d` starts the browser workspace on `127.0.0.1:8765`. It is off otherwise. Sign a browser in with `docker compose --env-file selfhost.env exec web python -m sidekick.companion.cli pair-browser`. See [The web workspace](../../docs/operate/web-workspace.md).
+
 ## AI steps on the server (profile `ai`, optional)
 
 The `ai` profile starts one extra container, `ai-worker`, that runs approved AI steps on the server with your own

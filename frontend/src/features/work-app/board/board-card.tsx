@@ -31,6 +31,7 @@ import {
 } from "../transport/transport";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
 import { MarkedTitle } from "../../mcp-apps/ui/marked-title";
+import { heldOff } from "../shared/held-off";
 
 /* In the columns layout the handle is the only part that stops the browser from scrolling; the card body still scrolls. */
 const handleStyle: CSSProperties = { touchAction: "none", userSelect: "none" };
@@ -42,13 +43,17 @@ const draggingStyle: CSSProperties = { opacity: 0.5 };
  */
 export function RecordTitle({
   item,
-  disabled,
+  disabled = false,
+  held = false,
   onOpen,
   hint,
   locale,
 }: {
   item: WorkItemRecord;
-  disabled: boolean;
+  /** The record cannot be opened from here any more. */
+  disabled?: boolean;
+  /** The list reads again: see `heldOff`. */
+  held?: boolean;
   onOpen: (frame: WorkFrame) => void;
   hint?: string;
   /** The language of the top-priority mark's hidden word. */
@@ -65,6 +70,7 @@ export function RecordTitle({
     <button
       type="button"
       disabled={disabled}
+      {...heldOff(held)}
       // The whole title, also where the row clamps it (one line while the row's menu is open at large text). A marked
       // title has no label: its name comes from its content, which starts with the mark's hidden word.
       aria-label={item.priority_tier === "top" ? undefined : item.title}
@@ -203,7 +209,8 @@ export function BoardCard({
           <button
             type="button"
             className="work-card-done"
-            disabled={disabled || !onToggleDone}
+            disabled={!onToggleDone}
+            {...heldOff(disabled)}
             aria-label={doneLabel}
             onClick={() => onToggleDone?.(item)}
           >
@@ -215,7 +222,7 @@ export function BoardCard({
           <button
             type="button"
             className="work-drag-handle"
-            disabled={disabled}
+            {...heldOff(disabled)}
             aria-label={b.dragTaskFor(item.title)}
             title={b.dragTaskFor(item.title)}
             aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight"
@@ -244,7 +251,7 @@ export function BoardCard({
         )}
         <RecordTitle
           item={item}
-          disabled={disabled}
+          held={disabled}
           onOpen={onOpen}
           hint={task ? rowMenuHint(t) : undefined}
           locale={t.dateLocale}
@@ -271,7 +278,7 @@ export function BoardCard({
               <button
                 key={status}
                 type="button"
-                disabled={disabled}
+                {...heldOff(disabled)}
                 aria-pressed={status === item.status}
                 onClick={() => pick(status)}
               >
@@ -283,14 +290,16 @@ export function BoardCard({
             <div className="work-card-order">
               <button
                 type="button"
-                disabled={disabled || !canMoveUp}
+                disabled={!canMoveUp}
+                {...heldOff(disabled)}
                 onClick={() => onReorder(item, -1)}
               >
                 {b.moveUp}
               </button>
               <button
                 type="button"
-                disabled={disabled || !canMoveDown}
+                disabled={!canMoveDown}
+                {...heldOff(disabled)}
                 onClick={() => onReorder(item, 1)}
               >
                 {b.moveDown}

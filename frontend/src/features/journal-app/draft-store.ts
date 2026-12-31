@@ -73,16 +73,23 @@ export function draftsOf(text: string | undefined): JournalDraft[] {
   });
 }
 
-/** How many days hold a draft, in memory or in `text`, what the phone kept: whichever has more. */
+/** Whether a title or a text is begun. A draft without either holds only the choice to stay out of memory. */
+export const hasWords = ({ title, text }: EntryValues) =>
+  title.trim() !== "" || text.trim() !== "";
+
+/** How many days hold words, in memory or in `text`, what the phone kept: whichever has more. */
 export const journalDraftCount = (text: string | undefined) =>
-  Math.max(drafts.length, draftsOf(text).length);
+  Math.max(
+    drafts.filter(hasWords).length,
+    draftsOf(text).filter(hasWords).length,
+  );
 
 /** Takes the store into use (or none): another store than the one in use, or none after one, empties memory first. */
 function useKeeper(next: TextKeeper | undefined) {
   useEffect(() => sync.attach(next), [next]);
 }
 
-/** Sets the draft of `date`; an empty title and text removes it, as there is nothing to come back to. */
+/** Sets the draft of `date`; without words and with the entry left in memory there is nothing to keep. */
 export function putDraft(date: string, values: EntryValues) {
   const held = drafts.find((draft) => draft.date === date);
   if (
@@ -93,7 +100,7 @@ export function putDraft(date: string, values: EntryValues) {
   )
     return;
   const rest = drafts.filter((draft) => draft.date !== date);
-  const empty = values.title.trim() === "" && values.text.trim() === "";
+  const empty = !hasWords(values) && !values.memoryExcluded;
   if (empty && rest.length === drafts.length) return;
   changed(empty ? rest : [...rest, { date, ...values, at: Date.now() }]);
   sync.keepSoon();

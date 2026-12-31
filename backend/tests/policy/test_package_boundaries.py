@@ -38,7 +38,7 @@ pytestmark = pytest.mark.policy
 SRC = Path(__file__).parents[2] / "src" / "sidekick"
 
 SHARED = "shared"
-INTERFACES = frozenset({"api", "mcp", "structured"})
+INTERFACES = frozenset({"api", "mcp", "structured", "web"})
 CONTEXTS = frozenset(
     path.name
     for path in SRC.iterdir()

@@ -64,6 +64,12 @@ bara filer vars hela namn har den färdiga formen (`sidekick-pre-<UTC-tid>.dump.
 `sidekick-backup-<UTC-tid>-<id>.skbackup`), aldrig en `.partial`, en dold fil, en symbolisk länk eller något annat du
 lagt där.
 
+**Gallrad text ligger kvar i äldre dumpar.** När Sidekick raderar text, för att lagringstiden har gått ut eller för att
+du har raderat den, finns den kvar i databasdumpar som gjorts tidigare. En uppdateringsbild har ingen tidsgräns: den
+ligger kvar tills `SIDEKICK_SNAPSHOT_KEEP` (förval 5) nyare bilder har tagits av lyckade uppdateringar, så med få
+uppdateringar kan det bli månader eller år. Vill du få bort texten tidigare raderar du bildfilerna själv. Ägarbackuper
+som gjorts tidigare kan också innehålla den, tills gränserna ovan gallrar dem.
+
 **Storlekstak.** En ägarbackup rymmer högst 512 MiB klartext: en större nekas när den skapas (en säker loggrad,
 ingenting skrivs), och `sidekick-backup import` nekar en större backup eller export innan den läses. En backup över
 512 MiB klartext som skrevs innan taket fanns går inte att importera, och det finns avsiktligt ingen inställning för
@@ -130,7 +136,7 @@ Den gamla databasen byter namn och raderas inte:
 PREV="$(grep ' STARTED ' update-state/journal.log | tail -n 1 | sed -n 's/.* previous=\([^ ]*\).*/\1/p')"
 export SIDEKICK_API_IMAGE="${PREV:-roadlake-sidekick:selfhost}"
 C="docker compose --env-file selfhost.env"        # ingen release.env här
-$C --profile backup --profile push --profile memory --profile ai stop api automation-worker backup push memory-worker ai-worker
+$C --profile backup --profile push --profile memory --profile ai --profile web stop api automation-worker backup push memory-worker ai-worker web
 PG="$C exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 -q"
 $PG -d postgres -c "ALTER DATABASE sidekick RENAME TO sidekick_before_restore"
 $PG -d postgres <<'SQL'

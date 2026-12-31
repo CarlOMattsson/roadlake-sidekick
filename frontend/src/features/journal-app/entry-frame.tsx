@@ -465,13 +465,6 @@ export function EntryFrame({
           )}
           {mode === "edit" && transport.updateEntry && (
             <>
-              {refusal && (
-                <ErrorNotice
-                  placement="row"
-                  locale={t.dateLocale}
-                  message={refusal}
-                />
-              )}
               <EntryEditForm
                 draft={entry}
                 date={entry.journal_date}
@@ -480,6 +473,7 @@ export function EntryFrame({
                 saveFailed={
                   editFailure === "failed" || editFailure === "not_found"
                 }
+                refusal={refusal}
                 onSave={saveEdit}
                 onCancel={() => {
                   editKey.current = undefined;

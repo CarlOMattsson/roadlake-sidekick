@@ -20,6 +20,10 @@ Allt beskrivs i kommentarerna i `compose.yaml`. Guiderna ligger i `docs/`, i den
 - [Hemdator med Tailscale Funnel](../../docs/start/self-hosted-server.sv.md#första-start): `docker compose --env-file selfhost.env --profile tailscale up -d` publicerar API:et på ditt `ts.net`-namn; ingen ändring av router eller brandvägg.
 - [Compose-profiler och filer](../../docs/reference/selfhost-profiles.sv.md): vad varje profil startar och vad varje fil i den här katalogen används till.
 
+## Webbytan (profilen `web`, valfri)
+
+`docker compose --env-file selfhost.env --profile web up -d` startar webbytan på `127.0.0.1:8765`. Annars är den av. Logga in en webbläsare med `docker compose --env-file selfhost.env exec web python -m sidekick.companion.cli pair-browser`. Se [Webbytan i din egen webbläsare](../../docs/operate/web-workspace.sv.md).
+
 ## AI-steg på servern (profilen `ai`, valfri)
 
 Profilen `ai` startar en extra container, `ai-worker`, som kör godkända AI-steg på servern med din egen Anthropic-nyckel.

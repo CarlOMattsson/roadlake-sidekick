@@ -22,6 +22,10 @@ been **read back**: `backup` decrypts each file again, checks that the dump ends
 archive lists and is not empty, and only then reports it. A file that fails this check is removed and the command
 fails (the writers and Hindsight are started again).
 
+**Erased text stays in older dumps.** Text that Sidekick erases is still in the sets made before that, until they are
+pruned. There is no time limit: a set goes only when seven newer ones have been made (or the number you set), so if you
+back up weekly it can stay for about seven weeks. To remove it sooner, delete the older sets yourself.
+
 ## When the memory is off
 
 `SIDEKICK_WORK_MEMORY=off` is the default. Then Hindsight and the memory worker do not run and there is no Hindsight volume to back up:

@@ -61,6 +61,7 @@ Replaced decisions (D-036, D-051, D-056, D-085, D-086) are in the [archive](arch
 | D-099 | [Communications: the host sends, the owner approves](#d-099---communications-the-host-sends-the-owner-approves) |
 | D-100 | [Priorities: one board, three tiers](#d-100---priorities-one-board-three-tiers) |
 | D-101 | [Communications: the approval covers attachments and delivery mode](#d-101---communications-the-approval-covers-attachments-and-delivery-mode) |
+| D-103 | [An optional browser workspace](#d-103---an-optional-browser-workspace) |
 
 ### D-004 - One set of use cases for HTTP and MCP
 
@@ -479,3 +480,12 @@ source; the text may have been changed at the service. A file that is too large 
 never retried. For reference-only sources the attachment metadata is purged with the text, 24 hours after the reply was
 sent or drafted; for other sources it is kept with the text. The owner export carries the metadata, and file names,
 sizes and hashes never reach logs, search, memory or notifications.
+
+### D-103 - An optional browser workspace
+
+Status: Accepted (2026-12-30); recorded as [ADR-019](adr/ADR-019-optional-browser-workspace.md). Partly amends D-052,
+D-082 and D-092.
+The rooms can also be opened in a browser. The workspace is a process of its own, off by default, on the owner's computer
+or private network, with a single-use sign-in code and a credential that no other entrance accepts. It offers a reviewed
+table of tools, without replies, AI runs, automations or administration, and no chat or model call. At most 25 low-risk
+rows of a triage run can be approved as one decision, on a desktop only.

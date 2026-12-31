@@ -57,6 +57,7 @@ Returns: `TaskOutput` with `task` (TaskRecord).
 | `domain_id` | uuid | no | may be null |
 | `due_at` | date-time or date | no | ISO 8601 date and time; ISO 8601 date; may be null |
 | `estimated_minutes` | integer | no | 1 to 12000; may be null |
+| `flexible` | boolean | no | may be null; May move on a lighter day; only as the user says. |
 | `not_before` | date-time | no | ISO 8601 date and time; may be null |
 | `priority` | string | no | default `"normal"`; one of `low`, `normal`, `high` |
 | `process_id` | uuid | no | may be null |
@@ -109,6 +110,7 @@ Returns: `UpdatedTaskOutput` with `task` (TaskRecord), `ignored_nulls` (array of
 | `changes.domain_id` | uuid | no | may be null |
 | `changes.due_at` | date-time or date | no | ISO 8601 date and time; ISO 8601 date; may be null |
 | `changes.estimated_minutes` | integer | no | 1 to 12000; may be null |
+| `changes.flexible` | boolean | no | may be null |
 | `changes.follow_up_at` | date-time | no | ISO 8601 date and time; may be null |
 | `changes.last_completed_at` | date-time | no | ISO 8601 date and time; may be null |
 | `changes.not_before` | date-time | no | ISO 8601 date and time; may be null |
@@ -131,7 +133,7 @@ Returns: `UpdatedTaskOutput` with `task` (TaskRecord), `ignored_nulls` (array of
 | `idempotency_key` | string | yes | 8 to 128 characters |
 | `task_id` | uuid | yes | - |
 | `version` | integer | yes | at least 1 |
-| `clear` | array of string | no | unique; items: `description`, `project_id`, `domain_id`, `process_id`, `due_at`, `not_before`, `estimated_minutes`, `waiting_since`, `follow_up_at`, `waiting_on_contact_id`, `recurrence`, `last_completed_at`; may be null |
+| `clear` | array of string | no | unique; items: `description`, `project_id`, `domain_id`, `process_id`, `due_at`, `not_before`, `estimated_minutes`, `flexible`, `waiting_since`, `follow_up_at`, `waiting_on_contact_id`, `recurrence`, `last_completed_at`; may be null |
 | `open_steps` | integer | no | at least 0; may be null |
 
 A nested field is listed under its parent as `parent.field`; `parent[].field` is a field of each item in the list. Required means required inside its parent.

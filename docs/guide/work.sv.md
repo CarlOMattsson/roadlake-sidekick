@@ -88,7 +88,7 @@ I fullskärmsläget av Arbete är "Sparade vyer" första valet i menyn ⋯ ("Fle
 
 ## Ändra en uppgift, dess plats eller hur den upprepas
 
-Öppna uppgiften och välj ⋯ och sedan "Redigera" för att ändra titel, beskrivning, prioritet och datum. Du kan också trycka på titeln. Under titeln flyttar chippet "Plats" uppgiften till ett projekt, en process eller en domän, och upprepningschippet låter den upprepas varje dag, vecka, månad eller år.
+Öppna uppgiften och välj ⋯ och sedan "Redigera" för att ändra titel, beskrivning, prioritet och datum. *Inte släppt än:* där säger du också om uppgiften "Kan flyttas" till en annan dag; det används bara en dag med [lugnare tempo](README.sv.md#dagens-tempo). Du kan också trycka på titeln. Under titeln flyttar chippet "Plats" uppgiften till ett projekt, en process eller en domän, och upprepningschippet låter den upprepas varje dag, vecka, månad eller år.
 
 ## Koppla en kontakt till en uppgift
 

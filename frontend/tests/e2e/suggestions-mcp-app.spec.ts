@@ -460,6 +460,11 @@ for (const [name, result] of [
         .locator("html")
         .evaluate((root) => root.scrollWidth - root.clientWidth);
       expect(wide).toBeLessThanOrEqual(1);
+      // Rows that stand whole at the normal size stand whole here too: all three are approved from the card.
+      if (name === "short")
+        await expect(
+          app.getByRole("button", { name: "Godkänn 3 valda" }),
+        ).toBeVisible();
       await shot(page, `group-${name}-${width}-150`);
       test.info().annotations.push({
         type: "height",

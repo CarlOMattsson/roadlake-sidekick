@@ -305,6 +305,9 @@ export const triageSv = {
   newer: "Raden har ändrats sedan du läste den.",
   showNewer: "Visa det nya",
   newerFirst: "Raden har ändrats. Läs det nya innan du bestämmer.",
+  newerRun: "Det finns en nyare granskning",
+  showNewerRun: "Öppna den",
+  newRunShown: "En nyare granskning visas",
   // Failures
   lostUnsureGroup:
     "Det är osäkert om ditt senaste beslut om gruppen sparades. Kapitlet läses om när kontakten är tillbaka.",

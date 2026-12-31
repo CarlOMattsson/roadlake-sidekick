@@ -38,6 +38,11 @@ export const workEn = {
     high: "High",
     urgent: "Urgent",
   },
+  /** Whether the Task may move to another day: the field, its choices, and what the answer is used for. */
+  flexible: "Can be moved",
+  flexibleChoice: { yes: "Yes", no: "No", unknown: "Don’t know" },
+  flexibleHint:
+    "Only tasks with Yes are suggested for another day, and only on a day when you’ve chosen a calmer pace.",
   contacts: "Contacts",
   noContacts: "No contacts linked to this task.",
   contactsForbidden: "You don’t have access to contacts.",
@@ -301,6 +306,10 @@ export const workSv: WorkLabels = {
     high: "Hög",
     urgent: "Brådskande",
   },
+  flexible: "Kan flyttas",
+  flexibleChoice: { yes: "Ja", no: "Nej", unknown: "Vet inte" },
+  flexibleHint:
+    "Bara uppgifter med Ja föreslås till en annan dag, och bara en dag när du har valt lugnare tempo.",
   contacts: "Kontakter",
   noContacts: "Inga kontakter kopplade till uppgiften.",
   contactsForbidden: "Du har inte behörighet att se kontakter.",

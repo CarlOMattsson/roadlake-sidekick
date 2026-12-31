@@ -138,6 +138,9 @@ def _register_create_task(mcp: FastMCP, ctx: ToolContext) -> None:
         due_at: DueAtInput = None,
         not_before: datetime | None = None,
         estimated_minutes: Annotated[int | None, Field(ge=1, le=MAX_ESTIMATED_MINUTES)] = None,
+        flexible: Annotated[
+            bool | None, Field(description="May move on a lighter day; only as the user says.")
+        ] = None,
         tags: Annotated[
             list[Annotated[str, NoImageData]] | None,
             Field(max_length=MAX_TAGS_PER_RECORD),
@@ -157,6 +160,7 @@ def _register_create_task(mcp: FastMCP, ctx: ToolContext) -> None:
             due_at=due_at,
             not_before=not_before,
             estimated_minutes=estimated_minutes,
+            flexible=flexible,
             tags=tags or (),
             correlation_id=request_correlation_id_or_new(),
         )

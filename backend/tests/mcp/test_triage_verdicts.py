@@ -80,6 +80,27 @@ async def test_a_task_changed_between_the_batch_and_the_verdict_is_offered_again
 
 
 @pytest.mark.asyncio
+async def test_marking_a_task_flexible_or_fixed_is_not_a_changed_task() -> None:
+    world = build_world()
+    task = world.task("Order the frames")
+    async with world.client:
+        run_id = await start(world)
+        (row,) = (await batch(world, run_id))["rows"]
+        world.edit(task, flexible=True)
+        answer = await submit(world, run_id, [verdict(row)], finish=True)
+        assert _outcomes(answer) == [(True, None)]
+        rows, tickets = await run_rows(world, run_id)
+        shown = rows["Order the frames"]
+        assert (shown["stale"], shown["blocked"]) == (False, None)
+
+        world.edit(task, flexible=False)
+
+        await ok(world, "decide_triage_item", decision_args(shown, decide_ticket(tickets, shown)))
+    decided = world.read(task)
+    assert (decided.status, decided.flexible) == (TaskStatus.COMPLETED, False)
+
+
+@pytest.mark.asyncio
 async def test_a_task_changed_between_the_two_passes_is_judged_again_on_the_new_content() -> None:
     world = build_world()
     task = world.task("Order the frames")

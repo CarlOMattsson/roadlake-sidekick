@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { readText, sourceFiles, srcDir } from "@tests/helpers/source-files";
 
-const roots = ["features", "mobile"];
+const roots = ["features", "mobile", "standalone", "web"];
 const codeName = /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/gi;
 const wordFile = /(?:labels|-text)\.tsx?$/;
 

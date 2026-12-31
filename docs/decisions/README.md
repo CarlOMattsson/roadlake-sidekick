@@ -54,6 +54,7 @@ The records are the files in [`adr/`](adr/); the [index](#adr-index) below lists
 | [ADR-016](adr/ADR-016-device-tool-gateway.md)                   | Accepted              | A paired device reaches the curated MCP tools through reviewed device tool routes       |
 | [ADR-017](adr/ADR-017-notification-boundary.md)                 | Proposed              | Other apps' notifications are handled on the phone; Claude reads them on request        |
 | [ADR-018](adr/ADR-018-health-data-boundary.md)                  | Accepted              | Health data: separate, consented, deletable, and never an automatic effect              |
+| [ADR-019](adr/ADR-019-optional-browser-workspace.md)            | Accepted              | An optional browser workspace on its own local listener, and group approval on a desktop |
 
 ## Numbering
 

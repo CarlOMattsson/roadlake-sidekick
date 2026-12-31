@@ -16,6 +16,7 @@ from sidekick.shared.replay import IdRecord, items_replay_record
 from sidekick.shared.types import Actor, TxSession, new_uuid7
 from sidekick.tasks.application.decisions import (
     apply_decision,
+    lock_for_decisions,
     record_kept,
     require_keepable_ambitions,
 )
@@ -253,9 +254,9 @@ class TaskBulkService:
         has its own activity entry; the Tasks kept unchanged share one summary entry. A stale
         version or any other failure raises before the commit, so no decision of the call is kept.
         The idempotency key covers the whole call, and its record keeps what each Task was before,
-        so a retry answers with the same `previous` values. The rows are locked in id order first
-        (`lock_tasks`), so each `previous` is read under the lock and the answer keeps the caller's
-        order without a deadlock.
+        so a retry answers with the same `previous` values. The Tasks, then their Steps and Actions,
+        are locked first (`lock_for_decisions`), so each `previous` is read under the lock, no Step
+        changes under a decision and the answer keeps the caller's order without a deadlock.
         """
 
         actor.require("tasks:write")
@@ -285,7 +286,7 @@ class TaskBulkService:
         }
 
         def operation(session: TxSession) -> list[ReviewedTask]:
-            self.store.lock_tasks(session, actor.user_id, (item.task_id for item in items))
+            lock_for_decisions(self.tasks, session, actor.user_id, (item.task_id for item in items))
             result = self.store.idempotent(
                 session,
                 actor_id=actor.user_id,

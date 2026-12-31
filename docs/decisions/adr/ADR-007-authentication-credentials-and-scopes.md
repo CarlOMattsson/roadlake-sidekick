@@ -1,6 +1,7 @@
 # ADR-007: Authenticate with purpose-separated, hashed credentials and enforce scopes in the use cases
 
 - Status: Accepted (D-090, 2026-11-11); records the delivered design, no behaviour changed. Revised 2026-11-16: the vocabulary gains the opt-in scope `ai:run` (ADR-011, D-096); the decision is unchanged. Revised 2026-11-22: `automation:read` and `automation:write` get their first meaning and the opt-in scope `automation:run` is added (ADR-013, D-098); the decision is unchanged. Revised 2026-12-11: the opt-in scope `communications:deliver` is added (ADR-015, D-099); the decision is unchanged. Amended 2026-11-28: `license:write` also allows listing and revoking connections; see "Amendment 2026-11-28" below.
+  Amended 2026-12-30 by ADR-019 (a browser session); see the amendment below.
 - Date: 2026-11-11
 - Owners: Sidekick application maintainers
 
@@ -132,3 +133,13 @@ together with `tasks:read`. It never changes a task: a decision needs `tasks:wri
 row the owner was shown, and is refused from a model call. A key with read and propose only can therefore investigate
 and cannot act. It is an ordinary scope: a blank `SIDEKICK_MCP_OAUTH_SCOPES` includes it for every OAuth session, also
 one that was connected before; an explicit list has to name it; an existing personal token does not gain it.
+
+## Amendment 2026-12-30: a browser session
+
+The context above says there is no web sign-in, no session and no cookie. [ADR-019](ADR-019-optional-browser-workspace.md)
+adds one optional surface that has all three, on its own process and port and off by default. The operator creates a
+single-use code (`sidekick-companion pair-browser`, ten minutes); redeeming it turns it into a credential with the
+purpose `web`, sent only as an HttpOnly, SameSite=Strict cookie, for 30 days or 7 days without use. Its scopes are read
+and write of tasks, projects and contacts and read of priorities. The `purpose` column has two new values, `web` and
+`web_code`, and no other verifier selects them; the web verifier accepts no personal token and no device credential.
+Sidekick still stores no password.

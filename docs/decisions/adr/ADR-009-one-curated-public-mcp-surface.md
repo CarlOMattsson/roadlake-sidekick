@@ -1,6 +1,7 @@
 # ADR-009: One curated public MCP surface, rendered in Claude, with the companion API for Android
 
 - Status: Accepted (D-092, 2026-11-11); records the delivered design and supersedes ADR-001 and ADR-002, no behaviour changed. Amended by ADR-011 (D-096, 2026-11-16): the rejection of a model-driven agent inside Sidekick has one narrow exception, owner-approved AI steps. Amended by ADR-012 (D-097, 2026-11-16): those steps may also be run by an optional server worker. Amended by ADR-013 (D-098, 2026-11-22): the optional server worker may also make three tool-less structured calls (extract, propose, check) for automations, and the owner may let the model decide at most three suggestions per call.
+  Amended 2026-12-30 by ADR-019 (an optional browser workspace).
 - Date: 2026-11-11
 - Owners: Sidekick application maintainers
 
@@ -77,3 +78,10 @@ it is the only HTTP API that remains beside `/mcp`.
 - `backend/src/sidekick/mcp/sidekick_app.py`
 - `backend/src/sidekick/api/companion.py`
 - `docs/decisions/log.md` (D-064, D-082, D-084)
+
+## Amendment 2026-12-30: an optional browser workspace
+
+"Sidekick ships no standalone web application" and the rejection of a standalone web client (D-082) are partly amended by
+[ADR-019](ADR-019-optional-browser-workspace.md): the rooms may also be served to a browser on the owner's computer or
+private network by a separate, optional process. It runs a reviewed tool table through the same tools and use cases, has
+no chat and no model call, and publishes nothing. The public MCP server and its contract are unchanged.

@@ -122,6 +122,9 @@ const PREVIEW: AttentionPreview = {
   limits: [],
 };
 
+/** Noon on a day of January 2027 where the test runs: the screen names the local day. */
+const noon = (day: number) => new Date(2027, 0, day, 12).getTime();
+
 const DECIDED = {
   rules: {
     problem: false,
@@ -138,14 +141,14 @@ const DECIDED = {
     ],
     changes: [
       {
-        at: Date.UTC(2027, 0, 9, 12),
+        at: noon(9),
         app: "Example Chat",
         whole: true,
         outcome: "protect",
         before: "pass",
       },
       {
-        at: Date.UTC(2027, 0, 8, 12),
+        at: noon(8),
         app: "Example News",
         channel: "Sport",
         whole: false,
@@ -159,9 +162,9 @@ const DECIDED = {
       app: "Example Shop",
       channel: "Offers",
       whole: false,
-      at: Date.UTC(2027, 0, 9, 12),
+      at: noon(9),
     },
-    { id: "o5", app: "Example News", whole: true, at: Date.UTC(2027, 0, 8) },
+    { id: "o5", app: "Example News", whole: true, at: noon(8) },
   ],
 } satisfies Partial<AttentionOverview>;
 

@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { holdRound } from "@/features/start-app/home/next-step-session";
+import { forgetLeft } from "@/features/start-app/home/use-lighter-day";
 import { CompanionRoomTransport } from "@/mobile/companion-transport";
 import { MobileApp } from "@/mobile/mobile-app";
 import { PairingGate } from "@/mobile/pairing-gate";
@@ -18,6 +19,12 @@ import {
 } from "@tests/helpers/fake-native";
 import { simulatedPlatform } from "@tests/helpers/mobile-platform";
 import { tasksOnly } from "@tests/e2e/next-step-fixtures";
+import {
+  archive,
+  calmerDay,
+  movedReply,
+  receipts,
+} from "@tests/e2e/lighter-day-fixtures";
 import { homeIds } from "@tests/e2e/start-home-fixtures";
 import { inboxPage } from "@tests/e2e/suggestions-fixtures";
 
@@ -53,7 +60,10 @@ async function openStart(user: ReturnType<typeof userEvent.setup>) {
   );
 }
 
-beforeEach(() => holdRound(undefined));
+beforeEach(() => {
+  holdRound(undefined);
+  forgetLeft();
+});
 afterEach(() => {
   cleanup();
   holdRound(undefined);
@@ -113,6 +123,76 @@ describe("Nästa steg on the phone", () => {
         ),
       ).toBe(true),
     );
+    expect(writesOf(native.requests)).toEqual([]);
+  });
+});
+
+describe("a lighter day on the phone", () => {
+  const MOVE = "/companion/v1/tools/reschedule_tasks";
+  const moves = (native: FakeNative) =>
+    writesOf(native.requests).filter((request) => request.path === MOVE);
+
+  it("moves one Task through the device gateway against its version, and reads Start again when it is out of date", async () => {
+    const user = userEvent.setup();
+    let version = receipts.version;
+    const native = fakeNative((request) => {
+      if (request.path === "/companion/v1/start")
+        return ok(calmerDay([{ ...receipts, version }, archive]));
+      if (request.path !== MOVE) return server(request);
+      if (version === receipts.version) {
+        // Someone else changed the Task since Start was read.
+        version += 1;
+        return { status: 409, body: { code: "conflict" } };
+      }
+      return ok({ structured: movedReply(receipts, version + 1) });
+    });
+    app(native);
+    await openStart(user);
+    const move = await screen.findByRole("button", {
+      name: /^Flytta Sortera kvitton till /,
+    });
+    await user.click(move);
+    expect(
+      await screen.findByText(
+        "Uppgiften har ändrats sedan dess och flyttades inte",
+      ),
+    ).toBeVisible();
+    await waitFor(() => expect(move).toBeEnabled());
+    await user.click(move);
+    expect(
+      await screen.findByText(/^Flyttad till .*: Sortera kvitton$/),
+    ).toBeVisible();
+    const [stale, fresh] = moves(native);
+    expect(stale!.body).toEqual({
+      items: [
+        {
+          task_id: receipts.task_id,
+          expected_version: receipts.version,
+          when: receipts.proposed_date,
+        },
+      ],
+    });
+    expect(fresh!.body).toMatchObject({
+      items: [{ expected_version: receipts.version + 1 }],
+    });
+    expect(fresh!.idempotencyKey).not.toBe(stale!.idempotencyKey);
+  });
+
+  it("leaving a Task where it is sends nothing", async () => {
+    const user = userEvent.setup();
+    const native = fakeNative((request) =>
+      request.path === "/companion/v1/start"
+        ? ok(calmerDay([receipts]))
+        : server(request),
+    );
+    app(native);
+    await openStart(user);
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Låt ligga kvar: Sortera kvitton",
+      }),
+    );
+    expect(screen.queryByText("Sortera kvitton")).toBeNull();
     expect(writesOf(native.requests)).toEqual([]);
   });
 });

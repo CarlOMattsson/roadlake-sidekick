@@ -149,6 +149,7 @@ class TaskRecord(Output):
     not_before: datetime | None = None
     """Earliest sensible start. Read by derivation only; nothing writes on passing."""
     estimated_minutes: int | None = None
+    flexible: bool | None = None  # may move on a lighter day; null is unknown
     waiting_since: datetime | None = None
     follow_up_at: datetime | None = None
     waiting_on_contact_id: UUID | None = None
@@ -637,6 +638,8 @@ class TaskChanges(PartialChanges):
     due_at: DueAtInput = None
     not_before: datetime | None = None
     estimated_minutes: Annotated[int | None, Field(ge=1, le=MAX_ESTIMATED_MINUTES)] = None
+    flexible: bool | None = None
+    """May move on a lighter day. Only as the user says; clear it for unknown."""
     waiting_since: datetime | None = None
     follow_up_at: datetime | None = None
     waiting_on_contact_id: UUID | None = None
@@ -664,6 +667,7 @@ TaskClear = Literal[
     "due_at",
     "not_before",
     "estimated_minutes",
+    "flexible",
     "waiting_since",
     "follow_up_at",
     "waiting_on_contact_id",

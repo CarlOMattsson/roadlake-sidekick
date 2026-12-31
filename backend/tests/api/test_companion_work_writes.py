@@ -153,6 +153,55 @@ def test_a_task_is_edited_field_by_field_at_its_version() -> None:
 
 
 @pytest.mark.integration
+def test_whether_a_task_may_move_is_set_kept_and_cleared_at_its_version() -> None:
+    app = companion_app()
+    user_id = owner(app)
+    task = create_task(app, user_id)
+    with TestClient(app) as client:
+        token = paired_token(client, app, user_id)
+        path = f"{TASKS}/{task.id}/update"
+
+        def edit(key: str, version: int, **changes: Any) -> Any:
+            response = client.post(
+                path, headers=headers(token, key), json={"version": version, **changes}
+            )
+            assert response.status_code == 200, response.text
+            return response.json()["task"]
+
+        def read() -> Any:
+            return client.get(f"{TASKS}/{task.id}", headers=bearer(token)).json()["task"]
+
+        # The phone's form offers the field only for a read that carries the key, also when unknown.
+        unsaid = read()
+        assert "flexible" in unsaid and unsaid["flexible"] is None
+
+        marked = edit("work-write-key-0001", task.version, flexible=True)
+        assert marked["flexible"] is True and read()["flexible"] is True
+        renamed = edit("work-write-key-0002", marked["version"], title=NEW_TITLE)
+        assert renamed["flexible"] is True
+        fixed = edit("work-write-key-0003", renamed["version"], flexible=False)
+        assert fixed["flexible"] is False
+        cleared = edit("work-write-key-0004", fixed["version"], flexible=None)
+        assert cleared["flexible"] is None and read()["flexible"] is None
+
+        stale = client.post(
+            path,
+            headers=headers(token, "work-write-key-0005"),
+            json={"version": task.version, "flexible": True},
+        )
+        assert_problem(stale, 409, "conflict", "stale_version")
+        reader = paired_token(client, app, user_id, scopes=READ)
+        denied = client.post(
+            path,
+            headers=headers(reader, "work-write-key-0006"),
+            json={"version": cleared["version"], "flexible": True},
+        )
+        assert_problem(denied, 403, "forbidden", "capability_missing")
+    stored = get_task(app, user_id, task.id)
+    assert (stored.flexible, stored.version) == (None, cleared["version"])
+
+
+@pytest.mark.integration
 def test_a_project_changes_its_title_and_status_and_nothing_else() -> None:
     app = companion_app()
     user_id = owner(app)
@@ -278,6 +327,7 @@ def test_a_create_body_that_is_not_valid_is_a_plain_422_that_echoes_nothing(
         {"version": 1, "title": None},
         {"version": 1, "priority": None},
         {"version": 1, "status": "done"},
+        {"version": 1, "flexible": "sometimes"},
         {"title": "ok"},
     ],
 )

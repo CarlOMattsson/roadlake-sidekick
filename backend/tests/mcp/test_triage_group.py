@@ -540,6 +540,30 @@ async def test_one_row_changed_after_the_offer_stops_the_whole_group(change: str
 
 
 @pytest.mark.asyncio
+async def test_marking_a_row_flexible_after_the_offer_does_not_stop_the_group() -> None:
+    world = build_world()
+    async with world.client:
+        tasks, run_id = await _keeps(world)
+        shown, tickets = await chapter(world, run_id, "stays")
+        version = world.read(tasks[1]).version
+
+        world.edit(tasks[1], flexible=True)
+
+        assert world.read(tasks[1]).version > version
+        again, _ = await chapter(world, run_id, "stays")
+        assert again["group"]["digest"] == shown["group"]["digest"]
+        assert [row["stale"] for row in again["rows"]] == [False] * 3
+        result = await call(world, "approve_triage_group", group_args(shown, tickets))
+        assert result.structured_content is not None, result
+        assert not result.is_error, result.structured_content
+        answer = dict(result.structured_content)
+        assert answer["decision"]["item_count"] == 3
+        undone = await ok(world, "undo_triage_decision", _undo_args(answer, tickets_of(result)))
+    assert undone["skipped_item_ids"] == []
+    assert world.read(tasks[1]).flexible is True
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("change", ["reordered_steps", "reordered_actions"])
 async def test_the_order_of_steps_and_actions_is_not_a_change(change: str) -> None:
     world = build_world()
@@ -784,6 +808,20 @@ async def test_an_undo_with_a_changed_task_is_refused_or_skips_it() -> None:
             },
         )
     assert replay["skipped_item_ids"] == [changed]
+
+
+@pytest.mark.asyncio
+async def test_a_flexible_mark_stops_neither_the_group_undo_nor_is_skipped() -> None:
+    world = build_world()
+    async with world.client:
+        tasks, answer, tickets = await _approved_group(world)
+        world.edit(tasks[1], flexible=True)
+        undone = await ok(
+            world, "undo_triage_decision", _undo_args(answer, tickets, skip_changed=True)
+        )
+    assert undone["skipped_item_ids"] == []
+    assert [world.read(task).status for task in tasks] == [TaskStatus.TODO] * 3
+    assert world.read(tasks[1]).flexible is True
 
 
 @pytest.mark.asyncio

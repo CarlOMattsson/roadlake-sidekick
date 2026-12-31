@@ -306,7 +306,7 @@ holds, and this is also the order within "me":
 
 | Reason | Turn | When |
 | --- | --- | --- |
-| `delivery_unknown` | me | the last attempt at the open reply has an unknown outcome, also after it was opened again |
+| `delivery_unknown` | me | the last attempt at the open reply has an unknown outcome, also after it was opened again; or an attempt at a reply discarded since has one, until it is reported |
 | `delivery_failed` | me | the last attempt at the open reply failed, also after it was opened again; a newer approval (the next three) says more |
 | `approval_lapsed` | me | the owner's approval ran out before an attempt |
 | `approval_withdrawn` | me | a change took the approval away (same rank as lapsed) |
@@ -324,9 +324,14 @@ holds, and this is also the order within "me":
 - The owner's own choice wins over a sent reply: saving `responsibility` as anything but `other` after it gives the matter back,
   also when that value already stood. Claude does the same when the other side has answered. Saving it that way moves the
   matter's `changed_at` and not its version.
-- The same holds ahead of the report: said while an attempt may still turn out to have been sent, the matter stays the owner's
-  when the report comes. For a reply saved as a draft at the service, what counts is what was said after it was saved.
-- Opening a resolved matter again gives it back too. So does undoing "resolve"; the set `responsibility` then applies.
+- The owner's word also holds ahead of the report: said while an attempt may still turn out to have been sent, the matter stays
+  the owner's when the report comes. For a reply saved as a draft at the service, what counts is what was said after it was
+  saved. Claude's counts from the report of the reply, since it also names who has the matter while the reply is written and
+  sent. Claude's is kept as an event of its own (`.given_me_by_assistant`).
+- The room's "Open again" gives a resolved matter back by naming the side (`me` when it was `other`), and so does Claude
+  opening one. The room's Undo of "resolve" opens it and names none: the matter reads as it did before.
+- Discarding a reply does not settle an unknown outcome. The matter keeps `delivery_unknown` until the attempt is reported,
+  and the read of the matter lists the newest such discarded draft so that it can be.
 - A delivery that fails or becomes unknown after the matter was put off brings it back: it reads as `open` (its
   `deferred_until` stays) and is counted. Putting it off again after that stands. Nothing is written by the return, so it
   also holds on an instance without a worker.

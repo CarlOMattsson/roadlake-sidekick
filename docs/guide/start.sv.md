@@ -52,6 +52,8 @@ Ett färdigt samtal är en stående prompt, till exempel en morgongenomgång, so
 
 *Inte släppt än.* Under rubriken kan du välja [dagens tempo](README.sv.md#dagens-tempo): Lugnare, Som vanligt eller Extra energi. Bland uppgifter med samma förfallotid och prioritet väljer "Nästa steg" då hellre dem med mindre eller större tidsuppskattning; valet gäller i dag och ändrar ingen uppgift.
 
+*Inte släppt än.* Med Lugnare visar "Dagens arbetsmängd" hur mycket dagen rymmer och en uppgift i taget som kan flyttas till en dag med mer plats. "Flytta" flyttar den, med Ångra. "Låt ligga kvar" ändrar ingenting. Bara uppgifter där du har svarat Ja på "Kan flyttas" föreslås. Se [dagens tempo](README.sv.md#dagens-tempo).
+
 ## Det här ber du hellre Claude om
 
 - Lägga upp eller ändra ett färdigt samtal, och vilka dagar det visas.

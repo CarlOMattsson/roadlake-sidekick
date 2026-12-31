@@ -26,6 +26,7 @@ export const task = {
   status: "todo",
   priority: "normal",
   due_at: "2026-10-30T09:00:00Z",
+  flexible: null,
   completed_at: null,
   created_at: stamp,
   updated_at: stamp,

@@ -20,6 +20,25 @@ import {
 } from "@/features/mcp-apps/sidekick-shell";
 import { ids, itemRead, queue, rows } from "../../e2e/communications-fixtures";
 
+// One column, as jsdom measures, unless a test asks for the queue beside the matter.
+const width = vi.hoisted(() => ({ two: false }));
+vi.mock(
+  "@/features/communications-app/use-room-width",
+  async (importOriginal) => {
+    const real =
+      await importOriginal<
+        typeof import("@/features/communications-app/use-room-width")
+      >();
+    return {
+      ...real,
+      useRoomWidth: () => {
+        const measured = real.useRoomWidth();
+        return width.two ? { ...measured, layout: "two" as const } : measured;
+      },
+    };
+  },
+);
+
 // Where Back leads from a matter or a reply that was opened from outside the Communications room, by the Back row and by
 // the system Back of the phone: the real room in the real shell, over a simulated host. Not a real Android run.
 
@@ -238,6 +257,63 @@ describe("from the room's own queue", () => {
     await user().keyboard("{Escape}");
     await title(MATTER);
     await user().keyboard("{Escape}");
+    home();
+  });
+});
+
+describe("a link to a matter whose view has gone on to another", () => {
+  beforeEach(() => {
+    width.two = true;
+  });
+  afterEach(() => {
+    width.two = false;
+  });
+
+  async function onAnotherMatter() {
+    const system = enter(matter(ids.a, queue));
+    await title(MATTER);
+    await user().click(
+      screen.getByRole("button", { name: new RegExp(`^${REPLY}`) }),
+    );
+    await title(REPLY);
+    return system;
+  }
+  const writing = () =>
+    screen.getByRole("textbox", { name: "Arbetsanteckning" });
+
+  it("shows the matter it names, and leads back to the other one with what was written", async () => {
+    const system = await onAnotherMatter();
+    await user().click(
+      await screen.findByRole("button", { name: /^Föreningen vill ha svar/ }),
+    );
+    await user().type(writing(), " Ring dem.");
+
+    act(() => journal?.navigate?.(matter(ids.a)));
+    await title(MATTER);
+    expect(screen.queryByRole("heading", { name: REPLY })).toBeNull();
+
+    expect(system()).toBe(true);
+    await title(REPLY);
+    expect(writing()).toHaveDisplayValue(/Ring dem\.$/);
+    expect(system()).toBe(true);
+    home();
+  });
+
+  it("followed from a step above, leads back to that step and then to the other one", async () => {
+    const system = await onAnotherMatter();
+    act(() =>
+      journal?.navigate?.({ room: "contacts", view: "contact", id: "c1" }),
+    );
+    await title("Dagens sida");
+
+    act(() => journal?.navigate?.(matter(ids.a)));
+    await title(MATTER);
+
+    expect(system()).toBe(true);
+    await title("Dagens sida");
+    expect(system()).toBe(true);
+    await title(REPLY);
+    expect(system()).toBe(true);
     home();
   });
 });

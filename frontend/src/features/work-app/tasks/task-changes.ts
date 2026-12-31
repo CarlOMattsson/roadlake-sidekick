@@ -8,6 +8,7 @@ import {
 import type { WorkStep, WorkTask } from "../transport/transport";
 import { detailDate } from "../view/parts/detail-date";
 import { changedLabelsFor, type ChangedLabels } from "./task-changed-labels";
+import { flexibleChoice } from "./task-draft";
 
 /** Steps a notice names one by one; the list under it holds them all, so the rest are only counted. */
 const NAMED_STEPS = 3;
@@ -56,6 +57,14 @@ function fieldLines(
   if (priority !== earlier)
     lines.push(
       changed.priority(priorityLabel(t, priority), priorityLabel(t, earlier)),
+    );
+  const [movable, before] = [
+    flexibleChoice(now.flexible),
+    flexibleChoice(was.flexible),
+  ];
+  if (movable !== before)
+    lines.push(
+      changed.flexible(t.flexibleChoice[movable], t.flexibleChoice[before]),
     );
   if (
     (["waiting_since", "follow_up_at", "waiting_on_contact_id"] as const).some(

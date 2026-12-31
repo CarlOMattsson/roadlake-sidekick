@@ -122,6 +122,11 @@ pre-push`, and run the commands that match what you changed. The release CI runs
 # `# migration-class: contract` (see tools/check-migration-policy.py)
 python3 tools/check-migration-policy.py --base origin/main
 
+# Browser workspace: the page and its specs over a made-up server. The build goes to backend/src/sidekick/web/static/,
+# where the server reads it, and is checked in like the MCP App resource.
+npm --prefix frontend run build:web
+npm --prefix frontend run test:web
+
 # Android shell: JVM unit tests (needs JDK 21 and Node.js 22; no emulator, no signing)
 npm --prefix frontend run build:mobile
 (cd frontend && npx cap sync android)
@@ -277,7 +282,8 @@ server's tools is exercised for real: the host is still simulated, but every too
 (FastAPI and FastMCP on a free loopback port) started by the suite on a test database slot, with a user and a token
 made for that run only. It covers creating and finishing a task in the Agenda, adding and checking off a step, a
 task changed elsewhere (the conflict and the reload), the tag filter and setting a tag, a contact's nickname and tag,
-writing a journal note, the shopping list, and health data from the phone's consent to its deletion. It needs the backend environment and the test database
+writing a journal note, the shopping list, health data from the phone's consent to its deletion, and the browser
+workspace in its own process (a browser paired from the terminal, decisions in a review, and its revocation). It needs the backend environment and the test database
 ([Test database pool](../../tools/test-db-pool.md)); the suite empties the database it is given, so use a slot of your own:
 
 ```bash

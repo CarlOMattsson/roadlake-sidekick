@@ -34,7 +34,7 @@ import {
 import { inGroup } from "./triage-group";
 import { GroupHead, GroupPanel, GroupUndoNote } from "./triage-group-panel";
 import type { TriageLabels } from "./triage-labels";
-import { choicesOut, decidable, decidedIn } from "./triage-model";
+import { choicesOut, decidable, decidedIn, isOver } from "./triage-model";
 import { Reasoning, RowBlocked, RowNotice, YourTask } from "./triage-open-row";
 import { TriageRowItem } from "./triage-row";
 import {
@@ -51,6 +51,7 @@ import type {
   TriageTransport,
 } from "./triage-transport";
 import { triageViewTools } from "./triage-view-tools";
+import { useLostBand } from "./use-lost-band";
 import { outcomeWord, useTriage } from "./use-triage";
 import { useTriageKeys } from "./use-triage-keys";
 import { useTriageLive } from "./use-triage-live";
@@ -110,6 +111,8 @@ export function TriageReview({
     },
     [receipt, t],
   );
+  // What the view itself holds of the run shown: a receipt with Undo, a question, or the decisions unfolded.
+  const holds = useRef(false);
   const triage = useTriage({
     api,
     initial,
@@ -117,6 +120,7 @@ export function TriageReview({
     runId: room.toolArgs?.id,
     labels: t,
     onSaved,
+    occupied: useCallback(() => holds.current, []),
   });
   useEffect(() => {
     undoLater.current = (made) => void triage.undo(made);
@@ -124,12 +128,30 @@ export function TriageReview({
   useTriageLive(api, triage, active);
 
   const { state } = triage;
+  const lostBand = useLostBand(root, state.lost !== undefined);
   const overview = overviewOf(state);
   const run = overview?.run ?? undefined;
-  const ended =
-    run !== undefined && !["investigating", "ready"].includes(run.state);
+  const ended = run !== undefined && isOver(run);
   const [unfolded, setUnfolded] = useState(false);
   const [asking, setAsking] = useState<"closed" | "cancelled">();
+  useEffect(() => {
+    holds.current =
+      receipt.current !== null || asking !== undefined || (ended && unfolded);
+  });
+  // Another run begins as any other: nothing of the last one stays, and a focus that went with it goes to the head.
+  const head = useRef<HTMLHeadingElement>(null);
+  const shownRun = useRef(run?.id);
+  const clearReceipt = receipt.clear;
+  useEffect(() => {
+    const before = shownRun.current;
+    shownRun.current = run?.id;
+    if (before === undefined || before === run?.id) return;
+    setUnfolded(false);
+    setAsking(undefined);
+    clearReceipt();
+    if (document.activeElement === document.body)
+      head.current?.focus({ preventScroll: true });
+  }, [run?.id, clearReceipt]);
   const showsRows =
     run !== undefined &&
     !run.text_erased &&
@@ -139,7 +161,7 @@ export function TriageReview({
 
   // Another room wrote, or Claude opened the same run again: read in place.
   const { refreshKey, resultId } = room;
-  const { refresh, readFailed } = triage;
+  const { refresh, readFailed, showRun } = triage;
   const seen = useRef({ refreshKey, resultId });
   useEffect(() => {
     if (
@@ -147,9 +169,13 @@ export function TriageReview({
       seen.current.resultId === resultId
     )
       return;
+    const opened = seen.current.resultId !== resultId;
     seen.current = { refreshKey, resultId };
+    // Claude opened the run that a newer one has taken the place of here.
+    if (opened && initial?.run && initial.run.id !== shownRun.current)
+      showRun(initial);
     refresh().catch(readFailed);
-  }, [refreshKey, resultId, refresh, readFailed]);
+  }, [refreshKey, resultId, initial, showRun, refresh, readFailed]);
 
   const { openLink } = transport;
   const openSource = useMemo(
@@ -316,7 +342,9 @@ export function TriageReview({
     >
       {items.length > 0 ? <BackMenu label={t.title} items={items} /> : null}
       <header className="triage-head">
-        <h2>{t.title}</h2>
+        <h2 ref={head} tabIndex={-1}>
+          {t.title}
+        </h2>
         {run && showsRows && !ended ? (
           <Progress
             done={decidedIn(run)}
@@ -328,29 +356,42 @@ export function TriageReview({
           />
         ) : null}
       </header>
-      {state.lost?.unsure?.group && state.lost.retrying ? (
-        <div className="triage-lost">
-          <MessageBox severity="info" title={t.groupChecking} />
+      {state.lost ? (
+        <div ref={lostBand} className="triage-lost">
+          {state.lost.unsure?.group && state.lost.retrying ? (
+            <MessageBox severity="info" title={t.groupChecking} />
+          ) : (
+            <MessageBox
+              severity="error"
+              title={t.lost}
+              action={{
+                label: t.retry,
+                busyLabel: t.retrying,
+                busy: state.lost.retrying,
+                onClick: triage.retry,
+              }}
+            >
+              {state.lost.unsure?.group
+                ? t.lostUnsureGroup
+                : state.lost.unsure
+                  ? t.lostUnsure
+                  : t.lostText}
+            </MessageBox>
+          )}
         </div>
-      ) : state.lost ? (
-        <div className="triage-lost">
-          <MessageBox
-            severity="error"
-            title={t.lost}
-            action={{
-              label: t.retry,
-              busyLabel: t.retrying,
-              busy: state.lost.retrying,
-              onClick: triage.retry,
-            }}
-          >
-            {state.lost.unsure?.group
-              ? t.lostUnsureGroup
-              : state.lost.unsure
-                ? t.lostUnsure
-                : t.lostText}
-          </MessageBox>
-        </div>
+      ) : null}
+      {state.newer ? (
+        <MessageBox
+          severity="info"
+          title={t.newerRun}
+          action={{
+            label: t.showNewerRun,
+            // The answer to a write under way is about the run shown now.
+            onClick: () => {
+              if (!state.busy) showRun(state.newer!);
+            },
+          }}
+        />
       ) : null}
       {state.notice && !state.notice.itemId ? (
         <MessageBox severity="warning" title={state.notice.text} />

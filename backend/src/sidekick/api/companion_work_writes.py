@@ -13,8 +13,8 @@ content:
   `process_id` or `domain_id`; `due_at` is a bare date or an ISO datetime with an offset)
 - `POST /companion/v1/tasks/{task_id}/update`       = `update_task` (`{"version", ...}` and at
   least one of `title`, `description`, `due_at`, `project_id`, `process_id`, `domain_id`,
-  `priority`; null clears a due date, a description or a place; status changes keep their own
-  routes)
+  `priority`, `flexible`; null clears a due date, a description, a place or the "may move" mark;
+  status changes keep their own routes)
 - `POST /companion/v1/projects/{project_id}/update` = `update_project` (`{"version", ...}` and at
   least one of `title`, `status`, `description`, `start_date`, `target_date`; null clears a
   description or a date)
@@ -82,7 +82,8 @@ class CreateTaskBody(_Body):
 
 class UpdateTaskBody(_Body):
     """The fields a Task form changes. An omitted field stays; null clears `due_at`,
-    `description` and `project_id`; `title` and `priority` cannot be cleared."""
+    `description`, `project_id` and `flexible` (back to unknown); `title` and `priority` cannot
+    be cleared."""
 
     version: Version
     title: Title | None = None
@@ -92,6 +93,7 @@ class UpdateTaskBody(_Body):
     process_id: UUID | None = None
     domain_id: UUID | None = None
     priority: WritePriority | None = None
+    flexible: bool | None = None
 
     @model_validator(mode="after")
     def require_a_change(self) -> UpdateTaskBody:

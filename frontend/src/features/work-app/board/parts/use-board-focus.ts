@@ -2,8 +2,8 @@ import { useEffect, type MutableRefObject, type RefObject } from "react";
 import type { FocusWanted } from "../board-writes";
 
 /**
- * After a write the control that was asked for takes focus. A control is disabled while the write is
- * pending, so the effect waits until it is enabled. A card no longer on the board hands focus to the heading.
+ * After a write the control that was asked for takes focus. The effect waits while that control is disabled. A card no
+ * longer on the board hands focus to the heading.
  * `enabledBy` are the board's values whose change may have enabled the control; the effect runs again when one changes.
  */
 export function useBoardFocus(

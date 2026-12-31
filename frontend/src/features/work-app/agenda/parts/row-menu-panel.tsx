@@ -9,6 +9,7 @@ import { DateChip } from "./date-chip";
 import { DUE_SHORTCUTS, dueChoiceOf, epochDayIso } from "./agenda-helpers";
 import { RowMenu } from "./row-menu";
 import type { AgendaRowContext } from "./row-context";
+import { heldOff } from "../../shared/held-off";
 
 type PanelProps = {
   ctx: AgendaRowContext;
@@ -120,7 +121,7 @@ function StatusChoices({
               type="button"
               className="sk-chip"
               aria-pressed={item.status === value}
-              disabled={disabled}
+              {...heldOff(disabled)}
               onClick={() =>
                 // `completed` on an overdue row is the triage move that mutes the row with its note.
                 writes.send(
@@ -190,7 +191,8 @@ function DueChoices({
               type="button"
               className="sk-chip"
               aria-pressed={dueShortcut === target}
-              disabled={disabled || moved}
+              disabled={moved}
+              {...heldOff(disabled)}
               onClick={() => {
                 if (dueShortcut !== target)
                   writes.moveDue(record, triageDueAt(now, target));
@@ -207,7 +209,8 @@ function DueChoices({
             text={a.rescheduleChoose}
             label={t.rescheduleDate}
             value={dueDay === null ? "" : epochDayIso(dueDay)}
-            disabled={disabled || moved}
+            disabled={moved}
+            held={disabled}
             onPick={(day) => writes.moveDueTo(record, day)}
           />
         </div>

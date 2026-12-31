@@ -1,5 +1,6 @@
 import type { WorkLabels } from "../../shared/labels";
 import { agendaLabelsFor } from "../agenda-labels";
+import { heldOff } from "../../shared/held-off";
 
 /** The agenda's own filter row, drawn when the fullscreen shell keeps no filter text of its own: the filter and "Refresh". */
 export function AgendaFilterRow({
@@ -31,7 +32,7 @@ export function AgendaFilterRow({
         type="button"
         className="work-agenda-refresh"
         aria-label={t.refresh}
-        disabled={disabled}
+        {...heldOff(disabled)}
         onClick={onRefresh}
       >
         {t.refresh}

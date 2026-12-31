@@ -1,5 +1,5 @@
 /**
- * The license banner both web bundles carry as their first comment. The MIT, BSD and Apache licenses of the bundled
+ * The license banner every web bundle carries as their first comment. The MIT, BSD and Apache licenses of the bundled
  * libraries require their copyright notice and permission text to travel with every copy, and a minified bundle drops
  * all comments by itself, so the banner is set explicitly (build.rollupOptions.output.postBanner, which is added after minifying). The full list of
  * third-party components is THIRD_PARTY_NOTICES.md; the Android app also carries it as an asset
@@ -47,12 +47,16 @@ function banner(own: string, bundled: Bundled[], more: string[]): string {
   return text;
 }
 
+const PREACT = {
+  name: "Preact",
+  copyright: "Copyright (c) 2015-present Jason Miller",
+};
+
 /** The MCP App bundle (Preact's compat layer replaces React there). */
-export const MCP_APP_BANNER = banner(
-  "Sidekick MCP App",
-  [{ name: "Preact", copyright: "Copyright (c) 2015-present Jason Miller" }],
-  [],
-);
+export const MCP_APP_BANNER = banner("Sidekick MCP App", [PREACT], []);
+
+/** The browser workspace's bundle (Preact, as in the MCP App). */
+export const WEB_BANNER = banner("Sidekick browser workspace", [PREACT], []);
 
 /** The Capacitor shell's web bundle (real React). */
 export const MOBILE_BANNER = banner(

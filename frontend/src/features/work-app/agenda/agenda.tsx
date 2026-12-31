@@ -59,6 +59,7 @@ import { rowUndo } from "./parts/agenda-row";
 import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
 import { useUndoReceipts } from "../shared/use-undo-receipts";
 import { useRowWrites } from "./parts/use-row-writes";
+import { heldOff, ignoreHeldPress } from "../shared/held-off";
 import "./agenda.css";
 
 export { SearchNoMatch };
@@ -330,7 +331,11 @@ export function AgendaView({
 
   return (
     <KnownTags.Provider value={tagVocabulary.suggestions}>
-      <article ref={root} className="work-agenda">
+      <article
+        ref={root}
+        className="work-agenda"
+        onClickCapture={ignoreHeldPress}
+      >
         <h2
           ref={heading}
           tabIndex={-1}
@@ -358,7 +363,7 @@ export function AgendaView({
                 type="button"
                 className="sk-chip"
                 aria-pressed={waitingView}
-                disabled={disabled}
+                {...heldOff(disabled)}
                 onClick={() =>
                   session.refilter(withWaitingView(frame.filters, !waitingView))
                 }
@@ -369,7 +374,7 @@ export function AgendaView({
                 <button
                   type="button"
                   className="sk-btn sk-btn--quiet"
-                  disabled={disabled}
+                  {...heldOff(disabled)}
                   onClick={() =>
                     session.refilter(withWaitingView(frame.filters, false))
                   }
@@ -478,7 +483,11 @@ export function AgendaView({
           />
         )}
         {page.next_cursor && !searching && (
-          <button type="button" disabled={disabled} onClick={session.loadMore}>
+          <button
+            type="button"
+            {...heldOff(disabled)}
+            onClick={session.loadMore}
+          >
             {t.more}
           </button>
         )}

@@ -620,6 +620,45 @@ describe("changing an entry by hand", () => {
     ).toBeVisible();
   });
 
+  it("brings the line of a refused save into view with the focus, at every refusal", async () => {
+    const user = userEvent.setup();
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+    const updateEntry = vi
+      .fn()
+      .mockRejectedValue(new HostToolError("forbidden"));
+    render(
+      <JournalView
+        transport={transport({ updateEntry })}
+        initial={entryRoot}
+        labels={journalEn}
+      />,
+    );
+    await user.click(
+      await screen.findByRole("button", { name: journalEn.editEntry }),
+    );
+    await user.type(screen.getByLabelText(journalEn.titleLabel), "!");
+
+    for (const attempt of [1, 2]) {
+      scrolled.length = 0;
+      await user.click(screen.getByRole("button", { name: journalEn.save }));
+      await waitFor(() => expect(updateEntry).toHaveBeenCalledTimes(attempt));
+      const line = await screen.findByText(journalEn.forbiddenWrite);
+      const holder = line.closest<HTMLElement>("[tabindex='-1']");
+      // Inside the editor, so that its keys (save, cancel) still answer from there.
+      expect(
+        screen.getByRole("group", { name: journalEn.edit }),
+      ).toContainElement(holder);
+      await waitFor(() => expect(holder).toHaveFocus());
+      expect(scrolled).toContain(holder);
+    }
+  });
+
   it("asks before dropping changed text", async () => {
     const user = userEvent.setup();
     render(

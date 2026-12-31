@@ -335,6 +335,7 @@ export const getTaskResultShape: Shape = {
         domain_id: { anyOf: [{ type: "string" }, { type: "null" }] },
         due_at: { anyOf: [{ type: "string" }, { type: "null" }] },
         estimated_minutes: { anyOf: [{ type: "number" }, { type: "null" }] },
+        flexible: { anyOf: [{ type: "boolean" }, { type: "null" }] },
         follow_up_at: { anyOf: [{ type: "string" }, { type: "null" }] },
         id: { type: "string" },
         last_completed_at: { anyOf: [{ type: "string" }, { type: "null" }] },

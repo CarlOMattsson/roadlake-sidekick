@@ -1,4 +1,4 @@
-"""Personal-token authentication for MCP clients and companion devices."""
+"""Personal-token authentication: MCP clients, companion devices and browser sessions."""
 
 from .service import (
     ALL_SCOPES,
@@ -8,11 +8,19 @@ from .service import (
     RUNNER_SCOPES,
     TOKEN_PURPOSE_COMPANION,
     TOKEN_PURPOSE_MCP,
+    TOKEN_PURPOSE_WEB,
     TOKEN_SCOPES,
+    WEB_CODE_LIFETIME,
+    WEB_SCOPES,
+    WEB_SESSION_IDLE_LIMIT,
+    WEB_SESSION_LIFETIME,
     AuthService,
     CompanionCredential,
     PersonalTokenView,
     UserProvisionedHook,
+    WebCredential,
+    WebSignIn,
+    WebSignInCode,
 )
 
 __all__ = [
@@ -23,9 +31,17 @@ __all__ = [
     "RUNNER_SCOPES",
     "TOKEN_PURPOSE_COMPANION",
     "TOKEN_PURPOSE_MCP",
+    "TOKEN_PURPOSE_WEB",
     "TOKEN_SCOPES",
+    "WEB_CODE_LIFETIME",
+    "WEB_SCOPES",
+    "WEB_SESSION_IDLE_LIMIT",
+    "WEB_SESSION_LIFETIME",
     "AuthService",
     "CompanionCredential",
     "PersonalTokenView",
     "UserProvisionedHook",
+    "WebCredential",
+    "WebSignIn",
+    "WebSignInCode",
 ]

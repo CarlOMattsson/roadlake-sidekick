@@ -1125,7 +1125,9 @@ async def _run_scenario(monkeypatch: pytest.MonkeyPatch) -> Scenario:
             "skip_ready_conversation",
             {
                 "conversation_id": conversation["id"],
-                "day": (date.today() + timedelta(days=2)).isoformat(),
+                "day": (
+                    datetime.now(container.settings.owner_zone).date() + timedelta(days=2)
+                ).isoformat(),
                 "idempotency_key": key + "readyskip",
             },
         )

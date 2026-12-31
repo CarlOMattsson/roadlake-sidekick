@@ -1,0 +1,25 @@
+/*
+ * The page reset of the pages that stand on their own (the phone app and the browser workspace). It lives in a stylesheet
+ * so their Content-Security-Policy can say `style-src 'self'` without 'unsafe-inline'. Imported before the other
+ * stylesheets, so they still win where they set the same property.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: Canvas;
+  color: CanvasText;
+  font-family: var(--sk-font);
+  line-height: 1.4;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}

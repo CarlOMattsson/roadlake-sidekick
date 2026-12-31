@@ -70,6 +70,8 @@ _MAX_TICKET_CHARS: Final = 160
 _STDIO_CLIENT: Final = "stdio"
 DEVICE_CLIENT_PREFIX: Final = "companion:"
 """What the client id of a paired device starts with (`companion.device_gateway`)."""
+WEB_CLIENT_PREFIX: Final = "web:"
+"""What the client id of a browser session starts with (`web.gateway`)."""
 
 DecisionTicket = Annotated[
     str | None,

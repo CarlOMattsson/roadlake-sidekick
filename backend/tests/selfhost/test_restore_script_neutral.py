@@ -24,6 +24,7 @@ EVERY_PROCESS = (
     "push",
     "memory-worker",
     "ai-worker",
+    "web",
 )
 
 # Prints the plan the script reads its checksum from; on the `--apply` call it also records

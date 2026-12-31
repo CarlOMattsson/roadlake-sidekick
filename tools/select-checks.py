@@ -13,6 +13,12 @@ import: the full gate before a push is what catches the rest.
   the migrations, sidekick/shared/, sidekick/__init__.py and composition.py, the test database
   setup, and the files at the top of backend/tests (conftest.py, db.py and the other helpers there)
   and in backend/tests/fixtures/.
+- With --integration (check-all.sh --integrate), two files that nearly every feature adds to do not run the
+  whole suite while the change only adds lines to them: composition.py (a new service is wired) and
+  shared/errors/core.py (a new error code). Each then selects the test files that name it and
+  backend/tests/contract, which walks the routes and tools of the composed application; the packages the
+  change wires or raises errors in select their own tests. A changed or removed line runs the whole
+  suite, as without --integration. The full run and the published CI run everything.
 - A file under backend/src/sidekick/<package>/ selects the test files that name its module
   (`sidekick.<package>.<module>`, the path of the file, or a test file named `test_<module>*.py`). When
   no test does, it selects the test files that name `sidekick.<package>` (an import or a patch target) or
@@ -39,12 +45,13 @@ import: the full gate before a push is what catches the rest.
 
 - The frontend stage runs whole, with one exception: when the only frontend files that changed are
   source and test files under frontend/src and frontend/tests (none deleted), Vitest runs only what is
-  related to them (`vitest related`: the tests whose imports lead to a changed file) plus the tests that
+  related to them (`vitest related`: the tests whose imports lead to a changed file; the Playwright and
+  MCP App build configurations, which Vitest does not load, count as such files) plus the tests that
   read repository files by path (those that import tests/helpers/source-files), which no import graph
   shows. Lint, formatting and `tsc -b` still cover everything.
 
 Usage:
-    tools/select-checks.py [--base REF] [--root DIR]
+    tools/select-checks.py [--base REF] [--root DIR] [--integration]
 
 Prints one tab-separated record per line:
     base     <merge base sha>  <ref>
@@ -98,6 +105,14 @@ WHOLE_SUITE = (
     (f"{TESTS}/fixtures/*", "a shared test fixture changed"),
 )
 
+#: Files that a feature adds lines to. In an --integration plan, a change that only adds lines to one of them
+#: selects the test files that name it and the contract tests instead of the whole suite.
+ADDITIVE_IN_INTEGRATION = (
+    f"{SOURCE}/composition.py",
+    f"{SOURCE}/shared/errors/core.py",
+)
+CONTRACT_DIR = f"{TESTS}/contract"
+
 #: The tests that always run with backend-tests: quick, no database, and they read the whole tree. The device tool
 #: input gate is one of them: its schemas are built from the domain types of every package (an enum in automations
 #: reaches it), so no path rule finds it.
@@ -120,6 +135,7 @@ STAGE_PATTERNS: Mapping[str, tuple[str, ...]] = {
     "mcp-app": (
         "frontend/*",
         f"{SOURCE}/mcp/apps/*",
+        f"{SOURCE}/web/static/*",
         "tools/playwright-docker.sh",
         "tools/ci-images.sh",
     ),
@@ -162,6 +178,9 @@ WEB_STAGES = ("frontend", "mcp-app")
 RELATED_ROOTS = ("frontend/src/", "frontend/tests/")
 #: Under those, what every test shares (the setup files): a change here runs the whole stage.
 RELATED_WHOLE = ("frontend/tests/setup.ts", "frontend/tests/preact/setup.ts")
+#: Build and browser-test configuration that no Vitest run loads: a test that imports or reads one is
+#: found like any other, so a change here leaves the frontend stage selective.
+RELATED_CONFIGS = ("frontend/playwright*.config.ts", "frontend/vite.mcp-app.config.ts")
 #: Output of the build, which the tests read and the sources it comes from already cover.
 RELATED_DERIVED = (f"{SOURCE}/mcp/apps/*", "contracts/*")
 #: A Vitest file that reads repository files by path: no import graph leads from a changed file to it.
@@ -197,8 +216,21 @@ def _is_test_file(path: str) -> bool:
     return name.startswith("test_") and name.endswith(".py")
 
 
-def _mentioning(pattern: re.Pattern[str], tests: Mapping[str, str]) -> set[str]:
-    return {path for path, text in tests.items() if pattern.search(text)}
+def _mentioning(
+    pattern: re.Pattern[str],
+    tests: Mapping[str, str],
+    literals: tuple[str, ...] = (),
+) -> set[str]:
+    """The test files the pattern matches. `literals`: plain strings of which every match holds one, so that a
+    file without any of them is not searched: a pattern with alternatives is otherwise tried at every
+    position of every file, which took minutes for a large change."""
+
+    return {
+        path
+        for path, text in tests.items()
+        if (not literals or any(literal in text for literal in literals))
+        and pattern.search(text)
+    }
 
 
 def _dotted(path: str) -> str:
@@ -279,18 +311,22 @@ def _select_for_module(path: str, tests: Mapping[str, str]) -> set[str]:
     pure = PurePosixPath(path)
     if pure.name == "__init__.py" or len(pure.relative_to(SOURCE).parts) < 2:
         return set()
-    dotted = re.escape(_module(path))
-    slashed = re.escape(pure.relative_to("backend/src").with_suffix("").as_posix())
+    literals = (
+        _module(path),
+        pure.relative_to("backend/src").with_suffix("").as_posix(),
+    )
+    dotted, slashed = map(re.escape, literals)
     pattern = re.compile(rf"\b{dotted}\b|{slashed}\b")
     named = re.compile(rf"^test_{re.escape(pure.stem)}(_|\.py$)")
     in_package = _select_for_unit(_unit(path), tests)
+    matching = _mentioning(pattern, tests, literals)
     return {
         test
-        for test, text in tests.items()
+        for test in tests
         if _is_test_file(test)
         # A file name alone is not enough (every package has a service.py): the test must name the package too.
         and (
-            pattern.search(text)
+            test in matching
             or (test in in_package and named.search(PurePosixPath(test).name))
         )
     }
@@ -316,7 +352,12 @@ def _select_for_unit(unit: str, tests: Mapping[str, str]) -> set[str]:
         rf"|sidekick/{slashed}\b",
         re.MULTILINE,
     )
-    return _mentioning(pattern, tests)
+    literals = (
+        f"sidekick.{unit}",
+        f"sidekick/{unit.replace('.', '/')}",
+        "from sidekick import",
+    )
+    return _mentioning(pattern, tests, literals)
 
 
 def source_imports(root: Path) -> dict[str, set[str]]:
@@ -412,23 +453,30 @@ def select_backend_tests(
     changed: Sequence[str],
     tests: Mapping[str, str],
     imports: Mapping[str, set[str]] | None = None,
+    additive: frozenset[str] = frozenset(),
 ) -> Selection:
     """The backend test files for the changed paths. `tests` maps every .py file under
     backend/tests (repository-relative path) to its text; deleted files are simply absent.
     `imports` (see source_imports) lets a change under sidekick/shared/ select the tests of the packages
-    that import it; without it every change there runs the whole suite."""
+    that import it; without it every change there runs the whole suite. `additive` names the
+    files of ADDITIVE_IN_INTEGRATION that only gained lines (an --integration plan); they select narrowly."""
 
     selection = Selection()
     if not changed:
         return selection
     for path in changed:
+        if path in additive:
+            continue
         for pattern, reason in WHOLE_SUITE:
             if imports is not None and pattern == f"{SOURCE}/shared/*":
                 continue
             if fnmatch.fnmatchcase(path, pattern):
                 return Selection(whole_suite_reason=f"{reason} ({path})")
     for path in changed:
-        if path.startswith(f"{TESTS}/"):
+        if path in additive:
+            selection.files |= _select_for_source(path, tests)
+            selection.files |= _test_dir_files(CONTRACT_DIR, tests)
+        elif path.startswith(f"{TESTS}/"):
             files, reason = _select_for_test_tree(path, tests)
             if reason is not None:
                 return Selection(whole_suite_reason=reason)
@@ -614,7 +662,10 @@ def frontend_related(
     if not own:
         return "nothing of the frontend changed", []
     for path in own:
-        if not path.startswith(RELATED_ROOTS) or path in RELATED_WHOLE:
+        outside = not path.startswith(RELATED_ROOTS) and not _matches(
+            path, RELATED_CONFIGS
+        )
+        if outside or path in RELATED_WHOLE:
             return f"{path} changed, which every test or the build depends on", []
         if not (root / path).is_file():
             return f"{path} was deleted or renamed", []
@@ -657,6 +708,24 @@ def changed_files(root: Path, base: str) -> tuple[str, list[str]]:
     return merge_base, sorted({path for path in [*tracked, *untracked] if path})
 
 
+def additive_files(
+    root: Path, merge_base: str, changed: Sequence[str]
+) -> frozenset[str]:
+    """The changed files of ADDITIVE_IN_INTEGRATION that exist and have lost no line since the merge base
+    (a changed line counts as a lost one)."""
+
+    found: set[str] = set()
+    for path in changed:
+        if path not in ADDITIVE_IN_INTEGRATION or not (root / path).is_file():
+            continue
+        counts = _git(
+            root, "diff", "--numstat", "--no-renames", merge_base, "--", path
+        ).split()
+        if len(counts) >= 2 and counts[1] == "0":
+            found.add(path)
+    return frozenset(found)
+
+
 def read_tests(root: Path) -> dict[str, str]:
     tests: dict[str, str] = {}
     for file in sorted((root / TESTS).rglob("*.py")):
@@ -667,15 +736,33 @@ def read_tests(root: Path) -> dict[str, str]:
 
 
 def plan_lines(
-    root: Path, base: str, merge_base: str, changed: Sequence[str]
+    root: Path,
+    base: str,
+    merge_base: str,
+    changed: Sequence[str],
+    *,
+    integration: bool = False,
 ) -> list[str]:
     lines = [f"base\t{merge_base}\t{base}", *(f"changed\t{path}" for path in changed)]
-    selection = select_backend_tests(changed, read_tests(root), source_imports(root))
+    # Only a change under shared/ needs to know who imports what, and reading that parses the whole source.
+    imports = (
+        source_imports(root)
+        if any(path.startswith(f"{SOURCE}/shared/") for path in changed)
+        else {}
+    )
+    additive = (
+        additive_files(root, merge_base, changed) if integration else frozenset[str]()
+    )
+    selection = select_backend_tests(changed, read_tests(root), imports, additive)
     if selection.whole_suite_reason is not None:
         lines.append(f"stage\tbackend-tests\trun\t{selection.whole_suite_reason}")
     elif selection.files:
         count = len(selection.files)
-        lines.append(f"stage\tbackend-tests\tsome\t{count} test files")
+        narrowed = "".join(
+            f"; {PurePosixPath(path).name} only gained lines"
+            for path in sorted(additive)
+        )
+        lines.append(f"stage\tbackend-tests\tsome\t{count} test files{narrowed}")
         lines += [f"test\t{path}" for path in sorted(selection.files)]
     else:
         lines.append("stage\tbackend-tests\tskip\tunchanged")
@@ -719,6 +806,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--root", type=Path, default=Path(__file__).resolve().parents[1]
     )
+    parser.add_argument(
+        "--integration",
+        action="store_true",
+        help="the plan of an integration run: select narrowly for added lines (see above)",
+    )
     args = parser.parse_args(argv)
     root: Path = args.root.resolve()
     try:
@@ -728,7 +820,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         detail = getattr(error, "stderr", None) or str(error)
         print(f"select-checks: {detail.strip()}", file=sys.stderr)
         return 2
-    print("\n".join(plan_lines(root, base, merge_base, changed)))
+    print(
+        "\n".join(
+            plan_lines(root, base, merge_base, changed, integration=args.integration)
+        )
+    )
     return 0
 
 

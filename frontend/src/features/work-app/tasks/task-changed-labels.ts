@@ -21,6 +21,7 @@ export const changedLabelsSv = {
     placeNamed: (name: string) => `Ny plats: ${name}`,
     recurrence: "Upprepningen är ändrad",
     priority: (now: string, was: string) => `Prioritet: ${now} (var ${was})`,
+    flexible: (now: string, was: string) => `Kan flyttas: ${now} (var ${was})`,
     waiting: "Väntar på är ändrat",
     tags: "Taggarna är ändrade",
   },
@@ -55,11 +56,22 @@ export const changedLabelsSv = {
       replaces: "Ditt val ersätter den när du sparar.",
       use: "Använd den sparade prioriteten",
     },
+    flexible: {
+      now: (value: string) => `Sparat om den kan flyttas: ${value}.`,
+      replaces: "Ditt val ersätter det när du sparar.",
+      use: "Använd det sparade svaret",
+    },
     due: {
       now: (value: string) =>
         value ? `Sparat datum: ${value}.` : "Uppgiften är sparad utan datum.",
       replaces: "Ditt val ersätter det när du sparar.",
       use: "Använd det som är sparat",
+    },
+    waiting: {
+      now: (value: string) =>
+        value ? `Sparat: ${value}.` : "Uppgiften är sparad utan väntan.",
+      replaces: "Ditt val ersätter det när du sparar.",
+      use: "Använd den sparade väntan",
     },
   },
 };
@@ -80,6 +92,7 @@ export const changedLabelsEn: ChangedLabels = {
     placeNamed: (name) => `Now filed under ${name}`,
     recurrence: "Repeat settings changed",
     priority: (now, was) => `Priority: ${now} (was ${was})`,
+    flexible: (now, was) => `Can be moved: ${now} (was ${was})`,
     waiting: "Waiting on changed",
     tags: "Tags changed",
   },
@@ -110,11 +123,22 @@ export const changedLabelsEn: ChangedLabels = {
       replaces: "Your choice replaces it when you save.",
       use: "Use the saved priority",
     },
+    flexible: {
+      now: (value) => `Saved, can be moved: ${value}.`,
+      replaces: "Your choice replaces it when you save.",
+      use: "Use the saved answer",
+    },
     due: {
       now: (value) =>
         value ? `Saved date: ${value}.` : "The task is saved without a date.",
       replaces: "Your choice replaces it when you save.",
       use: "Use what’s saved",
+    },
+    waiting: {
+      now: (value) =>
+        value ? `Saved: ${value}.` : "The task is saved as not waiting.",
+      replaces: "Your choice replaces it when you save.",
+      use: "Use the saved wait",
     },
   },
 };

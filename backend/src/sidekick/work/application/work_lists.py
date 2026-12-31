@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import replace
-from datetime import UTC, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from uuid import UUID
 
 from sidekick.projects.domain import Project
@@ -28,7 +28,7 @@ from sidekick.work.application.serialization import (
 )
 from sidekick.work.application.store import ContextStore
 from sidekick.work.domain import Action, Domain, Process, Step
-from sidekick.work.listing import AgendaSpec, WorkKey, WorkListSpec, sort_keys
+from sidekick.work.listing import AgendaSpec, PlannedDays, WorkKey, WorkListSpec, sort_keys
 
 TODAY_GROUPS = frozenset({"overdue", "today"})
 
@@ -107,6 +107,29 @@ class WorkListService:
             # The board breaks ties between equal due dates, for the caller who may read it.
             priority_tiers="priorities:read" in actor.scopes and query.sort == "due_asc",
         )
+
+    def planned_days(self, actor: Actor, *, today: date, last_day: date, limit: int) -> PlannedDays:
+        """How much the agenda holds on each day up to `last_day`, and which Tasks could move.
+
+        The Tasks are `work_agenda_page`'s dated, open ones, counted and chosen in the database
+        however many they are (`work_day_loads`, `work_movable_tasks`). Days before `today` count
+        as `today`, and at most `limit` movable Tasks are listed.
+        """
+
+        actor.require("tasks:read")
+        now = self.clock.now()
+        due_to = datetime.combine(last_day, time.max, tzinfo=self.owner_timezone)
+        query = WorkQuery(kind="task", sort="due_asc", due_to=due_to).validate()
+        spec = self._work_spec(query, now, self._agenda_spec(query, now))
+
+        def read(session: TxSession) -> PlannedDays:
+            loads = self.store.work_day_loads(session, actor.user_id, spec, today=today)
+            movable, count = self.store.work_movable_tasks(
+                session, actor.user_id, spec, today=today, limit=limit
+            )
+            return PlannedDays(loads, movable, count)
+
+        return self.store.transaction(read)
 
     def work_today_page(self, actor: Actor, *, limit: int, cursor: str | None = None) -> WorkToday:
         """Arbetes Idag: exactly the agenda's overdue and today groups, open Tasks only.

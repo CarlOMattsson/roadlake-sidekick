@@ -34,6 +34,7 @@ from sidekick.communications.delivery import (
     APPROVAL_TTL,
     ATTEMPT_TIMEOUT,
     SENT_TEXT_TTL,
+    Outcome,
     approval_is_valid,
 )
 from sidekick.communications.delivery_store import DeliveryStore
@@ -520,7 +521,9 @@ class CommunicationStore(ContextStore, DeliveryStore, TurnStore):
 
     @staticmethod
     def drafts_of(session: Session, owner_id: UUID, item_id: UUID, limit: int) -> list[Draft]:
-        """At most `limit` drafts of a matter: the open one, then the closed, newest first."""
+        """At most `limit` drafts of a matter: the open one, then the closed, newest first. The
+        newest discarded draft whose outcome is unknown comes last when it is not among them, so
+        that the attempt can be found and settled."""
 
         rows = session.execute(
             select_drafts()
@@ -535,7 +538,26 @@ class CommunicationStore(ContextStore, DeliveryStore, TurnStore):
             )
             .limit(limit)
         ).tuples()
-        return [draft_from_row(*found) for found in rows]
+        drafts = [draft_from_row(*found) for found in rows]
+        unsettled = session.execute(
+            select_drafts()
+            .where(
+                CommunicationDraftRow.owner_id == owner_id,
+                CommunicationDraftRow.item_id == item_id,
+                CommunicationDraftRow.state == DraftState.CANCELLED.value,
+                exists().where(
+                    CommunicationDeliveryRow.draft_id == CommunicationDraftRow.id,
+                    CommunicationDeliveryRow.owner_id == owner_id,
+                    CommunicationDeliveryRow.outcome == Outcome.UNKNOWN.value,
+                ),
+            )
+            .order_by(CommunicationDraftRow.created_at.desc(), CommunicationDraftRow.id.desc())
+            .limit(1)
+        ).tuples()
+        known = {draft.id for draft in drafts}
+        return drafts + [
+            draft for draft in (draft_from_row(*row) for row in unsettled) if draft.id not in known
+        ]
 
     @staticmethod
     def prune_closed_drafts(session: Session, owner_id: UUID, item_id: UUID, keep: int) -> None:

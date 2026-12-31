@@ -81,7 +81,12 @@ from sidekick.shared.persistence.models import (
 from sidekick.shopping.persistence.rows import ShoppingItemRow, ShoppingListRow, ShoppingStatusRow
 
 EXPORT_FORMAT = "sidekick.owner-export"
-EXPORT_FORMAT_VERSION = 21
+EXPORT_FORMAT_VERSION = 22
+# Format 21 (written at migrations 140 to 143) lacks `tasks.flexible`, which migration 144 added:
+# the owner's mark that a Task may move on a lighter day. Such an export is still read: its Tasks
+# restore as of unknown flexibility.
+FORMAT_WITHOUT_FLEXIBLE = 21
+COLUMNS_ADDED_IN_FORMAT_22: dict[str, frozenset[str]] = {"tasks": frozenset({"flexible"})}
 # Format 20 (written at migrations 138 and 139) has no health collections, which migration 140
 # added: the consents, the daily summaries and the check-in answers (ADR-018). Such an export is
 # still read: those collections are simply absent and restore as empty.
@@ -333,6 +338,11 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     ("141_audit_communication_turn_index", True),
     # Adds the triage tables, which are never exported. No exported column changes.
     ("142_triage_runs", True),
+    # Widens the purposes of a credential row, which is never exported, and adds a column to the
+    # triage decisions, which are not either.
+    ("143_web_sessions", True),
+    # Adds whether a Task is flexible, an exported column (format 22).
+    ("144_task_flexible", False),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -376,9 +386,18 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # (the attempts to send a reply came with it), a format 18 export at migration 133, 134, 135 or
 # 136 (the replaced answers came with it), a format 19 export at migration 137 (the attachments of
 # replies came with it), a format 20 export at migration 138 or 139 and a format 21 export at
-# migration 140, 141 or 142 (the heads from the last format-changing migration on).
+# migration 140, 141, 142 or 143 (the health collections came with it) and a format 22 export at
+# migration 144 (the heads from the last format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
+    FORMAT_WITHOUT_FLEXIBLE: frozenset(
+        {
+            "140_health_data",
+            "141_audit_communication_turn_index",
+            "142_triage_runs",
+            "143_web_sessions",
+        }
+    ),
     FORMAT_WITHOUT_HEALTH: frozenset({"138_automation_reads_priorities", "139_day_pace"}),
     FORMAT_WITHOUT_AUTOMATION_PRIORITIES: frozenset({"137_communication_attachments"}),
     FORMAT_WITHOUT_ATTACHMENTS: frozenset(

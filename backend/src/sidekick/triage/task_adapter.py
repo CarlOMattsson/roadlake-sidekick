@@ -13,6 +13,7 @@ from datetime import datetime, tzinfo
 from typing import Any, Protocol, cast
 from uuid import UUID
 
+from sidekick.automations.domain.fingerprints import keyed_hash
 from sidekick.contacts.domain.contact import Contact
 from sidekick.priorities.domain import Tier
 from sidekick.shared.errors import NotFoundError
@@ -27,6 +28,7 @@ from sidekick.tasks.application.review import MAX_REVIEW_CANDIDATES
 from sidekick.tasks.application.service import TaskService
 from sidekick.tasks.domain import Task
 from sidekick.triage.application.ports import AppliedChange, TaskChange, TaskState
+from sidekick.triage.domain.basis import TriageKeys
 from sidekick.work.domain import Action
 
 MAX_LINKED_CONTACTS = 20
@@ -50,12 +52,16 @@ class ActionReader(Protocol):
 
 
 class TriageTaskAdapter:
-    def __init__(self, tasks: TaskService, contacts: ContactReader, actions: ActionReader) -> None:
+    def __init__(
+        self, tasks: TaskService, contacts: ContactReader, actions: ActionReader, keys: TriageKeys
+    ) -> None:
         self.actions = actions
         self.tasks = tasks
         self.store = tasks.store
         self.contacts = contacts
-        self.decisions = TaskDecisionService(tasks)
+        self.decisions = TaskDecisionService(
+            tasks, digest=lambda content: keyed_hash(keys.basis, "triage_decision", content)
+        )
 
     @property
     def timezone(self) -> tzinfo:

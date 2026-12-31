@@ -116,6 +116,9 @@ class TriageDecisionRow(Base):
             name="ck_triage_decisions_kind",
         ),
         CheckConstraint("version >= 1", name="ck_triage_decisions_version"),
+        CheckConstraint(
+            "surface IN ('claude_desktop', 'browser')", name="ck_triage_decisions_surface"
+        ),
         Index("ix_triage_decisions_run", "run_id", "decided_at"),
         {"schema": SCHEMA},
     )
@@ -125,6 +128,7 @@ class TriageDecisionRow(Base):
     kind: Mapped[str] = mapped_column(String(8))
     item_count: Mapped[int] = mapped_column(Integer)
     group_digest: Mapped[str | None] = mapped_column(CHAR(64))
+    surface: Mapped[str | None] = mapped_column(String(16))
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, default=1)

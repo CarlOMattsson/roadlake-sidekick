@@ -6010,7 +6010,8 @@
             "enum": [
               "personal_token",
               "companion_device",
-              "webhook_token"
+              "webhook_token",
+              "browser"
             ],
             "type": "string"
           }
@@ -15273,6 +15274,18 @@
                   ],
                   "default": null,
                   "title": "Estimated Minutes"
+                },
+                "flexible": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Flexible"
                 },
                 "follow_up_at": {
                   "anyOf": [
@@ -27987,7 +28000,8 @@
                   "enum": [
                     "personal_token",
                     "companion_device",
-                    "webhook_token"
+                    "webhook_token",
+                    "browser"
                   ],
                   "title": "Kind",
                   "type": "string"
@@ -33277,7 +33291,8 @@
                 "enum": [
                   "personal_token",
                   "companion_device",
-                  "webhook_token"
+                  "webhook_token",
+                  "browser"
                 ],
                 "title": "Kind",
                 "type": "string"
@@ -42851,7 +42866,7 @@
       },
       "UpdateTaskBody": {
         "additionalProperties": false,
-        "description": "The fields a Task form changes. An omitted field stays; null clears `due_at`,\n`description` and `project_id`; `title` and `priority` cannot be cleared.",
+        "description": "The fields a Task form changes. An omitted field stays; null clears `due_at`,\n`description`, `project_id` and `flexible` (back to unknown); `title` and `priority` cannot\nbe cleared.",
         "properties": {
           "description": {
             "anyOf": [
@@ -42895,6 +42910,18 @@
             ],
             "default": null,
             "title": "Due At"
+          },
+          "flexible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Flexible"
           },
           "priority": {
             "anyOf": [

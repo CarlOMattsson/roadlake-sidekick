@@ -31,6 +31,7 @@ from sidekick.owner_export.catalogue import (
     COLUMNS_ADDED_IN_FORMAT_18,
     COLUMNS_ADDED_IN_FORMAT_19,
     COLUMNS_ADDED_IN_FORMAT_20,
+    COLUMNS_ADDED_IN_FORMAT_22,
     EXCLUDED_COLLECTIONS,
     EXPORT_FORMAT,
     EXPORT_FORMAT_VERSION,
@@ -43,6 +44,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
     FORMAT_WITHOUT_DELIVERIES,
+    FORMAT_WITHOUT_FLEXIBLE,
     FORMAT_WITHOUT_HEALTH,
     FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PHOTOS,
@@ -294,6 +296,8 @@ def _columns_not_yet(format_version: int) -> dict[str, frozenset[str]]:
         added_since.append(COLUMNS_ADDED_IN_FORMAT_19)
     if format_version <= FORMAT_WITHOUT_AUTOMATION_PRIORITIES:
         added_since.append(COLUMNS_ADDED_IN_FORMAT_20)
+    if format_version <= FORMAT_WITHOUT_FLEXIBLE:
+        added_since.append(COLUMNS_ADDED_IN_FORMAT_22)
     merged: dict[str, frozenset[str]] = {}
     for columns in added_since:
         for name, fields in columns.items():

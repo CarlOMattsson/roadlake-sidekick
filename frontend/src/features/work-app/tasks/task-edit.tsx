@@ -8,6 +8,7 @@ import {
   type WorkTaskChanges,
   type WorkTransport,
 } from "../transport/transport";
+import { toolOffered } from "../../mcp-apps/tool-support";
 import { useUnsavedGuard } from "../../mcp-apps/unsaved-guard";
 import { detailDate } from "../view/parts/detail-date";
 import {
@@ -15,6 +16,7 @@ import {
   draftFromTask,
   dueShortcutValue,
   fieldProblem,
+  FLEXIBLE_CHOICES,
   follow,
   PRIORITY_CHOICES,
   type DraftField,
@@ -23,6 +25,18 @@ import {
 } from "./task-draft";
 import { SavedInstead } from "./task-edit-saved";
 import { EditWaiting, type WaitingDraft } from "./task-edit-waiting";
+import { useWaitingName } from "./task-waiting";
+import { shortDay, waitingLabelsFor } from "../shared/waiting";
+
+/** A field whose saved value can stand in for the owner's own, and the draft fields each of them holds. */
+type SavedField =
+  "title" | "description" | "priority" | "due" | "flexible" | "waiting";
+const groupOf = (field: SavedField): readonly DraftField[] =>
+  field === "due"
+    ? ["due", "time"]
+    : field === "waiting"
+      ? ["waitingContact", "waitingSince", "followUp"]
+      : [field];
 
 export function TaskEditor({
   task,
@@ -62,11 +76,26 @@ export function TaskEditor({
   const titleInput = useRef<HTMLInputElement>(null);
   const descriptionInput = useRef<HTMLTextAreaElement>(null);
   const priorityInput = useRef<HTMLSelectElement>(null);
+  const flexibleInput = useRef<HTMLSelectElement>(null);
   const dueInput = useRef<HTMLInputElement>(null);
   const timeInput = useRef<HTMLInputElement>(null);
+  const sinceInput = useRef<HTMLInputElement>(null);
+  // The saved Contact's name is read once someone else changed the wait too: the line under the fields names it.
+  const savedContact = groupOf("waiting").some((field) =>
+    state.contested?.includes(field),
+  )
+    ? state.base.waitingContact || null
+    : null;
+  const savedWho = useWaitingName(
+    transport,
+    savedContact,
+    savedContact ? waitingName : null,
+    chosen,
+  );
   const titleId = useId();
   const descriptionId = useId();
   const priorityId = useId();
+  const flexibleId = useId();
   const dueId = useId();
   const timeId = useId();
   const titleErrorId = useId();
@@ -87,6 +116,10 @@ export function TaskEditor({
   )
     ? [...PRIORITY_CHOICES]
     : [...PRIORITY_CHOICES, state.values.priority];
+  // Not offered where the host cannot save it, or for a Task from an older server, which has no such mark.
+  const flexibleOffered =
+    task.flexible !== undefined &&
+    toolOffered(transport, "update_task", { changes: { flexible: true } });
   const titleBad = problem === "required" || problem === "tooLong";
   const descriptionBad = problem === "descriptionTooLong";
 
@@ -107,11 +140,11 @@ export function TaskEditor({
   }
   /** The saved value and its button, under the field it belongs to; `input` takes the focus back. */
   function savedInstead(
-    field: "title" | "description" | "priority" | "due",
+    field: SavedField,
     value: string,
     input: { readonly current: HTMLElement | null },
   ) {
-    const group: DraftField[] = field === "due" ? ["due", "time"] : [field];
+    const group = groupOf(field);
     if (!contested(...group)) return null;
     return (
       <SavedInstead
@@ -133,6 +166,7 @@ export function TaskEditor({
             ...(field === "due"
               ? { dueIncomplete: false, timeIncomplete: false }
               : {}),
+            ...(field === "waiting" ? { waitingIncomplete: false } : {}),
           }));
           input.current?.focus();
         }}
@@ -140,13 +174,8 @@ export function TaskEditor({
     );
   }
   /** What describes an input: its error while it has one, and the saved value while that is contested. */
-  function describedBy(
-    field: "title" | "description" | "priority" | "due",
-    error?: string | false,
-  ) {
-    const saved = contested(
-      ...(field === "due" ? (["due", "time"] as const) : [field]),
-    );
+  function describedBy(field: SavedField, error?: string | false) {
+    const saved = contested(...groupOf(field));
     return (
       [error, saved && `${savedId}-${field}`].filter(Boolean).join(" ") ||
       undefined
@@ -174,6 +203,17 @@ export function TaskEditor({
         values.waitingSince = ownerDayPlus(new Date(), 0);
       return { ...current, values, waitingIncomplete: incomplete };
     });
+  }
+  /** The saved wait in words ("Waiting on Anna since 13 Nov, follow up 20 Nov"); "" when it does not wait. */
+  function savedWaiting(): string {
+    if (!state.base.waitingContact && !state.base.waitingSince) return "";
+    const words = waitingLabelsFor(t.dateLocale);
+    const now = new Date();
+    const day = (iso: string | null | undefined) =>
+      iso ? shortDay(iso, now, t.dateLocale) : null;
+    const line = words.line(savedWho, day(task.waiting_since));
+    const followUp = day(task.follow_up_at);
+    return followUp ? `${line}, ${words.followUp(followUp)}` : line;
   }
   // Save runs from the button's click, not the form's submit event: the App iframe is sandboxed
   // without allow-forms, where the browser never dispatches submit. Enter still clicks the button.
@@ -383,18 +423,47 @@ export function TaskEditor({
           )}
         </>
       )}
+      {flexibleOffered && (
+        <>
+          <label htmlFor={flexibleId}>{t.flexible}</label>
+          <select
+            id={flexibleId}
+            ref={flexibleInput}
+            aria-describedby={describedBy("flexible", `${flexibleId}-hint`)}
+            value={state.values.flexible}
+            disabled={busy}
+            onChange={(event) => setField("flexible", event.target.value)}
+          >
+            {FLEXIBLE_CHOICES.map((value) => (
+              <option key={value} value={value}>
+                {t.flexibleChoice[value]}
+              </option>
+            ))}
+          </select>
+          <p id={`${flexibleId}-hint`} className="work-edit-hint">
+            {t.flexibleHint}
+          </p>
+          {savedInstead(
+            "flexible",
+            t.flexibleChoice[state.base.flexible],
+            flexibleInput,
+          )}
+        </>
+      )}
       <EditWaiting
         values={state.values}
         contactName={
           chosen?.id === state.values.waitingContact
             ? chosen.display_name
-            : state.values.waitingContact === task.waiting_on_contact_id
-              ? waitingName
+            : state.values.waitingContact === state.base.waitingContact
+              ? (savedWho ?? waitingName)
               : null
         }
         transport={transport}
         disabled={busy}
         invalid={problem === "waitingIncomplete"}
+        describedBy={describedBy("waiting")}
+        sinceRef={sinceInput}
         labels={t}
         onSince={(day, incomplete) =>
           setWaiting({ waitingSince: day }, incomplete)
@@ -414,6 +483,7 @@ export function TaskEditor({
           setWaiting({ waitingSince: "", followUp: "", waitingContact: "" })
         }
       />
+      {savedInstead("waiting", savedWaiting(), sinceInput)}
       {saveFailed && (
         <ErrorNotice
           placement="row"

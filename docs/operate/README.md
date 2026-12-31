@@ -15,6 +15,7 @@ Sidekick is in daily use on Linux; macOS has not been tried yet. Take a backup b
 - [Pair a watch](pair-watch.md): open pairing for ten minutes, compare the code on the watch and approve it on the server.
 - [Reminders through ntfy](push-reminders.md): turn on reminders to the phone, through the public ntfy server or your own.
 - [Webhooks for Home Assistant and Tasker](webhooks.md): let home or phone automation add a shopping item or a task, with one token per integration.
+- [The web workspace in your own browser](web-workspace.md): turn on the optional browser workspace, sign a browser in with a single-use code and revoke it.
 - [Run AI steps](ai-steps.md): approve a plan, let your own Claude Code or your own server run the AI steps and review what it writes.
 - [A daily routine with automations](daily-routine.md): let Claude draft an automation, approve it in the app, run it every day and decide on what it suggests.
 

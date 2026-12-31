@@ -4,6 +4,8 @@
    words always stand after Claude's name; the violet is only an addition to it. */
 .sidekick-work.triage {
   --triage-claude: var(--sk-accent-violet-line);
+  /* Where the page is free under what stays on top: the strip, and the notice of a lost contact while it stands. */
+  --triage-top: calc(var(--sk-sticky-top) + var(--triage-lost-h, 0px));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -76,7 +78,7 @@
 .triage-rail {
   align-self: start;
   position: sticky;
-  top: calc(var(--sk-sticky-top) + var(--sk-s2));
+  top: calc(var(--triage-top) + var(--sk-s2));
 }
 .triage-rail__list {
   display: grid;
@@ -158,7 +160,7 @@
 /* ---- A row ---- */
 .triage-row {
   border-block-start: var(--sk-hairline) solid var(--sk-line);
-  scroll-margin-block: calc(var(--sk-sticky-top) + var(--sk-s4))
+  scroll-margin-block: calc(var(--triage-top) + var(--sk-s4))
     calc(var(--sk-notice-bottom) + var(--sk-tap-lg) + var(--sk-s5));
 }
 .triage-row:last-child {
@@ -266,7 +268,7 @@
 }
 .triage-arrival {
   border-radius: var(--sk-radius-card);
-  scroll-margin-block: calc(var(--sk-sticky-top) + var(--sk-s4));
+  scroll-margin-block: calc(var(--triage-top) + var(--sk-s4));
 }
 .triage-open__columns {
   display: grid;
@@ -383,7 +385,7 @@
 }
 .triage-group__head h3 {
   outline: none;
-  scroll-margin-block-start: calc(var(--sk-sticky-top) + var(--sk-s6));
+  scroll-margin-block-start: calc(var(--triage-top) + var(--sk-s6));
 }
 .triage-group__part {
   display: grid;
@@ -518,7 +520,7 @@
 }
 /* The choices come up over the receipt bar, not behind it. */
 .triage-change {
-  scroll-margin-block: calc(var(--sk-sticky-top) + var(--sk-s4))
+  scroll-margin-block: calc(var(--triage-top) + var(--sk-s4))
     calc(var(--sk-notice-bottom) + var(--sk-s4));
 }
 .triage-choices {

@@ -45,6 +45,7 @@ import {
   type WorkItemRecord,
   type WorkTransport,
 } from "../transport/transport";
+import { heldOff, ignoreHeldPress } from "../shared/held-off";
 
 // The board's notice and layout types live in their own modules; the agenda and the shell import them from here.
 export { failureNotice, NoticeView };
@@ -288,7 +289,7 @@ export function BoardView({
       <button
         type="button"
         className="sk-more work-column-more"
-        disabled={disabled}
+        {...heldOff(disabled)}
         aria-label={
           !status
             ? undefined
@@ -309,7 +310,12 @@ export function BoardView({
   // One article for both layouts, so the measured root and the columns row survive a change of layout.
   return (
     <KnownTags.Provider value={tagVocabulary.suggestions}>
-      <article ref={boardRoot} className="work-board" data-layout={layout}>
+      <article
+        ref={boardRoot}
+        className="work-board"
+        data-layout={layout}
+        onClickCapture={ignoreHeldPress}
+      >
         <h2
           ref={heading}
           tabIndex={-1}

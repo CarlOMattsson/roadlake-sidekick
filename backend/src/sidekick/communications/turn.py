@@ -36,7 +36,9 @@ class TurnNote(StrEnum):
     """What is noted of a matter, with its time, for the turn to be derived from."""
 
     GIVEN_ME = "given_me"
-    """Someone set the responsibility to anything but `other`, or opened a resolved matter."""
+    """The owner set the responsibility to anything but `other`."""
+    ASSISTANT_GIVEN_ME = "given_me_by_assistant"
+    """The assistant did, or opened a resolved matter."""
     GIVEN_THEM = "given_them"
     """The responsibility became `other`."""
     DEFERRED = "deferred"
@@ -79,12 +81,19 @@ class TurnFacts:
 
     sent_at: datetime | None = None
     """When the last reply that was reported or verified sent left."""
+    reported_at: datetime | None = None
+    """When the last reply was reported or verified sent."""
     sent_from: datetime | None = None
     """The earliest it can have left: when its attempt was taken, or when it was saved at its
     service for the owner to send there."""
     attempted_from: datetime | None = None
     """The same of the last attempt that has not failed, so that a report may still say sent."""
     given_me_at: datetime | None = None
+    """When the owner gave the matter back."""
+    assistant_given_me_at: datetime | None = None
+    """The same of the assistant."""
+    discarded_unknown_at: datetime | None = None
+    """When an attempt at a reply that is now discarded was left with an unknown outcome."""
     given_them_at: datetime | None = None
     deferred_at: datetime | None = None
 
@@ -118,7 +127,11 @@ def turn_of(
     if state is ItemState.DEFERRED and _failed_since_put_off(item, draft, facts):
         state = ItemState.OPEN
     due = _follow_up_due(item, facts, now.astimezone(zone).date(), zone)
-    reason = _draft_before_follow_up(draft)
+    # Discarding the draft says nothing about whether the reply went.
+    if facts.discarded_unknown_at is not None:
+        reason: TurnReason | None = TurnReason.DELIVERY_UNKNOWN
+    else:
+        reason = _draft_before_follow_up(draft)
     if reason is None and due:
         reason = TurnReason.FOLLOW_UP_OVERDUE
     if reason is None and draft is not None:
@@ -149,10 +162,11 @@ def _failed_since_put_off(item: Item, draft: DraftView | None, facts: TurnFacts)
     """Whether the news of a failed or unknown delivery is later than the choice to take the
     matter up later. A choice made before it was noted is as old as the matter's last change."""
 
-    if draft is None or draft.latest is None or _unresolved(draft) is None:
-        return False
-    at = draft.latest.outcome_at
-    return at is not None and at > (facts.deferred_at or item.updated_at)
+    news = [facts.discarded_unknown_at]
+    if draft is not None and draft.latest is not None and _unresolved(draft) is not None:
+        news.append(draft.latest.outcome_at)
+    since = facts.deferred_at or item.updated_at
+    return any(at is not None and at > since for at in news)
 
 
 def _draft_before_follow_up(draft: DraftView | None) -> TurnReason | None:
@@ -182,12 +196,17 @@ def _draft_before_follow_up(draft: DraftView | None) -> TurnReason | None:
 
 
 def sent_stands(facts: TurnFacts) -> bool:
-    """Whether a reply was sent and the matter was not given back to the owner after it can have
-    left: a report that comes later does not undo what the owner said meanwhile."""
+    """Whether a reply was sent and the matter was not given back since. The owner's word counts
+    from when the reply can have left: a report that comes later does not undo it. The
+    assistant's counts from the report, since it also says whose the matter is while the reply
+    is being written and sent."""
 
     if facts.sent_at is None:
         return False
-    return facts.given_me_at is None or facts.given_me_at <= (facts.sent_from or facts.sent_at)
+    if facts.given_me_at is not None and facts.given_me_at > (facts.sent_from or facts.sent_at):
+        return False
+    said = facts.assistant_given_me_at
+    return said is None or said <= (facts.reported_at or facts.sent_at)
 
 
 def _follow_up_due(item: Item, facts: TurnFacts, today: date, zone: tzinfo) -> bool:

@@ -372,7 +372,7 @@ describe("Show more in the columns layout", () => {
     ).toBeInTheDocument();
   });
 
-  it("disables the buttons while a read runs and shows a failure line when it fails", async () => {
+  it("holds the buttons off while a read runs and shows a failure line when it fails", async () => {
     const user = userEvent.setup();
     let reject: (reason: Error) => void = () => undefined;
     const getWorkBoard = vi.fn().mockReturnValue(
@@ -388,7 +388,7 @@ describe("Show more in the columns layout", () => {
       }),
     );
     for (const button of screen.getAllByRole("button", { name: /^Show more/ }))
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("aria-disabled", "true");
     await act(() => Promise.resolve(reject(new Error("offline"))));
     expect(await screen.findByText(boardLabelsEn.moreFailed)).toBeVisible();
     // The column can be tried again.

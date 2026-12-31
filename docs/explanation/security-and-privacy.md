@@ -78,6 +78,8 @@ Reminders are sent as wake-ups with no content. The phone fetches the content fr
 
 Backups are encrypted once you have turned on the backup profile and created a key. Without the key they cannot be read. Keep the key somewhere other than the server, and keep a copy of the backups off the server. Anyone who has a backup and its key can read all of your records.
 
+Text that Sidekick erases is still in local database dumps made earlier, until they are pruned. The snapshots of `update.sh` have no time limit: by default one stays until five newer successful updates have taken their own. [Backup and restore](../operate/backup-and-restore.md) says how to remove them sooner.
+
 ## What Sidekick does not protect against
 
 - A server, a database or a key store that someone has broken into.

@@ -28,10 +28,11 @@ from sidekick.shared.persistence.models import (
 )
 from sidekick.shared.persistence.stores.base import StoreBase
 from sidekick.shared.types import Actor, new_uuid7
+from sidekick.tasks.application.models import UpdateTaskCommand
 from tests.db import database_factory
 from tests.support.automation_rows import Sql, insert_datapoint, insert_run
 from tests.support.automations import suggestion
-from tests.support.older_export_formats import as_format_8, as_format_19
+from tests.support.older_export_formats import as_format_8, as_format_19, as_format_21
 from tests.support.settings import make_settings
 
 NOW = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -277,6 +278,36 @@ def test_a_format_19_export_restores_automations_that_are_not_given_the_prioriti
     with factory() as session:
         automation = AutomationStore.list_automations(session, target)[0]
     assert automation.spec.reads_priorities is False
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("head", ["142_triage_runs", "143_web_sessions"])
+def test_a_restore_keeps_a_tasks_flexibility_and_a_format_21_export_leaves_it_unknown(
+    env: tuple[sessionmaker[Session], Container, Source, UUID], head: str
+) -> None:
+    factory, container, source, target = env
+    actor = Actor(source.owner, SCOPES)
+    container.tasks.update(
+        actor,
+        source.task.id,
+        version=source.task.version,
+        idempotency_key=f"flexible-{uuid4()}",
+        command=UpdateTaskCommand(flexible=True),
+    )
+    document = _export(factory, source.owner)
+    third = container.auth.provision_user("restore-third", "Third")
+
+    _restore(factory, document, target)
+    with factory() as session:
+        assert session.scalars(
+            select(TaskRow.flexible).where(TaskRow.owner_id == target)
+        ).all() == [True]
+
+    _restore(factory, as_format_21(document, head), third)
+    with factory() as session:
+        assert session.scalars(select(TaskRow.flexible).where(TaskRow.owner_id == third)).all() == [
+            None
+        ]
 
 
 @pytest.mark.integration

@@ -9,14 +9,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from sidekick.automations.retention import RetentionCounts
 from sidekick.communications.retention import PurgeCounts
 from sidekick.library.vault.records import VaultRefusal
 from sidekick.shared.cli_errors import EXIT_FAILED
 from sidekick.shared.config import Settings
 from sidekick.shared.db_timeouts import DatabaseTimeouts
-from sidekick.triage.retention import TriageCounts
 from sidekick.work import worker as process_run_worker
+from tests.support.automation_worker import stub_automation_worker
 
 BUILD_VAULT_PASS = process_run_worker.build_vault_pass
 SECRET = "row-value-that-must-not-be-printed"
@@ -61,33 +60,11 @@ class FakeHeartbeat:
 @pytest.fixture(name="process_runs")
 def _process_runs(monkeypatch: pytest.MonkeyPatch) -> FakeProcessRuns:
     runs = FakeProcessRuns()
-    sources = SimpleNamespace(policy_of=lambda _source: None)
-    communications = SimpleNamespace(sources=sources)
-    health = SimpleNamespace(retention=SimpleNamespace(prune=lambda: 0))
-    container = SimpleNamespace(
-        process_runs=runs, communications=communications, day_pace=runs.day_pace, health=health
-    )
     settings = SimpleNamespace(
         database_url="postgresql+psycopg://unused", database_timeouts=DatabaseTimeouts()
     )
-    monkeypatch.setattr(process_run_worker, "get_settings", lambda: settings)
-    monkeypatch.setattr(process_run_worker, "create_container", lambda _settings: container)
-    monkeypatch.setattr(process_run_worker, "create_session_factory", lambda _url, **_kw: object())
-    monkeypatch.setattr(process_run_worker, "StoreBase", lambda _factory: object())
-    monkeypatch.setattr(process_run_worker, "prune_idempotency_records", lambda _store: 0)
-    monkeypatch.setattr(process_run_worker, "SqlCommunicationStore", lambda _factory: object())
-    monkeypatch.setattr(
-        process_run_worker, "purge_communications", lambda _store: PurgeCounts(0, 0)
-    )
-    monkeypatch.setattr(process_run_worker, "settle_silent_attempts", lambda *_args: 0)
-    monkeypatch.setattr(process_run_worker, "SqlTriageStore", lambda _factory: object())
-    monkeypatch.setattr(process_run_worker, "purge_triage", lambda _store: TriageCounts(0, 0, 0))
-    monkeypatch.setattr(process_run_worker, "SqlAutomationStore", lambda _factory: object())
-    monkeypatch.setattr(
-        process_run_worker, "purge_automations", lambda _store: RetentionCounts(0, 0)
-    )
-    monkeypatch.setattr(process_run_worker, "purge_sent_texts", lambda *_args: 0)
-    monkeypatch.setattr(process_run_worker, "build_vault_pass", lambda _container: None)
+    container = stub_automation_worker(monkeypatch, settings=settings, process_runs=runs)
+    container.day_pace = runs.day_pace
     monkeypatch.setattr(process_run_worker, "WorkerHeartbeat", FakeHeartbeat)
     monkeypatch.setattr(process_run_worker, "configure_worker_logging", lambda: None)
     monkeypatch.setattr(sys, "argv", ["sidekick-automation-worker", "--once"])
@@ -121,6 +98,39 @@ def test_the_prune_pass_also_drops_yesterdays_pace(process_runs: FakeProcessRuns
     assert asyncio.run(process_run_worker.run_worker(once=True)) is True
 
     assert process_runs.day_pace.prunes == 1
+
+
+PRUNE_FAILURES = ("idempotency prune failed", "day pace prune failed", "health retention failed")
+
+
+@pytest.mark.parametrize("failing", PRUNE_FAILURES)
+def test_a_prune_step_that_fails_is_logged_under_its_own_name_and_the_others_still_run(
+    process_runs: FakeProcessRuns,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failing: str,
+) -> None:
+    ran: list[str] = []
+
+    def step(failure: str) -> Callable[..., int]:
+        def run(*_args: object) -> int:
+            ran.append(failure)
+            if failure == failing:
+                raise RuntimeError(f"database said {SECRET}")
+            return 0
+
+        return run
+
+    idempotency, pace, health = PRUNE_FAILURES
+    monkeypatch.setattr(process_run_worker, "prune_idempotency_records", step(idempotency))
+    monkeypatch.setattr(process_runs.day_pace, "prune", step(pace))
+    container = process_run_worker.create_container(None)
+    monkeypatch.setattr(container.health.retention, "prune", step(health))
+
+    assert asyncio.run(process_run_worker.run_worker(once=True)) is False
+    assert ran == list(PRUNE_FAILURES)
+    assert [name for name in PRUNE_FAILURES if name in caplog.text] == [failing]
+    assert SECRET not in caplog.text
 
 
 def test_once_returns_true_when_the_iteration_succeeds(process_runs: FakeProcessRuns) -> None:

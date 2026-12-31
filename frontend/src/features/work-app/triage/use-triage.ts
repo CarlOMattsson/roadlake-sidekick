@@ -12,7 +12,7 @@ import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { maybeConnection } from "../../mcp-apps/ui/states";
 import { useMounted } from "../../mcp-apps/ui/use-mounted";
 import type { TriageLabels } from "./triage-labels";
-import { sectionKey, type SectionKey } from "./triage-model";
+import { isOver, sectionKey, type SectionKey } from "./triage-model";
 import {
   advance,
   heldPage,
@@ -42,7 +42,9 @@ import type {
   TriageRow,
   TriageTransport,
 } from "./triage-transport";
+import { useTriageDetails } from "./use-triage-details";
 import { useTriageGroup } from "./use-triage-group";
+import { useTriageNext } from "./use-triage-next";
 import { useTriageUndo } from "./use-triage-undo";
 import { useTriageUnsure } from "./use-triage-unsure";
 
@@ -83,6 +85,7 @@ export function useTriage({
   runId: named,
   labels: t,
   onSaved,
+  occupied,
 }: {
   api: TriageTransport;
   /** What get_triage_run answered when it opened the room; without it the run is read here. */
@@ -93,6 +96,8 @@ export function useTriage({
   runId?: string;
   labels: TriageLabels;
   onSaved: (rows: readonly TriageRow[], made: Made) => void;
+  /** Whether the owner is in the middle of something in the view that the state does not know of. */
+  occupied: () => boolean;
 }) {
   const mounted = useMounted();
   const [state, setState] = useState<TriageState>(() =>
@@ -112,9 +117,9 @@ export function useTriage({
     },
     [mounted],
   );
-  const latest = useRef({ api, t, onSaved, named });
+  const latest = useRef({ api, t, onSaved, occupied, named });
   useEffect(() => {
-    latest.current = { api, t, onSaved, named };
+    latest.current = { api, t, onSaved, occupied, named };
   });
   // The same two as the parts of the review that stand in files of their own are given them.
   const current = useCallback(() => now.current, []);
@@ -190,24 +195,20 @@ export function useTriage({
     onDecided: onFrom,
   });
 
-  /**
-   * The opened row's text read again, with the old text standing until the new one is here. Not when the row itself has
-   * news: then all of it waits for the owner to ask for it.
-   */
-  const rereadDetail = useCallback(async () => {
-    const { openId, details } = now.current;
-    if (!openId || details[openId]?.phase !== "ready") return;
-    if (heldPage(now.current)?.newer[openId]) return;
-    const value = await latest.current.api.readItem(openId);
-    update((held) =>
-      held.details[openId]?.phase === "ready"
-        ? {
-            ...held,
-            details: { ...held.details, [openId]: { phase: "ready", value } },
-          }
-        : held,
-    );
-  }, [update]);
+  const { readDetail, rereadDetails } = useTriageDetails({
+    state,
+    now: current,
+    latest: given,
+    update,
+    readFailed,
+  });
+
+  const { showRun, follow } = useTriageNext({
+    now: current,
+    latest: given,
+    update,
+    named,
+  });
 
   /** Reads the run and the section shown again, in place. Resolves false when a write came between: read once more. */
   const refresh = useCallback(async (): Promise<boolean> => {
@@ -215,15 +216,19 @@ export function useTriage({
     const { api: read, named: asked } = latest.current;
     const held = runOf(now.current);
     const overview = await read.readRun(held?.id ?? asked);
+    // The open run, else the latest: another one than this only when Claude has begun it since.
+    const after =
+      overview.run && isOver(overview.run) ? await read.readRun() : undefined;
     if (began !== writes.current) return false;
     await settleUnsure();
     update((state) => withOverview(outdated(state), overview));
+    if (after?.run && after.run.id !== overview.run?.id) follow(after);
     const { section } = now.current;
     if (section) await readPage(section);
-    await rereadDetail();
+    await rereadDetails();
     update((state) => (state.lost ? { ...state, lost: undefined } : state));
     return true;
-  }, [readPage, rereadDetail, settleUnsure, update]);
+  }, [follow, readPage, rereadDetails, settleUnsure, update]);
 
   const retry = useCallback(() => {
     update((held) =>
@@ -262,35 +267,6 @@ export function useTriage({
     if (held && !held.old) return;
     readPage(section).catch(readFailed);
   }, [section, runId, readPage, readFailed]);
-
-  /** The text of the opened row's Task: its description, steps and Claude's passes. */
-  const readDetail = useCallback(
-    (itemId: string) => {
-      const put = (detail: TriageState["details"][string]) =>
-        update((held) => ({
-          ...held,
-          details: { ...held.details, [itemId]: detail },
-        }));
-      put({ phase: "reading" });
-      latest.current.api.readItem(itemId).then(
-        (value) => put({ phase: "ready", value }),
-        (cause: unknown) => put({ phase: "failed", cause }),
-      );
-    },
-    [update],
-  );
-  const { openId } = state;
-  const lacksDetail = openId !== undefined && !state.details[openId];
-  useEffect(() => {
-    if (openId && lacksDetail) readDetail(openId);
-  }, [openId, lacksDetail, readDetail]);
-
-  // The examples of a group are read whole before it can be approved.
-  const { group: look } = state;
-  useEffect(() => {
-    for (const id of look?.offer.example_item_ids ?? [])
-      if (!now.current.details[id]) readDetail(id);
-  }, [look, readDetail]);
 
   /** What the server refused, said on the row; the row is read again when what the owner saw no longer holds. */
   const refused = useCallback(
@@ -533,5 +509,6 @@ export function useTriage({
     readFailed,
     readDetail,
     onlyOwn,
+    showRun,
   };
 }

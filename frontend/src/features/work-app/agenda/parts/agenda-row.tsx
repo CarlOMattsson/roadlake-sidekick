@@ -27,6 +27,7 @@ import { recurringDoneText, triagedNote } from "./agenda-helpers";
 import { AgendaNotice, rowSpot } from "./agenda-notice";
 import { RowMenuPanel } from "./row-menu-panel";
 import type { AgendaRowContext } from "./row-context";
+import { heldOff } from "../../shared/held-off";
 
 /** The open Steps of a Task still to do, which the row's meta and ring name (0 for anything else, and for a finished Task). */
 function openStepsOf(item: WorkItemRecord): number {
@@ -70,10 +71,8 @@ function RowGlyph({
           { title: item.title },
         )}
         // A Task made offline cannot be ticked until it has been sent.
-        disabled={
-          disabled ||
-          (ctx.waiting.has(item.id.toLowerCase()) && isStandIn(item.id))
-        }
+        disabled={ctx.waiting.has(item.id.toLowerCase()) && isStandIn(item.id)}
+        {...heldOff(disabled)}
         onClick={() => {
           if (ctx.guard.allows()) writes.toggleDone(record);
         }}
@@ -250,7 +249,7 @@ export function AgendaRow({
         <div className="work-agenda-body">
           <RecordTitle
             item={item}
-            disabled={disabled}
+            held={disabled}
             onOpen={(frame) => {
               if (ctx.guard.allows()) ctx.onOpen(frame);
             }}

@@ -281,7 +281,7 @@ class CompanionProblem(Exception):
         *,
         reason: str | None = None,
         headers: dict[str, str] | None = None,
-        extra: dict[str, str] | None = None,
+        extra: dict[str, object] | None = None,
     ) -> None:
         super().__init__(code)
         self.status = status

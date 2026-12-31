@@ -22,6 +22,8 @@ LOGGER = logging.getLogger("sidekick.shared.config")
 NEUTRAL_FORCED_VALUES: dict[str, object] = {
     "push_enabled": False,
     "webhooks_enabled": False,
+    # A copy holds the original's browser sessions.
+    "web_enabled": False,
     "ai_runner_enabled": False,
     "ai_check_provider": "off",
     "memory_enabled": False,
@@ -39,7 +41,8 @@ class NeutralCopySettings(SettingsGroup):
     neutral_copy: bool = Field(
         default=False,
         description="Marks this instance as a restored copy that must stay quiet: it forces push "
-        "delivery, the server AI runner and the AI check, the webhook entrance, derived memory "
+        "delivery, the server AI runner and the AI check, the webhook entrance, the web workspace, "
+        "derived memory "
         "(including sending and the bank sweep), the library folder and scheduled backups off, "
         "whatever their own variables say. Reading the copy through MCP and the companion adapter "
         "keeps working.",

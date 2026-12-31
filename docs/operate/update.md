@@ -15,7 +15,7 @@ profile so that every worker is found; services that are not running are left al
 
 ```bash
 C="docker compose --env-file selfhost.env"
-$C --profile backup --profile push --profile memory --profile ai stop api automation-worker backup push memory-worker ai-worker
+$C --profile backup --profile push --profile memory --profile ai --profile web stop api automation-worker backup push memory-worker ai-worker web
 $C run --rm -T --no-deps migrate     # if this fails, do not start the new code
 $C --profile vps up -d               # with the profiles you use, as in First start
 ```

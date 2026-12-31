@@ -164,6 +164,19 @@ it("draws the AI mark on a Task's row in a Project when the Task is marked", asy
   expect(screen.getAllByRole("img", { name: a.possible })).toHaveLength(1);
 });
 
+it("reads the plan again when a Step is changed in the Task's own list", async () => {
+  const user = userEvent.setup();
+  const getAiPlan = vi.fn().mockResolvedValue({ plan: plan() });
+  const completeTaskStep = vi.fn().mockResolvedValue({
+    step: { ...ownerStep, status: "completed", version: 2 },
+  });
+  render(rootTask(aiTransport({ getAiPlan, completeTaskStep })));
+  const box = await screen.findByRole("checkbox", { name: ownerStep.title });
+  await waitFor(() => expect(getAiPlan).toHaveBeenCalledTimes(1));
+  await user.click(box);
+  await waitFor(() => expect(getAiPlan).toHaveBeenCalledTimes(2));
+});
+
 /* 2. No plan */
 
 it("says there is no plan and asks Claude to plan with the title and the id", async () => {

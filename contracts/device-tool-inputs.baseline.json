@@ -4385,7 +4385,8 @@
         "enum": [
           "personal_token",
           "companion_device",
-          "webhook_token"
+          "webhook_token",
+          "browser"
         ],
         "type": "string"
       }

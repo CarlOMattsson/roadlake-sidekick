@@ -62,8 +62,10 @@ from tests.support.migration_baseline import (
     STEP_STATUS_BEFORE_COMPLETION,
     TAG_LINKS,
     TASK_AMBITION,
+    TASK_FLEXIBLE,
     TASK_REVIEW,
     TRIAGE_RUNS,
+    WEB_SESSIONS,
     WEBHOOK_TOKENS,
     _admin_url,
     _applied_ids,
@@ -278,6 +280,8 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         HEALTH_DATA,
         AUDIT_TURN_INDEX,
         TRIAGE_RUNS,
+        WEB_SESSIONS,
+        TASK_FLEXIBLE,
     }
     engine = create_engine(_admin_url())
     try:
@@ -490,6 +494,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "ALTER TABLE sidekick.contacts DROP COLUMN slack; "
         "ALTER TABLE sidekick.tasks DROP COLUMN last_reviewed_at; "
         "ALTER TABLE sidekick.tasks DROP COLUMN ambition_since; "
+        "ALTER TABLE sidekick.tasks DROP COLUMN flexible; "
         "ALTER TABLE sidekick.external_references "
         "DROP CONSTRAINT external_references_provider_check; "
         "ALTER TABLE sidekick.external_references "
@@ -509,6 +514,12 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "DROP TABLE sidekick.health_consents, sidekick.health_daily_summaries, "
         "sidekick.health_checkin_answers, sidekick.health_deletions, sidekick.health_guard, "
         "sidekick.health_holds; "
+        "ALTER TABLE sidekick.personal_access_tokens "
+        "DROP CONSTRAINT ck_personal_access_tokens_web_expiry, "
+        "DROP CONSTRAINT ck_personal_access_tokens_purpose; "
+        "ALTER TABLE sidekick.personal_access_tokens "
+        "ADD CONSTRAINT ck_personal_access_tokens_purpose "
+        "CHECK (purpose IN ('mcp', 'companion')); "
         "DROP TABLE sidekick.ready_conversation_days, sidekick.ready_conversations; "
         "DROP TABLE sidekick.review_log, sidekick.review_cards, sidekick.review_settings; "
         "DROP TABLE sidekick.library_vault_files, sidekick.library_item_pages, "
@@ -577,6 +588,8 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         HEALTH_DATA,
         AUDIT_TURN_INDEX,
         TRIAGE_RUNS,
+        WEB_SESSIONS,
+        TASK_FLEXIBLE,
     }
     engine = create_engine(_admin_url())
     try:
@@ -627,6 +640,8 @@ def _stamp(ids: list[str]) -> None:
         HEALTH_DATA,
         AUDIT_TURN_INDEX,
         TRIAGE_RUNS,
+        WEB_SESSIONS,
+        TASK_FLEXIBLE,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

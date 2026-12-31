@@ -245,6 +245,44 @@ describe("the Communications room", () => {
     );
   });
 
+  it("gives a resolved matter back to the owner by its ring, and Ångra restores it", async () => {
+    const user = userEvent.setup();
+    const resolved = {
+      ...row(),
+      state: "resolved",
+      responsibility: "other",
+      resolved_at: "2026-12-02T09:00:00Z",
+    };
+    let version = 1;
+    const { calls } = setup({
+      get_communications: () => ({ ...queue, items: [resolved] }),
+      save_communication_items: () => ({
+        items: [
+          {
+            outcome: "updated",
+            item: { ...resolved, state: "open", version: ++version },
+          },
+        ],
+      }),
+    });
+    await user.click(screen.getByRole("button", { name: /^Lösta/ }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Öppna Svara föreningen igen",
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Ångra" }));
+    const sent = () =>
+      calls
+        .filter((call) => call.name === "save_communication_items")
+        .map((call) => (call.args.items as { changes: unknown }[])[0]?.changes);
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()).toEqual([
+      { state: "open", responsibility: "me" },
+      { state: "resolved", responsibility: "other" },
+    ]);
+  });
+
   it("names at most five chosen matters in the model-context line, and counts the rest", () => {
     const ids = Array.from({ length: 7 }, (_, index) => `id-${index}`);
     const line = modelContextLine({

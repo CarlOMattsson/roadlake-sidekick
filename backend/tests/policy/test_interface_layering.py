@@ -25,9 +25,17 @@ pytestmark = pytest.mark.policy
 
 SRC = Path(__file__).parents[2] / "src" / "sidekick"
 
-# Modules outside `sidekick.api` that may still import it. Empty: the stdio, voice and
-# export-contract entrances only need `create_container`, which lives in `sidekick.composition`.
-API_IMPORT_EXCEPTIONS: set[str] = set()
+# Modules outside `sidekick.api` that may import it. The stdio, voice and export-contract entrances
+# only need `create_container`, which lives in `sidekick.composition`, and are not here. `web` is a
+# second HTTP adapter in a process of its own (ADR-019): these files reuse the API's ingress pieces
+# (error envelope, body and failure budgets, the shape of a tool answer) instead of copying them.
+# No context and no use case imports the API, and the API imports nothing of `web`.
+API_IMPORT_EXCEPTIONS: set[str] = {
+    "web/app.py",
+    "web/guard.py",
+    "web/session.py",
+    "web/tool_routes.py",
+}
 
 
 # Transport modules (relative to `sidekick`) that may import SQLAlchemy or the persistence package,
@@ -211,7 +219,7 @@ def test_domain_packages_never_import_an_application_package() -> None:
 
 def test_the_transport_layers_import_no_sql_and_no_persistence_package() -> None:
     offenders: dict[str, list[str]] = {}
-    for layer in ("api", "mcp"):
+    for layer in ("api", "mcp", "web"):
         paths = sorted((SRC / layer).rglob("*.py"))
         assert paths
         for path in paths:

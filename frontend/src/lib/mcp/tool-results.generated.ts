@@ -133,6 +133,7 @@ export type ToolResults = {
       domain_id: string | null;
       due_at: string | null;
       estimated_minutes: number | null;
+      flexible: boolean | null;
       follow_up_at: string | null;
       id: string;
       last_completed_at: string | null;
@@ -903,7 +904,8 @@ export type ToolResults = {
         | "priorities"
         | "review"
         | "next_step"
-        | "pace";
+        | "pace"
+        | "workload";
     }> | null;
     waiting: {
       capped: boolean;
@@ -919,6 +921,20 @@ export type ToolResults = {
       total: number;
     } | null;
     weekday: string;
+    workload: {
+      capped: boolean;
+      movable_count: number;
+      proposals: Array<{
+        current_date: string;
+        destination: StartDayLoad;
+        estimated_minutes: number | null;
+        proposed_date: string;
+        task_id: string;
+        title: string;
+        version: number;
+      }>;
+      today: StartDayLoad;
+    } | null;
   };
   get_suggestion: {
     suggestion: {
@@ -1022,6 +1038,7 @@ export type ToolResults = {
       domain_id: string | null;
       due_at: string | null;
       estimated_minutes: number | null;
+      flexible: boolean | null;
       follow_up_at: string | null;
       id: string;
       last_completed_at: string | null;
@@ -2325,6 +2342,7 @@ export type ToolInputs = {
     domain_id?: string | null;
     due_at?: string | null;
     estimated_minutes?: number | null;
+    flexible?: boolean | null;
     idempotency_key: string;
     not_before?: string | null;
     priority?: "low" | "normal" | "high";
@@ -3136,7 +3154,7 @@ export type ToolInputs = {
   revoke_connection: {
     connection_id: string;
     decision_ticket?: string | null;
-    kind: "personal_token" | "companion_device" | "webhook_token";
+    kind: "personal_token" | "companion_device" | "webhook_token" | "browser";
   };
   run_ai_plan: {
     decision_ticket?: string | null;
@@ -3898,6 +3916,7 @@ export type ToolInputs = {
       domain_id?: string | null;
       due_at?: string | null;
       estimated_minutes?: number | null;
+      flexible?: boolean | null;
       follow_up_at?: string | null;
       last_completed_at?: string | null;
       not_before?: string | null;
@@ -3927,6 +3946,7 @@ export type ToolInputs = {
       | "due_at"
       | "not_before"
       | "estimated_minutes"
+      | "flexible"
       | "waiting_since"
       | "follow_up_at"
       | "waiting_on_contact_id"
@@ -4204,7 +4224,7 @@ export type ConnectionRecord = {
   current: boolean;
   expires_at: string | null;
   id: string;
-  kind: "personal_token" | "companion_device" | "webhook_token";
+  kind: "personal_token" | "companion_device" | "webhook_token" | "browser";
   label: string;
   last_used_at: string | null;
   revoked_at: string | null;
@@ -4997,6 +5017,12 @@ export type SourcePointerRecord = {
   url: string | null;
 };
 
+export type StartDayLoad = {
+  planned_minutes: number;
+  task_count: number;
+  unestimated_count: number;
+};
+
 export type StartPriority = {
   id: string;
   links: Array<StartPriorityLink>;
@@ -5085,6 +5111,7 @@ export type TaskRecord = {
   domain_id: string | null;
   due_at: string | null;
   estimated_minutes: number | null;
+  flexible: boolean | null;
   follow_up_at: string | null;
   id: string;
   last_completed_at: string | null;

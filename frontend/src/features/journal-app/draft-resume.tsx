@@ -2,7 +2,7 @@ import { ChevronRightIcon } from "../mcp-apps/ui/icons";
 import { holdsWrites } from "../mcp-apps/uncertain-writes";
 import { formatShortDateWithYear } from "./dates";
 import type { DayWrite } from "./day-write";
-import { newestFirst } from "./draft-store";
+import { hasWords, newestFirst } from "./draft-store";
 import { MemoryChip } from "./entry-memory";
 import type { JournalLabels } from "./labels";
 import "./journal.css";
@@ -31,7 +31,8 @@ export function DraftResume({
   today: string;
   showDay: (date: string, then: () => void) => void;
 }) {
-  const { drafts, canWrite, composing, resume, uncertain, checkDraft } = write;
+  const { canWrite, composing, resume, uncertain, checkDraft } = write;
+  const drafts = write.drafts.filter(hasWords);
   // A save whose outcome is open keeps its row after its draft was discarded, named by the title it was sent with.
   const orphans = [...uncertain.values()]
     .filter(

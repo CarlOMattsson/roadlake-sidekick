@@ -8,8 +8,20 @@ import {
 
 /** The height an inline decision card may take whole: with the card's foot under it, it stays within one phone screen. */
 const MAX_WHOLE_CARD = 480;
-/** The same for a group in a card, which has the card's kicker, foot and edges around it. */
+/**
+ * The same for a group in a card, which has the card's kicker, foot and edges around it. At the normal text size: the
+ * budget grows with larger text (`textGrowth`), so that the card grows rather than cutting what its button covers.
+ */
 const MAX_WHOLE_GROUP = 440;
+
+/**
+ * How much more height the same words take than at the normal 16 px: larger text makes each line taller and breaks the
+ * words into more lines at the same width, so the scale counts twice. 1 where the text is normal or smaller.
+ */
+function textGrowth(): number {
+  const size = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Math.max(1, size / 16 || 1) ** 2;
+}
 
 /** Set on a card drawn short (its texts clamped); the measuring takes it off to read the whole height. */
 export const SHORT = "data-short";
@@ -99,9 +111,10 @@ export function useGroupFit(
     (node: HTMLElement) => {
       const rows = [...node.querySelectorAll<HTMLElement>("[data-row]")];
       const drawn = rows.map((row) => row.dataset.row);
+      const max = MAX_WHOLE_GROUP * textGrowth();
       const draw = (as: (i: number) => RowDrawn) => {
         rows.forEach((row, i) => (row.dataset.row = as(i)));
-        return node.offsetHeight <= MAX_WHOLE_GROUP;
+        return node.offsetHeight <= max;
       };
       const whole = draw(() => "whole");
       draw(() => "short");

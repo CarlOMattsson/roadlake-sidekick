@@ -12,7 +12,7 @@ from uuid import UUID
 
 from sidekick.shared.types import new_uuid7
 
-from .codes import OPEN_RUN_STATES, DecisionKind, RunState, Scope
+from .codes import OPEN_RUN_STATES, DecisionKind, DecisionSurface, RunState, Scope
 from .errors import Refusal, TriageRefusedError, stale_version
 
 RUN_TTL = timedelta(days=30)
@@ -145,6 +145,8 @@ class TriageDecision:
     group_digest: str | None = None
     undone_at: datetime | None = None
     version: int = 1
+    surface: DecisionSurface | None = None
+    """None where the server cannot know it (a single row decided in Claude or on a phone)."""
 
     def __post_init__(self) -> None:
         group = self.kind is DecisionKind.GROUP

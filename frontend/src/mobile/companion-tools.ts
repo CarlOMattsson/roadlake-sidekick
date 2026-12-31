@@ -24,14 +24,10 @@
  * and the server checks every one against the tool's own schema. A later room adds its names here and nothing else.
  *
  * The tool's answer is wrapped (`{ api_version, tool, structured, tickets? }`); `structuredOf` takes the content out.
- * `tickets` are the decision tickets the tool issued (decision-tickets.ts). `DeviceTickets` keeps them and puts the one a
+ * `tickets` are the decision tickets the tool issued (decision-tickets.ts). `HeldTickets` keeps them and puts the one a
  * decision tool needs (revoke_connection, approve_automation, approve_ai_plan, decide_communication_draft) into that call, once, as the bridge does in Claude.
  */
-import {
-  decisionTool,
-  ticketKeyOf,
-  validTickets,
-} from "@/features/mcp-apps/decision-tickets";
+import { HeldTickets } from "@/features/mcp-apps/held-tickets";
 import {
   isRecord,
   type Args,
@@ -325,69 +321,5 @@ export function structuredOf(body: unknown): Args | undefined {
   return isRecord(structured) ? structured : undefined;
 }
 
-/** The decision tool a gateway call is, when it needs a ticket; undefined for every other tool. */
-function ticketTool(name: string) {
-  return isGatewayTool(name) ? decisionTool(name) : undefined;
-}
-
-/**
- * The one-shot decision tickets the server handed this device, by "<tool>:<object id>" (the `tickets` of an answer).
- * Internal to the transport: never rendered, logged or forwarded. A ticket is used once, so it is taken out when sent.
- */
-export class DeviceTickets {
-  private readonly held = new Map<string, string>();
-
-  /** Keeps the tickets of a gateway answer. */
-  remember(body: unknown): void {
-    if (!isRecord(body)) return;
-    for (const [key, ticket] of validTickets(body.tickets))
-      this.held.set(key, ticket);
-  }
-
-  /** Whether the ticket of this very decision is held now (the room offers a decision only then, as in Claude). */
-  holds(name: string, args: Args): boolean {
-    const decision = ticketTool(name);
-    return (
-      decision !== undefined && this.held.has(ticketKeyOf(name, decision, args))
-    );
-  }
-
-  /** The read that hands out fresh tickets for this call, when it is a decision tool and none is held. */
-  refreshFor(
-    name: string,
-    args: Args,
-  ): { tool: string; args: Args } | undefined {
-    const decision = ticketTool(name);
-    if (!decision?.refresh) return undefined;
-    if (this.held.has(ticketKeyOf(name, decision, args))) return undefined;
-    return {
-      tool: decision.refresh.tool,
-      args: decision.refresh.args(args[decision.objectArg]) as Args,
-    };
-  }
-
-  /**
-   * The arguments ready to send. A decision tool without a held ticket first reads what hands one out (`read`), as the
-   * bridge does in Claude; then its ticket is added.
-   */
-  async prepare(
-    name: string,
-    args: Args,
-    read: (tool: string, args: Args) => Promise<unknown>,
-  ): Promise<Args> {
-    const refresh = this.refreshFor(name, args);
-    if (refresh) await read(refresh.tool, refresh.args).catch(() => undefined);
-    return this.attach(name, args);
-  }
-
-  /** The arguments with the held ticket of this decision added (and removed from here); as given when there is none. */
-  attach(name: string, args: Args): Args {
-    const decision = ticketTool(name);
-    if (!decision) return args;
-    const key = ticketKeyOf(name, decision, args);
-    const ticket = this.held.get(key);
-    if (ticket === undefined) return args;
-    this.held.delete(key);
-    return { ...args, decision_ticket: ticket };
-  }
-}
+/** An empty store for the decision tickets the server hands this device; only the gateway's tools take one. */
+export const deviceTickets = () => new HeldTickets(isGatewayTool);

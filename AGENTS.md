@@ -14,7 +14,7 @@ and a companion Android app. See [README.md](README.md) and [QUICKSTART.md](QUIC
   databases on a loopback port, 55433 by default (the guard in `backend/tests/db_guard.py` refuses everything
   else), and clears them. Never point it at a database with real data.
 - Do not edit generated files by hand: `backend/src/sidekick/mcp/apps/sidekick.html`,
-  `contracts/*.generated.json`. Regenerate them (commands below).
+  `backend/src/sidekick/web/static/`, `contracts/*.generated.json`. Regenerate them (commands below).
 - Do not edit migrations that have been applied; add a new numbered file under `migrations/`. The chain starts at
   the 0.1.0 baseline (`100_schema_baseline_0_1_0.py`); new files take the next number after the highest one there,
   never `101` to `105` (`backend/tests/policy/test_migration_numbering.py`).

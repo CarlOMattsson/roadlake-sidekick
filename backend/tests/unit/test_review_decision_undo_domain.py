@@ -46,7 +46,7 @@ def test_undo_gives_back_the_content_and_moves_the_version_forward() -> None:
     done = before.update(now=NOW, status=TaskStatus.COMPLETED, last_reviewed_at=NOW)
     later = NOW + timedelta(minutes=1)
 
-    restored = done.undo_review(before.review_snapshot(), applied_version=done.version, now=later)
+    restored = done.undo_review(before.review_snapshot(), now=later)
 
     assert restored == replace(before, version=before.version + 2, updated_at=later)
 
@@ -55,18 +55,18 @@ def test_undoing_keep_leaves_updated_at_as_keep_did() -> None:
     before = _task()
     kept = before.mark_reviewed(now=NOW)
 
-    restored = kept.undo_review(before.review_snapshot(), applied_version=kept.version, now=NOW)
+    restored = kept.undo_review(before.review_snapshot(), now=NOW)
 
     assert restored == replace(before, version=before.version + 2)
 
 
-def test_undo_is_refused_once_the_task_has_a_newer_version() -> None:
+def test_a_task_with_a_newer_version_is_not_unchanged_since_the_decision() -> None:
     before = _task()
     flagged = before.update(now=NOW, attention_requested=True)
     edited = flagged.update(now=NOW, title="Renew both passports")
 
     with pytest.raises(ConflictError) as refused:
-        edited.undo_review(before.review_snapshot(), applied_version=flagged.version, now=NOW)
+        edited.require_unchanged_since(flagged.version)
 
     assert refused.value.reason == "changed_since_decision"
     assert "passport" not in str(refused.value)

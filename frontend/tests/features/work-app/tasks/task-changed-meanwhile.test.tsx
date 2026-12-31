@@ -7,6 +7,7 @@ import {
   workSv,
   type WorkLabels,
 } from "@/features/work-app/shared/labels";
+import { waitingLabelsFor } from "@/features/work-app/shared/waiting";
 import {
   changedLabelsEn,
   changedLabelsFor,
@@ -192,6 +193,117 @@ it("lets the owner's own title stand when it is saved again", async () => {
     await screen.findByRole("heading", { level: 2, name: mine }),
   ).toBeInTheDocument();
 });
+
+it.each([
+  ["English", workEn, changedLabelsEn, waitingLabelsFor("en-GB")],
+  ["Swedish", workSv, changedLabelsSv, waitingLabelsFor("sv-SE")],
+] as const)(
+  "lets the owner take the saved wait when both changed who the Task waits on (%s)",
+  async (_name, t, words, wt) => {
+    const user = userEvent.setup();
+    const contact = (n: number) => `019f0000-0000-7000-8000-0000000000f${n}`;
+    const names: Record<string, string> = {
+      [contact(1)]: "Anna Berg",
+      [contact(2)]: "Lena Holm",
+    };
+    const waitingOn = (n: number, version: number): WorkTask => ({
+      ...before,
+      waiting_since: "2026-11-13T09:00:00Z",
+      follow_up_at: null,
+      waiting_on_contact_id: contact(n),
+      version,
+    });
+    let task = waitingOn(1, 1);
+    const work = transport({
+      getTask: vi.fn(() => Promise.resolve({ task })),
+      getContactContext: vi.fn((id: string) =>
+        Promise.resolve({
+          contact: { id, display_name: names[id]! },
+        } as Awaited<ReturnType<WorkTransport["getContactContext"]>>),
+      ),
+      updateTask: vi.fn(
+        (_id: string, version: number, changes: WorkTaskChanges) => {
+          // Claude chose another person just before the owner's first save.
+          if (task.version === 1) task = waitingOn(2, 2);
+          if (version !== task.version)
+            return Promise.reject(new HostToolError("conflict"));
+          task = { ...task, ...changes, version: version + 1 } as WorkTask;
+          return Promise.resolve({ task });
+        },
+      ),
+    });
+    open(work, t);
+    await user.click(
+      await screen.findByRole("button", { name: t.moreActions }),
+    );
+    await user.click(await screen.findByRole("button", { name: t.edit }));
+    const form = screen.getByRole("form", { name: t.edit });
+    await user.click(within(form).getByRole("button", { name: wt.clearWho }));
+    await user.click(within(form).getByRole("button", { name: t.save }));
+    await notice(words);
+
+    const use = await within(form).findByRole("button", {
+      name: words.saved.waiting.use,
+    });
+    const who = within(form).getByRole("group", { name: wt.editWho });
+    await waitFor(() => expect(who).toHaveAccessibleDescription(/Lena Holm/));
+    await user.click(use);
+    expect(who).toHaveTextContent("Lena Holm");
+    expect(who).not.toHaveAccessibleDescription();
+    expect(within(form).getByLabelText(wt.editSince)).toHaveFocus();
+    expect(
+      within(form).queryByRole("button", { name: words.saved.waiting.use }),
+    ).toBeNull();
+  },
+);
+
+it.each([
+  ["English", workEn, changedLabelsEn],
+  ["Swedish", workSv, changedLabelsSv],
+] as const)(
+  "lets the owner take the saved answer when both said whether the Task can be moved (%s)",
+  async (_name, t, words) => {
+    const user = userEvent.setup();
+    let task: WorkTask = { ...before, flexible: null };
+    const work = transport({
+      getTask: vi.fn(() => Promise.resolve({ task })),
+      updateTask: vi.fn(
+        (_id: string, version: number, changes: WorkTaskChanges) => {
+          // Claude marked the Task as fixed just before the owner's first save.
+          if (task.version === 1)
+            task = { ...task, flexible: false, version: 2 };
+          if (version !== task.version)
+            return Promise.reject(new HostToolError("conflict"));
+          task = { ...task, ...changes, version: version + 1 } as WorkTask;
+          return Promise.resolve({ task });
+        },
+      ),
+    });
+    open(work, t);
+    await user.click(
+      await screen.findByRole("button", { name: t.moreActions }),
+    );
+    await user.click(await screen.findByRole("button", { name: t.edit }));
+    const form = screen.getByRole("form", { name: t.edit });
+    const field = within(form).getByLabelText(t.flexible);
+    await user.selectOptions(field, "yes");
+    await user.click(within(form).getByRole("button", { name: t.save }));
+
+    const { no, unknown } = t.flexibleChoice;
+    expect(await notice(words)).toHaveTextContent(
+      words.changed.flexible(no, unknown),
+    );
+    expect(field).toHaveValue("yes");
+    expect(field).toHaveAccessibleDescription(
+      new RegExp(words.saved.flexible.now(no).replaceAll(".", "\\.")),
+    );
+    await user.click(
+      within(form).getByRole("button", { name: words.saved.flexible.use }),
+    );
+    expect(field).toHaveValue("no");
+    expect(field).toHaveFocus();
+  },
+);
 
 it("keeps the notice while the owner ticks a Step, and does not list the tick as a change", async () => {
   const user = userEvent.setup();

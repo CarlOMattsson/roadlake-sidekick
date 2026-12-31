@@ -7,7 +7,7 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "build": "npm run build:mcp-app && npm run build:mobile",
+    "build": "npm run build:mcp-app && npm run build:mobile && npm run build:web",
     "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
     "format:check": "prettier --check .",
@@ -20,6 +20,8 @@
     "test:e2e": "npm run test:mcp-app && npm run test:mobile-audit",
     "build:mcp-app": "vite build --config vite.mcp-app.config.ts --mode sidekick",
     "build:mobile": "vite build --config vite.mobile.config.ts",
+    "build:web": "vite build --config vite.web.config.ts",
+    "test:web": "playwright test --config playwright.web.config.ts",
     "test:mcp-app": "playwright test --config playwright.mcp-app.config.ts",
     "test:mcp-app:preact": "vitest run --config vitest.mcp-app-preact.config.ts",
     "test:real-backend": "playwright test --config playwright.real-backend.config.ts",

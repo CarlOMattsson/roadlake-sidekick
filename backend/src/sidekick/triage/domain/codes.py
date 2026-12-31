@@ -82,6 +82,13 @@ class DecisionKind(StrEnum):
     GROUP = "group"
 
 
+class DecisionSurface(StrEnum):
+    """The desktop a decision is known to come from."""
+
+    CLAUDE_DESKTOP = "claude_desktop"
+    BROWSER = "browser"
+
+
 class Chapter(StrEnum):
     """Where a row is reviewed, in the order the chapters are shown."""
 

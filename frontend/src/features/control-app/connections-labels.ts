@@ -129,6 +129,7 @@ export const connectionsEn: ConnectionsLabels = {
     companion_device: "Phone",
     personal_token: "Personal token",
     webhook_token: "Webhook",
+    browser: "Browser",
   },
   watchKind: "Watch",
   thisPhone: "This phone",
@@ -143,7 +144,7 @@ export const connectionsEn: ConnectionsLabels = {
     `${active === 0 ? "None active" : `${active} active`}${ended > 0 ? ` · ${ended} ended` : ""}`,
   connectionsEmpty: "No other connections.",
   connectionsEmptyHint:
-    "Phones, personal tokens and webhooks that reach Sidekick show up here.",
+    "Phones, browsers, personal tokens and webhooks that reach Sidekick show up here.",
   noneActive: "No connection is active right now.",
   usedWhen: (when) => `used ${when}`,
   neverUsed: "never used",
@@ -167,6 +168,8 @@ export const connectionsEn: ConnectionsLabels = {
       "The token loses access to Sidekick at once. To connect again you have to create a new token. This can’t be undone.",
     webhook_token:
       "The webhook loses access to Sidekick at once. To connect again you have to create a new token. This can’t be undone.",
+    browser:
+      "The browser is signed out of Sidekick at once. To sign in again you need a new code from the server. This can’t be undone.",
   },
   revokeWatchDetail:
     "The watch loses access to Sidekick at once. To connect again you have to pair it again. This can’t be undone.",
@@ -213,6 +216,7 @@ export const connectionsSv: ConnectionsLabels = {
     companion_device: "Telefon",
     personal_token: "Personlig token",
     webhook_token: "Webhook",
+    browser: "Webbläsare",
   },
   watchKind: "Klocka",
   thisPhone: "Den här telefonen",
@@ -227,7 +231,7 @@ export const connectionsSv: ConnectionsLabels = {
     `${active === 0 ? "Ingen aktiv" : `${active} ${active === 1 ? "aktiv" : "aktiva"}`}${ended > 0 ? ` · ${ended} ${ended === 1 ? "avslutad" : "avslutade"}` : ""}`,
   connectionsEmpty: "Inga andra anslutningar.",
   connectionsEmptyHint:
-    "Telefoner, personliga token och webhooks som når Sidekick visas här.",
+    "Telefoner, webbläsare, personliga token och webhooks som når Sidekick visas här.",
   noneActive: "Ingen anslutning är aktiv just nu.",
   usedWhen: (when) => `använd ${when}`,
   neverUsed: "aldrig använd",
@@ -251,6 +255,8 @@ export const connectionsSv: ConnectionsLabels = {
       "Token förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du skapa en ny token. Det går inte att ångra.",
     webhook_token:
       "Webhooken förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du skapa en ny token. Det går inte att ångra.",
+    browser:
+      "Webbläsaren loggas ut från Sidekick direkt. För att logga in igen behöver du en ny kod från servern. Det går inte att ångra.",
   },
   revokeWatchDetail:
     "Klockan förlorar åtkomsten till Sidekick direkt. För att ansluta igen måste du para ihop den på nytt. Det går inte att ångra.",

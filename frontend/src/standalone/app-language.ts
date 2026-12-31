@@ -1,10 +1,9 @@
 /**
- * The phone's choice of app language. The Claude apps take their language from the server's
- * `<meta name="sidekick-app-locale">`; the phone's bundle carries the same meta (Swedish unless built otherwise), and
- * the owner may choose Svenska or English on the pairing screen or in Inställningar. The choice is kept in the page's
- * own storage, so it outlives a restart and goes with the app's data, and it is written into the meta, so every room
- * that reads `appLocale()` follows it. The widget hears it through `setLocale` (mobile-app.tsx). The phone's own
- * language is never used.
+ * The language choice of a page that stands on its own (the phone app, the browser workspace). The Claude apps take
+ * their language from the server's `<meta name="sidekick-app-locale">`; these pages carry the same meta (Swedish unless
+ * built otherwise), and the owner may choose Svenska or English there. The choice is kept in the page's own storage, so
+ * it outlives a restart, and it is written into the meta, so every room that reads `appLocale()` follows it. On the phone
+ * the widget hears it through `setLocale` (mobile-app.tsx). The device's own language is never used.
  */
 import {
   appLocale,
@@ -40,6 +39,16 @@ function declare(locale: AppLocale, doc: Document) {
 /** The language the app starts in: the owner's choice when there is one, else the bundle's (Swedish by default). */
 export function startAppLanguage(doc: Document = document): AppLocale {
   const locale = stored() ?? appLocale(doc);
+  declare(locale, doc);
+  return locale;
+}
+
+/** The language when the server has named its own: the owner's choice here still comes first. */
+export function followServerLanguage(
+  served: AppLocale,
+  doc: Document = document,
+): AppLocale {
+  const locale = stored() ?? served;
   declare(locale, doc);
   return locale;
 }

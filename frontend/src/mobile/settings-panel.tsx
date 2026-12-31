@@ -33,7 +33,7 @@ import { Segmented } from "@/features/mcp-apps/ui/segmented";
 import { ErrorNotice } from "@/features/mcp-apps/ui/states";
 import { healthLabelsFor } from "@/features/start-app/health/labels";
 import type { SidekickNativePlugin, DeviceStatus } from "./sidekick-native";
-import { LanguageSwitch } from "./language-switch";
+import { LanguageSwitch } from "@/standalone/language-switch";
 import { PushSection } from "./settings-push";
 import { useRead, type Read } from "@/features/mcp-apps/ui/use-read";
 import { settingsLabelsFor, type SettingsLabels } from "./settings-labels";

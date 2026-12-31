@@ -62,6 +62,12 @@ limits. `update.sh` prunes snapshots only after a **successful** update, keeps t
 name is the finished form (`sidekick-pre-<UTC time>.dump.enc`, `sidekick-backup-<UTC time>-<id>.skbackup`), never a
 `.partial`, a hidden file, a symlink or anything else you put there.
 
+**Erased text stays in older dumps.** When Sidekick erases text, because its retention time is over or because you
+deleted it, database dumps made earlier still hold it. An update snapshot has no time limit: it stays until
+`SIDEKICK_SNAPSHOT_KEEP` (default 5) newer snapshots have been taken by successful updates, so with rare updates that can
+be months or years. To remove the text sooner, delete the snapshot files yourself. Owner backups made earlier can hold
+it too, until the limits above prune them.
+
 **Size ceiling.** An owner backup holds at most 512 MiB of plaintext: a larger one is refused when it is created (a
 safe log line, nothing written), and `sidekick-backup import` refuses a larger backup or export before it reads it. A
 backup over 512 MiB of plaintext written before this ceiling existed cannot be imported, and there is deliberately no
@@ -128,7 +134,7 @@ sidekick-backup import FILE --target-owner UUID [--source-owner UUID] --apply --
 PREV="$(grep ' STARTED ' update-state/journal.log | tail -n 1 | sed -n 's/.* previous=\([^ ]*\).*/\1/p')"
 export SIDEKICK_API_IMAGE="${PREV:-roadlake-sidekick:selfhost}"
 C="docker compose --env-file selfhost.env"        # no release.env here
-$C --profile backup --profile push --profile memory --profile ai stop api automation-worker backup push memory-worker ai-worker
+$C --profile backup --profile push --profile memory --profile ai --profile web stop api automation-worker backup push memory-worker ai-worker web
 PG="$C exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 -q"
 $PG -d postgres -c "ALTER DATABASE sidekick RENAME TO sidekick_before_restore"
 $PG -d postgres <<'SQL'

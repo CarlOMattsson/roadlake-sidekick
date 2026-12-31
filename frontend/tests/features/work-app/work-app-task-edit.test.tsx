@@ -69,6 +69,78 @@ it("saves only the changed Task fields with the current version and a key", asyn
   expect(screen.queryByRole("form", { name: workEn.edit })).toBeNull();
 });
 
+it.each([
+  [null, "unknown", "yes", true],
+  [null, "unknown", "no", false],
+  [true, "yes", "unknown", null],
+] as const)(
+  "whether the Task can be moved: %s shows as %s, and %s is sent as %s and nothing else",
+  async (stored, shown, chosen, sent) => {
+    const user = userEvent.setup();
+    const task = { ...taskA, flexible: stored };
+    const updateTask = vi.fn().mockResolvedValue({
+      task: { ...task, flexible: sent, version: 2 },
+    });
+    render(
+      rootTask(
+        transport({ updateTask, getTask: () => Promise.resolve({ task }) }),
+      ),
+    );
+    await openEdit(user);
+    const field = screen.getByLabelText(workEn.flexible);
+    expect(field).toHaveValue(shown);
+    expect(field).toHaveAccessibleDescription(workEn.flexibleHint);
+    await user.selectOptions(field, chosen);
+    await user.click(screen.getByRole("button", { name: workEn.save }));
+    await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(1));
+    expect(updateTask).toHaveBeenCalledWith(
+      taskA.id,
+      1,
+      { flexible: sent },
+      expect.stringMatching(KEY),
+    );
+  },
+);
+
+it("does not offer whether the Task can be moved where the host cannot save it", async () => {
+  const user = userEvent.setup();
+  const task = { ...taskA, flexible: null };
+  render(
+    rootTask(
+      transport({
+        getTask: () => Promise.resolve({ task }),
+        supportsCall: (name, args) =>
+          name !== "update_task" ||
+          !("flexible" in ((args as { changes?: object }).changes ?? {})),
+      }),
+    ),
+  );
+  await openEdit(user);
+  expect(screen.getByLabelText(workEn.priority)).toBeInTheDocument();
+  expect(screen.queryByLabelText(workEn.flexible)).toBeNull();
+});
+
+it("does not offer it for a Task from an older server, and saves the rest without it", async () => {
+  const user = userEvent.setup();
+  const updateTask = vi.fn().mockResolvedValue({
+    task: { ...taskA, title: "Ring Anna idag", version: 2 },
+  });
+  render(rootTask(transport({ updateTask })));
+  await openEdit(user);
+  expect(screen.queryByLabelText(workEn.flexible)).toBeNull();
+  const title = screen.getByLabelText(workEn.titleLabel);
+  await user.clear(title);
+  await user.type(title, "Ring Anna idag");
+  await user.click(screen.getByRole("button", { name: workEn.save }));
+  await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(1));
+  expect(updateTask).toHaveBeenCalledWith(
+    taskA.id,
+    1,
+    { title: "Ring Anna idag" },
+    expect.stringMatching(KEY),
+  );
+});
+
 it("sends a changed priority as priority and nothing else", async () => {
   const user = userEvent.setup();
   const updateTask = vi.fn().mockResolvedValue({

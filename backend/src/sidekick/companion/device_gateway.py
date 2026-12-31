@@ -1,12 +1,8 @@
 """Runs a listed MCP tool in process for one paired device (ADR-016).
 
 The device tool routes (`sidekick.api.companion_tools`) hand each call here. The tool is the one
-the public MCP server registers, built by the same `create_mcp_server` on a second, private
-instance that is never mounted on HTTP: it has no auth provider, no network entrance and an actor
-provider that reads only the call this module sets. So the middleware chain of the public server
-(NUL and schema checks, the write-reply scopes, confirmation checks and decision tickets, request
-logging) runs for a device exactly as for Claude, and a device token has no way into `/mcp`: the
-public instance never reads this module's call.
+the public MCP server registers, run on the private server of `sidekick.mcp.in_process`, so a
+device token has no way into `/mcp`: the public instance never reads this module's call.
 
 The actor of a call is the device's owner holding the scopes the tool requires (`TOOL_SCOPES`) and,
 of the scopes it only may use, those whose room the device holds a capability for
@@ -16,16 +12,12 @@ capability. The rooms the instance has switched off take their scopes away on th
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 from uuid import UUID
-
-import anyio.to_thread
-from fastmcp.exceptions import FastMCPError, NotFoundError
 
 from sidekick.companion.device_tools import (
     DEVICE_TOOLS,
@@ -36,22 +28,32 @@ from sidekick.companion.device_tools import (
 from sidekick.companion.operations import CapabilityMissing
 from sidekick.companion.push_outbox_store import acting_device
 from sidekick.mcp.correlation import ambient_correlation_id
-from sidekick.mcp.decision_ticket import DECISION_TICKETS_META, DEVICE_CLIENT_PREFIX
+from sidekick.mcp.decision_ticket import DEVICE_CLIENT_PREFIX
+from sidekick.mcp.in_process import (
+    IDEMPOTENCY_ARGUMENT,
+    InProcessToolServer,
+    ToolRefusal,
+)
+from sidekick.mcp.in_process import ToolAnswer as DeviceToolAnswer
 from sidekick.mcp.rooms import TOOL_ROOM
-from sidekick.mcp.server import Channel, create_mcp_server
 from sidekick.mcp.tool_scopes import TOOL_SCOPES
 from sidekick.shared.errors import AuthenticationRequiredError
 from sidekick.shared.types import Actor
 
 if TYPE_CHECKING:
-    from fastmcp import FastMCP
-
     from sidekick.composition import Container
     from sidekick.shared.auth import CompanionCredential
 
-
-# The argument a write carries its idempotency key in; the device route fills it from the header.
-IDEMPOTENCY_ARGUMENT = "idempotency_key"
+__all__ = [
+    "IDEMPOTENCY_ARGUMENT",
+    "DeviceToolAnswer",
+    "DeviceToolGateway",
+    "ToolRefusal",
+    "device_actor",
+    "device_client_id",
+    "device_tool_actor",
+    "device_tool_names",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,59 +134,24 @@ def device_tool_names(credential: CompanionCredential, enabled_rooms: Collection
     ]
 
 
-@dataclass(frozen=True, slots=True)
-class ToolRefusal:
-    """The tool refused the call: its closed code and, for a conflict, its closed reason."""
-
-    code: str
-    reason: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class DeviceToolAnswer:
-    """What a device gets back: the tool's structured content, and its decision tickets if any.
-
-    The text blocks a tool writes for a model are never part of it."""
-
-    structured: dict[str, Any]
-    tickets: dict[str, str] | None
-
-
-class DeviceToolGateway:
-    """The private tool server of one application, built on the first device call."""
+class DeviceToolGateway(InProcessToolServer):
+    """The private tool server of one application for its paired devices."""
 
     def __init__(self, container: Container) -> None:
-        self._container = container
-        self._server: FastMCP | None = None
-        self._lock = threading.Lock()
-
-    def server(self) -> FastMCP:
-        with self._lock:
-            if self._server is None:
-                self._server = create_mcp_server(
-                    self._container,
-                    actor_provider=device_actor,
-                    enable_auth=False,
-                    channel=Channel(client_id=device_client_id, change_source="you", http=False),
-                )
-            return self._server
+        super().__init__(container, actor_provider=device_actor, client_id=device_client_id)
 
     async def takes_idempotency_key(self, tool: DeviceTool) -> bool:
         """Whether the tool's own input has an `idempotency_key`: a write without one (the memory
         settings, a revocation) has nothing to keep and ignores the header."""
 
-        server = await anyio.to_thread.run_sync(self.server)
-        registered = await server.get_tool(tool.name)
-        if registered is None:
-            # Not registered on this instance: the call answers `not_found`; a key goes to a write.
-            return tool.capability_class != "read"
-        parameters: dict[str, Any] = registered.parameters
-        return IDEMPOTENCY_ARGUMENT in parameters.get("properties", {})
+        takes = await self.key_argument(tool.name)
+        # Not registered on this instance: the call answers `not_found`; a key goes to a write.
+        return tool.capability_class != "read" if takes is None else takes
 
     async def call(
         self,
         tool: DeviceTool,
-        arguments: dict[str, Any],
+        arguments: dict[str, object],
         *,
         device_id: UUID,
         actor: Actor,
@@ -192,30 +159,9 @@ class DeviceToolGateway:
     ) -> DeviceToolAnswer | ToolRefusal:
         """Run the tool: its answer, or its refusal. Anything unexpected propagates."""
 
-        # The first call builds the server (every tool module is registered): off the event loop.
-        server = await anyio.to_thread.run_sync(self.server)
         with (
             _device_call(_DeviceCall(device_id, actor)),
             ambient_correlation_id(correlation_id),
             acting_device(device_id),
         ):
-            try:
-                result = await server.call_tool(tool.name, arguments)
-            except NotFoundError:
-                # A tool of a room this instance has switched off is not registered.
-                return ToolRefusal("not_found")
-            except FastMCPError:
-                # The argument checks answer with a closed, value-free message; none of it is sent.
-                return ToolRefusal("validation_error")
-        structured = dict(result.structured_content or {})
-        if result.is_error:
-            code, reason = structured.get("code"), structured.get("reason")
-            return ToolRefusal(
-                code if isinstance(code, str) else "internal_error",
-                reason if isinstance(reason, str) else None,
-            )
-        meta = result.meta or {}
-        tickets = meta.get(DECISION_TICKETS_META)
-        return DeviceToolAnswer(
-            structured, cast("dict[str, str]", tickets) if isinstance(tickets, dict) else None
-        )
+            return await self.run(tool.name, arguments)

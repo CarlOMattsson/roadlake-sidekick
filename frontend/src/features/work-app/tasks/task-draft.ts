@@ -30,11 +30,23 @@ export function isPriorityChoice(value: string): value is PriorityChoice {
   return (PRIORITY_CHOICES as readonly string[]).includes(value);
 }
 
+/** Whether a Task may move to another day, as the form offers it. */
+export const FLEXIBLE_CHOICES = ["yes", "no", "unknown"] as const;
+export type FlexibleChoice = (typeof FLEXIBLE_CHOICES)[number];
+/** The server's mark as the form's choice: null and absent are not known. */
+export function flexibleChoice(
+  value: boolean | null | undefined,
+): FlexibleChoice {
+  if (value === true) return "yes";
+  return value === false ? "no" : "unknown";
+}
+
 /**
  * Editable Task fields as the form shows them; due is an owner-zone YYYY-MM-DD or "", time the owner-zone HH:MM the
  * Task is due at or "" for a bare date. Priority is the raw
  * value ("normal" when the Task has none). The status is not here: the status choice in the Task
- * view writes it. The waiting fields are owner-zone days and the waiting Contact's id, "" for none.
+ * view writes it. `flexible` says whether the Task may move to another day: "yes", "no", or "unknown" until the owner
+ * has said. The waiting fields are owner-zone days and the waiting Contact's id, "" for none.
  */
 export type TaskDraft = {
   title: string;
@@ -42,6 +54,7 @@ export type TaskDraft = {
   priority: string;
   due: string;
   time: string;
+  flexible: FlexibleChoice;
 } & WaitingDraft;
 /**
  * `base` is the Task as the user last saw it (opening the editor, or the latest reload). A field
@@ -75,6 +88,7 @@ export function draftFromTask(task: WorkTask): TaskDraft {
     priority: task.priority ?? "normal",
     due: dateInputValue(task.due_at),
     time: ownerClockTime(task.due_at) ?? "",
+    flexible: flexibleChoice(task.flexible),
     waitingSince: dateInputValue(task.waiting_since ?? null),
     followUp: dateInputValue(task.follow_up_at ?? null),
     waitingContact: task.waiting_on_contact_id ?? "",
@@ -182,6 +196,9 @@ export function changedFields(
     changes.description = values.description.trim() || null;
   if (values.priority !== base.priority && isPriorityChoice(values.priority))
     changes.priority = values.priority;
+  if (values.flexible !== base.flexible)
+    changes.flexible =
+      values.flexible === "unknown" ? null : values.flexible === "yes";
   if (
     !state.dueIncomplete &&
     !state.timeIncomplete &&

@@ -23,6 +23,7 @@ import pytest
 from sqlalchemy import text
 
 from sidekick.api.app import Container
+from sidekick.automations.domain.fingerprints import keyed_hash
 from sidekick.contacts.application.models import CreateContactCommand
 from sidekick.lifecycle.application.empty_trash import empty_trash
 from sidekick.lifecycle.domain import RecordKind
@@ -36,7 +37,7 @@ from sidekick.tasks.application.decisions import (
     TaskDecisionService,
 )
 from sidekick.tasks.application.models import ReviewDecisionItem, UpdateTaskCommand
-from sidekick.tasks.domain import StepsCheckpoint, Task, TaskStatus
+from sidekick.tasks.domain import Priority, Task, TaskStatus
 from sidekick.tasks.domain.review import ReviewDecision
 from sidekick.work.domain import Step
 from tests.db import _cleanup_factory_for
@@ -73,7 +74,10 @@ class World:
         self.clock = Clock()
         self.container.tasks.clock = self.clock
         self.actor = Actor(self.container.auth.provision_user("undo-owner", "Owner"), SCOPES)
-        self.decisions = TaskDecisionService(self.container.tasks)
+        self.decisions = TaskDecisionService(
+            self.container.tasks,
+            digest=lambda content: keyed_hash(b"k" * 32, "test_decision", content),
+        )
 
     def task(self, **fields: Any) -> Task:
         return self.container.tasks.create(self.actor, title=TITLE, idempotency_key=key(), **fields)
@@ -324,7 +328,18 @@ def _edit_closed_step(world: World, task: Task) -> None:
     )
 
 
-@pytest.mark.parametrize("edit", [_edit_title, _add_step, _edit_closed_step, _edit_closed_action])
+def _raise_priority(world: World, task: Task) -> None:
+    world.change(task, priority=Priority.HIGH)
+
+
+def _flag(world: World, task: Task) -> None:
+    world.change(task, attention_requested=True)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [_edit_title, _raise_priority, _flag, _add_step, _edit_closed_step, _edit_closed_action],
+)
 def test_undo_is_refused_after_a_later_change_and_writes_nothing(
     edit: Callable[[World, Task], None],
 ) -> None:
@@ -343,6 +358,61 @@ def test_undo_is_refused_after_a_later_change_and_writes_nothing(
     assert refused.value.reason == "changed_since_decision"
     assert TITLE not in str(refused.value)
     assert world.rows(task, everything=True) == before
+
+
+def _mark_flexible(world: World, task: Task) -> None:
+    world.change(task, flexible=True)
+
+
+def _estimate(world: World, task: Task) -> None:
+    world.change(task, estimated_minutes=30)
+
+
+def _move_on_the_board(world: World, task: Task) -> None:
+    current = world.get(task)
+    world.container.task_board.reorder_board_column(
+        world.actor,
+        current.status,
+        items=[(current.id, current.version)],
+        idempotency_key=key(),
+    )
+
+
+@pytest.mark.parametrize("edit", [_mark_flexible, _estimate, _move_on_the_board])
+def test_undo_keeps_a_later_change_the_decision_has_nothing_to_do_with(
+    edit: Callable[[World, Task], None],
+) -> None:
+    world = World()
+    task = world.task()
+    applied = world.decide(task, ReviewDecision.DONE)
+    edit(world, task)
+    later = world.get(task)
+    assert later.version > applied.task.version
+
+    assert not world.changed_since(applied.snapshot)
+    restored = world.undo(applied.snapshot)
+
+    assert restored.status is TaskStatus.TODO
+    assert (restored.flexible, restored.estimated_minutes, restored.board_rank) == (
+        later.flexible,
+        later.estimated_minutes,
+        later.board_rank,
+    )
+    assert restored.version == later.version + 1
+
+
+def test_a_decision_recorded_without_a_digest_is_judged_by_the_version() -> None:
+    world = World()
+    task = world.task()
+    applied = world.decide(task, ReviewDecision.DONE)
+    stored = applied.snapshot.to_data()
+    stored.pop("content_digest", None)
+    earlier = DecisionSnapshot.from_data(stored)
+    assert not world.changed_since(earlier)
+
+    _mark_flexible(world, task)
+
+    assert world.changed_since(earlier)
 
 
 WAIT_SECONDS = 20
@@ -368,23 +438,26 @@ def _meanwhile(
     monkeypatch: pytest.MonkeyPatch,
     pool: ThreadPoolExecutor,
     other: Callable[[], object],
+    *,
+    after: str = "checkpoint",
 ) -> list[Future[object]]:
-    """Run `other` in its own session right after the Steps are first read: in a decision between
-    the snapshot and the closing, in an undo between the check and the restore."""
+    """Run `other` in its own session right after the Steps are first read by `after`: with
+    `checkpoint`, in a decision between the snapshot and the closing, in an undo between the
+    check and the restore; with `_load`, between the read and the write of a closing."""
 
     closer = world.container.tasks.step_closer
     assert closer is not None
-    original = closer.checkpoint
+    original = getattr(closer, after)
     started: list[Future[object]] = []
 
-    def checkpoint(session: TxSession, *, task: Task) -> StepsCheckpoint:
-        result = original(session, task=task)
+    def read(*args: Any, **kwargs: Any) -> Any:
+        result = original(*args, **kwargs)
         if not started:
             started.append(pool.submit(other))
             _wait_until_done_or_blocked(started[0])
         return result
 
-    monkeypatch.setattr(closer, "checkpoint", checkpoint)
+    monkeypatch.setattr(closer, after, read)
     return started
 
 
@@ -414,8 +487,130 @@ def test_a_step_changed_while_deciding_is_not_undone(
     assert world.rows(task) == before
 
 
+def _review_done(world: World, task: Task) -> None:
+    """Done through the use case behind the `review_tasks` tool."""
+
+    item = ReviewDecisionItem(task.id, world.get(task).version, ReviewDecision.DONE)
+    world.container.task_bulk.review(world.actor, [item], idempotency_key=key())
+
+
+def test_review_tasks_holds_a_step_it_is_closing(monkeypatch: pytest.MonkeyPatch) -> None:
+    world = World()
+    task = world.task()
+    step = world.step(task, "Open")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        write = _set_status(world, step, TaskStatus.IN_PROGRESS)
+        started = _meanwhile(world, monkeypatch, pool, write, after="_load")
+        _review_done(world, task)
+        with pytest.raises(ConflictError) as refused:
+            started[0].result(timeout=WAIT_SECONDS)
+
+    assert refused.value.reason == "stale_version"
+    assert world.container.steps.get_step(world.actor, step.id).status is TaskStatus.COMPLETED
+
+
+def test_review_tasks_holds_a_step_it_leaves_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Step that is already done is not written by the review, so only a lock makes a reopening
+    of it wait for the review instead of slipping in under it."""
+
+    world = World()
+    task = world.task()
+    step = world.step(task, "Ticked", TaskStatus.COMPLETED)
+
+    def reopen() -> TaskStatus:
+        _set_status(world, step, TaskStatus.TODO)()
+        return world.get(task).status
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        started = _meanwhile(world, monkeypatch, pool, reopen, after="_load")
+        _review_done(world, task)
+        seen_after_the_write = started[0].result(timeout=WAIT_SECONDS)
+
+    assert seen_after_the_write is TaskStatus.COMPLETED
+
+
 def _add_action(world: World, step: Step) -> Callable[[], None]:
     return lambda: world.action(step)
+
+
+def _complete_task(world: World, task: Task) -> None:
+    world.container.tasks.complete(
+        world.actor, task.id, version=world.get(task).version, idempotency_key=key()
+    )
+
+
+def _update_to_completed(world: World, task: Task) -> None:
+    world.change(task, status=TaskStatus.COMPLETED)
+
+
+def _reopen_step(world: World, step: Step) -> Callable[[], Step]:
+    return _set_status(world, step, TaskStatus.TODO)
+
+
+@pytest.mark.parametrize("write", [_reopen_step, _add_action])
+@pytest.mark.parametrize("close", [_complete_task, _update_to_completed])
+def test_closing_a_task_holds_its_steps_and_actions(
+    close: Callable[[World, Task], None],
+    write: Callable[[World, Step], Callable[[], object]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Neither a Step opened again nor a new Action slips in before the closing is saved."""
+
+    world = World()
+    task = world.task()
+    step = world.step(task, "Ticked", TaskStatus.COMPLETED)
+    write_now = write(world, step)
+
+    def meanwhile() -> TaskStatus:
+        write_now()
+        return world.get(task).status
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        started = _meanwhile(world, monkeypatch, pool, meanwhile, after="_load")
+        close(world, task)
+        seen_after_the_write = started[0].result(timeout=WAIT_SECONDS)
+
+    assert seen_after_the_write is TaskStatus.COMPLETED
+
+
+def test_reopening_a_task_holds_its_steps(monkeypatch: pytest.MonkeyPatch) -> None:
+    world = World()
+    task = world.task()
+    step = world.step(task, "Ticked", TaskStatus.COMPLETED)
+    _complete_task(world, task)
+
+    def meanwhile() -> TaskStatus:
+        _reopen_step(world, step)()
+        return world.get(task).status
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        started = _meanwhile(world, monkeypatch, pool, meanwhile, after="_load")
+        world.change(task, status=TaskStatus.TODO)
+        seen_after_the_write = started[0].result(timeout=WAIT_SECONDS)
+
+    assert seen_after_the_write is TaskStatus.TODO
+
+
+def test_a_repeating_task_holds_its_steps_while_they_start_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A tick made meanwhile belongs to the next run, so it waits until that run has begun."""
+
+    world = World()
+    task = world.task(recurrence={"frequency": "weekly"})
+    step = world.step(task, "Open")
+
+    def meanwhile() -> datetime | None:
+        _set_status(world, step, TaskStatus.COMPLETED)()
+        return world.get(task).last_completed_at
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        started = _meanwhile(world, monkeypatch, pool, meanwhile, after="_load")
+        _complete_task(world, task)
+        seen_after_the_write = started[0].result(timeout=WAIT_SECONDS)
+
+    assert seen_after_the_write is not None
 
 
 def _restore_trashed_step(world: World, step: Step) -> Callable[[], object]:

@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { isCompleteDate } from "../../shared/fields";
 import { editsDate } from "./agenda-helpers";
+import { heldOff } from "../../shared/held-off";
 
 /**
  * `rescheduleChoose` is the date control itself: the chip as drawn, with the platform's date input laid
@@ -18,12 +19,15 @@ export function DateChip({
   label,
   value,
   disabled,
+  held,
   onPick,
 }: {
   text: string;
   label: string;
   value: string;
   disabled: boolean;
+  /** The list reads again: the field keeps its focus, and a press does nothing. */
+  held: boolean;
   onPick: (day: string) => void;
 }) {
   // True while the keys have edited the field and no Enter or blur has settled it.
@@ -48,7 +52,7 @@ export function DateChip({
   return (
     <span
       className="sk-chip work-agenda-date-chip"
-      data-disabled={disabled || undefined}
+      data-disabled={disabled || held || undefined}
     >
       <span aria-hidden="true">{text}</span>
       <input
@@ -59,6 +63,7 @@ export function DateChip({
         aria-label={label}
         defaultValue={value}
         disabled={disabled}
+        {...heldOff(held)}
         onKeyDown={(event) => {
           const input = event.currentTarget;
           if (editsDate(event.key)) {

@@ -42,6 +42,7 @@ from sidekick.companion.service import (
 from sidekick.shared.auth import AuthService
 from sidekick.shared.errors import ConflictError, InvalidInputError, NotFoundError
 from sidekick.shared.errors.core import RateLimitedError, RefusedError, SidekickError
+from sidekick.shared.typed_code import CODE_ALPHABET, shown_code, typed_letters
 from sidekick.shared.types import TxSession, new_uuid7
 
 WINDOW_TTL = timedelta(minutes=10)
@@ -53,9 +54,7 @@ POLL_INTERVAL_SECONDS = 5
 # neither starts nor ends with a space (it is printed in the owner's terminal).
 REQUEST_SECRET_PATTERN = r"^rspair_[A-Za-z0-9_-]{43}$"  # noqa: S105  # a format, not a secret
 REQUEST_LABEL_PATTERN = r"^[A-Za-z0-9._()+-](?:[A-Za-z0-9 ._()+-]{0,38}[A-Za-z0-9._()+-])?$"
-# Twenty consonants: no vowels, so no words, and no characters that are easily confused
-# (RFC 8628, section 6.1). Eight of them are 34.5 bits.
-CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ"
+# Eight letters of the code alphabet are 34.5 bits.
 CODE_LENGTH = 8
 
 
@@ -120,20 +119,11 @@ class ApprovedRequest:
     device_lifetime_days: int
 
 
-def shown_code(letters: str) -> str:
-    return f"{letters[:4]}-{letters[4:]}"
-
-
 def typed_code(text: str) -> str | None:
-    """The code as it is shown ("BDFG-HJKL") from what the owner typed, or `None` if it is none.
+    """The code as it is shown ("BDFG-HJKL") from what the owner typed, or `None` if it is none."""
 
-    Case, spaces and hyphens do not matter.
-    """
-
-    letters = re.sub(r"[\s-]", "", text).upper()
-    if len(letters) != CODE_LENGTH or not set(letters) <= set(CODE_ALPHABET):
-        return None
-    return shown_code(letters)
+    letters = typed_letters(text, CODE_LENGTH)
+    return None if letters is None else shown_code(letters)
 
 
 def _seconds_left(until: datetime, now: datetime) -> int:

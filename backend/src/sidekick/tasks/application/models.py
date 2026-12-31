@@ -30,6 +30,8 @@ class UpdateTaskCommand:
     attention_requested: bool | UnsetType = UNSET
     not_before: datetime | UnsetType | None = UNSET
     estimated_minutes: int | UnsetType | None = UNSET
+    flexible: bool | UnsetType | None = UNSET
+    """The owner's mark: may move (True), fixed (False) or unknown (None)."""
     waiting_since: datetime | UnsetType | None = UNSET
     follow_up_at: datetime | UnsetType | None = UNSET
     waiting_on_contact_id: UUID | UnsetType | None = UNSET
@@ -64,6 +66,7 @@ class UpdateTaskCommand:
                 "attention_requested": self.attention_requested,
                 "not_before": self.not_before,
                 "estimated_minutes": self.estimated_minutes,
+                "flexible": self.flexible,
                 "waiting_since": self.waiting_since,
                 "follow_up_at": self.follow_up_at,
                 "waiting_on_contact_id": self.waiting_on_contact_id,

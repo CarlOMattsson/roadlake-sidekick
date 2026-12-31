@@ -76,12 +76,17 @@ def _seed(app: FastAPI) -> UUID:
     """One overdue Task and four that are due at the same moment today, in this order of age."""
 
     user_id = owner(app)
-    today = NOON + timedelta(hours=6)
-    _task(app, user_id, "overdue", due_at=NOON - timedelta(days=1), estimated_minutes=240)
-    _task(app, user_id, "thirty", due_at=today, estimated_minutes=30)
-    _task(app, user_id, "ten", due_at=today, estimated_minutes=10)
-    _task(app, user_id, "unknown", due_at=today)
-    _task(app, user_id, "ninety", due_at=today, estimated_minutes=90)
+    # A day without a time of day, so that a calmer start also has moves to offer.
+    today = NOON.replace(hour=23, minute=59)
+
+    def seed(title: str, due_at: datetime = today, **fields: Any) -> None:
+        _task(app, user_id, title, due_at=due_at, flexible=True, **fields)
+
+    seed("overdue", today - timedelta(days=1), estimated_minutes=240)
+    seed("thirty", estimated_minutes=30)
+    seed("ten", estimated_minutes=10)
+    seed("unknown")
+    seed("ninety", estimated_minutes=90)
     return user_id
 
 
@@ -351,7 +356,8 @@ def _scenario(all_logs: _Collector, first: str, second: str) -> Capture:
             return client.post(TOOL, headers={**bearer(token), **keyed}, json={"pace": pace})
 
         _choose(app, actor, first, "pace-run-0001")
-        _tool(app, actor, "get_start")
+        offered = _tool(app, actor, "get_start")["workload"]["proposals"]
+        assert bool(offered) is (first == "calmer")
         _choose(app, actor, first, "pace-run-0001")
         assert post(second, "pace-run-0002").status_code == 200
         invalid = post("SENTINEL-PACE", "pace-run-0003")

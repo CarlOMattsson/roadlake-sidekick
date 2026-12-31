@@ -369,6 +369,13 @@ får läsa, lägga till och uppdatera men inte radera. Automationsarbetaren töm
 en körning avslutats; koder och digester finns kvar så länge uppgiften finns. Tabellerna ingår inte i ägarexporten. En
 återrullning tar bort de tre tabellerna. Ingen app och inget verktyg använder dem ännu.
 
+## Migrering 144: flyttbara uppgifter
+
+`144_task_flexible.py` är en additiv (expand) migrering. `tasks` får den nullbara `flexible`: sant när ägaren har sagt att
+uppgiften får flyttas en lugnare dag, falskt när den ligger fast, null när det är okänt, vilket alla befintliga uppgifter
+är. Ägarexporten bär kolumnen (format 22); en uppgift från en äldre export återläses som okänd. Inga behörigheter ändras.
+En återrullning tar bort kolumnen och därmed markeringarna.
+
 ## Ändra schemat: det incheckade fingeravtrycket
 
 `backend/tests/fixtures/baseline-catalogue.json` är schemats fingeravtryck: efter `yoyo apply` på en tom databas de

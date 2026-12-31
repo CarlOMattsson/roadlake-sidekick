@@ -124,6 +124,11 @@ pre-commit --hook-type pre-push` och kör kommandona som hör till det du har ä
 # `# migration-class: contract` (se tools/check-migration-policy.py)
 python3 tools/check-migration-policy.py --base origin/main
 
+# Webbytan: sidan och dess prov mot en påhittad server. Bygget hamnar i backend/src/sidekick/web/static/, där servern
+# läser det, och checkas in som MCP-appens resurs.
+npm --prefix frontend run build:web
+npm --prefix frontend run test:web
+
 # Android-skalet: JVM-enhetstester (kräver JDK 21 och Node.js 22; ingen emulator, ingen signering)
 npm --prefix frontend run build:mobile
 (cd frontend && npx cap sync android)

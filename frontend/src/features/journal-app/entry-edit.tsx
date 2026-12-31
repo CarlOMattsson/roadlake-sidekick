@@ -44,6 +44,7 @@ export function EntryEditForm({
   summaryByOwner,
   busy,
   saveFailed,
+  refusal,
   onSave,
   onCancel,
   labels: t,
@@ -55,6 +56,8 @@ export function EntryEditForm({
   summaryByOwner: boolean;
   busy: boolean;
   saveFailed: boolean;
+  /** Why the server would not take the save, in words; shown above the fields. */
+  refusal?: string;
   onSave: (changes: Partial<JournalDraftFields>) => void;
   onCancel: () => void;
   labels: JournalLabels;
@@ -83,6 +86,12 @@ export function EntryEditForm({
   useEffect(() => {
     titleInput.current?.focus();
   }, []);
+  // Save is at the foot and a long entry hides the line above the fields, so each new refusal takes the focus,
+  // which brings it into view (FocusForm's keepVisible).
+  const refusalLine = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (refusal) refusalLine.current?.focus();
+  }, [refusal]);
 
   function setValues(update: (values: EditValues) => EditValues) {
     setProblem(undefined);
@@ -128,6 +137,15 @@ export function EntryEditForm({
       onCancel={cancel}
       onFocus={keepVisible}
     >
+      {refusal && (
+        <div ref={refusalLine} tabIndex={-1}>
+          <ErrorNotice
+            placement="row"
+            locale={t.dateLocale}
+            message={refusal}
+          />
+        </div>
+      )}
       <FocusTitle
         id={titleId}
         label={t.titleLabel}

@@ -23,6 +23,7 @@ import { AgendaRow } from "./agenda-row";
 import { MoveAllOverdue, MoveAllResult } from "./move-all-overdue";
 import type { AgendaRowContext } from "./row-context";
 import { moveAllKinds, type MoveAllPartial } from "./use-agenda-bulk";
+import { heldOff } from "../../shared/held-off";
 
 /** The group heading that sticks under the host's navigation while its records scroll under it. */
 function GroupHead({
@@ -307,7 +308,7 @@ function WaitingRowView({
           <button
             type="button"
             className="work-waiting-name work-waiting-link"
-            disabled={disabled}
+            {...heldOff(disabled)}
             onClick={() =>
               ctx.onOpen({
                 kind: "contact",
@@ -330,7 +331,7 @@ function WaitingRowView({
       <div className="work-agenda-body">
         <RecordTitle
           item={item}
-          disabled={disabled}
+          held={disabled}
           onOpen={ctx.onOpen}
           locale={ctx.labels.dateLocale}
         />
@@ -355,7 +356,8 @@ function WaitingRowView({
               type="button"
               className="work-waiting-remind"
               aria-label={wt.remindName(item.title)}
-              disabled={disabled || set}
+              disabled={set}
+              {...heldOff(disabled)}
               onClick={() => onRemind(item)}
             >
               {wt.remind}

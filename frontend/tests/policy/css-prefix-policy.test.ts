@@ -39,7 +39,7 @@ describe("CSS prefix policy (sk-, never ch-)", () => {
     expect(legacyHits(files)).toEqual([]);
   });
 
-  it("the built MCP App and mobile CSS use no ch- or --ch- prefix", () => {
+  it("the built MCP App, web and mobile CSS use no ch- or --ch- prefix", () => {
     // The committed single-file MCP App (CSS inlined) is always there; the dist folders exist
     // after `npm run build:mcp-app` / `npm run build:mobile` and are checked when present.
     const committedApp = path.join(
@@ -50,6 +50,10 @@ describe("CSS prefix policy (sk-, never ch-)", () => {
       ...(fileExists(committedApp) ? [committedApp] : []),
       ...sourceFiles(path.join(frontendDir, "dist-mcp-app"), /\.css$/),
       ...sourceFiles(path.join(frontendDir, "dist-mobile"), /\.css$/),
+      ...sourceFiles(
+        path.join(repoDir, "backend/src/sidekick/web/static"),
+        /\.css$/,
+      ),
     ];
     expect(built.length).toBeGreaterThan(0);
     expect(legacyHits(built)).toEqual([]);

@@ -29,6 +29,7 @@ from sidekick.communications.delivery import (
     may_hand_out_text,
     purge_sent_text,
     record_outcome,
+    reopen,
 )
 from sidekick.communications.domain import (
     DeliveryMode,
@@ -461,6 +462,28 @@ def test_pruning_never_takes_a_draft_that_was_sent_or_tried(world: World) -> Non
     assert world.read(attempt.draft_id).state is DraftState.SENT
     with pytest.raises(NotFoundError):
         world.read(cancelled.id)
+
+
+@pytest.mark.integration
+def test_pruning_never_takes_a_discarded_draft_of_unknown_outcome(world: World) -> None:
+    """The matter says that the reply may have been sent for as long as this draft stands."""
+
+    attempt = world.begin(world.approved())
+    world.report(attempt, DeliveryReport(Outcome.UNKNOWN, Evidence.AGENT_REPORTED))
+    unknown = world.read(attempt.draft_id)
+    again = world.save(reopen(unknown, by="owner", now=world.now), unknown.version)
+    world.save(
+        apply_draft_change(
+            again, DraftChange(state=DraftState.CANCELLED), editor="owner", now=world.now
+        ),
+        again.version,
+    )
+
+    with world.factory.begin() as session:
+        CommunicationStore.prune_closed_drafts(session, world.owner, world.item, keep=0)
+
+    assert world.read(attempt.draft_id).state is DraftState.CANCELLED
+    assert [stored.outcome for stored in world.attempts(attempt.draft_id)] == [Outcome.UNKNOWN]
 
 
 @pytest.mark.integration

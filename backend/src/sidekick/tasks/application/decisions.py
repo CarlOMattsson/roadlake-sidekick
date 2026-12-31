@@ -8,7 +8,7 @@ transaction and the idempotency key.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, tzinfo
 from typing import TYPE_CHECKING, Any, TypedDict, cast
@@ -146,6 +146,24 @@ def record_kept(
         )
 
 
+def lock_for_decisions(
+    tasks: TaskService, session: TxSession, owner_id: UUID, task_ids: Iterable[UUID]
+) -> None:
+    """Lock these Tasks in id order, then the Steps and Actions of each, before one transaction
+    decides or undoes them: what it reads after this holds until the commit.
+
+    Every write of several decisions takes its locks here, so they all take them in one order.
+    """
+
+    locked = tasks.store.lock_tasks(session, owner_id, task_ids)
+    closer = tasks.step_closer
+    if closer is None:
+        return
+    found = tasks.store.list_tasks_by_ids(session, owner_id, tuple(locked))
+    for task in sorted(found, key=lambda task: task.id):
+        closer.lock(session, task=task)
+
+
 class _StoredStep(TypedDict):
     id: str
     status: str
@@ -175,6 +193,9 @@ class DecisionSnapshot:
     steps_digest: str
     closed_steps: tuple[OpenStep, ...] = ()
     closed_action_ids: tuple[UUID, ...] = ()
+    content_digest: str | None = None
+    """Digest of `Task.decision_content` just after the decision; None in a snapshot stored
+    before it was kept."""
 
     def to_data(self) -> dict[str, Any]:
         """A JSON form that `from_data` reads back. The keys are stored: do not rename them."""
@@ -193,6 +214,7 @@ class DecisionSnapshot:
             "previous": previous,
             "applied_version": self.applied_version,
             "steps_digest": self.steps_digest,
+            "content_digest": self.content_digest,
             "closed_steps": [
                 _StoredStep(
                     id=str(step.id),
@@ -248,6 +270,7 @@ class DecisionSnapshot:
                 for step in cast(list[_StoredStep], data["closed_steps"])
             ),
             closed_action_ids=tuple(UUID(value) for value in data["closed_action_ids"]),
+            content_digest=data.get("content_digest"),
         )
 
 
@@ -271,25 +294,19 @@ class TaskDecisionService:
     """Review decisions that can be undone exactly, run inside a transaction the caller holds.
 
     A caller that writes several Tasks calls `lock_in_session` for all of them first, so two such
-    writes never deadlock.
+    writes never deadlock. `digest` must be keyed: it is stored, and it digests the Task's words.
     """
 
-    def __init__(self, tasks: TaskService) -> None:
+    def __init__(self, tasks: TaskService, *, digest: Callable[[str], str]) -> None:
         self.tasks = tasks
         self.store = tasks.store
+        self.digest = digest
 
     def lock_in_session(self, session: TxSession, actor: Actor, task_ids: Iterable[UUID]) -> None:
-        """Lock these Tasks in id order, then the Steps and Actions of each, before one
-        transaction decides or undoes them: what it reads after this holds until the commit."""
+        """`lock_for_decisions`, for a caller with the write scope."""
 
         actor.require("tasks:write")
-        locked = self.store.lock_tasks(session, actor.user_id, task_ids)
-        closer = self.tasks.step_closer
-        if closer is None:
-            return
-        tasks = self.store.list_tasks_by_ids(session, actor.user_id, tuple(locked))
-        for task in sorted(tasks, key=lambda task: task.id):
-            closer.lock(session, task=task)
+        lock_for_decisions(self.tasks, session, actor.user_id, task_ids)
 
     def apply_in_session(
         self,
@@ -339,6 +356,7 @@ class TaskDecisionService:
                 ),
                 closed_steps=steps_before.open_steps if closed else (),
                 closed_action_ids=steps_before.open_action_ids if closed else (),
+                content_digest=self.digest(task.decision_content()),
             ),
             kept,
         )
@@ -383,18 +401,16 @@ class TaskDecisionService:
     ) -> Task:
         """Give a Task, and the Steps and Actions the decision closed, their earlier content.
 
-        All or nothing: when the Task, a Step or an Action of it changed after the decision, this
-        raises `changed_since_decision` and writes nothing. A board reorder that moved the Task
-        counts as a change, since it raised the version. Versions, `updated_at` and history move
-        forward.
+        All or nothing: when a Step or an Action of the Task changed after the decision, or a field
+        of `Task.decision_content`, this raises `changed_since_decision` and writes nothing. A
+        later change to anything else, such as the flexible mark or the board rank, stays.
+        Versions, `updated_at` and history move forward.
         """
 
         actor.require("tasks:write")
         current = self._unchanged_task(session, actor, snapshot)
         now = self.tasks.clock.now()
-        restored = current.undo_review(
-            snapshot.previous, applied_version=snapshot.applied_version, now=now
-        )
+        restored = current.undo_review(snapshot.previous, now=now)
         self.store.save_task(session, restored, expected_version=current.version)
         self.tasks.record_status_transition(
             session, actor, current, restored, now, source="review_undone"
@@ -441,7 +457,11 @@ class TaskDecisionService:
             if snapshot.task_id not in locked:
                 raise
             raise _changed_since_decision() from error
-        task.require_unchanged_since(snapshot.applied_version)
+        if snapshot.content_digest is None:
+            # Stored before the digest was kept: only the version can tell.
+            task.require_unchanged_since(snapshot.applied_version)
+        elif self.digest(task.decision_content()) != snapshot.content_digest:
+            raise _changed_since_decision()
         closer = self.tasks.step_closer
         if closer is not None:
             closer.lock(session, task=task)

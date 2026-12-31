@@ -4,7 +4,7 @@
  * Android app (Capacitor, android/). In the Android app the platform is the native one (Back, launch hints, insets); in
  * a browser it is the web platform and the plugin's web stand-in, which is never paired.
  */
-import "./base.css";
+import "@/standalone/page-reset.css";
 import "@/features/mcp-apps/ui/tokens.css";
 import "@/features/mcp-apps/ui/family.css";
 import "./mobile.css";
@@ -22,7 +22,7 @@ import { SidekickNative } from "./sidekick-native";
 import { SidekickAttention } from "./attention-native";
 import { SidekickHealth } from "./health-native";
 import { CompanionRoomTransport } from "./companion-transport";
-import { chooseAppLanguage, startAppLanguage } from "./app-language";
+import { chooseAppLanguage, startAppLanguage } from "@/standalone/app-language";
 import { MobileApp } from "./mobile-app";
 import { PairingGate } from "./pairing-gate";
 import { createWebPlatform, type MobilePlatform } from "./platform";
@@ -32,7 +32,7 @@ import { useIncomingShare } from "./use-incoming-share";
 // The class scopes mobile.css to this app; the MCP App bundle never sets it.
 document.documentElement.classList.add("sk-mobile");
 
-// The owner's choice of language when there is one, else the bundle's (Swedish by default); see app-language.ts.
+// The owner's choice of language when there is one, else the bundle's (Swedish by default); see standalone/app-language.ts.
 const startLocale = startAppLanguage();
 
 async function platform(): Promise<MobilePlatform> {

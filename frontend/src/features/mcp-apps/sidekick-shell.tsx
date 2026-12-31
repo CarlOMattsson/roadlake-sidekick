@@ -30,7 +30,6 @@ import {
   createShellNavState,
   shellNavReducer,
 } from "@/features/mcp-apps/shell-nav-reducer";
-import { createUnsavedRegistry } from "@/features/mcp-apps/unsaved-guard";
 import { AppFrame } from "@/features/mcp-apps/ui/layout";
 import { controlEntry } from "@/features/mcp-apps/ui/control-entry";
 import {
@@ -65,6 +64,7 @@ import { useShellKeys } from "./shell-parts/use-shell-keys";
 import { useRoomStrip } from "./shell-parts/room-strip";
 import { useSplitPane, type SplitAsk } from "./shell-parts/use-split-pane";
 import { useSystemBack } from "./shell-parts/use-system-back";
+import { useUnsavedLayers } from "./shell-parts/use-unsaved-layers";
 import "./sidekick-shell.css";
 
 // The shell's public types and helpers live in shell-parts; rooms and tests import them from here.
@@ -91,6 +91,7 @@ export function SidekickShell({
   navIcons,
   registerBack,
   onRoom,
+  onUnsaved,
   staleTick = 0,
 }: SidekickShellProps) {
   const labels = sidekickShellLabelsFor(locale);
@@ -101,17 +102,7 @@ export function SidekickShell({
   // the full view, a new tool result, a record to open at). Only a change dispatches: a render-phase dispatch renders again.
   // Unsaved edits report here (useUnsavedGuard). The registry is made before the props are answered because a
   // new tool result or a record to open at would drop the layers that hold them: it waits until they are saved or discarded.
-  const [unsaved] = useState(createUnsavedRegistry);
-  const [, setUnsavedTick] = useState(0);
-  useEffect(
-    () => unsaved.subscribe(() => setUnsavedTick((tick) => tick + 1)),
-    [unsaved],
-  );
-  const holdsUnsaved = unsaved.isDirty(
-    (Object.keys(shellNav.nav.stacks) as RoomId[]).flatMap((room) =>
-      layersOf(shellNav.nav, room).map((layer) => layer.id),
-    ),
-  );
+  const { unsaved, holdsUnsaved } = useUnsavedLayers(shellNav.nav, onUnsaved);
   const props = holdsUnsaved
     ? { start: shellNav.seenStart, openAt: shellNav.pushedOpenAt, full }
     : { start, openAt, full };

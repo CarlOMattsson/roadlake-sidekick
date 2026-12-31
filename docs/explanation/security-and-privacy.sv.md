@@ -78,6 +78,8 @@ Påminnelser skickas som väckningar utan innehåll. Telefonen hämtar själv in
 
 Backuper krypteras när du har slagit på backup-profilen och skapat en nyckel. Utan nyckeln går de inte att läsa. Förvara nyckeln någon annanstans än på servern, och ha en kopia av backuperna utanför servern. Den som har en backup och dess nyckel kan läsa alla dina poster.
 
+Text som Sidekick raderar finns kvar i lokala databasdumpar som gjorts tidigare, tills de gallras. Ögonblicksbilderna från `update.sh` har ingen tidsgräns: som förval ligger en kvar tills fem nyare lyckade uppdateringar har tagit varsin. [Backup och återställning](../operate/backup-and-restore.sv.md) förklarar hur du tar bort dem tidigare.
+
 ## Det här skyddar Sidekick inte mot
 
 - En server, en databas eller ett nyckelförråd som någon har tagit sig in i.

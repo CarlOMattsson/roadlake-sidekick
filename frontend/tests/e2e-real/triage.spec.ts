@@ -1,69 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-import type { ToolInputs, ToolResults } from "@/lib/mcp/tool-results.generated";
-import { callTool, openRealApp, seed, uniqueTitle } from "./real-backend";
+import { openRealApp, seed } from "./real-backend";
+import {
+  approveGroup,
+  closeReview,
+  investigated,
+  make,
+  read,
+  stands as standsOn,
+  type Task,
+  type Verdict,
+} from "./triage-run";
 
 // The review of a triage run with the server as the judge: the assistant's side is played with its own tools (start,
 // the batches, the verdicts), and every decision is made in the app. What the Tasks are afterwards is read from the server.
-
-type Verdict = ToolInputs["submit_triage_verdicts"]["verdicts"][number];
-type Task = { id: string; title: string; status: string; version: number };
-
-/** The Task as the server has it; undefined once it is archived, which get_task does not show. */
-const read = async (id: string) =>
-  (await callTool("get_task", { task_id: id })).structuredContent!
-    .task as Task & {
-    due_at: string | null;
-    not_before: string | null;
-  };
-
-/** A run of every open Task, gone through twice with these verdicts; every other Task of the shared database is kept. */
-async function investigated(
-  verdicts: Record<string, Partial<Verdict>>,
-): Promise<string> {
-  const { run } =
-    await seed<ToolResults["start_triage_run"]>("start_triage_run");
-  const runId = run!.id;
-  for (const pass_number of [1, 2])
-    for (;;) {
-      const batch = (
-        await callTool("get_triage_batch", {
-          run_id: runId,
-          pass_number,
-          limit: 3,
-        })
-      ).structuredContent as ToolResults["get_triage_batch"];
-      if (batch.rows.length === 0) break;
-      const { results } = await seed<ToolResults["submit_triage_verdicts"]>(
-        "submit_triage_verdicts",
-        {
-          run_id: runId,
-          pass_number,
-          verdicts: batch.rows.map((row) => ({
-            item_id: row.item_id,
-            seen: row.seen,
-            verdict: "keep",
-            short: "Fortfarande aktuell",
-            evidence: "Påhittat underlag för provet.",
-            still_open: true,
-            doubts: [],
-            ...verdicts[row.task_id],
-          })),
-        },
-      );
-      expect(results.filter((one) => !one.recorded)).toEqual([]);
-    }
-  const ended = await seed<ToolResults["submit_triage_verdicts"]>(
-    "submit_triage_verdicts",
-    { run_id: runId, pass_number: 2, verdicts: [], finish: true },
-  );
-  expect(ended.run.state).toBe("ready");
-  return runId;
-}
-
-const make = async (label: string) =>
-  (await seed<{ task: Task }>("create_task", { title: uniqueTitle(label) }))
-    .task;
 
 test("a run is investigated, reviewed in the app and taken back exactly", async ({
   page,
@@ -113,8 +63,7 @@ test("a run is investigated, reviewed in the app and taken back exactly", async 
   });
   const row = (task: Task) =>
     app.locator("[data-triage-row]", { hasText: task.title }).first();
-  /** A press decides what has stood on screen for a moment, never what just came up. */
-  const stands = () => page.waitForTimeout(650);
+  const stands = () => standsOn(page);
   /** Goes through the chapters to the one that holds the Task, and opens its row. */
   const open = async (task: Task) => {
     await app.locator(".triage-picker").click();
@@ -186,14 +135,7 @@ test("a run is investigated, reviewed in the app and taken back exactly", async 
   await settledAs(kettle, "Avslagen");
   expect((await read(kettle.id))?.status).toBe(kettle.status);
   // The run is closed, so that the next one starts anew; what was not decided stays as it is.
-  await stands();
-  await app.getByRole("button", { name: "Granskning", exact: true }).click();
-  const close = app.getByRole("button", { name: "Avsluta granskningen" });
-  await close.click();
-  await expect(app.getByText(/Avsluta ändå\?$/)).toBeVisible();
-  await stands();
-  await close.click();
-  await expect(app.getByText("Granskningen är avslutad")).toBeVisible();
+  await closeReview(page, app);
   expect(failures).toEqual([]);
 });
 
@@ -225,7 +167,7 @@ test("a group is approved on a computer, stopped by a change and taken back", as
     args: { run_id: runId },
     computer: { width: 1280, height: 800 },
   });
-  const stands = () => page.waitForTimeout(650);
+  const stands = () => standsOn(page);
   const button = (name: string | RegExp) => app.getByRole("button", { name });
   const states = () =>
     Promise.all(
@@ -240,20 +182,7 @@ test("a group is approved on a computer, stopped by a change and taken back", as
     .first()
     .click();
   await expect(button("Godkänn de 3")).toBeVisible();
-  const ask = async (count: number) => {
-    await stands();
-    await button(`Godkänn de ${count}`).click();
-    await expect(app.locator("[data-triage-example]")).toHaveCount(
-      Math.min(count, 3),
-    );
-    await expect(button("Gå vidare")).not.toHaveAttribute("aria-disabled");
-    await stands();
-    await button("Gå vidare").click();
-    await stands();
-    await button(`Ja, godkänn ${count}`).click();
-  };
-
-  await ask(3);
+  await approveGroup(page, app, 3);
   await expect(app.getByText("3 godkända tillsammans")).toBeVisible();
   expect(await states()).toEqual([
     "completed",

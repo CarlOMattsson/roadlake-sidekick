@@ -18,6 +18,10 @@ validity is only known after the exchange. Three layers keep that from happening
   attacker can use the reserve up too, so the owner may need a few retries; the reserve is
   deliberately too small to be worth attacking, given 256-bit secrets.
 
+A budget may also have a total limit. The global budget lets a client with no recent failures
+through, so it does not bound a caller with many addresses; the total limit does, for every client
+alike, and only the reserve is outside it.
+
 Clients are tracked in memory for the process only, bounded, and never logged.
 
 The two routes a watch uses before it is paired (`/pair/requests` and its `/status`) have a
@@ -62,10 +66,13 @@ class PairingBudget:
         global_limit: int = DEFAULT_FAILURES_GLOBAL_PER_MINUTE,
         reserve_per_minute: int = DEFAULT_RESERVE_PER_MINUTE,
         clock: Callable[[], float] = monotonic,
+        *,
+        total_limit: int | None = None,
     ) -> None:
         self._per_client = per_client
         self._clock = clock
         self._global = TokenBucket(global_limit, clock)
+        self._total = TokenBucket(total_limit, clock) if total_limit is not None else None
         self._reserve = TokenBucket(reserve_per_minute, clock) if reserve_per_minute > 0 else None
         self._clients: dict[str, TokenBucket] = {}
 
@@ -75,11 +82,16 @@ class PairingBudget:
         own = self._client_bucket(client)
         clean = own.available() >= self._per_client
         if own.take():
-            if self._global.take():
-                return PairingReservation((own, self._global))
-            if clean:
-                return PairingReservation((own,))
-            own.refund()
+            shared = self._global.take()
+            if shared or clean:
+                taken = (own, self._global) if shared else (own,)
+                if self._total is None:
+                    return PairingReservation(taken)
+                if self._total.take():
+                    return PairingReservation((*taken, self._total))
+                PairingReservation(taken).refund()
+            else:
+                own.refund()
         if self._reserve is not None and self._reserve.take():
             return PairingReservation((self._reserve,))
         return None
@@ -93,6 +105,8 @@ class PairingBudget:
             waits.append(own.seconds_until_budget())
         if self._global.available() < 1.0:
             waits.append(self._global.seconds_until_budget())
+        if self._total is not None and self._total.available() < 1.0:
+            waits.append(self._total.seconds_until_budget())
         wait = max(waits) if waits else 1
         if self._reserve is not None:
             wait = min(wait, self._reserve.seconds_until_budget())

@@ -17,7 +17,9 @@ SOURCE = Path(__file__).resolve().parents[2] / "src" / "sidekick"
 WORKERS = ("automation-worker", "backup", "push", "memory-worker")
 # The AI worker follows the rules of the workers above, plus its own (a key file, its own network).
 AI_WORKER = "ai-worker"
-EVERY_WORKER = (*WORKERS, AI_WORKER)
+# The browser workspace follows them too (no env_file, the secrets as files, limits).
+WEB = "web"
+EVERY_WORKER = (*WORKERS, AI_WORKER, WEB)
 LIMITED = ("postgres", "migrate", "api", *EVERY_WORKER, "hindsight", "tailscale")
 DECLARED = {f"SIDEKICK_{name}".upper() for name in Settings.model_fields}
 SECRET_FIELDS = {name for name, field in Settings.model_fields.items() if is_secret_field(field)}
@@ -505,3 +507,46 @@ def test_every_setting_a_worker_reads_is_in_its_environment(
     pinned = set(services[worker]["environment"]) - _bare_names(services[worker])
     missing = needed - _bare_names(services[worker]) - pinned
     assert not missing, (worker, sorted(missing))
+
+
+# --- the browser workspace (ADR-019): opt-in, published on this computer only ---
+
+
+def test_the_web_workspace_is_opt_in_and_published_on_loopback_only(
+    services: dict[str, dict],
+) -> None:
+    web = services[WEB]
+    assert web["profiles"] == ["web"]
+    assert web["ports"] == ["127.0.0.1:8765:8765"]
+    assert web["command"] == ["python", "-m", "sidekick.web"]
+    assert web["image"] == services["api"]["image"]
+    assert set(web["networks"]) == {"data", "web"}
+    assert {
+        name for name, service in services.items() if "web" in (service.get("networks") or [])
+    } == {WEB}
+    enabled = {
+        name
+        for name, service in services.items()
+        if "SIDEKICK_WEB_ENABLED" in service.get("environment", {})
+    }
+    assert enabled == {WEB}
+
+
+def test_the_web_workspace_holds_no_secret_but_the_common_ones(
+    services: dict[str, dict],
+) -> None:
+    assert set(services[WEB]["secrets"]) == COMMON_SECRETS
+    held = {
+        field
+        for field in SECRET_FIELDS
+        if f"SIDEKICK_{field.upper()}" in _bare_names(services[WEB])
+    }
+    assert held == COMMON_SECRETS
+
+
+def test_the_web_network_has_no_masquerading_and_still_publishes_its_port() -> None:
+    # `internal: true` would stop the published port, so the bridge only loses masquerading.
+    compose = yaml.safe_load((SELFHOST / "compose.yaml").read_text(encoding="utf-8"))
+    assert compose["networks"]["web"] == {
+        "driver_opts": {"com.docker.network.bridge.enable_ip_masquerade": "false"}
+    }

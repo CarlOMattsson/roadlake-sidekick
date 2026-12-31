@@ -5,8 +5,8 @@ import {
   APP_LANGUAGE_KEY,
   chooseAppLanguage,
   startAppLanguage,
-} from "@/mobile/app-language";
-import { LanguageSwitch } from "@/mobile/language-switch";
+} from "@/standalone/app-language";
+import { LanguageSwitch } from "@/standalone/language-switch";
 import { LAST_SERVER_KEY } from "@/mobile/use-pairing-form";
 import { PairingGate } from "@/mobile/pairing-gate";
 import type { MobilePlatform } from "@/mobile/platform";
@@ -147,7 +147,7 @@ describe("LanguageSwitch", () => {
       </PairingGate>,
     );
     const group = await screen.findByRole("group", { name: "Språk" });
-    expect(group).toHaveClass("mobile-language--compact");
+    expect(group).toHaveClass("sk-language--compact");
     await user.click(within(group).getByRole("button", { name: "English" }));
     expect(onLocale).toHaveBeenCalledWith("en");
   });

@@ -25,6 +25,7 @@ from sidekick.mcp.correlation import request_correlation_id_or_new
 from sidekick.mcp.decision_ticket import (
     DEVICE_CLIENT_PREFIX,
     TICKET_REQUIRED_META,
+    WEB_CLIENT_PREFIX,
     DecisionTicket,
     TicketEntry,
     decision_action,
@@ -71,7 +72,7 @@ from sidekick.structured.triage_views import (
 from sidekick.triage.application.common import UNDECIDABLE, WRITE_SCOPE
 from sidekick.triage.application.decisions import OwnerChoice
 from sidekick.triage.application.groups import MIN_GROUP_SIZE, GroupApproval
-from sidekick.triage.domain.codes import Chapter, FinalVerdict, Scope
+from sidekick.triage.domain.codes import Chapter, DecisionSurface, FinalVerdict, Scope
 from sidekick.triage.domain.run import MAX_GROUP_SIZE
 
 MAX_BATCH = 25
@@ -245,12 +246,29 @@ def _group_tickets(group: TriageGroupRecord | None) -> list[TicketEntry]:
     return [TicketEntry(action, group.digest, group.digest)]
 
 
-def _surface_of(ctx: ToolContext, asked: TriageSurface) -> TriageSurface:
-    """A paired phone or watch is never a desktop, whatever it sends. For a Claude host the
-    server has nothing but what the app reports of the host's platform."""
+def _client(ctx: ToolContext) -> str:
+    return (ctx.client_id or request_client_id)()
 
-    client = (ctx.client_id or request_client_id)()
+
+def _surface_of(ctx: ToolContext, asked: TriageSurface) -> TriageSurface:
+    """A paired phone or watch is never a desktop, whatever it sends, and the browser workspace
+    always is one. For a Claude host the server has nothing but what the app reports of the
+    host's platform."""
+
+    client = _client(ctx)
+    if client.startswith(WEB_CLIENT_PREFIX):
+        return "desktop"
     return "other" if client.startswith(DEVICE_CLIENT_PREFIX) else asked
+
+
+def _decision_surface(ctx: ToolContext, *, group: bool) -> DecisionSurface | None:
+    """The desktop a decision is recorded as made on. The server knows the browser workspace; a
+    group from anywhere else was offered to a Claude desktop only; a single row of Claude or a
+    phone says nothing about the screen."""
+
+    if _client(ctx).startswith(WEB_CLIENT_PREFIX):
+        return DecisionSurface.BROWSER
+    return DecisionSurface.CLAUDE_DESKTOP if group else None
 
 
 def _register_start(mcp: FastMCP, ctx: ToolContext) -> None:
@@ -431,6 +449,7 @@ def _register_decide(mcp: FastMCP, ctx: ToolContext) -> None:
             choice,
             idempotency_key=idempotency_key,
             correlation_id=request_correlation_id_or_new(),
+            surface=_decision_surface(ctx, group=False),
         )
         output = decision_output(view, actor.scopes)
         reply = card_result(output.model_dump(mode="json"), f"Decided: {decision}.")
@@ -479,6 +498,7 @@ def _register_group(mcp: FastMCP, ctx: ToolContext) -> None:
             ),
             idempotency_key=idempotency_key,
             correlation_id=request_correlation_id_or_new(),
+            surface=_decision_surface(ctx, group=True),
         )
         output = decision_output(view, actor.scopes)
         reply = card_result(output.model_dump(mode="json"), f"Approved {len(output.rows)} rows.")

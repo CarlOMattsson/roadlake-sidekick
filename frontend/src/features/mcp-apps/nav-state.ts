@@ -141,10 +141,21 @@ export function switchRoom(state: NavState, room: RoomId): NavState {
 }
 
 /**
+ * Whether `layer` is the place `entry` names and can be taken to still show it. Not so for a Communications matter:
+ * the room goes on to the next matter inside its layer, so a layer named for one may show another by now.
+ */
+function stillShows(layer: NavEntry, entry: NavEntry): boolean {
+  const movesOn = entry.room === "communications" && entry.id !== undefined;
+  return !movesOn && sameEntry(layer, entry);
+}
+
+/**
  * Pushes `entry` on the active room's stack. The same place twice in a row is ignored. A place that
  * is already in the stack is not added again: the stack is cut back to it, so a loop such as Anna,
  * a task, Anna, a task never grows and one Back leads to the place before. `replace` swaps the top
- * layer for `entry` (a finalized draft becomes its entry). Beyond STACK_LIMIT the oldest is dropped.
+ * layer for `entry` (a finalized draft becomes its entry). Beyond STACK_LIMIT the oldest is dropped. A Communications
+ * matter is the exception to both rules (`stillShows`): naming it is a new step, so it is shown, and Back leads to the
+ * view it was named from.
  */
 export function pushEntry(
   state: NavState,
@@ -156,8 +167,8 @@ export function pushEntry(
     const stack = [...current.slice(0, -1), entry];
     return { ...state, stacks: { ...state.stacks, [state.active]: stack } };
   }
-  if (sameEntry(topOf(state, state.active), entry)) return state;
-  const earlier = current.findIndex((layer) => sameEntry(layer, entry));
+  if (stillShows(topOf(state, state.active), entry)) return state;
+  const earlier = current.findIndex((layer) => stillShows(layer, entry));
   if (earlier !== -1) {
     return {
       ...state,

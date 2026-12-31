@@ -8,7 +8,7 @@ A connection is a personal token, a paired device or a webhook token. The Claude
 
 ## `list_connections`
 
-Use this when the user asks what can reach their Sidekick: personal tokens, paired devices and webhook tokens, with scopes, last use, expiry and whether revoked.
+Use this when the user asks what can reach their Sidekick: personal tokens, paired devices, webhook tokens and signed-in browsers, with scopes, last use, expiry and whether revoked.
 
 Access: read
 

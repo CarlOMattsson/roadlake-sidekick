@@ -52,6 +52,8 @@ A ready conversation is a standing prompt, such as a morning review, that shows 
 
 *Not yet released.* Under the heading you can set [today's pace](README.md#the-pace-for-today): Calmer, As usual or Extra energy. Among tasks with the same due time and priority, "Nästa steg" then prefers the ones with a smaller or a larger time estimate; the choice lasts for today and changes no task.
 
+*Not yet released.* With Calmer, "Dagens arbetsmängd" (Today's workload) shows how much the day holds and one task at a time that could move to a day with more room. "Flytta" (Move) moves it, with Undo. "Låt ligga kvar" (Leave it) changes nothing. Only tasks where you have answered Yes to "Kan flyttas" (Can be moved) are suggested. See [the pace for today](README.md#the-pace-for-today).
+
 ## What you would rather ask Claude for
 
 - Setting up or changing a ready conversation, and the days it shows.

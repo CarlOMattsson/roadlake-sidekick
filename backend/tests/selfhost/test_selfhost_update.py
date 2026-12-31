@@ -427,6 +427,23 @@ def test_the_ai_worker_is_stopped_before_the_migration_and_started_again_with_it
     assert harness.running_now()["ai-worker"] is True
 
 
+def test_a_running_web_workspace_is_stopped_before_the_migration_and_started_again(
+    harness: Harness,
+) -> None:
+    """It writes to the database, so it must not run the old image across a migration."""
+
+    harness.set_running(ALL_WORKERS + ",web")
+    result = harness.apply()
+    assert result.returncode == 0, result.stderr
+    calls = harness.calls()
+    migrate = index_of(calls, is_migrate)
+    stopped_before = [c for c in calls[:migrate] if c["sub"] == "stop"]
+    assert [c["profiles"] for c in stopped_before if c["args"][0] == "web"] == [["web"]]
+    final_up = last_start(calls[migrate:])
+    assert final_up["image"] == NEW
+    assert "web" in final_up["args"] and "web" in final_up["profiles"]
+
+
 def test_a_server_without_the_ai_profile_is_not_given_the_ai_worker(harness: Harness) -> None:
     """The AI worker is opt-in: an update neither starts it nor passes its profile unless it ran."""
 

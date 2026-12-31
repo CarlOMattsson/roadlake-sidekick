@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Sequence
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -35,6 +35,7 @@ from sidekick.start.application.start import (
     WaitingTasks,
     compose_start,
 )
+from sidekick.start.application.workload import PlannedRead
 from sidekick.start.domain.pace import DayPace
 
 ZONE = ZoneInfo("Europe/Stockholm")
@@ -231,6 +232,13 @@ class FakePace:
         return self.pace
 
 
+class FakePlanned:
+    """Holds no Task."""
+
+    def planned_days(self, actor: Actor, *, today: date, last_day: date, limit: int) -> PlannedRead:
+        return PlannedRead(loads={}, movable=[], movable_count=0)
+
+
 def _compose(
     scopes: frozenset[str] = EVERYTHING,
     *,
@@ -260,6 +268,7 @@ def _compose(
             tasks=NoTasks(), matters=NoMatters(), tiers=priorities or FakePriorities()
         ),
         pace=pace or FakePace(),
+        planned=FakePlanned(),
     )
     sink = failures if failures is not None else []
     return compose_start(

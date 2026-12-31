@@ -12,7 +12,7 @@ import type { RowWrites } from "./use-row-writes";
 export type AgendaRowContext = {
   labels: WorkLabels;
   now: Date;
-  /** A read or bulk write is running: the controls are off. */
+  /** A read or bulk write is running: the controls are held off (see `heldOff`). */
   disabled: boolean;
   /** False when the host serves no Status tab: a ticked row then says only "Done". */
   boardAvailable: boolean;

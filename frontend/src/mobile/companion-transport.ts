@@ -57,7 +57,7 @@ import {
 import { LIBRARY_TOOLS, planLibrary } from "./companion-library";
 import { LICENSE_TOOLS, planLicense } from "./companion-license";
 import {
-  DeviceTickets,
+  deviceTickets,
   GATEWAY_TOOLS,
   planGateway,
   structuredOf,
@@ -283,8 +283,8 @@ export class CompanionRoomTransport implements RoomTransport {
   private readonly copies = new WeakMap<object, number>();
   /** What waits in the phone's outbox, and what is kept in it. */
   private readonly outbox: TransportOutbox;
-  /** The decision tickets the server handed this device, kept for the decision they are for (companion-tools.ts). */
-  private readonly tickets = new DeviceTickets();
+  /** The decision tickets the server handed this device, kept for the decision they are for (held-tickets.ts). */
+  private readonly tickets = deviceTickets();
 
   constructor(private readonly native: NativeForTransport) {
     this.outbox = new TransportOutbox(native);

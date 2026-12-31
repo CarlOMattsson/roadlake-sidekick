@@ -329,7 +329,7 @@
   .work-list
   > li.work-card
   > .work-card-head
-  > .work-drag-handle:disabled {
+  > .work-drag-handle[aria-disabled="true"] {
   cursor: default;
 }
 .sidekick-work
@@ -488,7 +488,8 @@
   color: var(--work-muted);
 }
 @media (hover: hover) {
-  .sidekick-work .work-icon-button:hover:not(:disabled) {
+  .sidekick-work
+    .work-icon-button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--work-surface);
     color: var(--work-fg);
   }
@@ -771,7 +772,7 @@
   .work-list
   > li.work-card
   > .work-card-head
-  > .work-drag-handle:focus-visible:not(:disabled)::before {
+  > .work-drag-handle:focus-visible:not([aria-disabled="true"])::before {
   opacity: 0.9;
 }
 @media (hover: hover) {
@@ -780,7 +781,7 @@
     .work-list
     > li.work-card:hover
     > .work-card-head
-    > .work-drag-handle:not(:disabled)::before {
+    > .work-drag-handle:not([aria-disabled="true"])::before {
     opacity: 0.4;
   }
   .sidekick-work
@@ -788,7 +789,7 @@
     .work-list
     > li.work-card
     > .work-card-head
-    > .work-drag-handle:hover:not(:disabled)::before {
+    > .work-drag-handle:hover:not([aria-disabled="true"])::before {
     opacity: 0.9;
   }
 }

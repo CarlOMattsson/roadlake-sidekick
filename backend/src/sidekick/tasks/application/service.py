@@ -251,6 +251,7 @@ class TaskService:
         due_at: datetime | None = None,
         not_before: datetime | None = None,
         estimated_minutes: int | None = None,
+        flexible: bool | None = None,
         blocked_reminder_cadence: Cadence | None = None,
         blocked_reminder_snoozed_until: datetime | None = None,
         recurrence: RecurrenceData | None = None,
@@ -281,6 +282,8 @@ class TaskService:
         if contact_ids:
             # Only present when used, so retries of existing create keys keep their payload hash.
             payload["contact_ids"] = [str(contact_id) for contact_id in contact_ids]
+        if flexible is not None:
+            payload["flexible"] = flexible
 
         return self.store.transaction(
             lambda session: self._write(
@@ -343,6 +346,7 @@ class TaskService:
             updated_at=now,
             not_before=payload.get("not_before"),
             estimated_minutes=payload.get("estimated_minutes"),
+            flexible=payload.get("flexible"),
             blocked_reminder_cadence=parse_cadence(payload.get("blocked_reminder_cadence")),
             blocked_reminder_snoozed_until=payload.get("blocked_reminder_snoozed_until"),
             recurrence=RecurrenceRule.from_data(payload.get("recurrence")),
@@ -654,11 +658,19 @@ class TaskService:
 
         A repeating Task that is completed is open again for its next run, so its Steps and
         Actions start over. Returns what moved, for the activity entry, or None when nothing did.
+        Call with the Task's row locked, by having saved it.
         """
 
         if self.step_closer is None:
             return None
-        if completed_a_cycle(before, after, now):
+        cycle = completed_a_cycle(before, after, now)
+        was_completed = before.status is TaskStatus.COMPLETED
+        if not cycle and was_completed == (after.status is TaskStatus.COMPLETED):
+            return None
+        # The Task's row first, then its Steps and Actions, as `lock_for_decisions` does: none of
+        # them can then be added or changed between the read and the write below.
+        self.step_closer.lock(session, task=after)
+        if cycle:
             moved = self.step_closer.reset(
                 session,
                 actor_id=actor.user_id,
@@ -667,16 +679,7 @@ class TaskService:
                 correlation_id=correlation_id,
             )
             return Moved("reset", moved) if moved else None
-        if before.status is not TaskStatus.COMPLETED and after.status is TaskStatus.COMPLETED:
-            moved = self.step_closer.close(
-                session,
-                actor_id=actor.user_id,
-                task=after,
-                now=now,
-                correlation_id=correlation_id,
-            )
-            return Moved("closed", moved) if moved else None
-        if before.status is TaskStatus.COMPLETED and after.status is not TaskStatus.COMPLETED:
+        if was_completed:
             moved = self.step_closer.reopen(
                 session,
                 actor_id=actor.user_id,
@@ -685,7 +688,14 @@ class TaskService:
                 correlation_id=correlation_id,
             )
             return Moved("reopened", moved) if moved else None
-        return None
+        moved = self.step_closer.close(
+            session,
+            actor_id=actor.user_id,
+            task=after,
+            now=now,
+            correlation_id=correlation_id,
+        )
+        return Moved("closed", moved) if moved else None
 
     def record_status_transition(
         self,

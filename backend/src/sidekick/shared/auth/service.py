@@ -1,10 +1,10 @@
-"""Local pre-provisioning and scoped personal tokens (MCP and companion devices)."""
+"""Local pre-provisioning, scoped personal tokens (MCP, companion devices) and browser sessions."""
 
 import hashlib
 import hmac
 import secrets
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -19,6 +19,7 @@ from sidekick.shared.persistence.models import (
     PersonalAccessTokenRow,
     UserRow,
 )
+from sidekick.shared.typed_code import new_code, shown_code, typed_letters
 from sidekick.shared.types import Actor, new_uuid7, utc_now
 
 #: Called inside the transaction that inserts a user, after the user row is flushed, with the open
@@ -189,10 +190,37 @@ COMPANION_SCOPES = (
 )
 
 # What a credential row is for. A personal token (`mcp`) is accepted only by the MCP bearer
-# verifier; a companion device credential only by `/companion/v1/`. The purpose is a column, not a
-# prefix or a scope convention, so neither verifier can accept the other's rows by mistake.
+# verifier; a companion device credential only by `/companion/v1/`; a browser session (`web`) only
+# from the cookie of the web workspace (ADR-019). `web_code` is a sign-in code that has not been
+# used yet and is accepted only by the sign-in, once. The purpose is a column, not a prefix or a
+# scope convention, so no verifier can accept another's rows by mistake.
 TOKEN_PURPOSE_MCP = "mcp"  # noqa: S105  # a purpose label, not a credential
 TOKEN_PURPOSE_COMPANION = "companion"  # noqa: S105  # a purpose label, not a credential
+TOKEN_PURPOSE_WEB = "web"  # noqa: S105  # a purpose label, not a credential
+TOKEN_PURPOSE_WEB_CODE = "web_code"  # noqa: S105  # a purpose label, not a credential
+
+# The most a browser session can ever carry: the Work room and the review of a triage run
+# (ADR-019). No scope that sends a reply, runs AI work or an automation, or administers the
+# instance is among them; each tool call holds only the ones its tool names.
+WEB_SCOPES = frozenset(
+    {
+        "contacts:read",
+        "contacts:write",
+        # Read only: the priority board is changed in Start, which the workspace does not offer.
+        "priorities:read",
+        "projects:read",
+        "projects:write",
+        "tasks:read",
+        "tasks:write",
+    }
+)
+# A sign-in code lives ten minutes. A session lasts 30 days, or 7 days without use.
+WEB_CODE_LIFETIME = timedelta(minutes=10)
+WEB_CODE_LENGTH = 12
+WEB_SESSION_LIFETIME = timedelta(days=30)
+WEB_SESSION_IDLE_LIMIT = timedelta(days=7)
+WEB_TOKEN_PREFIX = "rsw_"  # noqa: S105  # public format prefix, not a credential
+_MAX_WEB_TOKEN_CHARS = 64
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,6 +242,38 @@ class CompanionCredential:
     device_id: UUID
     user_id: UUID
     scopes: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
+class WebCredential:
+    """A verified browser session: which one, whose, what it may do and when it ends."""
+
+    session_id: UUID
+    user_id: UUID
+    scopes: frozenset[str]
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class WebSignInCode:
+    """A new sign-in code as the operator shows it, once."""
+
+    code: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class WebSignIn:
+    """A redeemed code: the cookie value, returned exactly once, and what it stands for."""
+
+    token: str
+    credential: WebCredential
+
+
+def web_session_end(expires_at: datetime, last_used_at: datetime) -> datetime:
+    """When a session stops working if it is not used again."""
+
+    return min(expires_at, last_used_at + WEB_SESSION_IDLE_LIMIT)
 
 
 class AuthService:
@@ -402,6 +462,130 @@ class AuthService:
         mark_verified()
         return CompanionCredential(device_id=row.id, user_id=row.user_id, scopes=scopes)
 
+    def create_web_sign_in_code(self, user_id: UUID, label: str) -> WebSignInCode:
+        """A single-use code that signs one browser in. An earlier unused code stops working."""
+
+        letters = new_code(WEB_CODE_LENGTH)
+        now = utc_now()
+        expires_at = now + WEB_CODE_LIFETIME
+        with self._session_factory.begin() as session:
+            user = session.get(UserRow, user_id)
+            if user is None or not user.active:
+                raise RefusedError("active user not found")
+            session.execute(
+                update(PersonalAccessTokenRow)
+                .where(
+                    PersonalAccessTokenRow.user_id == user_id,
+                    PersonalAccessTokenRow.purpose == TOKEN_PURPOSE_WEB_CODE,
+                    PersonalAccessTokenRow.revoked_at.is_(None),
+                )
+                .values(revoked_at=now)
+                .execution_options(synchronize_session=False)
+            )
+            session.add(
+                PersonalAccessTokenRow(
+                    id=new_uuid7(),
+                    user_id=user_id,
+                    label=label,
+                    token_digest=self.digest(letters),
+                    scopes=sorted(WEB_SCOPES),
+                    expires_at=expires_at,
+                    revoked_at=None,
+                    last_used_at=None,
+                    created_at=now,
+                    purpose=TOKEN_PURPOSE_WEB_CODE,
+                )
+            )
+            self._audit(session, user_id, "auth.web_code_created", "success")
+        return WebSignInCode(code=shown_code(letters), expires_at=expires_at)
+
+    def redeem_web_sign_in_code(
+        self, typed: str, *, correlation_id: str | None = None
+    ) -> WebSignIn | None:
+        """Turn one live, unused code into a session; `None` otherwise.
+
+        Unknown, expired, used, replaced and malformed codes all answer `None`. One conditional
+        UPDATE turns the code's row into the session's and replaces the digest, so two
+        simultaneous attempts yield one session and the code is found by nothing afterwards.
+        """
+
+        letters = typed_letters(typed, WEB_CODE_LENGTH)
+        if letters is None:
+            return None
+        token = f"{WEB_TOKEN_PREFIX}{secrets.token_urlsafe(32)}"
+        now = utc_now()
+        expires_at = now + WEB_SESSION_LIFETIME
+        with self._session_factory.begin() as session:
+            row = session.execute(
+                update(PersonalAccessTokenRow)
+                .where(
+                    PersonalAccessTokenRow.token_digest == self.digest(letters),
+                    PersonalAccessTokenRow.purpose == TOKEN_PURPOSE_WEB_CODE,
+                    PersonalAccessTokenRow.revoked_at.is_(None),
+                    PersonalAccessTokenRow.expires_at > now,
+                    PersonalAccessTokenRow.user_id.in_(
+                        select(UserRow.id).where(UserRow.active.is_(True))
+                    ),
+                )
+                .values(
+                    purpose=TOKEN_PURPOSE_WEB,
+                    token_digest=self.digest(token),
+                    expires_at=expires_at,
+                    created_at=now,
+                    last_used_at=now,
+                )
+                .returning(
+                    PersonalAccessTokenRow.id,
+                    PersonalAccessTokenRow.user_id,
+                    PersonalAccessTokenRow.scopes,
+                )
+                .execution_options(synchronize_session=False)
+            ).one_or_none()
+            if row is None:
+                return None
+            session_id, user_id, scopes = row
+            self._audit(
+                session,
+                user_id,
+                "auth.web_signed_in",
+                "success",
+                target_id=session_id,
+                correlation_id=correlation_id,
+            )
+        return WebSignIn(
+            token=token,
+            credential=WebCredential(
+                session_id, user_id, frozenset(scopes) & WEB_SCOPES, expires_at
+            ),
+        )
+
+    def verify_web_token(self, token: str) -> WebCredential | None:
+        """A browser session (ADR-019). A personal token or a device credential is never one."""
+
+        # A cookie that cannot be a session costs no database work.
+        if not token.startswith(WEB_TOKEN_PREFIX) or len(token) > _MAX_WEB_TOKEN_CHARS:
+            return None
+        row = self._verify_token_row(token, TOKEN_PURPOSE_WEB)
+        if row is None or row.expires_at is None:
+            return None
+        scopes = frozenset(row.scopes) & WEB_SCOPES
+        if not scopes:
+            return None
+        mark_verified()
+        return WebCredential(row.id, row.user_id, scopes, row.expires_at)
+
+    def list_web_sessions(self, user_id: UUID) -> list[PersonalTokenView]:
+        """The owner's browser sessions, newest first. `expires_at` is when each stops working if
+        it stays unused."""
+
+        return [
+            replace(item, expires_at=web_session_end(item.expires_at, item.last_used_at))
+            for item in self.list_personal_tokens(user_id)
+            if item.purpose == TOKEN_PURPOSE_WEB
+            and item.expires_at is not None
+            and item.last_used_at is not None
+        ]
+
     def _verify_token_row(self, token: str, purpose: str) -> PersonalAccessTokenRow | None:
         now = utc_now()
         with self._session_factory.begin() as session:
@@ -427,6 +611,10 @@ class AuthService:
                 )
             )
             if row is None or (row.expires_at is not None and row.expires_at <= now):
+                return None
+            if purpose == TOKEN_PURPOSE_WEB and (
+                row.last_used_at is None or row.last_used_at <= now - WEB_SESSION_IDLE_LIMIT
+            ):
                 return None
             if row.token_digest == digest and row.previous_token_digest is not None:
                 # The first use of the renewed credential ends its predecessor's window.

@@ -16,6 +16,7 @@ from sidekick.shared.config.oauth import OAuthSettings
 from sidekick.shared.config.push import PushSettings
 from sidekick.shared.config.request_limits import RequestLimitSettings
 from sidekick.shared.config.signing import SigningSettings
+from sidekick.shared.config.web import WebSettings
 
 
 class Settings(
@@ -33,6 +34,7 @@ class Settings(
     MediaSettings,
     LibrarySettings,
     HealthSettings,
+    WebSettings,
     SigningSettings,
     DatabaseSettings,
 ):

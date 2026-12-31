@@ -53,6 +53,7 @@ export type WorkTask = WithOptional<
     | "tags"
     | "ai_possible"
     | "ambition"
+    | "flexible"
   >,
   | "description"
   | "priority"
@@ -70,6 +71,7 @@ export type WorkTask = WithOptional<
   | "tags"
   | "ai_possible"
   | "ambition"
+  | "flexible"
 >;
 /** What update_task answers: the Task, and the Steps the write itself moved (see `StepMoves`). */
 export type WorkTaskUpdate = StepMoves & { task: WorkTask };

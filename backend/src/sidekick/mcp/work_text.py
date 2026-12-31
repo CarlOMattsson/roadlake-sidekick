@@ -578,6 +578,8 @@ def task_detail_lines(record: TaskDetailRecord, steps: Sequence[Step]) -> list[s
     lines = _record_detail_lines(record.description, record.tags)
     if record.estimated_minutes is not None:
         lines.append(f"Estimate: {record.estimated_minutes} min.")
+    if record.flexible is not None:
+        lines.append("Flexible: can move." if record.flexible else "Fixed: not to be moved.")
     if steps:
         shown = steps[:RECORD_STEP_LIMIT]
         done = sum(1 for step in shown if step.status.value == "completed")

@@ -124,6 +124,10 @@
   justify-self: start;
   gap: var(--sk-s1);
 }
+/* Where a Task was left (lighter-day.tsx): as tall as the buttons of the card it stands in for. */
+.sidekick-start .start-lighter .start-home-open {
+  min-height: var(--sk-tap-lg);
+}
 .sidekick-start .start-home-more {
   margin: 0;
 }

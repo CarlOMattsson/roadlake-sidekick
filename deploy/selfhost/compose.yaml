@@ -1,5 +1,6 @@
 # Self-hosted Sidekick. Linux x86_64 + Docker Compose. The short route in is README.md next to this file.
-# There is deliberately no web service: the product UI is MCP Apps inside the chosen LLM client.
+# The product UI is MCP Apps inside the chosen LLM client, and the Android app. A workspace for your own browser is
+# optional and off by default (profile web below, ADR-019).
 #
 # Files (copy the examples, never commit the real ones):
 #   cp selfhost.env.example selfhost.env
@@ -18,6 +19,8 @@
 #   docker compose --env-file selfhost.env --profile backup up -d
 # Optional push worker for the Android companion (needs SIDEKICK_PUSH_ENABLED=true in selfhost.env first):
 #   docker compose --env-file selfhost.env --profile push up -d
+# Optional workspace for your own browser, on 127.0.0.1:8765 only (docs/operate/web-workspace.md):
+#   docker compose --env-file selfhost.env --profile web up -d
 # The push profile also starts the hardened ntfy server, published only through Caddy's /up... path
 # on the same domain (vps profile). One-time setup, which prints no secret: sh ntfy-init.sh
 # ntfy alone is optional: `up -d push` starts just the worker, which then delivers through ntfy.sh.
@@ -573,6 +576,64 @@ services:
     logging: *sidekick-logging
     restart: unless-stopped
 
+  web:
+    # Opt-in browser workspace (ADR-019): docker compose --env-file selfhost.env --profile web up -d. Runs
+    # `python -m sidekick.web` from the api image on its own port, published on 127.0.0.1 only: no proxy of this file
+    # reaches it, and it serves neither /mcp nor /companion. It writes through the same use cases as api, so it gets the
+    # settings a write depends on, and no key of any outside service. Sign a browser in with
+    # docker compose --env-file selfhost.env exec web python -m sidekick.companion.cli pair-browser
+    profiles: [web]
+    image: ${SIDEKICK_API_IMAGE:-roadlake-sidekick:selfhost}
+    build: *sidekick-build
+    environment:
+      <<: [*sidekick-env-common, *sidekick-env-ai, *sidekick-secret-files-common]
+      SIDEKICK_ENVIRONMENT: production
+      SIDEKICK_WEB_ENABLED: "true"
+      # Every address of the container, which only the published port below and the internal networks reach.
+      SIDEKICK_WEB_BIND_HOST: 0.0.0.0
+      SIDEKICK_WEB_ALLOW_WIDE_BIND: "true"
+      SIDEKICK_WEB_PORT: "8765"
+      SIDEKICK_WEB_ORIGINS:
+      SIDEKICK_WEB_TRUSTED_PROXIES:
+      SIDEKICK_ENABLED_ROOMS:
+      SIDEKICK_COMMUNICATIONS_CONTEXT:
+      # A change made in the browser wakes the push worker like one made anywhere else.
+      SIDEKICK_PUSH_ENABLED:
+      SIDEKICK_PUSH_ALLOWED_HOSTS:
+      SIDEKICK_PUSH_SUMMARY_TIME:
+      SIDEKICK_PUSH_QUIET_START:
+      SIDEKICK_PUSH_QUIET_END:
+      SIDEKICK_PUSH_WAKE_MIN_INTERVAL_SECONDS:
+    secrets:
+      - database_url
+      - cursor_signing_secret
+      - token_pepper
+    command:
+      - python
+      - -m
+      - sidekick.web
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8765), 10).close()"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
+      start_period: 180s
+    depends_on:
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    ports:
+      - "127.0.0.1:8765:8765"
+    # data: Postgres. web: a bridge of its own without a way out, only so that the port above can be published.
+    networks: [data, web]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: ${SELFHOST_WEB_MEM_LIMIT:-1g}
+    pids_limit: ${SELFHOST_WEB_PIDS_LIMIT:-128}
+    logging: *sidekick-logging
+    restart: unless-stopped
+
   ntfy:
     # Own ntfy server for the push path. Pinned to
     # v2.39.0 by digest; upgrade on purpose after checking the new digest.
@@ -649,7 +710,7 @@ services:
     # Public HTTPS for a home machine, tailscale profile only: joins your tailnet and publishes the api through Tailscale
     # Funnel at https://<SELFHOST_TAILSCALE_HOSTNAME>.<tailnet>.ts.net, so there is no router or firewall change and no
     # Caddy. Use that name as SIDEKICK_MCP_PUBLIC_BASE_URL (and SELFHOST_DOMAIN) in selfhost.env, see README.md. Do not
-    # combine it with the vps profile. Pinned to v1.104.7 by digest (checked against Docker Hub 2026-11-15; an even minor
+    # combine it with the vps profile. Pinned to v1.106.6 by digest (an even minor
     # version is a stable release); upgrade on purpose after checking the new digest.
     # Userspace networking: no /dev/net/tun and no capability. The node's identity lives in the tsstate volume, so it keeps
     # its name and certificate across restarts; TS_AUTH_ONCE logs in with the auth key only while the volume holds no login.
@@ -808,6 +869,12 @@ networks:
   data:
     internal: true
   edge: {}
+  # The web service alone: its port is published on 127.0.0.1, which an internal network cannot do. It needs no way
+  # out, so the bridge does no masquerading: what it sends leaves with a private address and gets no answer from the
+  # internet. This is not a firewall; the host and possibly the local network can still be reached.
+  web:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
   # The AI worker alone: a bridge with a route to the internet, for the Anthropic API. Nothing else joins it, and the
   # worker is on no other network with a route out (not edge).
   ai: {}

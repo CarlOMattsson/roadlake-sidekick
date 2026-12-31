@@ -167,7 +167,7 @@ def _add_middleware(
     app.add_middleware(CorrelationMiddleware, telemetry=telemetry)
 
 
-def _install_exception_handlers(app: FastAPI) -> None:
+def install_exception_handlers(app: FastAPI) -> None:
     """Map every error class to a safe problem+json envelope carrying the correlation id."""
 
     @app.exception_handler(SidekickError)
@@ -296,7 +296,7 @@ def create_app(
         oauth_surface=oauth_surface,
     )
 
-    _install_exception_handlers(app)
+    install_exception_handlers(app)
 
     if resolved.companion_enabled:
         app.state.device_gateway = DeviceToolGateway(container)

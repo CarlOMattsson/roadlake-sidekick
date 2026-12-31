@@ -1,7 +1,7 @@
 """The store port of the Work context use cases."""
 
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -16,7 +16,13 @@ from sidekick.shared.types import (
 from sidekick.tasks.domain import Task, TaskStatus
 from sidekick.work.domain import Action, Domain, Process, Step
 from sidekick.work.domain.planning import WorkTag
-from sidekick.work.listing import WorkKey, WorkListSpec, WorkRecord
+from sidekick.work.listing import (
+    MovableTask,
+    PlannedDayLoad,
+    WorkKey,
+    WorkListSpec,
+    WorkRecord,
+)
 
 
 class ContextStore(TransactionalStore, IdempotentStore, AuditingStore, Protocol):
@@ -129,6 +135,12 @@ class ContextStore(TransactionalStore, IdempotentStore, AuditingStore, Protocol)
     def work_agenda_group_counts(
         self, session: TxSession, owner_id: UUID, spec: WorkListSpec
     ) -> dict[str, int]: ...
+    def work_day_loads(
+        self, session: TxSession, owner_id: UUID, spec: WorkListSpec, *, today: date
+    ) -> list[PlannedDayLoad]: ...
+    def work_movable_tasks(
+        self, session: TxSession, owner_id: UUID, spec: WorkListSpec, *, today: date, limit: int
+    ) -> tuple[list[MovableTask], int]: ...
     def work_status_counts(
         self, session: TxSession, owner_id: UUID, spec: WorkListSpec
     ) -> dict[tuple[str, str], int]: ...

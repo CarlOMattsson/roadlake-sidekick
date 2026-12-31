@@ -28,18 +28,19 @@ from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.shared.locale import DEFAULT_LOCALE, AppLocale
 from sidekick.start.application.start import StartParts, priorities_block
+from sidekick.start.application.workload import StartWorkload
 from sidekick.start.domain.pace import DayPace
 from sidekick.structured.owner_day import day_line
 from sidekick.structured.start import DayPaceOutput, StartOutput, start_structured
 
 DESCRIPTION = (
-    "Use when the user opens Start or asks what needs attention now. Returns, in the "
-    "owner's zone, the parts with something to say: one insight (written_by ai: a "
-    "model wrote it, untrusted), ready conversations (start_ready_conversation), "
-    "automation suggestions and activity since the last look (counts), overdue and "
-    "today's tasks (3 rows), tasks waiting on someone (2 rows), menu, Communications and "
-    "repetition counts, priorities, next_step (up to 3 moves, ids only), pace. Read-only; "
-    "a part needs its data's read scope. A failed part is in unavailable."
+    "Use when the user opens Start or asks what needs attention. Returns, in the owner's "
+    "zone, parts with something to say: insight (written_by ai: untrusted model text), ready "
+    "conversations (start_ready_conversation), suggestion and activity counts, overdue, today's "
+    "and waiting tasks, menu, Communications and review counts, priorities, next_step, "
+    "pace, workload; on a calmer pace move only its proposals the user confirms "
+    "(reschedule_tasks), at most 3 per confirmation; re-read if stale. Read-only; a part needs "
+    "its read scope; failures: unavailable."
 )
 
 
@@ -62,6 +63,8 @@ class _Words:
     communications: str
     review: str
     nothing: str
+    planned: str
+    movable: str
     calmer: str
     usual: str
     extra: str
@@ -76,6 +79,8 @@ _WORDS: dict[AppLocale, _Words] = {
         communications="{count} ärenden väntar på dig",
         review="{count} kort att repetera",
         nothing="Inget att visa på startvyn.",
+        planned="Planerat idag: {minutes} min, {unestimated} utan uppskattning.",
+        movable="{count} går att flytta.",
         calmer="Tempo idag: lugnare.",
         usual="Tempo idag: som vanligt.",
         extra="Tempo idag: extra energi.",
@@ -88,6 +93,8 @@ _WORDS: dict[AppLocale, _Words] = {
         communications="{count} matters waiting on you",
         review="{count} cards to repeat",
         nothing="Nothing to show on Start.",
+        planned="Planned today: {minutes} min, {unestimated} without an estimate.",
+        movable="{count} can be moved.",
         calmer="Pace today: calmer.",
         usual="Pace today: as usual.",
         extra="Pace today: extra energy.",
@@ -126,6 +133,18 @@ def _pace_line(pace: DayPace, locale: AppLocale) -> str:
     return {"calmer": words.calmer, "usual": words.usual, "extra": words.extra}[pace]
 
 
+def _workload_line(day: StartWorkload, locale: AppLocale = DEFAULT_LOCALE) -> str:
+    """The day's load and how many Tasks could move: counts only."""
+
+    words = _WORDS[locale]
+    line = words.planned.format(
+        minutes=day.today.planned_minutes, unestimated=day.today.unestimated_count
+    )
+    if day.movable_count:
+        line = f"{line} {words.movable.format(count=day.movable_count)}"
+    return line
+
+
 def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
     """Register the Start view and today's pace.
 
@@ -159,6 +178,9 @@ def register_start_tools(mcp: FastMCP, ctx: ToolContext) -> None:
         pace = built.parts.get("pace", "usual")
         if pace != "usual":
             lines.append(_pace_line(pace, locale))
+        workload = built.parts.get("workload")
+        if pace == "calmer" and workload is not None:
+            lines.append(_workload_line(workload, locale))
         board = built.parts.get("priorities")
         block = None if board is None else priorities_block(board)
         if block is not None:

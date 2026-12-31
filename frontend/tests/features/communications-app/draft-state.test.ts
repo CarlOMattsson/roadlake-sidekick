@@ -201,6 +201,47 @@ describe("draftReducer: loaded", () => {
   });
 });
 
+describe("draftReducer: the owner's saved text put aside by Claude", () => {
+  const TYPED = "Thanks, Tuesday suits me better.";
+  const rewritten = later("Thanks, I will reply next week.");
+  /** The owner's text, typed and saved by itself. */
+  const autosaved = () =>
+    saved(
+      typed(clean(), TYPED),
+      summary({ version: 2, digest: "digest-own" }),
+      { body: TYPED, label: LABEL },
+    );
+
+  it("says that it changed, and holds the approval until the owner has seen it", () => {
+    const state = loaded(autosaved(), {
+      ...rewritten,
+      version: 3,
+      state: "ready_for_review",
+    });
+    expect(state.body).toBe(rewritten.body);
+    expect(state.notice).toBe("changed");
+    expect(state.unseen).toBe(true);
+    expect(noticeParts(state, state.server!)).toEqual(["text"]);
+  });
+
+  it("says nothing when only the state moved, or when the owner wrote it", () => {
+    const own = autosaved();
+    const moved = loaded(own, {
+      ...own.server!,
+      version: 3,
+      state: "ready_for_review",
+      lastEditedBy: "assistant",
+    });
+    expect(moved.notice).toBeNull();
+    const elsewhere = loaded(own, {
+      ...rewritten,
+      version: 3,
+      lastEditedBy: "owner",
+    });
+    expect(elsewhere.notice).toBeNull();
+  });
+});
+
 describe("draftReducer: saving", () => {
   it("takes the server version of a save and stays clean when nothing was typed meanwhile", () => {
     const saving = step(typed(clean(), "Sent text"), "saveStarted");
@@ -894,8 +935,18 @@ describe("draftReducer: a reply that has left, or was reopened on the way", () =
       summary({ digest: "digest-mine" }),
       { body: "My words", label: LABEL },
     );
-    const next = at("ready_for_review", { version: 3, digest: "digest-3" });
+    const next = at("ready_for_review", {
+      version: 3,
+      digest: "digest-mine",
+      lastEditedBy: "owner",
+    });
     expect(loaded(sent, next).unseen).toBe(false);
+    // Claude has put another text in its place before sending it for review.
+    const replaced = at("ready_for_review", { version: 3, digest: "digest-3" });
+    expect(loaded(sent, replaced)).toMatchObject({
+      unseen: true,
+      notice: "changed",
+    });
   });
 
   it("takes the owner's word only for the copy that was shown when they gave it", () => {

@@ -10,10 +10,11 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Upgrade notes
 
-- The next release has two one-way (`contract`) database migrations, `130_push_review_reminders` and
-  `137_communication_attachments`. Each replaces database constraints with wider ones. The other new migrations (129,
-  131 to 136 and 138 to 141) only add tables, columns and indexes. A 0.3.0 image keeps working on the database after migration 130; after
-  migration 137 it does not, as described below.
+- The next release has three one-way (`contract`) database migrations, `130_push_review_reminders`,
+  `137_communication_attachments` and `143_web_sessions`. Each replaces database constraints with wider ones. The other
+  new migrations (129, 131 to 136, 138 to 142 and 144) only add tables, columns and indexes. A 0.3.0 image keeps
+  working on the database after migration 130; after migration 137 it does not, as described below. Migration 143 does
+  not add to that.
 - Take a backup before you update. The updater takes one itself, and it stops before a one-way migration unless you
   allow it with `--allow-breaking-migration`.
 - Do not go back to an earlier image alone after migration 137, once a reply in Communications has had attachments or
@@ -36,6 +37,22 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Added
 
+- An optional web workspace for your own browser. It opens on the review of a triage run, with Work and Contacts one
+  press away, in the same views as in Claude, and changes Claude makes show within seconds. There is no chat on the
+  page; "Ask Claude" gives you a text to paste in Claude. It is a process and port of its own (`python -m sidekick.web`,
+  profile `web` when self-hosted), off by default and reachable from this computer only unless you put your own HTTPS
+  proxy on a private network in front of it. A browser is signed in with a single-use code from
+  `sidekick-companion pair-browser`, is listed under Control > Connections and can be revoked there. Behind a proxy,
+  `SIDEKICK_WEB_TRUSTED_PROXIES` counts wrong sign-in codes per computer instead of for all of them together. See
+  [The web workspace](docs/operate/web-workspace.md).
+
+- A lighter day: you can say that a task may move to another day, or that it is fixed, with "Can be moved" in the
+  task's Edit form (also in the Android app) or by telling Claude. On a day you have chosen as calmer, Start shows how
+  many tasks the day holds, about how long they take and how many have no estimate, and suggests one task at a time
+  that could move, with the day offered and how full it is. "Move" moves that one task, with Undo; "Leave it" changes
+  nothing. Claude can do the same, and moves only what you confirm, at most three at a time. Fixed, timed, repeating,
+  blocked and waiting tasks, tasks with an open step that is blocked or timed for today or earlier, and tasks you have
+  not marked, are never proposed, and nothing measured about your health is used.
 - Triage runs: Claude can investigate many open tasks, also across several conversations, and propose a verdict for
   each without changing any of them. You approve, change or reject each one in the app, which alone changes a task, and
   a decision can be undone exactly. A merge archives the duplicate and leaves the other task as it is. What Claude wrote
@@ -49,7 +66,8 @@ Everything in this section is on `main` and not in a release yet.
   once, after examples of them have been shown in full with the list of every row, and a second question has counted them
   by what will happen. In Claude, Sidekick offers it only on a computer; a paired phone
   or watch can never get it. All rows are approved or none. One undo takes the group back; tasks you have changed since
-  can be left as they are.
+  can be left as they are. Marking a task as flexible, estimating it or moving it on the board does not count as such a
+  change.
 - Sidekick can be opened from Claude's Artifacts page and pinned to the sidebar without a prompt: its Start view is
   marked as a global entry point. It needs the remote connector and the unified Claude experience, and it can take up to
   two hours to appear unless you refresh the connector's tools list. Not tried in a real Claude yet. See
@@ -68,7 +86,7 @@ Everything in this section is on `main` and not in a release yet.
   Claude reads them (`get_health`) and records a check-in you dictate (`record_check_in`). You can turn that access on
   and off in the app inside Claude (`get_health_sharing`, `set_health_sharing`, app only).
   They are not intended to diagnose, prevent, monitor or treat any condition. A restore does not bring back deleted data
-  and holds the rest until you answer. Owner exports move to format 21, and earlier formats are still read.
+  and holds the rest until you answer. Owner exports move to format 22, and earlier formats are still read.
 - Communications: a matter can be found with Search, made into a task with one press, and waited on until "They have
   answered". The recipients and the subject of a reply can be changed where the draft stands, and so can what Claude
   should change in it.
@@ -178,7 +196,9 @@ Everything in this section is on `main` and not in a release yet.
   itself. What went wrong comes first under "Waiting on me", on a line of its own under the title, followed by a lapsed or
   withdrawn approval and an approved reply that is not sent yet. The list, the card and Start count the same way, and the
   priority level no longer orders the list. A delivery that fails or becomes unclear after you put a matter off brings it
-  back, and a draft whose approval lapsed says when, and that nothing was sent.
+  back, and a draft whose approval lapsed says when, and that nothing was sent. "Open again" gives a resolved matter back
+  to you, and Undo right after "Resolved" puts it back where it was. Discarding a reply whose outcome is unclear keeps
+  the warning on the matter until the source has been checked.
 - Communications: a reply to approve opens with what it answers over it, and the button stands at the foot of the
   screen. It leads through the reply first and approves only when the recipients, the text and the files have all been
   in view. When it is unclear whether a reply was sent, checking comes first and opening the draft again asks first.
@@ -222,7 +242,11 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Fixed
 
+- The keyboard focus stays on its row in the Agenda and on the board while the list reads again, for example after Claude
+  has changed a task. It used to fall to the page.
 - Accepting an AI step's result while that step's actions are being reordered no longer fails with a database deadlock.
+- Completing, reopening or reviewing a task now holds its steps until it is saved, so a step changed at the same moment
+  is no longer missed.
 - Review card: "Undo" after "Done" on a repeating task that was in progress or blocked now also gives back its due
   date and last completion, not only its status. Its steps stay reset for the next run.
 - Communications: an approval that ran out says when, and that nothing was sent, also after the app was closed.
@@ -247,6 +271,9 @@ Everything in this section is on `main` and not in a release yet.
   because its 24 hours ran out or the message it answers was updated.
 - Start: after Undo, the focus goes to the task that came back.
 - Communications: Back from a matter on a phone puts the focus on the row it was opened from.
+- Communications: a link to a matter shows that matter, also after you went on to another one in the same view, and
+  Back leads to where you were.
+- Communications: when Claude replaces reply text that you wrote, the room says that it changed.
 - Journal: the number of entries of a day stands beside its dot in the week strip and is no longer cut off.
 - Journal: a summary that starts with its title keeps the mark in front of the next word, such as the minus sign in
   "-5".
@@ -258,6 +285,14 @@ Everything in this section is on `main` and not in a release yet.
   update the automation worker works through the older rows, 500 every five minutes.
 - Automations: what a suggestion proposed, and why, is now erased 30 days after you decided on it or after it ran out.
   Undo of what it created still works; an old suggestion is then listed by its kind alone.
+- Journal: when a change to an entry is refused, the line that says why now comes into view and takes the focus, also in
+  a long entry.
+- Journal: the choice to keep a new entry out of memory is now kept also before any word of it is written.
+- Work: an open AI plan is read again when a step is changed in the task's step list.
+- Work: when someone else changed who a task waits on while you did too, you now choose between the two, as for the
+  other fields.
+- Suggestions: with large text, the card with several suggestions now grows instead of cutting rows, so that they can
+  still be approved from the card.
 
 ## [0.3.0] - 2026-12-02
 

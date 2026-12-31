@@ -43,7 +43,8 @@ import { WaitingBlock } from "./waiting-block";
 /**
  * The page under its title: the blocks get_start sent, in their order, or the quiet day's one line. The order is the
  * day's work first: the day's sentence, "Nästa steg" (one card at a time, next-step.tsx) and right under it the rest of
- * today's tasks, so the card and the list read as one; then the ready conversations, the ways on (Repetition,
+ * today's tasks, so the card and the list read as one (on a calmer day with something to propose, the day's workload and
+ * one move stand between them, lighter-day.tsx); then the ready conversations, the ways on (Repetition,
  * Förslag), what waits on others, Kommunikation and the automations. The ready card carries the page's filled button
  * only when no work is listed; beside work it is compact, its phrase left to the receipt.
  */
@@ -54,6 +55,7 @@ export function HomeBlocks({
   done,
   next,
   pace,
+  lighter,
   health = {},
   sendMessage,
   onNavigate,
@@ -72,6 +74,8 @@ export function HomeBlocks({
   next: NextStepState;
   /** Today's pace (pace-row.tsx), drawn with the next step it orders. */
   pace?: ReactNode;
+  /** The lighter day (lighter-day.tsx): only on a calmer pace with something to propose. */
+  lighter?: ReactNode;
   /** The parts of health (health/use-start-health.tsx), each absent until there is something to show. */
   health?: StartHealthParts;
   sendMessage?: (text: string) => Promise<boolean>;
@@ -198,6 +202,8 @@ export function HomeBlocks({
         }
         ring={cardRing}
       />
+      {notice("workload")}
+      {lighter}
       {/* With the next step on the page its own line says that nothing waits. */}
       {quiet && !start.next_step ? (
         <EmptyState title={t.empty}>

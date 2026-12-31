@@ -29,6 +29,7 @@ class TaskPublicData(TypedDict):
     archived_at: str | None
     not_before: str | None
     estimated_minutes: int | None
+    flexible: bool | None
     waiting_since: str | None
     follow_up_at: str | None
     waiting_on_contact_id: str | None
@@ -62,6 +63,7 @@ def task_public_data(task: Task) -> TaskPublicData:
         "archived_at": task.archived_at.isoformat() if task.archived_at else None,
         "not_before": task.not_before.isoformat() if task.not_before else None,
         "estimated_minutes": task.estimated_minutes,
+        "flexible": task.flexible,
         "waiting_since": task.waiting_since.isoformat() if task.waiting_since else None,
         "follow_up_at": task.follow_up_at.isoformat() if task.follow_up_at else None,
         "waiting_on_contact_id": (

@@ -9,6 +9,7 @@ import type {
   WorkItemRecord,
 } from "../transport/transport";
 import type { BoardUndo } from "./board-columns";
+import { heldOff } from "../shared/held-off";
 
 const dropTargetStyle: CSSProperties = {
   outline: "2px dashed currentColor",
@@ -216,7 +217,7 @@ export function RefreshButton({
     <button
       type="button"
       className="work-icon-button work-refresh-text"
-      disabled={disabled}
+      {...heldOff(disabled)}
       aria-label={label}
       title={label}
       onClick={onClick}

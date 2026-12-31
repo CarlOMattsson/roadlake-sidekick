@@ -22,6 +22,11 @@ den har **lästs tillbaka**: `backup` avkrypterar varje fil igen, kontrollerar a
 slutmarkering och att arkivet går att lista och inte är tomt, och rapporterar den först därefter. En fil som inte klarar
 kontrollen tas bort och kommandot misslyckas (skrivarna och Hindsight startas igen).
 
+**Gallrad text ligger kvar i äldre dumpar.** Text som Sidekick raderar finns kvar i uppsättningar som gjorts före
+raderingen, tills de gallras. Det finns ingen tidsgräns: en uppsättning tas bort först när sju nyare har gjorts (eller
+det antal du har ställt in), så säkerhetskopierar du en gång i veckan kan den ligga kvar i ungefär sju veckor. Vill du
+få bort texten tidigare raderar du de äldre uppsättningarna själv.
+
 ## När minnet är av
 
 `SIDEKICK_WORK_MEMORY=off` är förvalet. Då körs varken Hindsight eller minnesarbetaren och det finns ingen Hindsight-volym att säkerhetskopiera:

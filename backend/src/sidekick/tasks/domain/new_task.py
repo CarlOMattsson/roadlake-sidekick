@@ -24,3 +24,5 @@ class NewTaskPayload(TypedDict):
     tags: list[str]
     contact_ids: NotRequired[list[str]]
     """Only present when used, so retries of existing create keys keep their payload hash."""
+    flexible: NotRequired[bool]
+    """Only present when the owner said whether the Task may move, for the same reason."""

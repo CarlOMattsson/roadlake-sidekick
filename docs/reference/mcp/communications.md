@@ -45,7 +45,7 @@ Returns: `CommunicationItemOutput` with `drafts` (array of DraftRecord), `item` 
 
 ## `save_communication_items`
 
-Create (leave out item_id) or change (item_id and expected_version) 1 to 10 tracked matters: title, a work note in your own words (never pasted message text), attention, responsibility (me when they answer), state (deferred with deferred_until, resolved with resolution), follow_up_on, links.
+Create or change (item_id and expected_version) 1 to 10 tracked matters: title, a work note in your own words (never pasted message text), attention, responsibility (me when they answer), state (deferred with deferred_until, resolved with resolution), follow_up_on, links.
 
 Access: write
 

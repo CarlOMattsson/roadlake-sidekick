@@ -479,7 +479,10 @@ export function TaskFrame({
                 receipt={bar}
                 refreshKey={refreshKey + ai.stepsKey + stepWrites}
                 stepExtra={aiStepExtra(ai, transport, aiWords, t.dateLocale)}
-                onList={change.stepsTold}
+                onList={(list) => {
+                  change.stepsTold(list);
+                  ai.stepsListed(list);
+                }}
                 onStepCreated={stepAdded}
               />
             </AwaitingApproval>

@@ -66,7 +66,9 @@ def _is_mcp_endpoint(path: str) -> bool:
     return path in {MCP_MOUNT_PATH, f"{MCP_MOUNT_PATH}/"}
 
 
-def body_limit(path: str, companion: bool, webhook: bool = False) -> int:
+def body_limit(
+    path: str, companion: bool, webhook: bool = False, default: int = MAX_DEFAULT_BODY_BYTES
+) -> int:
     """The largest body, in bytes, a body-carrying request to this path may send."""
 
     if webhook:
@@ -79,7 +81,7 @@ def body_limit(path: str, companion: bool, webhook: bool = False) -> int:
         return MAX_COMPANION_BODY_BYTES
     if _is_mcp_endpoint(path):
         return MAX_MCP_BODY_BYTES
-    return MAX_DEFAULT_BODY_BYTES
+    return default
 
 
 def is_oauth_body_path(path: str, companion: bool) -> bool:
@@ -103,8 +105,11 @@ class RequestBodyLimitMiddleware:
         body_read_timeout: float = DEFAULT_BODY_READ_TIMEOUT_SECONDS,
         oauth_body_read_timeout: float = DEFAULT_OAUTH_BODY_READ_TIMEOUT_SECONDS,
         max_buffered_requests: int = DEFAULT_MAX_BUFFERED_REQUESTS,
+        default_limit: int = MAX_DEFAULT_BODY_BYTES,
     ) -> None:
         self.app = app
+        # The web workspace's process serves no MCP endpoint: every path of it takes this much.
+        self._default_limit = default_limit
         self.telemetry = telemetry
         self._companion = companion
         self._rooms = rooms
@@ -129,7 +134,7 @@ class RequestBodyLimitMiddleware:
         path = str(scope["path"])
         companion = self._companion and is_companion_route(method, path, self._rooms)
         webhook = self._webhooks and is_webhook_route(method, path)
-        limit = body_limit(path, companion, webhook)
+        limit = body_limit(path, companion, webhook, self._default_limit)
         declared = _content_length(scope)
         if declared is None and _has_content_length(scope):
             await self._refuse(scope, receive, send, 411, "length_required", "Length required")

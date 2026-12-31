@@ -357,11 +357,58 @@ describe("CompanionRoomTransport mapping", () => {
       { title: "x" },
       { priority: "high" },
       { project_id: null, process_id: null, domain_id: null },
+      { flexible: true },
+      { flexible: null },
     ])
       expect(transport.supportsCall("update_task", { changes })).toBe(true);
     expect(transport.supportsCall("update_task", {})).toBe(false);
     expect(transport.supportsCall("complete_task", {})).toBe(true);
     expect(transport.supportsCall("create_task", {})).toBe(true);
+  });
+
+  it.each([true, false, null])(
+    "sends whether a Task may move (%s) on the edit route, null to clear it",
+    async (flexible) => {
+      const native = fakeNative(() =>
+        ok({ task: { id: TASK_ID, version: 2 } }),
+      );
+      const transport = new CompanionRoomTransport(native);
+
+      await transport.call("update_task", {
+        task_id: TASK_ID,
+        version: 1,
+        idempotency_key: KEY,
+        changes: { flexible },
+      });
+
+      expect(native.requests).toEqual([
+        {
+          method: "POST",
+          path: `/companion/v1/tasks/${TASK_ID}/update`,
+          body: { version: 1, flexible },
+          idempotencyKey: KEY,
+        },
+      ]);
+    },
+  );
+
+  it("leaves the move mark out of an edit that does not change it, and refuses one that is not a boolean", async () => {
+    const native = fakeNative(() => ok({ task: { id: TASK_ID, version: 2 } }));
+    const transport = new CompanionRoomTransport(native);
+    const edit = (changes: object) =>
+      transport.call("update_task", {
+        task_id: TASK_ID,
+        version: 1,
+        idempotency_key: KEY,
+        changes,
+      });
+
+    await edit({ title: "x" });
+    await expect(edit({ flexible: "yes" })).rejects.toThrow();
+
+    expect(native.requests.map((request) => request.body)).toEqual([
+      { version: 1, title: "x" },
+    ]);
   });
 
   it("works when a room takes `call` out of the object", async () => {

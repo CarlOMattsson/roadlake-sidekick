@@ -3,6 +3,7 @@
 - Status: Accepted, 2026-12-16. Amends ADR-005 ("A closed call list, not a generic executor"), the wording of D-053
   ("reviewed authorization contracts, not generic execution"), ADR-007 (device capabilities) and ADR-015 section 3
   (approval on the phone). The gateway and the Priorities room are delivered; the other rooms follow one at a time.
+  Amended 2026-12-30 by ADR-019: the gateway also serves a browser.
 - Date: 2026-12-16
 - Owners: Sidekick application maintainers
 
@@ -235,3 +236,11 @@ OPEN:
   connection and turning a memory domain off with its documents ask for the fingerprint first, and a phone that tries to
   revoke itself is told so (the 409 reason `own_device`). The phone's own settings stay at the end of every ⋯ menu.
 - The baseline is the schemas as first listed. It is advanced at a release, not per change.
+
+## Amendment 2026-12-30: the gateway also serves a browser
+
+[ADR-019](ADR-019-optional-browser-workspace.md) runs the browser workspace's tools the same way. The private server and
+the handling of an answer or refusal are shared (`backend/src/sidekick/mcp/in_process.py`); each caller builds its own
+instance with its own actor provider and ticket client. The browser has its own table (`WEB_TOOLS`,
+`backend/src/sidekick/web/tools.py`), its own process and the ticket client `web:<session id>`, so neither a phone's
+ticket nor Claude's is good there or the reverse. `DEVICE_TOOLS` and the device rules above are unchanged.

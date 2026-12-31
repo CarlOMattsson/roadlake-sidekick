@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import type { WorkLabels } from "../shared/labels";
 import { waitingLabelsFor } from "../shared/waiting";
 import type { WorkContact, WorkTransport } from "../transport/transport";
@@ -64,6 +64,8 @@ export function EditWaiting({
   transport,
   disabled,
   invalid,
+  describedBy,
+  sinceRef,
   labels: t,
   onSince,
   onFollowUp,
@@ -77,6 +79,10 @@ export function EditWaiting({
   disabled: boolean;
   /** A date field holds a partial entry; the message stands under the fields. */
   invalid: boolean;
+  /** The id of the saved value's line while someone else changed the wait too. */
+  describedBy?: string;
+  /** The "waiting since" input, which takes the focus back from that line. */
+  sinceRef?: Ref<HTMLInputElement>;
   labels: WorkLabels;
   onSince: (day: string, incomplete: boolean) => void;
   onFollowUp: (day: string, incomplete: boolean) => void;
@@ -92,6 +98,8 @@ export function EditWaiting({
   const followId = useId();
   const errorId = useId();
   const waiting = values.waitingSince !== "";
+  const dateDescribedBy =
+    [invalid && errorId, describedBy].filter(Boolean).join(" ") || undefined;
   return (
     <>
       <p id={whoId}>{wt.editWho}</p>
@@ -99,6 +107,7 @@ export function EditWaiting({
         className="work-edit-waiting-who"
         role="group"
         aria-labelledby={whoId}
+        aria-describedby={describedBy}
       >
         <span>
           {values.waitingContact ? (contactName ?? wt.someone) : wt.editWhoNone}
@@ -138,11 +147,12 @@ export function EditWaiting({
       <div className="work-due-row">
         <input
           id={sinceId}
+          ref={sinceRef}
           type="date"
           value={values.waitingSince}
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? errorId : undefined}
+          aria-describedby={dateDescribedBy}
           onChange={(event) =>
             onSince(event.target.value, event.target.validity.badInput)
           }
@@ -161,7 +171,7 @@ export function EditWaiting({
           value={values.followUp}
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? errorId : undefined}
+          aria-describedby={dateDescribedBy}
           onChange={(event) =>
             onFollowUp(event.target.value, event.target.validity.badInput)
           }

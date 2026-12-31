@@ -144,7 +144,7 @@ def _document(**cards: object) -> dict[str, Any]:
 
 
 def test_the_export_carries_the_three_repetition_collections_that_format_11_added() -> None:
-    assert EXPORT_FORMAT_VERSION == 21
+    assert EXPORT_FORMAT_VERSION == 22
     assert {"review_settings", "review_cards", "review_log"} == COLLECTIONS_ADDED_IN_FORMAT_11
     assert set(SOURCES_BY_NAME) >= COLLECTIONS_ADDED_IN_FORMAT_11
 

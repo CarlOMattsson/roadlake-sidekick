@@ -24,6 +24,7 @@ from sidekick.owner_export.catalogue import (
     COLUMNS_ADDED_IN_FORMAT_18,
     COLUMNS_ADDED_IN_FORMAT_19,
     COLUMNS_ADDED_IN_FORMAT_20,
+    COLUMNS_ADDED_IN_FORMAT_22,
     FORMAT_WITH_RETIRED_COLLECTIONS,
     FORMAT_WITHOUT_AI_STEPS,
     FORMAT_WITHOUT_ATTACHMENTS,
@@ -33,6 +34,7 @@ from sidekick.owner_export.catalogue import (
     FORMAT_WITHOUT_COMMUNICATION_SOURCES,
     FORMAT_WITHOUT_COMMUNICATIONS,
     FORMAT_WITHOUT_DELIVERIES,
+    FORMAT_WITHOUT_FLEXIBLE,
     FORMAT_WITHOUT_HEALTH,
     FORMAT_WITHOUT_LIBRARY,
     FORMAT_WITHOUT_PHOTOS,
@@ -91,12 +93,18 @@ def _without_columns(
     }
 
 
+def _format_21_collections(document: Mapping[str, Any]) -> dict[str, Any]:
+    """The collections without what format 22 added: a Task's `flexible`."""
+
+    return _without_columns(document["collections"], COLUMNS_ADDED_IN_FORMAT_22)
+
+
 def _format_20_collections(document: Mapping[str, Any]) -> dict[str, Any]:
     """The collections without what format 21 added: the health data."""
 
     return {
         name: rows
-        for name, rows in document["collections"].items()
+        for name, rows in _format_21_collections(document).items()
         if name not in HEALTH_COLLECTIONS
     }
 
@@ -243,6 +251,13 @@ def _without_tag_links(document: Mapping[str, Any]) -> dict[str, Any]:
         for name, rows in _format_6_collections(document).items()
         if name not in COLLECTIONS_ADDED_IN_FORMAT_6
     }
+
+
+def as_format_21(document: Mapping[str, Any], head: str = "142_triage_runs") -> dict[str, Any]:
+    """The document without a Task's flexibility of format 22, stamped with `head` and sealed
+    again."""
+
+    return _resealed(document, FORMAT_WITHOUT_FLEXIBLE, head, _format_21_collections(document))
 
 
 def as_format_20(document: Mapping[str, Any], head: str = "139_day_pace") -> dict[str, Any]:

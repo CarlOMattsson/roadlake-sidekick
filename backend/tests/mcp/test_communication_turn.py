@@ -70,6 +70,17 @@ async def _change(
     return saved["items"][0]
 
 
+async def _claude_says(world: World, item_id: str, /, **changes: Any) -> dict[str, Any]:
+    """The assistant's choice, at the version that stands."""
+
+    row = await _row(world, item_id)
+    saved = await world.ok(
+        "save_communication_items",
+        items=[{"item_id": item_id, "expected_version": row["version"], "changes": changes}],
+    )
+    return saved["items"][0]
+
+
 async def _record(world: World, begun: dict[str, Any], outcome: str, **fields: Any) -> None:
     fields.setdefault("evidence", "agent_reported")
     await world.ok(RECORD, delivery_id=begun["delivery"]["id"], outcome=outcome, **fields)
@@ -378,14 +389,154 @@ async def test_an_unresolved_attempt_stays_the_owners_on_an_open_draft(
     assert await _turn(world, item) == ("me", f"delivery_{outcome}")
 
 
-async def test_opening_a_resolved_matter_again_takes_it_back_from_them(world: World) -> None:
+@pytest.mark.parametrize("who", ["the room's Open again", "the assistant"])
+async def test_opening_a_resolved_matter_again_takes_it_back_from_them(
+    world: World, who: str
+) -> None:
     item = await _sent(world)
     await _change(world, item, state="resolved")
 
-    await _change(world, item, state="open")
+    if who == "the assistant":
+        await _claude_says(world, item, state="open")
+    else:  # the room names who has it, also when that already stood
+        stands = (await _row(world, item))["responsibility"]
+        await _change(world, item, state="open", responsibility=stands)
 
     assert await _turn(world, item) == ("me", "set")
     assert await _counts(world) == (1, 0)
+
+
+async def test_the_assistant_leaves_a_reopened_matter_with_them_by_naming_other(
+    world: World,
+) -> None:
+    item = await _sent(world)
+    await _change(world, item, state="resolved")
+
+    await _claude_says(world, item, state="open", responsibility="other")
+
+    assert await _turn(world, item) == ("them", "reply_sent")
+
+
+@pytest.mark.parametrize("responsibility", ["unknown", "me", "other"])
+async def test_undoing_done_puts_a_sent_matter_back_where_it_was(
+    world: World, responsibility: str
+) -> None:
+    draft = await world.ready()
+    item = draft["item_id"]
+    await _change(world, item, responsibility=responsibility)
+    assert not (await world.decide(await world.shown(draft))).is_error
+    begun = await world.ok(BEGIN, **_begin(await world.shown(draft)))
+    await _record(world, begun, "sent")
+    before = await _row(world, item)
+    await _change(world, item, state="resolved")
+
+    # The room's Undo opens the matter and names nothing else.
+    await _change(world, item, state="open")
+
+    row = await _row(world, item)
+    assert (row["turn"], row["turn_reason"]) == ("them", "reply_sent")
+    assert row["waiting_since"] == before["waiting_since"]
+    assert row["responsibility"] == responsibility
+    assert await _counts(world) == (0, 1)
+
+
+@pytest.mark.parametrize("stands", ["unknown", "me"])
+@pytest.mark.parametrize(
+    "moment", ["before the send is asked for", "while it is under way", "at the service"]
+)
+async def test_what_the_assistant_says_before_the_reply_has_left_does_not_keep_it(
+    world: World, moment: str, stands: str
+) -> None:
+    if moment == "at the service":
+        draft, begun = await _drafted(world, responsibility=stands)
+        await _claude_says(world, draft["item_id"], responsibility="me")
+    else:
+        draft = await world.ready()
+        await _change(world, draft["item_id"], responsibility=stands)
+        if moment == "before the send is asked for":
+            await _claude_says(world, draft["item_id"], responsibility="me")
+        assert not (await world.decide(await world.shown(draft))).is_error
+        begun = await world.ok(BEGIN, **_begin(await world.shown(draft)))
+        if moment == "while it is under way":
+            await _claude_says(world, draft["item_id"], responsibility="me")
+    item = draft["item_id"]
+    evidence = "source_verified" if moment == "at the service" else "agent_reported"
+
+    await _record(world, begun, "sent", evidence=evidence)
+
+    assert await _turn(world, item) == ("them", "reply_sent")
+    assert await _counts(world) == (0, 1)
+    # The other side answers: said now, it holds, also after the same was said earlier.
+    await _claude_says(world, item, responsibility="me")
+    assert await _turn(world, item) == ("me", "set")
+    assert await _counts(world) == (1, 0)
+
+
+async def _discard(world: World, draft: dict[str, Any]) -> None:
+    shown = await world.shown(draft)
+    await world.ok(
+        "save_communication_draft",
+        True,
+        draft_id=shown["id"],
+        expected_version=shown["version"],
+        state="cancelled",
+    )
+
+
+@pytest.mark.parametrize(
+    "later", ["nothing else", "another reply is sent", "drafts are discarded after it"]
+)
+async def test_an_unknown_outcome_stays_when_the_reply_is_discarded(
+    world: World, later: str
+) -> None:
+    draft, begun = await world.begun()
+    item = draft["item_id"]
+    await _record(world, begun, "unknown")
+    assert not (await world.decide(draft, "reopen")).is_error
+
+    await _discard(world, draft)
+
+    if later == "another reply is sent":
+        other = await _next_reply(world, item)
+        assert not (await world.decide(await world.shown(other))).is_error
+        second = await world.ok(BEGIN, **_begin(await world.shown(other)))
+        await _record(world, second, "sent")
+    elif later == "drafts are discarded after it":
+        for _ in range(2):
+            await _discard(world, await _next_reply(world, item))
+
+    assert await _turn(world, item) == ("me", "delivery_unknown")
+    assert await _counts(world) == (1, 0)
+    listed = await world.ok("get_communications")
+    assert [(row["id"], row["turn_reason"]) for row in listed["items"]] == [
+        (item, "delivery_unknown")
+    ]
+    # The attempt can still be found, so that someone who looks in the source can settle it.
+    read = await world.ok("get_communication_item", item_id=item)
+    [discarded] = [d for d in read["drafts"] if d["id"] == draft["id"]]
+    assert [a["outcome"] for a in discarded["deliveries"]] == ["unknown"]
+
+    await _record(world, begun, "sent", evidence="source_verified")
+
+    assert await _turn(world, item) == ("them", "reply_sent")
+
+
+async def test_a_discarded_reply_of_unknown_outcome_still_brings_a_put_off_matter_back(
+    world: World,
+) -> None:
+    draft, begun = await world.begun()
+    item = draft["item_id"]
+    await _change(world, item, state="deferred", deferred_until=_day(world, 3))
+    await _record(world, begun, "unknown")
+    assert not (await world.decide(draft, "reopen")).is_error
+
+    await _discard(world, draft)
+
+    row = await _row(world, item)
+    assert (row["state"], row["turn_reason"]) == ("open", "delivery_unknown")
+    # Put off again after that, the choice stands.
+    await _change(world, item, state="deferred", deferred_until=_day(world, 3))
+    assert (await _row(world, item))["state"] == "deferred"
 
 
 # --- deferred matters -----------------------------------------------------------------------

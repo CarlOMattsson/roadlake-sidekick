@@ -2,6 +2,7 @@
  * Texts of health in the Start room (sv and en with equal keys). ADR-018 section 9 binds every sentence here: what was
  * recorded and the owner's own average, never a judgement, a grade, praise or a reminder of what is missing.
  */
+import { hoursAndMinutes } from "../../mcp-apps/ui/duration";
 import type { Measured, Slot } from "./model";
 import type { SharedPart } from "./transport";
 
@@ -20,10 +21,7 @@ const healthEn = {
   } satisfies Record<Measured, string>,
   /** The value with its unit. */
   value: {
-    minutes: (hours: number, minutes: number) =>
-      [hours ? `${hours} h` : "", minutes || !hours ? `${minutes} min` : ""]
-        .filter(Boolean)
-        .join(" "),
+    minutes: hoursAndMinutes,
     beats: (n: string) => `${n} bpm`,
     millis: (n: string) => `${n} ms`,
     kilometres: (n: string) => `${n} km`,
@@ -117,10 +115,7 @@ const healthSv: HealthLabels = {
     exercise: "Träning",
   },
   value: {
-    minutes: (hours, minutes) =>
-      [hours ? `${hours} h` : "", minutes || !hours ? `${minutes} min` : ""]
-        .filter(Boolean)
-        .join(" "),
+    minutes: hoursAndMinutes,
     beats: (n) => `${n} slag/min`,
     millis: (n) => `${n} ms`,
     kilometres: (n) => `${n} km`,

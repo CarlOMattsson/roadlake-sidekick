@@ -43,7 +43,13 @@ from sidekick.triage.application.ports import (
 )
 from sidekick.triage.application.views import DecisionView, OverviewView
 from sidekick.triage.domain.basis import TriageKeys
-from sidekick.triage.domain.codes import DecisionKind, FinalVerdict, ItemState, RunState
+from sidekick.triage.domain.codes import (
+    DecisionKind,
+    DecisionSurface,
+    FinalVerdict,
+    ItemState,
+    RunState,
+)
 from sidekick.triage.domain.errors import RowsStoppedError, TriageRefusedError
 from sidekick.triage.domain.item import TriageItem
 from sidekick.triage.domain.run import TriageDecision, TriageRun
@@ -116,6 +122,7 @@ class TriageDecisionService:
         *,
         idempotency_key: str,
         correlation_id: str | None = None,
+        surface: DecisionSurface | None = None,
     ) -> DecisionView:
         """Approve, change or reject one row, as the owner was shown it (`item_digest`)."""
 
@@ -132,7 +139,7 @@ class TriageDecisionService:
                 key=idempotency_key,
                 payload=payload,
                 execute=lambda: self._decide(
-                    session, actor, item_id, item_digest, choice, correlation_id
+                    session, actor, item_id, item_digest, choice, surface, correlation_id
                 ),
                 replay=dict,
             )
@@ -147,6 +154,7 @@ class TriageDecisionService:
         *,
         idempotency_key: str,
         correlation_id: str | None = None,
+        surface: DecisionSurface | None = None,
     ) -> DecisionView:
         """Approve the proposals of a group as one decision: every row, or none."""
 
@@ -161,7 +169,9 @@ class TriageDecisionService:
                 operation="approve_triage_group",
                 key=idempotency_key,
                 payload=asdict(approval),
-                execute=lambda: self._approve_group(session, actor, approval, correlation_id),
+                execute=lambda: self._approve_group(
+                    session, actor, approval, surface, correlation_id
+                ),
                 replay=dict,
             )
             return self._view(session, actor, UUID(record["decision_id"]), approval.item_ids)
@@ -173,6 +183,7 @@ class TriageDecisionService:
         session: TxSession,
         actor: Actor,
         approval: GroupApproval,
+        surface: DecisionSurface | None,
         correlation_id: str | None,
     ) -> dict[str, Any]:
         run = self._locked_run(session, actor, approval.run_id)
@@ -187,6 +198,7 @@ class TriageDecisionService:
             len(items),
             now,
             group_digest=approval.group_digest,
+            surface=surface,
         )
         written: list[tuple[TriageItem, int]] = []
         changes: list[AppliedChange] = []
@@ -324,6 +336,7 @@ class TriageDecisionService:
         item_id: UUID,
         item_digest: str,
         choice: OwnerChoice,
+        surface: DecisionSurface | None,
         correlation_id: str | None,
     ) -> dict[str, Any]:
         run_id = self.store.get_item(session, actor.user_id, item_id).run_id
@@ -345,7 +358,9 @@ class TriageDecisionService:
         )
         now = self.clock.now()
         self._require_as_shown(context, item, item_digest, now)
-        decision = TriageDecision(new_uuid7(), run.id, actor.user_id, DecisionKind.SINGLE, 1, now)
+        decision = TriageDecision(
+            new_uuid7(), run.id, actor.user_id, DecisionKind.SINGLE, 1, now, surface=surface
+        )
         try:
             if choice.choice == "reject":
                 basis = context.basis(item.task_id)

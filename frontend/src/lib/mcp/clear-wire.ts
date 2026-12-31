@@ -42,6 +42,7 @@ const TOOLS: Readonly<Record<string, ClearSpec>> = {
     due_at: true,
     not_before: true,
     estimated_minutes: true,
+    flexible: true,
     waiting_since: true,
     follow_up_at: true,
     waiting_on_contact_id: true,

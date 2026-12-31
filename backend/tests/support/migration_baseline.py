@@ -60,6 +60,8 @@ DAY_PACE = "139_day_pace"
 HEALTH_DATA = "140_health_data"
 AUDIT_TURN_INDEX = "141_audit_communication_turn_index"
 TRIAGE_RUNS = "142_triage_runs"
+WEB_SESSIONS = "143_web_sessions"
+TASK_FLEXIBLE = "144_task_flexible"
 
 
 # The catalogue facts a migration can change, each as sorted text rows. Deparsed definitions

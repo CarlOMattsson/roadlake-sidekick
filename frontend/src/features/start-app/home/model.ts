@@ -78,11 +78,16 @@ const NAMED_FAILURES: readonly StartPart[] = [
   "priorities",
   "next_step",
   "pace",
+  "workload",
 ];
 
 export function failedParts(start: StartHome): StartPart[] {
   const failed = new Set((start.unavailable ?? []).map((item) => item.part));
-  return NAMED_FAILURES.filter((part) => failed.has(part));
+  // The workload is drawn on a calmer day only, so on any other a failed read of it is not on the page either.
+  return NAMED_FAILURES.filter(
+    (part) =>
+      failed.has(part) && (part !== "workload" || start.pace === "calmer"),
+  );
 }
 
 /** The ready conversations still to show: those the owner has not skipped here while the page waits for the server. */

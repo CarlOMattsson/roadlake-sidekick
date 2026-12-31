@@ -54,7 +54,7 @@
     .sidekick-work
     .work-agenda-popmenu
     .work-agenda-choices
-    > .sk-chip:not(:disabled, [data-disabled]):hover {
+    > .sk-chip:not(:disabled, [data-disabled], [aria-disabled="true"]):hover {
     background: var(
       --sk-hover,
       color-mix(in srgb, var(--sk-fg) 5%, transparent)

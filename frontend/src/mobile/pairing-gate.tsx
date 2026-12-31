@@ -29,7 +29,7 @@ import { useSafeAreaInsets } from "./insets";
 import { pairingLabelsFor } from "./pairing-labels";
 import { PairingForm } from "./pairing-form";
 import type { PairingLink } from "./pairing-link";
-import { LanguageSwitch } from "./language-switch";
+import { LanguageSwitch } from "@/standalone/language-switch";
 import type { MobilePlatform } from "./platform";
 import "./pairing.css";
 

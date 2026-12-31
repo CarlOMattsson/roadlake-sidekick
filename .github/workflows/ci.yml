@@ -316,6 +316,14 @@ jobs:
         run: bash tools/playwright-docker.sh npx playwright test --config playwright.mobile-audit.config.ts
         env:
           MOBILE_AUDIT_OUT: ${{ runner.temp }}/mobile-audit
+      # The page of the browser workspace (ADR-019) is checked in like the MCP App resource; its
+      # browser tests run over a made-up server.
+      - run: npm run build:web
+        working-directory: frontend
+      - name: Checked-in web workspace matches the source build
+        run: git diff --exit-code -- backend/src/sidekick/web/static
+      - name: Web workspace browser tests (Playwright image)
+        run: bash tools/playwright-docker.sh npx playwright test --config playwright.web.config.ts
 
   migration-policy:
     # Every shipped migration is checked: since the 0.1.0 baseline each one passes or declares its class.

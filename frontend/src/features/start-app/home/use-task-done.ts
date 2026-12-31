@@ -1,6 +1,5 @@
-import { useRef, useState, type RefObject } from "react";
+import { useState, type RefObject } from "react";
 
-import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { stepsClosedBy } from "../../mcp-apps/step-moves";
 import type { useReceipt } from "../../mcp-apps/ui/receipt";
 import { recordKey } from "../../mcp-apps/ui/split-layout";
@@ -8,6 +7,7 @@ import type { HomeLabels } from "./labels";
 import type { StartTodayRow } from "./model";
 import { withId, withoutId } from "./sets";
 import type { HomeTransport } from "./transport";
+import { useRecordWrites } from "./use-record-writes";
 
 export type TaskDoneState = ReturnType<typeof useTaskDone>;
 
@@ -34,40 +34,7 @@ export function useTaskDone({
   titleRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  const keys = useRef(new Map<string, PendingKey>());
-  const running = useRef(new Set<string>());
-
-  /**
-   * One write of a row: `send` is the tool call; the signature keeps its key across a retry of the same press. Resolves
-   * once `done` or `fail` has run.
-   */
-  const write = <Reply>(
-    id: string,
-    signature: string,
-    send: (key: string) => Promise<Reply>,
-    done: (reply: Reply) => void,
-    fail: () => void,
-  ): Promise<void> => {
-    if (running.current.has(id)) return Promise.resolve();
-    const pending = keyFor(keys.current.get(signature), signature);
-    keys.current.set(signature, pending);
-    running.current.add(id);
-    setBusy((now) => withId(now, id));
-    return send(pending.key).then(
-      (reply) => {
-        running.current.delete(id);
-        keys.current.delete(signature);
-        setBusy((now) => withoutId(now, id));
-        done(reply);
-      },
-      () => {
-        running.current.delete(id);
-        setBusy((now) => withoutId(now, id));
-        fail();
-      },
-    );
-  };
+  const { busy, write } = useRecordWrites();
 
   /** Resolves when the row is back, which is when the receipt bar gives it the focus. */
   const reopen = async (row: StartTodayRow, version: number) => {

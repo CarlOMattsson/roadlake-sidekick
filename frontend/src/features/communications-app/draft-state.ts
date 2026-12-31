@@ -213,8 +213,14 @@ function noticeAfter(
   // What stands in the place of something the owner has not seen yet is not seen either, also after a read with no draft.
   const missed = { ...none, notice: "changed" as const, unseen: true };
   if (!held) return unseen ? missed : none;
-  // The owner was shown it to approve, or approved it.
-  const shown = unseen || reviewed || inReview(held);
+  // The owner was shown it to approve, or approved it, or wrote it and Claude has put another in its place.
+  const rewritten =
+    held.lastEditedBy === "owner" && draft?.lastEditedBy === "assistant";
+  const shown =
+    unseen ||
+    reviewed ||
+    inReview(held) ||
+    (rewritten && draft.digest !== held.digest);
   if (!draft) {
     if (!shown) return none;
     if (sent?.id !== held.id) return missed;

@@ -15,6 +15,9 @@ export type TaskReply = Omit<
 > &
   StepMoves;
 
+/** What reschedule_tasks answers: the moved Tasks with their new versions (an undo writes against them). */
+export type MoveReply = Pick<ToolResults["reschedule_tasks"], "tasks">;
+
 /**
  * The home view's reads and writes, each an existing tool called through the room's transport (the host's
  * tools/call): no credential and no request of the app's own. `offered` is false where the host cannot answer
@@ -23,7 +26,8 @@ export type TaskReply = Omit<
  * against the row's version, as the Agenda's ring writes it; `reopen` (Ångra) is offered only where the host also
  * writes a done Task back to "todo". `matter` reads one Communications matter with its drafts (get_communication_item),
  * for the draft a "Nästa steg" card opens to read; it is offered only where the host answers that tool, and it writes
- * nothing. `waiting` reads the rest of "Väntar på andra" when the owner asks for it, and also writes nothing.
+ * nothing. `reschedule` moves one Task to a day (reschedule_tasks with one item), for the proposals of a calmer day and
+ * their Ångra. `waiting` reads the rest of "Väntar på andra" when the owner asks for it, and also writes nothing.
  */
 export type HomeTransport = {
   offered: boolean;
@@ -36,6 +40,13 @@ export type HomeTransport = {
     openSteps?: number | null,
   ) => Promise<TaskReply>;
   reopen?: (id: string, version: number, key: string) => Promise<unknown>;
+  /** Moves one Task to `day` (YYYY-MM-DD) against its version. */
+  reschedule?: (
+    id: string,
+    version: number,
+    day: string,
+    key: string,
+  ) => Promise<MoveReply>;
   matter?: (id: string) => Promise<MatterRead>;
   /** Chooses today's pace (set_day_pace); offered only where the host answers that tool. */
   setPace?: (pace: DayPace, key: string) => Promise<unknown>;
@@ -96,6 +107,15 @@ export function createHomeTransport(transport: RoomTransport): HomeTransport {
       ? {
           reopen: (id: string, version: number, key: string) =>
             call("update_task", statusChange(id, version, key, "todo")),
+        }
+      : {}),
+    ...(toolOffered(transport, "reschedule_tasks")
+      ? {
+          reschedule: (id: string, version: number, day: string, key: string) =>
+            call<MoveReply>("reschedule_tasks", {
+              items: [{ task_id: id, expected_version: version, when: day }],
+              idempotency_key: key,
+            }),
         }
       : {}),
     ...(toolOffered(transport, "get_work_agenda")

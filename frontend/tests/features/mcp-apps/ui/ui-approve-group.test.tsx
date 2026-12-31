@@ -1,7 +1,15 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import {
   ApproveGroup,
@@ -189,6 +197,24 @@ describe("a group whose rows say what approving sets", () => {
     expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(3);
     expect(more(/^Läs allt/)).toBeNull();
     expect(row("Godkänn alla 3")).toBeVisible();
+  });
+
+  it("lets a card grow with larger text before it cuts a row", () => {
+    onTestFinished(() => {
+      document.documentElement.style.fontSize = "";
+    });
+    const list = items
+      .slice(0, 3)
+      .map((item) => ({ ...item, sets: [note(220)] }));
+    const draw = () =>
+      render(<Harness list={list} card onApproveAll={vi.fn()} />);
+    const normal = draw();
+    expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    normal.unmount();
+    document.documentElement.style.fontSize = "24px";
+    draw();
+    expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(3);
+    expect(more(/^Läs allt/)).toBeNull();
   });
 
   it("keeps a cut row out of the group until it is opened, one at a time in a card", async () => {

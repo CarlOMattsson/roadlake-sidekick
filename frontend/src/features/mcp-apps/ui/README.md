@@ -315,7 +315,8 @@ else than an approval (the facts that become cards: "Skapa 2 kort"), and `action
 
 `sets` is what approving an item sets besides its label ("Förfaller: fre 27 nov", a fact's answer), and the group then
 covers only rows whose text can be read. It is measured (`useGroupFit`): whole rows where the group fits, else short
-ones, where a cut row is out of the group until it is opened ("Läs allt för att ta med"). In a `card` one row is open
+ones, where a cut row is out of the group until it is opened ("Läs allt för att ta med"). The height a group may take
+grows with larger text, so that the card grows rather than cutting what the button covers. In a `card` one row is open
 at a time, and a row that was read and is cut again beside it stays in, with "Läst · Visa igen" under it. One that
 would make the card too high has "Granska ›" (`onReview`) instead, as has a row with `sets: null` (the caller does not
 hold all of it). Without `onReview` a long row opens in place whatever its height, and an unknown one stays out of the

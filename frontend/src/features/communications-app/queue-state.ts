@@ -10,6 +10,7 @@ import {
   type Counts,
   type DraftState,
   type DraftSummary,
+  type ItemChanges,
   type ItemRow,
   type PollRead,
   type QueueFilter,
@@ -173,13 +174,29 @@ function withTurnOf(row: ItemRow, draft: DraftSummary | null): ItemRow {
   };
 }
 
+/**
+ * "Open again". A resolved matter is given back to the owner, so the side is named; the server reads an opening that
+ * names none as Undo, which puts the matter back where it stood.
+ */
+export function openedAgain(
+  row: Pick<ItemRow, "state" | "responsibility">,
+): ItemChanges {
+  if (row.state !== "resolved") return { state: "open" };
+  const { responsibility } = row;
+  return {
+    state: "open",
+    responsibility: responsibility === "other" ? "me" : responsibility,
+  };
+}
+
 /** A draft summary on the row of its matter. A closed draft (cancelled) leaves the row without an open draft. */
 function withDraft(row: ItemRow, draft: DraftSummary): ItemRow {
   const held = row.draft;
   if (held && held.id === draft.id && !draftIsNews(held, draft)) return row;
   if (held && held.id === draft.id && held.version > draft.version) return row;
   if (draft.closed_at !== null || draft.state === "cancelled")
-    return held && held.id !== draft.id ? row : withTurnOf(row, null);
+    // A row without it already says what the server makes of the matter.
+    return held?.id === draft.id ? withTurnOf(row, null) : row;
   return withTurnOf(row, draft);
 }
 
@@ -371,6 +388,7 @@ export function turnOf(row: ItemRow): Turn {
 export function opensReply(row: ItemRow): boolean {
   return (
     row.state === "open" &&
+    row.draft !== null &&
     (row.draft?.state === "approved" || ABOUT_REPLY.includes(reasonOf(row)))
   );
 }

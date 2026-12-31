@@ -28,8 +28,9 @@
 #   frontend        build:mobile first (mobile-csp.test.ts reads the built page), prettier --check,
 #                   eslint + tsc -b + vitest on React and a sample of the MCP App view tests on Preact (npm run check) with TZ=UTC,
 #                   then the unit tests once more with TZ=America/Los_Angeles, as CI does
-#   mcp-app         npm run build:mcp-app, the checked-in resource must equal the build, then the Playwright tests
-#                   (test:mcp-app) in the pinned Playwright image of CI (tools/playwright-docker.sh). Needs Docker
+#   mcp-app         npm run build:mcp-app, the checked-in resource must equal the build, the same for the page of the
+#                   browser workspace (build:web), then the Playwright tests of both (test:mcp-app, test:web) in the
+#                   pinned Playwright image of CI (tools/playwright-docker.sh). Needs Docker
 #   published-tree  tools/check-extra.sh: the public export (tools/export/export-repo.sh) built in a temporary directory
 #                   and checked there as the published CI would: links and docs parity, lint, prettier, tsc, the builds, the
 #                   documentation language parity, shellcheck, actionlint and gitleaks; it runs no unit or browser tests (the
@@ -99,9 +100,10 @@
 # specs per room, the approvals, the accessibility scan and the navigation, besides the specs that the change itself adds or
 # edits, and the specs of the rooms whose source it changes (ROOM_SPEC_PREFIXES in tools/select-checks.py; the run logs each one
 # with its reason, and PW_EXTRA_SPECS from the environment is merged in, each spec once), without the perf measurements, without
-# lint of the export in the published-tree stage, and with eight pytest workers,
-# six Vitest workers (two for the Preact sample) and Gradle held to four tenths of the cores, so that the groups fit the cores
-# together; all of that is in the full run, which runs nightly. No flake
+# lint, formatting and ShellCheck of the export in the published-tree stage (the files that only the export has are still
+# format-checked), with the backend selection narrowed for lines added to composition.py and the error codes
+# (tools/select-checks.py --integration), and with eight pytest workers, six Vitest workers (two for the Preact sample), a third of
+# the cores for Playwright and Gradle held to four tenths of them, so that the groups fit the cores together; all of that is in the full run, which runs nightly. No flake
 # guard (--flake-runs 0: their authors have run it; the repeat runs belong to the level "while working"). The output of each
 # group follows when all have finished. A failed stage does not stop the others, in its group or elsewhere (--parallel runs
 # as --keep-going: no stage reads another's output, and the mobile bundle is built before the groups), so one run shows every
@@ -118,7 +120,7 @@
 #   --parallel            the stages that do not share a resource run at the same time (see "Integration run")
 #   --integrate [BASE]    the integration run: --changed [BASE] --parallel --flake-runs 0, and the second pass of the unit
 #                         tests (the Los Angeles time zone), the browser specs outside the smoke set, the perf measurements and
-#                         the lint of the export are left to the full run
+#                         the lint, formatting and ShellCheck of the export are left to the full run
 #   --skip-backend-tests  --skip-backend-static  --skip-policy  --skip-frontend  --skip-mcp-app
 #   --skip-shellcheck     --skip-actionlint   --skip-gitleaks  --skip-published-tree   --skip-website   --skip-android
 #   --release             also run the release-gate stages above (contracts, coverage, mobile-audit, dependency-audit,
@@ -356,6 +358,7 @@ fi
 if [ "$CHANGED" -eq 1 ]; then
   plan_args=()
   [ -z "$CHANGED_BASE" ] || plan_args=(--base "$CHANGED_BASE")
+  [ "$INTEGRATE" -eq 0 ] || plan_args+=(--integration)
   plan_output="$(python3 tools/select-checks.py ${plan_args[@]+"${plan_args[@]}"})" || die "could not work out what changed"
   changed_count=0
   while IFS=$'\t' read -r kind first second third; do
@@ -542,6 +545,17 @@ stage_backend_tests() {
     local pool_env
     pool_env="$(bash tools/test-db-pool.sh env "$SLOT")" || exit $?
     eval "$pool_env"
+  fi
+  # Python writes its compiled files to a directory outside the tree, even where the environment turns that off:
+  # otherwise every worker and every child process of the tests compiles the sources again.
+  export PYTHONDONTWRITEBYTECODE=""
+  export PYTHONPYCACHEPREFIX="${PYTHONPYCACHEPREFIX:-/tmp/sidekick-pyc-$(id -u)}"
+  if [ "$DRY_RUN" -eq 0 ]; then
+    (umask 077 && mkdir -p "$PYTHONPYCACHEPREFIX") || true
+    # Python runs what it finds there, so a link or a directory that another user made is not used.
+    if [ -L "$PYTHONPYCACHEPREFIX" ] || [ ! -O "$PYTHONPYCACHEPREFIX" ]; then
+      export PYTHONDONTWRITEBYTECODE=1 PYTHONPYCACHEPREFIX=""
+    fi
   fi
   # The CI runner's zone is UTC; the owner's machine is not, and date handling that depends on the zone must show here.
   run env TZ=UTC uv run --project backend python -m pytest "${targets[@]}" -n "$workers" --dist loadgroup \
@@ -753,19 +767,36 @@ stage_mcp_app() {
     fi
     rm -rf -- "$built"
   fi
+  # The page of the browser workspace is checked in like the resource, and built from the same rooms.
+  local page="backend/src/sidekick/web/static"
+  if [ "$DRY_RUN" -eq 0 ]; then
+    built="$(mktemp -d)"
+  fi
+  run env WEB_DIR="$built" npm --prefix frontend run build:web
+  echo "+ the checked-in $page must equal the build"
+  if [ "$DRY_RUN" -eq 0 ]; then
+    if ! diff -r -q "$page" "$built" >/dev/null; then
+      rm -rf -- "$built"
+      echo "check-all: $page is out of date; rebuild it with: npm --prefix frontend run build:web, and commit it" >&2
+      exit 1
+    fi
+    rm -rf -- "$built"
+  fi
   # More workers than the config's default of six, which is the CI runner's: this machine has the cores (the integration run
-  # shares them with the other groups: four tenths of them). The integration run runs the smoke set of the config and the
+  # shares them with the other groups: a third of them). The integration run runs the smoke set of the config and the
   # specs that the change adds or edits; the full run has every spec.
   local cores
   cores="$(nproc 2>/dev/null || echo 4)"
   if [ "$INTEGRATE" -eq 1 ]; then
-    export PW_WORKERS="${PW_WORKERS:-$((cores * 4 / 10 > 6 ? cores * 4 / 10 : 6))}"
+    # With six browsers beside the other groups on twelve cores, tests timed out and ran again.
+    export PW_WORKERS="${PW_WORKERS:-$((cores / 3 > 3 ? cores / 3 : 3))}"
     export PW_SET=integrate
     merge_playwright_extra
   else
     export PW_WORKERS="${PW_WORKERS:-$((cores / 2 > 6 ? cores / 2 : 6))}"
   fi
   run_tests "" bash tools/playwright-docker.sh npx playwright test --config playwright.mcp-app.config.ts
+  run bash tools/playwright-docker.sh npx playwright test --config playwright.web.config.ts
   end_stage
 }
 
@@ -787,10 +818,11 @@ stage_published_tree() {
     return 0
   fi
   # The export is built, type-checked and scanned, but no test is run on it: the frontend, mcp-app and
-  # backend-tests stages have run them on the same code (a test of this script keeps it so). The integration run does not lint
-  # it either (lint of the same sources and configuration is in the frontend stage; the full run lints the export too).
+  # backend-tests stages have run them on the same code (a test of this script keeps it so). The integration run does not
+  # repeat lint, formatting or ShellCheck on it either: the frontend and shellcheck stages check the same files, and the
+  # full run checks the export too.
   if [ "$INTEGRATE" -eq 1 ]; then
-    run env CHECK_EXPORT_LINT=0 bash tools/check-extra.sh
+    run env CHECK_EXPORT_REPEATS=0 bash tools/check-extra.sh
   else
     run bash tools/check-extra.sh
   fi

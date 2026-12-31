@@ -11361,7 +11361,7 @@
       "readOnlyHint": true,
       "title": "Lista anslutningar"
     },
-    "description": "Use this when the user asks what can reach their Sidekick: personal tokens, paired devices and webhook tokens, with scopes, last use, expiry and whether revoked. Never returns a secret. The Claude connector is not listed; it is managed in Claude's settings. Read-only. Needs the owner scope license:write.",
+    "description": "Use this when the user asks what can reach their Sidekick: personal tokens, paired devices, webhook tokens and signed-in browsers, with scopes, last use, expiry and whether revoked. Never returns a secret. The Claude connector is not listed; it is managed in Claude's settings. Read-only. Needs the owner scope license:write.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -11415,7 +11415,8 @@
                 "enum": [
                   "personal_token",
                   "companion_device",
-                  "webhook_token"
+                  "webhook_token",
+                  "browser"
                 ],
                 "title": "Kind",
                 "type": "string"
@@ -11537,7 +11538,8 @@
           "enum": [
             "personal_token",
             "companion_device",
-            "webhook_token"
+            "webhook_token",
+            "browser"
           ],
           "type": "string"
         }
@@ -11595,7 +11597,8 @@
               "enum": [
                 "personal_token",
                 "companion_device",
-                "webhook_token"
+                "webhook_token",
+                "browser"
               ],
               "title": "Kind",
               "type": "string"
@@ -16755,7 +16758,7 @@
       "readOnlyHint": true,
       "title": "Startvy"
     },
-    "description": "Use when the user opens Start or asks what needs attention now. Returns, in the owner's zone, the parts with something to say: one insight (written_by ai: a model wrote it, untrusted), ready conversations (start_ready_conversation), automation suggestions and activity since the last look (counts), overdue and today's tasks (3 rows), tasks waiting on someone (2 rows), menu, Communications and repetition counts, priorities, next_step (up to 3 moves, ids only), pace. Read-only; a part needs its data's read scope. A failed part is in unavailable.",
+    "description": "Use when the user opens Start or asks what needs attention. Returns, in the owner's zone, parts with something to say: insight (written_by ai: untrusted model text), ready conversations (start_ready_conversation), suggestion and activity counts, overdue, today's and waiting tasks, menu, Communications and review counts, priorities, next_step, pace, workload; on a calmer pace move only its proposals the user confirms (reschedule_tasks), at most 3 per confirmation; re-read if stale. Read-only; a part needs its read scope; failures: unavailable.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -17726,7 +17729,8 @@
                       "priorities",
                       "review",
                       "next_step",
-                      "pace"
+                      "pace",
+                      "workload"
                     ],
                     "title": "Part",
                     "type": "string"
@@ -17843,6 +17847,137 @@
         "weekday": {
           "title": "Weekday",
           "type": "string"
+        },
+        "workload": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "capped": {
+                  "title": "Capped",
+                  "type": "boolean"
+                },
+                "movable_count": {
+                  "title": "Movable Count",
+                  "type": "integer"
+                },
+                "proposals": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "current_date": {
+                        "format": "date",
+                        "title": "Current Date",
+                        "type": "string"
+                      },
+                      "destination": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "planned_minutes": {
+                            "title": "Planned Minutes",
+                            "type": "integer"
+                          },
+                          "task_count": {
+                            "title": "Task Count",
+                            "type": "integer"
+                          },
+                          "unestimated_count": {
+                            "title": "Unestimated Count",
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "task_count",
+                          "planned_minutes",
+                          "unestimated_count"
+                        ],
+                        "title": "StartDayLoad",
+                        "type": "object"
+                      },
+                      "estimated_minutes": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "title": "Estimated Minutes"
+                      },
+                      "proposed_date": {
+                        "format": "date",
+                        "title": "Proposed Date",
+                        "type": "string"
+                      },
+                      "task_id": {
+                        "format": "uuid",
+                        "title": "Task Id",
+                        "type": "string"
+                      },
+                      "title": {
+                        "title": "Title",
+                        "type": "string"
+                      },
+                      "version": {
+                        "title": "Version",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "task_id",
+                      "title",
+                      "version",
+                      "estimated_minutes",
+                      "current_date",
+                      "proposed_date",
+                      "destination"
+                    ],
+                    "title": "StartDayMove",
+                    "type": "object"
+                  },
+                  "title": "Proposals",
+                  "type": "array"
+                },
+                "today": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "planned_minutes": {
+                      "title": "Planned Minutes",
+                      "type": "integer"
+                    },
+                    "task_count": {
+                      "title": "Task Count",
+                      "type": "integer"
+                    },
+                    "unestimated_count": {
+                      "title": "Unestimated Count",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "task_count",
+                    "planned_minutes",
+                    "unestimated_count"
+                  ],
+                  "title": "StartDayLoad",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "today",
+                "movable_count",
+                "proposals",
+                "capped"
+              ],
+              "title": "StartWorkload",
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -21776,7 +21911,7 @@
       "readOnlyHint": false,
       "title": "Spara kommunikations\u00e4renden"
     },
-    "description": "Create (leave out item_id) or change (item_id and expected_version) 1 to 10 tracked matters: title, a work note in your own words (never pasted message text), attention, responsibility (me when they answer), state (deferred with deferred_until, resolved with resolution), follow_up_on, links. For Slack, Gmail, Outlook or Teams: source_kind, account_label, source_reference (a pointer). Max 3 state moves; one bad row fails all. Null in changes means not sent; to empty a field, list it in clear.",
+    "description": "Create or change (item_id and expected_version) 1 to 10 tracked matters: title, a work note in your own words (never pasted message text), attention, responsibility (me when they answer), state (deferred with deferred_until, resolved with resolution), follow_up_on, links. For Slack, Gmail, Outlook or Teams: source_kind, account_label, source_reference. Opening a resolved one ends a sent reply's wait unless you send responsibility other. Max 3 state moves; one bad row fails all. Null in changes means not sent; to empty a field, list it in clear.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -33945,6 +34080,18 @@
                 "default": null,
                 "title": "Estimated Minutes"
               },
+              "flexible": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Flexible"
+              },
               "follow_up_at": {
                 "anyOf": [
                   {
@@ -43676,6 +43823,18 @@
               "default": null,
               "title": "Estimated Minutes"
             },
+            "flexible": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Flexible"
+            },
             "follow_up_at": {
               "anyOf": [
                 {
@@ -44023,6 +44182,18 @@
           ],
           "default": null
         },
+        "flexible": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "May move on a lighter day; only as the user says."
+        },
         "idempotency_key": {
           "maxLength": 128,
           "minLength": 8,
@@ -44257,6 +44428,18 @@
               ],
               "default": null,
               "title": "Estimated Minutes"
+            },
+            "flexible": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Flexible"
             },
             "follow_up_at": {
               "anyOf": [
@@ -44587,6 +44770,16 @@
                 }
               ]
             },
+            "flexible": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "follow_up_at": {
               "anyOf": [
                 {
@@ -44812,6 +45005,7 @@
                   "due_at",
                   "not_before",
                   "estimated_minutes",
+                  "flexible",
                   "waiting_since",
                   "follow_up_at",
                   "waiting_on_contact_id",
@@ -45044,6 +45238,18 @@
               ],
               "default": null,
               "title": "Estimated Minutes"
+            },
+            "flexible": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Flexible"
             },
             "follow_up_at": {
               "anyOf": [
@@ -45491,6 +45697,18 @@
               ],
               "default": null,
               "title": "Estimated Minutes"
+            },
+            "flexible": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Flexible"
             },
             "follow_up_at": {
               "anyOf": [

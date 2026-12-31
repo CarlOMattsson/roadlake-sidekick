@@ -77,6 +77,7 @@ class TaskRow(Base):
     board_rank: Mapped[int | None] = mapped_column(Integer)
     not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     estimated_minutes: Mapped[int | None] = mapped_column(Integer)
+    flexible: Mapped[bool | None] = mapped_column(Boolean)
     waiting_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     follow_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     waiting_on_contact_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))

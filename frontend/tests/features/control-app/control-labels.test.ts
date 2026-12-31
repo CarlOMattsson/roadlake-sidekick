@@ -63,9 +63,14 @@ describe("Connections labels", () => {
   });
 
   it.each([connectionsSv, connectionsEn])(
-    "name all three kinds and say what revoking costs for each",
+    "name every kind and say what revoking costs for each",
     (labels) => {
-      const kinds = ["companion_device", "personal_token", "webhook_token"];
+      const kinds = [
+        "browser",
+        "companion_device",
+        "personal_token",
+        "webhook_token",
+      ];
       expect(Object.keys(labels.connectionKinds).sort()).toEqual(kinds.sort());
       expect(Object.keys(labels.revokeDetail).sort()).toEqual(kinds.sort());
       for (const kind of kinds as (keyof typeof labels.revokeDetail)[]) {

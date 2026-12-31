@@ -1090,5 +1090,5 @@ Returns: `RevokeConnectionResult` with `connection` (ConnectionRecord), `status`
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `connection_id` | uuid | yes | - |
-| `kind` | string | yes | one of `personal_token`, `companion_device`, `webhook_token` |
+| `kind` | string | yes | one of `personal_token`, `companion_device`, `webhook_token`, `browser` |
 | `decision_ticket` | string | no | up to 160 characters; may be null; App only. |

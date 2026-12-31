@@ -326,6 +326,89 @@ test("a lost contact is told, refuses decisions and is settled on return", async
   expect(decisions(server)).toHaveLength(1);
 });
 
+/** How far the ring of the row the review stands on is drawn outside it. */
+const RING = 4;
+/** What of the row the owner reads, ring and all, lies above the free page: under the strip or the notice (0 is none). */
+const covered = (app: FrameLocator) =>
+  app.locator(".triage").evaluate((root, ring) => {
+    const row = root
+      .querySelector("[data-triage-row][data-current] [data-triage-toggle]")!
+      .getBoundingClientRect();
+    const notice = root.querySelector(".triage-lost")!.getBoundingClientRect();
+    return Math.max(0, Math.round(notice.bottom - (row.top - ring)));
+  }, RING);
+
+for (const width of [1280, 360])
+  test(`the notice of a lost contact never covers the row that is read, ${width} px`, async ({
+    page,
+  }) => {
+    const server = new TriageServer("ready");
+    const { app } = await openReview(page, server, { width, height: 700 });
+    await toggles(app).nth(8).focus();
+    await page.keyboard.press("ArrowDown");
+    // The owner has scrolled so that the row stands at the very top of the free page.
+    await currentTitle(app).evaluate((title) => {
+      const strip = parseFloat(
+        getComputedStyle(title.closest("[data-triage-row]")!).scrollMarginTop,
+      );
+      const row = title.closest("[data-triage-toggle]")!;
+      window.scrollBy({
+        top: row.getBoundingClientRect().top - strip + 8,
+        behavior: "instant",
+      });
+    });
+    const id = await app
+      .locator("[data-triage-row][data-current]")
+      .getAttribute("data-triage-row");
+    server.offline = true;
+    await expect(app.locator(".triage-lost")).toBeVisible({ timeout: 10_000 });
+    await expect.poll(() => covered(app)).toBe(0);
+    await expect(
+      app.locator(`[data-triage-row="${id}"] [data-triage-toggle]`),
+    ).toBeFocused();
+    // The chapters beside the rows stop under it too.
+    if (width > 600)
+      expect(
+        await app.locator(".triage-rail").evaluate((rail) => {
+          const notice = document.querySelector(".triage-lost")!;
+          return (
+            rail.getBoundingClientRect().top -
+            notice.getBoundingClientRect().bottom
+          );
+        }),
+      ).toBeGreaterThanOrEqual(0);
+    // Nor does any row the keys go to while it stands.
+    for (let step = 0; step < 6; step += 1) {
+      await page.keyboard.press("ArrowUp");
+      await expect.poll(() => covered(app)).toBe(0);
+    }
+  });
+
+test("a lost contact does not move an owner who reads far down in a long row", async ({
+  page,
+}) => {
+  const server = new TriageServer("ready");
+  const { app } = await openReview(page, server, { width: 360, height: 420 });
+  await toggles(app).nth(1).click();
+  const text = app.locator(".triage-claude");
+  await expect(text).toBeVisible();
+  await page.waitForTimeout(ROW_MS);
+  await toggles(app)
+    .nth(1)
+    .evaluate((toggle) =>
+      window.scrollBy({
+        top: toggle.getBoundingClientRect().bottom + 20,
+        behavior: "instant",
+      }),
+    );
+  const top = () => text.evaluate((one) => one.getBoundingClientRect().top);
+  const before = await top();
+  server.offline = true;
+  await expect(app.locator(".triage-lost")).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(200);
+  expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+});
+
 test("news read while the owner reads moves nothing by itself", async ({
   page,
 }) => {
@@ -349,6 +432,39 @@ test("news read while the owner reads moves nothing by itself", async ({
   await expect(currentTitle(app)).toHaveText(title!);
   await app.getByRole("button", { name: "Visa det nya" }).click();
   await expect(app.getByText("Another reason").first()).toBeVisible();
+});
+
+test("a run that Claude begins after one that has ended shows by itself, or is offered beside an open row", async ({
+  page,
+}) => {
+  // An ended run is asked about every ten seconds.
+  test.slow();
+  const server = new TriageServer("ready");
+  Object.assign(server.run!, { state: "closed", approved: 1 });
+  const { app } = await openReview(page, server, { width: 390 });
+  await expect(app.locator(".triage")).toContainText(
+    "Granskningen är avslutad",
+  );
+  // The first poll sets where the news begins.
+  await page.waitForTimeout(500);
+  server.begin("ready");
+  await expect(toggles(app).first()).toBeVisible({ timeout: 20_000 });
+
+  Object.assign(server.run!, { state: "closed", approved: 1 });
+  server.touch(server.run!.id);
+  await app
+    .getByRole("button", { name: "Se besluten" })
+    .click({ timeout: 10_000 });
+  await toggles(app).first().click();
+  const open = app.locator("[data-triage-row][data-open]");
+  const id = await open.getAttribute("data-triage-row");
+  server.begin("ready");
+  const offer = app.getByRole("button", { name: "Öppna den" });
+  await expect(offer).toBeVisible({ timeout: 20_000 });
+  await expect(open).toHaveAttribute("data-triage-row", id!);
+  await offer.click();
+  await expect(open).toHaveCount(0);
+  await expect(toggles(app).first()).toBeVisible();
 });
 
 test("a source opens through the host, and only with its key or its link", async ({

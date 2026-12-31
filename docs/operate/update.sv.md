@@ -15,7 +15,7 @@ nämner varje profil så att alla workers hittas; tjänster som inte körs lämn
 
 ```bash
 C="docker compose --env-file selfhost.env"
-$C --profile backup --profile push --profile memory --profile ai stop api automation-worker backup push memory-worker ai-worker
+$C --profile backup --profile push --profile memory --profile ai --profile web stop api automation-worker backup push memory-worker ai-worker web
 $C run --rm -T --no-deps migrate     # om den här misslyckas: starta inte den nya koden
 $C --profile vps up -d               # med de profiler du använder, som i Första start
 ```

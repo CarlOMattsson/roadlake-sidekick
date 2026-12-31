@@ -121,7 +121,7 @@ Sidekick exposes 184 MCP tools: 129 that Claude can call and 55 that only the MC
 ### [Overview and changes](overview.md)
 
 - [`get_today_brief`](overview.md#get_today_brief): Use this when the user asks how today stands, or a scheduled morning or evening check needs the day at a glance. (read)
-- [`get_start`](overview.md#get_start): Use when the user opens Start or asks what needs attention now. (read)
+- [`get_start`](overview.md#get_start): Use when the user opens Start or asks what needs attention. (read)
 - [`set_day_pace`](overview.md#set_day_pace): Set the pace the user chose for today: calmer, usual or extra (more energy). (write)
 - [`show_work_changes`](overview.md#show_work_changes): Call this at most once, as the last tool call, after a series of Work writes (domain, project, task or step creates and updates) in the same turn. (read)
 - [`list_recent_changes`](overview.md#list_recent_changes): Use this when the user asks what they changed last, or to undo it. (read)
@@ -137,7 +137,7 @@ Sidekick exposes 184 MCP tools: 129 that Claude can call and 55 that only the MC
 
 - [`get_communications`](communications.md#get_communications): Use this when the user opens Communications or asks what waits on them in mail, chat or elsewhere. (read)
 - [`get_communication_item`](communications.md#get_communication_item): Read one communication matter: its work note, links (with the linked contact's name, project's or task's title when you may read them) and versions, the open draft with its text, recipients, digest and attempts to send it, and the latest closed draft. (read)
-- [`save_communication_items`](communications.md#save_communication_items): Create (leave out item_id) or change (item_id and expected_version) 1 to 10 tracked matters: title, a work note in your own words (never pasted message text), attention, responsibility (me when they answer), state (deferred with deferred_until, resolved with resolution), follow_up_on, links. (write)
+- [`save_communication_items`](communications.md#save_communication_items): Create or change (item_id and expected_version) 1 to 10 tracked matters: title, a work note in your own words (never pasted message text), attention, responsibility (me when they answer), state (deferred with deferred_until, resolved with resolution), follow_up_on, links. (write)
 - [`save_communication_draft`](communications.md#save_communication_draft): Write the reply draft of a matter: item_id creates it or changes the open one, draft_id changes that draft; a draft that exists needs its expected_version. body, destination and state: editing, ready_for_review or cancelled. (write)
 - [`set_communication_context`](communications.md#set_communication_context): Keep a short summary or excerpt of what you read in the matter's source next to it, for the owner. (write)
 - [`record_communication_review`](communications.md#record_communication_review): Record what you looked at in one source: source_kind, account_label, the window, scope_note (what you searched), not_accessed_note (what you could not reach) and up to 25 item_ids checked now. (write)
@@ -199,7 +199,7 @@ Sidekick exposes 184 MCP tools: 129 that Claude can call and 55 that only the MC
 
 ### [Connections](connections.md)
 
-- [`list_connections`](connections.md#list_connections): Use this when the user asks what can reach their Sidekick: personal tokens, paired devices and webhook tokens, with scopes, last use, expiry and whether revoked. (read)
+- [`list_connections`](connections.md#list_connections): Use this when the user asks what can reach their Sidekick: personal tokens, paired devices, webhook tokens and signed-in browsers, with scopes, last use, expiry and whether revoked. (read)
 
 ## App-only tools
 

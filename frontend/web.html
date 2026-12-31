@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The server sends the Content-Security-Policy as a header (backend/src/sidekick/web/guard.py): only files of its own
+      origin, no inline script or style. tests/web/web-page.test.ts checks this page against it. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="sidekick-app-locale" content="sv" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="../assets/brand/sidekick-favicon.svg"
+    />
+    <title>Sidekick</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/web/main.tsx"></script>
+  </body>
+</html>

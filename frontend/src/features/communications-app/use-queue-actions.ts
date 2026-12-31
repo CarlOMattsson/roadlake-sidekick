@@ -5,7 +5,7 @@ import type { ReceiptState } from "../mcp-apps/ui/receipt";
 import { draftStays } from "./card-meta";
 import { dayAfter } from "./days";
 import type { CommunicationsLabels } from "./labels";
-import { shownOrder } from "./queue-state";
+import { openedAgain, shownOrder } from "./queue-state";
 import {
   isStale,
   type CommunicationsTransport,
@@ -27,7 +27,13 @@ export const MAX_PER_CONFIRMATION = 3;
 function restore(row: ItemRow): ItemChanges {
   return row.state === "deferred" && row.deferred_until
     ? { state: "deferred", deferred_until: row.deferred_until }
-    : { state: row.state };
+    : {
+        state: row.state,
+        // Opening it again named the owner: resolved, it is on whom it was.
+        ...(row.state === "resolved" && row.responsibility === "other"
+          ? { responsibility: row.responsibility }
+          : {}),
+      };
 }
 
 /**
@@ -148,7 +154,7 @@ export function useQueueActions({
           {
             item_id: row.id,
             expected_version: row.version,
-            changes: { state: reopen ? "open" : "resolved" },
+            changes: reopen ? openedAgain(row) : { state: "resolved" },
           },
         ]);
         const at = saved?.version ?? row.version + 1;
@@ -225,17 +231,17 @@ export function useQueueActions({
   const change = useCallback(
     async (state: ItemState) => {
       if (batch.length === 0) return;
-      const changes: ItemChanges =
-        state === "deferred"
-          ? { state, deferred_until: dayAfter(1) }
-          : { state };
+      const changes = (row: ItemRow): ItemChanges => {
+        if (state === "deferred") return { state, deferred_until: dayAfter(1) };
+        return state === "open" ? openedAgain(row) : { state };
+      };
       setBulk({ busy: true, failed: false });
       try {
         const saved = await write(
           batch.map((row) => ({
             item_id: row.id,
             expected_version: row.version,
-            changes,
+            changes: changes(row),
           })),
         );
         const done = new Set(batch.map((row) => row.id));

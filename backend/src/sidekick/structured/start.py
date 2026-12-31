@@ -41,11 +41,13 @@ from sidekick.start.application.start import (
     StartWaiting,
     compose_start,
 )
+from sidekick.start.application.workload import StartWorkload
 from sidekick.start.domain.pace import DayPace
 from sidekick.start.sources import (
     CommunicationsCountsSource,
     NextStepMattersSource,
     NextStepTasksSource,
+    PlannedDaysSource,
     PrioritiesBoardSource,
     ReadyNowSource,
     ReviewCountsSource,
@@ -76,6 +78,7 @@ class StartOutput(OwnerDayOutput):
     review: StartReview | None = None
     next_step: StartNextStep | None = None
     pace: DayPace | None = None
+    workload: StartWorkload | None = None
     unavailable: list[PartUnavailable] | None = None
     health: bool | None = Field(
         default=None, description="True when the health features are on (get_health)."
@@ -124,6 +127,7 @@ def start_structured(
             tiers=priorities,
         ),
         pace=container.day_pace,
+        planned=PlannedDaysSource(container.work_lists),
     )
 
     def note_failure(part: PartName, error: Exception) -> None:

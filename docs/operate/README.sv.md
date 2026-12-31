@@ -15,6 +15,7 @@ Sidekick körs dagligen på Linux; macOS är ännu inte provat. Ta en backup inn
 - [Para ihop en klocka](pair-watch.sv.md): öppna parkoppling i tio minuter, jämför koden på klockan och godkänn den på servern.
 - [Påminnelser via ntfy](push-reminders.sv.md): slå på påminnelser till telefonen, via den publika ntfy-servern eller en egen.
 - [Webhooks för Home Assistant och Tasker](webhooks.sv.md): låt hem- eller telefonautomation lägga till en vara eller en uppgift, med en token per integration.
+- [Webbytan i din egen webbläsare](web-workspace.sv.md): slå på den valfria webbytan, logga in en webbläsare med en engångskod och återkalla den.
 - [Kör AI-steg](ai-steps.sv.md): godkänn en plan, låt din egen Claude Code eller din egen server köra AI-stegen och granska det den skriver.
 - [En daglig rutin med automationer](daily-routine.sv.md): låt Claude skriva en automation, godkänn den i appen, kör den varje dag och ta ställning till förslagen.
 

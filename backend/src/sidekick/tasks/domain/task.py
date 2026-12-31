@@ -1,5 +1,6 @@
 """Task domain entity and lifecycle invariants."""
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime, tzinfo
@@ -82,6 +83,30 @@ class ReviewSnapshot:
     archived_at: datetime | None
 
 
+# What a review decision rests on but never sets. With the fields of `ReviewSnapshot`, a later
+# change to any of them stops an exact undo of the decision.
+_DECIDED_ON_FIELDS = (
+    "title",
+    "description",
+    "priority",
+    "last_completed_at",
+    "recurrence",
+    "domain_id",
+    "process_id",
+    "project_id",
+)
+
+
+def _canonical(value: object) -> str:
+    """A time, id or rule of a Task in the one form it has however it was read."""
+
+    if isinstance(value, datetime):
+        return value.astimezone(UTC).isoformat()
+    if isinstance(value, RecurrenceRule):
+        return json.dumps(value.to_data(), sort_keys=True)
+    return str(value)
+
+
 @dataclass(frozen=True, slots=True)
 class Task:
     id: UUID
@@ -109,6 +134,9 @@ class Task:
     not_before: datetime | None = None
     """Earliest time the work is sensible to start. Read by derivation only."""
     estimated_minutes: int | None = None
+    flexible: bool | None = None
+    """The owner's mark that the Task may move on a lighter day; None is unknown, never
+    guessed."""
     """Expected working time in whole minutes. Never aggregated in this change."""
     waiting_since: datetime | None = None
     follow_up_at: datetime | None = None
@@ -234,6 +262,7 @@ class Task:
         attention_requested: bool | UnsetType = UNSET,
         not_before: datetime | UnsetType | None = UNSET,
         estimated_minutes: int | UnsetType | None = UNSET,
+        flexible: bool | UnsetType | None = UNSET,
         waiting_since: datetime | UnsetType | None = UNSET,
         follow_up_at: datetime | UnsetType | None = UNSET,
         waiting_on_contact_id: UUID | UnsetType | None = UNSET,
@@ -270,6 +299,7 @@ class Task:
                 "attention_requested": attention_requested,
                 "not_before": not_before,
                 "estimated_minutes": estimated_minutes,
+                "flexible": flexible,
                 "waiting_since": waiting_since,
                 "follow_up_at": follow_up_at,
                 "waiting_on_contact_id": waiting_on_contact_id,
@@ -434,6 +464,19 @@ class Task:
             **{field.name: getattr(self, field.name) for field in fields(ReviewSnapshot)}
         )
 
+    def decision_content(self) -> str:
+        """Canonical text of what a review decision changes or rests on, to tell whether any of it
+        changed later. It holds the Task's words, so only a keyed digest of it may be stored.
+
+        What is left out, such as the board rank, the flexible mark and the estimate, may change
+        without standing in the way of an undo, which does not write it either.
+        """
+
+        names = (*(field.name for field in fields(ReviewSnapshot)), *_DECIDED_ON_FIELDS)
+        return json.dumps(
+            {name: getattr(self, name) for name in names}, sort_keys=True, default=_canonical
+        )
+
     def require_unchanged_since(self, applied_version: int) -> None:
         """Refuse an undo when the Task is no longer at the version the decision left it."""
 
@@ -442,17 +485,14 @@ class Task:
                 "task changed after the review decision", reason="changed_since_decision"
             )
 
-    def undo_review(
-        self, previous: ReviewSnapshot, *, applied_version: int, now: datetime
-    ) -> "Task":
+    def undo_review(self, previous: ReviewSnapshot, *, now: datetime) -> "Task":
         """Give the Task back the content it had before a review decision.
 
-        Only for a Task still at `applied_version`, the one the decision left. The version moves
+        The caller has judged that nothing the decision rests on changed since. The version moves
         forward, and so does `updated_at`, unless the review time is all that goes back (the undo
         of keep), which changes no content, as `mark_reviewed` changed none.
         """
 
-        self.require_unchanged_since(applied_version)
         values = {field.name: getattr(previous, field.name) for field in fields(ReviewSnapshot)}
         content_changed = any(
             getattr(self, name) != value

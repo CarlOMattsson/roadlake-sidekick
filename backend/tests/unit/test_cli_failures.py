@@ -136,6 +136,7 @@ def settings_stub() -> SimpleNamespace:
         license_public_key=None,
         mcp_app_locale="en",
         owner_zone=UTC,
+        web_enabled=False,
     )
 
 

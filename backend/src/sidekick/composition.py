@@ -469,7 +469,7 @@ def _create_triage(
     store = SqlTriageStore(factory, telemetry)
     clock = SystemClock()
     keys = TriageKeys.from_secret(settings.token_pepper)
-    shared = (store, TriageTaskAdapter(tasks, stores.contacts, stores.work), clock, keys)
+    shared = (store, TriageTaskAdapter(tasks, stores.contacts, stores.work, keys), clock, keys)
     return TriageServices(
         investigation=TriageInvestigationService(*shared),
         review=TriageReviewService(*shared),

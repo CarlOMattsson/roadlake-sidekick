@@ -10,6 +10,7 @@ from uuid import UUID
 from sidekick.communications.delivery import ATTEMPT_TIMEOUT, DraftView, draft_view
 from sidekick.communications.domain import (
     DraftState,
+    Editor,
     Item,
     ItemChange,
     ItemState,
@@ -70,9 +71,7 @@ class TurnReading:
             self.owner_id,
             ids,
             given_them=[i.id for i in missing if i.responsibility is Responsibility.OTHER],
-            deferred=[
-                i.id for i in missing if i.state is ItemState.DEFERRED and i.id in self.drafts
-            ],
+            deferred=[i.id for i in missing if i.state is ItemState.DEFERRED],
         )
         for item in missing:
             self.turns[item.id] = turn_of(
@@ -160,13 +159,14 @@ class TurnBoard:
         after: Item,
         change: ItemChange,
         *,
+        editor: Editor,
         now: datetime,
         correlation_id: str | None,
     ) -> bool:
         """Note what a change of a matter says about its turn; `after` is `before` when nothing of
         the matter differs. True when the matter reads differently for the notes alone."""
 
-        given = self._note_given(session, before, after, change, now, correlation_id)
+        given = self._note_given(session, before, after, change, editor, now, correlation_id)
         put_off = self._note_deferred(session, before, after, change, now, correlation_id)
         return given or put_off
 
@@ -176,12 +176,14 @@ class TurnBoard:
         before: Item,
         after: Item,
         change: ItemChange,
+        editor: Editor,
         now: datetime,
         correlation_id: str | None,
     ) -> bool:
         """Naming a side other than `other` counts even when it already stood: that is how a matter
-        is taken back after a sent reply, or ahead of the report of one. Opening a resolved matter
-        takes it back too."""
+        is taken back after a sent reply, or ahead of the report of one. The assistant takes a
+        resolved matter back by opening it too. The owner's app opens one without naming a side
+        only to undo "resolve", which puts the matter back where it stood."""
 
         responsibility = change.responsibility
         named = not isinstance(responsibility, UnsetType)
@@ -190,7 +192,7 @@ class TurnBoard:
             if before.responsibility is not Responsibility.OTHER:
                 self._record(session, before, TurnNote.GIVEN_THEM, now, correlation_id)
             return False
-        if not named and not reopened:
+        if not named and not (reopened and editor == "assistant"):
             return False
         visible = False
         if after is before or not named:
@@ -199,12 +201,18 @@ class TurnBoard:
             if facts.attempted_from is None:
                 return False
             if after is before:
-                if facts.given_me_at is not None and facts.given_me_at > facts.attempted_from:
-                    return False
                 visible = sent_stands(facts)
+                # Not noted again while it already holds. The assistant's word from before a
+                # report does not hold after it, so it is noted anew once a reply stands.
+                said = [facts.given_me_at]
+                if editor == "assistant":
+                    said.append(facts.assistant_given_me_at)
+                if not visible and any(at and at > facts.attempted_from for at in said):
+                    return False
                 if visible:
                     self.store.touch_item(session, before.owner_id, before.id, now)
-        self._record(session, before, TurnNote.GIVEN_ME, now, correlation_id)
+        note = TurnNote.GIVEN_ME if editor == "owner" else TurnNote.ASSISTANT_GIVEN_ME
+        self._record(session, before, note, now, correlation_id)
         return visible
 
     def _note_deferred(

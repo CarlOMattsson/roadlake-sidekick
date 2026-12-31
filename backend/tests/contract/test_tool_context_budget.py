@@ -138,7 +138,12 @@ CHARS_PER_TOKEN = 3.5
 # submit schema; the guide is in the start result and costs nothing here. Measured 41 347.
 # 2026-12-30: raised to 41 400 for `seen` on a submitted verdict and the two sentences that say to
 # send it back and when finish applies; measured 41 379.
-TOKEN_BUDGET = 41_400
+# 2026-12-30: raised to 41 450 for `flexible` on `create_task` and on the changes and the clear list
+# of `update_task`; `get_start`'s description was shortened to hold its new sentence about moving.
+# Measured 41 449 together with the web workspace's server.
+# 2026-12-31: raised to 41 464 for the sentence on `save_communication_items` that says what
+# opening a resolved matter does to a sent reply's wait; measured 41 464.
+TOKEN_BUDGET = 41_464
 # 2026-11-23: raised to 26 600 for `get_start`, the Start view (a 522-character description and no
 # input, about 150 tokens); measured 26 552 for the 87 model-visible tools, rounded up.
 LARGEST_LISTED = 5
@@ -278,7 +283,10 @@ GUIDE_TOOL_DESCRIPTION_CHAR_CAP = 1000
 # its chapter counts, the rows to investigate and the answer per submitted row); measured 424 431.
 # 2026-12-30: raised to 424 700 for `seen` on a batch row, `more_open_tasks` on a start and why a
 # finish was refused on a submit; measured 424 689.
-OUTPUT_SCHEMA_CHAR_CAP = 424_700
+# 2026-12-30: raised to 427 000 for a lighter day: `flexible` on a Task record (every output that
+# carries a Task) and `workload` in `get_start`'s output (the day's load and up to five offered
+# moves); measured 426 992 together with the web workspace's server.
+OUTPUT_SCHEMA_CHAR_CAP = 426_992
 # 2026-11-23: raised to 240 800 for the output of `get_start` (the insight, the suggestion, task,
 # waiting and since-last parts and the menu counts, 4 840 characters); measured 240 788 for the 87
 # model-visible tools, rounded up.

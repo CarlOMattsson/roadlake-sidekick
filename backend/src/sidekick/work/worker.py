@@ -201,10 +201,6 @@ async def run_worker(*, once: bool = False) -> bool:
         # Only the fact is logged: replay records hold request data, so their number stays out too.
         if prune_idempotency_records(store):
             LOGGER.info("idempotency records pruned")
-        # Yesterday's pace goes even if nobody opens Start; nothing about it is logged.
-        container.day_pace.prune()
-        # Health data older than a year goes, whether or not anybody reads it (ADR-018).
-        container.health.retention.prune()
 
     def run_processes() -> None:
         container.process_runs.recover_stalled_outbox()
@@ -218,6 +214,12 @@ async def run_worker(*, once: bool = False) -> bool:
         if time.monotonic() >= next_prune:
             next_prune = time.monotonic() + IDEMPOTENCY_PRUNE_SECONDS
             succeeded &= _succeeds("idempotency_prune", "idempotency prune failed", prune)
+            # Yesterday's pace goes even if nobody opens Start; nothing about it is logged.
+            pace_step = container.day_pace.prune
+            succeeded &= _succeeds("day_pace_prune", "day pace prune failed", pace_step)
+            # Health data older than a year goes, whether or not anybody reads it (ADR-018).
+            health_step = container.health.retention.prune
+            succeeded &= _succeeds("health_retention", "health retention failed", health_step)
         if time.monotonic() >= next_purge:
             next_purge = time.monotonic() + PURGE_SECONDS
             succeeded &= tend_communications(container, communications_store)

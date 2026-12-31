@@ -44,6 +44,7 @@ from sidekick.start.application.start import (
     WaitingTasks,
     priorities_block,
 )
+from sidekick.start.application.workload import PlannedRead
 from sidekick.start.domain.insights import TOP_PRIORITY_QUIET_DAYS
 from sidekick.start.domain.next_step import (
     DraftCandidate,
@@ -51,6 +52,7 @@ from sidekick.start.domain.next_step import (
     ServiceDraftCandidate,
     TaskCandidate,
 )
+from sidekick.start.domain.workload import DayLoad, MovableTask
 from sidekick.tasks.domain import TaskStatus
 from sidekick.work.application.models import WorkQuery, WorkRow
 from sidekick.work.application.steps_service import StepsService
@@ -224,6 +226,34 @@ class NextStepTasksSource:
             # The first step to do decides: when it is blocked, nothing is offered past it.
             return None if step.status is TaskStatus.BLOCKED else StepFacts(step.id, step.title)
         return None
+
+
+class PlannedDaysSource:
+    """Each day's planned Tasks and those that may move, as the Work agenda counts and picks
+    them."""
+
+    def __init__(self, work_lists: WorkListService) -> None:
+        self._work_lists = work_lists
+
+    def planned_days(self, actor: Actor, *, today: date, last_day: date, limit: int) -> PlannedRead:
+        read = self._work_lists.planned_days(actor, today=today, last_day=last_day, limit=limit)
+        return PlannedRead(
+            loads={
+                row.day: DayLoad(row.task_count, row.planned_minutes, row.unestimated_count)
+                for row in read.loads
+            },
+            movable=[
+                MovableTask(
+                    id=task.id,
+                    title=task.title,
+                    version=task.version,
+                    due_on=task.due_on,
+                    estimated_minutes=task.estimated_minutes,
+                )
+                for task in read.movable
+            ],
+            movable_count=read.movable_count,
+        )
 
 
 class NextStepMattersSource:

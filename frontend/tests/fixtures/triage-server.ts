@@ -54,7 +54,12 @@ export class TriageServer {
   /** Set to lose the answer of the next decision after it was carried out. */
   loseNextAnswer = false;
   run: Run | null;
-  readonly chapters: Chapter[];
+  chapters: Chapter[];
+  /** The runs before this one, by id. */
+  private readonly earlier = new Map<
+    string,
+    { run: Run; chapters: Chapter[] }
+  >();
   readonly notes = new Map<string, string>();
   /** Every ticket handed out and not used yet, by what it is for: a later one does not spend an earlier one. */
   private readonly tickets = new Map<string, Set<string>>();
@@ -73,8 +78,30 @@ export class TriageServer {
     return this.chapters.flatMap((chapter) => chapter.rows);
   }
 
+  /** Claude begins another run after the one that has ended; the next poll tells of it. */
+  begin(kind: keyof typeof RUNS) {
+    if (this.run)
+      this.earlier.set(this.run.id, { run: this.run, chapters: this.chapters });
+    const nth = String(this.earlier.size).padStart(8, "0");
+    const other = (id: string) => nth + id.slice(8);
+    const next = copy<Run>(RUNS[kind].get_triage_run.run);
+    this.run = { ...next, id: other(next.id) };
+    this.chapters = copy<Chapter[]>(RUNS[kind].get_triage_chapter ?? []);
+    for (const row of this.rows) row.item_id = other(row.item_id);
+    this.touch(this.run.id);
+  }
+
+  /** The run named, else the one that is under way or the latest. */
+  private runOf(id: unknown) {
+    return (
+      this.earlier.get(String(id)) ?? { run: this.run, chapters: this.chapters }
+    );
+  }
+
   row(itemId: unknown): Row {
-    const row = this.rows.find((one) => one.item_id === itemId);
+    const row = [this, ...this.earlier.values()]
+      .flatMap(({ chapters }) => chapters.flatMap((one) => one.rows))
+      .find((one) => one.item_id === itemId);
     if (!row) throw new Error(`no row ${String(itemId)}`);
     return row;
   }
@@ -84,10 +111,11 @@ export class TriageServer {
     for (const id of ids) this.changed.add(id);
   }
 
-  overview(): ToolResults["get_triage_run"] {
+  overview(runId?: unknown): ToolResults["get_triage_run"] {
+    const { run, chapters } = this.runOf(runId);
     return {
-      run: this.run && { ...this.run },
-      chapters: this.chapters.map(({ chapter, part, rows }) => {
+      run: run && { ...run },
+      chapters: chapters.map(({ chapter, part, rows }) => {
         const count = (state: Row["state"]) =>
           rows.filter((row) => row.state === state).length;
         return {
@@ -123,9 +151,10 @@ export class TriageServer {
   private answer(name: string, args: Record<string, unknown>): Answer {
     switch (name) {
       case "get_triage_run":
-        return this.told(this.overview(), []);
+        return this.told(this.overview(args.run_id), []);
       case "get_triage_chapter": {
-        const page = this.chapters.find(
+        const { run, chapters } = this.runOf(args.run_id);
+        const page = chapters.find(
           (one) =>
             one.chapter === args.chapter && one.part === (args.part ?? 1),
         );
@@ -133,7 +162,7 @@ export class TriageServer {
         const group = args.surface === "desktop" ? this.groupOf(page) : null;
         const surface = args.surface ?? "other";
         return this.told(
-          { ...page, run: this.run, group, surface },
+          { ...page, run, group, surface },
           page.rows,
           group ? [`approve_triage_group.desktop:${group.digest}`] : [],
         );

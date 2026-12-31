@@ -136,3 +136,29 @@ def test_the_tracked_polls_are_bounded_and_keep_the_device_that_is_still_polling
         # Still remembered as spent, however many others have come and gone.
         assert polls.take(waiting) is not None
     assert len(polls._requests) <= MAX_TRACKED_REQUESTS  # pyright: ignore[reportPrivateUsage]
+
+
+def test_without_a_total_limit_every_new_address_gets_in_and_with_one_it_does_not() -> None:
+    open_ended = PairingBudget(5, 10, 0, clock=Clock())
+    assert all(open_ended.admit(f"198.51.100.{n}") for n in range(100))
+
+    clock = Clock()
+    capped = PairingBudget(5, 10, 2, clock=clock, total_limit=30)
+    admitted = [capped.admit(f"198.51.100.{n}") for n in range(100)]
+    assert sum(item is not None for item in admitted) == 32  # the total and the reserve
+    assert capped.admit("203.0.113.1") is None
+    assert capped.retry_after("203.0.113.1") >= 1
+    clock.now += 60
+    assert capped.admit("203.0.113.1") is not None
+
+
+def test_a_success_and_a_refusal_give_the_total_limit_nothing_to_keep() -> None:
+    budget = PairingBudget(5, 10, 0, clock=Clock(), total_limit=3)
+    for _ in range(20):
+        reservation = budget.admit("203.0.113.1")
+        assert reservation is not None
+        reservation.refund()
+    assert all(budget.admit(f"198.51.100.{n}") for n in range(3))
+    # Refused by the total: the client's own budget is not charged for it.
+    assert all(budget.admit("203.0.113.1") is None for _ in range(10))
+    assert budget._clients["203.0.113.1"].available() == 5

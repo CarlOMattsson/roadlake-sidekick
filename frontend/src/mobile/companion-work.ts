@@ -45,6 +45,7 @@ export const TASK_EDIT_KEYS = [
   "process_id",
   "domain_id",
   "priority",
+  "flexible",
 ] as const;
 
 /** The Project fields the edit route takes; the rest (tags, the definition of done, the domain) go through the gateway. */
@@ -169,6 +170,8 @@ export function planWorkWrite(
   const text = (value: unknown): string =>
     typeof value === "string" ? value : h.invalid();
   const id = (value: unknown): string => h.uuidOf(value);
+  const flag = (value: unknown): boolean =>
+    typeof value === "boolean" ? value : h.invalid();
   /** `kinds` converts a given field; null is kept (it clears) only for the keys in `nullable`. */
   const fields = (
     source: Args,
@@ -230,8 +233,16 @@ export function planWorkWrite(
           project_id: id,
           process_id: id,
           domain_id: id,
+          flexible: flag,
         },
-        ["description", "due_at", "project_id", "process_id", "domain_id"],
+        [
+          "description",
+          "due_at",
+          "project_id",
+          "process_id",
+          "domain_id",
+          "flexible",
+        ],
       );
       return write(
         `/companion/v1/tasks/${taskId}/update`,

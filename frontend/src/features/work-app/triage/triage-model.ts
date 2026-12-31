@@ -30,6 +30,10 @@ export const leftIn = (tally: TriageTally): number =>
 export const decidedIn = (run: TriageRun): number =>
   run.approved + run.changed + run.rejected;
 
+/** The owner or time has ended the run: nothing in it is decided any more, and Claude may begin another. */
+export const isOver = (run: TriageRun): boolean =>
+  run.state !== "investigating" && run.state !== "ready";
+
 /** The choices of "change", in the order of their digits 1 to 7. */
 export const FINAL_VERDICTS: readonly FinalVerdict[] = [
   "done",

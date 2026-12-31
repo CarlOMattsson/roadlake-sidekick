@@ -18,6 +18,7 @@ import {
 import { isStandInId } from "./use-queued-records";
 import {
   dropDraft,
+  hasWords,
   putDraft,
   useJournalDrafts,
   type EntryValues,
@@ -225,7 +226,7 @@ export function useDayWrite({
       throw new Error("The save could not be checked");
     if (found === "not_done") {
       // Discarded meanwhile: nothing is left to save again, so nothing is kept.
-      if (!drafts.some((draft) => draft.date === date))
+      if (!drafts.some((draft) => draft.date === date && hasWords(draft)))
         forgetWrite(NEW_ENTRY, date);
       return "missing";
     }

@@ -57,6 +57,7 @@ from typing import TextIO
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
+from sidekick.companion import browser_cli
 from sidekick.companion.pairing_requests import (
     WINDOW_TTL,
     PairingRequestGone,
@@ -640,6 +641,7 @@ def build_parser() -> argparse.ArgumentParser:
     revoke = commands.add_parser("revoke", help="revoke one companion device")
     revoke.add_argument("--device-id", type=UUID, required=True, help="the device to revoke")
     revoke.add_argument("--user-id", type=UUID, help=USER_ID_HELP)
+    browser_cli.add_commands(commands.add_parser, USER_ID_HELP)
     return parser
 
 
@@ -675,6 +677,7 @@ def run(
     *,
     stdin: TextIO | None = None,
     zone: tzinfo = UTC,
+    web: browser_cli.WebAccess | None = None,
 ) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -687,6 +690,10 @@ def run(
         user_id = args.user_id or _only_active_owner(store)
     except ValueError as error:
         parser.error(str(error))
+    if args.command in browser_cli.COMMANDS:
+        return browser_cli.run_command(
+            args, parser, auth, user_id, web, out, notice or sys.stderr, locale
+        )
     if args.command in ("open", "approve"):
         desk = _RequestDesk(
             PairingRequestService(store, auth), user_id, out, notice or sys.stderr, locale
@@ -901,6 +908,10 @@ def _run_from_settings() -> int:
         create_auth_service(factory, settings),
         locale=settings.mcp_app_locale,
         zone=settings.owner_zone,
+        web=browser_cli.WebAccess(
+            enabled=settings.web_enabled,
+            origin=settings.web_origin_list[0].origin if settings.web_enabled else "",
+        ),
     )
 
 

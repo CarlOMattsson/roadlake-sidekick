@@ -4,10 +4,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi import FastAPI
@@ -22,6 +23,8 @@ pytestmark = pytest.mark.integration
 
 BASE = "/companion/v1/health"
 SOURCE = "com.example.watch"
+# The zone of the instance under test. The server counts days there, so the test does too.
+OWNER_ZONE = "UTC"
 
 
 class Phone:
@@ -59,7 +62,8 @@ class Phone:
 
 
 def day(ago: int = 0) -> str:
-    return (date.today() - timedelta(days=ago)).isoformat()
+    today = datetime.now(ZoneInfo(OWNER_ZONE)).date()
+    return (today - timedelta(days=ago)).isoformat()
 
 
 def row(ago: int = 1, value: int = 420, **fields: Any) -> dict[str, Any]:
@@ -80,7 +84,7 @@ def refused(answer: Any, reason: str) -> None:
 
 @pytest.fixture
 def instance(tmp_path: Path) -> Iterator[tuple[FastAPI, TestClient, UUID, Phone]]:
-    app = companion_app(state_directory=tmp_path, owner_timezone="UTC")
+    app = companion_app(state_directory=tmp_path, owner_timezone=OWNER_ZONE)
     user_id = owner(app)
     with TestClient(app) as client:
         yield app, client, user_id, Phone(client, paired_token(client, app, user_id))

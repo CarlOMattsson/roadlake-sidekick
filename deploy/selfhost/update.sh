@@ -90,14 +90,14 @@ LABEL_MIN_FROM="io.sidekick.min-upgrade-from"
 # to this script; it needs the host's python3. Its exit status and output are read here, nothing is decided in bash.
 POLICY_PY="$SCRIPT_DIR/update_policy.py"
 policy() { python3 -I "$POLICY_PY" "$@"; }
-# Every Sidekick worker that runs from the api image, as "profile:service" (see compose.yaml; an empty profile
+# Every Sidekick worker (and the browser workspace) that runs from the api image, as "profile:service" (see compose.yaml; an empty profile
 # means the service runs by default, with no profile). This is the one
 # list the updater uses to find which are running, stop them before the migration, start them again with the new
 # (or, on rollback, the previous) image and keep them stopped when a manual restore is needed. A new worker
 # service in compose.yaml is added here and nowhere else. ntfy, caddy and hindsight are other images, not touched
 # (start_api only recreates a running caddy, so that it picks up the current network configuration, and only starts an
 # existing Hindsight container for the memory worker).
-WORKERS=(":automation-worker" "backup:backup" "push:push" "memory:memory-worker" "ai:ai-worker")
+WORKERS=(":automation-worker" "backup:backup" "push:push" "memory:memory-worker" "ai:ai-worker" "web:web")
 # Run inside the api container; exit 0 = ready. The api healthcheck in compose.yaml holds the same code (a test
 # keeps them equal). 1) The running api process must answer HTTP within 10 s: 2xx, or the intended 404 (the public
 # surface hides /health/* in github_oauth mode); any other status (500, 503, ...) or a hung process fails. 2) If this image has the readiness

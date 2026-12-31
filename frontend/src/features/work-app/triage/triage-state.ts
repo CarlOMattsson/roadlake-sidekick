@@ -76,6 +76,8 @@ export type TriageState = {
   /** The rows wait for their page before the focus can go to them. */
   focusOnPage?: boolean;
   made: readonly Made[];
+  /** A newer run than the ended one shown, which the owner is offered while they are in the middle of the old one. */
+  newer?: TriageOverview;
   /** The group the owner looks at before it is approved; it stands in place of the section's rows. */
   group?: GroupLook;
   /** What taking a group back met, told over the section's rows. */
@@ -127,6 +129,7 @@ export function standsOn(state: TriageState): string {
     state.changing?.form,
     state.group?.step,
     state.focus.n,
+    state.newer?.run?.id,
     read,
     rowsOf(state).map((one) => [one.item_id, one.digest, one.state]),
   ]);
@@ -226,7 +229,13 @@ export function withOverview(
     // A run that is no longer open for decisions has no group to look at.
     ...(overview.run?.state === "ready" ? {} : { group: undefined }),
     ...(other
-      ? { pages: new Map(), details: {}, made: [], notice: undefined }
+      ? {
+          pages: new Map(),
+          details: {},
+          made: [],
+          notice: undefined,
+          newer: undefined,
+        }
       : {}),
   };
 }

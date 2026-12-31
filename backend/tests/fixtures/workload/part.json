@@ -1,0 +1,37 @@
+{
+  "today": {
+    "task_count": 3,
+    "planned_minutes": 60,
+    "unestimated_count": 1
+  },
+  "movable_count": 2,
+  "proposals": [
+    {
+      "task_id": "00000000-0000-0000-0000-000000000001",
+      "title": "Sort the receipts",
+      "version": 4,
+      "estimated_minutes": 45,
+      "current_date": "2026-11-22",
+      "proposed_date": "2026-11-25",
+      "destination": {
+        "task_count": 0,
+        "planned_minutes": 0,
+        "unestimated_count": 0
+      }
+    },
+    {
+      "task_id": "00000000-0000-0000-0000-000000000002",
+      "title": "Water the plants",
+      "version": 1,
+      "estimated_minutes": null,
+      "current_date": "2026-11-23",
+      "proposed_date": "2026-11-26",
+      "destination": {
+        "task_count": 0,
+        "planned_minutes": 0,
+        "unestimated_count": 0
+      }
+    }
+  ],
+  "capped": false
+}

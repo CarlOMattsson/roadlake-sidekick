@@ -278,6 +278,9 @@ export const triageEn: TriageLabels = {
   newer: "The row has changed since you read it.",
   showNewer: "Show what is new",
   newerFirst: "The row has changed. Read what is new before you decide.",
+  newerRun: "There is a newer review",
+  showNewerRun: "Open it",
+  newRunShown: "A newer review is shown",
   lostUnsureGroup:
     "It is uncertain whether your last decision about the group was saved. The chapter is read again when the contact is back.",
   lost: "No contact with Sidekick",

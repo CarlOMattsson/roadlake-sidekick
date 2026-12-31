@@ -257,6 +257,9 @@ export const approvalEn = {
   openSent: "Open the sent message",
   openFailed: "The link couldn’t be opened from here.",
   /** A draft that was opened again while an earlier attempt is not settled, or turned out to be sent. */
+  /** A reply discarded while nobody knew whether it went. */
+  discardedUnknownBody: (service: string) =>
+    `You discarded the draft, but the reply may have been sent. Check ${service} before you write to them again.`,
   earlierTitle: "An earlier attempt is unclear",
   earlierBody: (service: string) =>
     `Check ${service} to see if the reply is already there. Nothing more can be sent or saved as a draft until that is settled.`,
@@ -504,6 +507,8 @@ export const approvalSv: ApprovalLabels = {
   reopening: "Öppnar…",
   openSent: "Öppna det skickade",
   openFailed: "Länken gick inte att öppna härifrån.",
+  discardedUnknownBody: (service) =>
+    `Du kasserade utkastet, men svaret kan ha skickats. Titta i ${service} innan du skriver till dem igen.`,
   earlierTitle: "Ett tidigare försök är oklart",
   earlierBody: (service) =>
     `Titta i ${service} om svaret redan finns där. Inget mer kan skickas eller läggas som utkast förrän det är utrett.`,

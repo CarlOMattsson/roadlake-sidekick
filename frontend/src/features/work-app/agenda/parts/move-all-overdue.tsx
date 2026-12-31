@@ -4,6 +4,7 @@ import { errorLabelsFor } from "../../../mcp-apps/ui/states";
 import type { WorkLabels } from "../../shared/labels";
 import { shortTitle } from "../agenda-undo";
 import type { MoveAllPartial } from "./use-agenda-bulk";
+import { heldOff } from "../../shared/held-off";
 
 /**
  * `moveAllOverdue` at the foot of the Overdue group. A tap moves at once and asks nothing first: the move can be undone,
@@ -33,7 +34,7 @@ export function MoveAllOverdue({
     <button
       type="button"
       className="work-agenda-move-all sk-action-row"
-      disabled={disabled}
+      {...heldOff(disabled)}
       onClick={onMove}
     >
       <ArrowRightIcon />
@@ -94,7 +95,7 @@ export function MoveAllResult({
       <button
         type="button"
         className="work-agenda-move-all work-agenda-move-undo sk-action-row"
-        disabled={disabled}
+        {...heldOff(disabled)}
         onClick={onUndo}
       >
         <ArrowRightIcon />

@@ -18,6 +18,33 @@ WorkRecord = Domain | Process | Project | Task | Step | Action
 """Any one record the Work list can name."""
 
 
+class PlannedDayLoad(NamedTuple):
+    """How much is planned for one day: its open Tasks, their estimates and those without one."""
+
+    day: date
+    task_count: int
+    planned_minutes: int
+    unestimated_count: int
+
+
+class MovableTask(NamedTuple):
+    """A flexible Task that nothing holds to its day."""
+
+    id: UUID
+    title: str
+    version: int
+    due_on: date
+    estimated_minutes: int | None
+
+
+class PlannedDays(NamedTuple):
+    loads: list[PlannedDayLoad]
+    """One per day that has a Task; every day before today is counted as today."""
+    movable: list[MovableTask]
+    """The one that can best wait first, at most as many as were asked for."""
+    movable_count: int
+
+
 # The closed filter, sort and grouping vocabulary of the Work list. These are plain aliases (not
 # `type` statements) so that tool and query schemas inline the values instead of referencing them.
 WorkAttention = Literal["all", "requested"]

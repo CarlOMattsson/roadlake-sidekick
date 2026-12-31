@@ -99,6 +99,11 @@ export type SidekickShellProps = {
    */
   onRoom?: (room: RoomId) => void;
   /**
+   * Told whether any layer holds edits that are not saved (useUnsavedGuard), at mount and at every change, for a host
+   * that can leave the rooms by itself. The MCP entry does not pass it.
+   */
+  onUnsaved?: (holds: boolean) => void;
+  /**
    * A host that was away for a while (the Android app came back to the foreground) raises this number. Every layer then
    * counts as hidden for more than a minute: the one shown reads again in place at once, the others when they are shown.
    * The value at mount is not a request. The MCP entry does not pass it.

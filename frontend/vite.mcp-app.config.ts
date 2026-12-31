@@ -87,7 +87,12 @@ const apps = {
 // re-reads, the App Tools and the card), in both languages; measured 499 871 bytes, 488.2 KiB.
 // 2026-12-30: 490 KiB to 497 KiB for approving many rows of a triage run at once (the page to look at, the question, a
 // group that was stopped, its undo and the check of the device), in both languages; measured 507 282 bytes, 495.4 KiB.
-const GZIP_BUDGET_BYTES = 497 * 1024;
+// 2026-12-31: 497 KiB to 500 KiB for a review that follows an ended run to the next one, keeps the focus through a reread
+// and reads a row's text again when the contact is back (measured 509 335 bytes, 497.4 KiB).
+// 2026-12-31: 497 KiB to 499 KiB for the lighter day on Start (the day's load, one task that could move, its Undo) and
+// "Kan flyttas" in the task's form, in both languages; measured 510 501 bytes, 498.5 KiB.
+// Together with the line above: 503 KiB.
+const GZIP_BUDGET_BYTES = 503 * 1024;
 type AppName = keyof typeof apps;
 
 const LOCALES = ["sv", "en"] as const;

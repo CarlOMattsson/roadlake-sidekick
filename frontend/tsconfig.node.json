@@ -14,10 +14,12 @@
     "vite.mcp-app-alias.ts",
     "vitest.mcp-app-preact.config.ts",
     "vite.mobile.config.ts",
+    "vite.web.config.ts",
     "vite.license-banner.ts",
     "capacitor.config.ts",
     "playwright.mcp-app.config.ts",
     "playwright.mobile-audit.config.ts",
+    "playwright.web.config.ts",
     "playwright.real-backend.config.ts"
   ]
 }

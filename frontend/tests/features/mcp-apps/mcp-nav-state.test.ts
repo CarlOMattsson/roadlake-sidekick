@@ -141,6 +141,40 @@ it("pushEntry cuts the stack back to a place that is already in it (A, B, A is A
   expect(state.stacks.journal.map((e) => e.id)).toEqual(["c1"]);
 });
 
+const matter = (id: string): NavEntry => ({
+  room: "communications",
+  view: ROOT_VIEW,
+  id,
+  data: { focus_item_id: id },
+});
+const matters = (state: NavState) =>
+  state.stacks.journal.map((layer) => layer.id);
+
+// The Communications room moves between matters inside its layer, so a layer named for one may show another: a link
+// to a matter is always a step of its own, and Back leads to the view it was followed from.
+it("pushEntry takes a Communications matter as a new step, on top and further down", () => {
+  const first = pushEntry(journalDay(), matter("a"));
+  expect(matters(pushEntry(first, matter("a")))).toEqual(["a", "a"]);
+  const above = pushEntry(first, contact("c1"));
+  expect(matters(pushEntry(above, matter("a")))).toEqual(["a", "c1", "a"]);
+  // The layers in between keep the loop rule, so going to and fro does not grow the stack.
+  const back = pushEntry(pushEntry(above, matter("a")), contact("c1"));
+  expect(matters(back)).toEqual(["a", "c1"]);
+});
+
+it.each([
+  ["a contact", contact("c1")],
+  ["a journal entry", entry("e1")],
+  ["a library item", { room: "library", view: "item", id: "i1" }],
+  ["a triage run", { room: "work", view: "triage", id: "r1" }],
+  ["the Communications queue", { room: "communications", view: ROOT_VIEW }],
+] as const)("pushEntry still keeps one layer of %s", (_, place: NavEntry) => {
+  const first = pushEntry(journalDay(), place);
+  expect(pushEntry(first, { ...place })).toBe(first);
+  const above = pushEntry(first, task("t1"));
+  expect(pushEntry(above, { ...place }).stacks.journal).toEqual([place]);
+});
+
 it("pushEntry with replace swaps the top layer, and pushes when the stack is empty", () => {
   let state = pushEntry(journalDay(), entry("d1"));
   state = pushEntry(state, entry("e2"), { replace: true });

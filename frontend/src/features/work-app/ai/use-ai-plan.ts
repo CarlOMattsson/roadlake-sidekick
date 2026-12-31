@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { useToolSupport } from "../../mcp-apps/tool-support";
 import { useMounted } from "../../mcp-apps/ui/use-mounted";
+import type { TaskStepList } from "../tasks/use-task-changed";
 import { useSingleFlight } from "../shared/use-single-flight";
 import {
   writeFailure,
@@ -47,16 +48,16 @@ export type PlanComparison = {
 
 /**
  * A Task's plan for AI steps, read while the Task is marked as possible with AI and the host answers get_ai_plan. The
- * plan is read again when the Task's version moves (an edit can change what the owner approves), when a run is
- * reviewed, and on Try again; a re-read keeps the plan on screen until the answer comes. `approve` sends exactly the
- * digest and the task cap the view shows; a retry of the same click keeps its key. While the server holds a run (queued or running) the
- * plan is read again in the background, so its result turns up to review without a new message to Claude; the reads
- * stop when no run is under way or the view closes. `write` is the owner writing the plan by hand, where there is no
- * Claude to ask (use-ai-plan-write.ts); `onTaskChanged` reads the Task again, because writing a plan marks it as
- * possible with AI. A plan that waits for approval and arrives with other content than the owner read
- * (plan-review.ts) cannot be approved until the owner has seen the change (`showChange`); the change then stays
- * listed until the plan is approved. An approval whose answer differs from the version approved (a change while the
- * phone asked for its screen lock) is `moved`, never `approved`.
+ * plan is read again when the Task's version moves (an edit can change what the owner approves), when a Step in the
+ * Task's list changes (`stepsListed`), when a run is reviewed, and on Try again; a re-read keeps the plan on screen
+ * until the answer comes. `approve` sends exactly the digest and the task cap the view shows; a retry of the same click
+ * keeps its key. While the server holds a run (queued or running) the plan is read again in the background, so its
+ * result turns up to review without a new message to Claude; the reads stop when no run is under way or the view
+ * closes. `write` is the owner writing the plan by hand, where there is no Claude to ask (use-ai-plan-write.ts);
+ * `onTaskChanged` reads the Task again, because writing a plan marks it as possible with AI. A plan that waits for
+ * approval and arrives with other content than the owner read (plan-review.ts) cannot be approved until the owner has
+ * seen the change (`showChange`); the change then stays listed until the plan is approved. An approval whose answer
+ * differs from the version approved (a change while the phone asked for its screen lock) is `moved`, never `approved`.
  */
 export function useAiPlan(
   transport: WorkTransport,
@@ -207,6 +208,22 @@ export function useAiPlan(
   }, [read, taskId, task?.version, reads, transport, mounted, see]);
 
   const reload = useCallback(() => setReads((n) => n + 1), []);
+
+  // The Steps as the Task's own list last told them. Another one, or another version of one, is a change the plan on
+  // screen does not show yet, whoever made it: a Step's writes leave the Task's version as it was.
+  const listed = useRef<{ taskId?: string; steps: string }>(undefined);
+  function stepsListed(list: TaskStepList | undefined) {
+    if (!list || list.reading) return;
+    const steps = JSON.stringify(
+      list.steps.map((step) => [step.id, step.version]),
+    );
+    const before = listed.current;
+    listed.current = { taskId, steps };
+    if (!read || before?.taskId !== taskId || before?.steps === steps) return;
+    // A read in the background keeps the plan on screen; before the first answer there is none to keep.
+    if (phase === "ready") refresh();
+    else reload();
+  }
   const retry = useCallback(() => {
     setPhase("loading");
     setReads((n) => n + 1);
@@ -318,6 +335,8 @@ export function useAiPlan(
     /** What changed since the owner read or approved the plan, while it differs; undefined when nothing is known to. */
     comparison,
     reviewed,
+    /** Told what the Task's Step list holds, so that the plan follows a change made there. */
+    stepsListed,
     byStep,
     stepsKey,
     server,

@@ -108,6 +108,7 @@ async function open(
     note?: string | null;
     /** The matter cannot be read at first: there is none to wait for, and the whole page is handed back. */
     unreadable?: boolean;
+    sendMessage?: (text: string) => Promise<boolean>;
   } = {},
 ) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
@@ -151,6 +152,7 @@ async function open(
       initial={queue(links)}
       resultId={1}
       transport={transport}
+      sendMessage={options.sendMessage}
     />,
   );
   const user = userEvent.setup();
@@ -723,6 +725,94 @@ describe("the matter's ⋯, chips and answers", () => {
     expect(
       within(matter).getByRole("button", { name: "Öppna igen" }),
     ).toBeTruthy();
+  });
+
+  it.each([
+    ["other", "me"],
+    ["shared", "shared"],
+  ])(
+    "gives a resolved matter back to the owner on Öppna igen (%s becomes %s), and Ångra restores it",
+    async (responsibility, named) => {
+      const resolved = {
+        state: "resolved",
+        resolved_at: "2026-12-15T09:40:00Z",
+        responsibility,
+      };
+      const { calls, user, matter } = await open(NO_LINKS, {
+        get_communication_item: () => ({
+          item: { ...row(NO_LINKS, 2, resolved), note: null },
+          drafts: [],
+        }),
+        save_communication_items: saved(NO_LINKS, { responsibility: named }),
+      });
+      await user.click(
+        within(matter).getByRole("button", { name: "Öppna igen" }),
+      );
+      await waitFor(() => expect(saves(calls)).toHaveLength(1));
+      expect(saves(calls)[0]?.args.items).toEqual([
+        expect.objectContaining({
+          changes: { state: "open", responsibility: named },
+        }),
+      ]);
+      await user.click(
+        await within(matter).findByRole("button", { name: "Ångra" }),
+      );
+      await waitFor(() => expect(saves(calls)).toHaveLength(2));
+      expect(saves(calls)[1]?.args.items).toEqual([
+        expect.objectContaining({
+          changes: { state: "resolved", responsibility },
+        }),
+      ]);
+    },
+  );
+
+  it("warns that a discarded reply of unknown outcome may have been sent, and asks Claude to check", async () => {
+    const sendMessage = vi.fn(() => Promise.resolve(true));
+    const { user, matter } = await open(
+      NO_LINKS,
+      {
+        get_communication_item: () => ({
+          item: {
+            ...row(NO_LINKS, 1, {
+              turn: "me",
+              turn_reason: "delivery_unknown",
+            }),
+            note: null,
+          },
+          drafts: [
+            draftRecord({
+              state: "cancelled",
+              closed_at: "2026-12-11T09:20:00Z",
+              destination: {
+                label: "Anna",
+                provider: "gmail",
+                account_label: null,
+                delivery_mode: "send",
+              },
+              deliveries: [
+                {
+                  id: "019f1000-0000-7000-8000-00000000f001",
+                  outcome: "unknown",
+                  started_at: "2026-12-11T09:00:00Z",
+                  outcome_at: "2026-12-11T09:10:00Z",
+                  drafted_at: null,
+                  error_code: null,
+                  evidence: null,
+                  message: null,
+                },
+              ],
+            }),
+          ],
+        }),
+      },
+      { sendMessage },
+    );
+    expect(matter.textContent).toContain("Det är oklart om svaret skickades");
+    expect(matter.textContent).toContain("Titta i Gmail");
+    await user.click(
+      within(matter).getByRole("button", { name: "Be Claude kontrollera" }),
+    );
+    expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining(itemId));
   });
 
   it("says that the reply is sent and since when it waits, and offers what comes next", async () => {

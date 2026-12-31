@@ -268,6 +268,9 @@ uv run --project backend python -m sidekick.companion.cli <command> [arguments]
 | [`approve`](#sidekick-companion-approve) | Show the device that asked with this code and, after a yes, pair it. |
 | [`list`](#sidekick-companion-list) | List the owner's companion devices. |
 | [`revoke`](#sidekick-companion-revoke) | Revoke one companion device. |
+| [`pair-browser`](#sidekick-companion-pair-browser) | Create a 10-minute, single-use sign-in code for the web workspace. |
+| [`list-browsers`](#sidekick-companion-list-browsers) | List the signed-in browsers. |
+| [`revoke-browser`](#sidekick-companion-revoke-browser) | Sign one browser out. |
 
 ### `sidekick-companion pair`
 
@@ -328,6 +331,32 @@ Revoke one companion device.
 | Argument | Value | Required | Notes |
 | --- | --- | --- | --- |
 | `--device-id` | `DEVICE_ID` | yes | The device to revoke. |
+| `--user-id` | `USER_ID` | no | The owner; default is the only active owner. |
+
+### `sidekick-companion pair-browser`
+
+Create a 10-minute, single-use sign-in code for the web workspace.
+
+| Argument | Value | Required | Notes |
+| --- | --- | --- | --- |
+| `--label` | `LABEL` | no | A name for this browser, e.g. Kitchen laptop. |
+| `--user-id` | `USER_ID` | no | The owner; default is the only active owner. |
+
+### `sidekick-companion list-browsers`
+
+List the signed-in browsers.
+
+| Argument | Value | Required | Notes |
+| --- | --- | --- | --- |
+| `--user-id` | `USER_ID` | no | The owner; default is the only active owner. |
+
+### `sidekick-companion revoke-browser`
+
+Sign one browser out.
+
+| Argument | Value | Required | Notes |
+| --- | --- | --- | --- |
+| `--session-id` | `SESSION_ID` | yes | From list-browsers. |
 | `--user-id` | `USER_ID` | no | The owner; default is the only active owner. |
 
 ## `sidekick-webhooks`

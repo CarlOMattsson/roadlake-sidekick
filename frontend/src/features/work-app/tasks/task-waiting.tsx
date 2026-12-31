@@ -37,8 +37,8 @@ type Panel = "who" | "actions" | undefined;
  * get_task carries only the id, so the name is read from the Contact. A Contact picked here is known at once. Null while
  * unknown, or when the Contact cannot be read, which the line says as "someone".
  */
-function useWaitingName(
-  transport: WorkTransport,
+export function useWaitingName(
+  transport: WorkTransport | undefined,
   id: string | null,
   known: string | null | undefined,
   picked: WorkContact | undefined,
@@ -46,7 +46,7 @@ function useWaitingName(
   const [read, setRead] = useState<{ id: string; name: string }>();
   const wanted = id && !known && picked?.id !== id ? id : undefined;
   useEffect(() => {
-    if (!wanted) return;
+    if (!wanted || !transport) return;
     let current = true;
     transport.getContactContext(wanted).then(
       (context) => {

@@ -41,6 +41,7 @@ def create_task_structured(
     due_at: datetime | date | None = None,
     not_before: datetime | None = None,
     estimated_minutes: int | None = None,
+    flexible: bool | None = None,
     tags: Sequence[str] = (),
     correlation_id: str | None = None,
 ) -> TaskOutput:
@@ -64,6 +65,7 @@ def create_task_structured(
         due_at=end_of_day_due_at(due_at, container.settings.owner_zone),
         not_before=not_before,
         estimated_minutes=estimated_minutes,
+        flexible=flexible,
         tags=tuple(tags),
         contact_ids=tuple(contact_ids),
         correlation_id=correlation_id,

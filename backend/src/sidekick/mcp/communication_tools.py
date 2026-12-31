@@ -115,12 +115,12 @@ ITEM_DESCRIPTION = (
     "journal or draft. Use the versions as expected_version when saving. Read-only."
 )
 SAVE_ITEMS_DESCRIPTION = (
-    "Create (leave out item_id) or change (item_id and expected_version) 1 to 10 tracked "
-    "matters: title, a work note in your own words (never pasted message text), attention, "
-    "responsibility (me when they answer), state (deferred with deferred_until, resolved with "
-    "resolution), follow_up_on, links. For Slack, Gmail, Outlook or Teams: source_kind, "
-    "account_label, source_reference (a pointer). Max 3 state moves; one bad row fails all. "
-    + CLEAR_SENTENCE
+    "Create or change (item_id and expected_version) 1 to 10 tracked matters: title, a work "
+    "note in your own words (never pasted message text), attention, responsibility (me when "
+    "they answer), state (deferred with deferred_until, resolved with resolution), follow_up_on, "
+    "links. For Slack, Gmail, Outlook or Teams: source_kind, account_label, source_reference. "
+    "Opening a resolved one ends a sent reply's wait unless you send responsibility other. Max 3 "
+    "state moves; one bad row fails all. " + CLEAR_SENTENCE
 )
 SAVE_DRAFT_DESCRIPTION = (
     "Write the reply draft of a matter: item_id creates it or changes the open one, draft_id "
