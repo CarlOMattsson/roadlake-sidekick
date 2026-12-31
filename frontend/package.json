@@ -28,7 +28,7 @@
   "dependencies": {
     "@capacitor/android": "8.6.2",
     "@capacitor/app": "8.1.2",
-    "@capacitor/core": "8.6.2",
+    "@capacitor/core": "9.2.1",
     "preact": "11.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
