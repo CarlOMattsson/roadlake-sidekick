@@ -28,7 +28,7 @@
     "test:mobile-audit": "playwright test --config playwright.mobile-audit.config.ts"
   },
   "dependencies": {
-    "@capacitor/android": "8.6.2",
+    "@capacitor/android": "9.2.1",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.2",
     "preact": "11.3.0",
