@@ -58,13 +58,28 @@ type WrittenRecord = {
 /** A save as it was sent, before its key. */
 type Save = { kind: Kind; tool: string; args: Record<string, unknown> };
 /** With the key it went out under: a retry sends that one, whatever other sheets have saved meanwhile. */
-type SentSave = Save & { key: string };
+type SentSave = Save & { signature: string; key: string };
 
 /**
- * The key of the last save not known to be made. It outlives the sheet: closed while the outcome was open, the same text
- * shared and saved again is still the same save. The open sheet holds its own key too.
+ * The keys of the saves whose outcome is not known, by what was sent. They outlive the sheet: closed while the outcome
+ * was open, the same text shared and saved again is still the same save, whatever was saved in between. The open sheet
+ * holds its own key too. In memory only; past the limit the one tried longest ago is dropped.
  */
-let pendingKey: PendingKey | undefined;
+const pendingKeys = new Map<string, PendingKey>();
+const PENDING_MAX = 20;
+
+function holdKey(pending: PendingKey) {
+  // Set anew, so that the order of the map is the order of the last tries.
+  pendingKeys.delete(pending.signature);
+  pendingKeys.set(pending.signature, pending);
+  if (pendingKeys.size > PENDING_MAX)
+    pendingKeys.delete(pendingKeys.keys().next().value!);
+}
+
+/** The save is made, or surely is not: the same text saved again is a new save. A later key for it is left alone. */
+function dropKey({ signature, key }: PendingKey) {
+  if (pendingKeys.get(signature)?.key === key) pendingKeys.delete(signature);
+}
 
 /** The words for a save whose outcome is open. */
 const OPEN_LINE = {
@@ -219,16 +234,18 @@ export function ShareSheet({
     let sent = open;
     if (!sent) {
       const next = toSend(trimmed);
-      pendingKey = keyFor(pendingKey, JSON.stringify([next.tool, next.args]));
-      sent = { ...next, key: pendingKey.key };
+      const signature = JSON.stringify([next.tool, next.args]);
+      sent = { ...next, ...keyFor(pendingKeys.get(signature), signature) };
     }
-    const { key } = sent;
+    // An earlier try of this very save got no answer, in this sheet or in one since closed.
+    const unsettled = open !== undefined || pendingKeys.has(sent.signature);
+    holdKey({ signature: sent.signature, key: sent.key });
     try {
       const written = await transport.call<WrittenRecord>(sent.tool, {
         ...sent.args,
-        idempotency_key: key,
+        idempotency_key: sent.key,
       });
-      if (pendingKey?.key === key) pendingKey = undefined;
+      dropKey(sent);
       onSaved?.();
       if (!mounted.current) return;
       onSaving?.(false);
@@ -239,12 +256,13 @@ export function ShareSheet({
       );
       setPhase("saved");
     } catch (cause) {
+      // After an open outcome only a refusal of the request itself settles it: the same request was refused then too.
+      const refused =
+        cause instanceof HostToolError && cause.code === "validation_error";
+      if (refused || (!unsettled && !maybeConnection(cause))) dropKey(sent);
       if (!mounted.current) return;
       onSaving?.(false);
-      // After an open outcome only a refusal of the request itself settles it: the same request was refused then too.
-      const settled = open
-        ? cause instanceof HostToolError && cause.code === "validation_error"
-        : !maybeConnection(cause);
+      const settled = open ? refused : !maybeConnection(cause);
       setOpen(settled ? undefined : sent);
       setFailure({ cause });
       setPhase("editing");

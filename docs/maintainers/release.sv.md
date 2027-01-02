@@ -166,7 +166,7 @@ release, så en patch som lägger till en contract-migrering kan inte heller dek
    alla låsfiler, Gradle-låsfilerna inklusive), avbildsskanningen (`tools/image-scan.sh`: API-avbilden byggd från denna utcheckning, skannad med
    den Trivy-version som är fastnålad i `tools/ci-images.sh`, med fel vid HIGH och CRITICAL som har en rättelse, som
    releasekörningen gör före signeringen; den skannar din maskins plattform, releasekörningen både linux/amd64 och
-   linux/arm64) och drillen (`tools/drill.sh all --local-images`, selfhost och work, cirka 8 minuter, på slumpade portar och i
+   linux/arm64) och drillen (`tools/drill.sh all --local-images`, selfhost och work, cirka 15 minuter, på slumpade portar och i
    ett eget Compose-projekt, så den rör aldrig en körande instans). Frontend-steget omfattar redan MCP-appens vyer på
    Preact. Grinden kör testerna som CI gör: backend- och frontendtester i UTC (frontendtesterna även i
    `America/Los_Angeles`), Playwright-testerna, shellcheck och gitleaks i de avbilder som är fastnålade i

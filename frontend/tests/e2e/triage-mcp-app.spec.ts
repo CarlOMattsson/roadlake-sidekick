@@ -141,8 +141,18 @@ test("120 rows are decided with the keyboard alone", async ({ page }) => {
   await expect(app.getByText("Allt är avgjort")).toBeVisible();
   // One press, one decision, and nothing on a row more than once.
   expect(decisions(server)).toHaveLength(total);
+  const last = server.row(at.id);
   await page.keyboard.press("u");
-  await expect.poll(() => decided(server)).toBe(total - 1);
+  // The row's time counts from when the view draws it as undecided again; the server holds that sooner.
+  await standsWhen(
+    app,
+    (now) =>
+      now.onRow &&
+      !now.foot &&
+      now.id === last.item_id &&
+      now.told === decidedOn(server, last),
+  );
+  expect(decided(server)).toBe(total - 1);
   await page.waitForTimeout(ROW_MS);
   await page.keyboard.press("a");
   await expect.poll(() => decided(server)).toBe(total);
@@ -477,7 +487,8 @@ test("a source opens through the host, and only with its key or its link", async
   await toggles(app).first().click();
   await expect(app.locator(".triage-source")).toContainText("mail.example.com");
   expect((await simulatedHostState(page)).openLinks).toEqual([]);
-  await page.waitForTimeout(ROW_MS);
+  // The first row is one to check: its time counts from when its text has come.
+  await stands(app, page, server.rows[0]!);
   await page.keyboard.press("o");
   await expect
     .poll(async () => (await simulatedHostState(page)).openLinks)

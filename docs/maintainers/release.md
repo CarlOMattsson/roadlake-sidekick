@@ -165,7 +165,7 @@ so a patch that adds a contract migration cannot declare `expand` either.
    image scan (`tools/image-scan.sh`: the API image built from this checkout, scanned with the Trivy version pinned in
    `tools/ci-images.sh`, failing on HIGH and CRITICAL findings that have a fix, as the release run does before it
    signs; it scans the platform of your machine, the release run both linux/amd64 and linux/arm64) and
-   the drill (`tools/drill.sh all --local-images`, selfhost and work, about 8 minutes, on random ports and in its own Compose
+   the drill (`tools/drill.sh all --local-images`, selfhost and work, about 15 minutes, on random ports and in its own Compose
    project, so it never touches a running instance). The frontend stage already includes the MCP App views on
    Preact. The gate runs the tests the way CI does: backend and frontend tests in UTC (the frontend ones also in
    `America/Los_Angeles`), the Playwright tests, shellcheck and gitleaks in the images pinned in

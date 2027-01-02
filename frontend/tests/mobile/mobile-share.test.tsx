@@ -1,6 +1,7 @@
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -367,6 +368,83 @@ describe("ShareSheet", () => {
       await user.click(button("Spara"));
       await screen.findByText("Sparad som uppgift.");
       expect(native.requests[1]).toEqual(native.requests[0]);
+    });
+
+    /** Shares a text of its own and presses Save, in a sheet that is then closed. */
+    async function saveOnce(
+      native: FakeNative,
+      title: string,
+      expected: string | RegExp,
+    ) {
+      const sheet = mount(native, { title, text: "" });
+      fireEvent.click(button("Spara"));
+      await screen.findByText(expected);
+      sheet.unmount();
+    }
+    const OPEN_TASK = /^Oklart om uppgiften sparades/;
+    const SAVED_TASK = "Sparad som uppgift.";
+    const keysOf = (native: FakeNative) =>
+      native.requests.map((request) => request.idempotencyKey);
+
+    it("keeps the key of an unsettled save while other texts are saved, and drops it once that save is made", async () => {
+      const native = nativeThatAnswers(noAnswer, () => ok(TASK));
+      await saveOnce(native, "Water the plants", OPEN_TASK);
+      await saveOnce(native, "Return the books", SAVED_TASK);
+      await saveOnce(native, "Water the plants", SAVED_TASK);
+      await saveOnce(native, "Water the plants", SAVED_TASK);
+
+      const [lost, other, again, anew] = keysOf(native);
+      expect(other).not.toBe(lost);
+      expect(again).toBe(lost);
+      expect(anew).not.toBe(lost);
+    });
+
+    it("drops the key of a save that is refused for good", async () => {
+      const native = nativeThatAnswers(
+        noAnswer,
+        () => ({ status: 422, body: { code: "validation_error" } }),
+        () => ok(TASK),
+      );
+      await saveOnce(native, "Paint the fence", OPEN_TASK);
+      await saveOnce(native, "Paint the fence", shareLabelsSv.failed);
+      await saveOnce(native, "Paint the fence", SAVED_TASK);
+
+      const [lost, refused, anew] = keysOf(native);
+      expect(refused).toBe(lost);
+      expect(anew).not.toBe(lost);
+    });
+
+    it("keeps the key when a new sheet is refused for a reason that says nothing of the first save", async () => {
+      const native = nativeThatAnswers(
+        noAnswer,
+        () => ({ status: 403, body: {} }),
+        () => ok(TASK),
+      );
+      await saveOnce(native, "Book the ferry", OPEN_TASK);
+      await saveOnce(native, "Book the ferry", shareLabelsSv.failed);
+      await saveOnce(native, "Book the ferry", SAVED_TASK);
+
+      const [lost, refused, again] = keysOf(native);
+      expect(refused).toBe(lost);
+      expect(again).toBe(lost);
+    });
+
+    it("holds the keys of the 20 saves tried last", async () => {
+      let answering = false;
+      const native = fakeNative(() => {
+        if (!answering) throw nativeError("network", 0);
+        return ok(TASK);
+      });
+      native.queueRecordWrite.mockResolvedValue({ queued: false });
+      for (let nth = 0; nth <= 20; nth += 1)
+        await saveOnce(native, `Errand ${nth}`, OPEN_TASK);
+      answering = true;
+      await saveOnce(native, "Errand 1", SAVED_TASK);
+      await saveOnce(native, "Errand 0", SAVED_TASK);
+
+      const keys = keysOf(native);
+      expect(keys[21]).toBe(keys[1]);
+      expect(keys[22]).not.toBe(keys[0]);
     });
 
     it("can be closed, and says so of a task and in English too", async () => {

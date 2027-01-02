@@ -251,6 +251,8 @@ Everything in this section is on `main` and not in a release yet.
 
 ### Fixed
 
+- Android: after a share whose outcome was unclear, saving the same text again sends the same save, also when you
+  saved something else in between, so it is not saved twice. This holds while the app is running.
 - Claude Code no longer loses the end of Sidekick's instructions, where the rule that destructive actions need your
   confirmation stood: the whole text is now shorter than the point where it cuts, and the safety rules come first.
 - Communications: among the matters that only wait, the nearest follow-up day now comes first, and under "Waiting on

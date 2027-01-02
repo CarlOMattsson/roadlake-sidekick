@@ -81,6 +81,10 @@ test("a group is looked at, approved and taken back with the keyboard alone", as
   ).toBeFocused();
   // The list is one stop, so the way to the end is short though all of it can be read.
   expect(await tabTo(/^Gå vidare$/)).toBeLessThan(15);
+  // The way on counts its time from when the examples' texts have come.
+  await expect(
+    app.getByRole("button", { name: "Gå vidare" }),
+  ).not.toHaveAttribute("aria-disabled");
   await page.waitForTimeout(STOOD_MS);
   await page.keyboard.press("Enter");
   await expect(question(app)).toBeFocused();
@@ -126,6 +130,8 @@ test("a key held down and a double click pass one step at most", async ({
     app.getByRole("heading", { name: "Godkänn 21 tillsammans" }),
   ).toBeVisible();
   await expect(on).not.toHaveAttribute("aria-disabled");
+  // Only the first press of a held key counts: the way on must have stood when it comes.
+  await page.waitForTimeout(STOOD_MS);
   await on.focus();
   await hold();
   await expect(question(app)).toBeVisible();
