@@ -7,6 +7,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import type { NavEntry } from "@/features/mcp-apps/nav-state";
+import { OpenViewContext } from "@/features/mcp-apps/open-view";
 import {
   adapt,
   RoomHostContext,
@@ -23,6 +24,7 @@ import { ContactsRoom } from "@/features/work-app/contacts/contacts-room";
 import { WorkRoom } from "@/features/work-app/room";
 import { PageBar } from "./page-bar";
 import { useBrowserBack } from "./use-browser-back";
+import { useOpenView } from "./use-open-view";
 import { useWebLive } from "./use-web-live";
 import { webLabelsFor } from "./web-labels";
 import type { WebRoomTransport } from "./web-transport";
@@ -99,6 +101,7 @@ export function SignedInRooms({
   const reviewing = room === "start";
   useWebLive(transport, live && !reviewing, onNews);
   const registerBack = useBrowserBack();
+  const openView = useOpenView(live);
 
   const { app, titles } = webLabelsFor(locale);
   const title = titles[room as (typeof WEB_ROOMS)[number]];
@@ -123,23 +126,28 @@ export function SignedInRooms({
         // The review says so itself, beside what it stops.
         lost={lost && !reviewing}
         signOutFailed={signOutFailed}
+        shared={openView.shared}
+        onShare={openView.share}
         onKeys={() => helpOpener.open?.()}
         onSignOut={onSignOut}
       />
       <main>
-        <SidekickShell
-          locale={locale}
-          rooms={ROOMS}
-          start={REVIEW}
-          full
-          features={FEATURES}
-          primaryRooms={WEB_ROOMS}
-          moreRooms={NO_MORE_ROOMS}
-          registerBack={registerBack}
-          onRoom={setRoom}
-          onUnsaved={onUnsaved}
-          staleTick={news + refreshed}
-        />
+        <OpenViewContext.Provider value={openView.reporter.setPart}>
+          <SidekickShell
+            locale={locale}
+            rooms={ROOMS}
+            start={REVIEW}
+            full
+            features={FEATURES}
+            primaryRooms={WEB_ROOMS}
+            moreRooms={NO_MORE_ROOMS}
+            registerBack={registerBack}
+            onRoom={setRoom}
+            onEntry={openView.reporter.setEntry}
+            onUnsaved={onUnsaved}
+            staleTick={news + refreshed}
+          />
+        </OpenViewContext.Provider>
       </main>
     </RoomHostContext.Provider>
   );

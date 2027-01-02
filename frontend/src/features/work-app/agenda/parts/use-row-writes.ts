@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { keyFor } from "../../../mcp-apps/idempotency";
 import { moveDueToDay, workDate } from "../../../mcp-apps/ui/due";
 import type { AgendaUndo } from "../agenda-undo";
@@ -38,6 +38,7 @@ export function useRowWrites({
   mounted,
   keepFocus,
   closeMenu,
+  items,
 }: {
   transport: WorkTransport;
   labels: WorkLabels;
@@ -48,6 +49,8 @@ export function useRowWrites({
   keepFocus: (key: string) => void;
   /** Closes the quick choices of the row menu. */
   closeMenu: () => void;
+  /** The rows as last read. */
+  items: readonly WorkItemRecord[];
 }) {
   const {
     reading,
@@ -218,6 +221,24 @@ export function useRowWrites({
     );
   }
 
+  // Days chosen while the list was read or changed as a whole, by row key: written when that is done.
+  const waitingDays = useRef(
+    new Map<string, { record: WorkItemRecord; day: string }>(),
+  );
+  const writeWaitingDays = useEffectEvent(() => {
+    const chosen = [...waitingDays.current.values()];
+    waitingDays.current.clear();
+    // Against the row as the read left it, so a Task that changed meanwhile does not refuse the choice.
+    for (const { record, day } of chosen)
+      moveDue(
+        items.find((item) => cardKey(item) === cardKey(record)) ?? record,
+        day,
+      );
+  });
+  useEffect(() => {
+    if (session.busy === "idle") writeWaitingDays();
+  }, [session.busy]);
+
   /** The ⋯ menu's "Choose …" date: the same move as the triage buttons, to the chosen day. */
   function moveDueTo(record: WorkItemRecord, day: string) {
     if (!isCompleteDate(day)) return;
@@ -225,7 +246,10 @@ export function useRowWrites({
     // back to a control that stays (the hidden menu button when it opened the menu, else the row's own), also when the
     // write itself is held back.
     keepFocus(cardKey(record));
-    moveDue(record, day);
+    // The date field cannot be held off as a button is, so its choice waits here instead of being dropped.
+    if (reading.isRunning())
+      waitingDays.current.set(cardKey(record), { record, day });
+    else moveDue(record, day);
   }
 
   function toggleDone(record: WorkItemRecord) {

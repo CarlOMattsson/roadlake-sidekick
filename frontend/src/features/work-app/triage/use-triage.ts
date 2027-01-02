@@ -203,7 +203,7 @@ export function useTriage({
     readFailed,
   });
 
-  const { showRun, follow } = useTriageNext({
+  const { showRun, follow, openRun } = useTriageNext({
     now: current,
     latest: given,
     update,
@@ -225,7 +225,7 @@ export function useTriage({
     if (after?.run && after.run.id !== overview.run?.id) follow(after);
     const { section } = now.current;
     if (section) await readPage(section);
-    await rereadDetails();
+    rereadDetails();
     update((state) => (state.lost ? { ...state, lost: undefined } : state));
     return true;
   }, [follow, readPage, rereadDetails, settleUnsure, update]);
@@ -275,20 +275,27 @@ export function useTriage({
       const reason = errorReason(cause);
       const tell = (text: string) =>
         update((held) => say({ ...held, notice: { itemId, text } }, text));
+      // The row again, with its Task's text: what was read before may no longer be what the Task says.
+      const readAgain = async () => {
+        const value = await read.readItem(itemId);
+        update((held) => ({
+          ...withAnswer(held, { rows: [value.row], run: value.run }),
+          details: { ...held.details, [itemId]: { phase: "ready", value } },
+        }));
+        return value.run;
+      };
       if (reason === "changed_since_decision") return tell(words.undoChanged);
       if (reason === "app_only") {
         tell(words.noTicket);
         // The ticket was spent or too old: the row read again brings a new one, for the next press.
-        const { row, run } = await read.readItem(itemId);
-        update((held) => withAnswer(held, { rows: [row], run }));
+        await readAgain();
         return;
       }
       if (isForbidden(cause)) return tell(words.forbidden);
       if (reason === "repeating_not_reversible")
         return tell(words.blocked.repeating);
       if (!isConflict(cause) && !isNotFound(cause)) return tell(words.failed);
-      const { row, run } = await read.readItem(itemId);
-      update((held) => withAnswer(held, { rows: [row], run }));
+      const run = await readAgain();
       if (run.state !== "ready") {
         tell(words.closedNow);
         await refresh();
@@ -510,5 +517,6 @@ export function useTriage({
     readDetail,
     onlyOwn,
     showRun,
+    openRun,
   };
 }

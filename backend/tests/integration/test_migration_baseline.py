@@ -65,6 +65,7 @@ from tests.support.migration_baseline import (
     TASK_FLEXIBLE,
     TASK_REVIEW,
     TRIAGE_RUNS,
+    WEB_OPEN_VIEW,
     WEB_SESSIONS,
     WEBHOOK_TOKENS,
     _admin_url,
@@ -224,6 +225,7 @@ APP_PRIVILEGES = {
     "triage_items": "SIU",
     "triage_runs": "SIU",
     "users": "SIUD",
+    "web_open_views": "SIUD",
     "webhook_tokens": "SIU",
     "work_tags": "SIUD",
 }
@@ -282,6 +284,7 @@ def test_a_fresh_install_has_the_head_without_retired_tables_and_the_pinned_gran
         TRIAGE_RUNS,
         WEB_SESSIONS,
         TASK_FLEXIBLE,
+        WEB_OPEN_VIEW,
     }
     engine = create_engine(_admin_url())
     try:
@@ -495,6 +498,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         "ALTER TABLE sidekick.tasks DROP COLUMN last_reviewed_at; "
         "ALTER TABLE sidekick.tasks DROP COLUMN ambition_since; "
         "ALTER TABLE sidekick.tasks DROP COLUMN flexible; "
+        "DROP TABLE sidekick.web_open_views; "
         "ALTER TABLE sidekick.external_references "
         "DROP CONSTRAINT external_references_provider_check; "
         "ALTER TABLE sidekick.external_references "
@@ -590,6 +594,7 @@ def test_a_database_on_the_folded_chain_head_is_adopted_unchanged_with_its_data(
         TRIAGE_RUNS,
         WEB_SESSIONS,
         TASK_FLEXIBLE,
+        WEB_OPEN_VIEW,
     }
     engine = create_engine(_admin_url())
     try:
@@ -642,6 +647,7 @@ def _stamp(ids: list[str]) -> None:
         TRIAGE_RUNS,
         WEB_SESSIONS,
         TASK_FLEXIBLE,
+        WEB_OPEN_VIEW,
     ):
         _run("DELETE FROM public._yoyo_migration WHERE migration_id = :id", {"id": migration_id})
     for migration_id in ids:

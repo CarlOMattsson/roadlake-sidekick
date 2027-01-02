@@ -5,6 +5,7 @@ import {
 import {
   act,
   fireEvent,
+  render,
   screen,
   waitFor,
   within,
@@ -15,7 +16,11 @@ import { fillLabel } from "@/features/work-app/agenda/agenda-undo";
 import { UNDO_MS } from "@/features/mcp-apps/ui/undo-hold";
 import { triageDueAt } from "@/features/work-app/shared/work-items";
 import { workEn, workSv } from "@/features/work-app/shared/labels";
-import type { WorkItemRecord } from "@/features/work-app/transport/transport";
+import { AgendaView } from "@/features/work-app/agenda/agenda";
+import type {
+  WorkAgendaFrame,
+  WorkItemRecord,
+} from "@/features/work-app/transport/transport";
 import {
   TASK_ID,
   OTHER_ID,
@@ -383,6 +388,52 @@ it("the Choose date… chip is the date input itself, laid over the chip, and a 
       expect.any(String),
     ),
   );
+});
+
+it("a date chosen while the list is read again is written when the read is done", async () => {
+  const { transport, updateTask, getWorkAgenda } = makeTransport();
+  let read!: () => void;
+  getWorkAgenda.mockReturnValue(
+    new Promise((done) => {
+      read = () => done({ items: [todayTask] as never[], next_cursor: null });
+    }),
+  );
+  const frame: WorkAgendaFrame = {
+    kind: "agenda",
+    filters: {},
+    page: { items: [todayTask], next_cursor: null },
+  };
+  const view = (refreshKey: number) => (
+    <AgendaView
+      frame={frame}
+      onChange={vi.fn()}
+      transport={transport}
+      labels={workEn}
+      moves={0}
+      onOpen={vi.fn()}
+      now={NOW}
+      refreshKey={refreshKey}
+    />
+  );
+  const { rerender } = render(view(0));
+  openRow(todayTask.title);
+  const input = screen.getByLabelText(workEn.rescheduleDate);
+  rerender(view(1));
+  await waitFor(() => expect(input).toHaveAttribute("aria-disabled", "true"));
+  fireEvent.input(input, { target: { value: "2026-11-05" } });
+  // The quick choices may close before the read is done: the date is kept all the same.
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(updateTask).not.toHaveBeenCalled();
+  act(() => read());
+  await waitFor(() =>
+    expect(updateTask).toHaveBeenCalledWith(
+      OTHER_ID,
+      1,
+      { due_at: "2026-11-05T22:59:00.000Z" },
+      expect.any(String),
+    ),
+  );
+  expect(updateTask).toHaveBeenCalledTimes(1);
 });
 
 describe("the date chip writes only an intended choice", () => {

@@ -430,6 +430,7 @@ DENIED_SCOPE: Final = (
 )
 HEALTH_ROUTES: Final = "Health data goes through the health routes, bound to the phone's consent."
 PHOTO_BYTES: Final = "Photo files go through the multipart photo routes, never through the gateway."
+WEB_ONLY: Final = "What is open in the owner's browser is asked by Claude, beside that browser."
 FILE_EXPORT: Final = "A file for download in Claude's app; a phone has no download to give it to."
 OWN_ROUTE: Final = (
     "The share sheet saves through its own route, which keeps the capture in the phone's "
@@ -499,6 +500,7 @@ NOT_ON_DEVICES: Final[Mapping[str, str]] = {
     "export_automation_report_html": FILE_EXPORT,
     "export_library_vault": FILE_EXPORT,
     "capture_to_library": OWN_ROUTE,
+    "get_open_view": WEB_ONLY,
     # The phone writes and reads its health data on routes bound to its own consent (ADR-018).
     **dict.fromkeys(
         ("get_health", "record_check_in", "get_health_sharing", "set_health_sharing"),

@@ -7,6 +7,7 @@ import {
 } from "../shared/fields";
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import { PlusIcon } from "../../mcp-apps/ui/icons";
+import { useUnsavedGuard } from "../../mcp-apps/unsaved-guard";
 import { WriteFailureRow } from "../shared/write-failure-row";
 import { useSingleFlight } from "../shared/use-single-flight";
 import { dueAtFromDateInput } from "../tasks/task-draft";
@@ -54,6 +55,7 @@ export function CreateParentTask({
   const [due, setDue] = useState("");
   // Set while the date input holds a partial entry the browser cannot read.
   const [dueIncomplete, setDueIncomplete] = useState(false);
+  useUnsavedGuard(title.trim() !== "" || due !== "" || dueIncomplete);
   const [problem, setProblem] = useState<CreateProblem>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<CreateNotice>();

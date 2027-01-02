@@ -55,6 +55,7 @@ const sv = {
   bar: {
     label: "Sidan",
     ask: "Be Claude",
+    shares: "Claude kan se vad du har öppet",
     keys: "Kortkommandon",
     more: "Språk och utloggning",
     signOut: "Logga ut",
@@ -130,6 +131,7 @@ const en: typeof sv = {
   bar: {
     label: "Page",
     ask: "Ask Claude",
+    shares: "Claude can see what you have open",
     keys: "Keyboard shortcuts",
     more: "Language and sign out",
     signOut: "Sign out",

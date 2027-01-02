@@ -17,6 +17,10 @@ import {
   transportMock,
   dayRoot,
 } from "@tests/helpers/journal-app-fixtures";
+import { installFixedClock } from "@tests/helpers/fixed-clock";
+
+// A day in the year of the fixtures, after the days they use.
+installFixedClock("2026-11-02T12:00:00Z");
 
 describe("journal app navigation", () => {
   it("moves from a day to an entry, its original, and back to the day", async () => {

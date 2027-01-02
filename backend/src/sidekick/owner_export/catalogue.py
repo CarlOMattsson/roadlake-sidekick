@@ -343,6 +343,8 @@ SCHEMA_CHAIN: tuple[tuple[str, bool], ...] = (
     ("143_web_sessions", True),
     # Adds whether a Task is flexible, an exported column (format 22).
     ("144_task_flexible", False),
+    # Adds what the browser workspace has open, which is never exported. No exported column changes.
+    ("145_web_open_view", True),
 )
 SCHEMA_HEAD = SCHEMA_CHAIN[-1][0]
 
@@ -387,7 +389,7 @@ def accepted_schema_heads(chain: tuple[tuple[str, bool], ...]) -> frozenset[str]
 # 136 (the replaced answers came with it), a format 19 export at migration 137 (the attachments of
 # replies came with it), a format 20 export at migration 138 or 139 and a format 21 export at
 # migration 140, 141, 142 or 143 (the health collections came with it) and a format 22 export at
-# migration 144 (the heads from the last format-changing migration on).
+# migration 144 or 145 (the heads from the last format-changing migration on).
 ACCEPTED_SCHEMA_HEADS_BY_FORMAT: dict[int, frozenset[str]] = {
     EXPORT_FORMAT_VERSION: accepted_schema_heads(SCHEMA_CHAIN),
     FORMAT_WITHOUT_FLEXIBLE: frozenset(
@@ -592,6 +594,8 @@ EXCLUDED_COLLECTIONS: tuple[str, ...] = (
     "triage_runs",
     "triage_items",
     "triage_decisions",
+    # What a page of the browser workspace has open right now (ADR-019): ids, for five minutes.
+    "web_open_views",
 )
 # The names added to the exclusion catalogue after the first release, by the migration that added
 # them. A document lists the names added at or before its own head.
@@ -602,6 +606,7 @@ EXCLUDED_ADDED_AT_HEAD: dict[str, frozenset[str]] = {
     "139_day_pace": frozenset({"day_pace"}),
     "140_health_data": frozenset({"health_guard", "health_deletions", "health_holds"}),
     "142_triage_runs": frozenset({"triage_runs", "triage_items", "triage_decisions"}),
+    "145_web_open_view": frozenset({"web_open_views"}),
 }
 
 

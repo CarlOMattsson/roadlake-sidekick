@@ -114,7 +114,7 @@ class WebSettings(SettingsGroup):
     web_origins: str = Field(
         default="",
         description="Comma-separated addresses the workspace is opened at. Blank: "
-        "http://sidekick.localhost and the port. Another computer of yours needs an https proxy "
+        "`http://sidekick.localhost` and the port. Another computer of yours needs an https proxy "
         "on a private network; http is refused for any address but this computer.",
     )
     web_trusted_proxies: str = Field(

@@ -20,12 +20,14 @@ from sidekick.shared.persistence.models import MemorySourceRow
 from sidekick.shared.types import Actor
 from tests.db import database_factory
 from tests.support.fakes import JOURNAL_REDACTION_SENTINEL_ONE, JOURNAL_REDACTION_SENTINEL_TWO
+from tests.support.journal_clock import pin_journal_clock
 from tests.support.settings import make_settings
 from tests.support.telemetry import CaptureTelemetry
 
 
 def make_container(telemetry: CaptureTelemetry | None = None) -> tuple[object, Actor]:
     container = create_container(make_settings(), database_factory(), telemetry)
+    pin_journal_clock(container)
     user_id = container.auth.provision_user("mcp-write-owner", "MCP Write Owner")
     actor = Actor(
         user_id,

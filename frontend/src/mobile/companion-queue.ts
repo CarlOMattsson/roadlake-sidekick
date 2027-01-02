@@ -6,7 +6,7 @@
  */
 import { HostToolError } from "@/features/mcp-apps/bridge";
 
-import { forgetHeadForms } from "@/features/communications-app/head-forms";
+import { forgetHeld } from "@/features/communications-app/held";
 import { forgetPhotoUploads } from "@/features/journal-app/photo-transport";
 import { offerTextKeepers, type KeptSlot } from "@/features/mcp-apps/kept-text";
 import type {
@@ -88,7 +88,7 @@ export class TransportOutbox {
     this.onPairingEnded(forgetAllWrites);
     this.onPairingEnded(() => this.items.clear());
     this.onPairingEnded(forgetPhotoUploads);
-    this.onPairingEnded(forgetHeadForms);
+    this.onPairingEnded(forgetHeld);
     if (!native.readText || !native.keepText) return;
     for (const slot of KEPT_SLOTS) this.keepers.set(slot, this.keeperOf(slot));
     // What the page keeps for itself on the phone: the open writes and an AI plan's review and changes.

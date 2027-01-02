@@ -31,7 +31,7 @@ move and this file does not.
 | certifi | 2026.10.23 | MPL-2.0 | Kenneth Reitz (https://github.com/certifi/python-certifi) |
 | cffi | 2.1.0 | MIT-0 | Armin Rigo, Maciej Fijalkowski (https://github.com/python-cffi/cffi) |
 | click | 8.4.2 | BSD-3-Clause | Pallets (https://github.com/pallets/click/) |
-| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | The Python Cryptographic Authority and individual contributors (https://github.com/pyca/cryptography) |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | The Python Cryptographic Authority and individual contributors (https://github.com/pyca/cryptography) |
 | cyclopts | 4.21.1 | Apache-2.0 | Brian Pugh (https://github.com/BrianPugh/cyclopts) |
 | dnspython | 2.9.2 | ISC | Bob Halley (https://www.dnspython.org) |
 | docstring-parser | 0.18.0 | MIT | Marcin Kurczewski (https://github.com/rr-/docstring_parser) |

@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { useOpenViewPart } from "../../mcp-apps/open-view";
 import { MessageBox } from "../../mcp-apps/ui/message-box";
 import { RoomSurfaceContext } from "../../mcp-apps/ui/room-context";
 import { AgendaSearch } from "../agenda/agenda-toolbar";
@@ -185,6 +186,10 @@ export function WorkFullscreen({
   const [created, setCreated] = useState<WorkTask[]>([]);
   const { sorting, unsorted, readUnsorted, openSorting, closeSorting } =
     useUnsorted({ transport, active, refreshKey, onRoute });
+  useOpenViewPart(
+    "tab",
+    active ? (sorting || sortingTab ? "unsorted" : activeTab) : undefined,
+  );
   const fresh = useTabFreshness({
     transport,
     active,

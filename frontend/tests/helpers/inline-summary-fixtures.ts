@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, vi } from "vitest";
+import { installFixedClock as pinClock } from "@tests/helpers/fixed-clock";
 import { type WorkItemRecord } from "@/features/work-app/transport/transport";
 
 export const agendaItems: WorkItemRecord[] = [
@@ -38,12 +38,5 @@ export const agendaItems: WorkItemRecord[] = [
 
 /** Fixed clock (25 Oct 2026, Europe/Stockholm) so relative due labels are stable. Call once at the top of a test file. */
 export function installFixedClock(): void {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-10-25T12:00:00Z"));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+  pinClock("2026-10-25T12:00:00Z");
 }

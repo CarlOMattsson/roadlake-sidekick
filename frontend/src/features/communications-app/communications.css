@@ -45,8 +45,17 @@
     );
   gap: 0;
 }
+/* Where the shell's bar ends, for use-pane-start.ts to read. */
+.sidekick-communications .comm-panes {
+  scroll-margin-top: var(--sk-sticky-top, 0px);
+}
 .sidekick-communications .comm-pane {
   min-width: 0;
+}
+/* Opened from far down the queue, a matter and its draft start where the page is scrolled to. */
+.sidekick-communications:is([data-layout="two"], [data-layout="three"])
+  .comm-pane:not(.comm-pane--queue, .comm-pane--empty) {
+  padding-block-start: var(--comm-pane-at, 0px);
 }
 /* A hairline between panes, and the gap on both sides of it. */
 .sidekick-communications:is([data-layout="two"], [data-layout="three"])

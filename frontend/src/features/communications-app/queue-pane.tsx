@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, type KeyboardEvent, type ReactNode } from "react";
 
 import { ViewTabs } from "../mcp-apps/ui/view-tabs";
 import { Counted } from "../mcp-apps/ui/count";
@@ -16,6 +16,8 @@ import {
   TURNS,
   type Turn,
 } from "./queue-state";
+import type { NewTitle } from "./use-new-title";
+import type { QueueFolds } from "./use-queue-folds";
 import { QueueRow } from "./queue-row";
 import { ReviewOffer } from "./review-offer";
 import { coverageOf } from "./sources";
@@ -159,12 +161,14 @@ export function QueuePane({
   search,
   actions,
   creating,
+  newTitle,
   onCloseCreate,
   onCreate,
   ringFailed,
   nextReturn,
   sendMessage,
   review,
+  folds,
 }: {
   labels: CommunicationsLabels;
   locale: string;
@@ -173,6 +177,8 @@ export function QueuePane({
   search: { query: string; onQuery: (query: string) => void } | undefined;
   actions: RowActions;
   creating: boolean;
+  /** The title being typed for a new matter, held while the list is away (use-new-title.ts). */
+  newTitle: NewTitle;
   onCloseCreate: () => void;
   onCreate: (title: string) => Promise<boolean>;
   /** A ring's write (or its Undo) failed. */
@@ -182,11 +188,10 @@ export function QueuePane({
   sendMessage?: (text: string) => Promise<boolean>;
   /** The offer of a recurring review; absent where the room is given none. */
   review?: Offer;
+  /** What is unfolded, kept while the list is away (use-queue-folds.ts). */
+  folds: QueueFolds;
 }) {
-  const [wholeGroups, setWholeGroups] = useState<ReadonlySet<Turn>>(
-    () => new Set(),
-  );
-  const [fyiOpen, setFyiOpen] = useState(false);
+  const { wholeGroups, setWholeGroups, fyiOpen, setFyiOpen } = folds;
   const ids = useId();
   const queue = live.queue;
 
@@ -214,6 +219,7 @@ export function QueuePane({
     <CreateField
       label={labels.newItem}
       placeholder={labels.newItemPlaceholder}
+      kept={newTitle}
       onCreate={onCreate}
       onClose={onCloseCreate}
       closeLabel={labels.close}

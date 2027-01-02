@@ -22,7 +22,7 @@ docker compose --env-file selfhost.env up -d --force-recreate api
 
 ## What the room shows
 
-- **Ärenden** (matters), one row per conversation you follow, grouped by whose move it is: "Väntar på mig" (Waiting on me), "Väntar på andra" (Waiting on others) and "För kännedom" (For your information). Under "Väntar på mig" the pressing ones come first: a reply that was not sent, one where it is unclear, an approval that ran out or was taken back by a change, a reply that is approved but not sent, a late follow-up, then replies to approve. Each says so on a line of its own.
+- **Ärenden** (matters), one row per conversation you follow, grouped by whose move it is: "Väntar på mig" (Waiting on me), "Väntar på andra" (Waiting on others) and "För kännedom" (For your information). Under "Väntar på mig" the pressing ones come first: a reply that was not sent, one where it is unclear, an approval that ran out or was taken back by a change, a reply that is approved but not sent, a late follow-up, then replies to approve and replies saved as drafts at their service. Each says so on a line of its own. The matters that only wait on you follow, the nearest follow-up day first and then those without one, latest change first. Under "Väntar på andra" the nearest return day comes first, then those without one, the longest wait first.
 - A sent reply moves the matter to "Väntar på andra" by itself, with the day it has waited since.
 - **Search**, in the head of the room or with the key `/`, finds a matter by its title, person, project or task among those the list has loaded.
 - **Tabs** for Öppna (Open), Senare (Later) and Lösta (Resolved).

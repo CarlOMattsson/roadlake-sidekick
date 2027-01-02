@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { forgetHeadForms } from "@/features/communications-app/head-forms";
+import { forgetHeld } from "@/features/communications-app/held";
 import { communicationsSv } from "@/features/communications-app/labels";
 import {
   OpenMatter,
@@ -20,17 +20,19 @@ import type {
   Draft,
   ItemRead,
 } from "@/features/communications-app/transport";
+import { HostToolError } from "@/features/mcp-apps/bridge";
 import { draftRecord, summaryOf } from "./draft-fixtures";
 import { ALL, button, item, MATTER } from "./review-harness";
 
-// A change of who the reply goes to that is not saved, while the view it was written in comes and goes: the whole open
+// What the owner has written on the open matter and not saved (who the reply goes to, what Claude is asked to change,
+// the note), while the view it was written in comes and goes: the whole open
 // matter against a server that is a few lines here. Synthetic names only.
 
 const TITLE = "Svara föreningen";
 const LOST = "Din ändring av mottagare och ämne sparades inte";
 
-function open(layout: Layout = "one") {
-  let drafts = [draftRecord({ state: "editing" })];
+function open(layout: Layout = "one", state: Draft["state"] = "editing") {
+  let drafts = [draftRecord({ state })];
   const saveDraft = vi.fn<CommunicationsTransport["saveDraft"]>(() => {
     const [held] = drafts;
     drafts = [{ ...held!, version: held!.version + 1 }];
@@ -41,20 +43,26 @@ function open(layout: Layout = "one") {
     });
   });
   const onClose = vi.fn();
+  let thrownAway = false;
   const api = {
+    trash: {
+      find: () => Promise.resolve(thrownAway ? 2 : undefined),
+    },
     item: () =>
-      Promise.resolve({
-        item: item({
-          id: MATTER,
-          title: TITLE,
-          source_kind: "manual",
-          attention: "needs_reply",
-          responsibility: "me",
-          version: 1,
-        }),
-        drafts,
-        decisions: ALL,
-      } as unknown as ItemRead),
+      thrownAway
+        ? Promise.reject(new HostToolError("not_found"))
+        : Promise.resolve({
+            item: item({
+              id: MATTER,
+              title: TITLE,
+              source_kind: "manual",
+              attention: "needs_reply",
+              responsibility: "me",
+              version: 1,
+            }),
+            drafts,
+            decisions: ALL,
+          } as unknown as ItemRead),
     saveDraft,
   } as unknown as CommunicationsTransport;
   const listen = () => {};
@@ -80,6 +88,15 @@ function open(layout: Layout = "one") {
   return {
     saveDraft,
     onClose,
+    /** Another device moves the matter to the trash, and the app reads it again. */
+    throwAway: async () => {
+      thrownAway = true;
+      refresh += 1;
+      await act(async () => {
+        view.rerender(matter(layout, refresh));
+        await Promise.resolve();
+      });
+    },
     turn: (to: Layout) => view.rerender(matter(to, refresh)),
     /** The matter is closed and opened again from the queue. */
     again: () => {
@@ -209,7 +226,58 @@ describe("recipients that are written and not saved", () => {
     const user = await write();
     await user.click(button("Spara"));
     await waitFor(() => expect(saveDraft).toHaveBeenCalledOnce());
-    act(forgetHeadForms);
+    act(forgetHeld);
     expect(screen.queryByLabelText("Till, en adress per rad")).toBeNull();
+  });
+});
+
+describe("other text on the matter that is written and not saved", () => {
+  const ask = () => screen.getByLabelText("Vad ska ändras?");
+  const note = () => screen.getByLabelText("Arbetsanteckning");
+  const card = () =>
+    document.querySelector<HTMLElement>(".comm-draft-card") as HTMLElement;
+
+  it("keeps what Claude is to change over the matter's title, Back and a turned phone", async () => {
+    const { again, turn } = open("one", "ready_for_review");
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Be Claude ändra" }),
+    );
+    await user.type(ask(), "Kortare, tack");
+    await user.click(button(TITLE));
+    await user.click(card());
+    expect(ask()).toHaveValue("Kortare, tack");
+    again();
+    await screen.findByLabelText("Vad ska ändras?");
+    expect(ask()).toHaveValue("Kortare, tack");
+    turn("two");
+    expect(ask()).toHaveValue("Kortare, tack");
+  });
+
+  it("keeps a note being written over the draft card and Back", async () => {
+    const { again } = open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: TITLE }));
+    await user.click(button("Lägg till anteckning"));
+    await user.type(note(), "Ring Kim");
+    await user.click(card());
+    await user.click(button(TITLE));
+    expect(note()).toHaveValue("Ring Kim");
+    again();
+    await user.click(await screen.findByRole("button", { name: TITLE }));
+    expect(note()).toHaveValue("Ring Kim");
+    await user.click(button("Avbryt"));
+    again();
+    await user.click(await screen.findByRole("button", { name: TITLE }));
+    expect(screen.queryByLabelText("Arbetsanteckning")).toBeNull();
+  });
+
+  it("shows the recipients written when the matter has gone to the trash meanwhile", async () => {
+    const { throwAway } = open();
+    await write();
+    await throwAway();
+    expect(await screen.findByLabelText("Mottagarna du skrev")).toHaveValue(
+      "kim@example.org",
+    );
   });
 });

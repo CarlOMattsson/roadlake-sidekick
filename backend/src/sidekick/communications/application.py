@@ -115,7 +115,7 @@ NEXT_STEP_LIMIT: Final = 100
 POLL_OVERLAP: Final = timedelta(seconds=10)
 """How far before the poll cursor a poll looks, so a write that committed late is not missed."""
 _LIST_QUERY: Final = "communications:list:v1"
-_TURN_QUERY: Final = "communications:queue:v2"
+_TURN_QUERY: Final = "communications:queue:v3"
 _ALL_LIVE: Final = MAX_LIVE_ITEMS + 100
 _POLL_QUERY: Final = "communications:poll:v1"
 DEFAULT_STATES: Final = (ItemState.OPEN, ItemState.DEFERRED)
@@ -280,7 +280,7 @@ class CommunicationService:
             f"{project_id or '-'}:{source_kind.value if source_kind else '-'}:"
             f"{draft_state.value if draft_state else '-'}"
         )
-        kinds = (int, int, int, int, UUID) if by_turn else (datetime, UUID)
+        kinds = (int, int, int, int, int, UUID) if by_turn else (datetime, UUID)
         after = self.cursor_codec.decode_keyset(actor.user_id, cursor, key, kinds=kinds)
         position = None if after is None or by_turn else (_moment(after[0]), _uuid(after[1]))
         now = self.clock.now()

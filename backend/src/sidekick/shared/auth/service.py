@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from sidekick.shared.auth.verification_signal import mark_verified
@@ -18,6 +18,7 @@ from sidekick.shared.persistence.models import (
     AuditEventRow,
     PersonalAccessTokenRow,
     UserRow,
+    WebOpenViewRow,
 )
 from sidekick.shared.typed_code import new_code, shown_code, typed_letters
 from sidekick.shared.types import Actor, new_uuid7, utc_now
@@ -392,6 +393,8 @@ class AuthService:
                 return False
             if row.revoked_at is None:
                 row.revoked_at = utc_now()
+                # What a browser session had open is not kept after it ends.
+                session.execute(delete(WebOpenViewRow).where(WebOpenViewRow.session_id == row.id))
                 self._audit(
                     session,
                     row.user_id,
@@ -416,6 +419,7 @@ class AuthService:
                 )
             ):
                 token.revoked_at = now
+            session.execute(delete(WebOpenViewRow).where(WebOpenViewRow.owner_id == user_id))
             self._audit(session, user_id, "auth.user_disabled", "success")
             return True
 

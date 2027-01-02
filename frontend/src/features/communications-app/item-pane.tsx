@@ -31,6 +31,7 @@ import {
   KeptText,
   TrashedLine,
   useFindTrashed,
+  type UnsavedDraft,
 } from "./trashed-matter";
 import { undoOfMade, useMakeTask } from "./use-make-task";
 import { useMatterEdits } from "./use-matter-edits";
@@ -74,7 +75,7 @@ export function ItemPane({
   onWritten,
   draft,
   draftWaits,
-  unsavedReply,
+  unsavedDraft,
   children,
 }: {
   labels: CommunicationsLabels;
@@ -104,8 +105,8 @@ export function ItemPane({
   draft?: ReactNode;
   /** A reply waits for the owner or is on its way. */
   draftWaits?: boolean;
-  /** The reply's text while it is not saved. */
-  unsavedReply?: string;
+  /** What of the reply is not saved: its text, its recipients and subject. */
+  unsavedDraft?: UnsavedDraft;
   /** The draft under the matter (two panes). */
   children?: ReactNode;
 }) {
@@ -157,11 +158,11 @@ export function ItemPane({
     if (result === "saved") onWritten();
     return result;
   }
-  const edits = useMatterEdits(item, write, (field) =>
+  const edits = useMatterEdits(matterId, item, write, (field) =>
     receipt.show({ message: field === "note" ? m.noteSaved : m.titleSaved }),
   );
   const { note, title } = edits;
-  const unsaved = { ...edits.unsaved, reply: unsavedReply };
+  const unsaved = { ...edits.unsaved, ...unsavedDraft };
   const thrownAway = useCallback(
     (version: number) =>
       setTrashed({ id: matterId, version, busy: false, failed: false }),

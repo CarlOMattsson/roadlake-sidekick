@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 
+import { useOpenViewPart } from "../../mcp-apps/open-view";
 import type { RoomProps } from "../../mcp-apps/room-types";
 import { BackMenu } from "../../mcp-apps/ui/back-menu";
 import { MessageBox } from "../../mcp-apps/ui/message-box";
@@ -161,7 +162,7 @@ export function TriageReview({
 
   // Another room wrote, or Claude opened the same run again: read in place.
   const { refreshKey, resultId } = room;
-  const { refresh, readFailed, showRun } = triage;
+  const { refresh, readFailed, openRun, showRun } = triage;
   const seen = useRef({ refreshKey, resultId });
   useEffect(() => {
     if (
@@ -171,11 +172,11 @@ export function TriageReview({
       return;
     const opened = seen.current.resultId !== resultId;
     seen.current = { refreshKey, resultId };
-    // Claude opened the run that a newer one has taken the place of here.
+    // Claude opened another run than the one shown here.
     if (opened && initial?.run && initial.run.id !== shownRun.current)
-      showRun(initial);
+      openRun(initial);
     refresh().catch(readFailed);
-  }, [refreshKey, resultId, initial, showRun, refresh, readFailed]);
+  }, [refreshKey, resultId, initial, openRun, refresh, readFailed]);
 
   const { openLink } = transport;
   const openSource = useMemo(
@@ -191,6 +192,11 @@ export function TriageReview({
   const decides = api.decides && run?.state === "ready";
   const undoable = api.decides && run !== undefined && !run.text_erased;
   const standing = currentRow(state);
+  // Not while a group is looked at: its rows stand in the place of the one stood on.
+  useOpenViewPart(
+    "review",
+    active && showsRows && !state.group ? standing?.task.id : undefined,
+  );
   useTriageKeys({
     actions,
     list,

@@ -47,11 +47,16 @@ const NOT_THE_SERVER: ReadonlySet<number> = new Set([408, 502, 503, 504]);
 
 /** Sends the request and reads the answer, whatever its status. */
 export async function webRequest(
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
-  options: { body?: object; headers?: Record<string, string> } = {},
+  options: {
+    body?: object;
+    headers?: Record<string, string>;
+    /** The request outlives a page that is being closed. */
+    keepalive?: boolean;
+  } = {},
 ): Promise<WebAnswer> {
-  const { body, headers } = options;
+  const { body, headers, keepalive } = options;
   const giveUp = new AbortController();
   const timer = setTimeout(() => giveUp.abort(), ANSWER_TIMEOUT_MS);
   try {
@@ -61,6 +66,7 @@ export async function webRequest(
       cache: "no-store",
       redirect: "error",
       signal: giveUp.signal,
+      ...(keepalive ? { keepalive } : {}),
       headers: {
         Accept: "application/json",
         // A page of another origin cannot set this without asking the server first.

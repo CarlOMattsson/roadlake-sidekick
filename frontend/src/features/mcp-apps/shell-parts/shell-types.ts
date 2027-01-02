@@ -98,6 +98,8 @@ export type SidekickShellProps = {
    * the rooms and names its Back after the one under it. The MCP entry does not pass it.
    */
   onRoom?: (room: RoomId) => void;
+  /** Told the layer on top, at mount and at every change, for a host that says what is open (the browser workspace). */
+  onEntry?: (entry: NavEntry) => void;
   /**
    * Told whether any layer holds edits that are not saved (useUnsavedGuard), at mount and at every change, for a host
    * that can leave the rooms by itself. The MCP entry does not pass it.

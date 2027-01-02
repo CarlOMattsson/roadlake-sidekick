@@ -10,6 +10,7 @@ import type {
   JournalFrame,
   JournalTransport,
 } from "@/features/journal-app/transport";
+import { installFixedClock } from "@tests/helpers/fixed-clock";
 
 // A new entry whose save got no answer stays open beyond the form: the day's "Continue writing" row checks instead of
 // writing, and the form opened again holds Save until a check tells. Synthetic text.
@@ -71,6 +72,9 @@ const openRow = () =>
   screen.getByRole("button", {
     name: new RegExp(journalEn.checkDraftName("Title", ".*")),
   });
+
+// A day in the year of the fixtures, after the days they use.
+installFixedClock("2026-11-02T12:00:00Z");
 
 describe("a new entry whose save got no answer", () => {
   it("holds Save in the form, and offers Check status on the draft's row once the form is left", async () => {

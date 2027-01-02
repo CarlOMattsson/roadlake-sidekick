@@ -141,7 +141,7 @@ The optional browser workspace on its own port (ADR-019). Off by default.
 | Variable | Type | Default | Secret | Description |
 | --- | --- | --- | --- | --- |
 | `SIDEKICK_WEB_ENABLED` | boolean | `false` | no | Allows the browser workspace process (`python -m sidekick.web`), which listens on its own port and never serves `/mcp` or `/companion/v1/`. |
-| `SIDEKICK_WEB_ORIGINS` | string | empty | no | Comma-separated addresses the workspace is opened at. Blank: http://sidekick.localhost and the port. Another computer of yours needs an https proxy on a private network; http is refused for any address but this computer. |
+| `SIDEKICK_WEB_ORIGINS` | string | empty | no | Comma-separated addresses the workspace is opened at. Blank: `http://sidekick.localhost` and the port. Another computer of yours needs an https proxy on a private network; http is refused for any address but this computer. |
 | `SIDEKICK_WEB_TRUSTED_PROXIES` | string | empty | no | Comma-separated IP addresses or networks of your own proxies in front of the workspace. Only a request from one of them has its client address read from X-Forwarded-For, for the limit on wrong sign-in codes. Blank: no forwarded header is read. |
 | `SIDEKICK_WEB_PORT` | integer (min 1, max 65,535) | `8765` | no | Port of the browser workspace. |
 | `SIDEKICK_WEB_BIND_HOST` | string | `127.0.0.1` | no | Address the workspace listens on. Anything but this computer also needs SIDEKICK_WEB_ALLOW_WIDE_BIND. |

@@ -49,6 +49,7 @@ from sidekick.mcp.work_text import (
 from sidekick.shared.types import Actor
 from sidekick.structured.work_records import WorkBoardOutput, WorkItemRecord
 from tests.db import database_factory
+from tests.support.journal_clock import pin_journal_clock
 from tests.support.settings import make_settings
 
 JOURNAL_SENTINEL = "JOURNAL-TEXT-SENTINEL-7f3a9c"
@@ -453,6 +454,7 @@ async def test_add_shopping_items_text_maps_client_ref_to_item_id() -> None:
 async def test_journal_text_block_carries_the_full_result_including_owner_text() -> None:
     factory = database_factory()
     container = create_container(make_settings(), factory)
+    pin_journal_clock(container)
     user_id = container.auth.provision_user("owner", "Owner")
     actor = Actor(
         user_id,
@@ -549,6 +551,7 @@ async def test_journal_first_text_line_is_a_sentence_without_ids() -> None:
     # Voice mode reads block 1 only: the first line is a sentence, and the ids sit on line 2.
     factory = database_factory()
     container = create_container(make_settings(), factory)
+    pin_journal_clock(container)
     user_id = container.auth.provision_user("voice-owner", "Voice Owner")
     actor = Actor(
         user_id,

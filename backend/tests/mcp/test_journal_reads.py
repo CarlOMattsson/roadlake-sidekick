@@ -16,6 +16,7 @@ from sidekick.journal.domain.summary import SummaryContent, entry_fingerprint
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.types import Actor
 from tests.db import database_factory
+from tests.support.journal_clock import pin_journal_clock
 from tests.support.settings import make_settings
 
 JOURNAL_DATE = date(2026, 7, 21)
@@ -23,6 +24,7 @@ JOURNAL_DATE = date(2026, 7, 21)
 
 def make_state() -> tuple[object, Actor, UUID]:
     container = create_container(make_settings(), database_factory())
+    pin_journal_clock(container)
     user_id = container.auth.provision_user("mcp-read-owner", "MCP Read Owner")
     actor = Actor(
         user_id,

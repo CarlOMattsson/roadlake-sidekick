@@ -220,6 +220,9 @@ async def run_worker(*, once: bool = False) -> bool:
             # Health data older than a year goes, whether or not anybody reads it (ADR-018).
             health_step = container.health.retention.prune
             succeeded &= _succeeds("health_retention", "health retention failed", health_step)
+            # What a browser had open goes once it is too old to be read (ADR-019).
+            open_step = container.open_view.prune
+            succeeded &= _succeeds("open_view_prune", "open view prune failed", open_step)
         if time.monotonic() >= next_purge:
             next_purge = time.monotonic() + PURGE_SECONDS
             succeeded &= tend_communications(container, communications_store)

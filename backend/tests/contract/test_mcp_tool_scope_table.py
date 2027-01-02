@@ -32,7 +32,7 @@ from tests.support.settings import make_settings
 
 @pytest.fixture
 def container_and_owner() -> tuple[Container, Any]:
-    container = create_container(make_settings(), database_factory())
+    container = create_container(make_settings(web_enabled=True), database_factory())
     owner = container.auth.provision_user("scope_table", "Scope Table")
     return container, owner
 

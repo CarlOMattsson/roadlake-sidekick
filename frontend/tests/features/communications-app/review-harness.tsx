@@ -22,8 +22,10 @@ import type {
   DraftHead,
   ItemDetail,
 } from "@/features/communications-app/transport";
-import type { HeadOutcome } from "@/features/communications-app/head-forms";
-import { useHeadForm } from "@/features/communications-app/use-head-form";
+import {
+  useHeadForm,
+  type HeadOutcome,
+} from "@/features/communications-app/use-head-form";
 import type { DraftEditorApi } from "@/features/communications-app/use-draft-editor";
 import type { UncertainWrite } from "@/features/mcp-apps/uncertain-writes";
 import { draftRecord, TARGET } from "./draft-fixtures";

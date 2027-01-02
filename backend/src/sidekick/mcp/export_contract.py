@@ -13,9 +13,8 @@ from sidekick.shared.rooms import ROOMS
 
 async def export() -> list[dict[str, object]]:
     # The contract is the whole curated surface: what a setting switches off is in it too.
-    container = create_container(
-        get_settings().model_copy(update={"enabled_rooms": ",".join(ROOMS), "health_enabled": True})
-    )
+    whole = {"enabled_rooms": ",".join(ROOMS), "health_enabled": True, "web_enabled": True}
+    container = create_container(get_settings().model_copy(update=whole))
     tools = await create_mcp_server(container).list_tools()
     return [
         {

@@ -41,6 +41,7 @@ from sidekick.mcp.library_tools import register_library_tools
 from sidekick.mcp.license import register_license_tools
 from sidekick.mcp.lifecycle import register_lifecycle_tools
 from sidekick.mcp.memory import register_memory_tools
+from sidekick.mcp.open_view_tools import register_open_view_tools
 from sidekick.mcp.operation_status import register_operation_status_tools
 from sidekick.mcp.priority_tools import register_priority_tools
 from sidekick.mcp.ready_tools import register_ready_tools
@@ -187,6 +188,9 @@ def _register_tools(
     register_automation_run_tools(mcp, ctx)
     register_suggestion_tools(mcp, ctx)
     register_triage_tools(mcp, ctx)
+    # Only an instance with the browser workspace has a page to ask about (ADR-019).
+    if container.settings.web_enabled:
+        register_open_view_tools(mcp, ctx)
     # A work installation offers no health tool (ADR-018, section 7).
     if container.settings.health_enabled:
         register_health_tools(mcp, ctx, health_access)

@@ -68,6 +68,8 @@ export const matterViewEn = {
   keptTitle: "The title you wrote",
   keptNote: "The note you wrote",
   keptReply: "The reply you wrote",
+  keptRecipients: "The recipients you wrote",
+  keptSubject: "The subject you wrote",
   /** The day a matter that waits on someone comes back to the owner. */
   back: (day: string) => `Back ${day}`,
   answered: "They have answered",
@@ -142,6 +144,8 @@ export const matterViewSv: typeof matterViewEn = {
   keptTitle: "Titeln du skrev",
   keptNote: "Anteckningen du skrev",
   keptReply: "Svaret du skrev",
+  keptRecipients: "Mottagarna du skrev",
+  keptSubject: "Ämnet du skrev",
   back: (day: string) => `Tillbaka ${day}`,
   answered: "De har svarat",
   backOnYou: "Väntar på dig igen",

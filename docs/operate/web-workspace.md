@@ -26,6 +26,14 @@ uv run --project backend python -m sidekick.web
 
 The address is `http://sidekick.localhost:8765`. It has a name of its own because browsers do not keep cookies apart by port, so another program's page on `localhost` would receive the session cookie.
 
+## Let Claude see what you have open
+
+With this you can say "this one" to Claude while you work on the page. **Claude can see what you have open** in the top row of the page is on by default and remembered in that browser. The page then tells the server the room, the view, the open task, project, process or contact and, in a task review, the row you stand on. It sends ids only, never titles, searches or what you type, and keeps no history. Claude reads it with the tool `get_open_view`, which shows only records the connection may read. It is a hint about what you look at, never an approval. The page cannot mark several tasks yet.
+
+The tool is listed only where the API process has `SIDEKICK_WEB_ENABLED=true`. From a checkout the `.env` line above does it. Self-hosted, add `SIDEKICK_WEB_ENABLED=true` to `selfhost.env` and run the `up` command again, since `--profile web` alone sets it for the web process only. Claude reads a new tool list when you start a new conversation.
+
+With several tabs, only the one you used last says what is open. It can no longer be read five minutes after that page was last seen, and the row itself is removed within about an hour by the background worker. It is removed at once when you switch the sharing off, close that tab or sign the browser out.
+
 ## Sign a browser in
 
 Create a code. It works for ten minutes and only once, and a new one replaces an unused one.

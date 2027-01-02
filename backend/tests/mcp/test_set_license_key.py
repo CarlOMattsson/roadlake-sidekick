@@ -7,7 +7,6 @@ offline, and the key is never echoed, logged or put in an error.
 from __future__ import annotations
 
 import json
-from datetime import date
 from typing import Any
 
 import pytest
@@ -61,14 +60,15 @@ def test_the_tool_belongs_to_the_work_room() -> None:
 async def test_the_owner_sets_a_valid_key_and_gets_the_display_state_only() -> None:
     container = _container(database_factory())
     owner = container.auth.provision_user("owner", "Owner")
-    key = signed_key(expires=date(2027, 11, 9), kind="org", licensee="Förening X")
+    # The tool judges expiry by the real clock: keep the far default expiry.
+    key = signed_key(kind="org", licensee="Förening X")
     call = await _call(container, Actor(owner, WRITER), key)
     assert not call.is_error
     assert call.structured_content == {
         "state": "licensed",
         "licensee": "Förening X",
         "kind": "org",
-        "expires": "2027-11-09",
+        "expires": "2099-01-01",
         "accepted": True,
     }
     assert "Förening X" in _everything(call)

@@ -13,8 +13,10 @@ import { LostHead } from "./head-edit";
 import { ItemPane } from "./item-pane";
 import type { CommunicationsLabels } from "./labels";
 import { turnOf, type PollOutcome } from "./queue-state";
+import type { UnsavedDraft } from "./trashed-matter";
 import type { CommunicationsTransport, ItemRow } from "./transport";
-import { useDraftEditor } from "./use-draft-editor";
+import { useDraftEditor, type DraftEditorApi } from "./use-draft-editor";
+import { recipientsIn } from "./use-head-form";
 import { useOpenItem } from "./use-open-item";
 
 export type Layout = "one" | "two" | "three";
@@ -26,6 +28,17 @@ export type OpenFacts = {
   version: number;
   draft: { id: string; version: number; digest: string } | null;
 };
+
+/** What of the reply is not saved, for a matter that takes its fields away (the trash). */
+function unsavedOf({ editor, head }: DraftEditorApi): UnsavedDraft {
+  // Written for a draft that can no longer take it, or still waiting in the form.
+  const written = head.lost ?? (head.dirty ? head.form : null);
+  return {
+    reply: editor.dirty ? editor.body : undefined,
+    recipients: written ? recipientsIn(written.to).join("\n") : undefined,
+    subject: written?.subject.trim(),
+  };
+}
 
 /**
  * The open matter and its draft, mounted once per matter (the room keys it by id), so a draft's unsaved text never
@@ -307,7 +320,7 @@ export function OpenMatter({
               </>
             )
           }
-          unsavedReply={draft.editor.dirty ? draft.editor.body : undefined}
+          unsavedDraft={unsavedOf(draft)}
           draftWaits={server !== null && draftForm(server.state) !== "draft"}
         >
           {layout === "two" && !gone ? pane(false) : null}

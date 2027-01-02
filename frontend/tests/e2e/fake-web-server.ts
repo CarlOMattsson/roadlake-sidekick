@@ -54,6 +54,8 @@ export class FakeWebServer {
   /** What a request did wrong by the real server's rules. */
   readonly faults: string[] = [];
   readonly tools: { name: string; args: Json; key: string | undefined }[] = [];
+  /** What the page says is open: the report it sent last, or none. */
+  openView: Json | undefined;
   private readonly sessions = new Set<string>();
   private readonly server: Server;
 
@@ -103,6 +105,12 @@ export class FakeWebServer {
     this.check(request, text);
     const body = text ? (JSON.parse(text) as Json) : {};
     if (pathname === "/session") return this.session(request, body, response);
+    if (pathname === "/session/open-view") {
+      if (!this.signedIn(request))
+        return this.refuse(response, 401, "unauthorized");
+      this.openView = request.method === "PUT" ? body : undefined;
+      return this.send(response, 204);
+    }
     return this.tool(request, pathname.replace("/tools/", ""), body, response);
   }
 

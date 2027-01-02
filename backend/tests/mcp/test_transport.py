@@ -12,7 +12,7 @@ from starlette.types import Receive, Scope, Send
 
 from sidekick.api.app import create_app
 from sidekick.shared.auth import TOKEN_SCOPES
-from tests.contract_counts import curated_tool_count
+from tests.contract_counts import curated_tool_names, listed_tools
 from tests.db import database_factory
 from tests.support.settings import make_settings
 
@@ -44,7 +44,7 @@ async def test_remote_streamable_http_discovers_tools_with_personal_token() -> N
             "list_journal_entries",
             {"from_date": "2026-07-21", "to_date": "2026-07-21"},
         )
-    assert len(tools) == curated_tool_count()
+    assert {tool.name for tool in tools} == listed_tools(curated_tool_names(), web_enabled=False)
     assert projects.structured_content == {"projects": [], "next_cursor": None}
     assert journal.structured_content is not None
     assert journal.structured_content["entries"] == []
@@ -114,7 +114,7 @@ async def test_remote_streamable_http_serves_protocol_2026_07_28_without_a_hands
         tools = await client.list_tools()
         projects = await client.call_tool("list_projects", {"limit": 5})
 
-    assert len(tools) == curated_tool_count()
+    assert {tool.name for tool in tools} == listed_tools(curated_tool_names(), web_enabled=False)
     assert projects.structured_content == {"projects": [], "next_cursor": None}
     assert set(versions) == {MODERN_PROTOCOL_VERSION}
     assert "initialize" not in methods

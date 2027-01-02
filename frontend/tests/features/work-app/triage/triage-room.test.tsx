@@ -2,6 +2,7 @@ import {
   act,
   cleanup,
   fireEvent,
+  render,
   screen,
   waitFor,
   within,
@@ -15,6 +16,9 @@ import {
   it,
   vi,
 } from "vitest";
+
+import { UnsavedGuardContext } from "@/features/mcp-apps/unsaved-guard";
+import { WorkRoom } from "@/features/work-app/room";
 
 import { TriageServer } from "../../../fixtures/triage-server";
 import { openTriage, transportOver } from "../../../helpers/triage-room";
@@ -333,6 +337,47 @@ describe("a row that cannot be decided", () => {
   });
 });
 
+it("asks before leaving with a choice that is filled in and not saved", async () => {
+  const server = new TriageServer("ready");
+  const { transport } = transportOver(server);
+  const initial = await transport.call("get_triage_run", {});
+  const held = new Set<string>();
+  const set = (_layer: string, token: string, dirty: boolean) =>
+    void (dirty ? held.add(token) : held.delete(token));
+  render(
+    <UnsavedGuardContext.Provider value={{ layer: "triage", set }}>
+      <WorkRoom
+        transport={transport}
+        mode="full"
+        view="triage"
+        initial={initial}
+        resultId={1}
+        active
+      />
+    </UnsavedGuardContext.Provider>,
+  );
+  (await shown())[0]!.focus();
+  await chapter(/Redan besvarade/);
+  fireEvent.click(toggles()[0]!);
+  await textRead();
+  for (const [digit, field] of [
+    ["7", "Annan dag"],
+    ["6", "Följ upp"],
+  ] as const) {
+    await choices();
+    key(digit);
+    const day = await screen.findByLabelText(field);
+    expect(held.size).toBe(0);
+    fireEvent.change(day, { target: { value: "2030-05-02" } });
+    expect(held.size).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Tillbaka" }));
+    expect(held.size).toBe(0);
+    fireEvent.click(toggles()[0]!);
+    fireEvent.click(toggles()[0]!);
+    await textRead();
+  }
+});
+
 describe("when the contact is lost", () => {
   it("shows it, refuses decisions and says whether the last one got through", async () => {
     const { server } = await open("ready");
@@ -411,6 +456,31 @@ describe("a row's text that got no answer", () => {
   });
 });
 
+describe("a text that never gets an answer", () => {
+  const failed = "Uppgiftens text kunde inte hämtas";
+
+  it("stays with its own row, which can ask again", async () => {
+    const { server } = await open("ready");
+    const handle = server.handle.bind(server);
+    let reads = 0;
+    let answers = false;
+    server.handle = (name, args) => {
+      if (name !== "get_triage_item" || answers) return handle(name, args);
+      // The first read times out; every later one is left hanging.
+      return reads++ === 0 ? { isError: true } : new Promise(() => {});
+    };
+    fireEvent.click(toggles()[0]!);
+    expect(await screen.findByText(failed)).toBeTruthy();
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(reads).toBeGreaterThan(1));
+    expect(screen.queryByText("Ingen kontakt med Sidekick")).toBeNull();
+    answers = true;
+    fireEvent.click(screen.getByRole("button", { name: "Försök igen" }));
+    await textRead();
+    expect(screen.queryByText(failed)).toBeNull();
+  });
+});
+
 describe("a conflict", () => {
   it("reads the row again and says it, without deciding", async () => {
     const { server } = await open("ready");
@@ -427,6 +497,21 @@ describe("a conflict", () => {
     expect(server.run!.approved).toBe(0);
     await waitFor(() => key("a"));
     await waitFor(() => expect(server.run!.approved).toBe(1));
+  });
+
+  it("shows the Task's text as it is now on a row that became stale", async () => {
+    const { server } = await open("ready");
+    await chapter(/Redan besvarade/);
+    const row = server.chapters[1]!.rows[0]!;
+    server.notes.set(row.item_id, "As it was");
+    fireEvent.click(toggles()[0]!);
+    expect(await screen.findByText("As it was")).toBeTruthy();
+    server.notes.set(row.item_id, "As it is now");
+    Object.assign(row, { stale: true, blocked: "stale" });
+    row.version += 1;
+    key("a");
+    expect(await screen.findByText("As it is now")).toBeTruthy();
+    expect(screen.queryByText("As it was")).toBeNull();
   });
 });
 
@@ -658,6 +743,48 @@ describe("a run that Claude begins after one that has ended", () => {
     poll();
     await offer();
     expect(screen.getByRole("button", { name: "Ångra" })).toBeTruthy();
+  });
+
+  /** Claude opens the run it has just begun: a new result reaches the same view. */
+  async function claudeOpens(
+    opened: Pick<
+      Awaited<ReturnType<typeof openTriage>>,
+      "server" | "transport" | "rerender"
+    >,
+  ) {
+    opened.server.begin("ready");
+    const initial = await opened.transport.call("get_triage_run", {});
+    act(() => opened.rerender({ initial, resultId: 2 }));
+  }
+
+  it("is offered when Claude opens it while a decision is in hand", async () => {
+    const opened = await open("ready");
+    fireEvent.click(toggles()[0]!);
+    await textRead();
+    const id = openRow()!.getAttribute("data-triage-row");
+    await claudeOpens(opened);
+    expect(await offer()).toBeTruthy();
+    expect(openRow()?.getAttribute("data-triage-row")).toBe(id);
+  });
+
+  it("is shown when Claude opens it and nothing is in hand", async () => {
+    const opened = await open("ready");
+    await claudeOpens(opened);
+    await waitFor(() =>
+      expect(toggles()[0]?.closest("li")?.getAttribute("data-triage-row")).toBe(
+        opened.server.rows[0]!.item_id,
+      ),
+    );
+    expect(screen.queryByRole("button", { name: "Öppna den" })).toBeNull();
+  });
+
+  it("is shown when Claude opens it after a result that failed", async () => {
+    const opened = await openTriage(new TriageServer("ready"), {
+      initial: { isError: true },
+      initialError: true,
+    });
+    await claudeOpens(opened);
+    await shown();
   });
 
   it("does not take the place of an ended run that was asked for by its id", async () => {

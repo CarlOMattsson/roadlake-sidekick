@@ -26,6 +26,14 @@ uv run --project backend python -m sidekick.web
 
 Adressen är `http://sidekick.localhost:8765`. Den har ett eget namn eftersom webbläsare inte håller isär kakor per port, så ett annat programs sida på `localhost` skulle få sessionskakan.
 
+## Låt Claude se vad du har öppet
+
+Då kan du säga ”den här” till Claude medan du arbetar på sidan. **Claude kan se vad du har öppet** i sidans översta rad är på från början och sparas i den webbläsaren. Sidan talar då om för servern vilket rum och vilken vy du har framme, vilken uppgift, vilket projekt, vilken process eller kontakt som är öppen och, i en granskning, vilken rad du står på. Den skickar bara id:n, aldrig titlar, sökningar eller det du skriver, och sparar ingen historik. Claude läser det med verktyget `get_open_view`, som bara visar poster anslutningen får läsa. Det är en ledtråd om vad du tittar på, aldrig ett godkännande. Sidan kan ännu inte markera flera uppgifter.
+
+Verktyget visas bara där API-processen har `SIDEKICK_WEB_ENABLED=true`. Från en utcheckning räcker raden i `.env` ovan. Självhostat: lägg `SIDEKICK_WEB_ENABLED=true` i `selfhost.env` och kör `up`-kommandot igen, eftersom `--profile web` bara sätter den för webbprocessen. Claude läser en ny verktygslista när du startar en ny konversation.
+
+Har du flera flikar är det bara den du använde senast som talar om vad som är öppet. Det går inte längre att läsa fem minuter efter att den sidan senast syntes, och själva raden tas bort inom ungefär en timme av bakgrundsarbetaren. Den tas bort direkt när du stänger av delningen, stänger den fliken eller loggar ut webbläsaren.
+
 ## Logga in en webbläsare
 
 Skapa en kod. Den gäller i tio minuter och bara en gång, och en ny ersätter en oanvänd.

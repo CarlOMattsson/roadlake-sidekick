@@ -370,6 +370,14 @@ said the Task may move on a lighter day, false when they said it is fixed, null 
 is. The owner export carries the column (format 22); a Task from an older export restores as unknown. No grant changes.
 Rolling it back drops the column and so the marks.
 
+## Migration 145: what the browser workspace has open
+
+`145_web_open_view.py` is an additive (expand) migration with one table, `web_open_views`: at most one row per web
+session with a room, a kind of view, the id of at most one open record and at most 25 marked Task ids. The application
+role may read, insert, update and delete it. A report overwrites the row, and it goes when the session is cleared or
+revoked; the automation worker removes a row not seen for five minutes. The table is not part of the owner export.
+Rolling it back drops the table, which loses at most what is open then.
+
 ## Changing the schema: the checked-in fingerprint
 
 `backend/tests/fixtures/baseline-catalogue.json` is the schema fingerprint: after `yoyo apply` on an empty database,

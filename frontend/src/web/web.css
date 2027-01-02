@@ -75,6 +75,14 @@
   color: var(--sk-warning-fg);
   text-align: end;
 }
+.web-bar__shares {
+  display: flex;
+  align-items: center;
+  gap: var(--sk-s1);
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+  cursor: pointer;
+}
 .web-bar__tools {
   position: relative;
   display: flex;
@@ -110,6 +118,11 @@
   }
   .web-bar__status:empty {
     display: none;
+  }
+  .web-bar__shares {
+    order: 2;
+    flex-basis: 100%;
+    justify-content: space-between;
   }
   .web-bar__tools {
     margin-inline-start: auto;

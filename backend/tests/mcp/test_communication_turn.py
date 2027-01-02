@@ -131,8 +131,10 @@ async def _next_reply(world: World, item_id: str) -> dict[str, Any]:
     return saved["draft"]
 
 
-async def _sent(world: World) -> str:
+async def _sent(world: World, **matter: Any) -> str:
     draft, begun = await world.begun()
+    if matter:
+        await _change(world, draft["item_id"], **matter)
     await _record(world, begun, "sent")
     return draft["item_id"]
 
@@ -737,6 +739,47 @@ async def test_the_queue_lists_the_owners_move_first_and_pages_in_that_order(
         plain,
         theirs,
         fyi,
+    ]
+
+    listed = await world.ok("get_communications")
+    assert [row["id"] for row in listed["items"]] == expected
+
+    seen: list[str] = []
+    cursor: str | None = None
+    for _ in range(len(expected)):
+        page = await world.ok("get_communications", limit=2, cursor=cursor)
+        seen += [row["id"] for row in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    assert seen == expected
+
+
+async def test_what_only_waits_is_ordered_by_its_day_and_then_by_its_wait(world: World) -> None:
+    """The owner's: the nearest follow-up day first. The others': the same, then the longest
+    wait. A day that a later reply has answered is none."""
+
+    in_two_weeks = (await _matter(world, follow_up_on=_day(world, 14)))["id"]
+    tomorrow = (await _matter(world, follow_up_on=_day(world, 1)))["id"]
+    undated = (await _matter(world))["id"]
+    newer = (await _matter(world))["id"]
+    longest = (await _matter(world, responsibility="other"))["id"]
+    answered = await _sent(world, follow_up_on=_day(world, -1))
+    shorter = (await _matter(world, responsibility="other"))["id"]
+    theirs_dated = (await _matter(world, responsibility="other", follow_up_on=_day(world, 5)))["id"]
+    # The longest wait is not the newest change, and the other way round.
+    await _change(world, longest, title="Another title")
+    draft = (await _drafted(world, follow_up_on=_day(world, 20)))[0]["item_id"]
+    expected = [
+        draft,
+        tomorrow,
+        in_two_weeks,
+        newer,
+        undated,
+        theirs_dated,
+        longest,
+        answered,
+        shorter,
     ]
 
     listed = await world.ok("get_communications")

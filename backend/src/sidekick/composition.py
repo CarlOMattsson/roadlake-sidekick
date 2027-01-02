@@ -68,6 +68,8 @@ from sidekick.memory.application.store import MemoryStore
 from sidekick.memory.factory import build_provider as build_memory_provider
 from sidekick.memory.infrastructure.store import SqlAlchemyMemoryStore
 from sidekick.memory.ports import MemoryProvider
+from sidekick.open_view.application import OpenViewService
+from sidekick.open_view.persistence import SqlOpenViewStore
 from sidekick.operations.application import OperationStatusService
 from sidekick.operations.persistence import SqlOperationStatusStore
 from sidekick.priorities.application import PriorityService
@@ -84,7 +86,7 @@ from sidekick.shared.config import Settings, refuse_ai_key_outside_ai_worker
 from sidekick.shared.observability import TelemetryPort, configure_observability
 from sidekick.shared.persistence import create_session_factory
 from sidekick.shared.persistence.stores.base import StoreBase
-from sidekick.shared.types import CursorCodec, SystemClock
+from sidekick.shared.types import Actor, CursorCodec, SystemClock
 from sidekick.shopping.application.service import ShoppingService
 from sidekick.shopping.persistence.store import ShoppingStore
 from sidekick.start.application.ingredients import IngredientSources
@@ -190,6 +192,8 @@ class Container:
     # The owner's standing prompts for Claude on a schedule, composed from the other rooms on start.
     ready_conversations: ReadyConversationService
     day_pace: DayPaceService
+    # What the browser workspace has open (ADR-019, addendum).
+    open_view: OpenViewService
     # Health data (ADR-018): consents, the guard against revival by restore, and retention.
     health: HealthServices
     # Triage runs: an assistant proposes, the owner approves, and only that changes a Task.
@@ -551,6 +555,39 @@ def _create_review(
     )
 
 
+def _open_view(
+    factory: SessionFactory,
+    telemetry: TelemetryPort,
+    tasks: TaskService,
+    projects: ProjectService,
+    contexts: ContextService,
+    contacts: ContactService,
+) -> OpenViewService:
+    """The open view of the browser workspace; each record is read through its own use case."""
+
+    def task(actor: Actor, record_id: UUID) -> tuple[str, int]:
+        found = tasks.get(actor, record_id)
+        return found.title, found.version
+
+    def project(actor: Actor, record_id: UUID) -> tuple[str, int]:
+        found = projects.get(actor, record_id)
+        return found.title, found.version
+
+    def process(actor: Actor, record_id: UUID) -> tuple[str, int]:
+        found = contexts.get_process(actor, record_id)
+        return found.name, found.version
+
+    def contact(actor: Actor, record_id: UUID) -> tuple[str, int]:
+        found = contacts.get(actor, record_id)
+        return found.display_name, found.version
+
+    return OpenViewService(
+        SqlOpenViewStore(factory, telemetry),
+        SystemClock(),
+        {"task": task, "project": project, "process": process, "contact": contact},
+    )
+
+
 def _create_ready_service(
     factory: SessionFactory,
     settings: Settings,
@@ -749,6 +786,7 @@ def create_container(
         day_pace=DayPaceService(
             SqlDayPaceStore(factory, resolved_telemetry), SystemClock(), settings.owner_zone
         ),
+        open_view=_open_view(factory, resolved_telemetry, tasks, projects, contexts, contacts),
         ready_conversations=_create_ready_service(
             factory,
             settings,

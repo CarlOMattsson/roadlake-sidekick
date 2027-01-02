@@ -5,6 +5,7 @@ from typing import Any
 from sidekick.api.app import create_container
 from sidekick.shared.types import Actor
 from tests.db import database_factory
+from tests.support.journal_clock import pin_journal_clock
 from tests.support.settings import make_settings
 from tests.support.telemetry import CaptureTelemetry
 
@@ -16,6 +17,7 @@ SETUP = FULL | {"projects:write", "tasks:write", "contacts:write"}
 
 def make_container(telemetry: CaptureTelemetry | None = None) -> tuple[Any, Actor]:
     container = create_container(make_settings(), database_factory(), telemetry)
+    pin_journal_clock(container)
     user_id = container.auth.provision_user("write-entry-owner", "Write Entry Owner")
     return container, Actor(user_id, FULL)
 

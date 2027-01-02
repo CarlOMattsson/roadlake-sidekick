@@ -403,6 +403,11 @@ _OWN_SCOPES: Final[Mapping[str, ToolScopes]] = {
     **_tools(ToolScopes(("health:read",)), "get_health", "get_health_sharing"),
     **_tools(ToolScopes(("health:write",)), "record_check_in", "set_health_sharing"),
     "list_recent_changes": ToolScopes(optional=_sorted(CHANGE_SCOPES)),
+    # What the browser workspace has open (ADR-019): any read scope of its rooms opens the tool, and
+    # each record's title is read with the scope of its own room.
+    "get_open_view": ToolScopes(
+        any_of=("contacts:read", "projects:read", "tasks:read"),
+    ),
     "search": ToolScopes(any_of=_sorted(SEARCH_SCOPE.values())),
     "recall_memory": ToolScopes(any_of=_sorted(MEMORY_READ_SCOPE.values())),
     "get_memory_status": ToolScopes(any_of=_sorted(MEMORY_READ_SCOPE.values())),

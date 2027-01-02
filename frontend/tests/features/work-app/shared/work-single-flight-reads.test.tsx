@@ -85,6 +85,7 @@ describe("the agenda's reads and bulk writes", () => {
         mounted,
         keepFocus: vi.fn(),
         closeMenu: vi.fn(),
+        items: [],
       });
       return { session, bulk, writes };
     });

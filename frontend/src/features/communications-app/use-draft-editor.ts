@@ -20,8 +20,13 @@ import { draftReducer, editorFrom, type DraftEditor } from "./draft-state";
 import { openDraft, sentDraft, type ServerDraft } from "./server-draft";
 import { saveWrite, shouldAutosave } from "./draft-save";
 import { stateEnd } from "./queue-state";
-import { holdForm, type HeadOutcome } from "./head-forms";
-import { headHolds, useHeadForm, type HeadEditing } from "./use-head-form";
+import {
+  headForms,
+  headHolds,
+  useHeadForm,
+  type HeadEditing,
+  type HeadOutcome,
+} from "./use-head-form";
 import { useServerAlarm, type ServerClock } from "./server-clock";
 import {
   currentVersionOf,
@@ -219,7 +224,7 @@ export function useDraftEditor({
         pending.current = undefined;
         dispatch({ type: "saved", summary: answer.draft, sent });
         // Discarded by the owner: what was written for it goes with it.
-        if (nextState === "cancelled") holdForm(id, undefined);
+        if (nextState === "cancelled") headForms.set(id, undefined);
         deps.current.onSaved();
       },
       (error: unknown) => {

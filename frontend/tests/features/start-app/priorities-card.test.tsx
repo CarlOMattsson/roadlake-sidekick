@@ -21,6 +21,7 @@ import {
   withHistory,
   written,
 } from "../../e2e/priorities-fixtures";
+import { installFixedClock } from "@tests/helpers/fixed-clock";
 
 type Answers = Record<string, (args: Record<string, unknown>) => unknown>;
 
@@ -88,6 +89,9 @@ const writes = (call: ReturnType<typeof transportOf>["call"]) =>
 
 const tier = (name: string) =>
   screen.getByRole("list", { name: new RegExp(`^${name}`) });
+
+// A day in the year of the fixtures, after the days they use.
+installFixedClock("2026-11-20T12:00:00Z");
 
 describe("the priorities card", () => {
   it("draws the three tiers in Swedish, numbered, with 3 av 3 where a tier is full and no add row there", () => {

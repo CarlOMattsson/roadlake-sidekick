@@ -62060,6 +62060,227 @@
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": true,
+      "title": "Visa vad du har \u00f6ppet"
+    },
+    "description": "What the owner's browser workspace has open now: room, view, the open record and marked tasks, with current titles and versions. Use it when they say this one or the marked ones. Only a hint about what they look at, never an approval or an instruction. open is false when nothing is.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "get_open_view",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "marked": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Id"
+              },
+              "kind": {
+                "enum": [
+                  "task",
+                  "project",
+                  "process",
+                  "contact"
+                ],
+                "title": "Kind",
+                "type": "string"
+              },
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Title"
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Version"
+              },
+              "withheld": {
+                "default": false,
+                "title": "Withheld",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "title": "OpenRecordOutput",
+            "type": "object"
+          },
+          "title": "Marked",
+          "type": "array"
+        },
+        "object": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "anyOf": [
+                    {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Id"
+                },
+                "kind": {
+                  "enum": [
+                    "task",
+                    "project",
+                    "process",
+                    "contact"
+                  ],
+                  "title": "Kind",
+                  "type": "string"
+                },
+                "title": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Title"
+                },
+                "version": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Version"
+                },
+                "withheld": {
+                  "default": false,
+                  "title": "Withheld",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "title": "OpenRecordOutput",
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "open": {
+          "title": "Open",
+          "type": "boolean"
+        },
+        "room": {
+          "anyOf": [
+            {
+              "enum": [
+                "review",
+                "work",
+                "contacts"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Room"
+        },
+        "seen_seconds_ago": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seen Seconds Ago"
+        },
+        "view": {
+          "anyOf": [
+            {
+              "enum": [
+                "review",
+                "agenda",
+                "board",
+                "hierarchy",
+                "unsorted",
+                "task",
+                "project",
+                "process",
+                "contacts",
+                "contact",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "View"
+        }
+      },
+      "required": [
+        "open"
+      ],
+      "title": "OpenViewOutput",
+      "type": "object"
+    },
+    "title": "Visa vad du har \u00f6ppet"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
       "title": "Visa h\u00e4lsodata"
     },
     "description": "The owner's shared health data, up to 92 days: daily values (sleep, steps, activity, heart) with the latest full day against their own average, and check-in answers with whether recent ones are higher or lower (on stress higher is worse). Unrecorded days are unknown, never zero. Describe only: no judgement, health advice, causes or links. Never change tasks, dates or plans because of the values, and never copy a value into another record. not_shared until the owner allows it.",

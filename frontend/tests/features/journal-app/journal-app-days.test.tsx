@@ -16,6 +16,10 @@ import {
   transportMock,
   dayRoot,
 } from "@tests/helpers/journal-app-fixtures";
+import { installFixedClock } from "@tests/helpers/fixed-clock";
+
+// A day in the year of the fixtures, after the days they use.
+installFixedClock("2026-11-02T12:00:00Z");
 
 describe("journal day strip dots and Tell Claude more", () => {
   it("marks every day with entries from one dates read for the seven shown days", async () => {

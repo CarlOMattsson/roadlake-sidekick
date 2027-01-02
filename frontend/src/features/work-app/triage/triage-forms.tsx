@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { buttonClass } from "../../mcp-apps/ui/button";
 import { SearchSheet, useSheetSearch } from "../../mcp-apps/ui/search-sheet";
 import { useSettled } from "../../mcp-apps/ui/use-settled";
+import { useUnsavedGuard } from "../../mcp-apps/unsaved-guard";
 import type { WorkLabels } from "../shared/labels";
 import {
   ContactHit,
@@ -150,6 +151,7 @@ function MergeForm({
   const id = useId();
   const proposed = proposedTarget(row);
   const [target, setTarget] = useState(proposed);
+  useUnsavedGuard(target?.id !== proposed?.id);
   const [searching, setSearching] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const search = useSheetSearch(
@@ -260,6 +262,10 @@ function WaitingForm({
       : undefined,
   );
   const [day, setDay] = useState(proposal?.follow_up_on ?? "");
+  useUnsavedGuard(
+    day !== (proposal?.follow_up_on ?? "") ||
+      (person !== undefined && person.id !== proposal?.waiting_contact_id),
+  );
   const [searching, setSearching] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const search = useContactSearch(work);
@@ -335,6 +341,7 @@ function MoveForm({
   first,
 }: FormProps & First) {
   const [day, setDay] = useState("");
+  useUnsavedGuard(day !== "");
   const move = (when: string) =>
     actions.send(
       row,

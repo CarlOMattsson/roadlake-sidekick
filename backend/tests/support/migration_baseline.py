@@ -62,6 +62,7 @@ AUDIT_TURN_INDEX = "141_audit_communication_turn_index"
 TRIAGE_RUNS = "142_triage_runs"
 WEB_SESSIONS = "143_web_sessions"
 TASK_FLEXIBLE = "144_task_flexible"
+WEB_OPEN_VIEW = "145_web_open_view"
 
 
 # The catalogue facts a migration can change, each as sorted text rows. Deparsed definitions

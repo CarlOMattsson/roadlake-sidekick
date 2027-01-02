@@ -293,3 +293,43 @@ test("the chosen row beside its matter is marked, and says its state in words", 
   expect(await flaws(app)).toEqual([]);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/rows-chosen-760.png` });
 });
+
+test("beside a long queue a matter opens where the queue is scrolled to", async ({
+  page,
+}) => {
+  const many = Array.from({ length: 14 }, (_, at) =>
+    row({
+      id: `019f1000-0000-7000-8000-00000000c1${String(at).padStart(2, "0")}`,
+      title: `Ärende nummer ${at + 1}`,
+      changed_at: `2026-12-01T09:${String(59 - at).padStart(2, "0")}:00Z`,
+    }),
+  );
+  const long = {
+    ...queue,
+    counts: { ...counts, open_total: 14 },
+    items: many,
+  };
+  const { app, failures } = await openCommunications(page, {
+    width: 1100,
+    height: 500,
+    result: long,
+    replies: {
+      get_communications: ok(long),
+      get_communication_item: {
+        __byArgument: {
+          key: "item_id",
+          answers: Object.fromEntries(
+            many.map((one) => [one.id, ok(itemRead(one, null))]),
+          ),
+        },
+      },
+    },
+  });
+  await app.locator(`li[data-item="${many[13]!.id}"] .sk-row-open`).click();
+
+  await expect(
+    app.getByRole("heading", { level: 2, name: "Ärende nummer 14" }),
+  ).toBeInViewport();
+  await expect(app.getByText("Inget utkast.")).toBeInViewport();
+  expect(failures).toEqual([]);
+});

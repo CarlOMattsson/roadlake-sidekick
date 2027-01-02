@@ -1,6 +1,7 @@
 """The composition of the browser workspace's own process (ADR-019).
 
-It serves the built workspace, `/session` and `/tools/<name>`, and nothing else: neither `/mcp`
+It serves the built workspace, `/session` (with `/session/open-view`) and `/tools/<name>`, and
+nothing else: neither `/mcp`
 nor `/companion/v1/` is mounted here, and the API process serves none of these paths. The process
 exists only with `SIDEKICK_WEB_ENABLED=true`.
 """
@@ -33,6 +34,7 @@ from sidekick.shared.observability import (
 from sidekick.web.files import PACKAGED_BUILD, WorkspaceFiles
 from sidekick.web.gateway import WebToolGateway
 from sidekick.web.guard import SecurityHeadersMiddleware, WebRequestGuard
+from sidekick.web.open_view import add_open_view_routes
 from sidekick.web.session import add_session_routes, sign_in_budget
 from sidekick.web.tool_routes import add_tool_routes
 
@@ -110,6 +112,7 @@ def create_web_app(
     install_exception_handlers(app)
     app.add_exception_handler(CompanionProblem, _refused)
     add_session_routes(app)
+    add_open_view_routes(app)
     add_tool_routes(app)
     app.mount("/", WorkspaceFiles(static_directory, resolved.mcp_app_locale))
     return app

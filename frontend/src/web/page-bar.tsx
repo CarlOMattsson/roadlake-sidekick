@@ -1,6 +1,6 @@
 /**
- * The page's own row, over the rooms: whose page this is, the way to Claude, the keyboard help, and the language and
- * sign-out. It scrolls away; the rooms' own head stays.
+ * The page's own row, over the rooms: whose page this is, whether Claude may see what is open, the way to Claude, the
+ * keyboard help, and the language and sign-out. It scrolls away; the rooms' own head stays.
  */
 import { useId, useRef, useState } from "react";
 
@@ -9,6 +9,7 @@ import { Button } from "@/features/mcp-apps/ui/button";
 import { MoreIcon } from "@/features/mcp-apps/ui/icons";
 import { Menu, MenuItem, menuButtonKeys } from "@/features/mcp-apps/ui/menu";
 import { finePointer } from "@/features/mcp-apps/ui/shortcuts";
+import { Switch } from "@/features/mcp-apps/ui/switch";
 import icon from "../../../assets/brand/sidekick-favicon.svg";
 import { AskClaude } from "./ask-claude";
 import { webLabelsFor } from "./web-labels";
@@ -18,6 +19,8 @@ export function PageBar({
   onLocale,
   lost,
   signOutFailed,
+  shared,
+  onShare,
   onKeys,
   onSignOut,
 }: {
@@ -26,6 +29,9 @@ export function PageBar({
   /** The server does not answer now. */
   lost: boolean;
   signOutFailed: boolean;
+  /** Whether Claude may see what the page has open. */
+  shared: boolean;
+  onShare: (shared: boolean) => void;
   /** Opens the keyboard help of the room shown. */
   onKeys: () => void;
   onSignOut: () => void;
@@ -48,6 +54,11 @@ export function PageBar({
       <p className="web-bar__status" role="status">
         {signOutFailed ? t.signOutFailed : lost ? t.lost : ""}
       </p>
+      {/* A press on the words is a press on the switch, which has them as its name. */}
+      <label className="web-bar__shares">
+        <span aria-hidden="true">{t.shares}</span>
+        <Switch checked={shared} onChange={onShare} label={t.shares} />
+      </label>
       <div className="web-bar__tools">
         <Button className="sk-btn--compact" onClick={() => setAsking(true)}>
           {t.ask}

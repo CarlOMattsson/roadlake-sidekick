@@ -376,6 +376,14 @@ uppgiften får flyttas en lugnare dag, falskt när den ligger fast, null när de
 är. Ägarexporten bär kolumnen (format 22); en uppgift från en äldre export återläses som okänd. Inga behörigheter ändras.
 En återrullning tar bort kolumnen och därmed markeringarna.
 
+## Migrering 145: vad webbytan har öppet
+
+`145_web_open_view.py` är en additiv (expand) migrering med en tabell, `web_open_views`: högst en rad per webbsession
+med ett rum, en sorts vy, id för högst en öppen post och högst 25 markerade uppgifts-id:n. Applikationsrollen får läsa,
+lägga till, ändra och ta bort. En ny rapport skriver över raden, och den försvinner när sessionen rensas eller
+återkallas. Automationsarbetaren tar bort en rad som inte setts på fem minuter. Tabellen ingår inte i ägarexporten.
+Att backa den tar bort tabellen, vilket som mest förlorar vad som är öppet just då.
+
 ## Ändra schemat: det incheckade fingeravtrycket
 
 `backend/tests/fixtures/baseline-catalogue.json` är schemats fingeravtryck: efter `yoyo apply` på en tom databas de

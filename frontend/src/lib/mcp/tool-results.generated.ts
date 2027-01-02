@@ -694,6 +694,26 @@ export type ToolResults = {
       retained: number;
     }>;
   };
+  get_open_view: {
+    marked: Array<OpenRecordOutput>;
+    object: OpenRecordOutput | null;
+    open: boolean;
+    room: "review" | "work" | "contacts" | null;
+    seen_seconds_ago: number | null;
+    view:
+      | "review"
+      | "agenda"
+      | "board"
+      | "hierarchy"
+      | "unsorted"
+      | "task"
+      | "project"
+      | "process"
+      | "contacts"
+      | "contact"
+      | "other"
+      | null;
+  };
   get_operation_status: {
     result_ref: {
       id: string;
@@ -2576,6 +2596,7 @@ export type ToolInputs = {
     title?: string | null;
   };
   get_memory_status: Record<string, unknown>;
+  get_open_view: Record<string, unknown>;
   get_operation_status: {
     idempotency_key: string;
     operation: "write_journal_entry" | "decide_communication_draft";
@@ -4722,6 +4743,14 @@ export type OfferInput = {
   source_url: string | null;
   valid_from: string;
   valid_until: string;
+};
+
+export type OpenRecordOutput = {
+  id: string | null;
+  kind: "task" | "project" | "process" | "contact";
+  title: string | null;
+  version: number | null;
+  withheld: boolean;
 };
 
 export type PhotoAttachments = {

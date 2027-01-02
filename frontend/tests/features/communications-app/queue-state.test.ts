@@ -637,13 +637,49 @@ describe("groupByTurn", () => {
     expect(ids(groups.get("mine"))).toEqual([7, 6, 5, 4, 3, 2, 1, 9].map(uuid));
   });
 
-  it("orders others by the nearest follow-up, those without one last", () => {
-    const groups = groupByTurn([
-      row({ id: uuid(1), responsibility: "other", changed_at: at(9) }),
-      row({ id: uuid(2), responsibility: "other", follow_up_on: "2026-12-07" }),
-      row({ id: uuid(3), responsibility: "other", follow_up_on: "2026-12-03" }),
-    ]);
-    expect(ids(groups.get("others"))).toEqual([uuid(3), uuid(2), uuid(1)]);
+  const NOW = new Date("2026-12-01T12:00:00Z");
+
+  it("orders what only waits on the owner by the nearest follow-up day, the rest by the newest change", () => {
+    const groups = groupByTurn(
+      [
+        row({ id: uuid(1), changed_at: at(9) }),
+        row({ id: uuid(2), changed_at: at(5), follow_up_on: "2026-12-15" }),
+        row({ id: uuid(3), changed_at: at(1), follow_up_on: "2026-12-02" }),
+        row({ id: uuid(4), changed_at: at(2), follow_up_on: "2026-12-02" }),
+        row({ id: uuid(5), changed_at: at(3) }),
+        row({
+          id: uuid(6),
+          follow_up_on: "2026-12-20",
+          draft: summary({ state: "ready_for_review" }),
+        }),
+      ],
+      NOW,
+    );
+    expect(ids(groups.get("mine"))).toEqual([6, 4, 3, 2, 1, 5].map(uuid));
+  });
+
+  it("orders others by the nearest return day, then by the longest wait", () => {
+    const them = (n: number, over: Partial<ItemRow>) =>
+      row({
+        id: uuid(n),
+        responsibility: "other",
+        turn: "them",
+        turn_reason: "set",
+        ...over,
+      });
+    const groups = groupByTurn(
+      [
+        them(1, { changed_at: at(9), waiting_since: at(4) }),
+        them(2, { follow_up_on: "2026-12-07", waiting_since: at(1) }),
+        them(3, { follow_up_on: "2026-12-03", waiting_since: at(8) }),
+        them(4, { changed_at: at(2), waiting_since: at(2) }),
+        them(5, { changed_at: at(30), waiting_since: null }),
+        // A day that a later reply has answered is not a return day any more.
+        them(6, { follow_up_on: "2026-11-20", waiting_since: at(3) }),
+      ],
+      NOW,
+    );
+    expect(ids(groups.get("others"))).toEqual([3, 2, 4, 6, 1, 5].map(uuid));
   });
 
   it("orders Later by the day it comes back and Resolved by the latest resolved", () => {

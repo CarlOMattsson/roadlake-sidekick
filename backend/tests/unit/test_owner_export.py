@@ -534,9 +534,13 @@ def test_the_head_is_the_newest_migration_and_each_format_keeps_its_heads() -> N
     photo_details = "124_journal_attachment_details"
     # Migration 126 widens a provider list and leaves every exported table alone, so format 13
     # is read at 125 and at 126.
-    assert SCHEMA_HEAD == "144_task_flexible"
-    # Migration 144 adds a Task's flexibility, an exported column.
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {SCHEMA_HEAD}
+    assert SCHEMA_HEAD == "145_web_open_view"
+    # Migration 144 adds a Task's flexibility, an exported column; 145 adds what the browser
+    # workspace has open, which is never exported.
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
+        "144_task_flexible",
+        SCHEMA_HEAD,
+    }
     # Migration 140 adds the health collections; 139 added today's pace, which is never exported.
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_FLEXIBLE] == {
         "140_health_data",

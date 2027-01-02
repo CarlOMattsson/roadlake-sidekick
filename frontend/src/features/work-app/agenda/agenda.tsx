@@ -177,6 +177,7 @@ export function AgendaView({
     mounted,
     keepFocus,
     closeMenu: menu.closeMenu,
+    items: page.items,
   });
   const bulk = useAgendaBulk({
     transport,

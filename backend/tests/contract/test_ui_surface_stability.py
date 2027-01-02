@@ -1,6 +1,7 @@
 """The curated MCP surface stays exactly what contracts/mcp-tools.generated.json records.
 
-The tool count is read from that snapshot, never hardcoded. On top of the count, this module
+The tool names are read from that snapshot, never hardcoded; the workspace-only tools are listed
+only with the browser workspace on. On top of that, this module
 secures what the interface layer must never leak into MCP:
 - no tool manages interface preferences, and no tool schema carries `board_rank`, `theme_mode`,
   `default_workspace_view` or `priority_badges`;
@@ -19,28 +20,29 @@ from sidekick.mcp.auth import PersonalTokenVerifier
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.auth import ALL_SCOPES
 from sidekick.shared.types import Actor, new_uuid7
-from tests.contract_counts import curated_tool_count
+from tests.contract_counts import curated_tool_names, listed_tools
 from tests.support.settings import make_settings
 
-CURATED_TOOL_COUNT = curated_tool_count()
 TAG_READ_TOOL = "list_tags"
 READ_ONLY_BOARD_TOOL = "get_work_board"
 # The only board write is app-only: the model never sees it, and it carries no board_rank.
 APP_ONLY_BOARD_WRITE_TOOL = "reorder_work_board_column"
 
 
-def _server() -> object:
-    app = create_app(make_settings(), None)
+def _server(*, web_enabled: bool = False) -> object:
+    app = create_app(make_settings(web_enabled=web_enabled), None)
     actor = Actor(new_uuid7(), frozenset({"projects:read", "tasks:read"}))
     return create_mcp_server(app.state.container, actor_provider=lambda: actor, enable_auth=False)
 
 
 @pytest.mark.asyncio
-async def test_public_mcp_surface_stays_at_the_curated_tool_count() -> None:
-    async with Client(_server()) as client:
+@pytest.mark.parametrize("web_enabled", [False, True])
+async def test_public_mcp_surface_stays_at_the_curated_tools(web_enabled: bool) -> None:
+    async with Client(_server(web_enabled=web_enabled)) as client:
         tools = await client.list_tools()
 
-    assert len(tools) == CURATED_TOOL_COUNT
+    expected = listed_tools(curated_tool_names(), web_enabled=web_enabled)
+    assert sorted(tool.name for tool in tools) == sorted(expected)
     assert not [tool for tool in tools if "preference" in tool.name]
     # Board tools are an allowlist: the read of the status columns, which stays read-only,
     # and the app-only column reorder, which the model must not see.

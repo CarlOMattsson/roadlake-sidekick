@@ -22,7 +22,7 @@ docker compose --env-file selfhost.env up -d --force-recreate api
 
 ## Det här visar rummet
 
-- **Ärenden**, en rad per samtal du följer, grupperade efter vems tur det är: "Väntar på mig", "Väntar på andra" och "För kännedom". Under "Väntar på mig" kommer det som brådskar först: ett svar som inte skickades, ett där det är oklart, ett godkännande som gått ut eller som en ändring tagit tillbaka, ett svar som är godkänt men inte skickat, en försenad uppföljning och sedan svar att godkänna. Varje sådant säger det på en egen rad.
+- **Ärenden**, en rad per samtal du följer, grupperade efter vems tur det är: "Väntar på mig", "Väntar på andra" och "För kännedom". Under "Väntar på mig" kommer det som brådskar först: ett svar som inte skickades, ett där det är oklart, ett godkännande som gått ut eller som en ändring tagit tillbaka, ett svar som är godkänt men inte skickat, en försenad uppföljning och sedan svar att godkänna och svar sparade som utkast i tjänsten. Varje sådant säger det på en egen rad. Därefter kommer ärenden som bara väntar på dig, närmaste uppföljningsdag först och sedan de utan dag, senast ändrade först. Under "Väntar på andra" kommer närmaste återkomstdag först, sedan de utan dag, längst väntan först.
 - Ett skickat svar flyttar själv ärendet till "Väntar på andra", med dagen det har väntat sedan.
 - **Sök**, i rummets huvud eller med tangenten `/`, hittar ett ärende på titel, person, projekt eller uppgift bland dem som listan har läst in.
 - **Flikar** för Öppna, Senare och Lösta.

@@ -17,6 +17,7 @@ import {
   type QueueRead,
   type Review,
 } from "./transport";
+import { isDue } from "./days";
 
 export type Queue = {
   /** The rows of the filter, newest change first. */
@@ -419,11 +420,17 @@ function byDay(a: string | null, b: string | null): number {
   return a < b ? -1 : 1;
 }
 
+/** The follow-up day when it is still to come: one that has passed without being late was answered by a later reply. */
+function dayAhead(row: ItemRow, now: Date): string | null {
+  return isDue(row.follow_up_on, now) ? null : row.follow_up_on;
+}
+
 /**
- * The order within a group. On the owner: by the reason's rank, a late follow-up by its day, then the newest change (the
- * server's order, kept when a poll puts a row in between). On others: the nearest follow-up first, none last.
+ * The order within a group, as the server pages it. On the owner: by the reason's rank, a late follow-up by its day;
+ * what only waits (`set`) by the nearest day to come, none last. On others: the nearest return day first, those without
+ * one by the longest wait. The newest change between equals.
  */
-function turnOrder(turn: Turn) {
+function turnOrder(turn: Turn, now: Date) {
   return (a: ItemRow, b: ItemRow): number => {
     const reason = reasonOf(a);
     const ranked =
@@ -431,20 +438,28 @@ function turnOrder(turn: Turn) {
         ? REASONS.indexOf(reason) - REASONS.indexOf(reasonOf(b))
         : 0;
     if (ranked !== 0) return ranked;
-    const day =
-      turn === "others" || reason === "follow_up_overdue"
-        ? byDay(a.follow_up_on, b.follow_up_on)
-        : 0;
-    return day || byChange(a, b);
+    let order = 0;
+    if (turn === "others")
+      order =
+        byDay(dayAhead(a, now), dayAhead(b, now)) ||
+        (dayAhead(a, now) ? 0 : byDay(a.waiting_since, b.waiting_since));
+    else if (reason === "follow_up_overdue")
+      order = byDay(a.follow_up_on, b.follow_up_on);
+    else if (turn === "mine" && reason === "set")
+      order = byDay(dayAhead(a, now), dayAhead(b, now));
+    return order || byChange(a, b);
   };
 }
 
 /** The open matters by whose move they are, in TURNS' order, each group in its own order; an empty group is absent. */
-export function groupByTurn(rows: readonly ItemRow[]): Map<Turn, ItemRow[]> {
+export function groupByTurn(
+  rows: readonly ItemRow[],
+  now: Date = new Date(),
+): Map<Turn, ItemRow[]> {
   const groups = new Map<Turn, ItemRow[]>();
   for (const turn of TURNS) {
     const group = rows.filter((row) => turnOf(row) === turn);
-    if (group.length > 0) groups.set(turn, group.sort(turnOrder(turn)));
+    if (group.length > 0) groups.set(turn, group.sort(turnOrder(turn, now)));
   }
   return groups;
 }

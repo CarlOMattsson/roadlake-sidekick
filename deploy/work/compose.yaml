@@ -136,10 +136,10 @@ services:
 
   gateway:
     # The only container with a route out, and the only published port. Pinned HAProxy 3.4 (LTS) by digest
-    # (checked against Docker Hub 2026-11-09). Two frontends, both fixed by configuration:
+    # (checked against Docker Hub 2027-01-02). Two frontends, both fixed by configuration:
     #   :8765         the MCP port, forwarded to api:8000      (published on 127.0.0.1 only)
     #   :<model port> the model API, forwarded to the ONE upstream from work.env, and only under its base path
-    image: haproxy:3.4.8-alpine@sha256:8aa6458a9d22a8364a2d2ee9ce93de0cc4a2789e3cf63f0b44adc972863724d7
+    image: haproxy:3.4.11-alpine@sha256:3b41d541392187c5cacf411a92e79e91201c250c1b89a501459a13ea0c042f25
     environment:
       GATEWAY_MODEL_PORT: ${SIDEKICK_WORK_MODEL_PORT:?run through tools/work.sh}
       GATEWAY_MODEL_PATH: ${SIDEKICK_WORK_MODEL_PATH:-/v1}

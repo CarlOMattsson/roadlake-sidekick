@@ -1,4 +1,5 @@
 import { useState, type RefObject } from "react";
+import { useOpenViewPart } from "../../../mcp-apps/open-view";
 import { useRoomShortcuts } from "../../../mcp-apps/ui/shortcut-registry";
 import { shellLabelsForDateLocale } from "../../../mcp-apps/sidekick-shell-labels";
 import {
@@ -52,6 +53,10 @@ export function useAgendaSelection({
     if (opened !== undefined) setSelected(opened);
   }
   const selectedItem = stepping.find((item) => cardKey(item) === selected);
+  useOpenViewPart(
+    "row",
+    enabled && selectedItem?.kind === "task" ? selectedItem.id : undefined,
+  );
 
   /** Moves the selection to a row and gives that row focus, so keys and focus agree. */
   function select(key: string) {

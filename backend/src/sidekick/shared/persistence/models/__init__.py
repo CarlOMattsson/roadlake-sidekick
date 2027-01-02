@@ -96,6 +96,7 @@ from .memory import (
     MemorySourceRow,
     MemoryUsageDailyRow,
 )
+from .open_view import WebOpenViewRow
 from .priorities import PriorityBoardRow, PriorityLinkRow, PriorityRow
 from .ready import ReadyConversationDayRow, ReadyConversationRow
 from .references import ExternalReferenceRow, TaskExternalReferenceRow
@@ -236,6 +237,7 @@ __all__ = [
     "TriageRunRow",
     "UniqueConstraint",
     "UserRow",
+    "WebOpenViewRow",
     "WebhookTokenRow",
     "WorkTagRow",
     "date",

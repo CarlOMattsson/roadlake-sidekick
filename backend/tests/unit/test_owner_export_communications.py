@@ -498,19 +498,19 @@ def test_the_temporary_source_text_is_excluded_and_never_a_source() -> None:
     assert table in _document()["excluded"]
 
 
-_ADDED_LATER = {
-    "memory_forgotten_facts",
-    "memory_forgotten_units",
-    "communication_source_context",
-    "library_vault_files",
-    "day_pace",
-    "health_guard",
-    "health_deletions",
-    "health_holds",
-    "triage_runs",
-    "triage_items",
-    "triage_decisions",
-}
+# What a document lists when its head names none of the later additions. A new exclusion must be
+# entered in `EXCLUDED_ADDED_AT_HEAD`, or older exports stop verifying, so this list never grows.
+_ALWAYS_EXCLUDED = [
+    "users_and_password_hashes",
+    "sessions_and_csrf_digests",
+    "personal_access_tokens",
+    "idempotency_operations",
+    "audit_events_without_owner_scope",
+    "process_run_outbox_worker_state",
+    "memory_sources_derived_metadata",
+    "memory_usage_daily_derived_counters",
+    "hindsight_memory_bank_content",
+]
 
 
 def test_a_document_lists_the_exclusions_that_existed_at_its_head() -> None:
@@ -525,9 +525,9 @@ def test_a_document_lists_the_exclusions_that_existed_at_its_head() -> None:
     assert "memory_forgotten_facts" not in excluded_collections_for(
         "107_contact_and_journal_entry_tags"
     )
-    assert excluded_collections_for("not-a-head") == [
-        name for name in EXCLUDED_COLLECTIONS if name not in _ADDED_LATER
-    ]
+    assert "web_open_views" in excluded_collections_for("145_web_open_view")
+    assert "web_open_views" not in excluded_collections_for("144_task_flexible")
+    assert excluded_collections_for("not-a-head") == _ALWAYS_EXCLUDED
 
 
 # --- the destination, the approval and the attempts (format 17) -----------------------------

@@ -81,3 +81,43 @@ release.
   non-loopback address is refused.
 - The table includes approving an AI plan, which takes a decision ticket. Running a plan on the server is not a row.
 - The session holds read and write scopes of tasks, projects and contacts and the read scope of priorities.
+
+## Addendum 2027-01-02: Claude may ask what the page has open
+
+Status: Accepted by the owner. It adds one read in the direction from the page to Claude. It changes no decision above.
+
+The owner works on the page while talking to Claude in another window. Claude's changes already show on the page.
+Without the other direction, "this one" means nothing to Claude.
+
+1. **What the page tells.** The room, the kind of view, at most one open record (a kind and an id) and at most 25
+   marked task ids. Every word is from a closed list and every id is a UUID. There is no field for a title, a search,
+   typed text or a draft.
+2. **When.** About a second after a change and about once a minute while the page is visible. The tabs of a browser
+   share a session, so only the tab that last had the focus says anything, and it says it at once when it gets the
+   focus. That tab clears the row when it is closed. Switching the sharing off clears it, a clearing that fails is
+   tried again, and a page opened with the sharing off clears once more. A hidden page says nothing and clears
+   nothing; the row ages out. Signing out clears it.
+3. **One row per web session.** It is overwritten, so there is no history, and read as absent after five minutes. It
+   is deleted when the session is revoked. The automation worker deletes rows that are too old, which covers a
+   session that expired. It is not in the owner export, memory, audit events or the input of an automation. Logs carry
+   no ids.
+4. **One read-only tool, `get_open_view`,** listed only where the workspace is enabled. It needs one of
+   `tasks:read`, `projects:read` and `contacts:read`. The server resolves each id under the caller's own scopes and
+   answers the current title and version, or only the kind and `withheld` for a record the caller may not read or that
+   is not there. With several sessions the latest seen one answers. A caller with a runner scope, and a session that has
+   run an automation or an AI step, is refused, as for health data.
+5. **A hint, never consent.** The tool description says so. The answer holds no decision ticket, and no tool accepts
+   it as one. Neither the web session nor any client gets a new way to change a record.
+6. **The owner's switch.** The page bar says "Claude can see what you have open" with a switch, on by default and
+   remembered per browser.
+
+Limits:
+
+- `KNOWN` Two browsers are two sessions. With both pages visible, the one that said something last answers, which
+  need not be the one used last.
+- `KNOWN` Where a browser keeps no storage, a tab says nothing while it does not have the focus.
+- `KNOWN` The page has no way to mark several tasks today, so it reports none. The server, the table and the tool
+  accept them.
+- `KNOWN` A database backup taken while a row exists holds its ids.
+- `KNOWN` The API process lists the tool only when `SIDEKICK_WEB_ENABLED=true` is set for it too. The self-hosted
+  services need the line in `selfhost.env`; the `web` profile alone sets it for the web process only.

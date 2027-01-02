@@ -38,9 +38,12 @@ import {
   type QueueRead,
 } from "./transport";
 import { useLiveQueue } from "./use-live-queue";
+import { useNewTitle } from "./use-new-title";
 import { useNextReturn, useQueueActions } from "./use-queue-actions";
 import { useReviewOffer } from "./use-review-offer";
 import { useRoomTools } from "./use-room-tools";
+import { usePaneStart } from "./use-pane-start";
+import { useQueueFolds } from "./use-queue-folds";
 import { useRoomWidth } from "./use-room-width";
 
 import "../mcp-apps/ui/tokens.css";
@@ -123,12 +126,16 @@ function Room(props: RoomProps) {
     const row = initial?.items.find((one) => one.id === openId);
     return row && opensReply(row) ? { id: row.id, n: 1 } : undefined;
   });
-  const [creating, setCreating] = useState(false);
+  const newTitle = useNewTitle();
+  // A title still held opens its field again, in a room that starts over too.
+  const [creating, setCreating] = useState(newTitle[0] !== "");
   // The words the list is searched for; undefined while the search is closed. It stands while a matter is open.
   const [search, setSearch] = useState<string>();
   const [facts, setFacts] = useState<OpenFacts | undefined>();
   const createKey = useRef<PendingKey | undefined>(undefined);
   const { ref, root, layout } = useRoomWidth();
+  const panes = usePaneStart(openId, layout);
+  const folds = useQueueFolds();
   const queue = live.queue;
   const stateTab = queue?.filter.states[0] ?? "open";
   // A receipt belongs to its tab: another tab ends it, and a row it held settles.
@@ -374,7 +381,7 @@ function Room(props: RoomProps) {
             onNavigate={props.onNavigate}
           />
         ) : null}
-        <div className="comm-panes">
+        <div className="comm-panes" ref={panes}>
           {showQueue ? (
             <div className="comm-pane comm-pane--queue" data-pane="queue">
               <QueuePane
@@ -398,10 +405,15 @@ function Room(props: RoomProps) {
                   onRing: actions.ring,
                 }}
                 creating={creating}
-                onCloseCreate={() => setCreating(false)}
+                newTitle={newTitle}
+                onCloseCreate={() => {
+                  newTitle[1]("");
+                  setCreating(false);
+                }}
                 onCreate={create}
                 ringFailed={actions.ringFailed}
                 nextReturn={nextReturn}
+                folds={folds}
                 sendMessage={props.sendMessage}
                 review={review}
               />

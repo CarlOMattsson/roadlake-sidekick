@@ -70,8 +70,12 @@ _RANK: Final = {
     TurnReason.APPROVED_NOT_SENT: 3,
     TurnReason.FOLLOW_UP_OVERDUE: 4,
     TurnReason.DRAFT_TO_REVIEW: 5,
+    TurnReason.DRAFT_AT_SERVICE: 6,
 }
-_REST_RANK: Final = 6
+_REST_RANK: Final = 7
+# After every real day and moment.
+_NO_DAY: Final = date.max.toordinal() + 1
+_NO_MOMENT: Final = 2**62
 _EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -111,6 +115,8 @@ class Turn:
     follow_up_due: bool = False
     waiting_since: datetime | None = None
     """With `them` only, when it is known."""
+    returns_on: date | None = None
+    """The follow-up day, while it is still to come."""
 
 
 def turn_of(
@@ -126,7 +132,8 @@ def turn_of(
     state = effective_state(item, now)
     if state is ItemState.DEFERRED and _failed_since_put_off(item, draft, facts):
         state = ItemState.OPEN
-    due = _follow_up_due(item, facts, now.astimezone(zone).date(), zone)
+    today = now.astimezone(zone).date()
+    due = _follow_up_due(item, facts, today, zone)
     # Discarding the draft says nothing about whether the reply went.
     if facts.discarded_unknown_at is not None:
         reason: TurnReason | None = TurnReason.DELIVERY_UNKNOWN
@@ -146,7 +153,9 @@ def turn_of(
             side, reason, since = TurnSide.THEM, TurnReason.REPLY_SENT, facts.sent_at
         elif item.responsibility is Responsibility.OTHER:
             side, since = TurnSide.THEM, facts.given_them_at
-    return Turn(side, reason, state, due, since)
+    day = item.follow_up_on
+    ahead = day if day is not None and day > today else None
+    return Turn(side, reason, state, due, since, ahead)
 
 
 def _unresolved(draft: DraftView) -> Outcome | None:
@@ -231,28 +240,38 @@ def needs_nothing(item: Item, turn: Turn) -> bool:
     }
 
 
-QueueKey = tuple[int, int, int, int, UUID]
+QueueKey = tuple[int, int, int, int, int, UUID]
 
 
 def queue_key(item: Item, turn: Turn) -> QueueKey:
     """The queue's order, ascending: the owner's move first (by reason, an overdue follow-up by its
-    day), then the others', then for information, then deferred; newest change first between
-    equals."""
+    day), then the others', then for information, then deferred. What only waits on the owner or
+    on others comes by the nearest follow-up day to come, none last; of the others' without one,
+    the longest wait first. The newest change first between equals."""
 
-    rank = day = 0
+    rank = day = since = 0
+    returns = _NO_DAY if turn.returns_on is None else turn.returns_on.toordinal()
     if turn.state is ItemState.DEFERRED:
         group = 3
     elif needs_nothing(item, turn):
         group = 2
     elif turn.side is TurnSide.THEM:
         group = 1
+        day = returns
+        if turn.returns_on is None:
+            since = _NO_MOMENT if turn.waiting_since is None else _micros(turn.waiting_since)
     else:
         group = 0
         rank = _RANK.get(turn.reason, _REST_RANK)
         if turn.reason is TurnReason.FOLLOW_UP_OVERDUE and item.follow_up_on is not None:
             day = item.follow_up_on.toordinal()
-    changed = (item.changed_at - _EPOCH) // timedelta(microseconds=1)
-    return (group, rank, day, -changed, item.id)
+        elif turn.reason is TurnReason.SET:
+            day = returns
+    return (group, rank, day, since, -_micros(item.changed_at), item.id)
+
+
+def _micros(moment: datetime) -> int:
+    return (moment - _EPOCH) // timedelta(microseconds=1)
 
 
 __all__ = [

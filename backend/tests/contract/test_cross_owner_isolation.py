@@ -92,6 +92,8 @@ NO_REFERENCE_TOOLS: dict[str, str] = {
     "get_review": "counts the caller's own cards that are up today; names no card, no input",
     "save_to_library": "saves the caller's own source from text fields; an address is only a key",
     "set_day_pace": "writes the caller's own pace for today; one row per owner, no id",
+    # Another owner's ids in a page's report are tried in tests/api/test_web_open_view.py.
+    "get_open_view": "reads what the caller's own page has open; takes no argument",
     "capture_to_library": "saves the caller's own capture from text fields",
     "search_library": "a text query over the caller's own sources and wiki pages",
     "update_library_settings": "the caller's own switch and note; one row per owner, no id",
@@ -276,7 +278,7 @@ def _complete_group(foreign: Slot | None, caller: OwnerSeed, arguments: dict[str
 @pytest.mark.integration
 async def test_no_mcp_tool_reads_or_changes_another_owners_data() -> None:
     factory = database_factory()
-    container = create_container(make_settings(), factory)
+    container = create_container(make_settings(web_enabled=True), factory)
     owner_a = await seed_owner(container, "owner_a", MARKER_A)
     owner_b = await seed_owner(container, "owner_b", MARKER_B)
     admin = _cleanup_factory_for(os.environ["SIDEKICK_TEST_ADMIN_DATABASE_URL"])

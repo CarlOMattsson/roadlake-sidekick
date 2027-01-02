@@ -109,6 +109,7 @@ TOOL_TITLES: dict[str, LocalizedText] = {
     "get_today_brief": {"sv": "Dagens läge", "en": "Today\u2019s brief"},
     "get_start": {"sv": "Startvy", "en": "Start"},
     "set_day_pace": {"sv": "Välj dagens tempo", "en": "Set today\u2019s pace"},
+    "get_open_view": {"sv": "Visa vad du har öppet", "en": "Show what you have open"},
     "list_ready_conversations": {"sv": "Lista färdiga samtal", "en": "List ready conversations"},
     "save_ready_conversation": {"sv": "Spara färdigt samtal", "en": "Save ready conversation"},
     "start_ready_conversation": {"sv": "Starta färdigt samtal", "en": "Start ready conversation"},

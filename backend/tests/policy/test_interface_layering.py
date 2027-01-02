@@ -33,6 +33,7 @@ SRC = Path(__file__).parents[2] / "src" / "sidekick"
 API_IMPORT_EXCEPTIONS: set[str] = {
     "web/app.py",
     "web/guard.py",
+    "web/open_view.py",
     "web/session.py",
     "web/tool_routes.py",
 }

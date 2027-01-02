@@ -1,5 +1,14 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type Dispatch,
+  type KeyboardEvent,
+  type SetStateAction,
+} from "react";
 
+import { useUnsavedGuard } from "../unsaved-guard";
 import { CloseIcon, PlusIcon } from "./icons";
 import "./tokens.css";
 import "./family.css";
@@ -47,6 +56,11 @@ export type CreateFieldProps = {
   note?: string;
   /** The text the field opens with (a name taken from a search, say). Read once, when the field mounts. */
   initialText?: string;
+  /**
+   * The text held by the caller, as a useState pair, for a field that may leave the screen with text in it: it opens
+   * with what was typed, and a write answered meanwhile still empties it. Leaving then loses nothing, so nothing asks.
+   */
+  kept?: readonly [string, Dispatch<SetStateAction<string>>];
   /** Empty the field when the text is sent, send in order, and put a failed text back (see above). */
   optimistic?: boolean;
   /**
@@ -66,6 +80,7 @@ export function CreateField({
   errorLabel,
   note,
   initialText = "",
+  kept,
   optimistic = false,
   closeElsewhere = false,
 }: CreateFieldProps) {
@@ -79,10 +94,13 @@ export function CreateField({
   useEffect(() => {
     onCreateRef.current = onCreate;
   });
-  const [text, setText] = useState(initialText);
+  const own = useState(initialText);
+  const [text, setText] = kept ?? own;
   const [failed, setFailed] = useState(false);
   const trimmed = text.trim();
   const errorShown = failed && Boolean(errorLabel);
+  // Typed and not yet created: leaving the view asks first. The text the field opened with was not typed here.
+  useUnsavedGuard(!kept && trimmed !== "" && trimmed !== initialText.trim());
 
   // Opening the field puts the caret in it at once.
   useEffect(() => {

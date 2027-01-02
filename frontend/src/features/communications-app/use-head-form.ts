@@ -1,15 +1,25 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-import {
-  heldForm,
-  holdForm,
-  subscribeForms,
-  type HeadFields,
-  type HeadOutcome,
-  type HeldForm,
-} from "./head-forms";
+import { heldByMatter, subscribeHeld } from "./held";
 import { isLocked, type ServerDraft } from "./server-draft";
 import type { DraftHead } from "./transport";
+
+/** Who a reply goes to and its subject, as fields. */
+export type HeadFields = { to: string; subject: string };
+
+/** How a write of the head went; "stale": the draft had moved on, and is being read again. */
+export type HeadOutcome = "saved" | "stale" | "failed";
+
+type HeldForm = HeadFields & {
+  /** The draft it was written for. */
+  id: string;
+  /** The recipients and subject the owner started from, as they last saw them. */
+  base: HeadFields;
+  outcome?: HeadOutcome;
+};
+
+/** The forms being written (held.ts). */
+export const headForms = heldByMatter<HeldForm>();
 
 /** The recipients in the field: one per line. A comma or semicolon parts them only after an address, so a name may hold one. */
 export function recipientsIn(text: string): string[] {
@@ -61,7 +71,7 @@ export function headHolds(
   itemId: string | undefined,
   draft: ServerDraft | null,
 ): boolean {
-  const form = heldForm(itemId);
+  const form = headForms.get(itemId);
   return unsaved(form) && takes(draft, form);
 }
 
@@ -95,15 +105,15 @@ export function useHeadForm(
   stale: boolean,
   onSave: (head: DraftHead) => Promise<HeadOutcome>,
 ): HeadEditing {
-  const held = useSyncExternalStore(subscribeForms, () => heldForm(itemId));
+  const held = useSyncExternalStore(subscribeHeld, () => headForms.get(itemId));
   const form = draft === undefined ? held : against(held, draft, stale);
   useEffect(() => {
-    if (itemId !== undefined && form !== held) holdForm(itemId, form);
+    if (itemId !== undefined && form !== held) headForms.set(itemId, form);
   }, [itemId, form, held]);
 
   const none = { form: null, dirty: false, lost: null, open: () => undefined };
   if (itemId === undefined || draft === undefined) return none;
-  const close = () => holdForm(itemId, undefined);
+  const close = () => headForms.set(itemId, undefined);
   if (form && !takes(draft, form))
     return {
       ...none,
@@ -111,7 +121,7 @@ export function useHeadForm(
       // What was written comes along to the draft that took the place: seen in the fields, and not saved by itself.
       open: () =>
         draft &&
-        holdForm(itemId, {
+        headForms.set(itemId, {
           ...started(draft),
           to: form.to,
           subject: form.subject,
@@ -119,7 +129,7 @@ export function useHeadForm(
     };
   if (!draft) return none;
   const now = headOf(draft);
-  const open = () => holdForm(itemId, started(draft));
+  const open = () => headForms.set(itemId, started(draft));
   if (!form) return { ...none, open };
   const dirty = unsaved(form);
   return {
@@ -132,16 +142,17 @@ export function useHeadForm(
       conflict: dirty && !same(now, form.base),
       outcome: form.outcome,
       type: (change) =>
-        holdForm(itemId, { ...form, ...change, outcome: undefined }),
+        headForms.set(itemId, { ...form, ...change, outcome: undefined }),
       save: () => {
         // What stands on screen now is what the owner saw when they chose.
-        holdForm(itemId, { ...form, base: now, outcome: undefined });
+        headForms.set(itemId, { ...form, base: now, outcome: undefined });
         void onSave({
           recipients: recipientsIn(form.to),
           ...(hasSubject(draft) ? { subject: form.subject.trim() } : {}),
         }).then((outcome) => {
-          const latest = heldForm(itemId);
-          if (latest?.id === form.id) holdForm(itemId, { ...latest, outcome });
+          const latest = headForms.get(itemId);
+          if (latest?.id === form.id)
+            headForms.set(itemId, { ...latest, outcome });
         });
       },
       close,

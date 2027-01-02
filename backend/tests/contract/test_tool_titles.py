@@ -17,7 +17,7 @@ SWEDISH_LETTERS = set("åäöÅÄÖ")
 
 
 async def _tools(locale: str) -> dict[str, dict[str, str | None]]:
-    settings = make_settings().model_copy(update={"mcp_app_locale": locale})
+    settings = make_settings(web_enabled=True).model_copy(update={"mcp_app_locale": locale})
     server = create_mcp_server(create_container(settings, database_factory()), enable_auth=False)
     return {
         tool.name: {

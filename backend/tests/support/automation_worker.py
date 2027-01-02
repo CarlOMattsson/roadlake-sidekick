@@ -42,6 +42,7 @@ def stub_automation_worker(
         communications=SimpleNamespace(sources=sources),
         day_pace=SimpleNamespace(prune=lambda: 0),
         health=SimpleNamespace(retention=SimpleNamespace(prune=lambda: 0)),
+        open_view=SimpleNamespace(prune=lambda: 0),
     )
     monkeypatch.setattr(worker, "get_settings", lambda: settings)
     monkeypatch.setattr(worker, "create_container", lambda _settings: container)

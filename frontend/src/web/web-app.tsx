@@ -50,7 +50,15 @@ export function WebApp({ given }: { given?: string }) {
   useEffect(() => {
     const onHash = () => {
       const code = takeCodeFromAddress();
-      if (code && wantsCode) setLink(({ n }) => ({ code, n: n + 1 }));
+      if (!code) return;
+      const signInWith = () => setLink(({ n }) => ({ code, n: n + 1 }));
+      if (wantsCode) return signInWith();
+      // The session may have ended without the page having met it: then the code signs in.
+      void readSession().then((session) => {
+        if (session.state !== "out") return;
+        signInWith();
+        setPhase({ at: "in", expired: true });
+      });
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);

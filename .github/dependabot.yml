@@ -97,3 +97,8 @@ updates:
     groups:
       compose-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # The work gateway follows HAProxy's long-term support lines (even minors). 3.5 is a stable branch that
+      # ends in 2028, before 3.4 does. 3.4 patches still come through, and so does 3.6.
+      - dependency-name: haproxy
+        versions: ["~> 3.5.0"]

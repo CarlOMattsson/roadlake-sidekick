@@ -87,6 +87,7 @@ const queue = {
 
 function setup(
   answers: Record<string, (args: Record<string, unknown>) => unknown>,
+  initial: object = queue,
 ) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const contexts: string[] = [];
@@ -107,7 +108,7 @@ function setup(
   render(
     <CommunicationsRoom
       mode="full"
-      initial={queue}
+      initial={initial}
       resultId={1}
       transport={transport}
     />,
@@ -324,5 +325,99 @@ describe("a reply in the trash with its matter", () => {
     );
 
     await waitFor(() => expect(hasHandover()).toBe(false));
+  });
+});
+
+describe("the queue on a phone", () => {
+  const many = (count: number, responsibility: string) =>
+    Array.from({ length: count }, (_, at) => ({
+      ...row(),
+      id: `019f1000-0000-7000-8000-00000000c1${String(at).padStart(2, "0")}`,
+      title: `Ärende ${at + 1}`,
+      responsibility,
+      changed_at: `2026-12-01T09:${String(59 - at).padStart(2, "0")}:00Z`,
+      draft: null,
+    }));
+
+  it("keeps a group unfolded over a matter that is opened and left", async () => {
+    const items = many(7, "me");
+    setup(
+      {
+        get_communication_item: () => ({
+          item: { ...items[6]!, note: "", source_reference: null },
+          drafts: [],
+          ...NO_DETAILS,
+        }),
+      },
+      { ...queue, items },
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Visa 2 till" }));
+    await user.click(screen.getByRole("button", { name: /^Ärende 7/ }));
+    await user.click(await screen.findByRole("button", { name: /^Tillbaka/ }));
+
+    expect(screen.getByRole("button", { name: /^Ärende 7/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Visa 2 till" })).toBeNull();
+  });
+
+  const opened = () => ({
+    item: {
+      ...row(),
+      draft: undefined,
+      note: "",
+      source_reference: null,
+    },
+    drafts: [],
+    ...NO_DETAILS,
+  });
+  const field = () =>
+    screen.getByRole<HTMLInputElement>("textbox", {
+      name: communicationsSv.newItem,
+    });
+  const openMatter = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("button", { name: /^Svara föreningen/ }));
+  const back = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(await screen.findByRole("button", { name: /^Tillbaka/ }));
+
+  it("keeps the title of a new matter while another matter is open, until it is closed", async () => {
+    setup({ get_communication_item: opened });
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: communicationsSv.newItem }),
+    );
+    await user.type(field(), "Ring föreningen");
+
+    await openMatter(user);
+    await back(user);
+    expect(field().value).toBe("Ring föreningen");
+
+    // Escape puts it aside.
+    await user.type(field(), "{Escape}");
+    await user.click(
+      screen.getByRole("button", { name: communicationsSv.newItem }),
+    );
+    expect(field().value).toBe("");
+  });
+
+  it("forgets a title that was saved while another matter was open", async () => {
+    let saved: (value: unknown) => void = () => {};
+    setup({
+      get_communication_item: opened,
+      save_communication_items: () =>
+        new Promise((resolve) => {
+          saved = resolve;
+        }),
+    });
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: communicationsSv.newItem }),
+    );
+    await user.type(field(), "Ring föreningen{Enter}");
+    await openMatter(user);
+    // The write is answered while the list is away.
+    await act(() => Promise.resolve(saved({ items: [] })));
+    await back(user);
+
+    expect(field().value).toBe("");
   });
 });

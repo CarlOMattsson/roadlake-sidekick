@@ -5,7 +5,7 @@ import { isOver } from "./triage-model";
 import { runOf, say, withOverview, type TriageState } from "./triage-state";
 import type { TriageOverview } from "./triage-transport";
 
-/** How the review goes on from a run that has ended to the one Claude begins after it. */
+/** How the review goes on from the run shown to another that Claude has begun or opened. */
 export function useTriageNext({
   now,
   latest,
@@ -34,15 +34,15 @@ export function useTriageNext({
   );
 
   /**
-   * An ended run is followed by the one Claude begins next. It takes the place of the old one, or is offered while the
-   * owner has something open there.
+   * Another run than the one shown takes its place, or is offered while the owner has something open there. `asked`:
+   * the owner had Claude open it, so it also takes the place of a run asked for by its id.
    */
   const follow = useCallback(
-    (overview: TriageOverview) => {
+    (overview: TriageOverview, asked = false) => {
       const { busy, openId, group: look, groupUndo, lost } = now();
       const held = runOf(now());
       if (
-        held?.id !== askedFor &&
+        (asked || held?.id !== askedFor) &&
         !busy &&
         !openId &&
         !look &&
@@ -63,5 +63,12 @@ export function useTriageNext({
     [askedFor, latest, now, showRun, update],
   );
 
-  return { showRun, follow };
+  /** Claude has opened a run: a view that shows none takes it as it is. */
+  const openRun = useCallback(
+    (overview: TriageOverview) =>
+      runOf(now()) ? follow(overview, true) : showRun(overview),
+    [follow, now, showRun],
+  );
+
+  return { showRun, follow, openRun };
 }

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 
 import { maybeConnection } from "../../mcp-apps/ui/states";
-import { heldPage, type TriageState } from "./triage-state";
+import { heldPage, runOf, type TriageState } from "./triage-state";
 import type { TriageTransport } from "./triage-transport";
 
 /**
  * The text of the rows' Tasks (description, steps and Claude's passes): read when a row is opened or shown as an example
- * of a group. A read that got no answer is made again by itself once there is contact, so no row is left with a text that
- * could not be read when everything else works again.
+ * of a group. A read that fails is the row's own: it is told there, with a way to ask again, and never closes the review.
+ * One that got no answer is also made again by itself when the contact turns out to be there, or is back.
  */
 export function useTriageDetails({
   state,
@@ -22,8 +22,6 @@ export function useTriageDetails({
   update: (change: (state: TriageState) => TriageState) => void;
   readFailed: (cause: unknown) => void;
 }) {
-  // Counts the times the review was read again whole: a read that fails after one began before the contact came back.
-  const reread = useRef(0);
   const put = useCallback(
     (itemId: string, detail: TriageState["details"][string]) =>
       update((held) => ({
@@ -33,64 +31,70 @@ export function useTriageDetails({
     [update],
   );
 
+  /** Reads a text already shown, or told as failed, again: what stands is left until the answer is here. */
+  const readBehind = useCallback(
+    (itemId: string) => {
+      const before = now().details[itemId];
+      // An answer that comes after the text has been asked for or dropped since is of no more use.
+      const replace = (detail: TriageState["details"][string]) =>
+        update((held) =>
+          held.details[itemId] !== before
+            ? held
+            : { ...held, details: { ...held.details, [itemId]: detail } },
+        );
+      latest()
+        .api.readItem(itemId)
+        .then(
+          (value) => replace({ phase: "ready", value }),
+          (cause: unknown) => replace({ phase: "failed", cause }),
+        );
+    },
+    [latest, now, update],
+  );
+
   const readDetail = useCallback(
     (itemId: string) => {
       const read = async (): Promise<void> => {
-        const began = reread.current;
         try {
           const value = await latest().api.readItem(itemId);
           put(itemId, { phase: "ready", value });
         } catch (cause) {
-          if (maybeConnection(cause) && began !== reread.current) return read();
           put(itemId, { phase: "failed", cause });
-          // Told as any call without an answer, so the contact is looked for and the text then read again.
-          if (maybeConnection(cause)) readFailed(cause);
+          if (!maybeConnection(cause)) return;
+          // No answer: either the contact is gone, or only this text got none. Reading the run tells which.
+          try {
+            await latest().api.readRun(runOf(now())?.id);
+          } catch (lost) {
+            readFailed(lost);
+            return;
+          }
+          readBehind(itemId);
         }
       };
       put(itemId, { phase: "reading" });
       void read();
     },
-    [latest, put, readFailed],
+    [latest, now, put, readBehind, readFailed],
   );
 
   /**
    * After a read of the review: the opened row's text again, with the old text standing until the new one is here, and
    * every text shown that could not be read. Not the opened row's when the row itself has news: then all of it waits for
-   * the owner to ask for it.
+   * the owner to ask for it. Nothing waits for these reads: a text that gets no answer holds up its own row only.
    */
-  const rereadDetails = useCallback(async () => {
-    reread.current += 1;
+  const rereadDetails = useCallback(() => {
     const { openId, group, details } = now();
     const newer = openId !== undefined && heldPage(now())?.newer[openId];
-    const again = [
-      ...new Set([openId, ...(group?.offer.example_item_ids ?? [])]),
-    ].filter((id) => {
-      const phase = id === undefined ? undefined : details[id]?.phase;
-      return (
-        phase === "failed" || (phase === "ready" && id === openId && !newer)
-      );
-    }) as string[];
-    await Promise.all(
-      again.map(async (id) => {
-        try {
-          const value = await latest().api.readItem(id);
-          update((held) =>
-            held.details[id] === undefined ||
-            held.details[id].phase === "reading"
-              ? held
-              : {
-                  ...held,
-                  details: { ...held.details, [id]: { phase: "ready", value } },
-                },
-          );
-        } catch (cause) {
-          // An answer that this one text cannot be read is no reason to call the rest unread.
-          if (details[id]?.phase === "ready" || maybeConnection(cause))
-            throw cause;
-        }
-      }),
-    );
-  }, [latest, now, update]);
+    for (const id of new Set([
+      openId,
+      ...(group?.offer.example_item_ids ?? []),
+    ])) {
+      if (id === undefined) continue;
+      const phase = details[id]?.phase;
+      if (phase === "failed" || (phase === "ready" && id === openId && !newer))
+        readBehind(id);
+    }
+  }, [now, readBehind]);
 
   const { openId, group: look } = state;
   const lacksDetail = openId !== undefined && !state.details[openId];

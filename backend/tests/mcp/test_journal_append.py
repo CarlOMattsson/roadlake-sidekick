@@ -1,6 +1,6 @@
 """update_journal_entry as an addition: append_key_points and append_text (UX point 14, case 9)."""
 
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -9,12 +9,14 @@ from fastmcp import Client
 from sqlalchemy import text
 
 from sidekick.api.app import Container, create_container
+from sidekick.journal.domain.day_done import owner_today
 from sidekick.journal.domain.entry import KeyPoint, KeyPointKind
 from sidekick.journal.domain.source import SourceType
 from sidekick.mcp.server import create_mcp_server
 from sidekick.shared.errors.core import ConflictError
 from sidekick.shared.types import Actor
 from tests.db import database_factory
+from tests.support.journal_clock import pin_journal_clock
 from tests.support.journal_drafts import seed_entry_draft
 from tests.support.mcp_journal_review import call, finalize_args, read_draft
 from tests.support.settings import make_settings
@@ -22,6 +24,7 @@ from tests.support.settings import make_settings
 
 def make_container() -> tuple[Any, Actor]:
     container = create_container(make_settings(), database_factory(), None)
+    pin_journal_clock(container)
     user_id = container.auth.provision_user("mcp-append-owner", "MCP Append Owner")
     actor = Actor(
         user_id,
@@ -111,7 +114,8 @@ async def test_append_key_points_adds_after_the_existing_ones_and_keeps_the_rest
 async def test_append_line_one_says_todays_journal_for_the_current_day() -> None:
     container, actor = make_container()
     server = create_mcp_server(container, actor_provider=lambda: actor, enable_auth=False)
-    today = datetime.now(container.settings.owner_zone).date().isoformat()
+    now = container.journal.clock.now()
+    today = owner_today(now, container.settings.owner_zone).isoformat()
 
     async with Client(server) as client:
         entry = await _create_entry(client, "append-today", today)

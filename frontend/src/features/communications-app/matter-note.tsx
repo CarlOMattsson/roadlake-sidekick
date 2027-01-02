@@ -38,8 +38,11 @@ export function MatterNote({
     whole,
     !editing,
   );
+  // A field that begins now takes the focus; one that was kept over a change of view leaves it where it is.
+  const was = useRef(editing);
   useEffect(() => {
-    if (editing) field.current?.focus();
+    if (editing && !was.current) field.current?.focus();
+    was.current = editing;
   }, [editing]);
 
   if (editing)

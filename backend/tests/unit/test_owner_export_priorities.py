@@ -191,9 +191,12 @@ def test_a_priority_row_has_no_link_columns_and_carries_the_interpretation() -> 
 
 
 def test_the_head_and_the_heads_each_format_keeps() -> None:
-    assert SCHEMA_HEAD == "144_task_flexible"
-    # Migration 144 adds a Task's flexibility, which format 22 exports.
-    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {SCHEMA_HEAD}
+    assert SCHEMA_HEAD == "145_web_open_view"
+    # Migration 144 adds a Task's flexibility, which format 22 exports; 145 exports nothing new.
+    assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[EXPORT_FORMAT_VERSION] == {
+        "144_task_flexible",
+        SCHEMA_HEAD,
+    }
     # Migration 138 adds the priorities choice of an automation, an exported column.
     assert ACCEPTED_SCHEMA_HEADS_BY_FORMAT[FORMAT_WITHOUT_AUTOMATION_PRIORITIES] == {
         "137_communication_attachments"

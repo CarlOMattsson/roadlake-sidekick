@@ -26,7 +26,8 @@ import {
 
 /**
  * The view a get_triage_run result opens, and Work's row leads to: the review in full, or its card in the conversation.
- * A result of another run starts the review over; the same run again is read in place.
+ * The review in full stays while results come: the same run again is read in place, and another one takes its place only
+ * when the owner has nothing in hand.
  */
 export function TriageRoom({
   room,
@@ -62,7 +63,6 @@ export function TriageRoom({
     );
   return (
     <TriageReview
-      key={initial?.run?.id ?? (failure ? `failed:${room.resultId}` : "read")}
       room={room}
       api={api}
       initial={initial}

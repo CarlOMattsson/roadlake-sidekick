@@ -446,6 +446,42 @@ test("signing out leaves nothing of the rooms", async ({ page, server }) => {
   await expect(page.getByLabel("Engångskod")).toBeVisible();
 });
 
+test("the page says what is open, until the owner switches it off", async ({
+  page,
+  server,
+}) => {
+  await signIn(page, server);
+  const said = () => expect.poll(() => server.openView);
+  await said().toMatchObject({
+    room: "review",
+    view: "review",
+    object: { kind: "task" },
+  });
+
+  await room(page, "Arbete").click();
+  await said().toEqual({ room: "work", view: "agenda" });
+  await page
+    .locator('[data-room="work"] .work-agenda-body > button')
+    .first()
+    .click();
+  await said().toMatchObject({
+    room: "work",
+    view: "task",
+    object: { kind: "task" },
+  });
+  await room(page, "Kontakter").click();
+  await said().toEqual({ room: "contacts", view: "contacts" });
+
+  const shares = page.getByRole("switch", {
+    name: "Claude kan se vad du har öppet",
+  });
+  await expect(shares).toBeChecked();
+  await shares.focus();
+  await page.keyboard.press("Space");
+  await expect(shares).not.toBeChecked();
+  await said().toBeUndefined();
+});
+
 test("the keyboard help and the way to Claude open from the page's row", async ({
   page,
   server,

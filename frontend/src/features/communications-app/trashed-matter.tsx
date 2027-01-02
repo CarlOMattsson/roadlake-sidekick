@@ -11,15 +11,21 @@ import { ErrorNotice } from "../mcp-apps/ui/states";
 
 import type { CommunicationsLabels } from "./labels";
 
-/** What the owner has written about the matter and not saved. */
-export type Unsaved = {
-  title?: string | undefined;
-  note?: string | undefined;
+/** What the owner has written of the reply and not saved. */
+export type UnsavedDraft = {
   reply?: string | undefined;
+  recipients?: string | undefined;
+  subject?: string | undefined;
 };
 
-export function hasUnsaved({ title, note, reply }: Unsaved): boolean {
-  return Boolean(title || note || reply);
+/** What the owner has written about the matter and not saved. */
+export type Unsaved = UnsavedDraft & {
+  title?: string | undefined;
+  note?: string | undefined;
+};
+
+export function hasUnsaved(unsaved: Unsaved): boolean {
+  return Object.values(unsaved).some(Boolean);
 }
 
 /**
@@ -61,6 +67,8 @@ export function KeptText({
   const fields = [
     { key: "title", label: m.keptTitle, text: unsaved.title },
     { key: "note", label: m.keptNote, text: unsaved.note },
+    { key: "recipients", label: m.keptRecipients, text: unsaved.recipients },
+    { key: "subject", label: m.keptSubject, text: unsaved.subject },
     { key: "reply", label: m.keptReply, text: unsaved.reply },
   ];
   return (

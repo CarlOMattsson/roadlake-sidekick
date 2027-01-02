@@ -12,7 +12,7 @@ Everything in this section is on `main` and not in a release yet.
 
 - The next release has three one-way (`contract`) database migrations, `130_push_review_reminders`,
   `137_communication_attachments` and `143_web_sessions`. Each replaces database constraints with wider ones. The other
-  new migrations (129, 131 to 136, 138 to 142 and 144) only add tables, columns and indexes. A 0.3.0 image keeps
+  new migrations (129, 131 to 136, 138 to 142, 144 and 145) only add tables, columns and indexes. A 0.3.0 image keeps
   working on the database after migration 130; after migration 137 it does not, as described below. Migration 143 does
   not add to that.
 - Take a backup before you update. The updater takes one itself, and it stops before a one-way migration unless you
@@ -45,6 +45,7 @@ Everything in this section is on `main` and not in a release yet.
   `sidekick-companion pair-browser`, is listed under Control > Connections and can be revoked there. Behind a proxy,
   `SIDEKICK_WEB_TRUSTED_PROXIES` counts wrong sign-in codes per computer instead of for all of them together. See
   [The web workspace](docs/operate/web-workspace.md).
+- Claude can see what you have open in the web workspace, so you can say "this one": a switch in the page bar turns it off.
 
 - A lighter day: you can say that a task may move to another day, or that it is fixed, with "Can be moved" in the
   task's Edit form (also in the Android app) or by telling Claude. On a day you have chosen as calmer, Start shows how
@@ -239,9 +240,19 @@ Everything in this section is on `main` and not in a release yet.
 - Owner exports and backups carry the Library, the repetition cards and the attachment details of replies.
 - The AI costs page describes automations as they are: run by Claude or Claude Code, with the optional check as the
   only part your server pays for.
+- The server now uses cryptography 51 with OpenSSL 4.1.1.
+- The work profile's gateway now runs HAProxy 3.4.11, with the fixes of the long-term support line.
 
 ### Fixed
 
+- Claude Code no longer loses the end of Sidekick's instructions, where the rule that destructive actions need your
+  confirmation stood: the whole text is now shorter than the point where it cuts, and the safety rules come first.
+- Communications: among the matters that only wait, the nearest follow-up day now comes first, and under "Waiting on
+  others" those without a day come by the longest wait. A title typed for a new matter on a phone is kept while you open
+  another matter.
+- One task whose text does not answer no longer puts the whole triage review on "no contact", a locked row shows the
+  task's current text, and a run Claude opens is offered instead of replacing the one you are working in. A date chosen
+  while the agenda reloads is saved, and leaving with an unsaved new task, step, contact or review choice now asks first.
 - Pairing has a limit for all addresses together on each of its paths, at most 300 failed attempts a minute plus the
   small reserve, so many addresses can no longer load the database without bound; they can still delay a new pairing.
   Addresses that failed recently are now held back once all together reach 10 a minute (it was 30). Paired devices are
@@ -270,6 +281,13 @@ Everything in this section is on `main` and not in a release yet.
 - Communications: an approved reply is not handed out a second time after its matter was resolved, trashed or changed,
   also when the matter was reopened or restored soon afterwards.
 - Communications: the temporary source excerpt disappears from the screen the moment its time is up.
+- Communications: a note you are writing and what you want Claude to change in a reply are no longer lost when you
+  open the reply, go back or open another matter. Recipients and a subject you have not saved are also shown if the
+  matter was moved to the trash meanwhile.
+- Communications: with the room turned on, Claude is told about it when it connects, so that mail waiting for your
+  reply is recorded there.
+- Communications: on a phone the list stays unfolded when you go back from a matter, and on a wide screen a matter
+  opened from far down the list is shown where you are instead of above the screen.
 - Communications: a reply text with characters you cannot see is refused, and the refusal names them.
 - Communications: the live update of an open room now includes a reply whose approval stopped holding by itself,
   because its 24 hours ran out or the message it answers was updated.
