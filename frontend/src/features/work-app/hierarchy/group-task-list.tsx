@@ -39,7 +39,14 @@ export function GroupTaskList({
   const dl = hierarchyDetailLabelsFor(labels.dateLocale);
   const [doneOpen, setDoneOpen] = useState(false);
   const { open, done } = useMemo(() => orderGroupTasks(tasks), [tasks]);
-  const shared = { labels, onOpen, transport, onReload, hideTags };
+  const shared = {
+    labels,
+    onOpen,
+    transport,
+    onReload,
+    hideTags,
+    markable: true,
+  };
   return (
     <>
       {open.length > 0 || done.length === 0 ? (

@@ -55,6 +55,7 @@ function hide(hidden: boolean) {
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
 }
 
+const NONE: readonly string[] = [];
 const agenda: NavEntry = { room: "work", view: "root" };
 
 function Room({ part, value }: { part: OpenViewPart; value?: string }) {
@@ -67,14 +68,17 @@ function Page({
   entry = agenda,
   tab = "agenda",
   row,
+  marked = NONE,
 }: {
   live?: boolean;
   entry?: NavEntry;
   tab?: string;
   row?: string;
+  marked?: readonly string[];
 }) {
   const { reporter, shared, share } = useOpenView(live);
   reporter.setEntry(entry);
+  reporter.setMarked(marked);
   return (
     <OpenViewContext.Provider value={reporter.setPart}>
       <PageBar
@@ -84,6 +88,7 @@ function Page({
         signOutFailed={false}
         shared={shared}
         onShare={share}
+        onAsk={() => undefined}
         onKeys={() => undefined}
         onSignOut={() => undefined}
       />
@@ -166,6 +171,23 @@ describe("what the page says is open", () => {
 
     await wait(AGAIN_MS);
     expect(requests).toEqual([first, first]);
+  });
+
+  it("names the marked Tasks a second after the last of them, and none once they are cleared", async () => {
+    const view = render(<Page />);
+    await wait(CHANGE_DELAY_MS);
+    view.rerender(<Page marked={[TASK]} />);
+    await wait(CHANGE_DELAY_MS / 2);
+    view.rerender(<Page marked={[TASK, OTHER, "typed words"]} />);
+    await wait(CHANGE_DELAY_MS);
+    view.rerender(<Page />);
+    await wait(CHANGE_DELAY_MS);
+    const plain = { room: "work", view: "agenda" };
+    expect(requests.map((one) => one.body)).toEqual([
+      plain,
+      { ...plain, marked_task_ids: [TASK, OTHER] },
+      plain,
+    ]);
   });
 
   it("says a waiting change at once when the page is left, and no more while hidden", async () => {

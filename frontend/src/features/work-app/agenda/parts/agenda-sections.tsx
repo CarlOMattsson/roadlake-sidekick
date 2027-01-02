@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Fold } from "../../../mcp-apps/ui/fold";
 import { agendaGroupLabel, agendaLabelsFor } from "../agenda-labels";
 import { Counted } from "../../../mcp-apps/ui/count";
+import { TaskMark } from "../../../mcp-apps/task-marks";
 import type { WorkItemRecord } from "../../transport/transport";
 import { RecordTitle } from "../../board/board-card";
 import {
@@ -369,6 +370,7 @@ function WaitingRowView({
             )}
           </div>
         )}
+      {item.kind === "task" && <TaskMark task={item} />}
     </li>
   );
 }

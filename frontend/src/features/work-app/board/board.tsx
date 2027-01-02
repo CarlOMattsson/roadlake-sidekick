@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { WorkEmpty } from "../shared/work-empty";
 import { workStatusLabel, type WorkLabels } from "../shared/labels";
 import { cardKey, type BoardSegment } from "../shared/work-items";
+import { useMarkable } from "../../mcp-apps/task-marks";
 import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
 import { rowReceipt, useUndoReceipts } from "../shared/use-undo-receipts";
 import { RowMenuTip } from "../shared/row-menu";
@@ -136,6 +137,14 @@ export function BoardView({
       rowQueue: core.rowQueue,
       expanded,
     });
+  useMarkable(
+    "board",
+    useMemo(() => Object.values(page.columns).flat(), [page.columns]),
+    !page.next_cursor &&
+      !needle &&
+      !frame.search &&
+      !columnSections.some(({ unshown }) => unshown > 0),
+  );
   // A phone shows one column at a time, chosen with its tabs; a search shows its hits in every section at once.
   const tabs = useChosenColumn(sections);
   const tabbed = single && !needle && anyCard;

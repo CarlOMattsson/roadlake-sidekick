@@ -3,6 +3,7 @@ import { workDate } from "../../mcp-apps/ui/due";
 import { Progress } from "../../mcp-apps/ui/progress";
 import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
+import { useMarkable } from "../../mcp-apps/task-marks";
 import { useToolSupport } from "../../mcp-apps/tool-support";
 import { projectStatusLabel } from "../shared/labels";
 import { DetailMenu } from "../../mcp-apps/ui/detail-menu";
@@ -78,6 +79,12 @@ export function ProjectFrame({
     ),
     refreshKey,
   });
+  useMarkable(
+    id,
+    tasks.phase === "ready" ? tasks.items : undefined,
+    !tasks.nextCursor,
+  );
+
   // A tag every Task has is said once under the Project's own tags, not on each row; only when all the Tasks are
   // loaded, as a page that is still cut cannot say that every Task has it.
   const sharedTags = useMemo(

@@ -46,6 +46,7 @@ Everything in this section is on `main` and not in a release yet.
   `SIDEKICK_WEB_TRUSTED_PROXIES` counts wrong sign-in codes per computer instead of for all of them together. See
   [The web workspace](docs/operate/web-workspace.md).
 - Claude can see what you have open in the web workspace, so you can say "this one": a switch in the page bar turns it off.
+- Mark up to 25 tasks in the web workspace's Work lists with the mouse or the keys, and say "the ones I have marked" to Claude.
 
 - A lighter day: you can say that a task may move to another day, or that it is fixed, with "Can be moved" in the
   task's Edit form (also in the Android app) or by telling Claude. On a day you have chosen as calmer, Start shows how

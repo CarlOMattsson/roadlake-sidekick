@@ -28,7 +28,14 @@ The address is `http://sidekick.localhost:8765`. It has a name of its own becaus
 
 ## Let Claude see what you have open
 
-With this you can say "this one" to Claude while you work on the page. **Claude can see what you have open** in the top row of the page is on by default and remembered in that browser. The page then tells the server the room, the view, the open task, project, process or contact and, in a task review, the row you stand on. It sends ids only, never titles, searches or what you type, and keeps no history. Claude reads it with the tool `get_open_view`, which shows only records the connection may read. It is a hint about what you look at, never an approval. The page cannot mark several tasks yet.
+With this you can say "this one" to Claude while you work on the page. **Claude can see what you have open** in the top row of the page is on by default and remembered in that browser. The page then tells the server the room, the view, the open task, project, process or contact and, in a task review, the row you stand on. It sends ids only, never titles, searches or what you type, and keeps no history. Claude reads it with the tool `get_open_view`, which shows only records the connection may read. It is a hint about what you look at, never an approval.
+
+To say "the ones I have marked", mark up to 25 tasks in Work: in the agenda, on the status board, under a project or process, or among the unsorted. This needs a window at least 1,024 px wide and a mouse or a keyboard.
+
+- **Mouse:** point at a row and press the square box at its end. The round ring at its start still marks the task as done. Ctrl-click (Cmd on a Mac) anywhere on a row also marks it, and Shift-click marks every row from the last one.
+- **Keys:** `M` marks the row you stand on, Shift with the up or down arrow marks several in a row, and Esc clears the marks.
+
+A bar at the foot of the page says how many are marked and whether Claude can see them. **Ask Claude** there has a text to copy; nothing is sent for you. The ids of the marked tasks go to the server only while the sharing is on. The marks stay while Claude changes the tasks. They go when you choose another view or room, or reload the page.
 
 The tool is listed only where the API process has `SIDEKICK_WEB_ENABLED=true`. From a checkout the `.env` line above does it. Self-hosted, add `SIDEKICK_WEB_ENABLED=true` to `selfhost.env` and run the `up` command again, since `--profile web` alone sets it for the web process only. Claude reads a new tool list when you start a new conversation.
 

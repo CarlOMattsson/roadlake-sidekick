@@ -54,6 +54,8 @@ export class FakeWebServer {
   /** What a request did wrong by the real server's rules. */
   readonly faults: string[] = [];
   readonly tools: { name: string; args: Json; key: string | undefined }[] = [];
+  /** Work's canned answers, by tool: a test puts another in the place of one that Claude has changed. */
+  readonly work: Record<string, unknown> = { ...workReplies };
   /** What the page says is open: the report it sent last, or none. */
   openView: Json | undefined;
   private readonly sessions = new Set<string>();
@@ -213,7 +215,7 @@ export class FakeWebServer {
     const args = key ? { ...body, idempotency_key: key } : body;
     const canned = /triage|poll_changes/.test(name)
       ? undefined
-      : (workReplies[name] as { structuredContent: Json } | undefined);
+      : (this.work[name] as { structuredContent: Json } | undefined);
     const result: Awaited<ReturnType<TriageServer["handle"]>> =
       canned ?? (await this.triage.handle(name, args));
     if (deciding && this.loseNextDecision) {

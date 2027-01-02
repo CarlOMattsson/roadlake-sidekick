@@ -11,7 +11,6 @@ import { Menu, MenuItem, menuButtonKeys } from "@/features/mcp-apps/ui/menu";
 import { finePointer } from "@/features/mcp-apps/ui/shortcuts";
 import { Switch } from "@/features/mcp-apps/ui/switch";
 import icon from "../../../assets/brand/sidekick-favicon.svg";
-import { AskClaude } from "./ask-claude";
 import { webLabelsFor } from "./web-labels";
 
 export function PageBar({
@@ -21,6 +20,7 @@ export function PageBar({
   signOutFailed,
   shared,
   onShare,
+  onAsk,
   onKeys,
   onSignOut,
 }: {
@@ -32,12 +32,13 @@ export function PageBar({
   /** Whether Claude may see what the page has open. */
   shared: boolean;
   onShare: (shared: boolean) => void;
+  /** Opens the texts for Claude. */
+  onAsk: () => void;
   /** Opens the keyboard help of the room shown. */
   onKeys: () => void;
   onSignOut: () => void;
 }) {
   const { app, bar: t } = webLabelsFor(locale);
-  const [asking, setAsking] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -60,7 +61,7 @@ export function PageBar({
         <Switch checked={shared} onChange={onShare} label={t.shares} />
       </label>
       <div className="web-bar__tools">
-        <Button className="sk-btn--compact" onClick={() => setAsking(true)}>
+        <Button className="sk-btn--compact" onClick={onAsk}>
           {t.ask}
         </Button>
         {finePointer() ? (
@@ -109,9 +110,6 @@ export function PageBar({
           <MenuItem label={t.signOut} onChoose={choose(onSignOut)} />
         </Menu>
       </div>
-      {asking ? (
-        <AskClaude locale={locale} onClose={() => setAsking(false)} />
-      ) : null}
     </header>
   );
 }

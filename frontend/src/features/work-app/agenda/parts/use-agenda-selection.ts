@@ -1,5 +1,6 @@
 import { useState, type RefObject } from "react";
 import { useOpenViewPart } from "../../../mcp-apps/open-view";
+import { useFollowMarks } from "../../../mcp-apps/task-marks";
 import { useRoomShortcuts } from "../../../mcp-apps/ui/shortcut-registry";
 import { shellLabelsForDateLocale } from "../../../mcp-apps/sidekick-shell-labels";
 import {
@@ -69,6 +70,10 @@ export function useAgendaSelection({
     row.focus();
     row.scrollIntoView?.({ block: "nearest" });
   }
+  useFollowMarks((id) => {
+    const item = stepping.find((one) => one.kind === "task" && one.id === id);
+    if (item) select(cardKey(item));
+  });
   function step(delta: number) {
     if (stepping.length === 0) return;
     const index = stepping.findIndex((item) => cardKey(item) === selected);

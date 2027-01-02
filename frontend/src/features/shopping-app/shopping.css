@@ -94,20 +94,6 @@
 .shopping-items > li {
   padding: var(--sk-row-pad) 0;
 }
-/* Bought or not is the same 24 px ring as Arbete's "Markera klar" (designsystem §3 Listrad): the status
-   glyph in the 36 px leading column. The checkbox stays for assistive technology and the keyboard, invisible over the
-   whole row (its label), so the target covers the leading column and the row. (The store view's row is not this
-   label: its ring is `.shopping-ring`, a button beside the row's own button, below.) */
-.sidekick-shopping input[type="checkbox"],
-.sidekick-work .work-steps .work-step-check {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
 .shopping-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));

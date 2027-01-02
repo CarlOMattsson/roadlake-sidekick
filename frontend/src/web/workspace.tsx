@@ -3,11 +3,21 @@
  * is made here. The page opens on the review of a triage run, which has the strip's first cell, and Work and Contacts
  * are a step away: the rooms whose tools the server answers (web-tools.ts), and no other.
  */
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-import type { AppLocale } from "@/features/mcp-apps/app-locale";
+import { appLocale, type AppLocale } from "@/features/mcp-apps/app-locale";
 import type { NavEntry } from "@/features/mcp-apps/nav-state";
-import { OpenViewContext } from "@/features/mcp-apps/open-view";
+import {
+  OpenViewContext,
+  type OpenViewReport,
+} from "@/features/mcp-apps/open-view";
 import {
   adapt,
   RoomHostContext,
@@ -19,9 +29,13 @@ import {
   SidekickShell,
   type RoomRegistry,
 } from "@/features/mcp-apps/sidekick-shell";
+import { TaskMarksContext } from "@/features/mcp-apps/task-marks";
 import { ShortcutHelpOpenerContext } from "@/features/mcp-apps/ui/shortcut-registry";
 import { ContactsRoom } from "@/features/work-app/contacts/contacts-room";
 import { WorkRoom } from "@/features/work-app/room";
+import { AskClaude } from "./ask-claude";
+import { MarkBar, MarkKeys, useMarksOnWide, useTaskMarks } from "./mark-tasks";
+import { MarkedTasks } from "./marked-tasks";
 import { PageBar } from "./page-bar";
 import { useBrowserBack } from "./use-browser-back";
 import { useOpenView } from "./use-open-view";
@@ -56,12 +70,26 @@ function ReviewRoom(props: RoomProps) {
   return <WorkRoom {...props} view="triage" />;
 }
 
+const MarksContext = createContext<MarkedTasks | undefined>(undefined);
+
+/** Work, with Tasks that can be marked in its lists and on the pages opened beside them. */
+function MarkingWorkRoom(props: RoomProps) {
+  const marks = useContext(MarksContext)!;
+  const locale = appLocale();
+  return (
+    <TaskMarksContext.Provider value={useTaskMarks(marks, locale)}>
+      <WorkRoom {...props} />
+      <MarkKeys marks={marks} layer={props.view ?? "list"} locale={locale} />
+    </TaskMarksContext.Provider>
+  );
+}
+
 /** A room the server has no tools for: it has no cell, and no link leads to it. */
 const Closed = () => null;
 
 const ROOMS: RoomRegistry = {
   start: adapt(ReviewRoom),
-  work: adapt(WorkRoom),
+  work: adapt(MarkingWorkRoom),
   contacts: adapt(ContactsRoom),
   journal: Closed,
   shopping: Closed,
@@ -102,6 +130,22 @@ export function SignedInRooms({
   useWebLive(transport, live && !reviewing, onNews);
   const registerBack = useBrowserBack();
   const openView = useOpenView(live);
+  const { reporter } = openView;
+  const [marks] = useState(() => new MarkedTasks());
+  useMarksOnWide(marks);
+  const [asking, setAsking] = useState(false);
+  const ask = useCallback(() => setAsking(true), []);
+  useEffect(
+    () => marks.subscribe(() => reporter.setMarked(marks.marked().ids)),
+    [marks, reporter],
+  );
+  const report = useCallback<OpenViewReport>(
+    (part, value) => {
+      if (part === "tab") marks.show(value);
+      reporter.setPart(part, value);
+    },
+    [marks, reporter],
+  );
 
   const { app, titles } = webLabelsFor(locale);
   const title = titles[room as (typeof WEB_ROOMS)[number]];
@@ -128,27 +172,44 @@ export function SignedInRooms({
         signOutFailed={signOutFailed}
         shared={openView.shared}
         onShare={openView.share}
+        onAsk={ask}
         onKeys={() => helpOpener.open?.()}
         onSignOut={onSignOut}
       />
       <main>
-        <OpenViewContext.Provider value={openView.reporter.setPart}>
-          <SidekickShell
-            locale={locale}
-            rooms={ROOMS}
-            start={REVIEW}
-            full
-            features={FEATURES}
-            primaryRooms={WEB_ROOMS}
-            moreRooms={NO_MORE_ROOMS}
-            registerBack={registerBack}
-            onRoom={setRoom}
-            onEntry={openView.reporter.setEntry}
-            onUnsaved={onUnsaved}
-            staleTick={news + refreshed}
-          />
+        <OpenViewContext.Provider value={report}>
+          <MarksContext.Provider value={marks}>
+            <SidekickShell
+              locale={locale}
+              rooms={ROOMS}
+              start={REVIEW}
+              full
+              features={FEATURES}
+              primaryRooms={WEB_ROOMS}
+              moreRooms={NO_MORE_ROOMS}
+              registerBack={registerBack}
+              onRoom={setRoom}
+              onEntry={reporter.setEntry}
+              onUnsaved={onUnsaved}
+              staleTick={news + refreshed}
+            />
+          </MarksContext.Provider>
         </OpenViewContext.Provider>
       </main>
+      <MarkBar
+        marks={marks}
+        locale={locale}
+        shared={openView.shared}
+        onShare={openView.share}
+        onAsk={ask}
+      />
+      {asking ? (
+        <AskClaude
+          locale={locale}
+          marked={openView.shared ? marks.marked().ids.length : 0}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
     </RoomHostContext.Provider>
   );
 }

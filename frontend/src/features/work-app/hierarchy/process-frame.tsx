@@ -3,6 +3,7 @@ import { DetailMenu } from "../../mcp-apps/ui/detail-menu";
 import { ErrorNotice } from "../../mcp-apps/ui/states";
 import { DetailMoreButton } from "../view/parts/detail-more";
 import { usePriorityShortcut } from "../shared/use-priority-shortcut";
+import { useMarkable } from "../../mcp-apps/task-marks";
 import { useToolSupport } from "../../mcp-apps/tool-support";
 import { hierarchyStatusLabel, knownLabel } from "../shared/labels";
 import { CreateParentTask } from "./parent-task-create";
@@ -67,6 +68,12 @@ export function ProcessFrame({
     enabled: tasksOffered,
     refreshKey,
   });
+  useMarkable(
+    id,
+    tasks.phase === "ready" ? tasks.items : undefined,
+    !tasks.nextCursor && !tasks.truncated,
+  );
+
   // A tag every Task has is said once under the Process's meta, not on each row (only when all the Tasks are loaded).
   const sharedTags = useMemo(
     () =>

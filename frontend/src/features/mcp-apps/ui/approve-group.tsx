@@ -306,7 +306,7 @@ export function ApproveGroup({
 }
 
 /** The row's box: filled with a knocked-out tick while the row is in the group, an empty square when it is out. */
-function ChoiceBox({ ticked }: { ticked: boolean }) {
+export function ChoiceBox({ ticked }: { ticked: boolean }) {
   return (
     <svg
       className="sk-approve__box"

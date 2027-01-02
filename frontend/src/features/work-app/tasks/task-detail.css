@@ -370,6 +370,17 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* The Step's checkbox is for assistive technology and the keyboard: invisible over the whole row (its label), with the
+   status glyph drawn in its place. */
+.sidekick-work .work-steps .work-step-check {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
 .sidekick-work .work-steps .work-step-check:focus-visible + .sk-status-glyph {
   border-radius: 4px;
   outline: 2px solid var(--sk-ring);

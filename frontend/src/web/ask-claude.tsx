@@ -12,9 +12,12 @@ import { askTexts, webLabelsFor } from "./web-labels";
 
 export function AskClaude({
   locale,
+  marked,
   onClose,
 }: {
   locale: AppLocale;
+  /** How many marked Tasks Claude can see: what to say of them comes first. */
+  marked: number;
   onClose: () => void;
 }) {
   const t = webLabelsFor(locale).ask;
@@ -34,9 +37,10 @@ export function AskClaude({
           </button>
         </div>
         <p className="web-ask__intro">{t.intro}</p>
-        {askTexts(locale).map(({ what, text }) => (
+        {askTexts(locale, marked).map(({ what, how, text }) => (
           <section key={what} className="web-ask__one">
             <h3>{what}</h3>
+            {how ? <p className="web-ask__intro">{how}</p> : null}
             <CopyInstruction text={text} locale={locale} />
           </section>
         ))}

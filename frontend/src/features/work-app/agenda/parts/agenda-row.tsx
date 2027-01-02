@@ -16,6 +16,7 @@ import {
   type AgendaBucket,
 } from "../../shared/work-items";
 import { useRecordRow } from "../../../mcp-apps/ui/split-layout";
+import { TaskMark } from "../../../mcp-apps/task-marks";
 import { domainAccentOf, type WorkItemRecord } from "../../transport/transport";
 import { RecordTitle } from "../../board/board-card";
 import { RecordMeta } from "../../shared/record-meta";
@@ -318,6 +319,7 @@ export function AgendaRow({
           firstChoice=":is(.work-agenda-menu, .work-agenda-popmenu) .sk-chip"
         />
       )}
+      {item.kind === "task" && <TaskMark task={item} />}
     </li>
   );
 }

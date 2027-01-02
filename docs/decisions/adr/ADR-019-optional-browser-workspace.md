@@ -116,8 +116,8 @@ Limits:
 - `KNOWN` Two browsers are two sessions. With both pages visible, the one that said something last answers, which
   need not be the one used last.
 - `KNOWN` Where a browser keeps no storage, a tab says nothing while it does not have the focus.
-- `KNOWN` The page has no way to mark several tasks today, so it reports none. The server, the table and the tool
-  accept them.
+- `KNOWN` Tasks can be marked only in Work's lists on a page at least 1,024 px wide with a mouse or a keyboard. The
+  marks live in the page's memory: another view, another room or a reload clears them.
 - `KNOWN` A database backup taken while a row exists holds its ids.
 - `KNOWN` The API process lists the tool only when `SIDEKICK_WEB_ENABLED=true` is set for it too. The self-hosted
   services need the line in `selfhost.env`; the `web` profile alone sets it for the web process only.

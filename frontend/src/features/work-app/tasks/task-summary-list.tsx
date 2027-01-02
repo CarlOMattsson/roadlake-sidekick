@@ -2,6 +2,7 @@ import { useContext, useRef, useState } from "react";
 import { StatusGlyph } from "../../mcp-apps/ui/status-glyph";
 import { MarkedTitle } from "../../mcp-apps/ui/marked-title";
 import { TagChips } from "../../mcp-apps/ui/tags";
+import { TaskMark } from "../../mcp-apps/task-marks";
 import { KnownTags } from "../shared/work-tags";
 import { fillLabel } from "../agenda/agenda-undo";
 import { taskStatusLabel, type WorkLabels } from "../shared/labels";
@@ -35,6 +36,7 @@ export function TaskSummaryList({
   transport,
   onReload,
   hideTags,
+  markable = false,
 }: {
   tasks: WorkTaskSummary[];
   labels: WorkLabels;
@@ -44,6 +46,8 @@ export function TaskSummaryList({
   onReload?: () => void;
   /** Tags the page around the list says once (a Project's shared tag): left off every row. Without it every tag shows. */
   hideTags?: readonly string[];
+  /** The list is named to useMarkable: its rows can be marked. */
+  markable?: boolean;
 }) {
   const write = useWorkWrite();
   const known = useContext(KnownTags);
@@ -189,6 +193,7 @@ export function TaskSummaryList({
                   <OpenChevron />
                 )}
               </div>
+              {markable && <TaskMark task={task} />}
             </li>
           );
         })}

@@ -1,7 +1,7 @@
 /**
  * Tells the server what the page has open, so the owner can say "this one" to Claude (ADR-019). Only a room, a kind of
- * view and the id of at most one record: never a title, a search or anything typed. The server forgets it after five
- * minutes, so it is said again every minute while the page is visible.
+ * view, the id of at most one record and those of the marked Tasks: never a title, a search or anything typed. The
+ * server forgets it after five minutes, so it is said again every minute while the page is visible.
  *
  * All tabs of a browser share a session, and so the server's one row. Only the tab that last had the focus says or takes
  * back anything; which one that is stands in this browser's storage.
@@ -37,6 +37,7 @@ export type OpenViewBody = {
     | "contacts"
     | "other";
   object?: { kind: Kind; id: string };
+  marked_task_ids?: string[];
 };
 
 export type OpenViewParts = Partial<Record<OpenViewPart, string>>;
@@ -94,6 +95,7 @@ const visible = () => document.visibilityState !== "hidden";
 export class OpenViewReporter {
   private entry?: NavEntry;
   private readonly parts: OpenViewParts = {};
+  private marked: readonly string[] = [];
   private running = false;
   private soon?: ReturnType<typeof setTimeout>;
   /** The body last sent, so a change of nothing is not said. */
@@ -117,6 +119,13 @@ export class OpenViewReporter {
     this.parts[part] = value;
     this.changed();
   };
+
+  /** The Tasks marked in a list (marked-tasks.ts). */
+  setMarked(ids: readonly string[]): void {
+    if (ids === this.marked) return;
+    this.marked = ids;
+    this.changed();
+  }
 
   /** Reports from now on; returns what stops it. */
   run(): () => void {
@@ -225,8 +234,12 @@ export class OpenViewReporter {
   private send({ news = false } = {}): void {
     this.drop();
     if (!this.holds()) return;
-    const body = this.entry && openViewOf(this.entry, this.parts);
-    if (!body) return;
+    const open = this.entry && openViewOf(this.entry, this.parts);
+    if (!open) return;
+    const marked = this.marked.filter((id) => UUID.test(id));
+    const body: OpenViewBody = marked.length
+      ? { ...open, marked_task_ids: marked }
+      : open;
     const said = JSON.stringify(body);
     if (news && said === this.said) return;
     this.said = said;

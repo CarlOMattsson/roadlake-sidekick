@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 
 import { FakeWebServer } from "./fake-web-server";
-import { FIXTURE_NOW } from "./one-screen-fixtures";
+import { bigAgenda, FIXTURE_NOW, iso } from "./one-screen-fixtures";
 
 // The built browser workspace in a real browser, over a MADE-UP server that keeps the real one's rules for a request
 // and sends its headers. It shows that the page signs in, is worked through by keys, and stands a session that ends and a
@@ -480,6 +480,122 @@ test("the page says what is open, until the owner switches it off", async ({
   await page.keyboard.press("Space");
   await expect(shares).not.toBeChecked();
   await said().toBeUndefined();
+});
+
+test("the owner marks tasks with the mouse and the keys, and Claude's changes leave the marks", async ({
+  page,
+  server,
+}) => {
+  await signIn(page, server);
+  await room(page, "Arbete").click();
+  const rows = page.locator('[data-room="work"] .work-agenda-row');
+  const box = (n: number) => rows.nth(n).getByRole("checkbox");
+  const bar = page.getByRole("region", { name: "Markerade uppgifter" });
+  const layers = page.locator('[data-room="work"] .sk-rooms__layer');
+  await expect(rows.first()).toBeVisible();
+  const order = await page
+    .locator('[data-room="work"] [data-web-mark]')
+    .evaluateAll((boxes) =>
+      boxes.map((one) => (one as HTMLElement).dataset.webMark!),
+    );
+  const ids = (...at: number[]) => at.map((n) => order[n]);
+  const said = () =>
+    expect.poll(() => server.openView?.marked_task_ids ?? "none");
+  const calls = () => server.tools.filter(({ key }) => key !== undefined);
+  const before = calls().length;
+
+  // A mouse finds the box on the row it is over.
+  const drawn = rows.nth(0).locator(".web-mark");
+  await expect(drawn).toHaveCSS("opacity", "0");
+  await rows.nth(0).hover();
+  await expect(drawn).toHaveCSS("opacity", "1");
+  await box(0).click();
+  await expect(box(0)).toBeChecked();
+  await expect(bar).toContainText("1 markerad");
+  await said().toEqual(ids(0));
+
+  // A press with a key held down marks wherever it lands, the done ring too, and opens nothing.
+  await rows.nth(2).click({ modifiers: ["Shift"] });
+  await rows
+    .nth(4)
+    .locator(".work-agenda-glyph")
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect(bar).toContainText("4 markerade");
+  // The keys go on from there.
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+ArrowUp");
+  await expect(layers).toHaveCount(1);
+  // K steps to a row and opens it beside the list as ever; M takes its mark away.
+  await page.keyboard.press("k");
+  await expect(layers).toHaveCount(2);
+  await page.keyboard.press("m");
+  await said().toEqual(ids(0, 1, 2, 5));
+  expect(calls()).toHaveLength(before);
+  await look(page, "marked-1280");
+
+  await bar.getByRole("button", { name: "Be Claude" }).click();
+  const ask = page.getByRole("dialog", { name: "Be Claude" });
+  await expect(ask).toContainText(
+    "Flytta uppgifterna som jag har markerat i Sidekick till fredag",
+  );
+  await look(page, "marked-ask-1280");
+  await page.keyboard.press("Escape");
+  await expect(bar).toContainText("4 markerade");
+
+  // Claude moves one of them, and another is gone: the page shows it, and the marks follow.
+  const items = bigAgenda.items
+    .filter(({ id }) => id !== order[1])
+    .map((item) =>
+      item.id === order[0]
+        ? { ...item, agenda_group: "upcoming", due_at: iso(20), version: 2 }
+        : item,
+    );
+  server.work.get_work_agenda = {
+    structuredContent: { ...bigAgenda, items },
+  };
+  server.triage.touch(...order.slice(0, 2));
+  await expect(bar).toContainText("3 markerade", { timeout: 8_000 });
+  await said().toEqual(ids(0, 2, 5));
+
+  await page
+    .getByRole("switch", { name: "Claude kan se vad du har öppet" })
+    .click();
+  await expect(bar).toContainText("Claude kan inte se");
+  await expect.poll(() => server.openView).toBeUndefined();
+  await bar.getByRole("button", { name: "Låt Claude se" }).click();
+  await said().toEqual(ids(0, 2, 5));
+
+  // The first Esc is for the marks; the record stays open.
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(layers).toHaveCount(2);
+  await said().toBe("none");
+});
+
+test("an open task shows none of the browser's own checkboxes", async ({
+  page,
+  server,
+}) => {
+  await signIn(page, server);
+  await room(page, "Arbete").click();
+  await page
+    .locator(".work-agenda-row .work-agenda-body > button")
+    .first()
+    .click();
+  // The steps are ticked by real checkboxes, with the app's own square drawn over each.
+  const steps = page.locator('[data-room="work"] input[type="checkbox"]');
+  await expect(steps.first()).toBeEnabled();
+  expect(
+    await steps.evaluateAll((boxes) =>
+      boxes
+        .filter((box) => {
+          const { appearance, opacity } = getComputedStyle(box);
+          return appearance !== "none" && opacity !== "0";
+        })
+        .map((box) => box.closest("li")?.textContent),
+    ),
+  ).toEqual([]);
 });
 
 test("the keyboard help and the way to Claude open from the page's row", async ({

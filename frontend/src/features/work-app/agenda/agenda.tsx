@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "../../mcp-apps/ui/states";
 import { copyTime } from "../../mcp-apps/app-timezone";
 import { useTapGuard } from "../../mcp-apps/tap-guard";
+import { useMarkable } from "../../mcp-apps/task-marks";
 import { useDoneHandoff } from "../shared/done-handoff";
 import { WorkEmpty } from "../shared/work-empty";
 import { type WorkLabels } from "../shared/labels";
@@ -126,6 +127,7 @@ export function AgendaView({
   const root = useRef<HTMLElement>(null);
   const mounted = useMounted();
   const { page } = frame;
+  useMarkable("agenda", page.items, !page.next_cursor);
   // Taps wait a moment after the rows under the thumb moved (a done row folds away, the list comes back under a Task).
   const guard = useTapGuard();
   const rows = useRowState({

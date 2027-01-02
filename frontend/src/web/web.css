@@ -317,3 +317,141 @@
 .web-ask__intro {
   color: var(--sk-muted);
 }
+
+/* ---- Marking Tasks for Claude. The box is square and stands at the row's end, in the place of its ›, far from the round
+   ring that ticks the Task done: a press beside it opens the Task and changes nothing. It shows on the row under the
+   pointer or with the focus, and on every row once something is marked. ---- */
+:root.sk-web li:has(> .web-mark) {
+  position: relative;
+}
+:root.sk-web .web-mark {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: calc(-1 * var(--sk-s2));
+  /* Over the row's own cover, under the row of rooms that sticks to the top (room-head.css, 2). */
+  z-index: 1;
+  width: calc(var(--sk-chevron) + 2 * var(--sk-s2));
+  height: 100%;
+  max-height: var(--sk-row-min);
+  opacity: 0;
+}
+:root.sk-web .web-mark > button {
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: var(--sk-row-pad) 0 0;
+  border: 0;
+  border-radius: var(--sk-radius);
+  background: none;
+  cursor: pointer;
+}
+:root.sk-web .web-mark > [aria-checked="false"] > svg {
+  color: var(--sk-muted);
+}
+:root.sk-web li:is(:hover, :focus-within) > .web-mark,
+:root.sk-web:has(.web-marks) .web-mark {
+  opacity: 1;
+}
+:root.sk-web li:has(> .web-mark):is(:hover, :focus-within) .work-open-chevron,
+:root.sk-web:has(.web-marks) li:has(> .web-mark) .work-open-chevron {
+  visibility: hidden;
+}
+/* A marked row is lighter than the one that is open, and a row that is both is the darkest. */
+:root.sk-web li[data-sk-row]:has(> .web-mark > [aria-checked="true"])::before {
+  background: var(--sk-hover);
+}
+:root.sk-web
+  li[aria-current="true"]:has(> .web-mark > [aria-checked="true"])::before {
+  background: color-mix(in srgb, var(--sk-fg) 13%, transparent);
+}
+:root.sk-web li.work-card:has(> .web-mark > [aria-checked="true"]) {
+  background-image: linear-gradient(var(--sk-hover), var(--sk-hover));
+}
+/* The titles keep off the box where the row has no › to keep the place: a card, and a row with its Ångra. */
+:root.sk-web
+  .work-board
+  .work-list
+  > li.work-card:has(> .web-mark)
+  > .work-card-head
+  > button[data-sk-open] {
+  padding-inline-end: calc(var(--sk-chevron) + var(--sk-s1));
+}
+:root.sk-web
+  li:has(> .web-mark)
+  .work-agenda-line:not(:has(.work-open-chevron)) {
+  padding-inline-end: calc(var(--sk-chevron) + var(--sk-s1));
+}
+/* To sort has one line, in the middle of the row, and no ›: the box is on that line, in a place of its own. */
+:root.sk-web .work-unsorted-row > .web-mark {
+  max-height: none;
+}
+:root.sk-web .work-unsorted-row > .web-mark > button {
+  align-items: center;
+  padding-block: 0;
+}
+:root.sk-web
+  .work-unsorted-list[data-triage]
+  > li.work-unsorted-row:has(> .web-mark) {
+  padding-inline-end: calc(var(--sk-chevron) + var(--sk-s1));
+}
+
+.web-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The bar floats at the foot of the page as a receipt does (receipt.css), and a receipt rests over it. */
+:root.sk-web:has(.web-marks) {
+  --sk-foot-reserve: calc(32px + var(--web-marks-h, 56px));
+}
+.web-marks {
+  position: fixed;
+  inset-inline: var(--sk-s4);
+  bottom: var(--sk-s4);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sk-s1) var(--sk-s3);
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 48rem;
+  min-height: var(--sk-tap-lg);
+  margin-inline: auto;
+  padding: var(--sk-s1) var(--sk-s2) var(--sk-s1) var(--sk-s4);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius-card);
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+  box-shadow: var(--sk-shadow-2);
+}
+.web-marks p {
+  margin: 0;
+}
+.web-marks__count {
+  font: var(--sk-type-label-strong);
+  font-variant-numeric: tabular-nums;
+}
+.web-marks__says {
+  flex: 1 1 auto;
+  font: var(--sk-type-meta);
+  color: var(--sk-muted);
+}
+.web-marks__says > strong {
+  font-weight: var(--sk-weight-semibold);
+  color: var(--sk-fg);
+}
+.web-marks__acts {
+  display: flex;
+  gap: var(--sk-s1);
+  margin-inline-start: auto;
+}

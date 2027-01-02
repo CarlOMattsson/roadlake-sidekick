@@ -28,7 +28,14 @@ Adressen är `http://sidekick.localhost:8765`. Den har ett eget namn eftersom we
 
 ## Låt Claude se vad du har öppet
 
-Då kan du säga ”den här” till Claude medan du arbetar på sidan. **Claude kan se vad du har öppet** i sidans översta rad är på från början och sparas i den webbläsaren. Sidan talar då om för servern vilket rum och vilken vy du har framme, vilken uppgift, vilket projekt, vilken process eller kontakt som är öppen och, i en granskning, vilken rad du står på. Den skickar bara id:n, aldrig titlar, sökningar eller det du skriver, och sparar ingen historik. Claude läser det med verktyget `get_open_view`, som bara visar poster anslutningen får läsa. Det är en ledtråd om vad du tittar på, aldrig ett godkännande. Sidan kan ännu inte markera flera uppgifter.
+Då kan du säga ”den här” till Claude medan du arbetar på sidan. **Claude kan se vad du har öppet** i sidans översta rad är på från början och sparas i den webbläsaren. Sidan talar då om för servern vilket rum och vilken vy du har framme, vilken uppgift, vilket projekt, vilken process eller kontakt som är öppen och, i en granskning, vilken rad du står på. Den skickar bara id:n, aldrig titlar, sökningar eller det du skriver, och sparar ingen historik. Claude läser det med verktyget `get_open_view`, som bara visar poster anslutningen får läsa. Det är en ledtråd om vad du tittar på, aldrig ett godkännande.
+
+För att kunna säga ”de jag har markerat” markerar du upp till 25 uppgifter i Arbete: i agendan, på statustavlan, under ett projekt eller en process eller bland de osorterade. Fönstret behöver vara minst 1 024 px brett, och du behöver en mus eller ett tangentbord.
+
+- **Mus:** peka på en rad och tryck på den fyrkantiga rutan i slutet av raden. Den runda ringen i början markerar fortfarande uppgiften som klar. Ctrl-klick (Cmd på Mac) var som helst på raden markerar den också, och Skift-klick markerar alla rader från den senaste.
+- **Tangenter:** `M` markerar raden du står på, Skift med uppåt- eller nedåtpil markerar flera i rad och Esc tar bort markeringarna.
+
+En list längst ned på sidan säger hur många som är markerade och om Claude kan se dem. **Be Claude** i den har en text att kopiera; inget skickas åt dig. De markerade uppgifternas id:n går till servern bara medan delningen är på. Markeringarna är kvar medan Claude ändrar uppgifterna. De försvinner när du väljer en annan vy eller ett annat rum, eller laddar om sidan.
 
 Verktyget visas bara där API-processen har `SIDEKICK_WEB_ENABLED=true`. Från en utcheckning räcker raden i `.env` ovan. Självhostat: lägg `SIDEKICK_WEB_ENABLED=true` i `selfhost.env` och kör `up`-kommandot igen, eftersom `--profile web` bara sätter den för webbprocessen. Claude läser en ny verktygslista när du startar en ny konversation.
 

@@ -27,6 +27,7 @@ import {
 import type { WorkLabels } from "../shared/labels";
 import { useSingleFlight } from "../shared/use-single-flight";
 import { taskPlaceLabelsFor } from "../tasks/task-place-labels";
+import { TaskMark, useMarkable } from "../../mcp-apps/task-marks";
 import { useToolSupport } from "../../mcp-apps/tool-support";
 import { keyFor, type PendingKey } from "../../mcp-apps/idempotency";
 import "./unsorted.css";
@@ -81,6 +82,7 @@ export function UnsortedView({
   const [items, setItems] = useState<WorkTask[]>();
   const [cursor, setCursor] = useState<string | null>(null);
   const [domains, setDomains] = useState<WorkDomain[]>();
+  useMarkable("unsorted", items, !cursor);
   const [busy, setBusy] = useState<BoardAction | "idle">("idle");
   const [notice, setNotice] = useState<BoardNotice>();
   const [undo, setUndo] = useState<UnsortedUndo>();
@@ -485,6 +487,7 @@ export function UnsortedView({
                     )}
                   </div>
                 )}
+                <TaskMark task={task} />
               </li>
             </Fragment>
           ))}

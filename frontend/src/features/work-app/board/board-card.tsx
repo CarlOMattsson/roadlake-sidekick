@@ -21,6 +21,7 @@ import {
 } from "../shared/row-menu";
 import { frameFor, recordOfItem } from "../shared/work-items";
 import { useRecordRow } from "../../mcp-apps/ui/split-layout";
+import { TaskMark } from "../../mcp-apps/task-marks";
 import { OpenChevron } from "../tasks/task-detail-controls";
 import {
   TASK_STATUSES,
@@ -315,6 +316,7 @@ export function BoardCard({
           firstChoice=".work-card-choices button"
         />
       )}
+      {task && <TaskMark task={item} />}
     </li>
   );
 }

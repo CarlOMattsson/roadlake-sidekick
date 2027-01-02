@@ -76,6 +76,35 @@ const sv = {
     goOn: "Fortsätt en granskning",
     plan: "Planera dagen",
     planText: "Hjälp mig planera dagen utifrån mina uppgifter",
+    marked: (n: number): string =>
+      n === 1
+        ? "Ändra uppgiften du har markerat"
+        : `Ändra de ${n} uppgifter du har markerat`,
+    markedHow: "Byt ut ”till fredag” mot det du vill ha gjort.",
+    markedText: (n: number): string =>
+      n === 1
+        ? "Flytta uppgiften som jag har markerat i Sidekick till fredag"
+        : "Flytta uppgifterna som jag har markerat i Sidekick till fredag",
+  },
+  marks: {
+    label: "Markerade uppgifter",
+    mark: (title: string) => `Markera för Claude: ${title}`,
+    markHint: "Markera för Claude (M). Skift och klick markerar flera i rad.",
+    unmarkHint: "Ta bort markeringen (M)",
+    count: (n: number) => (n === 1 ? "1 markerad" : `${n} markerade`),
+    seen: "Claude kan se vad du har markerat.",
+    unseen: "Claude kan inte se vad du har markerat.",
+    hidden: (n: number) =>
+      n === 1 ? "1 av dem syns inte här nu." : `${n} av dem syns inte här nu.`,
+    full: "Högst 25 går att markera. Resten är inte med.",
+    ask: "Be Claude",
+    share: "Låt Claude se",
+    clear: "Avmarkera",
+    keys: {
+      mark: "Markera för Claude",
+      run: "Markera flera i rad",
+      clear: "Ta bort markeringarna",
+    },
   },
 };
 
@@ -152,6 +181,37 @@ const en: typeof sv = {
     goOn: "Go on with a review",
     plan: "Plan the day",
     planText: "Help me plan the day from my tasks",
+    marked: (n) =>
+      n === 1
+        ? "Change the task you have marked"
+        : `Change the ${n} tasks you have marked`,
+    markedHow: "Replace “to Friday” with what you want done.",
+    markedText: (n) =>
+      n === 1
+        ? "Move the task I have marked in Sidekick to Friday"
+        : "Move the tasks I have marked in Sidekick to Friday",
+  },
+  marks: {
+    label: "Marked tasks",
+    mark: (title) => `Mark for Claude: ${title}`,
+    markHint: "Mark for Claude (M). Shift and click marks several in a row.",
+    unmarkHint: "Remove the mark (M)",
+    count: (n) => `${n} marked`,
+    seen: "Claude can see what you have marked.",
+    unseen: "Claude can’t see what you have marked.",
+    hidden: (n) =>
+      n === 1
+        ? "1 of them is not showing now."
+        : `${n} of them are not showing now.`,
+    full: "You can mark at most 25. The rest are not included.",
+    ask: "Ask Claude",
+    share: "Let Claude see",
+    clear: "Clear",
+    keys: {
+      mark: "Mark for Claude",
+      run: "Mark several in a row",
+      clear: "Clear the marks",
+    },
   },
 };
 
@@ -162,10 +222,22 @@ export function webLabelsFor(locale: AppLocale): WebLabels {
 }
 
 /** What to say to Claude, each with what it is for. The review's own words, so both places say the same. */
-export function askTexts(locale: AppLocale): { what: string; text: string }[] {
+export function askTexts(
+  locale: AppLocale,
+  marked = 0,
+): { what: string; how?: string; text: string }[] {
   const { ask } = webLabelsFor(locale);
   const review = triageLabelsFor(locale);
   return [
+    ...(marked > 0
+      ? [
+          {
+            what: ask.marked(marked),
+            how: ask.markedHow,
+            text: ask.markedText(marked),
+          },
+        ]
+      : []),
     { what: ask.review, text: review.noneAsk },
     { what: ask.goOn, text: review.continueAsk },
     { what: ask.plan, text: ask.planText },
