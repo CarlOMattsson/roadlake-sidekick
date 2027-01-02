@@ -3,16 +3,20 @@ import { ChevronDownIcon } from "../../mcp-apps/ui/icons";
 import { useRoomShortcuts } from "../../mcp-apps/ui/shortcut-registry";
 import { shellLabelsForDateLocale } from "../../mcp-apps/sidekick-shell-labels";
 import { hierarchyDetailLabelsFor } from "./hierarchy-detail-labels";
-import { DomainAccent, GroupRow } from "./hierarchy-group-row";
+import { DomainHead } from "./domain-head";
+import { GroupRow } from "./hierarchy-group-row";
 import {
   HIERARCHY_MAX_ROWS,
   groupCounts,
   limitRows,
   projectsLayout,
 } from "./hierarchy-tree";
-import { hierarchyStatusLabel, type WorkLabels } from "../shared/labels";
+import type { RoomTarget } from "../../mcp-apps/room-types";
+import { ReceiptBar, useReceipt } from "../../mcp-apps/ui/receipt";
+import type { WorkLabels } from "../shared/labels";
 import { WorkEmpty } from "../shared/work-empty";
 import type {
+  WorkDomainRecord,
   WorkFrame,
   WorkHierarchyFrame,
   WorkHierarchyNode,
@@ -73,6 +77,7 @@ export function HierarchyView({
   headingHidden = true,
   query: given,
   onOpen,
+  onNavigate,
 }: {
   frame: WorkHierarchyFrame;
   /** Reads the list again in place (get_work_hierarchy); absent, the view shows `frame` as it is. */
@@ -95,6 +100,8 @@ export function HierarchyView({
   query?: string;
   /** Opens a Project or Process page (the work view's stack, or the shell's when the host routes). */
   onOpen?: (frame: WorkFrame, label?: string) => void;
+  /** Leads to another room (fullscreen only): with it a Domain's heading has its ⋯. */
+  onNavigate?: (target: RoomTarget) => void;
 }) {
   const dl = hierarchyDetailLabelsFor(t.dateLocale);
   const [ownQuery, setQuery] = useState("");
@@ -110,6 +117,7 @@ export function HierarchyView({
     refreshKey,
   });
   const paging = useHierarchyMore({ frame, transport, onChange, refreshKey });
+  const bar = useReceipt();
   const needle = query.trim().toLocaleLowerCase();
   const counts = groupCounts(frame);
   const layout = projectsLayout(frame.nodes, needle);
@@ -128,6 +136,18 @@ export function HierarchyView({
     layout.sections.every(
       (section) => section.groups.length === 0 && (needle || !section.domain),
     );
+
+  /** Puts a Domain that was read or written in place of its heading's node; the list is not read again. */
+  function domainRead(domain: WorkDomainRecord) {
+    onChange?.({
+      ...frame,
+      nodes: frame.nodes.map((node) =>
+        node.id === domain.id
+          ? { ...node, title: domain.name, version: domain.version }
+          : node,
+      ),
+    });
+  }
 
   function moveFocus(delta: number) {
     const buttons = rowButtons(listRef.current);
@@ -223,19 +243,15 @@ export function HierarchyView({
                 className="work-tree-domain"
                 aria-labelledby={`work-tree-${section.domain.id}`}
               >
-                <h3
-                  id={`work-tree-${section.domain.id}`}
-                  className="work-agenda-group work-tree-heading"
-                >
-                  <DomainAccent node={section.domain} />
-                  {section.domain.title}
-                  {section.domain.status !== undefined &&
-                  section.domain.status !== "active" ? (
-                    <span className="work-tree-heading-status">
-                      {hierarchyStatusLabel(t, "domain", section.domain.status)}
-                    </span>
-                  ) : null}
-                </h3>
+                <DomainHead
+                  domain={section.domain}
+                  transport={onChange && transport}
+                  onNavigate={onNavigate}
+                  onRead={domainRead}
+                  onSaved={() => bar.show({ message: t.saved })}
+                  t={t}
+                  dl={dl}
+                />
                 {section.groups.length > 0 ? (
                   <ul className="work-list">
                     {section.groups.map((node) => row(node))}
@@ -301,6 +317,7 @@ export function HierarchyView({
       ) : (
         frame.truncated && <p>{t.hierarchyTruncated}</p>
       )}
+      <ReceiptBar receipt={bar} />
     </section>
   );
 }

@@ -24,6 +24,9 @@ export type SurfaceFacts = {
 };
 
 const HAND_HELD = /android|iphone|ipad|ipod|mobile|tablet/i;
+/** A Mac is named at the start ("MacIntel"); ARM stands after the system's name ("Linux armv81"). */
+const MAC = /^mac/i;
+const ARM = /arm|aarch/i;
 
 /**
  * Whether the device is one held in the hand, whatever it calls itself. "Desktop site" gives a phone a computer's name
@@ -31,7 +34,7 @@ const HAND_HELD = /android|iphone|ipad|ipod|mobile|tablet/i;
  */
 const inTheHand = ({ userAgent, device, touchPoints }: SurfaceFacts) =>
   HAND_HELD.test(`${userAgent} ${device}`) ||
-  (touchPoints > 1 && /^mac|arm|aarch/i.test(device));
+  (touchPoints > 1 && (MAC.test(device) || ARM.test(device)));
 
 /**
  * `desktop` only when the host says it is Claude on the web or on a computer, and the device has a fine pointer that can

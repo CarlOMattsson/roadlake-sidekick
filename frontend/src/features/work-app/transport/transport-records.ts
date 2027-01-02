@@ -150,6 +150,8 @@ export type WorkProject = WithOptional<
  * description. Dates are YYYY-MM-DD and are sent as they are, without a time zone conversion.
  */
 export type WorkProjectChanges = Inputs["update_project"]["changes"];
+/** Fields update_domain accepts. An omitted key is left unchanged. */
+export type WorkDomainChanges = Inputs["update_domain"]["changes"];
 /**
  * One Step as the Step tools return it. `action_count` (the Step's active Actions),
  * `action_done_count` (how many of them are done) and `ai_status` (where an AI Step stands) come from

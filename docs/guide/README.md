@@ -4,7 +4,7 @@
 
 <!-- description: How Sidekick works. Claude does most things when you ask, and the rooms show the result and let you tap things directly. -->
 
-Sidekick has no web interface of its own. You use it in a conversation with Claude, and the rooms open in the conversation when you want to see and change something yourself.
+You use Sidekick in a conversation with Claude, and the rooms open in the conversation when you want to see and change something yourself. The [Android app](android-app.md) shows the same rooms on your phone. On your own computer you can also turn on a [browser workspace](../operate/web-workspace.md) for Work, Contacts and task review; it is off by default and has no chat.
 
 ## Claude does most things
 
@@ -53,14 +53,14 @@ On a calmer day your phone also gets no morning summary and no repetition remind
 ## Health data
 
 The server can keep a small amount of health data, so that you can reflect on your days: one value per day for sleep,
-steps, distance, active minutes, exercise, resting heart rate and heart rate variability, and short check-ins, which are
+steps, distance, active time, exercise, resting heart rate and heart rate variability, and short check-ins, which are
 questions you answer from 1 to 5 about a part of the day (morning, midday or evening). These features support personal reflection and
 planning. They are not intended to diagnose, prevent, monitor or treat any condition.
 
 You turn it on in the Android app, under Settings and Health. The app reads the daily values from Health Connect on
 Android 9 or newer, when you open it, and can ask you two short questions in the morning and two in the evening, at hours
-you choose. On Android 16, and on Android 14 and 15 with a recent enough system update, active minutes are the activity
-Health Connect has measured; on other phones they are the length of the exercise you have recorded. Which permission each
+you choose. On Android 16, and on Android 14 and 15 with a recent enough system update, active time is the activity
+Health Connect has measured; on other phones it is the length of the exercise you have recorded. Which permission each
 category needs is in [Build, install and pair Android](../operate/pair-android.md#health-data-from-health-connect).
 
 Start then shows last night's sleep and today's movement on one line, and Health shows the last seven days beside your own

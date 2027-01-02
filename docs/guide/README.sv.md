@@ -4,7 +4,7 @@
 
 <!-- description: Så fungerar Sidekick. Claude gör det mesta när du frågar, och rummen visar resultatet och låter dig klicka direkt. -->
 
-Sidekick har inget eget webbgränssnitt. Du använder det i ett samtal med Claude, och rummen öppnas i samtalet när du vill se och ändra något själv.
+Du använder Sidekick i ett samtal med Claude, och rummen öppnas i samtalet när du vill se och ändra något själv. [Android-appen](android-app.sv.md) visar samma rum i telefonen. På din egen dator kan du också slå på en [webbyta](../operate/web-workspace.sv.md) för Arbete, Kontakter och uppgiftsgranskning; den är avstängd från början och har ingen chatt.
 
 ## Claude gör det mesta
 
@@ -52,14 +52,14 @@ En lugnare dag får telefonen heller ingen morgonsammanfattning och ingen repeti
 ## Hälsodata
 
 Servern kan spara en liten mängd hälsodata, så att du kan reflektera över dina dagar: ett värde per dag för sömn, steg,
-distans, aktiva minuter, träning, vilopuls och pulsvariabilitet, och korta incheckningar, det vill säga frågor som du
+distans, aktiv tid, träning, vilopuls och pulsvariabilitet, och korta incheckningar, det vill säga frågor som du
 besvarar från 1 till 5 om en del av dagen (morgon, mitt på dagen eller kväll). De här funktionerna är till för att du ska kunna reflektera och planera.
 De är inte avsedda att diagnostisera, förebygga, övervaka eller behandla något tillstånd.
 
 Du slår på det i Android-appen, under Inställningar och Hälsa. Appen läser dagsvärdena ur Health Connect på Android 9
 eller nyare, när du öppnar den, och kan ställa två korta frågor på morgonen och två på kvällen, vid tider som du väljer.
-På Android 16, och på Android 14 och 15 med en tillräckligt ny systemuppdatering, är aktiva minuter den aktivitet som
-Health Connect har mätt; på andra telefoner är de längden på den träning du har registrerat. Vilken behörighet varje
+På Android 16, och på Android 14 och 15 med en tillräckligt ny systemuppdatering, är aktiv tid den aktivitet som
+Health Connect har mätt; på andra telefoner är den längden på den träning du har registrerat. Vilken behörighet varje
 kategori behöver står i [Bygg, installera och para ihop Android](../operate/pair-android.sv.md#hälsodata-från-health-connect).
 
 Start visar sedan nattens sömn och dagens rörelse på en rad, och Hälsa visar de senaste sju dagarna bredvid ditt eget

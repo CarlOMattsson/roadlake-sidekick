@@ -57,6 +57,10 @@ class DigestItem(
     val lines: List<String>,
     val waiting: Boolean,
     val onScreen: Boolean,
+    /** The owner saved a task from this text. */
+    val taskMade: Boolean = false,
+    /** A keyed fingerprint of the title and the lines as read, for [Attention.noteTaskMade]. Never logged or stored. */
+    val revision: String = "",
 )
 
 /** What was collected from one app and channel, newest first. */

@@ -13,10 +13,12 @@ flowchart LR
     subgraph clients[Klienter]
         claude["Claude<br/>samtal + MCP-appar (rum)"]
         android["Android-appen<br/>samma React-rum + Idag-widget"]
+        browser["Din webbläsare (valfritt)<br/>Arbete, Kontakter, uppgiftsgranskning"]
     end
     subgraph sidekick["Sidekick: en backend-image"]
         mcp["FastMCP-verktyg<br/>monterade i FastAPI"]
         companion["Companion-vägar<br/>/companion/v1"]
+        web["Webbyta<br/>egen process och port, avstängd från början"]
         usecases["Delade användningsfall"]
         workers["Workers<br/>automation · minne · push · backup · ai"]
     end
@@ -27,6 +29,8 @@ flowchart LR
 
     claude -- "HTTPS + OAuth, eller lokal stdio" --> mcp
     android -- "parkopplad enhetsnyckel" --> companion
+    browser -- "inloggad session" --> web
+    web --> usecases
     mcp --> usecases
     companion --> usecases
     usecases --> pg
@@ -39,7 +43,7 @@ flowchart LR
 
 - **Claude är huvudgränssnittet.** Claude anropar ett kurerat urval MCP-verktyg. Rummen (Start, Arbete, Dagbok,
   Inköp, Kontakter, Kontroll och, när de är påslagna, Kommunikation och Bibliotek) är MCP-appar som Claude visar i en sandlåda och som bara når servern via värdens
-  brygga. Sidekick har inget eget webbgränssnitt. Se
+  brygga. Se
   [MCP Apps as Sidekick's product frontend](architecture/mcp-apps.md) (engelska). Varje verktyg, med sina behörigheter och parametrar, finns i
   [referensen för MCP-verktygen](../reference/mcp/index.md) (engelska).
 - **En backend, en uppsättning regler.** FastMCP är monterat i en FastAPI-app. MCP-verktygen och Android-appens
@@ -48,6 +52,7 @@ flowchart LR
 - **Android-appen** kör samma React-rum från paketerade filer och pratar med en stängd lista companion-vägar
   med en parkopplad enhetsnyckel som går att återkalla, inte med MCP-ändpunkten
   ([ADR-005](../decisions/adr/ADR-005-native-android-app.md)).
+- **Webbytan** är valfri och avstängd från början. Den är en egen process som visar Arbete, Kontakter och uppgiftsgranskningen för en webbläsare på din egen dator eller ditt privata nät. Den har ingen chatt och betjänar varken `/mcp` eller companion-vägarna ([webbytan](../operate/web-workspace.sv.md), [ADR-019](../decisions/adr/ADR-019-optional-browser-workspace.md), på engelska).
 - **Workers** är egna processer från samma image: automationsworkern gör förfallna återkommande processer till
   uppgifter, och de valfria minnes-, push-, backup- och ai-workers håller Hindsight i takt, levererar påminnelser
   efter commit, skriver krypterade ägarexporter och kör godkända AI-steg och automationskontrollen.

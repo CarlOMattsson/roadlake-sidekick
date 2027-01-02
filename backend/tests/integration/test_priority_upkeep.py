@@ -103,6 +103,21 @@ def test_a_completed_task_the_link_reaches_ends_the_quiet(kind: str) -> None:
     assert kept.quiet_top == 0
 
 
+def test_work_done_in_a_project_archived_since_still_ends_the_quiet_of_its_area() -> None:
+    world = World("upkeep-archived-project")
+    area = world.domain("Home")
+    project = world.project("Rent", area)
+    task = world.task("In project", project_id=project)
+    world.rank("top", ("domain", area))
+    _complete(world, task.id, days_ago=1)
+    world.sql("UPDATE sidekick.projects SET archived_at = now() WHERE id = :id", id=project)
+
+    kept = _upkeep(world)
+
+    assert kept is not None
+    assert kept.quiet_top == 0
+
+
 def test_a_task_linked_directly_is_quiet_while_it_is_open() -> None:
     world = World("upkeep-direct")
     task = world.task("Write the thesis")

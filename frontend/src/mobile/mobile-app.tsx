@@ -14,6 +14,9 @@
  * The trash (phone-trash.tsx), the interruptions (attention-screen.tsx), health (health-setup.tsx) and the screen about switching phones
  * (phone-switch.tsx) open from rows in the settings and cover them the same way; Back closes them first. The last one
  * opens from Anslutningar too, and Back then leads there.
+ *
+ * The share sheet stands over everything while another app's share is open; so does the task form over a collected
+ * notification (phone-interruptions.tsx), which the interruptions' review opens and which leads back there.
  */
 import {
   useCallback,
@@ -45,7 +48,6 @@ import type { RoomTransport } from "@/features/mcp-apps/room-types";
 import type { SidekickNativePlugin } from "./sidekick-native";
 import { useAppNavIcons } from "./app-nav-icons";
 import type { SidekickAttentionPlugin } from "./attention-native";
-import { AttentionScreen } from "./attention-screen";
 import { HealthHostContext } from "@/features/start-app/health/transport";
 import { healthLabelsFor } from "@/features/start-app/health/labels";
 import { HealthSetup } from "./health-setup";
@@ -58,6 +60,7 @@ import { PhoneSwitch, type SwitchNative } from "./phone-switch";
 import { PhoneTrash } from "./phone-trash";
 import type { MobilePlatform } from "./platform";
 import { PushNotice } from "./push-notice";
+import { PhoneInterruptions } from "./phone-interruptions";
 import { QueueNotice, type QueueNoticeProps } from "./queue-notice";
 import { useSentRefresh } from "./use-sent-refresh";
 import { SharePictures } from "./share-pictures";
@@ -68,6 +71,7 @@ import { useServerRooms, type ServerRoomsNative } from "./server-rooms";
 import { SettingsPanel, type SettingsNative } from "./settings-panel";
 import { settingsLabelsFor } from "./settings-labels";
 import { useUnsentPhotoWarning } from "./unsent-photos-notice";
+import { useNoticeTask } from "./use-notice-task";
 
 /** The host features of the phone: rooms may call tools (the companion routes) and navigate; nothing else exists. */
 const MOBILE_FEATURES = {
@@ -311,11 +315,17 @@ export function MobileApp({
     offered: healthOffered,
     changed: healthChanged,
   } = useHealthHost(health, pushTick, openHealthFromRoom);
+  // A restored record is back in its room: the rooms read again, as when the app returns to the foreground.
+  const roomsChanged = useCallback(() => setStaleTick((tick) => tick + 1), []);
+  // The task form over a collected notification. The rooms read again once it has made a task.
+  const notice = useNoticeTask(roomsChanged);
+  const { back: noticeBack, hinted: noticeHinted } = notice;
   // A hint of a room on a warm app re-roots it, as a new tool result re-roots the card in Claude.
   useEffect(
     () =>
       platform.onLaunchSearch((search) => {
         const hint = parseLaunchHint(search);
+        noticeHinted();
         opener.current = null;
         overOpener.current = null;
         // A screen over the rooms leaves the room under it as it is, with what is being written there.
@@ -326,7 +336,7 @@ export function MobileApp({
         setOver(hint.view === "digest" ? "attention" : undefined);
         setDigests((n) => (hint.view === "digest" ? n + 1 : 0));
       }),
-    [platform],
+    [platform, noticeHinted],
   );
   const closeOver = useCallback(() => {
     setOver(undefined);
@@ -335,12 +345,6 @@ export function MobileApp({
     setRoomBack(false);
     setSettingsOpen(false);
   }, [roomBack]);
-  /** Android's settings for Sidekick's notifications; a refusal leaves the owner where they were. */
-  const openNotificationSettings = useCallback(() => {
-    native?.openNotificationSettings().catch(() => undefined);
-  }, [native]);
-  // A restored record is back in its room: the rooms read again, as when the app returns to the foreground.
-  const roomsChanged = useCallback(() => setStaleTick((tick) => tick + 1), []);
   // Records written without a network that the phone has since sent are read again, in place of their stand-ins.
   useSentRefresh(transport.offline, roomsChanged);
   const gate = useContext(PairingGateContext);
@@ -400,6 +404,7 @@ export function MobileApp({
           if (!shareSaving.current) shareShown.current();
           return true;
         }
+        if (noticeBack()) return true;
         if (overShown.current) {
           if (!overBack.current?.()) closeOver();
           return true;
@@ -410,7 +415,7 @@ export function MobileApp({
         }
         return (shellBack.current?.() ?? false) || warnOfPhotos();
       }),
-    [platform, closeOver, warnOfPhotos],
+    [platform, closeOver, noticeBack, warnOfPhotos],
   );
 
   const host = useMemo<RoomHost>(
@@ -453,7 +458,7 @@ export function MobileApp({
           <RoomHostContext.Provider value={host}>
             <div
               className="mobile-shell"
-              hidden={settingsOpen || share !== undefined}
+              hidden={settingsOpen || !!share || !!notice.task}
             >
               {photoWarning}
               {gate?.linkNotice ? (
@@ -577,18 +582,19 @@ export function MobileApp({
                 onChanged={healthChanged}
               />
             ) : null}
-            {attention && settingsOpen && over === "attention" && !share ? (
-              <AttentionScreen
-                key={digests}
-                startCollected={digests > 0}
+            {attention ? (
+              <PhoneInterruptions
+                notice={notice}
+                transport={noting}
+                shown={settingsOpen && over === "attention"}
+                covered={share !== undefined}
+                digests={digests}
                 attention={attention}
                 locale={locale}
                 refreshKey={pushTick}
                 onBack={closeOver}
                 registerBack={registerOverBack}
-                onNotificationSettings={
-                  native ? openNotificationSettings : undefined
-                }
+                native={native}
               />
             ) : null}
           </RoomHostContext.Provider>

@@ -160,6 +160,9 @@ Everything in this section is on `main` and not in a release yet.
   apps is stored encrypted on the phone for at most 30 days. Calls, alarms, banks, security and what you protect are
   never stored. Turning it off deletes the stored text, titles and senders; the counts, the rules and the list of opened
   settings stay. Delete everything turns it off too, and so does a rule file that can no longer be read (#95).
+- Android: a collected notification can be turned into a task. **Create task** opens the task form with a suggested
+  title; the notification's text goes into the note only if you turn that on, and the note says where it came from.
+  Nothing is saved until you save (#97).
 - Android: Switch phones shows what the old phone still holds (changes waiting to be sent, refused changes and drafts)
   before you disconnect it.
 - Android: an entry you have begun in the Journal is kept as an encrypted draft on the phone, and an entry that waits
@@ -191,6 +194,8 @@ Everything in this section is on `main` and not in a release yet.
   still cannot open or change the board. Turning the choice on asks for a new approval, from an up-to-date app: a
   phone app without the row is told to update. Automations you have already
   approved are unchanged. Owner exports move to format 20, and earlier formats are still read.
+- Work: an area's heading under Projects has a ⋯ menu, with "Edit" for its name and "Make it a priority" (#101).
+  The web workspace does not have it yet.
 
 ### Changed
 
@@ -316,6 +321,11 @@ Everything in this section is on `main` and not in a release yet.
   other fields.
 - Suggestions: with large text, the card with several suggestions or fact cards now grows, up to about a phone screen,
   before it cuts rows, so that more of them can be approved straight from the card.
+- Priorities: the tasks and Communications matters of an archived, completed or trashed project or process no longer
+  take the priority tier of its area (#101).
+- Work, Contacts and Journal: the field for a new tag looks like the app's other fields, in light and dark.
+- Work and Contacts: letters such as "g" are no longer cut at the bottom of a task row's second line, the color of an
+  area with a long name stands beside the name, and with large text the magnifier stays in the middle of the search field.
 
 ## [0.3.0] - 2026-12-02
 

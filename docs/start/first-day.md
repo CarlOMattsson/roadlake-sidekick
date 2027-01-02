@@ -76,7 +76,7 @@ The tool tells Claude to ask you first and wait for a yes. That is an instructio
 
 ## What Claude can read
 
-Claude reads what the connector's scopes allow. If you added `journal:read`, that includes journal text. What Claude reads leaves your server and is shared with Claude.
+Claude reads what the connector's scopes allow. With the default scopes that includes journal text. What Claude reads leaves your server and is shared with Claude.
 
 [Read who sees what](../explanation/security-and-privacy.md)
 

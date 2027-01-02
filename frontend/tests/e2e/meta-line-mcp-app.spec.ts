@@ -113,7 +113,7 @@ type Meta = {
   /** The meta's width and what the parts that must stand need on one line (their boxes and the gaps between). */
   width: number;
   needs: number;
-  /** The meta's height in its own lines (a hidden Hög or Project adds nothing). */
+  /** The meta's height in its own lines, each with the room under it for a descender (a hidden Hög or Project adds nothing). */
   heightInLines: number;
 };
 
@@ -167,7 +167,11 @@ async function readMetas(app: FrameLocator, selector: string): Promise<Meta[]> {
         width: box.width,
         needs,
         heightInLines:
-          box.height / Number.parseFloat(getComputedStyle(meta).lineHeight),
+          box.height /
+          (Number.parseFloat(getComputedStyle(meta).lineHeight) +
+            Number.parseFloat(
+              getComputedStyle(meta.firstElementChild ?? meta).paddingBottom,
+            )),
       };
     });
   }, selector);

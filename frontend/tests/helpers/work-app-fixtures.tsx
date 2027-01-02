@@ -180,6 +180,7 @@ export function transport(
     unlinkExternalReferenceFromTask: vi.fn(),
     linkExternalReferenceToTask: vi.fn(),
     getDomain: vi.fn(),
+    updateDomain: vi.fn(),
     getProcess: vi.fn(),
     updateContact: vi
       .fn()

@@ -6,6 +6,7 @@ from functools import wraps
 from typing import Annotated, Any
 
 import pytest
+from fastmcp.server.middleware import dereference
 from fastmcp.tools.function_parsing import ParsedFunction
 from pydantic import Field
 
@@ -14,6 +15,7 @@ from sidekick.mcp.server import create_mcp_server
 from tests.support import schema_cache
 from tests.support.schema_cache import (
     clear_schema_cache,
+    dereference_cache_stats,
     install_schema_cache,
     schema_cache_disabled,
     schema_cache_stats,
@@ -73,6 +75,49 @@ async def test_a_tool_schema_is_a_private_copy_per_build() -> None:
     assert all("poisoned" not in (tool.output_schema or {}) for tool in second), (
         "output schema leaked between builds"
     )
+
+
+@pytest.mark.asyncio
+async def test_a_second_listing_dereferences_nothing_new() -> None:
+    install_schema_cache()
+    clear_schema_cache()
+    server = create_mcp_server(create_container(make_settings()), enable_auth=False)
+
+    first = await server.list_tools()
+    first_hits, first_entries = dereference_cache_stats()
+    second = await server.list_tools()
+    hits, entries = dereference_cache_stats()
+
+    assert first_entries > 50
+    assert entries == first_entries
+    assert hits - first_hits >= first_entries
+    assert [tool.parameters for tool in second] == [tool.parameters for tool in first]
+
+
+def test_a_dereferenced_schema_is_a_private_copy() -> None:
+    install_schema_cache()
+    clear_schema_cache()
+    schema = {
+        "properties": {"a": {"$ref": "#/$defs/Word"}},
+        "$defs": {"Word": {"type": "string"}},
+    }
+
+    first = dereference.dereference_refs(schema)
+    first["properties"]["a"]["type"] = "poisoned"
+
+    assert dereference.dereference_refs(schema) == {"properties": {"a": {"type": "string"}}}
+    assert dereference_cache_stats() == (1, 1)
+
+
+def test_a_schema_that_cannot_be_keyed_is_dereferenced_uncached() -> None:
+    install_schema_cache()
+    clear_schema_cache()
+    marker = object()
+
+    result = dereference.dereference_refs({"type": "object", "default": marker})
+
+    assert result["default"] is not None
+    assert dereference_cache_stats() == (0, 0)
 
 
 def _parse(make_fn: Callable[[str], Callable[..., Any]], marker: str) -> ParsedFunction:

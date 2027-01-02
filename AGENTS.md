@@ -27,8 +27,9 @@ If you run the local setup (`bash tools/work.sh setup`) on behalf of a person, a
 
 - `backend/src/sidekick/`: one package per context (`work`, `tasks`, `projects`, `journal`, `contacts`, `shopping`,
   `memory`, `activity`, `search`, `lifecycle`, `license`, `references`, `companion`, `backup`, `owner_export`,
-  `automations`, `communications`, `library`, `priorities`, `review`, `start`, `webhooks`, `connections`), the
-  shared read records (`structured/`), the two interfaces (`mcp/`, and `api/` with the companion routes), the operator
+  `automations`, `communications`, `library`, `priorities`, `review`, `start`, `webhooks`, `connections`, `health`,
+  `checkins`, `triage`, `open_view`, `operations`), the shared read records (`structured/`), the interfaces (`mcp/`,
+  `api/` with the companion routes, and `web/`, the optional browser workspace), the operator
   CLI (`admin/`), the composition root (`composition.py`) and `shared/`. Layering is enforced by
   `backend/tests/policy/test_interface_layering.py` and
   `test_package_boundaries.py`; the debt lists in those tests may only shrink.

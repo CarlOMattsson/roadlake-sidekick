@@ -1,4 +1,4 @@
-"""Memoise FastMCP's parsing of tool functions across repeated server builds.
+"""Memoise FastMCP's schema work across repeated server builds and tool listings.
 
 `create_mcp_server` registers about 94 tools. For each one FastMCP builds a pydantic
 `TypeAdapter` and a JSON Schema in `ParsedFunction.from_function`. FastMCP caches the adapter on
@@ -14,10 +14,17 @@ therefore keys a bounded cache on exactly those inputs and reuses the result for
 that has the same code. The resolved `fn` is always the new closure, and the schemas are handed
 out as private copies.
 
-The cache works by replacing one classmethod inside FastMCP, which is an internal API. It is
-therefore installed only when the installed FastMCP is the exact version this was reviewed
-against and the replaced method still has the expected shape. On any deviation, and for any tool
-whose inputs cannot be keyed safely, behaviour is exactly FastMCP's own: no cache.
+The second cache is for `tools/list`. FastMCP's `DereferenceRefsMiddleware` inlines the `$ref`s of
+every tool schema on every listing, and the MCP client lists the tools to validate the first
+result of each session: about half of the time of an MCP test. `dereference_refs` is a pure
+function of the schema, so its result is kept under the schema's exact bytes and handed out as a
+private copy.
+
+The caches work by replacing one classmethod and one module attribute inside FastMCP, which are
+internal APIs. They are therefore installed only when the installed FastMCP is the exact version
+this was reviewed against and what is replaced still has the expected shape. On any deviation,
+and for any tool or schema that cannot be keyed safely, behaviour is exactly FastMCP's own: no
+cache.
 `tests/mcp/test_schema_cache.py` proves the cached and uncached tool surface byte-identical.
 It lives in the test support package: only the test suite installs it (`tests/conftest.py`);
 production builds the server once and keeps FastMCP's own parsing.
@@ -27,6 +34,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+import marshal
 import threading
 import types
 from collections import OrderedDict
@@ -36,13 +44,15 @@ from dataclasses import dataclass
 from importlib import metadata
 from typing import Any, Final, cast
 
+from fastmcp.server.middleware import dereference
 from fastmcp.tools.function_parsing import ParsedFunction
+from fastmcp.utilities import json_schema
 
 from sidekick.shared.errors.core import InternalFaultError
 
 LOGGER = logging.getLogger("sidekick.mcp.schema_cache")
 
-#: The FastMCP release whose `ParsedFunction.from_function` this was reviewed against.
+#: The FastMCP release whose `from_function` and `dereference_refs` this was reviewed against.
 REVIEWED_FASTMCP_VERSION: Final = "4.1.6"
 _EXPECTED_PARAMETERS: Final = (
     "cls",
@@ -61,6 +71,10 @@ _EXPECTED_FIELDS: Final = (
 _HARMLESS_ATTRIBUTES: Final = frozenset({"__wrapped__", "__fastmcp__"})
 _MAX_ENTRIES: Final = 1024
 _MAX_WRAPPER_DEPTH: Final = 8
+#: One input and one output schema per tool, times the settings that change a schema.
+_MAX_DEREFERENCED: Final = 4096
+#: A marshal format without back references: equal schemas give equal bytes.
+_MARSHAL_VERSION: Final = 2
 
 
 class _Uncacheable(InternalFaultError):
@@ -84,6 +98,9 @@ _entries: OrderedDict[tuple[Any, ...], _Entry] = OrderedDict()
 _enabled = True
 _hits = 0
 _misses = 0
+_original_dereference: Any = None
+_dereferenced: OrderedDict[bytes, bytes] = OrderedDict()
+_dereference_hits = 0
 
 
 def _copy_json(value: Any) -> Any:
@@ -199,6 +216,33 @@ def _from_function(
     return parsed
 
 
+def _dereference_refs(schema: dict[str, Any]) -> dict[str, Any]:
+    global _dereference_hits
+    if not _enabled:
+        return _original_dereference(schema)
+    try:
+        key = marshal.dumps(schema, _MARSHAL_VERSION)
+    except ValueError:
+        return _original_dereference(schema)
+    with _lock:
+        stored = _dereferenced.get(key)
+        if stored is not None:
+            _dereferenced.move_to_end(key)
+            _dereference_hits += 1
+    if stored is not None:
+        return marshal.loads(stored)  # noqa: S302 - bytes this process marshalled itself
+    result: dict[str, Any] = _original_dereference(schema)
+    try:
+        stored = marshal.dumps(result, _MARSHAL_VERSION)
+    except ValueError:
+        return result
+    with _lock:
+        _dereferenced[key] = stored
+        while len(_dereferenced) > _MAX_DEREFERENCED:
+            _dereferenced.popitem(last=False)
+    return result
+
+
 def _reviewed_shape() -> str | None:
     """Return why the installed FastMCP is not the reviewed one, or None when it is."""
 
@@ -214,13 +258,18 @@ def _reviewed_shape() -> str | None:
     fields = tuple(inspect.signature(ParsedFunction).parameters)
     if fields != _EXPECTED_FIELDS:
         return "ParsedFunction has unexpected fields"
+    inline = getattr(dereference, "dereference_refs", None)
+    if inline not in (json_schema.dereference_refs, _dereference_refs):
+        return "the dereference middleware does not call dereference_refs"
+    if tuple(inspect.signature(inline).parameters) != ("schema",):
+        return "dereference_refs has an unexpected signature"
     return None
 
 
 def install_schema_cache() -> bool:
-    """Install the cache once; return whether it is active. Safe to call repeatedly."""
+    """Install the caches once; return whether they are active. Safe to call repeatedly."""
 
-    global _original
+    global _original, _original_dereference
     if _original is not None:
         return True
     reason = _reviewed_shape()
@@ -230,15 +279,19 @@ def install_schema_cache() -> bool:
     method = ParsedFunction.__dict__["from_function"]
     _original = method.__func__
     ParsedFunction.from_function = classmethod(_from_function)  # pyright: ignore[reportAttributeAccessIssue]
+    _original_dereference = json_schema.dereference_refs
+    dereference.dereference_refs = _dereference_refs  # pyright: ignore[reportPrivateImportUsage]
     return True
 
 
 def clear_schema_cache() -> None:
-    global _hits, _misses
+    global _hits, _misses, _dereference_hits
     with _lock:
         _entries.clear()
+        _dereferenced.clear()
         _hits = 0
         _misses = 0
+        _dereference_hits = 0
 
 
 def schema_cache_stats() -> tuple[int, int, int]:
@@ -248,9 +301,16 @@ def schema_cache_stats() -> tuple[int, int, int]:
         return _hits, _misses, len(_entries)
 
 
+def dereference_cache_stats() -> tuple[int, int]:
+    """Return (hits, entries) of the dereference cache, for tests."""
+
+    with _lock:
+        return _dereference_hits, len(_dereferenced)
+
+
 @contextmanager
 def schema_cache_disabled() -> Iterator[None]:
-    """Parse every tool with FastMCP's own code, for reference builds in tests."""
+    """Parse and dereference with FastMCP's own code, for reference builds in tests."""
 
     global _enabled
     previous = _enabled

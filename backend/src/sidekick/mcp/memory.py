@@ -15,7 +15,7 @@ the fact text reaches a log record from this module.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, Literal
 from uuid import UUID
 
@@ -457,7 +457,7 @@ def _register_set_memory_settings(mcp: FastMCP, ctx: ToolContext) -> None:
                 changes=changes,
                 expected_version=expected_version,
                 confirm=confirm,
-                now=datetime.now(UTC),
+                now=ctx.container.memory_clock.now(),
                 correlation_id=request_correlation_id_or_new(),
             )
         output = SetMemorySettingsResult(
@@ -495,7 +495,7 @@ def _register_exclude_from_memory(mcp: FastMCP, ctx: ToolContext) -> None:
                 source_id=id,
                 excluded=excluded,
                 id_key=key.get_secret_value().encode("utf-8") if key is not None else None,
-                now=datetime.now(UTC),
+                now=ctx.container.memory_clock.now(),
                 correlation_id=request_correlation_id_or_new(),
             )
         output = ExcludeFromMemoryResult(

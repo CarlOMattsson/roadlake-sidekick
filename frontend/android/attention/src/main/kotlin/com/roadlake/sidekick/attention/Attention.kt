@@ -202,6 +202,12 @@ class Attention private constructor(private val context: Context) {
     /** What was collected for a digest, grouped by source. Null when it cannot be read now. */
     fun digest(): List<DigestGroup>? = history.digest()
 
+    /** One kept entry, to make a task of: empty once it is gone, null when it cannot be read now. */
+    fun collectedEntry(id: String): List<DigestGroup>? = history.entry(id)
+
+    /** Notes that the owner saved a task from the entry, if it still says what was read. */
+    fun noteTaskMade(id: String, revision: String): Boolean = history.noteTaskMade(id, revision)
+
     /** The package of a collected notification that is still kept, to open its app; null once it is gone. */
     fun appOf(id: String): String? = history.appOf(id)
 

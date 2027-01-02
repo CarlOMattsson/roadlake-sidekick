@@ -11,6 +11,7 @@ import {
   projectRecord,
   workReplies,
 } from "./one-screen-fixtures";
+import { resolved, style } from "./computed-style";
 import {
   deliverToolResult,
   effectiveTargetSize,
@@ -107,7 +108,7 @@ for (const [view, tool, result] of [
     for (const box of await metas.evaluateAll((all) =>
       all.map((el) => el.getBoundingClientRect().height),
     ))
-      expect(box).toBeLessThanOrEqual(18);
+      expect(box).toBeLessThanOrEqual(19);
     await expect(app.locator(".work-card-meta .sk-tags-sr").first()).toHaveText(
       /^Taggar: /,
     );
@@ -191,6 +192,70 @@ test("Task: a tag added from the suggestions is one update_task of the whole set
   await expect(open).toBeFocused();
   expect(failures).toEqual([]);
 });
+
+for (const [name, result] of [
+  ["Task", { task: fullTask }],
+  ["Project", { project: projectRecord }],
+  ["Contact", bigContactContext],
+  ["Journal entry", bigJournalDay],
+] as const)
+  for (const theme of ["light", "dark"] as const)
+    test(`${name}: the tag field is drawn as the app's fields, not as the browser's own (${theme})`, async ({
+      page,
+    }) => {
+      const { app, failures } = await openWork(page, result, {
+        width: 320,
+        theme,
+      });
+      if (name === "Journal entry") {
+        await app.locator(".journal-entry-row button").first().click();
+        await settled(app);
+      }
+      await app
+        .getByRole("button", { name: /^(Ändra taggar för|Lägg till tagg)/ })
+        .first()
+        .click();
+      const field = app.getByRole("textbox", { name: "Ny tagg" });
+      const look = [
+        "borderTopLeftRadius",
+        "borderTopWidth",
+        "borderTopStyle",
+        "borderTopColor",
+        "backgroundColor",
+        "color",
+      ];
+      expect(await style(field, ...look)).toEqual({
+        borderTopLeftRadius: await resolved(
+          app,
+          "border-top-left-radius",
+          "var(--sk-radius)",
+        ),
+        borderTopWidth: "1px",
+        borderTopStyle: "solid",
+        borderTopColor: await resolved(
+          app,
+          "border-top-color",
+          "var(--sk-border)",
+        ),
+        backgroundColor: await resolved(
+          app,
+          "background-color",
+          "var(--sk-bg)",
+        ),
+        color: await resolved(app, "color", "var(--sk-fg)"),
+      });
+      // The typed text and the buttons beside it stand on one middle, each a full target.
+      const add = app.getByRole("button", { name: "Lägg till", exact: true });
+      const [a, b] = await Promise.all([
+        field.boundingBox(),
+        add.boundingBox(),
+      ]);
+      expect(a!.height).toBeGreaterThanOrEqual(TAP);
+      expect(
+        Math.abs(a!.y + a!.height / 2 - b!.y - b!.height / 2),
+      ).toBeLessThan(1);
+      expect(failures).toEqual([]);
+    });
 
 test("Project: removing its tag is one update_project, and its Tasks show their tags", async ({
   page,

@@ -1,6 +1,6 @@
 // Property-based fuzzing of the owner's calendar day: `ownerNoon` turns a YYYY-MM-DD from the server or a
 // date field into an instant, and `ownerToday` reads the day back. Every zone the runtime knows is a candidate.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { ownerNoon, ownerToday } from "@/features/mcp-apps/app-timezone";
@@ -18,8 +18,8 @@ function daysIn(year: number, month: number): number {
 }
 
 describe("ownerNoon and ownerToday (fuzzed)", () => {
-  it("noon of a real day is that same day in the owner's zone", () => {
-    fc.assert(
+  it("noon of a real day is that same day in the owner's zone", async () => {
+    await fc.assert(
       fc.property(
         fc.date({
           min: new Date("1900-01-01T00:00:00Z"),
@@ -38,8 +38,8 @@ describe("ownerNoon and ownerToday (fuzzed)", () => {
     );
   });
 
-  it("answers undefined for a day that is shaped right but does not exist", () => {
-    fc.assert(
+  it("answers undefined for a day that is shaped right but does not exist", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 9999 }),
         fc.integer({ min: 0, max: 99 }),
@@ -60,8 +60,8 @@ describe("ownerNoon and ownerToday (fuzzed)", () => {
     );
   });
 
-  it("never throws, whatever text and zone it is given", () => {
-    fc.assert(
+  it("never throws, whatever text and zone it is given", async () => {
+    await fc.assert(
       fc.property(fc.string(), fc.option(fc.string()), (day, zone) => {
         const noon = ownerNoon(day, zone ?? undefined);
         if (noon !== undefined)

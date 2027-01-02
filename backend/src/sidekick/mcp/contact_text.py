@@ -129,9 +129,7 @@ def _brief_waiting(
     return sentence + "."
 
 
-def _meeting_brief(
-    structured: ContactContextResult, *, now: datetime | None = None, zone: tzinfo | None = None
-) -> str:
+def _meeting_brief(structured: ContactContextResult, *, now: datetime, zone: tzinfo) -> str:
     """Line 1 of the context text: a few plain sentences with no id, safe to read aloud.
 
     It uses only the data `get_contact_context` already returns. A Task that waits on this Contact
@@ -146,9 +144,7 @@ def _meeting_brief(
     more = tasks.next_cursor is not None
     sentences = [_brief_identity(contact)]
     if waiting:
-        sentences.append(
-            _brief_waiting(contact, waiting, now=now or datetime.now(UTC), zone=zone or UTC)
-        )
+        sentences.append(_brief_waiting(contact, waiting, now=now, zone=zone))
         if any(task.status != "completed" for task in others) or more:
             sentences.append(_brief_tasks(others, more=more, other=True))
     else:
@@ -159,9 +155,7 @@ def _meeting_brief(
     return " ".join(sentences)
 
 
-def contact_context_text(
-    structured: ContactContextResult, *, now: datetime | None = None, zone: tzinfo | None = None
-) -> str:
+def contact_context_text(structured: ContactContextResult, *, now: datetime, zone: tzinfo) -> str:
     contact = structured.contact
     projects = structured.projects.items
     tasks = structured.tasks.items

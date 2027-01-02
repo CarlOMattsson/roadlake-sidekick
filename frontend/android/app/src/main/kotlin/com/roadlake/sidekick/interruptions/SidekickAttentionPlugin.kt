@@ -107,6 +107,30 @@ class SidekickAttentionPlugin : Plugin() {
     @PluginMethod
     fun digest(call: PluginCall) = answer(call) { JSObject(digestJson(attention.digest(), apps).toString()) }
 
+    /**
+     * One collected notification read again, as `digest` would show it, when the owner wants a task of it: no group once
+     * it is gone. The page puts it in its own task form and nowhere else.
+     */
+    @PluginMethod
+    fun collectedEntry(call: PluginCall) {
+        val id = call.getString("id")
+        answer(call) {
+            val groups = if (id == null) emptyList() else attention.collectedEntry(id)
+            JSObject(digestJson(groups, apps).toString())
+        }
+    }
+
+    /**
+     * The owner saved a task from it: the review says so, unless the text has changed since it was read. Nothing else
+     * about the entry changes.
+     */
+    @PluginMethod
+    fun noteTaskMade(call: PluginCall) {
+        val id = call.getString("id")
+        val revision = call.getString("revision")
+        done(call) { id != null && revision != null && attention.noteTaskMade(id, revision) }
+    }
+
     /** The app that a collected notification came from. The notification's own target is not kept. */
     @PluginMethod
     fun openCollected(call: PluginCall) {

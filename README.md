@@ -51,8 +51,8 @@ your own PostgreSQL database.
 
 | Area | Capabilities |
 | --- | --- |
-| **Start** | The first room: what needs attention now (`get_start`), today's tasks to tick off with undo, your priorities, an inbox of suggestions and your automations. Safe suggestions are approved in groups of at most three, the rest wait under a review heading with the independent check's verdict, and every approval leaves a receipt with undo. |
-| **Work** | Agenda, status board, domains, processes, projects, tasks, steps and their actions; dates and times, priorities, tags, estimates, waiting-on and follow-ups, and repeating work (chosen weekdays, every other week, the last weekday of the month, or a fixed calendar). A task can link to a mail, calendar event or document that Claude found through its own connectors in Gmail, Google Calendar and Drive, Slack, or Microsoft (Outlook and Teams); Sidekick keeps the link, not the content. Review cards in Claude go through many tasks one at a time. |
+| **Start** | The first room: what needs attention now (`get_start`), today's tasks to tick off with undo, your priorities, an inbox of suggestions and your automations. Safe suggestions are approved in groups of at most three, the rest wait under a review heading with the independent check's verdict, and every approval leaves a receipt with undo. Not yet released: a pace for today (Calmer, As usual or Extra energy), a Next step card that shows one suggestion at a time, and on a calmer day one task at a time that could move to a day with more room, among the tasks you have marked as movable. |
+| **Work** | Agenda, status board, domains, processes, projects, tasks, steps and their actions; dates and times, priorities, tags, estimates, waiting-on and follow-ups, and repeating work (chosen weekdays, every other week, the last weekday of the month, or a fixed calendar). A task can link to a mail, calendar event or document that Claude found through its own connectors in Gmail, Google Calendar and Drive, Slack, or Microsoft (Outlook and Teams); Sidekick keeps the link, not the content. Review cards in Claude go through many tasks one at a time. Not yet released: triage runs, where Claude investigates many open tasks and proposes a verdict for each without changing any of them. You approve, change or reject each one in the review, and a decision can be undone. On a computer at most 25 rows that need no reading of their own can be approved together, after examples and the list of every row have been shown. |
 | **Journal** | Several entries per day, manual writing and editing, entries and summaries written by Claude, tags, linked context, a day view and a Monday-to-Sunday week view, photos on an entry or a day with their time, place and camera, and the Communications matters that moved that day. |
 | **Contacts** | People, organisations, roles, contact channels, relationship notes and tags, linked to tasks, projects and journal entries; who you are waiting on and when they were last in the journal. |
 | **Shopping** | Lists, quantities with + and −, store groups, moving an item to another list, purchase ticks and undo, gift recipients from your contacts. Adding something you have bought before puts it back on the list. |
@@ -64,7 +64,10 @@ your own PostgreSQL database.
 | **Ready conversations** | Standing prompts, such as a morning review, that Claude can offer on a schedule; an instruction you did not write yourself is shown as unverified text. |
 | **Control** | Trash and restore, recent changes, the connections that can reach Sidekick (revoked after a confirmation), and controls for Sidekick's memory. Permanent deletion is not a public tool. |
 | **Memory** | Optional Hindsight memory derived from your records, with per-source switches, pause and per-record exclusion. |
-| **Android** | Pairing, Start, Work, Journal and Shopping rooms (check off, add and edit tasks, write the journal and add photos, keep lists, review suggestions), a trash with undo, a Today widget, and reminders over UnifiedPush through your own hardened ntfy server, with ntfy.sh as a fallback. Not yet released: Contacts, Communications, Library and Control in the app, under More; approving a reply after the screen lock or a fingerprint (the phone never sends); sharing a link or text to the Library; and a count of which apps interrupt you, kept on the phone only. |
+| **Android** | Pairing, Start, Work, Journal and Shopping rooms (check off, add and edit tasks, write the journal and add photos, keep lists, review suggestions), a trash with undo, a Today widget, and reminders over UnifiedPush through your own hardened ntfy server, with ntfy.sh as a fallback. Not yet released: Contacts, Communications, Library and Control in the app, under More; approving a reply after the screen lock or a fingerprint (the phone never sends); sharing a link or text to the Library; the reminder buttons Done, Tomorrow and In 15 min; a count of which apps interrupt you, and a summary twice a day of the notifications you choose, both off until you turn them on and kept on the phone only; and health data from Health Connect (see Health data). |
+| **Watch** | Not yet released, and no signed build yet: a Wear OS app in `frontend/android/wear` with today's tasks (Done and Tomorrow) and the shopping lists, a Tile and a complication. The server's side of pairing is in [Pair a watch](docs/operate/pair-watch.md): the watch shows a short code and you approve it on the server. |
+| **Web workspace** | Not yet released. Off by default: an optional page for your own browser with Work, Contacts and the review of triage runs, in the same views as in Claude and with keyboard shortcuts. It is a process and port of its own, reachable from your own computer only unless you put your own HTTPS proxy on a private network in front. There is no chat on the page. Claude can see what you have open, so you can say "this one", and you can mark up to 25 tasks and say "the ones I have marked"; a switch on the page turns that off. See [The web workspace](docs/operate/web-workspace.md). |
+| **Health data** | Not yet released. Nothing is stored or shared until you consent from a paired phone. One value per day for sleep, steps, distance, active time, exercise, resting heart rate and heart rate variability, read from Health Connect, and short check-ins about how you are. Start shows last night's sleep and today's movement. Claude reads them only with a separate consent. They change no task or reminder and stay out of memory, search and automations. They are not intended to diagnose, prevent, monitor or treat any condition. See [Health data](docs/guide/README.md#health-data). |
 
 On a wide screen the room strip names each room; on a phone the open room shows its icon and name, and the others an
 icon only.
@@ -97,7 +100,7 @@ Changes are kept as history, so a past day in the journal can show what mattered
 Claude works through a curated set of MCP tools, so you ask in plain language and it picks the tool. The core tools per room (all of them are in the [MCP tool reference](docs/reference/mcp/index.md)):
 
 - **Start and overview:** `get_start` opens the Start room, `get_today_brief` for what matters today, `search` across your records, `list_recent_changes` for what changed.
-- **Work:** `get_work_agenda` and `get_work_board`, `list_tasks`, `create_task` and `update_task`, plus steps, projects and processes, and `link_external_reference_to_task` for a mail, event or document.
+- **Work:** `get_work_agenda` and `get_work_board`, `list_tasks`, `create_task` and `update_task`, plus steps, projects and processes, and `link_external_reference_to_task` for a mail, event or document. Not yet released: `start_triage_run` and `submit_triage_verdicts` for a triage run, and `get_open_view` for what you have open in the web workspace.
 - **Journal:** `write_journal_entry`, `get_journal_day` and `list_journal_entries`, and `set_daily_journal_summary` for a day's summary.
 - **Contacts:** `list_contacts`, `create_contact` and `get_contact_context`, with links to tasks and projects.
 - **Communications:** `get_communications` and `get_communication_item`, `save_communication_items` to record or update matters, and `save_communication_draft` for a reply draft.
@@ -106,6 +109,7 @@ Claude works through a curated set of MCP tools, so you ask in plain language an
 - **Shopping:** `get_shopping_list`, `add_shopping_items` and `set_shopping_items_purchased`.
 - **AI steps:** `set_ai_plan` and `get_ai_plan`, `start_ai_step` and `review_ai_step_result`.
 - **Automations and suggestions:** `save_automation` drafts one, `start_automation_run` and `record_automation_results` run it, `list_suggestions` and `decide_suggestions` (at most three at a time, when you ask) handle what it found, and `undo_suggestion` takes an approval back.
+- **Health (not yet released):** `get_health` and `record_check_in`, which answer "not shared" until you consent.
 - **Control and memory:** `move_to_trash` and `restore_from_trash`, `list_connections`, and `recall_memory` when the optional memory is on.
 
 Some decisions are yours alone: approving an AI plan, an automation, a group of safe suggestions or (not yet released)
@@ -139,11 +143,14 @@ The rooms in Swedish, the default language, with fictitious sample data in a sim
   <tr>
     <td align="center" valign="top"><img src="docs/images/rooms/priorities-card.png" width="200" alt="Priorities card in Swedish, light mode, with fictitious entries under Viktigast, Viktigt and Inte nu, and link badges."><br><strong>Priorities</strong><br>Three tiers, at most three each</td>
   </tr>
+  <tr>
+    <td align="center" valign="top" colspan="4"><img src="docs/images/rooms/web-workspace-marked.png" width="640" alt="The web workspace in a desktop browser: the agenda in Work with four fictitious tasks marked, and a bar that says Claude can see what is marked."><br><strong>Web workspace (not yet released)</strong><br>Tasks marked for Claude, simulated server</td>
+  </tr>
 </table>
 
 ## How it fits together
 
-Claude and the Android app talk to one Sidekick server. The server applies one set of rules to every request and keeps your records in PostgreSQL, with optional memory and push reminders around it. [How the parts fit together](docs/explanation/overview.md) explains each part, with a diagram.
+Claude and the Android app talk to one Sidekick server; the optional web workspace and the watch app (neither released yet) use the same server. The server applies one set of rules to every request and keeps your records in PostgreSQL, with optional memory and push reminders around it. [How the parts fit together](docs/explanation/overview.md) explains each part, with a diagram.
 
 ## How Sidekick is built
 
@@ -186,7 +193,7 @@ Sidekick sends no telemetry or analytics; it only contacts the services you conf
   Hindsight), `backup` (encrypted owner exports, with the journal photos), `push` (reminders through a hardened own
   ntfy) and `ai` (runs approved AI steps on the server with your own Anthropic API key); see
   [Compose profiles and files](docs/reference/selfhost-profiles.md). `update.sh` defaults to a dry run and verifies a digest-pinned, signed image before applying.
-  Backups cover owner product data, not a full server image; keep an off-server copy. To connect Claude to
+  Backups cover owner product data, not a full server image; keep an off-server copy. Not yet released: an optional script that sends the encrypted backups off the server through rclone or to a mounted folder ([off-site backups](docs/operate/offsite-backup.md)), and an optional watchdog that tells you when the public address, the database, a worker or a backup stops working ([watchdog](docs/operate/watchdog.md)). To connect Claude to
   the running server, see [Connect Claude](docs/operate/connect-claude.md); to pair the Android app, see
   [Android app](docs/operate/pair-android.md).
 - **Developers:** Sidekick can also run as a local stdio MCP server for Claude Desktop from a source checkout; see step 4 of [Run Sidekick locally as a developer](docs/start/first-contribution.md).

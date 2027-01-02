@@ -6,6 +6,8 @@
 
 Ladda ner den signerade Android-appen eller bygg den ur källkoden, installera den och koppla telefonen till din server med en engångskod.
 
+**Vill du bara koppla en telefon till en server som redan körs?** [Installera appen](#installera) och följ sedan [På en självhostad server](#på-en-självhostad-server). Fungerar det inte, se [Felsökning](#felsökning).
+
 ## Vad appen gör och inte gör
 
 Appen är en andra yta mot samma Sidekick-server, bredvid Claude. Den pratar med serverns companion-rutter
@@ -314,6 +316,10 @@ den visar då, och i en del appar är det också rader från innan du slog på s
 - Sammanfattningen kommer 12:00 och 17:30; du kan välja två andra tider under **Samlat**. Aviseringen visar bara ett
   antal. Tryck på den för att läsa det samlade app för app och öppna appen det kom från.
 - Originalen ligger kvar och låter som förut. Tysta dem i Android om det räcker med sammanfattningen.
+- **Skapa uppgift** under en avisering öppnar uppgiftsformuläret med en föreslagen titel. Aviseringens text hamnar i
+  uppgiftens anteckning bara om du slår på **Ta med text från aviseringen**, så som du lämnar den, under raden ”Från en
+  avisering:”. Utan texten säger anteckningen ”Uppgiften skapades från en avisering.”, vad titeln än är. Det du sparar blir en vanlig uppgift på din server, som Claude kan läsa; inget annat ur aviseringen skickas.
+  Aviseringen ligger kvar, och listan visar att en uppgift har skapats av den.
 - Är samlingen av samlar en sådan regel ingenting.
 - Stänger du av raderas text, rubriker och avsändare som har sparats. **Radera sparad text** gör samma sak men låter
   samlingen vara på. Antal per app och kanal, dina regler och listan **Öppnat i Android** finns kvar. Tar du tillbaka
@@ -337,7 +343,7 @@ räknas bara under sin app. Samtal, larm, koder, banker, säkerhet och pågåend
 app; inget annat om dem sparas, inte heller deras kanal. En persons namn kan ändå sparas om en app döper en kanal efter
 personen och lägger en avisering där som inte hör till något av det nyss nämnda, inte visar att det är en konversation
 och inte visar namnet, även när kanalens meddelanden är koder eller skyddade på annat sätt. Inget skickas till din
-server eller till Claude. Du kan när som helst stoppa räkningen, radera siffrorna (det samlade följer med; reglerna och
+server eller till Claude av sig självt; bara en uppgift som du skapar av en samlad avisering och sparar går till din server. Du kan när som helst stoppa räkningen, radera siffrorna (det samlade följer med; reglerna och
 listan över öppnade inställningar finns kvar), radera reglerna och den listan (siffrorna finns kvar), radera allt eller
 ta tillbaka åtkomsten; det som kommer medan räkningen är stoppad räknas inte i efterhand heller. Att koppla från
 telefonen från servern raderar inte siffrorna.

@@ -23,7 +23,7 @@ from sidekick.mcp.sidekick_app import SIDEKICK_APP_URI
 from sidekick.mcp.text import flat, rows_text
 from sidekick.mcp.tool_context import ToolContext
 from sidekick.shared.errors import NotFoundError
-from sidekick.shared.types import Actor, utc_now
+from sidekick.shared.types import Actor
 from sidekick.structured.base import Output
 
 if TYPE_CHECKING:
@@ -162,7 +162,7 @@ def register_work_card_tools(mcp: FastMCP, ctx: ToolContext) -> None:
                 total=len(items),
                 # At most MAX_REFS refs are read and every resolved one is returned.
                 truncated=False,
-                issued_at=utc_now(),
+                issued_at=ctx.container.work_lists.clock.now(),
                 items=items,
             )
         ).model_dump(mode="json")

@@ -438,6 +438,7 @@ export function WorkView({
           rowLimit={chrome ? HIERARCHY_MAX_ROWS : Infinity}
           query={hierarchyQuery}
           onOpen={open}
+          onNavigate={onRoute}
         />
       )}
       {top?.kind === "agenda" && !summaryRoot && (

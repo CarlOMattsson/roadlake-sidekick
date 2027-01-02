@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -191,7 +191,9 @@ def _register_get_project(mcp: FastMCP, ctx: ToolContext) -> None:
             project.status.value,
             project.target_date,
             label="target date",
-            today=datetime.now(ctx.container.settings.owner_zone).date(),
+            today=ctx.container.projects.clock.now()
+            .astimezone(ctx.container.settings.owner_zone)
+            .date(),
         )
         return card_result(
             structured.model_dump(mode="json"),

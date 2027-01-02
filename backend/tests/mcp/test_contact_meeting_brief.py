@@ -6,6 +6,7 @@ newest linked journal date, and leave every later line of the existing text unch
 """
 
 import re
+from datetime import UTC, datetime
 
 from sidekick.mcp.contact_records import ContactContextResult
 from sidekick.mcp.contact_text import contact_context_text
@@ -20,8 +21,15 @@ from tests.support.mcp_contact_brief import (
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
+NOW = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
+
+
+def _text(structured: ContactContextResult) -> str:
+    return contact_context_text(structured, now=NOW, zone=UTC)
+
+
 def _brief_line(structured: ContactContextResult) -> str:
-    return contact_context_text(structured).split("\n", 1)[0]
+    return _text(structured).split("\n", 1)[0]
 
 
 def test_brief_names_role_and_organization_and_counts_open_tasks() -> None:
@@ -118,7 +126,7 @@ def test_brief_is_one_line_with_no_id_and_the_rest_of_the_text_is_unchanged() ->
         ],
     )
 
-    text = contact_context_text(structured)
+    text = _text(structured)
     first, rest = text.split("\n", 1)
 
     assert not UUID_PATTERN.search(first)
@@ -133,7 +141,7 @@ def test_brief_is_one_line_with_no_id_and_the_rest_of_the_text_is_unchanged() ->
 def test_project_lines_carry_task_progress_only_when_the_project_has_tasks() -> None:
     structured = _structured(projects=[_project("Webbplats", 3, 5), _project("Tom", 0, 0)])
 
-    lines = contact_context_text(structured).split("\n")
+    lines = _text(structured).split("\n")
 
     assert any(
         line.startswith("- project ") and line.endswith("| v2 | 3 of 5 done") for line in lines

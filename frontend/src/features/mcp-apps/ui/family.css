@@ -872,7 +872,8 @@
   box-sizing: border-box;
   margin: 0;
 }
-.sk-createfield__input {
+.sk-createfield__input,
+.sk-tag-editor__input {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -885,7 +886,8 @@
   color: var(--sk-fg);
   font: var(--sk-type-body);
 }
-.sk-createfield__input::placeholder {
+.sk-createfield__input::placeholder,
+.sk-tag-editor__input::placeholder {
   color: var(--sk-muted);
   opacity: 1;
 }

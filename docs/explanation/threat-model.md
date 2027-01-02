@@ -5,7 +5,8 @@ hold them. It is a map for reviewers and reporters, not a guarantee; the code an
 Report problems as described in [SECURITY.md](../../SECURITY.md).
 
 Sidekick is a self-hosted system for **one owner**: one instance serves one person's records. There is no public
-registration, no web sign-in and no cookie.
+registration. The only web sign-in and the only cookie belong to the optional browser workspace, which is off by default
+and is not meant for the internet (boundary 12).
 
 ## Assets
 
@@ -33,7 +34,7 @@ registration, no web sign-in and no cookie.
 ## Trust boundaries
 
 1. **Internet to Sidekick.** The reverse proxy terminates TLS and is the only public entry. The API listens on loopback
-   only in the shipped packages. MCP requests carry a bearer token or an OAuth session; companion requests carry a
+   only in the shipped packages (the browser workspace has a loopback port of its own). MCP requests carry a bearer token or an OAuth session; companion requests carry a
    paired device credential.
 2. **Claude host to Sidekick.** The host and its model are not trusted to decide authority. Each MCP tool checks owner,
    scope and observed version on the server. "Ask first" wording in a tool description is advice to the model, never a
@@ -67,6 +68,12 @@ registration, no web sign-in and no cookie.
     host does both with its own connectors. The owner approves the exact reply in the app and the host is then given
     that text. This is a gate in the workflow, not a technical barrier: Sidekick cannot stop a host from sending with
     another connector. An excerpt of a source is kept at most 24 hours in a table that is never exported.
+12. **A browser to the web workspace** (optional, [ADR-019](../decisions/adr/ADR-019-optional-browser-workspace.md)).
+    A process and port of its own, off by default, without `/mcp` or the companion routes. A browser signs in with a
+    single-use code made on the server and holds a session cookie that no other entrance accepts. The address, origin
+    and a header of each change are checked, and only a fixed list of tools can be called
+    ([web workspace](../operate/web-workspace.md)). It does not protect against a program that already
+    runs as the owner on that computer.
 
 ## Threats and controls
 
@@ -137,13 +144,13 @@ implements it. Everything here is about one owner's instance; the tests named ar
 
 Assets: the pairing code (`rspair_` prefix, 256 bits, valid 10 minutes, usable once) and the device credential it
 turns into. The pairing link `sidekick://pair?server=<url>&code=<code>` carries the code, so anyone who sees the
-link or the QR code before it is used can pair.
+link before it is used can pair.
 
 | Threat | Existing control |
 | --- | --- |
 | Guessing a code | 256 bits of randomness; only the keyed digest is stored (`backend/src/sidekick/companion/service.py`). |
 | Replaying or racing a code | The exchange is one atomic `UPDATE ... WHERE consumed_at IS NULL AND expires_at > now`, so exactly one caller wins; unknown, expired, used and malformed codes all answer the same 401 `pairing_invalid`, and an over-long input is refused before any digest (`CompanionDeviceService.exchange`). |
-| Hammering the public pairing route | Of the companion adapter's routes only `POST /companion/v1/pair` and the two pairing request routes of the next section answer without a credential, by exact method and path (`backend/src/sidekick/api/public_surface.py`); failed exchanges spend a budget of 30 a minute and then every attempt gets 429 before any database work (`backend/src/sidekick/api/companion.py`, test in `backend/tests/api/test_companion.py`). A refused exchange writes no audit row, so the append-only log cannot be filled by a stranger; the route counts it as a content-free metric instead. |
+| Hammering the public pairing route | Of the companion adapter's routes only `POST /companion/v1/pair` and the two pairing request routes of the next section answer without a credential, by exact method and path (`backend/src/sidekick/api/public_surface.py`); each address has a budget of 10 failed exchanges a minute; once all addresses together reach 10, addresses that failed recently are held back, never more than 300 a minute are let through, and a small reserve remains; a refusal gets 429 before any database work (`backend/src/sidekick/api/pairing_budget.py`, test in `backend/tests/api/test_companion.py`). A refused exchange writes no audit row, so the append-only log cannot be filled by a stranger; the route counts it as a content-free metric instead. |
 | A link opened by another app or page | The deep link only fills in the pairing screen, which shows the server's host and a six-digit check code derived from the code, and asks before it pairs; the owner compares the check code with the one the pairing command printed, so a link the owner did not create is recognised. It never acts by itself (`frontend/android/app/src/main/AndroidManifest.xml`). Pairing requires the owner to run the pairing command on the server first (`backend/src/sidekick/companion/cli.py`; link format tested in `backend/tests/unit/test_companion_pairing_link.py`). |
 | Stolen phone or backup of the phone | The credential is kept as an encrypted record whose AES-256-GCM key is generated inside the Android Keystore and cannot be exported; the app opts out of Auto Backup and device-to-device transfer (`frontend/android/companion-core/src/main/kotlin/com/roadlake/sidekick/companion/KeystorePairingStore.kt`, `AndroidManifest.xml`). Journal text written without a network waits in a queue file encrypted the same way (`frontend/android/companion-core/src/main/kotlin/com/roadlake/sidekick/today/EncryptedTextStore.kt`); it is never stored in clear text or logged, and is erased with its key when the queue becomes empty (the server has taken the last entry) and when the phone is disconnected. The owner can revoke the device on the server at any time (`CompanionDeviceService.revoke_device`). |
 | A device credential used as an MCP token, or the reverse | Tokens carry a `purpose`; the verifier checks it, and the device scope set is closed (`COMPANION_SCOPES`). |

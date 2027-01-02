@@ -43,6 +43,18 @@ export type ShareLabels = {
   /** The save is waiting in the phone's outbox: no network, so it is sent when there is one. Says what the journal says of an entry that waits. */
   savedQueued: string;
   done: string;
+  /** The same form over a collected notification (notice-task-sheet.tsx): its heading. */
+  noticeTitle: string;
+  /** The switch that takes the notification's text along; off until pressed. */
+  noticeInclude: string;
+  /** The name of the field that then holds it. */
+  noticeContextLabel: string;
+  /** The first line of the note, over the text taken along. */
+  noticeMarker: string;
+  /** The note when no text is taken along. */
+  noticeMadeNote: string;
+  /** Under the switch: what the note will say. */
+  noticeNoteSays: (line: string) => string;
   /** Shown on the pairing screen while a share waits: the text is kept until the phone is paired. */
   needsPairing: string;
   /** The same while pictures wait. */
@@ -98,6 +110,12 @@ export const shareLabelsSv: ShareLabels = {
   savedLibrary: "Sparad i biblioteket.",
   savedQueued: queuedSv.entrySavedOnPhone,
   done: "Klar",
+  noticeTitle: "Skapa uppgift",
+  noticeInclude: "Ta med text från aviseringen",
+  noticeContextLabel: "Text från aviseringen",
+  noticeMarker: "Från en avisering:",
+  noticeMadeNote: "Uppgiften skapades från en avisering.",
+  noticeNoteSays: (line) => `Anteckningen får raden ”${line}”`,
   needsPairing:
     "Du delade en text till Sidekick. Koppla telefonen först, så kan du spara den.",
   needsPairingPictures:
@@ -169,6 +187,12 @@ export const shareLabelsEn: ShareLabels = {
   savedLibrary: "Saved to the library.",
   savedQueued: queuedEn.entrySavedOnPhone,
   done: "Done",
+  noticeTitle: "Create task",
+  noticeInclude: "Include text from the notification",
+  noticeContextLabel: "Text from the notification",
+  noticeMarker: "From a notification:",
+  noticeMadeNote: "The task was created from a notification.",
+  noticeNoteSays: (line) => `The note gets the line “${line}”`,
   needsPairing:
     "You shared text to Sidekick. Connect the phone first, then you can save it.",
   needsPairingPictures:

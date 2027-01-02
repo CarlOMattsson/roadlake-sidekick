@@ -58,7 +58,7 @@ Facts this record rests on:
 
 | What | Where | Kept |
 | --- | --- | --- |
-| Entries of the history: app, channel, category, times, decision and reason code, and the text (title, text, the messages of a conversation notification with their senders), within the bounds below | One file per local day in the app's no-backup directory, sealed with AES-256-GCM under a non-exportable Keystore key of that day | 30 days after the notification was posted |
+| Entries of the history: app, channel, category, times, decision and reason code, and the text (title, text, the messages of a conversation notification with their senders), within the bounds below; and a mark, without text, that the owner saved a task from it | One file per local day in the app's no-backup directory, sealed with AES-256-GCM under a non-exportable Keystore key of that day | 30 days after the notification was posted |
 | Counts per local day by app, channel and closed bucket (received, sounded, collected, removed, passed, protected, opened), with no title, text, sender or conversation | A sealed file of its own in the no-backup directory | Until the owner deletes them |
 | The owner's rules and the history of rule changes (app, channel, conversation id, outcome, version, time) | A sealed file of its own in the no-backup directory | Until the owner changes or deletes them; the last 100 changes for undo |
 | Protected notifications | Nowhere. One content-free daily counter, `protected`, with no app | Never stored |
@@ -210,7 +210,8 @@ that opens the source app. What cannot: the original's own tap target and button
 
 - No title, text, sender, conversation name, search text or package name appears in a log, trace, metric, crash report,
   backup or push message, or in any request or response between the phone and the server other than the read of
-  section 6.
+  section 6 and a task that the owner saves from a collected notification (the last point of section 6), which holds
+  only what the owner left in the task form.
 - The `:attention` module logs only through one function that takes a closed enum of event codes and numbers, so a string
   cannot be passed to it. It never logs an exception's message, which may contain text. A source check fails on any other
   logging or printing call in the module (NB-09).

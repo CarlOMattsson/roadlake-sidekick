@@ -152,6 +152,9 @@
     .sidekick-work .work-board[data-layout="single"] .work-list > li.work-card
   )
   > .work-card-meta {
+  /* A font with deep descenders (Noto Sans) draws the "g" of "dag" down to the line's edge, where the clip cut it: each
+     part carries this much under its line, taken from the row's margin, so the row keeps its height. */
+  --meta-ink: 0.0625rem;
   display: flex;
   flex-wrap: wrap;
   /* Every part has the meta's one font and line, so top equals baseline, and the negative margin below (which baseline
@@ -160,13 +163,13 @@
   align-content: flex-start;
   min-width: 0;
   /* At least the one line; more only when a part that must stand wraps. */
-  min-height: var(--sk-type-meta-line);
+  min-height: calc(var(--sk-type-meta-line) + var(--meta-ink));
   /* No row gap (work.css gives Status's column one), so a hidden line adds nothing. */
   gap: 0 0.8em;
   /* Clips the Project when it wraps (see below) and the dot of a part that starts a line. */
   overflow: clip;
   /* The row's 6 under the meta is a margin, so the clip is the line itself. */
-  margin: 0 0 var(--sk-row-pad);
+  margin: 0 0 calc(var(--sk-row-pad) - var(--meta-ink));
   padding: 0;
   font: var(--sk-type-meta);
   white-space: nowrap;
@@ -190,6 +193,7 @@
   position: relative;
   flex: none;
   overflow: visible;
+  padding-block-end: var(--meta-ink);
   pointer-events: none;
 }
 /* The dot hangs in the gap before its part (a gap, unlike a margin, is never drawn at a line's start), so a part that
@@ -220,7 +224,7 @@
   > .work-card-meta
   > *
   + :is(.work-card-priority, .work-card-project, .work-card-steps) {
-  margin-block-end: calc(-1 * var(--sk-type-meta-line));
+  margin-block-end: calc(-1 * (var(--sk-type-meta-line) + var(--meta-ink)));
 }
 /* The Project shrinks to 4em with an ellipsis before it wraps. Its dot stays inside its own box (its overflow would
    clip a hung one), in the gap its negative margin gives back, and goes with it. */
@@ -282,6 +286,15 @@
   > :is(.sk-tags, .sk-ai-mark)::before {
   content: none;
 }
+/* The AI mark is the pill itself: nothing is added inside its edge. */
+:is(
+    .sidekick-work .work-agenda-body,
+    .sidekick-work .work-board[data-layout="single"] .work-list > li.work-card
+  )
+  > .work-card-meta
+  > .sk-ai-mark {
+  padding-block-end: 0;
+}
 :is(
     .sidekick-work .work-agenda-body,
     .sidekick-work .work-board[data-layout="single"] .work-list > li.work-card
@@ -289,7 +302,7 @@
   > .work-card-meta
   > *
   + :is(.sk-tags, .sk-ai-mark) {
-  margin-block-end: calc(-1 * var(--sk-type-meta-line));
+  margin-block-end: calc(-1 * (var(--sk-type-meta-line) + var(--meta-ink)));
 }
 /* The AI mark (AiTaskMark) is a pill as a tag is, drawn to the meta's line, so a marked row is as tall as any other. */
 :is(.sidekick-work .work-card-meta) > .sk-ai-mark {

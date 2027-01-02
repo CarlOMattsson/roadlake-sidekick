@@ -26,6 +26,7 @@ import { useRead } from "@/features/mcp-apps/ui/use-read";
 import { AttentionActions } from "./attention-actions";
 import { AttentionChoices } from "./attention-choices";
 import { AttentionCollected } from "./attention-collected";
+import type { NoticeTask } from "./notice-task";
 import { AttentionDelete } from "./attention-delete";
 import { AttentionFold } from "./attention-fold";
 import { AttentionFacts, AttentionIntro } from "./attention-intro";
@@ -64,6 +65,8 @@ export type AttentionScreenProps = {
   startCollected?: boolean;
   /** Opens Android's settings for Sidekick's own notifications, for a test that was not allowed. */
   onNotificationSettings?: () => void;
+  /** Opens the task form with one collected notification. */
+  onCreateTask?: (task: NoticeTask) => void;
 };
 
 export function AttentionScreen({
@@ -74,6 +77,7 @@ export function AttentionScreen({
   registerBack,
   startCollected = false,
   onNotificationSettings,
+  onCreateTask,
 }: AttentionScreenProps) {
   const labels = attentionLabelsFor(locale);
   const root = useRef<HTMLElement>(null);
@@ -197,6 +201,7 @@ export function AttentionScreen({
               onBack={() => setStep(undefined)}
               onTurnedOff={(text) => leaveWith({ text })}
               onNotificationSettings={onNotificationSettings}
+              onCreateTask={onCreateTask}
             />
           )}
         </section>

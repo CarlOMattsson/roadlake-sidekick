@@ -35,6 +35,8 @@ What Claude reads within its scopes leaves your server. It is then covered by An
 
 One more thing is worth knowing. A text that Claude reads, such as a pasted web page, can try to steer Claude. Claude can still only use the scopes you granted.
 
+Health data has its own consents on top of the scopes: Claude reads it only after you have allowed it from the phone or in the app. [Read about health data](../guide/README.md#health-data).
+
 ## Memory
 
 Memory is optional and off until you turn it on. When it is on, the Hindsight service sends text to the model provider you configured yourself. You can pause memory, switch off a source and keep a single record out. [Read about Control and memory](../guide/control-and-memory.md).
@@ -73,6 +75,10 @@ The license key is checked offline against a public key. Sidekick contacts no se
 The Android app is paired with a code that works once and for ten minutes. The phone then gets its own credential, which is stored encrypted on the phone and is left out of the phone's backups. You can revoke it from the server at any time.
 
 Reminders are sent as wake-ups with no content. The phone fetches the content from your server by itself. On the public ntfy server the topic name is the only secret, so use your own ntfy server for anything beyond a trial.
+
+## The browser workspace
+
+The optional browser workspace is off until you turn it on. A browser signs in with a single-use code and then holds a session cookie that you can revoke. Plain HTTP works on your own computer only. Do not publish its port to the internet. [The web workspace](../operate/web-workspace.md#what-protects-it) says what protects it.
 
 ## Backups
 

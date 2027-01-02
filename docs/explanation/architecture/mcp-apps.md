@@ -1,8 +1,10 @@
 # MCP Apps as Sidekick's product frontend
 
-Sidekick has no web frontend of its own. A compatible MCP host (Claude today) carries the conversation and
-renders Sidekick's interactive views as MCP Apps. The Android app is a second surface for the same rooms
-([ADR-005](../../decisions/adr/ADR-005-native-android-app.md)); see the end of the next section. This
+A compatible MCP host (Claude today) carries the conversation and renders Sidekick's interactive views as MCP
+Apps. The Android app is a second surface for the same rooms
+([ADR-005](../../decisions/adr/ADR-005-native-android-app.md)); see the end of the next section. An optional
+browser workspace, off by default, serves some of the same views on its own listener
+([ADR-019](../../decisions/adr/ADR-019-optional-browser-workspace.md)); it is not part of this boundary. This
 document describes the MCP Apps boundary: what the apps do, what the backend keeps, and what a view may and
 may not ask of the host. The visual rules for the views are in
 [the design system](../../reference/design-system.md).

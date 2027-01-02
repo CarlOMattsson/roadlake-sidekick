@@ -85,6 +85,32 @@
   width: 100%;
 }
 
+/* The choice to take a notification's text along, and the text (notice-context-field.tsx). */
+.mobile-share__choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sk-s3);
+}
+
+.mobile-share__context {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--sk-s2) var(--sk-s3);
+  border: var(--sk-hairline) solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  background: var(--sk-bg);
+  color: var(--sk-fg);
+  font: var(--sk-type-body);
+  resize: vertical;
+}
+
+.mobile-share__context:disabled {
+  opacity: 0.5;
+}
+
 /* A failure of the save stands in the family's error box, as on the pairing screen. */
 .mobile-share .sk-error.sk-error.sk-error--row {
   padding: var(--sk-s2) var(--sk-s3);

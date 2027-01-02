@@ -8,7 +8,7 @@ Undo uses the existing write tools; this module never changes anything.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING, Annotated, Literal
 from uuid import UUID
 
@@ -179,4 +179,5 @@ def register_change_tools(mcp: FastMCP, ctx: ToolContext) -> None:
                 for change in changes
             ]
         ).model_dump(mode="json")
-        return result(structured, _text(changes, now=datetime.now(UTC), zone=zone))
+        now = ctx.container.lifecycle.clock.now()
+        return result(structured, _text(changes, now=now, zone=zone))

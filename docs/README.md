@@ -58,6 +58,8 @@ New here? Start with one of these:
 | [Empty the trash](operate/empty-trash.md) | Empty the trash for good with one command, and what is kept anyway. |
 | [Move data between installations](operate/move-data.md) | Move your records from one installation to another. |
 | [Webhooks](operate/webhooks.md) | Let home or phone automation add a shopping item or a task through a token-protected endpoint. |
+| [The web workspace in your own browser](operate/web-workspace.md) | Turn on the optional browser workspace, sign a browser in with a single-use code and revoke it. |
+| [Get told when the server is down](operate/watchdog.md) | A watchdog for the public address, the database, the workers and the backups, and a dead man's switch for when the machine is gone. |
 | [Resource limits and secrets](operate/limits-and-secrets.md) | The memory and process limits of each container, and the settings each one receives. |
 | [Operating the work package](operate/work-laptop/README.md) | The network, start at login, backup and update, the model server and uninstalling. |
 
@@ -81,6 +83,7 @@ New here? Start with one of these:
 | [Security and privacy](explanation/security-and-privacy.md) | Who sees what, in plain words. |
 | [Building Sidekick with AI agents](explanation/ai-native-development.md) | How one person directs AI coding agents, which checks stand behind a change, and where the method is still hard. |
 | [Threat model](explanation/threat-model.md) | What Sidekick protects, from whom, and which controls are in place. |
+| [AI costs](explanation/ai-costs.md) | What your Claude plan covers, what is billed per call and which caps apply. |
 | [License, license key and price](explanation/licensing.md) | The license in plain words, what the optional key does, and the planned prices. |
 | [The 0.1.0 schema baseline](explanation/schema-baseline.md) | What the single baseline migration is and why older installations are not upgraded in place. |
 | [Backend layering](explanation/architecture/backend.md) | How the backend is split into layers, and which imports the tests forbid. |

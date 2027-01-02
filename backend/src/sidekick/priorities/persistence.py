@@ -94,6 +94,15 @@ def _sort_rank() -> ColumnElement[int]:
     )
 
 
+_KIND_OF_MODEL: dict[_LinkModel, LinkKind] = {model: kind for kind, model in _LINK_MODELS.items()}
+
+
+def _alive(record: _LinkModel) -> list[ColumnElement[bool]]:
+    """The conditions under which a record passes a tier on: not trashed, archived or completed."""
+
+    return [record.trashed_at.is_(None), ~_LINK_INACTIVE[_KIND_OF_MODEL[record]]]
+
+
 _Subject = type[TaskRow] | type[CommunicationItemRow]
 
 
@@ -110,11 +119,7 @@ def _best_through(
 
     if target is None and subject is not TaskRow:
         raise ValueError("a null target is the Task itself, so the subject has to be a Task")
-    live: list[ColumnElement[bool]] = (
-        [target.trashed_at.is_(None), ~_LINK_INACTIVE[_KIND_OF_MODEL[target]]]
-        if target is not None
-        else [TaskRow.trashed_at.is_(None), ~_LINK_INACTIVE[LinkKind.TASK]]
-    )
+    live = _alive(target if target is not None else TaskRow)
     statement = (
         select(func.min(_sort_rank()))
         .select_from(PriorityLinkRow)
@@ -142,23 +147,27 @@ def _best_through(
     )
 
 
-_KIND_OF_MODEL: dict[_LinkModel, LinkKind] = {model: kind for kind, model in _LINK_MODELS.items()}
-
-
-def _task_area() -> ColumnElement[UUID | None]:
+def _task_area(*, through_alive: bool) -> ColumnElement[UUID | None]:
     """The area of a Task as the board reads it: its own, else its project's, else its process's.
 
-    Correlated to `TaskRow` of the enclosing statement."""
+    With `through_alive` a project or process that is trashed, archived or completed leads to no
+    area, so it passes no tier on. Correlated to `TaskRow` of the enclosing statement."""
 
     project_area = (
         select(ProjectRow.domain_id)
-        .where(ProjectRow.id == TaskRow.project_id)
+        .where(
+            ProjectRow.id == TaskRow.project_id,
+            *(_alive(ProjectRow) if through_alive else ()),
+        )
         .correlate(TaskRow)
         .scalar_subquery()
     )
     process_area = (
         select(ProcessRow.domain_id)
-        .where(ProcessRow.id == TaskRow.process_id)
+        .where(
+            ProcessRow.id == TaskRow.process_id,
+            *(_alive(ProcessRow) if through_alive else ()),
+        )
         .correlate(TaskRow)
         .scalar_subquery()
     )
@@ -175,7 +184,8 @@ def _task_reached_by(link: LinkRef) -> ColumnElement[bool]:
     if link.kind is LinkKind.PROCESS:
         return TaskRow.process_id == link.id
     if link.kind is LinkKind.DOMAIN:
-        return _task_area() == link.id
+        # Work that was done counts for the area also after its project was closed.
+        return _task_area(through_alive=False) == link.id
     return exists(
         select(1)
         .where(
@@ -194,10 +204,10 @@ def task_tier_rank() -> ColumnElement[int]:
     link of a priority in force counts, and only while the linked record is alive (not trashed,
     archived or completed), the rule a read applies to a link's own status. A Task takes the best
     tier among priorities that link it directly, its project, its process, its area (its own, or
-    its project's or process's) or one of its contacts.
+    its project's or process's while that one is alive too) or one of its contacts.
     """
 
-    area = _task_area()
+    area = _task_area(through_alive=True)
     of_contact = exists(
         select(1)
         .where(
@@ -237,15 +247,19 @@ def matter_tier_rank() -> ColumnElement[int]:
 
     Correlated to `CommunicationItemRow` of the enclosing statement, which names the owner. The
     rule is the Task's, over the links the matter holds: its contact, its project (or the area of
-    that project) and its task (with everything the task itself takes). Only a verified link of a
-    priority in force counts, and only while the linked record is alive. Nothing of the matter's
-    text, and nothing a source says about it, is read.
+    that project while it is alive) and its task (with everything the task itself takes). Only a
+    verified link of a priority in force counts, and only while the linked record is alive.
+    Nothing of the matter's text, and nothing a source says about it, is read.
     """
 
     matter = CommunicationItemRow
     project_area = (
         select(ProjectRow.domain_id)
-        .where(ProjectRow.id == matter.project_id, ProjectRow.owner_id == matter.owner_id)
+        .where(
+            ProjectRow.id == matter.project_id,
+            ProjectRow.owner_id == matter.owner_id,
+            *_alive(ProjectRow),
+        )
         .correlate(matter)
         .scalar_subquery()
     )

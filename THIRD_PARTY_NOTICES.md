@@ -37,7 +37,7 @@ move and this file does not.
 | docstring-parser | 0.18.0 | MIT | Marcin Kurczewski (https://github.com/rr-/docstring_parser) |
 | email-validator | 2.3.0 | Unlicense | Joshua Tauberer (https://github.com/JoshData/python-email-validator) |
 | exceptiongroup | 1.3.1 | MIT License | Alex Grönholm (https://github.com/agronholm/exceptiongroup) |
-| fastapi | 0.168.4 | MIT | Sebastián Ramírez (https://github.com/fastapi/fastapi) |
+| fastapi | 0.168.5 | MIT | Sebastián Ramírez (https://github.com/fastapi/fastapi) |
 | fastmcp | 4.1.6 | Apache-2.0 | Jeremiah Lowin, Nate Nowack (https://gofastmcp.com) |
 | fastmcp-slim | 4.1.6 | Apache-2.0 | Jeremiah Lowin, Nate Nowack (https://gofastmcp.com) |
 | fsrs | 6.3.4 | MIT License | Jarrett Ye (https://github.com/open-spaced-repetition/py-fsrs) |

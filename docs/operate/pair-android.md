@@ -6,6 +6,8 @@
 
 Download the signed Android app or build it from source, install it and connect the phone to your server with a one-time code.
 
+**Only want to connect a phone to a server that already runs?** [Install the app](#install), then follow [On a self-hosted server](#on-a-self-hosted-server). If it does not work, see [Troubleshooting](#troubleshooting).
+
 ## What the app does and does not do
 
 The app is a second surface for the same Sidekick server, next to Claude. It talks to the server's
@@ -309,6 +311,11 @@ collecting on or deleted.
 - The summary comes at 12:00 and 17:30; you can choose two other times under **Collected**. The notification only shows a
   number. Press it to read what was collected, by app, and to open the app it came from.
 - The originals stay and sound as before. Silence them in Android if the summary is enough.
+- **Create task** under a notification opens the task form with a suggested title. The notification's text goes into the
+  task's note only if you turn on **Include text from the notification**, as you leave it, under the line "From a
+  notification:". Without the text, the note says "The task was created from a notification.", whatever the title is.
+  What you save becomes an ordinary task on your server, which Claude can read; nothing else of the notification is sent.
+  The notification stays, and the list shows that a task was created from it.
 - Without collecting turned on, a rule that collects gathers nothing.
 - Turning it off deletes the text, titles and senders that were stored. **Delete stored text** does the same and leaves it
   on. Counts per app and channel, your rules and the list **Opened in Android** stay. If you take back the access, nothing
@@ -333,7 +340,7 @@ app only too. Calls, alarms, codes, banks, security and ongoing activities are o
 app; nothing else about them is kept, not their channel either. An app can still have a person's name kept if it names a
 channel after them and posts a notification there that is none of the above, shows no sign of a conversation and does
 not show the name, also when the channel's messages are codes or otherwise protected. Nothing is sent to your server or
-to Claude. You can stop the counting, delete the counts (what was collected goes with them; your rules and the list of
+to Claude on its own; only a task that you create from a collected notification and save goes to your server. You can stop the counting, delete the counts (what was collected goes with them; your rules and the list of
 opened settings stay), delete the rules and that list (the counts stay), delete everything or take back the access at
 any time; what arrives while the counting is stopped is not counted afterwards either. Disconnecting the phone from the
 server does not delete the counts.

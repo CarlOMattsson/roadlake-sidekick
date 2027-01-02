@@ -157,7 +157,7 @@ const sv: AttentionLabels = {
     },
     {
       heading: "Rörs inte",
-      text: "Ingen avisering tas bort, fördröjs eller ändras. Inget skickas till servern eller till Claude.",
+      text: "Ingen avisering tas bort, fördröjs eller ändras. Inget skickas till servern eller till Claude av sig självt.",
     },
   ],
   facts: [
@@ -183,7 +183,7 @@ const sv: AttentionLabels = {
     },
     {
       heading: "Stannar här",
-      text: "Inget skickas till servern eller till Claude i den här versionen.",
+      text: "Inget skickas till servern eller till Claude av sig självt. Gör du en uppgift av en avisering går det du sparar i den till servern.",
     },
     {
       heading: "Du styr",
@@ -318,7 +318,7 @@ const en: AttentionLabels = {
     },
     {
       heading: "What is left alone",
-      text: "No notification is removed, delayed or changed. Nothing is sent to the server or to Claude.",
+      text: "No notification is removed, delayed or changed. Nothing is sent to the server or to Claude on its own.",
     },
   ],
   facts: [
@@ -344,7 +344,7 @@ const en: AttentionLabels = {
     },
     {
       heading: "What stays here",
-      text: "Nothing is sent to the server or to Claude in this version.",
+      text: "Nothing is sent to the server or to Claude on its own. When you make a task from a notification, what you save in it goes to the server.",
     },
     {
       heading: "You decide",

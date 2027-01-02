@@ -24,6 +24,9 @@ export const hierarchyDetailLabelsSv = {
   emptyAsk: "Starta ett projekt som heter Renovera köket",
   /** The heading over the Projects and Processes outside every Domain, drawn only when there are Domains. */
   noDomain: "Utan domän",
+  /** A Domain's new name was refused because the Domain changed meanwhile. */
+  domainConflict:
+    "Domänen ändrades någon annanstans. Uppdatera för att se den senaste versionen.",
   /** The title filter's label, the same frame as the agenda's filter. */
   filter: "Filtrera projekt och processer",
   /** Shown instead of the tree when the title filter matches nothing. */
@@ -66,6 +69,8 @@ export const hierarchyDetailLabelsEn: HierarchyDetailLabels = {
   emptyHint: "A project has an end, a process goes on. Both hold tasks.",
   emptyAsk: "Start a project called Renovate the kitchen",
   noDomain: "Not in an area",
+  domainConflict:
+    "This area was changed elsewhere. Refresh to see the latest version.",
   filter: "Filter projects and processes",
   noMatches: "No matches.",
   noMatchesLoaded:

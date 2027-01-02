@@ -61,6 +61,7 @@ Replaced decisions (D-036, D-051, D-056, D-085, D-086) are in the [archive](arch
 | D-099 | [Communications: the host sends, the owner approves](#d-099---communications-the-host-sends-the-owner-approves) |
 | D-100 | [Priorities: one board, three tiers](#d-100---priorities-one-board-three-tiers) |
 | D-101 | [Communications: the approval covers attachments and delivery mode](#d-101---communications-the-approval-covers-attachments-and-delivery-mode) |
+| D-102 | [Health data: a separate, consented store](#d-102---health-data-a-separate-consented-store) |
 | D-103 | [An optional browser workspace](#d-103---an-optional-browser-workspace) |
 
 ### D-004 - One set of use cases for HTTP and MCP
@@ -481,6 +482,14 @@ never retried. For reference-only sources the attachment metadata is purged with
 sent or drafted; for other sources it is kept with the text. The owner export carries the metadata, and file names,
 sizes and hashes never reach logs, search, memory or notifications.
 
+### D-102 - Health data: a separate, consented store
+
+Status: Accepted (2026-12-30); recorded as [ADR-018](adr/ADR-018-health-data-boundary.md).
+The server keeps one value per day for sleep, movement, exercise, resting heart rate and heart rate variability, and the
+owner's short check-ins. Storing, sharing with Claude and comparing are each agreed to separately. The data is kept for
+365 days and can be deleted for good. It changes no task or reminder by itself and does not go into memory, search, push
+notifications or automations. It is off in a work installation.
+
 ### D-103 - An optional browser workspace
 
 Status: Accepted (2026-12-30); recorded as [ADR-019](adr/ADR-019-optional-browser-workspace.md). Partly amends D-052,
@@ -489,3 +498,10 @@ The rooms can also be opened in a browser. The workspace is a process of its own
 or private network, with a single-use sign-in code and a credential that no other entrance accepts. It offers a reviewed
 table of tools, without replies, AI runs, automations or administration, and no chat or model call. At most 25 low-risk
 rows of a triage run can be approved as one decision, on a desktop only.
+
+## Records without an entry of their own
+
+- [ADR-004](adr/ADR-004-documentation-authority-and-sync.md) (accepted): code, migrations, generated contracts and tests
+  are the truth; documents explain them.
+- [ADR-017](adr/ADR-017-notification-boundary.md) (**proposed**, not in force): other apps' notifications are handled on
+  the phone, Claude reads them only on request, and protected kinds are left alone.

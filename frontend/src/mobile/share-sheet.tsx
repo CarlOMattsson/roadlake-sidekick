@@ -13,6 +13,9 @@
  * second entry is made with other words or another memory choice. A refusal is surely not saved and holds nothing. The
  * Library has no room in the app: a refusal (no right, room off, not accepted) says so in words and keeps the text. A phone that
  * is not paired never reaches this sheet: the pairing screen says the text waits (pairing-gate.tsx).
+ *
+ * With `notice` it is the Task form over a collected notification (notice-task-sheet.tsx): only a Task, and the note is
+ * what notice-task.ts makes of the owner's choice.
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
@@ -33,6 +36,8 @@ import { KeepOutOfMemoryChoice } from "@/features/journal-app/entry-memory-choic
 import { MemoryChip } from "@/features/journal-app/entry-memory";
 import { memoryLabelsFor } from "@/features/journal-app/memory-labels";
 import { isQueuedRecordId } from "./companion-queued-records";
+import { NoticeContextField } from "./notice-context-field";
+import { noticeNote } from "./notice-task";
 import { libraryCaptureArgs } from "./share-capture";
 import { shareLabelsFor, type ShareLabels } from "./share-labels";
 import type { SharedText } from "./sidekick-native";
@@ -51,11 +56,13 @@ type WrittenRecord = {
 };
 
 /** A save as it was sent, before its key. */
-type SentSave = { kind: Kind; tool: string; args: Record<string, unknown> };
+type Save = { kind: Kind; tool: string; args: Record<string, unknown> };
+/** With the key it went out under: a retry sends that one, whatever other sheets have saved meanwhile. */
+type SentSave = Save & { key: string };
 
 /**
  * The key of the last save not known to be made. It outlives the sheet: closed while the outcome was open, the same text
- * shared and saved again is still the same save.
+ * shared and saved again is still the same save. The open sheet holds its own key too.
  */
 let pendingKey: PendingKey | undefined;
 
@@ -89,6 +96,12 @@ function failureLine(labels: ShareLabels, kind: Kind, cause: unknown): string {
 export type ShareSheetProps = {
   transport: RoomTransport;
   share: SharedText;
+  /** The text of a collected notification that may go with the Task; `share` then holds the suggested title. */
+  notice?: { context: string };
+  /** The save went through, or waits in the outbox. */
+  onSaved?: () => void;
+  /** Whether closing the sheet now would lose something: an edit, or a save not known to be made. */
+  onDirty?: (dirty: boolean) => void;
   locale: AppLocale;
   /** Cancel, Done after a save, and system Back. */
   onClose: () => void;
@@ -99,18 +112,29 @@ export type ShareSheetProps = {
 export function ShareSheet({
   transport,
   share,
+  notice,
   locale,
   onClose,
   onSaving,
+  onSaved,
+  onDirty,
 }: ShareSheetProps) {
   const labels = shareLabelsFor(locale);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const mounted = useMounted();
   const journalOffered =
-    roomEnabled("journal") && toolOffered(transport, "write_journal_entry");
+    !notice &&
+    roomEnabled("journal") &&
+    toolOffered(transport, "write_journal_entry");
   const libraryOffered =
-    roomNamed("library") && toolOffered(transport, "capture_to_library");
+    !notice &&
+    roomNamed("library") &&
+    toolOffered(transport, "capture_to_library");
+  const heading = notice ? labels.noticeTitle : labels.title;
+  // A notification's text goes along only when the owner says so.
+  const [include, setInclude] = useState(false);
+  const [context, setContext] = useState(notice?.context ?? "");
   // The owner's own choice, if any. Until then a link starts on the Library when it is offered, else on a Task; a choice
   // the server no longer offers (the rooms were read again) falls back the same way.
   const [chosen, setChosen] = useState<Kind | undefined>();
@@ -134,6 +158,15 @@ export function ShareSheet({
   const [failure, setFailure] = useState<{ cause: unknown } | undefined>();
   const [missingTitle, setMissingTitle] = useState(false);
 
+  const dirty =
+    phase !== "saved" &&
+    (phase === "saving" ||
+      open !== undefined ||
+      title !== share.title ||
+      include ||
+      context !== (notice?.context ?? ""));
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
+
   // The sheet replaces the room on screen: the focus moves to it, as it does for the settings.
   useEffect(() => {
     root.current?.focus();
@@ -141,7 +174,7 @@ export function ShareSheet({
   // A sheet that goes while it saves (the phone was unpaired) leaves nothing marked as saving.
   useEffect(() => () => onSaving?.(false), [onSaving]);
 
-  function toSend(trimmed: string): SentSave {
+  function toSend(trimmed: string): Save {
     if (kind === "library")
       return {
         kind,
@@ -159,16 +192,16 @@ export function ShareSheet({
           ...(keptOut ? { memory_excluded: true } : {}),
         },
       };
+    // The shared text carries its own link; a text that only repeats the title adds nothing.
+    const note = notice
+      ? noticeNote(labels, { include, context })
+      : share.text !== trimmed
+        ? share.text
+        : undefined;
     return {
       kind,
       tool: "create_task",
-      args: {
-        title: trimmed,
-        // The shared text carries its own link; a text that only repeats the title adds nothing.
-        ...(share.text && share.text !== trimmed
-          ? { description: share.text }
-          : {}),
-      },
+      args: { title: trimmed, ...(note ? { description: note } : {}) },
     };
   }
 
@@ -183,15 +216,20 @@ export function ShareSheet({
     setPhase("saving");
     onSaving?.(true);
     // The day too is the one it was first sent for: a retry past midnight is still the same entry.
-    const sent = open ?? toSend(trimmed);
-    pendingKey = keyFor(pendingKey, JSON.stringify([sent.tool, sent.args]));
-    const { key } = pendingKey;
+    let sent = open;
+    if (!sent) {
+      const next = toSend(trimmed);
+      pendingKey = keyFor(pendingKey, JSON.stringify([next.tool, next.args]));
+      sent = { ...next, key: pendingKey.key };
+    }
+    const { key } = sent;
     try {
       const written = await transport.call<WrittenRecord>(sent.tool, {
         ...sent.args,
         idempotency_key: key,
       });
       if (pendingKey?.key === key) pendingKey = undefined;
+      onSaved?.();
       if (!mounted.current) return;
       onSaving?.(false);
       setQueued(
@@ -225,12 +263,12 @@ export function ShareSheet({
           ref={root}
           role="region"
           className="mobile-share"
-          aria-label={labels.title}
+          aria-label={heading}
           tabIndex={-1}
           lang={locale}
           onEscape={onClose}
         >
-          <h1 className="mobile-share__title">{labels.title}</h1>
+          <h1 className="mobile-share__title">{heading}</h1>
           <div role="status" className="mobile-share__saved">
             {queued
               ? labels.savedQueued
@@ -260,12 +298,12 @@ export function ShareSheet({
         ref={root}
         role="region"
         className="mobile-share"
-        aria-label={labels.title}
+        aria-label={heading}
         tabIndex={-1}
         lang={locale}
         onEscape={saving ? undefined : onClose}
       >
-        <h1 className="mobile-share__title">{labels.title}</h1>
+        <h1 className="mobile-share__title">{heading}</h1>
         <form className="mobile-share__form" onSubmit={submit} noValidate>
           {journalOffered || libraryOffered ? (
             <Segmented
@@ -323,6 +361,16 @@ export function ShareSheet({
               </p>
             ) : null}
           </div>
+          {notice ? (
+            <NoticeContextField
+              labels={labels}
+              include={include}
+              context={context}
+              disabled={held}
+              onInclude={setInclude}
+              onContext={setContext}
+            />
+          ) : null}
           {share.text ? (
             <div
               className="mobile-share__field"

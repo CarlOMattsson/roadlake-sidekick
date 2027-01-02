@@ -1,16 +1,11 @@
 /**
  * What was collected for the digest, one step in from the interruptions screen; the digest's notification leads here.
  * First what keeps it from working, when something does, then the notifications by app with the way to that app, then
- * the two times and deleting. The text comes from the phone's own store, is only drawn here and is sent nowhere. While
+ * the two times and deleting. The text comes from the phone's own store, is drawn here and is sent nowhere from here;
+ * "Skapa uppgift" reads the entry again and hands it to the task form, where the owner decides what is saved. While
  * collecting is off the owner's yes is all there is.
  */
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import type { AppLocale } from "@/features/mcp-apps/app-locale";
 import { BackHeader } from "@/features/mcp-apps/ui/back-header";
@@ -18,6 +13,7 @@ import { Button } from "@/features/mcp-apps/ui/button";
 import { LeaveIcon } from "@/features/mcp-apps/ui/icons";
 import { Notice } from "@/features/mcp-apps/ui/notice";
 import { ErrorNotice } from "@/features/mcp-apps/ui/states";
+import { useMounted } from "@/features/mcp-apps/ui/use-mounted";
 import { useRead } from "@/features/mcp-apps/ui/use-read";
 import { AttentionConsent } from "./attention-consent";
 import { ConfirmDelete } from "./attention-delete";
@@ -30,6 +26,8 @@ import type {
   SidekickAttentionPlugin,
 } from "./attention-native";
 import { AttentionTimes } from "./attention-times";
+import { useHiddenFromRecents } from "./hidden-from-recents";
+import { noticeTask, type NoticeTask } from "./notice-task";
 import { useAttentionAction } from "./use-attention-action";
 
 /** A group shows this many before "Visa alla". */
@@ -42,6 +40,8 @@ type Shared = {
   locale: AppLocale;
   reload: () => Promise<unknown>;
   onNotificationSettings?: () => void;
+  /** Opens the task form with one collected notification. Absent: nothing offers it. */
+  onCreateTask?: (task: NoticeTask) => void;
 };
 
 export function AttentionCollected({
@@ -101,17 +101,45 @@ function Review({
     return attention.digest();
   }, [attention, overview]);
   // Before the text is asked for, so that no picture of it is taken.
-  useLayoutEffect(() => {
-    const hide = (on: boolean) =>
-      attention.hideFromRecents({ on }).catch(() => undefined);
-    void hide(true);
-    return () => void hide(false);
-  }, [attention]);
+  useHiddenFromRecents(attention);
   const [collected, retry] = useRead<Collected>(read);
+  const { onCreateTask } = shared;
+  const mounted = useMounted();
+  // The one a task was wanted from was no longer there.
+  const [gone, setGone] = useState(false);
+  const goneNotice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!gone) return;
+    goneNotice.current?.focus();
+    goneNotice.current?.scrollIntoView?.({ block: "nearest" });
+  }, [gone]);
+  // Read again at the press: the list on screen may be older than what the phone still keeps.
+  async function readForTask(id: string) {
+    setGone(false);
+    const now = await attention.collectedEntry({ id }).catch(() => undefined);
+    if (!mounted.current) return;
+    const group = now?.readable ? now.groups[0] : undefined;
+    if (group?.items[0]) {
+      onCreateTask?.(noticeTask(group.app, group.items[0]));
+    } else {
+      setGone(true);
+      void reload();
+    }
+  }
+  const createTask = onCreateTask && ((id: string) => void readForTask(id));
   const [deleted, setDeleted] = useState(false);
   return (
     <>
       <Standing {...shared} />
+      {gone ? (
+        <div ref={goneNotice} tabIndex={-1}>
+          <ErrorNotice
+            locale={locale}
+            message={collect.taskGone}
+            placement="row"
+          />
+        </div>
+      ) : null}
       {deleted ? (
         <Notice tone="success">{collect.collectedDeleted}</Notice>
       ) : null}
@@ -142,6 +170,7 @@ function Review({
                 group={group}
                 labels={labels}
                 locale={locale}
+                onCreateTask={createTask}
               />
             ))}
           </ul>
@@ -256,9 +285,12 @@ function Group({
   group,
   labels,
   locale,
+  onCreateTask,
 }: Pick<Shared, "attention" | "labels" | "locale"> & {
   group: AttentionCollectedGroup;
+  onCreateTask?: (id: string) => void;
 }) {
+  const said = useId();
   const [all, setAll] = useState(false);
   const [failure, run] = useAttentionAction({ unopened: "appFailed" });
   const { collect } = labels;
@@ -296,15 +328,28 @@ function Group({
       <ul className="mobile-attention__items">
         {shown.map((item) => (
           <li key={item.id}>
-            <span className="mobile-attention__item-title">
-              {item.title ?? (item.lines.length === 0 ? collect.noText : "")}
-            </span>
-            {item.lines.map((line, index) => (
-              <p key={index}>{line}</p>
-            ))}
+            <div id={`${said}-${item.id}`} className="mobile-attention__said">
+              <span className="mobile-attention__item-title">
+                {item.title ?? (item.lines.length === 0 ? collect.noText : "")}
+              </span>
+              {item.lines.map((line, index) => (
+                <p key={index}>{line}</p>
+              ))}
+            </div>
             <span className="mobile-settings__meta">
               {momentOf(item.at, labels)}
+              {item.taskMade ? ` · ${collect.taskMade}` : ""}
             </span>
+            {onCreateTask ? (
+              <Button
+                variant="quiet"
+                className="mobile-attention__link"
+                aria-describedby={`${said}-${item.id}`}
+                onClick={() => onCreateTask(item.id)}
+              >
+                {collect.createTask}
+              </Button>
+            ) : null}
           </li>
         ))}
       </ul>

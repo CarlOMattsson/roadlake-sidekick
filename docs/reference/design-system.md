@@ -231,6 +231,7 @@ the room's main action (Contacts) and an icon where tabs take the row (Work). Ev
 **Back row (Tillbakarad)** on detail levels is 44 high with a 48 target, 4 under the strip, on the same y as the
 room head. On the left is "‹ Parent" as a text button (`--sk-type-label` 600, no frame) that always names the
 destination. On the right is only ⋯: no pencil and no +. "Redigera" is the first item in ⋯, and a tap on the title edits too.
+An area has no page, so its ⋯ stands on its heading under Projekt: muted, 44, on the name's first line, and only in fullscreen.
 The title (`--sk-type-title`) follows directly under the back row, without a kicker. Actions never sit on the
 title row. Links are removed in ⋯ as "Ta bort koppling till {name}", one item per link, with Undo.
 

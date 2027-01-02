@@ -1,4 +1,11 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -161,6 +168,39 @@ describe("ShareSheet", () => {
     const keys = native.requests.map((request) => request.idempotencyKey);
     expect(keys[0]).toBeTruthy();
     expect(keys[1]).toBe(keys[0]);
+  });
+
+  it("keeps the key of an open save when another sheet saves before the retry", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    const native = fakeNative(() => {
+      calls += 1;
+      if (calls === 1) throw nativeError("network", 0);
+      return ok(TASK);
+    });
+    native.queueRecordWrite.mockResolvedValue({ queued: false });
+    const transport = new CompanionRoomTransport(native);
+    const sheet = (title: string) => (
+      <ShareSheet
+        transport={transport}
+        share={{ title, text: "" }}
+        locale="sv"
+        onClose={() => undefined}
+      />
+    );
+    const first = within(render(sheet("Call the bank")).container);
+    await user.click(first.getByRole("button", { name: "Spara" }));
+    await first.findByRole("button", { name: "Försök igen" });
+
+    const second = within(render(sheet("Buy stamps")).container);
+    await user.click(second.getByRole("button", { name: "Spara" }));
+    await second.findByText("Sparad som uppgift.");
+    await user.click(first.getByRole("button", { name: "Försök igen" }));
+    await first.findByText("Sparad som uppgift.");
+
+    const [lost, other, again] = writesOf(native.requests);
+    expect(other?.idempotencyKey).not.toBe(lost?.idempotencyKey);
+    expect(again?.idempotencyKey).toBe(lost?.idempotencyKey);
   });
 
   it("puts the entry in the phone's outbox when no answer comes, and says it waits", async () => {

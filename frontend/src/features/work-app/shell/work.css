@@ -987,8 +987,8 @@
   grid-row: 2;
   min-width: 0;
   /* Right under the title's line, the row's 6 under its own (agenda.css holds the one-line rule).
-     The 6 is a margin, so the one-line box clips at the line itself. */
-  margin: 0 var(--sk-s4) var(--sk-row-pad) 0;
+     The 6 is a margin, so the one-line box clips at the line itself and the descenders' room under it. */
+  margin: 0 var(--sk-s4) calc(var(--sk-row-pad) - var(--meta-ink, 0px)) 0;
   padding: 0;
   font: var(--sk-type-meta);
 }

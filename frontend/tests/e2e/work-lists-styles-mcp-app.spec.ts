@@ -246,3 +246,136 @@ test("Project page: the Task rows are the shared agenda rows with no padding of 
   ).toBeLessThan(3);
   expect(failures).toEqual([]);
 });
+
+const areas = {
+  nodes: [
+    {
+      kind: "domain",
+      id: "a1",
+      parent_id: null,
+      title: "Företaget",
+      status: "active",
+      version: 2,
+    },
+    {
+      kind: "domain",
+      id: "a2",
+      parent_id: null,
+      title: "Hem, familj och sommarstugan i Östergötland",
+      status: "active",
+      version: 2,
+    },
+    ...[
+      ["p1", "a1", "Webbplats"],
+      ["p2", "a2", "Badrummet"],
+    ].map(([id, parent_id, title]) => ({
+      kind: "project",
+      id,
+      parent_id,
+      title,
+      status: "active",
+      version: 1,
+    })),
+  ],
+  tasks: [],
+  truncated: false,
+};
+
+for (const [width, text] of [
+  [320, 1],
+  [390, 2],
+  [1280, 1],
+] as const)
+  test(`Projects at ${width} px and ${text * 100} % text: an area's ⋯ is a full target between its rows, on the name's first line, under the head's ⋯`, async ({
+    page,
+  }) => {
+    const { app, failures } = await openSidekick(page, {
+      width,
+      theme: "light",
+      tool: "get_work_hierarchy",
+      result: areas,
+      replies: { ...workReplies, get_work_hierarchy: ok(areas) },
+    });
+    await app.locator("html").evaluate((root, scale) => {
+      (root as HTMLElement).style.fontSize = `${scale * 100}%`;
+    }, text);
+    await settled(app);
+    const head = app.locator(".work-tree-head").nth(1);
+    const more = head.getByRole("button", {
+      name: "Fler val för Hem, familj och sommarstugan i Östergötland",
+    });
+    const target = await effectiveTargetSize(more);
+    expect(target?.width).toBeGreaterThanOrEqual(44);
+    expect(target?.height).toBeGreaterThanOrEqual(44);
+    const [button, heading, above, below] = await Promise.all([
+      box(more),
+      box(head.getByRole("heading")),
+      box(app.locator(".work-tree-row").first()),
+      box(app.locator(".work-tree-row").last()),
+    ]);
+    expect(button.y).toBeGreaterThanOrEqual(above.y + above.height);
+    expect(button.y + button.height).toBeLessThanOrEqual(below.y + 0.5);
+    const line = await head
+      .getByRole("heading")
+      .evaluate((h) => parseFloat(getComputedStyle(h).lineHeight));
+    const air = await head
+      .getByRole("heading")
+      .evaluate((h) => parseFloat(getComputedStyle(h).paddingTop));
+    expect(
+      Math.abs(button.y + button.height / 2 - (heading.y + air + line / 2)),
+    ).toBeLessThan(1);
+    await more.click();
+    const entry = app.getByRole("button", { name: "Gör till prioritering" });
+    await expect(entry).toBeVisible();
+    expect((await box(entry)).height).toBeGreaterThanOrEqual(44);
+    expect(failures).toEqual([]);
+  });
+
+test("Contact page: the + of Uppgifter is centred under the head's ⋯", async ({
+  page,
+}) => {
+  const { app, failures } = await openSidekick(page, {
+    width: 390,
+    theme: "light",
+    tool: "get_contact_context",
+    result: bigContactContext,
+    replies: workReplies,
+  });
+  await settled(app);
+  const middle = async (selector: string) => {
+    const found = await box(app.locator(selector));
+    return found.x + found.width / 2;
+  };
+  expect(
+    Math.abs(
+      (await middle(".work-contact-tasks-head > .sk-iconbtn")) -
+        (await middle(".work-detail-action")),
+    ),
+  ).toBeLessThan(1);
+  expect(failures).toEqual([]);
+});
+
+for (const text of [1, 2])
+  test(`Kontakter at ${text * 100} % text: the magnifier stands on the search field's middle`, async ({
+    page,
+  }) => {
+    const { app, failures } = await openSidekick(page, {
+      width: 390,
+      theme: "light",
+      tool: "list_contacts",
+      result: bigContactList,
+      replies: workReplies,
+    });
+    await app.locator("html").evaluate((root, scale) => {
+      (root as HTMLElement).style.fontSize = `${scale * 100}%`;
+    }, text);
+    await settled(app);
+    const [glyph, field] = await Promise.all([
+      box(app.locator(".work-contacts-head > svg")),
+      box(app.locator(".work-contacts-search")),
+    ]);
+    expect(
+      Math.abs(glyph.y + glyph.height / 2 - field.y - field.height / 2),
+    ).toBeLessThan(1);
+    expect(failures).toEqual([]);
+  });

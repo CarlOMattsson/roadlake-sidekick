@@ -52,8 +52,8 @@ PostgreSQL-databas.
 
 | Område | Funktioner |
 | --- | --- |
-| **Start** | Det första rummet: det som behöver uppmärksamhet nu (`get_start`), dagens uppgifter att bocka av med Ångra, dina prioriteringar, en inkorg med förslag och dina automationer. Säkra förslag godkänns i grupper om högst tre, resten väntar under en rubrik för granskning med den oberoende kontrollens utslag, och varje godkännande lämnar ett kvitto med Ångra. |
-| **Arbete** | Agenda, statustavla, domäner, processer, projekt, uppgifter, steg och deras åtgärder; datum och klockslag, prioritet, taggar, uppskattning, väntar-på och uppföljning, och återkommande arbete (valda veckodagar, varannan vecka, sista vardagen i månaden, eller en fast kalender). En uppgift kan länkas till ett mejl, en kalenderhändelse eller ett dokument som Claude hittat via sina egna kopplingar i Gmail, Google Kalender och Drive, Slack eller Microsoft (Outlook och Teams); Sidekick sparar länken, inte innehållet. Granskningskort i Claude går igenom många uppgifter en i taget. |
+| **Start** | Det första rummet: det som behöver uppmärksamhet nu (`get_start`), dagens uppgifter att bocka av med Ångra, dina prioriteringar, en inkorg med förslag och dina automationer. Säkra förslag godkänns i grupper om högst tre, resten väntar under en rubrik för granskning med den oberoende kontrollens utslag, och varje godkännande lämnar ett kvitto med Ångra. Ännu inte släppt: dagens tempo (Lugnare, Som vanligt eller Extra energi), kortet Nästa steg som visar ett förslag i taget, och en lugnare dag en uppgift i taget som kan flyttas till en dag med mer plats, bland de uppgifter du har märkt som flyttbara. |
+| **Arbete** | Agenda, statustavla, domäner, processer, projekt, uppgifter, steg och deras åtgärder; datum och klockslag, prioritet, taggar, uppskattning, väntar-på och uppföljning, och återkommande arbete (valda veckodagar, varannan vecka, sista vardagen i månaden, eller en fast kalender). En uppgift kan länkas till ett mejl, en kalenderhändelse eller ett dokument som Claude hittat via sina egna kopplingar i Gmail, Google Kalender och Drive, Slack eller Microsoft (Outlook och Teams); Sidekick sparar länken, inte innehållet. Granskningskort i Claude går igenom många uppgifter en i taget. Ännu inte släppt: granskningskörningar, där Claude undersöker många öppna uppgifter och föreslår ett utslag för var och en utan att ändra någon av dem. Du godkänner, ändrar eller avslår varje förslag i granskningen, och ett beslut går att ångra. På en dator kan högst 25 rader som inte behöver läsas var för sig godkännas tillsammans, efter att exempel och listan över varje rad har visats. |
 | **Dagbok** | Flera anteckningar per dag, egen skrivning och redigering, anteckningar och sammanfattningar skrivna av Claude, taggar, länkad kontext, en dagvy och en veckovy måndag till söndag, foton på en anteckning eller en dag med tid, plats och kamera, och de ärenden i Kommunikation som rört sig den dagen. |
 | **Kontakter** | Personer, organisationer, roller, kontaktvägar, relationsanteckningar och taggar, länkade till uppgifter, projekt och dagboksanteckningar; vem du väntar på och när personen senast fanns i dagboken. |
 | **Inköp** | Listor, mängder med + och −, butiksgrupper, flytt av en vara till en annan lista, avprickning och ångra, presentmottagare bland dina kontakter. Lägger du till något du har köpt förut hamnar det tillbaka på listan. |
@@ -65,7 +65,10 @@ PostgreSQL-databas.
 | **Färdiga samtal** | Stående uppmaningar, till exempel en morgongenomgång, som Claude kan erbjuda enligt ett schema; en instruktion du inte själv har skrivit visas som overifierad text. |
 | **Kontroll** | Papperskorg och återställning, senaste ändringar, de anslutningar som kan nå Sidekick (återkallas efter en bekräftelse) och kontroller för Sidekicks minne. Permanent radering är inget publikt verktyg. |
 | **Minne** | Valfritt Hindsight-minne härlett från dina poster, med omkopplare per källa, paus och undantag per post. |
-| **Android** | Parkoppling, rummen Start, Arbete, Dagbok och Inköp (bocka av, lägga till och ändra uppgifter, skriva dagbok och lägga till foton, sköta listor, ta ställning till förslag), en papperskorg med ångra, en Idag-widget och påminnelser via UnifiedPush genom din egen härdade ntfy-server, med ntfy.sh som reserv. Ännu inte släppt: Kontakter, Kommunikation, Bibliotek och Kontroll i appen, under Mer; att godkänna ett svar efter skärmlås eller fingeravtryck (telefonen skickar aldrig); att dela en länk eller text till Biblioteket; och en räkning av vilka appar som avbryter dig, som bara finns i telefonen. |
+| **Android** | Parkoppling, rummen Start, Arbete, Dagbok och Inköp (bocka av, lägga till och ändra uppgifter, skriva dagbok och lägga till foton, sköta listor, ta ställning till förslag), en papperskorg med ångra, en Idag-widget och påminnelser via UnifiedPush genom din egen härdade ntfy-server, med ntfy.sh som reserv. Ännu inte släppt: Kontakter, Kommunikation, Bibliotek och Kontroll i appen, under Mer; att godkänna ett svar efter skärmlås eller fingeravtryck (telefonen skickar aldrig); att dela en länk eller text till Biblioteket; påminnelseknapparna Klar, Imorgon och Om 15 min; en räkning av vilka appar som avbryter dig och en sammanfattning två gånger om dagen av de notiser du väljer, båda av tills du slår på dem och bara i telefonen; och hälsodata ur Health Connect (se Hälsodata). |
+| **Klocka** | Ännu inte släppt, och ännu utan signerat bygge: en Wear OS-app i `frontend/android/wear` med dagens uppgifter (Klar och Imorgon) och inköpslistorna, en ruta och en komplikation. Serverns del av parkopplingen står i [Para ihop en klocka](docs/operate/pair-watch.sv.md): klockan visar en kort kod och du godkänner den på servern. |
+| **Webbytan** | Ännu inte släppt. Avstängd som förval: en valfri sida för din egen webbläsare med Arbete, Kontakter och granskningen av granskningskörningar, i samma vyer som i Claude och med kortkommandon. Den är en egen process på en egen port, nåbar bara från din egen dator om du inte sätter en egen HTTPS-proxy på ett privat nät framför. Det finns ingen chatt på sidan. Claude kan se vad du har öppet, så du kan säga "den här", och du kan markera upp till 25 uppgifter och säga "de jag har markerat"; en omkopplare på sidan stänger av det. Se [Webbytan](docs/operate/web-workspace.sv.md). |
+| **Hälsodata** | Ännu inte släppt. Inget sparas eller delas förrän du samtycker från en parad telefon. Ett värde per dag för sömn, steg, distans, aktiv tid, träning, vilopuls och pulsvariabilitet, läst ur Health Connect, och korta incheckningar om hur du mår. Start visar nattens sömn och dagens rörelse. Claude läser dem bara med ett eget samtycke. De ändrar ingen uppgift eller påminnelse och hålls utanför minne, sökning och automationer. De är inte avsedda att diagnostisera, förebygga, övervaka eller behandla något tillstånd. Se [Hälsodata](docs/guide/README.sv.md#hälsodata). |
 
 På en bred skärm visar rumsremsan varje rums namn; på en telefon visar det öppna rummet ikon och namn, och de andra
 bara en ikon.
@@ -97,7 +100,7 @@ Assistenten ser en kompakt vy av tavlan i rummet Start och kan läsa den när de
 Claude arbetar genom en kurerad uppsättning MCP-verktyg, så du frågar på vanlig svenska och Claude väljer verktyget. Kärnverktygen per rum (alla finns i [MCP-verktygsreferensen](docs/reference/mcp/index.md), på engelska):
 
 - **Start och överblick:** `get_start` öppnar rummet Start, `get_today_brief` för det som är viktigt idag, `search` över dina poster, `list_recent_changes` för vad som ändrats.
-- **Arbete:** `get_work_agenda` och `get_work_board`, `list_tasks`, `create_task` och `update_task`, samt steg, projekt och processer, och `link_external_reference_to_task` för ett mejl, en händelse eller ett dokument.
+- **Arbete:** `get_work_agenda` och `get_work_board`, `list_tasks`, `create_task` och `update_task`, samt steg, projekt och processer, och `link_external_reference_to_task` för ett mejl, en händelse eller ett dokument. Ännu inte släppt: `start_triage_run` och `submit_triage_verdicts` för en granskningskörning, och `get_open_view` för det du har öppet i webbytan.
 - **Dagbok:** `write_journal_entry`, `get_journal_day` och `list_journal_entries`, och `set_daily_journal_summary` för dagens sammanfattning.
 - **Kontakter:** `list_contacts`, `create_contact` och `get_contact_context`, med länkar till uppgifter och projekt.
 - **Kommunikation:** `get_communications` och `get_communication_item`, `save_communication_items` för att notera eller ändra ärenden och `save_communication_draft` för ett svarsutkast.
@@ -106,6 +109,7 @@ Claude arbetar genom en kurerad uppsättning MCP-verktyg, så du frågar på van
 - **Inköp:** `get_shopping_list`, `add_shopping_items` och `set_shopping_items_purchased`.
 - **AI-steg:** `set_ai_plan` och `get_ai_plan`, `start_ai_step` och `review_ai_step_result`.
 - **Automationer och förslag:** `save_automation` gör ett utkast, `start_automation_run` och `record_automation_results` kör det, `list_suggestions` och `decide_suggestions` (högst tre åt gången, när du ber om det) tar hand om det som hittades, och `undo_suggestion` tar tillbaka ett godkännande.
+- **Hälsa (ännu inte släppt):** `get_health` och `record_check_in`, som svarar "inte delat" tills du samtycker.
 - **Kontroll och minne:** `move_to_trash` och `restore_from_trash`, `list_connections` och `recall_memory` när det valfria minnet är på.
 
 Vissa beslut är bara dina: att godkänna en AI-plan, en automation, en grupp säkra förslag eller (ännu inte släppt) ett
@@ -139,11 +143,14 @@ Rummen på svenska, som är standardspråket, med påhittade exempeldata i en si
   <tr>
     <td align="center" valign="top"><img src="docs/images/rooms/priorities-card.png" width="200" alt="Kortet Prioriteringar på svenska, ljust läge, med påhittade poster under Viktigast, Viktigt och Inte nu, och länkmärken."><br><strong>Prioriteringar</strong><br>Tre nivåer, högst tre i varje</td>
   </tr>
+  <tr>
+    <td align="center" valign="top" colspan="4"><img src="docs/images/rooms/web-workspace-marked.png" width="640" alt="Webbytan i en webbläsare på en dator: agendan i Arbete med fyra påhittade uppgifter markerade, och en rad som säger att Claude kan se vad som är markerat."><br><strong>Webbytan (ännu inte släppt)</strong><br>Uppgifter markerade för Claude, simulerad server</td>
+  </tr>
 </table>
 
 ## Så hänger det ihop
 
-Claude och Android-appen pratar med en och samma Sidekick-server. Servern tillämpar samma regler för varje anrop och lagrar dina poster i PostgreSQL, med valfritt minne och påminnelser runt omkring. [Så hänger delarna ihop](docs/explanation/overview.sv.md) förklarar varje del, med ett diagram.
+Claude och Android-appen pratar med en och samma Sidekick-server; den valfria webbytan och klockappen (ingen av dem släppt än) använder samma server. Servern tillämpar samma regler för varje anrop och lagrar dina poster i PostgreSQL, med valfritt minne och påminnelser runt omkring. [Så hänger delarna ihop](docs/explanation/overview.sv.md) förklarar varje del, med ett diagram.
 
 ## Så byggs Sidekick
 
@@ -187,7 +194,7 @@ Sidekick skickar ingen telemetri eller analys; det kontaktar bara de tjänster d
   godkända AI-steg på servern med din egen Anthropic-nyckel); se
   [Compose-profiler och filer](docs/reference/selfhost-profiles.sv.md). `update.sh` kör som standard en torrkörning och verifierar en signerad, digest-låst
   image innan något tillämpas. Backuper omfattar ägarens produktdata, inte en hel serverimage; ta en kopia
-  utanför servern. Hur du kopplar Claude till den körande servern står i
+  utanför servern. Ännu inte släppt: ett valfritt skript som skickar de krypterade backuperna från servern via rclone eller till en monterad mapp ([backup utanför servern](docs/operate/offsite-backup.sv.md)), och en valfri vakt som säger till när den publika adressen, databasen, en worker eller en backup slutar fungera ([vakten](docs/operate/watchdog.sv.md)). Hur du kopplar Claude till den körande servern står i
   [Anslut Claude](docs/operate/connect-claude.sv.md). Hur du parar Android-appen står i
   [Android-app](docs/operate/pair-android.sv.md).
 - **Utvecklare:** Sidekick kan också köras som en lokal stdio-MCP-server för Claude Desktop från en källkodskopia; se steg 4 i [Kör Sidekick lokalt som utvecklare](docs/start/first-contribution.sv.md).

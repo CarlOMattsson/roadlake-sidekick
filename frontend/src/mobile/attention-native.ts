@@ -7,10 +7,11 @@
  * - Nothing here touches the network, and nothing removes, snoozes or changes a notification. A rule only says what
  *   Sidekick suggests (`pass`: not this), collects for the digest (`digest`) and reads and counts by app (`protect`:
  *   neither).
- * - Nothing of a notification's text is kept until the owner has said yes (`setHistory`), and `digest()` alone hands it
- *   to the page, to be drawn and nothing else. No package name or channel id crosses the bridge: a source is its opaque
+ * - Nothing of a notification's text is kept until the owner has said yes (`setHistory`), and `digest()` and
+ *   `collectedEntry()` alone hand it to the page. No package name or channel id crosses the bridge: a source is its opaque
  *   `id`, the app's name and opaque `appId`, and the channel's name. All of it stays on the phone: never log it and never
- *   put it in a request. The ids of apps, rules and entries hold for as long as the page is open.
+ *   put it in a request. The one way out is the task form (notice-task.ts): what the owner leaves in it and saves becomes
+ *   an ordinary task. The ids of apps, rules and entries hold for as long as the page is open.
  * - `interruptions` counts sounds and vibrations Android reported; `received` counts notifications, updates once.
  *   `protected` (calls, alarms, codes, banks, security, ongoing) has no app and is in neither of the other two.
  */
@@ -174,6 +175,10 @@ export type AttentionCollectedItem = {
   lines: string[];
   /** Not in a digest yet. */
   waiting: boolean;
+  /** The owner saved a task from this text. */
+  taskMade: boolean;
+  /** A fingerprint of the words as read, for `noteTaskMade`. Kept in memory alone; never log it. */
+  revision: string;
 };
 
 /** What was collected from one app and channel, the newest first. */
@@ -246,6 +251,16 @@ export interface SidekickAttentionPlugin {
   hideFromRecents(options: { on: boolean }): Promise<void>;
   /** What was collected, with its text, for the screen alone. */
   digest(): Promise<AttentionCollected>;
+  /** One of them read again, to make a task of it: no group once it is gone. Reading changes nothing. */
+  collectedEntry(options: { id: string }): Promise<AttentionCollected>;
+  /**
+   * The owner saved a task from it, as read at `revision`: `digest()` says so, unless the text has changed since. The
+   * entry and the original stay.
+   */
+  noteTaskMade(options: {
+    id: string;
+    revision: string;
+  }): Promise<AttentionDone>;
   /** Opens the app a collected notification came from. */
   openCollected(options: { id: string }): Promise<{ opened: boolean }>;
   /** Android's screen where notification access is given and taken back. */
@@ -324,6 +339,8 @@ function webStandIn(): SidekickAttentionPlugin {
     rulesLostSeen: undone,
     hideFromRecents: () => Promise.resolve(),
     digest: () => Promise.resolve({ readable: true, groups: [] }),
+    collectedEntry: () => Promise.resolve({ readable: true, groups: [] }),
+    noteTaskMade: undone,
     openCollected: nothing,
     openAccessSettings: nothing,
     openAppInfo: nothing,

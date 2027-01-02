@@ -28,6 +28,7 @@ import type {
   WorkContactRecord,
   WorkContactSummary,
   WorkDomain,
+  WorkDomainChanges,
   WorkDomainRecord,
   WorkExternalReference,
   WorkExternalReferencePage,
@@ -357,6 +358,13 @@ export type WorkTransport = ToolSupport & {
     idempotencyKey: string,
   ) => Promise<WorkLinkResult>;
   getDomain: (domainId: string) => Promise<{ domain: WorkDomainRecord }>;
+  /** Writes the given changes against `version`; resolves the Domain as stored, with its new version. */
+  updateDomain: (
+    domainId: string,
+    version: number,
+    changes: WorkDomainChanges,
+    idempotencyKey: string,
+  ) => Promise<{ domain: WorkDomainRecord }>;
   getProcess: (processId: string) => Promise<{ process: WorkProcessRecord }>;
   /** The Task's plan for AI steps (get_ai_plan): its state, the digest to approve, and each AI Step's status. */
   getAiPlan: (taskId: string) => Promise<{ plan: WorkAiPlan }>;

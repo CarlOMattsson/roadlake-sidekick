@@ -130,16 +130,25 @@ test("the meta line keeps its time and status whole, lets only the Project give 
     paddingTop: "0px",
     paddingBottom: "0px",
   });
-  // The line is a floor of one meta line, not a fixed height; the gap is 0.8 em; the air under it is the row's pad.
+  // The line is a floor of one meta line and the room a descender takes under it (the "g" of "dag" in Noto Sans), not a
+  // fixed height; the gap is 0.8 em; the two together with the margin are the row's pad.
   const [metaBox, line] = await Promise.all([
     box(meta),
-    resolvedWithin(meta, "min-height", "var(--sk-type-meta-line)"),
+    resolvedWithin(
+      meta,
+      "min-height",
+      "calc(var(--sk-type-meta-line) + var(--meta-ink))",
+    ),
   ]);
   expect(metaBox.height).toBeGreaterThanOrEqual(Number.parseFloat(line) - 0.5);
   expect(await style(meta, "minHeight", "columnGap", "marginBottom")).toEqual({
     minHeight: line,
     columnGap: await resolvedWithin(meta, "column-gap", "0.8em"),
-    marginBottom: await resolved(app, "margin-bottom", "var(--sk-row-pad)"),
+    marginBottom: await resolvedWithin(
+      meta,
+      "margin-bottom",
+      "calc(var(--sk-row-pad) - var(--meta-ink))",
+    ),
   });
   // Every part keeps its own width and ignores the pointer; only the Project shrinks, to 4em, with an ellipsis.
   const parts = await meta.locator("> *").all();
@@ -182,7 +191,7 @@ test("the meta line keeps its time and status whole, lets only the Project give 
     await resolvedWithin(
       meta,
       "margin-bottom",
-      "calc(-1 * var(--sk-type-meta-line))",
+      "calc(-1 * (var(--sk-type-meta-line) + var(--meta-ink)))",
     ),
   );
   expect((await style(parts[0]!, "marginBottom")).marginBottom).toBe("0px");

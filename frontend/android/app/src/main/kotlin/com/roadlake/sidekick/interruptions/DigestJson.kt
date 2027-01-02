@@ -48,6 +48,8 @@ private fun item(item: DigestItem) = JSONObject()
     .put("title", item.title?.takeUnless { it.isBlank() })
     .put("lines", JSONArray(item.lines.filter { it.isNotBlank() }))
     .put("waiting", item.waiting)
+    .put("taskMade", item.taskMade)
+    .put("revision", item.revision)
 
 /** The two times as the page sends them, or null when they are not two times of a day in order. */
 internal fun digestTimes(first: Int?, second: Int?): DigestTimes? = try {

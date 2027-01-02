@@ -226,15 +226,22 @@
   align-items: center;
   gap: var(--sk-s2);
 }
-/* A basis of 6rem, so the field, "Lägg till" and "Klar" share one row in a 290 px card (a phone's inline draft). */
+/* The field looks as the create row's (family.css), as high as the buttons beside it. A basis of 6rem, so the field,
+   "Lägg till" and "Klar" share one row in a 290 px card (a phone's inline draft). */
 .sk-tag-editor .sk-tag-editor__input {
   flex: 1 1 6rem;
-  min-width: 0;
+  height: auto;
   min-height: var(--sk-tap);
-  box-sizing: border-box;
+}
+.sk-tag-editor .sk-tag-editor__input[aria-invalid="true"] {
+  border-color: var(--sk-danger-line);
 }
 .sk-tag-editor__add > button {
   flex: none;
+}
+/* "Klar" on a line of its own (a 320 px phone) stands at the end, under "Lägg till". */
+.sk-tag-editor__add > button:last-child {
+  margin-inline-start: auto;
 }
 
 .sk-tag-editor .sk-tag-editor__problem {

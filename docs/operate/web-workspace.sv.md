@@ -97,6 +97,8 @@ docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' sidekick_web
 
 Den adressen kan ändras när nätet skapas på nytt, till exempel efter `docker compose down`; tills du har uppdaterat inställningen delar alla datorer på en gräns igen. Varje program på datorn som når porten har då samma adress och kan uppge sig vara vilken besökare som helst. Gränsen för alla adresser tillsammans gäller ändå.
 
+**Ange bara proxyn, aldrig ett nät där besökarna också finns.** En adress i listan blir trodd om vem besökaren är. Anger du ett helt nät, till exempel `192.168.1.0/24`, och besökarna också finns i det, kan vem som helst av dem skicka en påhittad `X-Forwarded-For` och få en ny gräns för fel koder för varje adress de hittar på.
+
 Inställningen tar IP-adresser och nät, skilda med kommatecken. Den är tom från början, och då läses ingen vidarebefordrad rubrik. Ett anrop från någon annan adress behåller sin egen adress oavsett vad rubrikerna säger. Proxyn måste själv sätta `X-Forwarded-For` eller lägga till i den, aldrig bara föra vidare det en besökare skickade. Tailscale Serve ersätter den. Ett värde där som inte är en IP-adress räknas som proxyns egen adress.
 
 `SIDEKICK_WEB_ALLOW_WIDE_BIND` låter processen lyssna på mer än den egna datorn. Den självhostade tjänsten sätter den, eftersom dess port bara publiceras på `127.0.0.1`. Lämna den annars osatt.

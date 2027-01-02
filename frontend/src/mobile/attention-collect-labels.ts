@@ -33,6 +33,12 @@ export type AttentionCollectLabels = {
   open: string;
   openFor: (app: string) => string;
   noText: string;
+  /** Under a collected notification: opens the task form with it. */
+  createTask: string;
+  /** Beside the time of one a task was made from. */
+  taskMade: string;
+  /** The notification could not be read when the task was wanted. */
+  taskGone: string;
   showAll: (count: number) => string;
   showAllFor: (count: number, name: string) => string;
   collectedCount: (count: number) => string;
@@ -85,7 +91,7 @@ const sv: AttentionCollectLabels = {
     },
     {
       heading: "Var och hur länge",
-      text: "Krypterat i den här telefonen i högst 30 dagar. Inget skickas till servern eller till Claude i den här versionen.",
+      text: "Krypterat i den här telefonen i högst 30 dagar. Inget skickas av sig självt. Gör du en uppgift av en avisering går det du sparar i den till servern, där Claude kan läsa det.",
     },
     {
       heading: "Sparas aldrig",
@@ -122,6 +128,10 @@ const sv: AttentionCollectLabels = {
   open: "Öppna",
   openFor: (app) => `Öppna ${app}`,
   noText: "Avisering utan text",
+  createTask: "Skapa uppgift",
+  taskMade: "Uppgift skapad",
+  taskGone:
+    "Aviseringen kunde inte hämtas. Den kan ha tagits bort. Inget är sparat.",
   showAll: (count) => `Visa alla ${count}`,
   showAllFor: (count, name) => `Visa alla ${count}: ${name}`,
   collectedCount: (count) => `${count}\u00a0samlade`,
@@ -173,7 +183,7 @@ const en: AttentionCollectLabels = {
     },
     {
       heading: "Where and for how long",
-      text: "Encrypted on this phone for at most 30 days. Nothing is sent to the server or to Claude in this version.",
+      text: "Encrypted on this phone for at most 30 days. Nothing is sent on its own. When you make a task from a notification, what you save in it goes to the server, where Claude can read it.",
     },
     {
       heading: "What is never stored",
@@ -212,6 +222,10 @@ const en: AttentionCollectLabels = {
   open: "Open",
   openFor: (app) => `Open ${app}`,
   noText: "Notification without text",
+  createTask: "Create task",
+  taskMade: "Task created",
+  taskGone:
+    "The notification couldn’t be read. It may have been removed. Nothing was saved.",
   showAll: (count) => `Show all ${count}`,
   showAllFor: (count, name) => `Show all ${count}: ${name}`,
   collectedCount: (count) => `${count}\u00a0collected`,

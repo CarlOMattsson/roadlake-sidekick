@@ -14,7 +14,7 @@ Sidekick är en personlig assistent som du kör på din egen server. Du sköter 
 
 ### Behöver jag Claude?
 
-Ja. Sidekick har inget eget webbgränssnitt. Claude är gränssnittet, och Android-appen är en andra yta mot samma rum. [Läs vad Android-appen gör](guide/android-app.sv.md).
+Ja. Claude är gränssnittet, och Android-appen är en andra yta mot samma rum. En valfri [webbyta](operate/web-workspace.sv.md) för din egen dator visar Arbete, Kontakter och uppgiftsgranskningen, men den har ingen chatt och ersätter inte Claude. [Läs vad Android-appen gör](guide/android-app.sv.md).
 
 ### Vilken Claude-plan behöver jag?
 
@@ -44,7 +44,7 @@ Sidekick anropar ingen språkmodell på egen hand. Claude ser det som dess behö
 
 ### Kan jag radera något för gott?
 
-Ja, men bara uppgifter, och bara i Android-appen: i papperskorgen under Inställningar kan du radera en uppgift för gott, efter bekräftelse, när telefonen har den separata rättigheten för det (`companion:work:erase`, med när du parar med `--preset app`). Från Claude och rummen går allt till papperskorgen och kan återställas. Den som sköter servern tömmer hela papperskorgen med ett kommando. Dagboksinlägg och varor går inte att radera för gott alls, varken i appen, i Claude eller av den som sköter servern. [Läs hur du tömmer papperskorgen](operate/empty-trash.sv.md).
+En del saker. En uppgift kan du radera för gott i Android-appen, i papperskorgen under Inställningar, efter bekräftelse, när telefonen har den separata rättigheten för det (`companion:work:erase`, med när du parar med `--preset app`). Från Claude och rummen går allt till papperskorgen och kan återställas. Den som sköter servern tömmer hela papperskorgen med ett kommando. Dagboksinlägg och varor går inte att radera för gott alls, varken i appen, i Claude eller av den som sköter servern. Borttagna dagboksfoton raderas med sina filer när papperskorgen töms, och tar du tillbaka samtycket att spara en kategori av [hälsodata](guide/README.sv.md#hälsodata) raderas den. [Läs hur du tömmer papperskorgen](operate/empty-trash.sv.md).
 
 ## Licens och pris
 

@@ -90,6 +90,8 @@ In the full-screen Work room, "Sparade vyer" (Saved views) is the first item in 
 
 Open the task and choose ⋯ and then "Redigera" (Edit) to change the title, description, priority and date. *Not yet released:* there you also say whether the task may move to another day, "Kan flyttas" (Can be moved); it is used only on a day with [a calmer pace](README.md#the-pace-for-today). You can also tap the title. Under the title, the chip "Plats" (Place) moves the task to a project, process or domain, and the repeat chip makes it repeat every day, week, month or year.
 
+*Not yet released:* an area has no page of its own. Choose ⋯ beside its name under "Projekt" (Projects) and then "Redigera" to change the name, or "Gör till prioritering" (Make it a priority) to put it on [your priorities](start.md).
+
 ## Link a contact to a task
 
 Open the task and tap "+ Koppla kontakt" (Link contact). The link then shows both in the task and on the contact.

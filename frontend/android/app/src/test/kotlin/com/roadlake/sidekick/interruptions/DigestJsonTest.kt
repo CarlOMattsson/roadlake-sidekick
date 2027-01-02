@@ -32,6 +32,7 @@ class DigestJsonTest {
         assertEquals("Weekend offer", shown.getString("title"))
         assertEquals(1, shown.getJSONArray("lines").length())
         assertTrue(shown.getBoolean("waiting"))
+        assertFalse(shown.getBoolean("taskMade"))
     }
 
     @Test

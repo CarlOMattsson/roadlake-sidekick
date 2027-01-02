@@ -1,0 +1,18 @@
+---
+// Running text beside one room screenshot. On a narrow screen the screenshot comes after the text.
+import { base, pngSize } from '../lib/site';
+interface Props {
+  /** A room screenshot in docs-images/rooms (name without .png) with its alt text. */
+  shot: { name: string; alt: string };
+  note: string;
+}
+const { shot, note } = Astro.props;
+const { width, height } = pngSize(`docs-images/rooms/${shot.name}.png`);
+---
+<div class="duo">
+  <div class="duo__text"><slot /></div>
+  <figure class="duo__shot">
+    <img src={`${base}/docs-images/rooms/${shot.name}.png`} width={width} height={height} alt={shot.alt} loading="lazy" />
+    <figcaption class="figcap-note">{note}</figcaption>
+  </figure>
+</div>

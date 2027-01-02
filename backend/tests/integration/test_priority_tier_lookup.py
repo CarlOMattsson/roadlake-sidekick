@@ -63,6 +63,60 @@ def test_a_task_in_a_project_also_takes_the_tier_of_the_projects_area() -> None:
     assert world.tiers(task) == {"In project": "important"}
 
 
+@pytest.mark.parametrize(
+    "closing",
+    [
+        "UPDATE sidekick.projects SET archived_at = now() WHERE id = :id",
+        "UPDATE sidekick.projects SET status = 'completed' WHERE id = :id",
+        "UPDATE sidekick.projects SET trashed_at = now() WHERE id = :id",
+    ],
+    ids=["archived", "completed", "trashed"],
+)
+def test_a_closed_project_does_not_pass_on_the_tier_of_its_area(closing: str) -> None:
+    world = World("tier-closed-project")
+    area = world.domain("Home")
+    closed, running = world.project("Closed", area), world.project("Running", area)
+    in_closed = world.task("In closed", project_id=closed)
+    in_running = world.task("In running", project_id=running)
+    world.rank("top", ("domain", area))
+    world.sql(closing, id=closed)
+
+    assert world.tiers(in_closed, in_running) == {"In closed": None, "In running": "top"}
+
+
+@pytest.mark.parametrize(
+    "closing",
+    [
+        "UPDATE sidekick.processes SET status = 'archived' WHERE id = :id",
+        "UPDATE sidekick.processes SET status = 'completed' WHERE id = :id",
+    ],
+    ids=["archived", "completed"],
+)
+def test_a_closed_process_does_not_pass_on_the_tier_of_its_area(closing: str) -> None:
+    world = World("tier-closed-process")
+    area = world.domain("Home")
+    closed, running = world.process("Closed", area), world.process("Running", area)
+    in_closed = world.task("In closed", process_id=closed)
+    in_running = world.task("In running", process_id=running)
+    world.rank("top", ("domain", area))
+    world.sql(closing, id=closed)
+
+    assert world.tiers(in_closed, in_running) == {"In closed": None, "In running": "top"}
+
+
+def test_a_task_in_a_closed_project_keeps_the_tier_of_its_own_links() -> None:
+    world = World("tier-closed-own")
+    area = world.domain("Home")
+    project = world.project("Closed", area)
+    contact = world.contact("Anna")
+    task = world.task("With contact", project_id=project, contact_ids=(contact,))
+    world.rank("top", ("domain", area))
+    world.rank("important", ("contact", contact))
+    world.sql("UPDATE sidekick.projects SET archived_at = now() WHERE id = :id", id=project)
+
+    assert world.tiers(task) == {"With contact": "important"}
+
+
 def test_the_best_tier_among_several_links_wins() -> None:
     world = World("tier-best")
     contact = world.contact("Anna")

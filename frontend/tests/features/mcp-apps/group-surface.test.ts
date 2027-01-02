@@ -88,6 +88,10 @@ describe("anything else, and every doubt", () => {
       },
     ],
     [
+      "a touch screen on a 64-bit ARM processor, named after the system",
+      { platform: "web", device: "Linux aarch64", touchPoints: 5 },
+    ],
+    [
       "an iPad, which calls itself a Mac",
       { ...mac, ...byHand, platform: "web", touchPoints: 5 },
     ],

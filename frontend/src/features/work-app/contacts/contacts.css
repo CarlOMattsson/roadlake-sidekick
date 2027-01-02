@@ -46,7 +46,8 @@
 }
 .sidekick-work .work-contacts-head > svg {
   position: absolute;
-  inset-block-start: 12px;
+  /* On the middle of the field's first line: the field is --sk-tap-lg high, also at large text. */
+  inset-block-start: calc((var(--sk-tap-lg) - 24px) / 2);
   inset-inline-start: var(--sk-s2);
   color: var(--sk-muted);
   pointer-events: none;
@@ -67,6 +68,8 @@
   background: var(--sk-surface) padding-box;
   color: var(--sk-fg);
   font: var(--sk-type-body);
+  /* At large text the placeholder is longer than the field. */
+  text-overflow: ellipsis;
 }
 .sidekick-work .work-contacts-head > .work-contacts-search::placeholder {
   color: var(--sk-muted);
@@ -573,6 +576,10 @@
 }
 .sidekick-work article.work-contact .work-contact-tasks-head h3 {
   margin: 0;
+}
+/* + is centred under the Back row's ⋯ and over the ⌄ of the sections, as far into the margin as ⋯ reaches. */
+.sidekick-work article.work-contact .work-contact-tasks-head > .sk-iconbtn {
+  margin-inline-end: max(-10px, calc((var(--sk-icon) - var(--sk-tap)) / 2));
 }
 
 /* Where you stand with her, first under the name: the wait as one row that opens the Task (two lines and ›, the whole row

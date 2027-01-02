@@ -14,7 +14,7 @@ Sidekick is a personal assistant that you run on your own server. You manage tas
 
 ### Do I need Claude?
 
-Yes. Sidekick has no web interface of its own. Claude is the interface, and the Android app is a second surface for the same rooms. [Read what the Android app does](guide/android-app.md).
+Yes. Claude is the interface, and the Android app is a second surface for the same rooms. An optional [browser workspace](operate/web-workspace.md) for your own computer shows Work, Contacts and task review, but it has no chat and does not replace Claude. [Read what the Android app does](guide/android-app.md).
 
 ### Which Claude plan do I need?
 
@@ -44,7 +44,7 @@ Sidekick calls no language model on its own. Claude sees what its permissions al
 
 ### Can I delete something for good?
 
-Yes, but only tasks, and only in the Trash in the Android app's Settings, after a confirmation, once the phone has the separate permission for it (`companion:work:erase`, included when you pair with `--preset app`). From Claude and the rooms, everything goes to the trash and can be restored. Whoever runs the server empties the whole trash with a command. Journal entries and shopping items cannot be deleted for good at all, not in the app, not in Claude and not by whoever runs the server. [Read how to empty the trash](operate/empty-trash.md).
+Some things. A task can be deleted in the Trash in the Android app's Settings, after a confirmation, once the phone has the separate permission for it (`companion:work:erase`, included when you pair with `--preset app`). From Claude and the rooms, everything goes to the trash and can be restored. Whoever runs the server empties the whole trash with a command. Journal entries and shopping items cannot be deleted for good at all, not in the app, not in Claude and not by whoever runs the server. Removed journal photos are erased with their files when the trash is emptied, and withdrawing your consent to store a category of [health data](guide/README.md#health-data) deletes it. [Read how to empty the trash](operate/empty-trash.md).
 
 ## License and price
 

@@ -389,7 +389,8 @@
   list-style: none;
 }
 
-.mobile-attention__items li {
+.mobile-attention__items li,
+.mobile-attention__said {
   display: grid;
   overflow-wrap: anywhere;
 }

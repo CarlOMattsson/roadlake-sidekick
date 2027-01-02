@@ -107,10 +107,19 @@ const REVIEW: AttentionCollected = {
         title: `Offer ${n}`,
         lines: [`Half price ${n}`],
         waiting: n < 3,
+        taskMade: false,
+        revision: `r${n}`,
       })),
     },
   ],
 };
+
+/** What `collectedEntry` answers for an item of the review: that one alone, in its group. */
+function entryOf(id: string): AttentionCollected {
+  const [group] = REVIEW.groups;
+  const items = group!.items.filter((item) => item.id === id);
+  return { readable: true, groups: items.length ? [{ ...group!, items }] : [] };
+}
 
 const PREVIEW: AttentionPreview = {
   id: "r7",
@@ -197,6 +206,10 @@ function fakeAttention(overview: Partial<AttentionOverview> = {}) {
     setDigestTimes: vi.fn(() => Promise.resolve({ done: true })),
     digest: vi.fn((): Promise<AttentionCollected> => Promise.resolve(REVIEW)),
     openCollected: vi.fn(() => Promise.resolve({ opened: true })),
+    collectedEntry: vi.fn(({ id }: { id: string }) =>
+      Promise.resolve(entryOf(id)),
+    ),
+    noteTaskMade: vi.fn(() => Promise.resolve({ done: true })),
     hideFromRecents: vi.fn(() => Promise.resolve()),
     rulesLostSeen: vi.fn(() => Promise.resolve({ done: true })),
     openAgain: vi.fn(() => Promise.resolve({ opened: true })),
@@ -262,7 +275,7 @@ describe("the interruptions screen", () => {
       /Konversationer räknas bara per app/,
       /någon annan kanal efter en person kan det namnet ändå sparas/,
       /Det gör inte dina regler heller/,
-      /Inget skickas till servern eller till Claude i den/,
+      /Inget skickas till servern eller till Claude av sig självt\. Gör du en uppgift/,
     ])
       expect(screen.getByText(fact)).toBeVisible();
     expect(attention.openAccessSettings).not.toHaveBeenCalled();

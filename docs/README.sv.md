@@ -58,6 +58,8 @@ Ny här? Börja med en av de här:
 | [Töm papperskorgen](operate/empty-trash.sv.md) | Töm papperskorgen för gott med ett kommando, och vad som blir kvar ändå. |
 | [Flytta data mellan installationer](operate/move-data.sv.md) | Flytta dina poster från en installation till en annan. |
 | [Webhooks](operate/webhooks.sv.md) | Låt hem- eller telefonautomation lägga till en vara eller en uppgift genom en tokenskyddad adress. |
+| [Webbytan i din egen webbläsare](operate/web-workspace.sv.md) | Slå på den valfria webbytan, logga in en webbläsare med en engångskod och återkalla den. |
+| [Få veta när servern ligger nere](operate/watchdog.sv.md) | En vakthund för den publika adressen, databasen, workers och backuper, och ett larm för när hela maskinen är borta. |
 | [Resursgränser och hemligheter](operate/limits-and-secrets.sv.md) | Varje containers minnes- och processgränser, och vilka inställningar varje container får. |
 | [Drift av jobbpaketet](operate/work-laptop/README.sv.md) | Nätverket, start vid inloggning, backup och uppdatering, modellservern och avinstallation. |
 
@@ -81,6 +83,7 @@ Ny här? Börja med en av de här:
 | [Säkerhet och integritet](explanation/security-and-privacy.sv.md) | Vem som ser vad, på vanlig svenska. |
 | [Att utveckla Sidekick med AI-agenter](explanation/ai-native-development.sv.md) | Hur en person styr AI-kodagenter, vilka kontroller som står bakom en ändring och var arbetssättet fortfarande är svårt. |
 | [Hotmodell](explanation/threat-model.md) (engelska) | Vad Sidekick skyddar, mot vem, och vilka kontroller som finns. |
+| [AI-kostnader](explanation/ai-costs.sv.md) | Vad som ingår i din Claude-plan, vad som debiteras per anrop och vilka tak som gäller. |
 | [Licens, licensnyckel och pris](explanation/licensing.sv.md) | Licensen på vanlig svenska, vad den frivilliga nyckeln gör och de planerade priserna. |
 | [Schemabaslinjen 0.1.0](explanation/schema-baseline.sv.md) | Vad den enda baslinjemigreringen är och varför äldre installationer inte uppgraderas på plats. |
 | [Backendens lager](explanation/architecture/backend.md) (engelska) | Hur backend är delad i lager, och vilka importer testerna förbjuder. |

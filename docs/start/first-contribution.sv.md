@@ -132,13 +132,13 @@ Kontakter eller Dagbok från dess meny.
 
 En klient som skickar en bearer-token, till exempel MCP Inspector eller Claude Code, behöver en token som täcker de
 rum du använder. Kommandot nedan täcker alla rum som är på som förval. Lägg till `communications:read`,
-`communications:write`, `library:read` och `library:write` om du har slagit på de rummen. Det utelämnar opt-in-scopes och
+`communications:write`, `library:read` och `library:write` om du har slagit på de rummen. Det utelämnar opt-in-scopes, hälsoscopes (`health:read` och `health:write`) och
 `license:write`, som också låter innehavaren lista dina inloggningar och återkalla dem för gott (`create-token` har ingen
 genväg för "alla"):
 
 ```bash
 uv run --project backend sidekick-admin create-token --user-id <USER_UUID> --label "Local full" \
-  --scope projects:read --scope projects:write --scope tasks:read --scope tasks:write \
+  --scope projects:read --scope projects:write --scope tasks:read --scope tasks:write --scope tasks:propose \
   --scope contacts:read --scope contacts:write --scope journal:read --scope journal:write \
   --scope shopping:read --scope shopping:write \
   --scope start:read --scope start:write --scope review:read --scope review:write \

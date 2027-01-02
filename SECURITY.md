@@ -33,7 +33,7 @@ What Sidekick protects, from whom, and which controls hold the boundaries is sum
 - Authentication and authorization: tokens, scopes, owner filtering, the MCP and companion endpoints,
   OAuth and pairing flows.
 - Leaks of user content or credentials through logs, traces, telemetry, error messages or responses.
-- Injection and unsafe handling of input in the backend, the MCP Apps rooms and the Android app.
+- Injection and unsafe handling of input in the backend, the MCP Apps rooms, the browser workspace and the Android app.
 - Weaknesses in the self-hosting package under `deploy/selfhost/` (default configuration, update and
   backup scripts, exposed ports).
 - Flaws in how license keys are verified that let an unissued key be accepted. The licensor's public verification key is built into the repository (`backend/src/sidekick/license/public_key.py`); a public key is not a secret, and an instance can override it with `SIDEKICK_LICENSE_PUBLIC_KEY`.

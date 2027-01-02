@@ -1,6 +1,6 @@
 // Property-based fuzzing of what the app reads from the host: the ui/initialize answer, tool results routed to a
 // room, links the app asks the host to open and the host's CSS variables. Everything here is untrusted input.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -54,8 +54,8 @@ const hostValue = fc.letrec((tie) => ({
 })).value;
 
 describe("routing a host tool result (fuzzed)", () => {
-  it("never throws and only ever names a known room", () => {
-    fc.assert(
+  it("never throws and only ever names a known room", async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(fc.constantFrom(...Object.keys(TOOL_ROUTES)), hostValue),
         hostValue,
@@ -72,15 +72,15 @@ describe("routing a host tool result (fuzzed)", () => {
     );
   });
 
-  it("reads a namespaced tool name as its last segment, and nothing else as a tool", () => {
+  it("reads a namespaced tool name as its last segment, and nothing else as a tool", async () => {
     const tool = fc.constantFrom(...Object.keys(TOOL_ROUTES));
     const separator = fc.constantFrom("__", ":", "/", ".");
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string(), separator, tool, (prefix, sep, name) => {
         expect(routeForTool(`${prefix}${sep}${name}`)).toBe(TOOL_ROUTES[name]);
       }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string(), (name) => {
         const route = routeForTool(name);
         if (route !== undefined)
@@ -92,8 +92,8 @@ describe("routing a host tool result (fuzzed)", () => {
 });
 
 describe("the ui/initialize answer (fuzzed)", () => {
-  it("reads capabilities as three booleans from any value", () => {
-    fc.assert(
+  it("reads capabilities as three booleans from any value", async () => {
+    await fc.assert(
       fc.property(hostValue, (capabilities) => {
         const features = featuresFrom(capabilities);
         expect(Object.keys(features).sort()).toEqual([
@@ -107,8 +107,8 @@ describe("the ui/initialize answer (fuzzed)", () => {
     );
   });
 
-  it("accepts a protocol version only as an ISO date no older than the minimum", () => {
-    fc.assert(
+  it("accepts a protocol version only as an ISO date no older than the minimum", async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           hostValue,
@@ -165,8 +165,8 @@ describe("links the app passes to the host (fuzzed)", () => {
     })
     .map((parts) => parts.join(""));
 
-  it("an accepted link always resolves to mailto:, tel: or https:", () => {
-    fc.assert(
+  it("an accepted link always resolves to mailto:, tel: or https:", async () => {
+    await fc.assert(
       fc.property(link, (url) => {
         if (!isAllowedLinkUrl(url)) return;
         let protocol: string;
@@ -254,8 +254,8 @@ describe("host CSS variables (fuzzed)", () => {
     fc.string({ maxLength: 12 }).map((text) => `--${text}`),
   );
 
-  it("sets only well-named variables whose value cannot load anything", () => {
-    fc.assert(
+  it("sets only well-named variables whose value cannot load anything", async () => {
+    await fc.assert(
       fc.property(
         fc.dictionary(name, fc.oneof(value, hostValue), { maxKeys: 4 }),
         (variables) => {

@@ -3,19 +3,46 @@
    column, the title that opens the page, one meta line, and ›. The completed Projects fold away in the quiet row last,
    as "Att sortera (N)" after the agenda. Titles wrap between words only: a word moves whole to the next line. */
 
-/* The Domain heading: the section type, the colour dot before the name, a status after it only when it is not active. */
+/* The Domain heading: the section type, the colour dot before the name, a status after it only when it is not active.
+   One flex line: a name that wraps keeps its colour beside it, not on a line above it. */
 .sidekick-hierarchy .work-tree-domain + .work-tree-domain,
 .sidekick-hierarchy .work-list + .work-tree-domain {
   margin-top: var(--sk-section-above);
 }
 .sidekick-hierarchy .work-tree-heading {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 var(--sk-s2);
+  gap: var(--sk-s2);
   margin: 0 0 var(--sk-s1);
   overflow-wrap: break-word;
   hyphens: manual;
+}
+/* A Domain's heading with its ⋯: the line is the button's 44, the name's first line on the button's middle. The air of
+   a heading (24 above, 4 below) is measured from the text, so the taller line takes its part of it from the margins
+   and no target reaches into the row above or under it. ⋯ stands under the room head's ⋯. */
+.sidekick-hierarchy .work-tree-domain {
+  --head-air: calc((var(--sk-tap) - var(--sk-type-section-line)) / 2);
+}
+.sidekick-hierarchy .work-tree-head:has(> button) {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sk-s2);
+}
+.sidekick-hierarchy
+  :is(.work-tree-domain, .work-list)
+  + .work-tree-domain:has(> .work-tree-head > button) {
+  margin-top: calc(var(--sk-section-above) - var(--head-air));
+}
+.sidekick-hierarchy .work-tree-head:has(> button) > .work-tree-heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-block: var(--head-air);
+}
+.sidekick-hierarchy .work-tree-head > .sk-iconbtn {
+  flex: none;
+  margin-inline-end: max(-10px, calc((var(--sk-icon) - var(--sk-tap)) / 2));
+  color: var(--sk-muted);
 }
 /* "Utan domän" over the Projects outside every Domain: a heading of the same rank, in the muted colour, as it names
    no Domain of the user's. */

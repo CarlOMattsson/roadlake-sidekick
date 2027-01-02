@@ -35,7 +35,7 @@ Vad Sidekick skyddar, mot vem och vilka kontroller som håller gränserna samman
   för OAuth och parkoppling.
 - Läckor av användarinnehåll eller inloggningsuppgifter via loggar, spårning, telemetri, felmeddelanden eller
   svar.
-- Injektion och osäker hantering av indata i backend, i MCP-apparnas rum och i Android-appen.
+- Injektion och osäker hantering av indata i backend, i MCP-apparnas rum, i webbytan och i Android-appen.
 - Svagheter i självhostingpaketet under `deploy/selfhost/` (standardkonfiguration, uppdaterings- och
   backupskript, exponerade portar).
 - Brister i hur licensnycklar verifieras som gör att en nyckel som aldrig utfärdats godtas. Licensgivarens publika verifieringsnyckel ligger i repot (`backend/src/sidekick/license/public_key.py`); en publik nyckel är ingen hemlighet, och en instans kan åsidosätta den med `SIDEKICK_LICENSE_PUBLIC_KEY`.

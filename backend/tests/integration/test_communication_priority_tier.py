@@ -76,6 +76,25 @@ def test_a_matter_takes_the_tier_through_its_contact_project_area_or_task() -> N
     }
 
 
+def test_an_archived_project_does_not_pass_on_the_tier_of_its_area() -> None:
+    world = World("matter-archived-project")
+    area = world.domain("Home")
+    archived, running = world.project("Archived", area), world.project("Running", area)
+    _matter(world, "By archived", project_id=archived)
+    _matter(
+        world, "By a task in archived", task_id=world.task("In archived", project_id=archived).id
+    )
+    _matter(world, "By running", project_id=running)
+    world.rank("top", ("domain", area))
+    world.sql("UPDATE sidekick.projects SET archived_at = now() WHERE id = :id", id=archived)
+
+    assert _tiers(world) == {
+        "By archived": None,
+        "By a task in archived": None,
+        "By running": "top",
+    }
+
+
 def test_the_best_tier_among_several_links_wins() -> None:
     world = World("matter-best")
     contact = world.contact("Anna")

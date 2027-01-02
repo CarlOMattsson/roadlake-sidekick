@@ -1,6 +1,6 @@
 ---
 title: Din vardag i Claude, sparad på din egen server
-description: Sköt uppgifter, dagbok, kontakter och inköp genom att prata med Claude. Allt sparas i din egen databas på din egen server.
+description: Håll ordning på uppgifter, dagbok, kontakter, inköp, läsning och mejl som väntar på svar genom att prata med Claude. Allt sparas på din egen server.
 template: splash
 ---
 
@@ -8,6 +8,8 @@ import Hero from '../../../components/Hero.astro';
 import Section from '../../../components/Section.astro';
 import Steps from '../../../components/Steps.astro';
 import RoomStrip from '../../../components/RoomStrip.astro';
+import ShotAside from '../../../components/ShotAside.astro';
+import WideShot from '../../../components/WideShot.astro';
 import Facts from '../../../components/Facts.astro';
 import PageLink from '../../../components/PageLink.astro';
 import { productVersion } from '../../../lib/site';
@@ -15,7 +17,7 @@ import { productVersion } from '../../../lib/site';
 <Hero
   status={`Version ${productVersion()} · signerade releaser på GitHub`}
   title="Din vardag i Claude, sparad på din egen server"
-  lead="Sidekick håller ordning på uppgifter, dagbok, kontakter och inköp. Du pratar med Claude, och allt sparas i din egen databas."
+  lead="Sidekick samlar dina uppgifter, din dagbok, dina kontakter och inköpslistor, det du vill läsa och de meddelanden du är skyldig ett svar. Du pratar med Claude, och allt sparas i din egen databas."
   primary={{ label: 'Kom igång', page: ['docs/start', 'docs'] }}
   secondary={{ label: 'Se priser', page: 'pricing' }}
   githubLabel="Källkoden på GitHub"
@@ -34,64 +36,90 @@ import { productVersion } from '../../../lib/site';
 </Section>
 
 <Section title="Prata igenom dagen med Claude">
-  <p>Det effektivaste sättet att använda Sidekick är att prata med Claude i röstläget medan du går, cyklar eller kör bil. Du behöver inte diktera kommandon: låt Claude fråga om dagen och berätta fritt om det du har i huvudet. Ett samtal på tio minuter brukar ge en hel del uppgifter, dagboksanteckningar och kopplingar, och tankarna som snurrar får komma ur huvudet.</p>
-  <ul>
-    <li>Börja till exempel med: &quot;Fråga mig hur dagen har varit och hjälp mig få ordning på allt jag behöver göra.&quot;</li>
-    <li>Claude ställer följdfrågor om vem det gäller, när något ska vara klart och vad som hänger ihop. Sedan skapar Claude uppgifter, dagboksanteckningar och kontakter i Sidekick och kopplar ihop dem.</li>
-    <li>Med andra connectors i Claude kan Claude dessutom gå igenom Slack, e-post och kalender för att lägga till uppgifter du missat och boka möten.</li>
-    <li>Prata bara när det är säkert, till exempel handsfree i bilen.</li>
-  </ul>
+  <p class="sec__text">Det effektivaste sättet att använda Sidekick är att prata med Claude i röstläget medan du går, cyklar eller kör bil. Börja med &quot;Fråga mig hur dagen har varit och hjälp mig få ordning på allt jag behöver göra&quot;, och berätta fritt. Claude frågar vem det gäller och när det ska vara klart, och skapar sedan uppgifter, dagboksanteckningar och kontakter och kopplar ihop dem. Prata bara när det är säkert, till exempel handsfree i bilen.</p>
 </Section>
 
 <Section
-  title="Fem rum, en databas"
-  lead="Start samlar det som väntar på dig: dagens uppgifter att bocka av, vem du väntar på, en kort insikt om dagen, samtal som är redo att starta med Claude och förslag att godkänna. Här är de fyra andra rummen."
+  title="Rum i samtalet, en databas"
+  lead="Ett rum är en vy som öppnas i samtalet när du vill klicka själv. Start samlar det som behöver dig i dag. De här fyra finns alltid nära."
 >
   <RoomStrip
     rooms={[
-      { name: 'work-status-board-dark', title: 'Arbete', text: 'Agenda, statustavla, projekt, uppgifter och steg, med datum och klockslag, prioritet, taggar, återkommande regler och vem du väntar på.', alt: 'Rummet Arbete med statustavlan i mörkt läge och en grupp med påhittade uppgifter att göra.' },
-      { name: 'journal-day', title: 'Dagbok', text: 'Flera inlägg per dag, skrivna av dig eller av Claude, med taggar, en sammanfattning av dagen och en veckovy.', alt: 'Rummet Dagbok med en dag, veckonavigering, en sammanfattning av dagen och två inlägg.' },
-      { name: 'contact', title: 'Kontakter', text: 'Personer och organisationer med taggar, kopplade till uppgifter, projekt och dagboksinlägg.', alt: 'Rummet Kontakter med en påhittad leverantör, med roll, organisation och anteckningar.' },
-      { name: 'shopping-list', title: 'Inköp', text: 'Listor med antal och butiksgrupper. Du bockar av, ändrar antal med + och −, flyttar varor mellan listor och kan ångra.', alt: 'Rummet Inköp med en lista grupperad per butik, med antal och hur mycket som är köpt.' },
+      { name: 'work-status-board-dark', title: 'Arbete', text: 'Agenda, statustavla, projekt, uppgifter och steg, med datum, prioritet, taggar och återkommande regler.', alt: 'Rummet Arbete med statustavlan i mörkt läge och en grupp med påhittade uppgifter att göra.' },
+      { name: 'journal-day', title: 'Dagbok', text: 'Flera inlägg per dag, av dig eller av Claude, med foton, taggar och en sammanfattning av dagen.', alt: 'Rummet Dagbok med en dag, veckonavigering, en sammanfattning av dagen och två inlägg.' },
+      { name: 'contact', title: 'Kontakter', text: 'Personer och organisationer, kopplade till uppgifter, projekt och dagboksinlägg.', alt: 'Rummet Kontakter med en påhittad leverantör, med roll, organisation och anteckningar.' },
+      { name: 'shopping-list', title: 'Inköp', text: 'Listor med antal och butiksgrupper. Bocka av, ändra antal, ångra.', alt: 'Rummet Inköp med en lista grupperad per butik, med antal och hur mycket som är köpt.' },
     ]}
     note="Simulerad värd, påhittade data. Bilderna är inte tagna i Claude."
   />
-  <p class="sec__more">Android-appen visar Start, Arbete, Dagbok och Inköp ur samma databas, och där kan du skapa och ändra uppgifter, inlägg och varor. Det du skriver utan nät sparas och skickas när telefonen är uppkopplad igen. Idag-widgeten visar dagens uppgifter på hemskärmen, och påminnelser kommer via ntfy. Varje release har en signerad APK att installera, och du kan också bygga appen själv ur källkoden.</p>
-  <p><PageLink page={['docs/guide/android-app', 'docs/android', 'docs']}>Läs om Android-appen <span aria-hidden="true">›</span></PageLink></p>
+  <p><PageLink page={['docs/guide', 'docs']}>Läs guiden till rummen <span aria-hidden="true">›</span></PageLink></p>
+</Section>
+
+<Section band title="Två rum som du slår på" lead="Kommunikation och Bibliotek är av tills den som sköter servern anger dem i inställningarna.">
+  <ShotAside
+    shot={{ name: 'communications-queue', alt: 'Rummet Kommunikation på en telefon, med påhittade ärenden grupperade under Väntar på mig, Väntar på andra och För kännedom.' }}
+    note="Simulerad värd, påhittade data"
+  >
+    <ul class="points">
+      <li><b>Kommunikation</b> För den e-post och chatt som väntar på dig. Claude läser dem med sina egna connectors, antecknar vad som behöver dig och skriver utkast till svar. Sidekick hämtar och skickar aldrig ett meddelande: du godkänner ett svar, och Claude skickar den texten genom sin egen connector.</li>
+      <li><b>Bibliotek</b> För artiklar och sidor som du vill läsa eller spara. Claude sparar den rensade texten och skriver wikisidor som samlar dina källor per ämne. Det kan speglas som Markdown-filer till ett Obsidian-valv.</li>
+    </ul>
+    <p class="sec__more">Läs om <PageLink page={['docs/guide/communications', 'docs']}>Kommunikation</PageLink> och <PageLink page={['docs/guide/library', 'docs']}>Biblioteket</PageLink>.</p>
+  </ShotAside>
+</Section>
+
+<Section title="När listan är längre än dagen">
+  <ShotAside
+    shot={{ name: 'priorities-card', alt: 'Kortet Prioriteringar med påhittade rader under de tre nivåerna Viktigast, Viktigt och Inte nu.' }}
+    note="Simulerad värd, påhittade data"
+  >
+    <ul class="points">
+      <li><b>Prioriteringar</b> En kort tavla i Start med tre nivåer och högst tre rader i varje. Claude läser den för att bedöma vad som kommer först.</li>
+      <li><b>Granskningskörningar</b> Claude går igenom många öppna uppgifter och föreslår vad som ska hända med var och en; ingen uppgift ändras förrän du bestämmer i granskningen. På en dator kan du godkänna upp till 25 tydliga rader tillsammans, efter att ha sett varje rad vid namn.</li>
+      <li><b>En lättare dag</b> Välj ett lugnare tempo för i dag, så föreslår Start en uppgift i taget som kan flyttas, bland dem du har märkt som flyttbara.</li>
+    </ul>
+    <p class="sec__more"><PageLink page={['docs/guide/work', 'docs']}>Läs om granskningar i Arbete <span aria-hidden="true">›</span></PageLink></p>
+  </ShotAside>
 </Section>
 
 <Section title="Claude föreslår, du godkänner">
-  <p>Det som ska ändras utan att du själv gör det blir ett förslag, och du bestämmer med ett tryck i appen.</p>
-  <ul>
-    <li><strong>AI-steg:</strong> Claude kan planera stegen i en uppgift. Du godkänner planen, stegen körs och du granskar resultatet.</li>
-    <li><strong>Automationer:</strong> stående instruktioner som körs i den takt du väljer. En automation körs först när du har godkänt exakt den version som visas, och en ändring kräver ett nytt godkännande.</li>
-    <li><strong>Förslagsinkorgen i Start:</strong> förslagen delas upp i säkra grupper, som du godkänner högst tre åt gången, och i förslag att granska. Det du har godkänt eller avfärdat kan du ångra.</li>
-    <li><strong>Redo att prata:</strong> ett färdigt samtal, till exempel en genomgång av dagen, väntar i Start när det är dags. Du startar det med Claude eller hoppar över det i dag.</li>
+  <p class="sec__text">Det som ska ändras utan att du själv gör det blir ett förslag. Att godkänna en AI-plan, en automation eller ett svar gör du i appen, inte genom ett verktyg som Claude kan anropa. <PageLink page="ai-costs" class="inl">Läs vad AI kostar</PageLink>.</p>
+  <ul class="points points--cols">
+    <li><b>AI-steg</b> Claude planerar stegen i en uppgift. Du godkänner planen och granskar resultatet.</li>
+    <li><b>Automationer</b> Stående instruktioner som bara föreslår, och som körs först när du har godkänt exakt den version som visas.</li>
+    <li><b>Förslagsinkorgen</b> Säkra förslag godkänns högst tre åt gången, och det du har bestämt kan du ångra.</li>
   </ul>
-  <p class="sec__more">Inget tillämpas av sig självt om du inte slår på det för en automation, med ett eget bekräftelsesteg och fasta tak.</p>
-  <p><PageLink page="ai-costs">Läs vad AI kostar <span aria-hidden="true">›</span></PageLink></p>
 </Section>
 
-<Section band title="Du bestämmer vad som delas">
+<Section band title="I telefonen, på klockan och i webbläsaren" lead="Claude är huvudvägen in. De här visar samma poster när du inte kan prata.">
+  <WideShot
+    shot={{ name: 'web-workspace-marked', alt: 'Webbytan i en webbläsare på en dator: agendan i Arbete med fyra påhittade uppgifter markerade, och en rad som säger att Claude kan se vad som är markerat.' }}
+    note="Webbytan. Simulerad server, påhittade data"
+  />
+  <ul class="points points--cols">
+    <li><b>Webbytan</b> Valfri och av som förval: Arbete, Kontakter och granskningar i din egen webbläsare, på din egen dator. Markera uppgifter och säg &quot;de jag har markerat&quot; till Claude.</li>
+    <li><b>Android-appen</b> Alla rum ur samma databas, med en Idag-widget och påminnelser via ntfy. Det du skriver utan nät skickas när telefonen är uppkopplad igen.</li>
+    <li><b>Klockan</b> En Wear OS-app med dagens uppgifter och dina inköpslistor. Den finns i källkoden, och det finns ännu inget signerat bygge att installera.</li>
+    <li><b>En lugnare telefon</b> Appen kan samla de notiser du väljer i en sammanfattning två gånger om dagen. Det är av tills du slår på det, och texten stannar i telefonen om du inte gör en uppgift av den.</li>
+    <li><b>Hälsa bredvid dagen</b> Med ditt samtycke visas dagsvärden som sömn och steg ur Health Connect bredvid dagens uppgifter. De är till för din egen reflektion, inte för att diagnostisera eller behandla något.</li>
+  </ul>
+  <p class="sec__more">Läs om <PageLink page={['docs/guide/android-app', 'docs']}>Android-appen</PageLink> och <PageLink page={['docs/operate/web-workspace', 'docs']}>webbytan</PageLink>.</p>
+</Section>
+
+<Section title="Du bestämmer vad som delas">
   <Facts
     items={[
       { title: 'Din egen databas', text: 'Allt sparas i PostgreSQL på din server. Sidekick skickar ingen telemetri och kontaktar bara de tjänster du själv ställer in.' },
-      { title: 'Behörigheter du styr', text: 'Du väljer vilka scopes, alltså behörigheter, som Claude får. Det Claude får läsa delas med Claude, också dagbokstext om du tillåter det.' },
+      { title: 'Behörigheter du styr', text: 'Du väljer vilka scopes, alltså behörigheter, som Claude får. Det Claude får läsa delas med Claude, också dagbokstext. Hälsodata kräver ett eget samtycke.' },
       { title: 'Minnet är valfritt', text: 'Minnet är avstängt tills du slår på det. Då skickas text ur dina poster till den leverantör av språkmodellen som du själv har valt.' },
     ]}
     more={{ label: 'Läs vem som ser vad', page: ['docs/explanation/security-and-privacy', 'docs'] }}
   />
 </Section>
 
-<Section title="Utvecklat av en person, med AI-agenter">
-  <p>Sidekick utformas och styrs av en person, Carl O Mattsson. Applikationskoden skrivs av AI-kodagenter i Claude Code, inte för hand.</p>
-  <ul>
-    <li><strong>En person bestämmer:</strong> vad Sidekick ska göra, hur det ska bete sig, hur det är uppbyggt och vilken kvalitet som krävs.</li>
-    <li><strong>Agenterna genomför:</strong> de skriver koden, testerna och dokumentationen och gör om dem tills resultatet godkänns.</li>
-    <li><strong>Kontroller håller ihop det:</strong> skrivna regler, strikt typkontroll, tester som vaktar arkitekturen och signerade releaser. De fångar vissa fel. Omdöme och daglig användning fångar andra.</li>
-  </ul>
-  <p class="sec__more">Agenterna bygger Sidekick. Den AI du pratar med i Sidekick är Claude, med ditt eget abonnemang.</p>
-  <p><PageLink page={['docs/explanation/ai-native-development', 'docs']}>Läs hur Sidekick byggs <span aria-hidden="true">›</span></PageLink></p>
+<Section band title="Gjord för att stå och gå">
+  <p class="sec__text">Varje release har en signerad containeravbild, och uppdateraren verifierar den och tar en backup innan den ändrar något. Backuperna är krypterade, och ett valfritt skript håller en kontrollerad kopia utanför servern. En valfri vakt säger till när den publika adressen, databasen, en worker eller en backup slutar fungera.</p>
+  <p><PageLink page={['docs/operate', 'docs']}>Läs om att sköta en server <span aria-hidden="true">›</span></PageLink></p>
 </Section>
 
 <Section>
@@ -103,8 +131,9 @@ import { productVersion } from '../../../lib/site';
     </div>
     <div class="card">
       <h2>Status</h2>
-      <p>Sidekick används dagligen med Claude, med Android-appen på en riktig telefon och på Linux; macOS är ännu inte provat. Varje release på GitHub har en signerad containeravbild och en signerad APK. Före version 1.0 kan en release ändra saker på sätt som bryter bakåt, så läs ändringsloggen innan du uppdaterar.</p>
+      <p>Sidekick används dagligen med Claude, med Android-appen på en riktig telefon och på Linux; macOS är ännu inte provat. Webbytan, klockappen och hälsodata är nyare och mindre prövade. Före version 1.0 kan en release ändra saker på sätt som bryter bakåt.</p>
       <p class="card__follow"><PageLink page={['docs/maintainers/release', 'docs/release', 'docs']}>Läs om releaserna och vad som är verifierat <span aria-hidden="true">›</span></PageLink></p>
     </div>
   </div>
+  <p class="sec__more">Sidekick utformas och styrs av en person, Carl O Mattsson. Applikationskoden skrivs av AI-kodagenter i Claude Code, inte för hand. <PageLink page={['docs/explanation/ai-native-development', 'docs']} class="inl">Läs hur Sidekick byggs</PageLink>.</p>
 </Section>

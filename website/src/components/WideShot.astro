@@ -1,0 +1,15 @@
+---
+// One wide (desktop) screenshot with its note.
+import { base, pngSize } from '../lib/site';
+interface Props {
+  /** A screenshot in docs-images/rooms (name without .png) with its alt text. */
+  shot: { name: string; alt: string };
+  note: string;
+}
+const { shot, note } = Astro.props;
+const { width, height } = pngSize(`docs-images/rooms/${shot.name}.png`);
+---
+<figure class="wide-shot">
+  <img src={`${base}/docs-images/rooms/${shot.name}.png`} width={width} height={height} alt={shot.alt} loading="lazy" />
+  <figcaption class="figcap-note">{note}</figcaption>
+</figure>

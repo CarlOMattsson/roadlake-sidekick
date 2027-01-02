@@ -76,7 +76,7 @@ Verktyget ber Claude att fråga dig först och vänta på ett ja. Det är en ins
 
 ## Det här kan Claude läsa
 
-Claude läser det som connectorns scopes tillåter. Har du lagt till `journal:read` gäller det också dagbokstext. Det Claude läser lämnar din server och delas med Claude.
+Claude läser det som connectorns scopes tillåter. Med förvalda scopes gäller det också dagbokstext. Det Claude läser lämnar din server och delas med Claude.
 
 [Läs vem som ser vad](../explanation/security-and-privacy.sv.md)
 

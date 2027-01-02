@@ -13,10 +13,12 @@ flowchart LR
     subgraph clients[Clients]
         claude["Claude<br/>conversation + MCP Apps rooms"]
         android["Android app<br/>same React rooms + Today widget"]
+        browser["Your browser (optional)<br/>Work, Contacts, task review"]
     end
     subgraph sidekick["Sidekick: one backend image"]
         mcp["FastMCP tools<br/>mounted in FastAPI"]
         companion["Companion routes<br/>/companion/v1"]
+        web["Browser workspace<br/>own process and port, off by default"]
         usecases["Shared application use cases"]
         workers["Workers<br/>automation · memory · push · backup · ai"]
     end
@@ -27,6 +29,8 @@ flowchart LR
 
     claude -- "HTTPS + OAuth, or local stdio" --> mcp
     android -- "paired device credential" --> companion
+    browser -- "signed-in session" --> web
+    web --> usecases
     mcp --> usecases
     companion --> usecases
     usecases --> pg
@@ -39,7 +43,7 @@ flowchart LR
 
 - **Claude is the main interface.** It calls a curated set of MCP tools; the rooms (Start, Work, Journal,
   Shopping, Contacts, Control and, when turned on, Communications and Library) are MCP Apps that Claude renders in a sandbox and that reach the server only through the
-  host bridge. Sidekick has no web frontend of its own. See
+  host bridge. See
   [MCP Apps as Sidekick's product frontend](architecture/mcp-apps.md). Every tool, with its scopes and
   parameters, is listed in the [MCP tool reference](../reference/mcp/index.md).
 - **One backend, one set of rules.** FastMCP is mounted inside a FastAPI app. The MCP tools and the Android
@@ -48,6 +52,7 @@ flowchart LR
 - **The Android app** runs the same React rooms from packaged assets and talks to a closed list of companion
   routes with a paired, revocable device credential, not to the MCP endpoint
   ([ADR-005](../decisions/adr/ADR-005-native-android-app.md)).
+- **The browser workspace** is optional and off by default. It is a process of its own that shows Work, Contacts and task review to a browser on your own computer or private network. It has no chat and serves neither `/mcp` nor the companion routes ([web workspace](../operate/web-workspace.md), [ADR-019](../decisions/adr/ADR-019-optional-browser-workspace.md)).
 - **Workers** are separate processes from the same image: the automation worker turns due recurring processes
   into tasks; the optional memory, push, backup and ai workers keep Hindsight in step, deliver reminders after
   commit, write encrypted owner exports, and run approved AI steps and the automation check.

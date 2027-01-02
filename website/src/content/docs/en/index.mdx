@@ -1,6 +1,6 @@
 ---
 title: Your day in Claude, stored on your server
-description: Manage tasks, a journal, contacts and shopping by talking to Claude. Everything is stored in your own database on your own server.
+description: Manage tasks, a journal, contacts, shopping, reading and the mail you owe an answer by talking to Claude. Everything is stored on your own server.
 template: splash
 ---
 
@@ -8,6 +8,8 @@ import Hero from '../../../components/Hero.astro';
 import Section from '../../../components/Section.astro';
 import Steps from '../../../components/Steps.astro';
 import RoomStrip from '../../../components/RoomStrip.astro';
+import ShotAside from '../../../components/ShotAside.astro';
+import WideShot from '../../../components/WideShot.astro';
 import Facts from '../../../components/Facts.astro';
 import PageLink from '../../../components/PageLink.astro';
 import { productVersion } from '../../../lib/site';
@@ -15,7 +17,7 @@ import { productVersion } from '../../../lib/site';
 <Hero
   status={`Version ${productVersion()} · signed releases on GitHub`}
   title="Your day in Claude, stored on your server"
-  lead="Sidekick keeps track of your tasks, journal, contacts and shopping. You talk to Claude, and everything is saved in your own database."
+  lead="Sidekick keeps your tasks, journal, contacts, shopping lists, reading and the messages you owe an answer in one place. You talk to Claude, and everything is saved in your own database."
   primary={{ label: 'Get started', page: ['docs/start', 'docs'] }}
   secondary={{ label: 'See pricing', page: 'pricing' }}
   githubLabel="Source code on GitHub"
@@ -34,64 +36,90 @@ import { productVersion } from '../../../lib/site';
 </Section>
 
 <Section title="Talk your day through with Claude">
-  <p>The most effective way to use Sidekick is a conversation with Claude in voice mode while you walk, cycle or drive. Don't dictate commands: let Claude ask about your day and talk freely about whatever is on your mind. Ten minutes of conversation usually turns into a good number of tasks, journal entries and links, and clears your head of the things that keep going round in it.</p>
-  <ul>
-    <li>Start with something like: &quot;Ask me how my day has been, and help me get on top of everything I need to do.&quot;</li>
-    <li>Claude asks follow-up questions: who is involved, when it has to happen, what belongs together. Then it creates the tasks, journal entries and contacts in Sidekick and links them.</li>
-    <li>With other connectors in Claude, it can also go through Slack, email and your calendar to add tasks you missed and book meetings.</li>
-    <li>Only talk when it is safe, for example hands-free in the car.</li>
-  </ul>
+  <p class="sec__text">The most effective way to use Sidekick is a conversation with Claude in voice mode while you walk, cycle or drive. Start with &quot;Ask me how my day has been, and help me get on top of everything I need to do&quot;, and talk freely. Claude asks who is involved and when it has to happen, then creates the tasks, journal entries and contacts and links them. Only talk when it is safe, for example hands-free in the car.</p>
 </Section>
 
 <Section
-  title="Five rooms, one database"
-  lead="Home gathers what is waiting for you: today's tasks to tick off, who you are waiting on, a short insight into your day, conversations ready to start with Claude, and suggestions to approve. Here are the other four rooms."
+  title="Rooms in the conversation, one database"
+  lead="A room is a view that opens inside the conversation when you want to tap things yourself. Home gathers what needs you today. These four are always close by."
 >
   <RoomStrip
     rooms={[
-      { name: 'work-status-board-dark', title: 'Work', text: 'An agenda, a status board, projects, tasks and steps, with dates and times, priorities, tags, repeat rules and who you are waiting on.', alt: 'The Work room with the status board in dark mode and a To do group of fictitious tasks.' },
-      { name: 'journal-day', title: 'Journal', text: 'Several entries a day, written by you or by Claude, with tags, a summary of the day and a week view.', alt: 'The Journal room showing one day with week navigation, a daily summary and two entries.' },
-      { name: 'contact', title: 'Contacts', text: 'People and organisations with tags, linked to tasks, projects and journal entries.', alt: 'The Contacts room showing a fictitious supplier with role, organisation and notes.' },
-      { name: 'shopping-list', title: 'Shopping', text: 'Lists with quantities and store groups. Tick items off, change amounts with + and −, move items between lists, and undo.', alt: 'The Shopping room showing a list grouped by store, with quantities and purchase progress.' },
+      { name: 'work-status-board-dark', title: 'Work', text: 'Agenda, status board, projects, tasks and steps, with dates, priorities, tags and repeat rules.', alt: 'The Work room with the status board in dark mode and a To do group of fictitious tasks.' },
+      { name: 'journal-day', title: 'Journal', text: 'Several entries a day, by you or by Claude, with photos, tags and a summary of the day.', alt: 'The Journal room showing one day with week navigation, a daily summary and two entries.' },
+      { name: 'contact', title: 'Contacts', text: 'People and organisations, linked to tasks, projects and journal entries.', alt: 'The Contacts room showing a fictitious supplier with role, organisation and notes.' },
+      { name: 'shopping-list', title: 'Shopping', text: 'Lists with quantities and store groups. Tick off, change amounts, undo.', alt: 'The Shopping room showing a list grouped by store, with quantities and purchase progress.' },
     ]}
     note="Simulated host, fictitious data, Swedish interface. The screenshots were not taken in Claude."
   />
-  <p class="sec__more">The Android app shows Home, Work, Journal and Shopping from the same database, and you can create and edit tasks, entries and items there. What you write without a network is kept and sent when the phone is back online. The Today widget puts today's tasks on your home screen, and reminders arrive through ntfy. Every release has a signed APK to install, and you can also build the app from the source code.</p>
-  <p><PageLink page={['docs/guide/android-app', 'docs/android', 'docs']}>Read about the Android app <span aria-hidden="true">›</span></PageLink></p>
+  <p><PageLink page={['docs/guide', 'docs']}>Read the guide to the rooms <span aria-hidden="true">›</span></PageLink></p>
+</Section>
+
+<Section band title="Two rooms you turn on" lead="Communications and Library are off until whoever runs the server names them in its settings.">
+  <ShotAside
+    shot={{ name: 'communications-queue', alt: 'The Communications room on a phone, with fictitious matters grouped under Waiting on me, Waiting on others and For information.' }}
+    note="Simulated host, fictitious data, Swedish interface"
+  >
+    <ul class="points">
+      <li><b>Communications</b> For the mail and chat that wait on you. Claude reads them with its own connectors, notes what needs you and drafts replies. Sidekick never fetches or sends a message: you approve a reply, and Claude sends that text through its own connector.</li>
+      <li><b>Library</b> For the articles and pages you want to read or keep. Claude saves the cleaned text and writes wiki pages that gather your sources by topic. It can be mirrored as Markdown files to an Obsidian vault.</li>
+    </ul>
+    <p class="sec__more">Read about <PageLink page={['docs/guide/communications', 'docs']}>Communications</PageLink> and <PageLink page={['docs/guide/library', 'docs']}>the Library</PageLink>.</p>
+  </ShotAside>
+</Section>
+
+<Section title="When the list is longer than the day">
+  <ShotAside
+    shot={{ name: 'priorities-card', alt: 'The priorities card in Swedish with fictitious entries under the three tiers Top, Important and Not now.' }}
+    note="Simulated host, fictitious data, Swedish interface"
+  >
+    <ul class="points">
+      <li><b>Priorities</b> A short board in Home with three tiers and at most three entries in each. Claude reads it to judge what comes first.</li>
+      <li><b>Triage runs</b> Claude goes through many open tasks and proposes what to do with each one; no task changes until you decide in the review. On a computer you can approve up to 25 clear rows together, after seeing every one by name.</li>
+      <li><b>A lighter day</b> Choose a calmer pace for today, and Home suggests one task at a time that could move, among those you have marked as movable.</li>
+    </ul>
+    <p class="sec__more"><PageLink page={['docs/guide/work', 'docs']}>Read about reviews in Work <span aria-hidden="true">›</span></PageLink></p>
+  </ShotAside>
 </Section>
 
 <Section title="Claude suggests, you approve">
-  <p>Anything that would change without you doing it yourself becomes a suggestion, and you decide with one tap in the app.</p>
-  <ul>
-    <li><strong>AI steps:</strong> Claude can plan the steps of a task. You approve the plan, the steps run, and you review the result.</li>
-    <li><strong>Automations:</strong> standing instructions that run at the pace you choose. An automation runs only once you have approved the exact version shown, and any change needs your approval again.</li>
-    <li><strong>The suggestion inbox in Home:</strong> suggestions are split into safe groups, which you approve at most three at a time, and suggestions to review. Whatever you approved or dismissed, you can undo.</li>
-    <li><strong>Ready to talk:</strong> a prepared conversation, such as a review of your day, waits in Home when it is due. You start it with Claude or skip it for today.</li>
+  <p class="sec__text">Anything that would change without you doing it yourself becomes a suggestion. Approving an AI plan, an automation or a reply happens in the app, not through a tool that Claude can call. <PageLink page="ai-costs" class="inl">Read what AI costs</PageLink>.</p>
+  <ul class="points points--cols">
+    <li><b>AI steps</b> Claude plans the steps of a task. You approve the plan and review the result.</li>
+    <li><b>Automations</b> Standing instructions that only propose, and run only after you have approved the exact version shown.</li>
+    <li><b>The suggestion inbox</b> Safe suggestions are approved at most three at a time, and what you decided can be undone.</li>
   </ul>
-  <p class="sec__more">Nothing is applied on its own unless you turn that on for an automation, with a separate confirmation step and fixed caps.</p>
-  <p><PageLink page="ai-costs">Read what AI costs <span aria-hidden="true">›</span></PageLink></p>
 </Section>
 
-<Section band title="You decide what is shared">
+<Section band title="On your phone, your watch and in your browser" lead="Claude is the main way in. These show the same records when you cannot talk.">
+  <WideShot
+    shot={{ name: 'web-workspace-marked', alt: 'The web workspace in a desktop browser: the agenda in Work with four fictitious tasks marked, and a bar that says Claude can see what is marked.' }}
+    note="The web workspace. Simulated server, fictitious data, Swedish interface"
+  />
+  <ul class="points points--cols">
+    <li><b>Web workspace</b> Optional and off by default: Work, Contacts and triage reviews in your own browser, on your own computer. Mark tasks and tell Claude &quot;the ones I have marked&quot;.</li>
+    <li><b>Android app</b> Every room from the same database, with a Today widget and reminders through ntfy. What you write without a network is sent when the phone is back online.</li>
+    <li><b>Watch</b> A Wear OS app with today's tasks and your shopping lists. It is in the source code, and there is no signed build to install yet.</li>
+    <li><b>A calmer phone</b> The app can collect the notifications you choose in a summary twice a day. It is off until you turn it on, and the text stays on the phone unless you make a task of it.</li>
+    <li><b>Health beside your day</b> With your consent, daily values such as sleep and steps from Health Connect show next to today's tasks. They are for your own reflection, not for diagnosing or treating anything.</li>
+  </ul>
+  <p class="sec__more">Read about <PageLink page={['docs/guide/android-app', 'docs']}>the Android app</PageLink> and <PageLink page={['docs/operate/web-workspace', 'docs']}>the web workspace</PageLink>.</p>
+</Section>
+
+<Section title="You decide what is shared">
   <Facts
     items={[
       { title: 'Your own database', text: 'Everything is stored in PostgreSQL on your server. Sidekick sends no telemetry and only contacts the services you set up yourself.' },
-      { title: 'Permissions you control', text: 'You choose which scopes, meaning permissions, Claude gets. What Claude may read is shared with Claude, including journal text if you allow it.' },
+      { title: 'Permissions you control', text: 'You choose which scopes, meaning permissions, Claude gets. What Claude may read is shared with Claude, including journal text. Health data needs a separate consent.' },
       { title: 'Memory is optional', text: 'Memory is off until you turn it on. When it is on, text from your records goes to the model provider you chose.' },
     ]}
     more={{ label: 'Read who sees what', page: ['docs/explanation/security-and-privacy', 'docs'] }}
   />
 </Section>
 
-<Section title="Built by one person, with AI agents">
-  <p>Sidekick is designed and directed by one person, Carl O Mattsson. The application code is written by AI coding agents in Claude Code, not by hand.</p>
-  <ul>
-    <li><strong>One person decides:</strong> what Sidekick should do, how it should behave, how it is built and what quality it has to reach.</li>
-    <li><strong>The agents implement:</strong> they write the code, the tests and the documentation, and rework them until the result is accepted.</li>
-    <li><strong>Checks hold it together:</strong> written rules, strict type checking, tests that guard the architecture, and signed releases. They catch certain mistakes. Judgement and daily use catch others.</li>
-  </ul>
-  <p class="sec__more">These agents build Sidekick. The AI you talk to in Sidekick is Claude, on your own subscription.</p>
-  <p><PageLink page={['docs/explanation/ai-native-development', 'docs']}>Read how Sidekick is built <span aria-hidden="true">›</span></PageLink></p>
+<Section band title="Made to be left running">
+  <p class="sec__text">Every release has a signed container image, and the updater verifies it and takes a backup before it changes anything. Backups are encrypted, and an optional script keeps a checked copy off the server. An optional watchdog tells you when the public address, the database, a worker or a backup stops working.</p>
+  <p><PageLink page={['docs/operate', 'docs']}>Read about running a server <span aria-hidden="true">›</span></PageLink></p>
 </Section>
 
 <Section>
@@ -103,8 +131,9 @@ import { productVersion } from '../../../lib/site';
     </div>
     <div class="card">
       <h2>Status</h2>
-      <p>Sidekick is in daily use with Claude, with the Android app on a real phone and on Linux; macOS has not been tried yet. Every release on GitHub has a signed container image and a signed APK. Before version 1.0 a release may make breaking changes, so read the changelog before you update.</p>
+      <p>Sidekick is in daily use with Claude, with the Android app on a real phone and on Linux; macOS has not been tried yet. The web workspace, the watch app and health data are newer and less tried. Before version 1.0 a release may make breaking changes.</p>
       <p class="card__follow"><PageLink page={['docs/maintainers/release', 'docs/release', 'docs']}>Read about releases and what has been verified <span aria-hidden="true">›</span></PageLink></p>
     </div>
   </div>
+  <p class="sec__more">Sidekick is designed and directed by one person, Carl O Mattsson. The application code is written by AI coding agents in Claude Code, not by hand. <PageLink page={['docs/explanation/ai-native-development', 'docs']} class="inl">Read how Sidekick is built</PageLink>.</p>
 </Section>

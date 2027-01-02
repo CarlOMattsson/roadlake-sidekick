@@ -100,7 +100,7 @@ def _register_get_task(mcp: FastMCP, ctx: ToolContext) -> None:
             task.status.value,
             due,
             label="due date",
-            today=datetime.now(zone).date(),
+            today=ctx.container.tasks.clock.now().astimezone(zone).date(),
         )
         return card_result(
             structured.model_dump(mode="json"),

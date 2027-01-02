@@ -41,6 +41,9 @@ internal class Entry(
     var withdrawn = false
     var opened = false
 
+    /** The owner saved a task from this text; new text clears it. */
+    var taskMade = false
+
     /** Waiting for a digest. */
     var pending = false
 
@@ -284,6 +287,7 @@ internal class HistoryStore(
         .put("removedAt", entry.removedAt)
         .put("withdrawn", entry.withdrawn)
         .put("opened", entry.opened)
+        .put("taskMade", entry.taskMade)
         .put("pending", entry.pending)
         .put("digestedAt", entry.digestedAt)
 
@@ -313,6 +317,8 @@ internal class HistoryStore(
                 removedAt = json.getLong("removedAt")
                 withdrawn = json.getBoolean("withdrawn")
                 opened = json.getBoolean("opened")
+                // Absent in a day written before the mark existed.
+                taskMade = json.optBoolean("taskMade")
                 pending = json.getBoolean("pending")
                 digestedAt = json.getLong("digestedAt")
                 bytes = encodedBytes(this)

@@ -132,12 +132,12 @@ Contacts or Journal.
 
 A bearer-token client such as the MCP Inspector or Claude Code needs a token that covers the rooms you use. The
 command below covers every room that is on by default. Add `communications:read`, `communications:write`,
-`library:read` and `library:write` if you turned those rooms on. It leaves out the opt-in scopes and `license:write`,
+`library:read` and `library:write` if you turned those rooms on. It leaves out the opt-in scopes, the health scopes (`health:read` and `health:write`) and `license:write`,
 which also lets its holder list and irrevocably revoke your connections (`create-token` has no shortcut for "all"):
 
 ```bash
 uv run --project backend sidekick-admin create-token --user-id <USER_UUID> --label "Local full" \
-  --scope projects:read --scope projects:write --scope tasks:read --scope tasks:write \
+  --scope projects:read --scope projects:write --scope tasks:read --scope tasks:write --scope tasks:propose \
   --scope contacts:read --scope contacts:write --scope journal:read --scope journal:write \
   --scope shopping:read --scope shopping:write \
   --scope start:read --scope start:write --scope review:read --scope review:write \

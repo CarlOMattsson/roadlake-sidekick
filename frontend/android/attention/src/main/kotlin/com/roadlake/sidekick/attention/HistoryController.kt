@@ -328,17 +328,31 @@ internal class HistoryController(
         if (!preferences.on) return emptyList()
         if (!ready()) return null
         val items = digestable() ?: return null
-        return items.sortedByDescending { it.postedAt }
-            .take(MAX_LISTED)
-            .groupBy { it.packageName to it.channelId }
-            .map { (source, entries) ->
-                DigestGroup(
-                    packageName = source.first,
-                    channelId = source.second,
-                    channelName = entries.first().channelName,
-                    items = entries.map { DigestItem(it.id, it.postedAt, it.title, it.lines, it.pending, it.onScreen) },
-                )
-            }
+        return grouped(items.sortedByDescending { it.postedAt }.take(MAX_LISTED))
+    }
+
+    /**
+     * One entry of [digest], as a group of its own, for making a task of it: empty once it is no longer in the list
+     * (expired, deleted, withdrawn or protected), and null when that cannot be told. Reading it changes nothing about it.
+     */
+    @Synchronized
+    fun entry(id: String): List<DigestGroup>? {
+        if (!preferences.on) return emptyList()
+        if (!ready()) return null
+        val items = digestable() ?: return null
+        return grouped(items.filter { it.id == id })
+    }
+
+    /**
+     * Notes that the owner saved a task from the entry as it was read, by its [revision]. False, and no mark, when it is
+     * no longer there or says something else by now; false too when the mark could not be written.
+     */
+    @Synchronized
+    fun noteTaskMade(id: String, revision: String): Boolean {
+        if (!ready()) return false
+        val entry = store.entries().firstOrNull { it.id == id && revisionOf(it) == revision } ?: return false
+        store.mark(entry) { taskMade = true }
+        return store.flush()
     }
 
     /** The app of an entry that is still kept, for opening it; null once it has expired or been deleted. */
@@ -346,6 +360,24 @@ internal class HistoryController(
     fun appOf(id: String): String? = if (ready()) store.entries().firstOrNull { it.id == id }?.packageName else null
 
     // The inside.
+
+    private fun grouped(entries: List<Entry>): List<DigestGroup> = entries
+        .groupBy { it.packageName to it.channelId }
+        .map { (source, group) ->
+            DigestGroup(
+                packageName = source.first,
+                channelId = source.second,
+                channelName = group.first().channelName,
+                items = group.map { item(it) },
+            )
+        }
+
+    private fun item(entry: Entry) = with(entry) {
+        DigestItem(id, postedAt, title, lines, pending, onScreen, taskMade, revisionOf(this))
+    }
+
+    /** Of the words alone; only after the store is open. */
+    private fun revisionOf(entry: Entry): String = hash((listOf(entry.title.orEmpty()) + entry.lines).joinToString("\u0000"))
 
     /** False while the history is off or cannot be read. Finishes a deletion and drops what may no longer be kept. */
     private fun ready(): Boolean {
@@ -468,7 +500,10 @@ internal class HistoryController(
                 val collectedNow = decision.outcome == Outcome.DIGEST && outcome != Outcome.DIGEST && digestedAt == 0L
                 outcome = decision.outcome
                 reason = decision.reason
-                if (textChanged) opened = false
+                if (textChanged) {
+                    opened = false
+                    taskMade = false
+                }
                 if (decision.outcome != Outcome.DIGEST) {
                     pending = false
                 } else if (textChanged || collectedNow) {

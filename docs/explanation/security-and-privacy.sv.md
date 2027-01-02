@@ -35,6 +35,8 @@ Det Claude läser inom sina scopes lämnar din server. Det omfattas då av Anthr
 
 En sak till är bra att veta. En text som Claude läser, till exempel en inklistrad webbsida, kan försöka styra Claude. Claude kan då fortfarande bara använda de scopes du har gett.
 
+Hälsodata har egna samtycken utöver scopes: Claude läser dem först när du har tillåtit det i telefonen eller i appen. [Läs om hälsodata](../guide/README.sv.md#hälsodata).
+
 ## Minnet
 
 Minnet är valfritt och avstängt tills du slår på det. När det är på skickar tjänsten Hindsight text till den modellleverantör du själv har ställt in. Du kan pausa minnet, stänga av en källa och hålla en enskild post utanför. [Läs om Kontroll och minnet](../guide/control-and-memory.sv.md).
@@ -73,6 +75,10 @@ Licensnyckeln kontrolleras offline mot en publik nyckel. Sidekick kontaktar inge
 Android-appen paras ihop med en kod som fungerar en gång och i tio minuter. Telefonen får då en egen behörighet som lagras krypterat på telefonen och inte följer med i telefonens säkerhetskopior. Du kan återkalla den från servern när som helst.
 
 Påminnelser skickas som väckningar utan innehåll. Telefonen hämtar själv innehållet från din server. På den publika ntfy-servern är ämnets namn den enda hemligheten, så använd en egen ntfy-server för mer än ett prov.
+
+## Webbytan
+
+Den valfria webbytan är avstängd tills du slår på den. En webbläsare loggar in med en engångskod och har sedan en sessionskaka som du kan återkalla. Vanlig HTTP fungerar bara på din egen dator. Publicera aldrig porten mot internet. [Webbytan](../operate/web-workspace.sv.md) säger vad som skyddar den.
 
 ## Backuper
 

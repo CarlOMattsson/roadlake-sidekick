@@ -355,13 +355,30 @@ file) to replies and `drafted_at` to deliveries, and widens the checks to the ne
 know them. The rollback refuses to run while a reply has attachments or is to be left as a draft, or a delivery was
 left as one, so this migration is one-way in practice. See [Update](../operate/update.md).
 
+## Migrations 138 to 141: priorities in automations, today's pace and health data
+
+`138_automation_reads_priorities.py` adds `automations.reads_priorities`, false for every existing automation, so an
+approval that stands goes on standing. `139_day_pace.py` adds `day_pace`, today's pace, at most one row per owner and
+left out of the owner export and of every database dump. `140_health_data.py` adds six tables for consents, daily
+summaries, check-in answers and the record of deletions, with no foreign key to anything else
+([ADR-018](../decisions/adr/ADR-018-health-data-boundary.md)). `141_audit_communication_turn_index.py` adds one partial
+index for reading Communications. All four are additive (expand). Rolling back 140 loses all health data and its
+consents.
+
 ## Migration 142: triage runs
 
 `142_triage_runs.py` is an additive (expand) migration with three tables: `triage_runs`, `triage_items` and
 `triage_decisions`. They hold the verdicts an AI proposes about Tasks until the owner has decided. The application role
 may read, insert and update them and delete nothing. The automation worker erases the text, links and passes 30 days
 after a run ended; codes and digests stay as long as the Task. The tables are not part of the owner export. Rolling it
-back drops the three tables. No app or tool uses them yet.
+back drops the three tables. The triage tools and the review in the apps use them.
+
+## Migration 143: browser sessions
+
+`143_web_sessions.py` lets a browser sign in to the web workspace (sessions and unused sign-in codes are rows in
+`personal_access_tokens` with their own purposes) and adds `triage_decisions.surface`. It is marked `contract` because
+it replaces a constraint with a wider one; the previous image keeps working on the result. Rolling it back deletes the
+browser sessions and codes.
 
 ## Migration 144: flexible Tasks
 

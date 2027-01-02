@@ -4,7 +4,7 @@ FastAPI (`sidekick.api.app`), the MCP entrances and the worker all compose the s
 This module imports neither interface layer, so each of them can depend on it without a cycle.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, NamedTuple
 from uuid import UUID
@@ -86,7 +86,7 @@ from sidekick.shared.config import Settings, refuse_ai_key_outside_ai_worker
 from sidekick.shared.observability import TelemetryPort, configure_observability
 from sidekick.shared.persistence import create_session_factory
 from sidekick.shared.persistence.stores.base import StoreBase
-from sidekick.shared.types import Actor, CursorCodec, SystemClock
+from sidekick.shared.types import Actor, Clock, CursorCodec, SystemClock
 from sidekick.shopping.application.service import ShoppingService
 from sidekick.shopping.persistence.store import ShoppingStore
 from sidekick.start.application.ingredients import IngredientSources
@@ -223,6 +223,8 @@ class Container:
     memory: MemoryProvider | None
     memory_store: MemoryStore
     telemetry: TelemetryPort
+    # When a memory setting or exclusion changed; the memory use cases take it as an argument.
+    memory_clock: Clock = field(default_factory=SystemClock)
 
 
 def container_of(request: "Request") -> Container:

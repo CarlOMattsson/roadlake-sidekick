@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -254,7 +253,9 @@ def _register_get_contact_context(mcp: FastMCP, ctx: ToolContext) -> None:
         return result(
             context.model_dump(mode="json"),
             contact_context_text(
-                context, now=datetime.now(UTC), zone=container.settings.owner_zone
+                context,
+                now=container.contact_relations.clock.now(),
+                zone=container.settings.owner_zone,
             ),
         )
 

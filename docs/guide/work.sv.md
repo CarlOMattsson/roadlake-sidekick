@@ -90,6 +90,8 @@ I fullskärmsläget av Arbete är "Sparade vyer" första valet i menyn ⋯ ("Fle
 
 Öppna uppgiften och välj ⋯ och sedan "Redigera" för att ändra titel, beskrivning, prioritet och datum. *Inte släppt än:* där säger du också om uppgiften "Kan flyttas" till en annan dag; det används bara en dag med [lugnare tempo](README.sv.md#dagens-tempo). Du kan också trycka på titeln. Under titeln flyttar chippet "Plats" uppgiften till ett projekt, en process eller en domän, och upprepningschippet låter den upprepas varje dag, vecka, månad eller år.
 
+*Inte släppt än:* en domän har ingen egen sida. Välj ⋯ bredvid dess namn under "Projekt" och sedan "Redigera" för att ändra namnet, eller "Gör till prioritering" för att lägga den bland [dina prioriteringar](start.sv.md).
+
 ## Koppla en kontakt till en uppgift
 
 Öppna uppgiften och tryck på "+ Koppla kontakt". Kopplingen syns sedan både i uppgiften och hos kontakten.

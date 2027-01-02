@@ -97,6 +97,8 @@ docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' sidekick_web
 
 That address can change when the network is created again, for example after `docker compose down`; until you update the setting, all computers share one limit again. Every program on the computer that reaches the port then has that same address and can claim to be any visitor. The limit for all addresses together still holds.
 
+**Name only the proxy, never a network that visitors are also in.** An address in the list is believed about who the visitor is. If you list a whole network such as `192.168.1.0/24` and your visitors are in it too, any of them can send a made-up `X-Forwarded-For` and get a new limit on wrong codes for every address they invent.
+
 The setting takes IP addresses and networks, separated by commas. It is blank by default, and then no forwarded header is read. A request from any other address keeps its own address whatever its headers say. The proxy must set `X-Forwarded-For` itself or add to it, never pass on only what a visitor sent. Tailscale Serve replaces it. A value there that is not an IP address is counted as the proxy's own address.
 
 `SIDEKICK_WEB_ALLOW_WIDE_BIND` lets the process listen on more than this computer. The self-hosted service sets it, since its port is published on `127.0.0.1` only. Leave it unset otherwise.

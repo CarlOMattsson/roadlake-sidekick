@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -341,16 +340,17 @@ def _agenda_reply(
     """The agenda card; the waiting and quick-planning asks get their own plain text."""
 
     items, next_cursor = structured.items, structured.next_cursor
+    now = ctx.container.work_lists.clock.now()
     if waiting == "waiting":
         text = waiting_agenda_text(
-            items, next_cursor, now=datetime.now(UTC), zone=ctx.container.settings.owner_zone
+            items, next_cursor, now=now, zone=ctx.container.settings.owner_zone
         )
     elif include_undated or max_minutes is not None:
         text = quick_agenda_text(items, next_cursor, max_minutes=max_minutes)
     else:
         text = spoken_line(
             agenda_sentence(items, next_cursor),
-            agenda_card_text(items, next_cursor, now=datetime.now(UTC)),
+            agenda_card_text(items, next_cursor, now=now),
         )
     return card_result(structured.model_dump(mode="json"), text)
 
